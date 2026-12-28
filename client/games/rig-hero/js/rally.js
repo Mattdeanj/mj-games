@@ -85,7 +85,7 @@ export class Rally {
     this._speak(bits.join(" ").replace(/into$/, "").trim());
   }
   _speak(t, now) {
-    const S = window.speechSynthesis; if (!S || this.mode !== "voice" || !this.g.settings.sound || this.gone) return;
+    const S = window.speechSynthesis; if (!S || this.mode !== "voice" || !this.g.settings.sound || this.gone || this.g.sound.away) return;
     if (now || S.pending) S.cancel();      // a co-driver who is behind is no use: drop what is waiting
     const u = new SpeechSynthesisUtterance(t); u.rate = 1.28; u.volume = t === " " ? 0 : 1; u.lang = "en-GB"; S.speak(u);
   }

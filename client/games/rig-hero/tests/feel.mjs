@@ -8,7 +8,8 @@ const { chromium } = pw.default || pw;
 let fail = 0; const ok = (c, name, v) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + name + (v === undefined ? "" : "  " + JSON.stringify(v))); };
 const s = await serve(), b = await chromium.launch(), page = await b.newPage();
 page.on("pageerror", e => ok(false, "page error", e.message));
-await page.goto(s.url);
+await page.goto(s.url + "blank");      // an empty page of this site: the menu would only be in the way
+
 
 // ---- sound
 const r = await page.evaluate(async () => {

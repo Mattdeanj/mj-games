@@ -74,6 +74,7 @@ export function touch(a, b, mine = false) {
   const out = Math.min(Math.max(0, pen - SLOP), EASE + Math.max(0, -vn) * DT * 1.5), oa = mine ? out : out * ia / (ia + ib), ob = out - oa; a.p[0] += nx * oa; a.p[2] += nz * oa; b.p[0] -= nx * ob; b.p[2] -= nz * ob;
   if (vn >= 0) return 0;
   HIT.px = px; HIT.pz = pz; HIT.nx = nx; HIT.nz = nz;
+  if (a.harm || b.harm) { const qa = Math.max(0, -(a.v[0] * nx + a.v[2] * nz)), qb = Math.max(0, b.v[0] * nx + b.v[2] * nz), q = qa + qb || 1; if (a.harm) a.harm.met(-vn, b, px, pz, nx, nz, qa / q); if (b.harm) b.harm.met(-vn, a, px, pz, -nx, -nz, qb / q); }      // (the Damage switch: js/harm.js)
   a.bumped = Math.max(a.bumped || 0, -vn); b.bumped = Math.max(b.bumped || 0, -vn);      // (for rub.js)
   const j = -(1 + BOUNCE) * vn / (ia + ib + ka * ka / a.Iy + kb * kb / b.Iy), ux = -nz, uz = nx, vt = rvx * ux + rvz * uz, f = -Math.sign(vt) * Math.min(RUB * j, Math.abs(vt) / (ia + ib));
   const ix = nx * j + ux * f, iz = nz * j + uz * f; a.v[0] += ix * ia; a.v[2] += iz * ia; a.w[1] += ka * j / a.Iy; rock(a, ix, iz);
@@ -88,6 +89,7 @@ function land(a, b, up, deep, px, pz, dx, dz, mine) {
   if (vn >= 0) return 0;
   const j = -vn / (it + iu); if (top) t.v[1] += j * it; if (low) u.v[1] -= j * iu;
   if (top && t.Ix) { const cap = q => Math.max(-TIP, Math.min(TIP, q)), I = (t.Ix + t.Iz) / 2; t.w[0] -= cap((pz - t.p[2]) * LEVER * j / I); t.w[2] += cap((px - t.p[0]) * LEVER * j / I); }
+  if (t.harm) t.harm.under(-vn, "belly", 0, 0); if (u.harm) u.harm.fell(-vn, t, px, pz);
   HIT.px = px; HIT.pz = pz; HIT.nx = x; HIT.nz = z; a.bumped = Math.max(a.bumped || 0, -vn); b.bumped = Math.max(b.bumped || 0, -vn);
   return -vn;
 }

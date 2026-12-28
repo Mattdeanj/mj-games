@@ -301,6 +301,7 @@ export class Vehicle {
     return out;
   }
   step(dt, input) {
+    if (this.harm) input = this.harm.drive(input, dt);      // (a damaged rig does not do all it is asked: js/harm.js)
     // Stock capability: whatever set them (a key, the convoy driver, a friend's rig over the wire), nothing the rig lacks stays on
     if (this.kit.stock) { const k = this.kit; if (!k.fl) this.frontLock = false; if (!k.rl) this.rearLock = false; if (!k.sway) this.sway = false; if (!k.turn) this.turnAssist = false; if (!k.crawl) this.crawl = false; if (!k.modes) this.mode = "auto"; if (k.ranges.indexOf(this.tc) < 0) this.tc = k.ranges[0];
       // roll bars that free themselves: off the pavement below SWAY_FREE_MS, and held until SWAY_BACK_MS so they do not chatter
@@ -493,7 +494,7 @@ export class Vehicle {
         const give = r * TYRE_GIVE * aidS;      // (crawling, the stop is as hard as it was)
         // the stop is rubber and foam, not a spring: coming off it fast it gives back only STOP_BACK of what it took, so a bottomed rig is not fired back up
         F += wh.k * (over < give ? TYRE_RATE * over : TYRE_RATE * give + BUMP_STOP * (over - give)) * (cdot < 0 ? 1 - (1 - STOP_BACK * (1 - LAND_STOP * spent)) * aidS * Math.min(1, -cdot / STOP_BACK_AT) : 1) + wh.damp * 2.5 * (cdot > 0 ? dv : 0);
-        if (cdot > 2.2 && !wh.bottomed) { wh.bottomed = true; this._hit((cdot - 2.2) * 2.2, "landing"); }
+        if (cdot > 2.2 && !wh.bottomed) { wh.bottomed = true; this._hit((cdot - 2.2) * 2.2, "landing"); if (this.harm) this.harm.land(this.wheels.indexOf(wh), cdot); }
       } else wh.bottomed = false;
       // The strut pushes the body up and the hub down with this much. (A shock in rebound can pull: it holds a wheel
       // that is dropping away, and the body comes down after it a little.)
@@ -993,7 +994,7 @@ export class Vehicle {
           let hit = (-vn - 1.3) * (pt.kind === "roof" ? 7 : pt.kind === "body" ? 5 : pt.kind === "bumper" ? 2.5 : 2.4);
           if ((pt.kind === "belly" || pt.kind === "rocker" || pt.kind === "diff") && this.skid) hit /= 3;
           if (pt.kind === "roof" && this.cage) hit /= 2;
-          this._hit(hit, pt.kind);
+          this._hit(hit, pt.kind); if (this.harm) this.harm.ground(pt.kind, -vn, pt.x, pt.y, pt.z, nx, ny, nz);
         }
       }
       let Fn = kc * Math.min(pen, 0.35) * (vn > 0 ? 1 - LAND_BODY * spent * Math.min(1, vn / TYRE_BACK_AT) : 1) - ccn * vn; if (Fn < 0) Fn = 0;
@@ -1028,7 +1029,7 @@ export class Vehicle {
       const ox = qx - p[0], oy = qy - p[1], oz = qz - p[2];
       const vx = v[0] + w[1] * oz - w[2] * oy + ux * zd, vy = v[1] + w[2] * ox - w[0] * oz + uy * zd, vz = v[2] + w[0] * oy - w[1] * ox + uz * zd;
       const vn = vx * nx + vy * ny + vz * nz;
-      if (!ax.touching) { ax.touching = true; if (-vn > (ax.rubV || 0)) ax.rubV = -vn; if (vn < -1.3) this._hit((-vn - 1.3) * 2.4 / (this.skid ? 3 : 1), "diff"); }
+      if (!ax.touching) { ax.touching = true; if (-vn > (ax.rubV || 0)) ax.rubV = -vn; if (vn < -1.3) { this._hit((-vn - 1.3) * 2.4 / (this.skid ? 3 : 1), "diff"); if (this.harm) this.harm.ground("diff", -vn, 0, 0, L.lz, nx, ny, nz); } }
       let Fn = kc * Math.min(pen, 0.35) * (vn > 0 ? 1 - LAND_BODY * spent * Math.min(1, vn / TYRE_BACK_AT) : 1) - Math.min(ccn, 2 * Math.sqrt(kc * (L.um + R.um))) * vn; if (Fn < 0) Fn = 0;
       const tvx = vx - nx * vn, tvy = vy - ny * vn, tvz = vz - nz * vn, tv = Math.hypot(tvx, tvy, tvz);
       if (Fn > 0) rubbed(ax, Fn, tv, h, qx, qz);
@@ -1079,7 +1080,7 @@ export class Vehicle {
     const bow = wade + Math.min(0.35, sp * sp * 0.012);
     if (wade > 0.2 && bow > intake + r && this.stalled <= 0) {
       this.engineWater += h;
-      if (this.engineWater > 1.2) { this.stalled = 6; this.engineWater = 0; this._hit(18, "water"); this.events.push({ type: "stall" }); }
+      if (this.engineWater > 1.2) { this.stalled = 6; this.engineWater = 0; this._hit(18, "water"); if (this.harm) this.harm.water(); this.events.push({ type: "stall" }); }
     } else this.engineWater = Math.max(0, this.engineWater - h * 0.5);
     if (this.stalled > 0) this.stalled -= h;
     if (this.nitro > 0) this.nitro -= h;
@@ -1282,6 +1283,7 @@ export class Vehicle {
   bump(rx, rz, nx, nz, bounce, rub) {
     const v = this.v, w = this.w, vn = (v[0] + w[1] * rz) * nx + (v[2] - w[1] * rx) * nz; if (vn >= 0) return 0;
     if (-vn > (this.bumped || 0)) this.bumped = -vn;      // (for rub.js, which clears it)
+    if (this.harm) this.harm.solid(-vn, rx, rz, nx, nz);
     const arm = rz * nx - rx * nz, j = -(1 + bounce) * vn / (this.inv + arm * arm / this.Iy);
     v[0] += nx * j * this.inv; v[2] += nz * j * this.inv; w[1] += j * arm / this.Iy;
     const ux = -nz, uz = nx, vt = v[0] * ux + v[2] * uz, cut = Math.min(Math.abs(vt), rub * j * this.inv) * Math.sign(vt);
@@ -1290,7 +1292,7 @@ export class Vehicle {
   }
   _hit(amount, kind) {
     if (amount <= 0.2) return;
-    // hits are only heard and felt: the game keeps no damage
+    // heard and felt; what is broken by it is worked out by `harm`, when the Damage switch is on (js/harm.js)
     this.events.push({ type: "hit", amount, kind });
   }
 

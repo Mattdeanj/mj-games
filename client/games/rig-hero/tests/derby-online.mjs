@@ -21,7 +21,7 @@ async function open(name, rig, query = "") {
   await page.goto(web.url + "?hook=1&post=0&server=" + encodeURIComponent("http://127.0.0.1:" + hs.address().port) + query); await wait(page, () => window.__rh && window.__rh.state); return page;
 }
 // In the pit: few pictures drawn (this computer has no graphics chip), and every message a tenth of a second late.
-const pit = p => p.waitForFunction(() => window.__rh.game && window.__rh.game.running && window.__rh.game.derby, null, { timeout: 120000 }).then(() => p.evaluate(() => {
+const pit = p => p.waitForFunction(() => window.__rh.game && window.__rh.game !== window.__was && window.__rh.game.running && window.__rh.game.derby, null, { timeout: 120000 }).then(() => p.evaluate(() => {
   const g = window.__rh.game, draw = g.render.bind(g); let n = 0; g.render = () => { if (window.__draw || n++ % 40 === 0) draw(); }; window.__in = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; window.__rh.hooks = { input: () => window.__in };
   const N = g.net; if (!N._slow) { N._slow = true; const s = N.sock, on = s.onevent.bind(s); s.onevent = m => setTimeout(() => on(m), 100); }
   window.car = k => window.__rh.game.derby.cars.find(c => c.k === k); window.calm = () => { for (const c of window.__rh.game.derby.cars) if (c.drv) { c.drv.input = () => ({ drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }); c.drv.trigger = () => ""; } }; }));
@@ -44,7 +44,7 @@ try {
   let pair = await both(); for (let i = 0; i < 10 && !agree(pair); i++) { console.log('  later', JSON.stringify(pair)); await A.waitForTimeout(300); pair = await both(); } const [one, two] = pair;
   check(two.mine > 1.5 && one.mine > 1.5, "both are hurt", { ann: one, bo: two }); check(agree(pair), "and both games say the same"); check(two.push > 1.2 && two.push < 11 && two.n >= 1 && two.n <= 2, "one crash, thrown once", { push: +two.push.toFixed(1), n: two.n });
   // Bo's rocket at Ann
-  await D(A, () => { window.__in = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; window.__rh.game.veh.place(12, 0, 0); window.__t = window.car(0).dmg.taken; }); await D(B, () => { window.__in = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; window.__rh.game.veh.place(-6, 0, Math.PI / 2); }); await A.waitForTimeout(900); await D(B, () => window.__rh.game.gadgets.use("rocket")); const saw = await wait(A, () => window.car(1).arm.rockets.length > 0, null, 3000); await A.waitForTimeout(1500);
+  await D(A, () => { window.__in = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; window.__rh.game.veh.place(12, 0, 0); window.__t = window.car(0).dmg.taken; }); await D(B, () => { window.__in = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; const g = window.__rh.game, ann = window.car(0).veh; g.guns().look = () => [...ann.p, ann]; g.veh.place(-6, 0, Math.PI / 2); }); await A.waitForTimeout(900); await D(B, () => window.__rh.game.gadgets.use("rocket")); const saw = await wait(A, () => window.car(1).arm.rockets.length > 0, null, 3000); await A.waitForTimeout(1500);
   check(await D(A, () => window.car(0).dmg.taken - window.__t) > 10 && saw, "a rocket is seen coming, and hurts"); await shot(A, "hit");
   // Cy comes late
   await D(C, code => window.__rh.joinRoom(code), code); await pit(C); check(await wait(C, () => { const d = window.__rh.game.derby; return d.watch && d.state === "run" && d.cars.length === 3; }), "whoever comes late watches"); await C.waitForTimeout(800);

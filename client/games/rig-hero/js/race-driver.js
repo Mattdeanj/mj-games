@@ -47,7 +47,7 @@ export class RaceDriver {
   // opts.others(): the other rigs in the race, as [{ veh, s }]; opts.finish: where the race ends, metres along the trail
   constructor(world, v, level, opts = {}) {
     this.w = world; this.v = v; this.L = typeof level === "string" ? LEVELS[level] || LEVELS.medium : level; this.i = 0;
-    this.others = opts.others || null; this.room = opts.room || null; this.finish = opts.finish || world.length; this.paved = !!world.meta.paved;
+    this.others = opts.others || null; this.room = opts.room || null; this.finish = opts.finish || world.length; this.far = !!opts.far; this.paved = !!world.meta.paved;
     this.log = []; this.back = 0; this.recov = 0; this.charge = 0; this.tries = 0; this.stuckT = 0; this.wait = 0;
     this._cost = new Map(); this._pace_ = new Map(); this._bump_ = new Map(); this._plan = null; this._planT = 0; this._rough = 0;
     this._bestS = -1e9; this._bestT = 0; this._t = 0; this._push = 0; this._kitT = 0; this._smooth = 0; this._aim = 0; this._aimS = -1e9; this._spinT = 0;
@@ -134,14 +134,16 @@ export class RaceDriver {
   _speed(s, sp, mu) {
     const { w, L } = this, P = this._plan, a = this._a, b = this._b, lv = this.paved ? 0.4 + 0.6 * L.pace : L.pace;      // (a road is read at a glance, so less is held back on one)
     const aLat = Math.min(mu * G * L.grip, this.tip * L.tip) * this.trust * (this.room ? TOWN_GRIP : this.paved ? ROAD_GRIP : OFFROAD), top = this.paved ? 150 : L.top, brake = L.brake * mu * G * this.trust * (this.room ? TOWN_BRAKE : 1);
-    const N = Math.min(240, Math.ceil(14 + sp * sp / (2 * brake) * 1.25 + sp * 0.8)), obs = w.obstacles;
+    const N = Math.min(this.far ? 520 : 240, Math.ceil(14 + sp * sp / (2 * brake) * 1.25 + sp * 0.8)), obs = w.obstacles;
     let v = Infinity, oi = obs.length - 1, why = "", cw = "";
     for (let k = N; k >= 0; k -= 2) {
       const at = s + k; let cap = top; cw = "top"; const C = (x, n) => { if (x < cap) { cap = x; cw = n; } };
       if (at > this.finish + 30) { v = Infinity; continue; }
       // the bend: how far the line turns over eight metres
       w.pathAt(at - 4, a); w.pathAt(at + 4, b);
-      const tw = wrap(Math.atan2(b.hx, b.hz) - Math.atan2(a.hx, a.hz)), turn = Math.abs(tw) / 8;
+      let tw = wrap(Math.atan2(b.hx, b.hz) - Math.atan2(a.hx, a.hz)), turn = Math.abs(tw) / 8;
+      // (the points of a line are rounded, so a dead straight one reads as a bend for 80 mph over eight metres: a gentle one is read over forty)
+      if (this.far && turn < 0.012) { w.pathAt(at - 20, a); w.pathAt(at + 20, b); const t = wrap(Math.atan2(b.hx, b.hz) - Math.atan2(a.hx, a.hz)); if (Math.abs(t) / 40 < turn) { tw = t; turn = Math.abs(t) / 40; } w.pathAt(at - 4, a); w.pathAt(at + 4, b); }
       // ground that falls away to one side: to the outside of a bend it takes from the grip there is to turn on (banked in,
       // it adds), and on the straight a rig at speed on loose ground slides down it and off the trail
       let right = 0;

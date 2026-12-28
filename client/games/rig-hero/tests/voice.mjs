@@ -50,6 +50,11 @@ try {
   // ---- muted
   await A.tap(".actions .key:has-text('Mic on')"); check(/^Muted/.test(await key(A)), "the key mutes", await key(A)); check(await quiet(B, "Ann"), "a muted friend is not heard"); check(await hears(A, "Bo"), "but still hears"); check((await see(B)).peers[0].muted, "and shows as muted");
   await A.tap(".actions .key:has-text('Muted')"); check(await hears(B, "Ann"), "and is heard again when unmuted");
+  // ---- Ann goes to another app and comes back (leave.js)
+  const hide = on => A.evaluate(on => { Object.defineProperty(document, "hidden", { value: on, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }, on);
+  await hide(true); check(await wait(A, () => window.__tracks.every(t => t.readyState === "ended") && window.__rh.voice.ctx.state === "suspended" && [...window.__rh.voice.peers.values()].every(p => !p.el || p.el.paused)), "leaving the game closes the microphone and silences the friends"); check(await quiet(B, "Ann"), "Ann is not heard while away"); check(await wait(B, () => [...window.__rh.voice.peers.values()][0].muted, null, 5000), "and shows as muted");
+  await hide(false); check(await wait(A, () => window.__tracks.filter(t => t.readyState === "live").length === 1), "back: one microphone open"); check(await hears(B, "Ann") && await hears(A, "Bo"), "and both hear each other again"); check(await wait(B, () => ![...window.__rh.voice.peers.values()][0].muted, null, 5000), "and Ann is no longer muted");
+  await A.evaluate(() => { const g = window.__rh.game; if (g.paused) g.togglePause(); });
   // ---- the server carries it
   const C = await driver("Cy", { q: "?room=" + code, alone: true }); await C.keyboard.press("j"); check(await wait(C, () => window.__rh.voice.state === "on" && window.__rh.voice.peers.size === 2), "Cy joins the talk");
   check(await hears(C, "Ann", 25000) && await hears(C, "Bo"), "Cy, whom no device can reach, hears both"); check(await hears(A, "Cy") && await hears(B, "Cy"), "and both hear Cy"); let c = await see(C); check(c.peers.every(p => !p.direct), "through the server", c.peers); check((await see(A)).peers.find(p => p.name === "Bo").direct, "while Ann and Bo stay direct");
