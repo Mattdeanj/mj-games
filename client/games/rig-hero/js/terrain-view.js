@@ -220,6 +220,7 @@ export class TerrainView {
     this.polar = this.meta.biome === "polar"; this.trailDetail = !bare && (isTrail(this.meta) || this.polar);
     this.layer = this.trailDetail ? COVERAGE : MAT; this.classes = this.trailDetail ? CLASSES : KLS;
     this.pal = PALETTES[this.meta.dunes ? "dunes" : this.meta.biome] || PALETTES.forest;
+    if (this.meta.clay) { const c = this.pal.cls.slice(); c[DIRT] = L(196, 152, 108); this.pal = { ...this.pal, cls: c, tint: 0 }; }      // the derby's pit: dry clay, not the arena's dark, damp floor
     // A mountain road baked with a graded summer picture (`paved.summer`): the ground takes nearly all its hue and its
     // light and dark from that picture, so meadows, scree, rock ribs and old snow show as they lie, near and far.
     if (this.meta.paved && this.meta.paved.summer) { const c = this.pal.cls.slice(); c[GRASS] = L(112, 150, 64); c[ROCK] = L(150, 148, 142); c[DIRT] = L(120, 116, 86); this.pal = { ...this.pal, cls: c, tint: 0.92, direct: 0.85, cliff: L(104, 103, 100) }; }

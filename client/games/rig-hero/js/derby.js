@@ -6,7 +6,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { Arena } from "./arena.js";
 import { CrowdSound } from "./crowd-sound.js";
-import { Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, IDLE, WARN, armsOf, grid, ray, blasted, strike, score, local, turnIn } from "./derby-core.js";
+import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, IDLE, WARN, armsOf, grid, ray, blasted, strike, score, local, turnIn } from "./derby-core.js";
 import { Scrap, wreckReady } from "./wreck.js";
 import { SAY, CORNERS, takeApart, diagram, paint, looks, shade, smoke, crunch } from "./damage-ui.js";
 import { Gadgets } from "./gadgets.js";
@@ -32,7 +32,7 @@ class RivalArms extends Gadgets {
 }
 
 export class Derby extends Arena {
-  constructor(game) { super(game); this.on = true; game.derby = this; this.setup = game.derbySetup; this.cars = []; this.state = "grid"; this.held = !!game.net; this.t = -LIGHTS; this.names = new Map(); this.hot = 0; this.outAt = -1; this.told = 0; this.link = game.net ? new DerbyLink(this) : null; }
+  constructor(game) { super(game); this.on = true; game.derby = this; this.w.clay = CLAY; this.setup = game.derbySetup; this.cars = []; this.state = "grid"; this.held = !!game.net; this.t = -LIGHTS; this.names = new Map(); this.hot = 0; this.outAt = -1; this.told = 0; this.link = game.net ? new DerbyLink(this) : null; }
   // ------------------------------------------------------------ the pit (js/arena.js draws it from these)
   _size() { return { floor: PIT, y: this.w.meta.arena.y }; }
   get show() { return { name: "DEMOLITION DERBY", led: "LAST RIG RUNNING", bank: 0.34, rise: 3.5 }; }

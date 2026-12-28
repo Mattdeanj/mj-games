@@ -315,7 +315,9 @@ export class Vehicle {
     { const mt = this.world.meta, alt = mt && mt.elevMin != null && !this.seaLevel ? this.p[1] : 0; this.sigma = Math.exp(-Math.max(0, alt) / AIR_H); this.altK = 1 - this.thin * (1 - this.sigma);
       if (this.altK < 0.9 && !this._thinSaid) { this._thinSaid = true; this.events.push({ type: "thin-air", loss: 1 - this.altK, ft: alt * 3.281 }); } }
     // steering eases toward the input, slower at speed
-    let maxSteer = this.rig.steer * Math.PI / 180 / (1 + Math.abs(this.fwdSpeed) * 0.045);
+    // (the demolition derby's pit is packed clay, and its rigs turn tighter: world.clay, set by js/derby.js and there only)
+    const clay = this.world.clay || null;
+    let maxSteer = this.rig.steer * (clay ? clay.lock : 1) * Math.PI / 180 / (1 + Math.abs(this.fwdSpeed) * 0.045);
     // At speed the wheel only turns as far as the tyres can use (the angle for about 1.2 g, plus the slip a tyre works
     // at), so a thumb's worth of steering is a lane change and not a spin. A slide gives the angle back for catching it.
     { const sp = Math.abs(this.fwdSpeed);
@@ -336,7 +338,7 @@ export class Vehicle {
     // a locked front axle loads the steering up: the wheel is slower to come round
     // Per rig (this.sharp): a loose rig's steering has a soft centre and answers a beat late, more so the faster it goes
     // (nothing is held back at a crawl, where the tyre must go exactly where it is pointed); a sharp one is direct.
-    const loose = 1 - this.sharp, spK = Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - 5) / 9));
+    const loose = (1 - this.sharp) * (clay ? clay.slack : 1), spK = Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - 5) / 9));
     const ask = Math.sign(input.steer) * Math.pow(Math.abs(input.steer), 1 + STEER_SOFT * loose * spK), tau = (STEER_LAG0 + STEER_LAG * loose) * spK;
     this.steerIn += (ask - this.steerIn) * (tau > 0 ? Math.min(1, dt / tau) : 1);
     const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, this.steerIn)) * maxSteer, rate = Math.min(this.frontLock ? 0.9 : 1.6, Math.max(0.35 * (1 - spK), maxSteer / (STEER_T0 + STEER_T * loose * spK))) * dt;      // centre to full lock: STEER_T0 s in anything at a crawl, up to STEER_T more in a loose rig at speed
@@ -515,6 +517,7 @@ export class Vehicle {
       // grip here
       const sd = wh.board ? BOARD : SURFACES[wh.surf];
       let mu = sd.mu * (1 + sd.air * air);
+      if (wh.surf === DIRT && this.world.clay) mu *= this.world.clay.grip;
       if (wh.surf === ROCK && !wh.board) mu *= this.rockMu;
       if (wh.surf < 8 && !wh.board) mu *= this.tread.g[wh.surf];      // the tyre type on this ground
       else if ((wh.surf === ICE || wh.surf === PACKED) && !wh.board) mu *= 0.6 + 0.4 * this.tread.g[SNOW];      // bare ice and packed snow: a tyre made for snow helps, less than it does in the soft
