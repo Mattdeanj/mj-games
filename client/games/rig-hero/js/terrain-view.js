@@ -5,6 +5,7 @@ import { DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT } from "./surf
 import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
 import { NATURAL, NATURAL_GLSL } from "./natural.js";
 import { REFL_GLSL, reflUniforms } from "./reflect.js";
+import { HIGH_GLSL, HIGH_EDGE, HIGH_TRACE, HIGH_CLIFF, highTexture } from "./ground-high.js";
 
 const lin = c => Math.pow(c / 255, 2.2);
 // the same curve from a table, for the picture colours read at every point of the ground (16 steps to a byte, read between them)
@@ -36,6 +37,10 @@ const MAT = [[0.25, 0.2, 0, 0], [1, 0, 0.05, 0], [0, 1, 0, 0], [0.1, 0.5, 0.7, 0
 // (e.g. 22% gravel in every dirt sample). Keep gloss and the creek mixture.
 const COVERAGE = MAT.map((m,i) => [+(i === ROCK), +(i === SAND), m[2], 0]);
 const CLASSES = KLS.map((k,i) => i === DIRT ? [0,0,0,0] : k);
+
+// The points `_ease` looks at round a point of the ground: dx, dz, weight.
+const EASE_AT = []; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const d = i * i + j * j; if (d < 6) EASE_AT.push(i, j, Math.exp(-d * 0.42)); }
+const EASE_K = new Uint8Array(EASE_AT.length / 3);
 
 // Signed distance to the path at mesh corners. The sign matters: interpolating
 // absolute distance across the crown would merge the tracks on diagonal trails.
@@ -208,7 +213,8 @@ function photoTexture(file = "ground.jpg", aniso = 4) {
 }
 
 export class TerrainView {
-  constructor(scene, world, colorImg, photos = true, bare = false) {
+  constructor(scene, world, colorImg, photos = true, bare = false, full = false) {
+    this.full = full && photos; this.highOn = { value: 0 };      // High graphics: the sharper photos and the traced ground (js/ground-high.js)
     this.bare = bare;      // Low graphics: the plain ground (`_bareMaterial`), and fine ground only close to the rig
     this.scene = scene; this.world = world; this.meta = world.meta;
     this.trailDetail = !bare && /^t[0-9]+$/.test(this.meta.id);
@@ -235,6 +241,7 @@ export class TerrainView {
     if (photos) { this.photo = { value: photoTexture() }; this.photo.value.swap = full => { this.photo.value.dispose(); this.photo.value = full; };
       // the shape of the same eight surfaces (textures/relief.jpg): slope in red and green, for the light to catch
       this.relief = { value: photoTexture("relief.jpg", 1) }; this.relief.value.swap = full => { this.relief.value.dispose(); this.relief.value = full; }; }
+    if (this.full) this._sharpen();
     // the sun and sky the wet and snowy ground shines with (the game sets these from its sky)
     this.light = { sun: { value: new THREE.Vector3(0.5, 0.6, 0.5).normalize() }, sunCol: { value: new THREE.Color(1, 0.92, 0.8) }, sky: { value: new THREE.Color(0.6, 0.72, 0.9) }, rain: { value: 0 }, snow: { value: 0 }, time: { value: 0 }, fine: { value: 0 },      // snow: fresh snow lying (falling-snow weather); time: seconds, for rain rings
       rig: { value: new THREE.Vector4(0, -1e5, 0, 0) }, rigBox: { value: new THREE.Vector4(1, 0, 1, 2.4) } };      // where the rig stands (x, y, z), its heading (cos, sin) and half its width and length: the ground under it is in its shade
@@ -312,10 +319,19 @@ export class TerrainView {
     return m;
   }
 
+  // High: fetch the sharper photos and their shapes, and change over once both are here.
+  _sharpen() {
+    const got = {}, slot = this.sharp = { photo: {}, relief: {} };
+    const take = (k, t) => { got[k] = t; if (!got.photo || !got.relief) return;
+      for (const j of ["photo", "relief"]) { this[j].value.gone = true; this[j].value.dispose(); this[j].value = got[j]; } this.highOn.value = 1; };
+    for (const k of ["photo", "relief"]) slot[k].swap = t => take(k, t);
+    const town = this.meta.city || (this.meta.paved && this.meta.paved.street);      // a town's open ground is asphalt and concrete, not soil
+    highTexture(2048, i => (town && i === 2 ? "road" : i) + ".webp", 16, slot.photo); highTexture(1024, i => (town && i === 2 ? "road" : i) + "-shape.jpg", 8, slot.relief);
+  }
   _material(near) {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true });
     const tex = this.detail, bump = this.bump, band = this.pal.band, L = this.light;
-    if (near) { m.defines = { RH_NEAR: 1 }; if (this.photo) m.defines.RH_PHOTO = 1; }
+    if (near) { m.defines = { RH_NEAR: 1 }; if (this.photo) m.defines.RH_PHOTO = 1; if (this.full) m.defines.RH_HIGH = 1; }
     else m.defines = { RH_SHADE_PIX: 1 };      // the far sheet's corners are 141 m apart: it reads the hills' shade at every pixel; nearer ground reads it at its corners, which costs nothing per pixel
     const cover = this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
     if (near !== 1 && cover > 0) (m.defines || (m.defines = {})).RH_TREES = 1;
@@ -329,16 +345,22 @@ export class TerrainView {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
       if (m.defines.RH_DUFF) sh.uniforms.uDuff={value:this.duff};
       if (m.defines.RH_TRAIL) sh.uniforms.uSoil = { value: [ROCK,ROCK,DIRT,GRAVEL,GRASS,SAND,MUD,SNOW].map(i => new THREE.Vector3(...this.pal.cls[i])) };
+      if (m.defines.RH_HIGH) sh.uniforms.uHighOn = this.highOn;
       if (this.photo) { sh.uniforms.uPhoto = this.photo; sh.uniforms.uRelief = this.relief; sh.uniforms.uRockL = { value: this.meta.biome === "slickrock" || this.meta.biome === "desert" ? 1 : 0 }; }
       sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
       sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; shadeUniforms(sh.uniforms); reflUniforms(sh.uniforms); sh.uniforms.uNatural = NATURAL; sh.uniforms.uRain = L.rain; sh.uniforms.uSnow = L.snow; sh.uniforms.uTime = L.time; sh.uniforms.uFine = L.fine; sh.uniforms.uRig = L.rig; sh.uniforms.uRigBox = L.rigBox; sh.uniforms.uVeg = { value: new THREE.Vector4(this.pal.veg[0], this.pal.veg[1], this.pal.veg[2], cover) };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;\n#ifndef RH_SHADE_PIX\nvarying float vHill;\n" + SHADE_GLSL + "#endif")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvCls = aCls;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;\n#ifndef RH_SHADE_PIX\nvHill = rhShade(vWp.xz);\n#endif");
       if (m.defines.RH_BANK) sh.vertexShader = "attribute vec3 aBank; varying vec3 vBank;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvBank=aBank;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\n#ifdef RH_TRAIL\nuniform vec3 uSoil[8];\n#ifdef RH_DUFF\nuniform sampler2D uDuff;\n#endif\n#ifdef RH_BANK\nvarying vec3 vBank;\n#endif\n#endif\nuniform sampler2DArray uRelief;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\n#ifdef RH_SHADE_PIX\n" + SHADE_GLSL + "#else\nvarying float vHill;\n#endif\n" + REFL_GLSL + NATURAL_GLSL + "uniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform float uSnow;\nuniform float uTime;\nuniform float uFine;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\n#ifdef RH_TRAIL\nuniform vec3 uSoil[8];\n#ifdef RH_DUFF\nuniform sampler2D uDuff;\n#endif\n#ifdef RH_BANK\nvarying vec3 vBank;\n#endif\n#endif\nuniform sampler2DArray uRelief;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\n#ifdef RH_SHADE_PIX\n" + SHADE_GLSL + "#else\nvarying float vHill;\n#endif\n" + REFL_GLSL + NATURAL_GLSL + "uniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform float uSnow;\nuniform float uTime;\nuniform float uFine;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;" + (m.defines.RH_HIGH ? HIGH_GLSL : ""))
         .replace("#include <color_fragment>", `#include <color_fragment>
           float rhDist = length(vWp - cameraPosition);
-          float fineD = 1.0 + uFine * 0.8;      // going slowly on a device with room: the fine detail reaches farther out
+          #ifdef RH_HIGH
+          float rhFine = 1.0;      // High: always all of it
+          #else
+          float rhFine = uFine;
+          #endif
+          float fineD = 1.0 + rhFine * 0.8;      // going slowly on a device with room: the fine detail reaches farther out
           float nearK = 1.0 - smoothstep(18.0 * fineD, 90.0 * fineD, rhDist);
           float closeK = 1.0 - smoothstep(8.0, 45.0, rhDist);
           vec4 d1 = texture2D(uDetail, vWp.xz * 0.61);
@@ -364,10 +386,11 @@ export class TerrainView {
           if (uSnow > 0.0) { float upY = dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
             snowW = uSnow * smoothstep(0.6, 0.86, upY) * smoothstep(0.22, 0.42, d2.g * 0.55 + d3.g * 0.6 + d1.r * 0.12 * nearK) * (1.0 - vMat.w * 0.75) * (1.0 - wetK);
             snowK = max(snowK, snowW); grassK *= 1.0 - snowW; gravK *= 1.0 - snowW * 0.8; }
-          float sandK = vMat.y * (1.0 - snowK) * (1.0 - wetK);
+          float sandK = vMat.y * (1.0 - snowK) * (1.0 - wetK); vec3 rhTurn = vec3(1.0);
+          ` + (m.defines.RH_HIGH && m.defines.RH_TRAIL ? HIGH_EDGE : "") + `
           vec2 rhN = vec2(0.0); float rhSpec = 0.0, rhShine = 28.0, rhSpark = 0.0, rhPud = 0.0;
           {
-            vec3 c = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.9), snowW * 0.94);
+            vec3 c = mix(diffuseColor.rgb * rhTurn, vec3(0.8, 0.84, 0.9), snowW * 0.94);
             float grain = mix(1.0, 0.8 + 0.4 * d1.r, nearK);
             float blotch = 0.9 + 0.2 * d2.g;
             float far = 0.9 + 0.2 * d3.g;
@@ -428,7 +451,15 @@ export class TerrainView {
             #ifdef RH_PHOTO
             // real ground: the photo for whatever is underfoot, read only for the types that are here
             { vec3 pc = vec3(0.0), pn = vec3(0.0), gx = dFdx(vWp) * 0.34, gy = dFdy(vWp) * 0.34; float pw = 0.0, k;
+              #ifdef RH_HIGH
+              float fine = 1.0 - smoothstep(60.0, 160.0, rhDist), rhPudH = max(rhPud, smoothstep(0.0, 0.5, uRain) * smoothstep(0.39, 0.35, d2.g));
+              #define RH_TAP(S,LAYER) rhTap(pu,S,LAYER,px,py)
+              #define RH_DIRT_S 1.1
+              #else
               float fine = 1.0 - smoothstep(10.0 * fineD, 30.0 * fineD, rhDist);
+              #define RH_TAP(S,LAYER) textureGrad(uPhoto, vec3(pu * S, LAYER), px * S, py * S).rgb
+              #define RH_DIRT_S 1.1
+              #endif
               #ifdef RH_TRAIL
               vec3 natural = vec3(0.0), resolved = vec3(0.0); float total = 0.0;
               float edge = 1.0 - smoothstep(7.0,32.0,rhDist);
@@ -441,7 +472,7 @@ export class TerrainView {
                 float w = pi == 0 ? 1.0 - steepK : (pi == 1 ? steepK * sideW.x : steepK * sideW.y);
                 if (w < 0.03) continue;
                 vec2 pu = (pi == 0 ? vWp.xz : (pi == 1 ? vWp.zy : vWp.xy)) * 0.34, px = pi == 0 ? gx.xz : (pi == 1 ? gx.zy : gx.xy), py = pi == 0 ? gy.xz : (pi == 1 ? gy.zy : gy.xy);
-                vec2 rn = vec2(0.0); float s, l, bk = 0.0, bs = 1.0, bl = 0.0, kw = 0.0;
+                ` + (m.defines.RH_HIGH ? HIGH_TRACE : "") + `vec2 rn = vec2(0.0); float s, l, bk = 0.0, bs = 1.0, bl = 0.0, kw = 0.0;
                 #ifdef RH_TRAIL
                 // Bias the competition by each photo's own luminance. The
                 // fourth power narrows the transition without a hard threshold.
@@ -460,16 +491,16 @@ export class TerrainView {
                 #else
                 #define RH_LAYER(K, S, LAYER, BODY) k = (K) * w; if (k > 0.02) { s = S; l = LAYER; pc += k * (BODY); pw += k; kw += k; if (k > bk) { bk = k; bs = s; bl = l; } }
                 #endif
-                RH_LAYER(rockK * (1.0 - snowK), 0.55, uRockL, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
-                RH_LAYER(sandK * (1.0 - rockK), 1.0, 5.0, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
-                RH_LAYER(wetK * (1.0 - gravK), 0.8, 6.0, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
-                RH_LAYER(snowK, 0.7, 7.0, mix(vec3(0.502), textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb, 0.5))
-                RH_LAYER(grassK, 1.0, 4.0, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
-                RH_LAYER(min(gravK, 1.0) * (1.0 - rockK) * (1.0 - snowK), 1.3, 3.0, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
-                RH_LAYER(dirtK, 1.1, 2.0, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
+                RH_LAYER(rockK * (1.0 - snowK), 0.55, uRockL, RH_TAP(s, l))
+                RH_LAYER(sandK * (1.0 - rockK), 1.0, 5.0, RH_TAP(s, l))
+                RH_LAYER(wetK * (1.0 - gravK), 0.8, 6.0, RH_TAP(s, l))
+                RH_LAYER(snowK, 0.7, 7.0, mix(vec3(0.502), RH_TAP(s, l), 0.5))
+                RH_LAYER(grassK, 1.0, 4.0, RH_TAP(s, l))
+                RH_LAYER(min(gravK, 1.0) * (1.0 - rockK) * (1.0 - snowK), 1.3, 3.0, RH_TAP(s, l))
+                RH_LAYER(dirtK, RH_DIRT_S, 2.0, RH_TAP(s, l))
                 // the relief is read once, for whichever ground there is most of here (reading it for every kind cost as much again as the photos)
                 // and only while the frame-rate keeper has room to spare (uFine, js/pace.js): it fades in at a crawl and costs nothing at speed or on a phone that is already busy
-                float rk = min(1.0, uFine * 3.0);
+                float rk = min(1.0, rhFine * 3.0);
                 if (rk * fine > 0.02 && bk > 0.0) rn = (textureGrad(uRelief, vec3(pu * bs, bl), px * bs, py * bs).rg - 0.5) * kw * rk;
                 // the photo's own slope, turned to lie on the face it was read from (green is up the picture)
                 pn += pi == 0 ? vec3(rn.x, 0.0, -rn.y) : (pi == 1 ? vec3(0.0, -rn.y, rn.x) : vec3(rn.x, -rn.y, 0.0));
@@ -483,7 +514,8 @@ export class TerrainView {
               #endif
               float pk = min(pw, 1.0) * (1.0 - smoothstep(30.0 * fineD, 110.0 * fineD, rhDist));
               c *= mix(vec3(1.0), pc / max(pw, 0.001) * 1.992, pk);
-              pn *= fine * 2.6 * (1.0 - snowK * 0.5) / max(pw, 0.001); rhN += pn.xz; rhNy += pn.y; }
+              pn *= fine * 2.6 * (1.0 - snowK * 0.5) / max(pw, 0.001); rhN += pn.xz; rhNy += pn.y;
+              ` + (m.defines.RH_HIGH ? HIGH_CLIFF : "") + `}
             #endif
             #ifdef RH_TRAIL
             if (rhDist < 34.0) {
@@ -495,6 +527,9 @@ export class TerrainView {
                 vec2 fault = abs(fract(plane+.21*d3.r+.075*d2.g+.009*d1.g)-.5);
                 float seam = min(fault.x,fault.y);
                 float joint = (1.0-smoothstep(.001,.012,seam))*smoothstep(.28,.58,d2.r);
+                #ifdef RH_HIGH
+                joint *= .2;      // the photos have cracks of their own
+                #endif
                 float layer = vWp.y*.73+dot(vWp.xz,vec2(.069,.041))+.39*d2.g;
                 float ledge = fract(layer);
                 float lip = smoothstep(.02,.09,ledge)*(1.0-smoothstep(.09,.2,ledge));
@@ -531,10 +566,10 @@ export class TerrainView {
               c = mix(c,vec3(.117,.068,.032)*(.42+litter.r),local*dirtK*litter.g*(.56+.41*base));
               }
               #endif
-              if (uFine>.01 && rhDist<9.0) {
+              if (rhFine>.01 && rhDist<9.0) {
                 vec2 uv = steepK>.5 ? (sideW.x>.5?vWp.zy:vWp.xy) : vWp.xz;
                 vec4 grit=texture2D(uDetail,uv*3.17);
-                c *= 1.0+(grit.r-.5)*.66*uFine*(1.0-smoothstep(3.0,9.0,rhDist))*(1.0-snowK);
+                c *= 1.0+(grit.r-.5)*.66*rhFine*(1.0-smoothstep(3.0,9.0,rhDist))*(1.0-snowK);
               }
             }
             #endif
@@ -628,6 +663,7 @@ export class TerrainView {
             rhSpark = (snowK * 1.0 + sandK * 0.35) * closeK * step(0.82, d1.a) * step(0.55, d1.r);
           }`)
         .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(rhN.x, rhNy, rhN.y, 0.0)).xyz);")
+        .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>" + (m.defines.RH_HIGH ? "\nreflectedLight.directDiffuse *= rhMicro * mix(1.0, rhCav, 0.35); reflectedLight.indirectDiffuse *= rhCav;" : ""))
         .replace("#include <opaque_fragment>", `{
           vec3 vd = normalize(cameraPosition - vWp), wn = normalize((vec4(normal, 0.0) * viewMatrix).xyz), hv = normalize(vd + uSun);
           float lit = clamp(dot(reflectedLight.directDiffuse, vec3(0.333)) / max(dot(diffuseColor.rgb, vec3(0.333)), 0.002) * 1.6, 0.0, 1.0);
@@ -843,6 +879,7 @@ export class TerrainView {
     const H = (i, j) => (i >= 0 && j >= 0 && i < N && j < N) ? h[j * N + i] : w.height(x0 + i, z0 + j);
     // where an obstacle is cut into the rock, the ground mesh drops out of the way and the obstacle's own mesh shows the cut
     const open = w.featTiles && w.featTiles.has((tile.tx + 32768) * 65536 + (tile.tz + 32768)), X0 = tile.tx * w.NS, Z0 = tile.tz * w.NS;
+    const blend = this.full && this.trailDetail && lod < 2;
     const g = this._grid(m, w.NS, !open ? (i, j) => h[(j * stride) * N + i * stride] : (i, j) => { const c = w.cutNear(X0 + i * stride, Z0 + j * stride, 1.1); return h[(j * stride) * N + i * stride] + (c < -0.02 ? c - 0.3 : 0); }, (col, o, i, j, ny0, mat, kls) => {
       const I = i * stride, J = j * stride, e = stride;
       const hc = h[J * N + I], hl = H(I - e, J), hr = H(I + e, J), hu = H(I, J - e), hd = H(I, J + e);
@@ -853,6 +890,7 @@ export class TerrainView {
       const mm = this.layer[cls], i4 = o / 3 * 4;
       const kk = this.classes[cls]; kls[i4] = kk[0] * 255; kls[i4 + 1] = kk[1] * 255; kls[i4 + 2] = kk[2] * 255; kls[i4 + 3] = kk[3] * 255;
       mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = (cls === SNOW || cls === MUD || cls === BED ? 0.4 : 1) * tread * 255;
+      if (blend) this._ease(tile, col, o, I, J, cls, mat, kls);
     }, 2.5);
     if (this.trailDetail) {
       trailMargins(g,w,tile,m,stride);
@@ -876,6 +914,27 @@ export class TerrainView {
     return mesh;
   }
 
+  // High: a point of ground takes a share of the kinds within two metres of it, so the ground shader has a band to lay a
+  // ragged edge across (js/ground-high.js HIGH_EDGE) instead of the metre squares the kinds are baked in.
+  _ease(tile, col, o, I, J, cls, mat, kls) {
+    const w = this.world, N = w.NN, s = tile.s, x0 = tile.tx * w.NS, z0 = tile.tz * w.NS, A = EASE_AT; let other = false;
+    for (let q = 0; q < A.length; q += 3) {
+      const i = I + A[q], j = J + A[q + 1]; let k = cls;
+      if (i >= 0 && j >= 0 && i < N && j < N) k = s[(j * N + i) * 3];
+      else { const t = w.nearTile(x0 + i, z0 + j); if (t) k = t.s[((z0 + j - t.tz * w.NS) * N + x0 + i - t.tx * w.NS) * 3]; }
+      EASE_K[q / 3] = k; if (k !== cls) other = true;
+    }
+    if (!other || cls === ASPHALT) return;
+    const i4 = o / 3 * 4, c0 = this.pal.cls[cls]; let sum = 0, r = 0, g = 0, b = 0, m0 = 0, m1 = 0, k0 = 0, k1 = 0, k2 = 0, k3 = 0;
+    for (let q = 0; q < EASE_K.length; q++) {
+      const k = EASE_K[q]; if (k === ASPHALT) continue;
+      const f = A[q * 3 + 2], c = this.pal.cls[k], M = this.layer[k], K = this.classes[k]; sum += f; r += c[0] * f; g += c[1] * f; b += c[2] * f;
+      m0 += M[0] * f; m1 += M[1] * f; k0 += K[0] * f; k1 += K[1] * f; k2 += K[2] * f; k3 += K[3] * f;
+    }
+    col[o] *= r / sum / c0[0]; col[o + 1] *= g / sum / c0[1]; col[o + 2] *= b / sum / c0[2]; const e = 255 / sum;
+    mat[i4] = m0 * e; mat[i4 + 1] = m1 * e; kls[i4] = k0 * e; kls[i4 + 1] = k1 * e; kls[i4 + 2] = k2 * e; kls[i4 + 3] = k3 * e;
+  }
+
   // For the obstacle shapes (scenery.js `Rocks`): they are drawn as this same ground, rock underfoot, so a ledge or a
   // slot has the grain, colour, light and wet of the slickrock or granite it is cut from and no seam shows.
   rockMaterial() { const m = this._material(true); m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; return m; }
@@ -884,6 +943,13 @@ export class TerrainView {
     const mm = this.layer[ROCK], kk = this.classes[ROCK], i4 = k * 4;
     for (let c = 0; c < 4; c++) kls[i4 + c] = kk[c] * 255;
     mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = tread * 255;
+  }
+
+  // The colour of a loose stone lying on this ground (js/loose-stones.js): half the ground's own, half the rock's round here.
+  stoneShade(col, o, x, z, cls, tread) {
+    const E = this._edge || (this._edge = new Float32Array(3));
+    this._shade(E, 0, x, z, cls, tread, 1, 1, false); this._shade(col, o, x, z, cls === GRAVEL || cls === BED ? cls : ROCK, tread, 1, 1, false);
+    for (let c = 0; c < 3; c++) col[o + c] = (col[o + c] + E[c]) * 0.5;
   }
 
   // The same for any kind of ground (a surface class): the roof over a bored tunnel is drawn as the mountain round it.
@@ -955,6 +1021,7 @@ export class TerrainView {
   dispose() {
     this.scene.remove(this.group);
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    if (this.sharp) this.sharp.photo.gone = this.sharp.relief.gone = true;
     if (this.photo) { this.photo.value.gone = true; this.photo.value.dispose(); this.relief.value.gone = true; this.relief.value.dispose(); }
     this.duff?.dispose();
     this.detail.dispose(); this.bump.dispose(); this.mat.dispose(); this.matMid.dispose(); this.matFar.dispose();

@@ -14,19 +14,21 @@ const STRUGGLED = 0.6;      // the old Medium was already down to about its smal
 export const highOpen = params => HIGH_READY || !!(params && params.get("high") === "1");
 
 // Put a saved { quality, pace } right, in place. The old High is the new Medium, with the sharpness it had settled at.
-// The old Medium becomes the new one too, except on a device that could not hold even that: it goes to Low.
-export function settle(o, open = HIGH_READY) {
+// The old Medium becomes the new one too, except where that is too much: on a device that could not hold even the old
+// one, or when the caller says so (`small`: a tablet, or split screen on a computer's small chip). Those go to Low.
+export function settle(o, open = HIGH_READY, small = false) {
   if (o.look !== LOOK) {
     const p = o.pace || {};
     if (o.quality === "high") { o.quality = "medium"; if (o.pace) { o.pace = Object.assign({}, p, { medium: p.high || 1 }); delete o.pace.high; } }
-    else if (o.quality === "medium" && p.medium > 0 && p.medium <= STRUGGLED) o.quality = "low";
+    else if (o.quality === "medium" && (small || (p.medium > 0 && p.medium <= STRUGGLED))) o.quality = "low";
     o.look = LOOK;
   }
   if (o.quality !== undefined && (!GRAPHICS.some(l => l[0] === o.quality) || (o.quality === "high" && !open))) o.quality = "medium";
   return o;
 }
 // What a first-time player starts on. A tablet has a phone's chip and four times its pixels, so it starts on Low.
-export const firstQuality = (coarse, shortSide) => coarse && shortSide >= 700 ? "low" : "medium";
+export const isTablet = (coarse, shortSide) => coarse && shortSide >= 700;
+export const firstQuality = (coarse, shortSide) => isTablet(coarse, shortSide) ? "low" : "medium";
 
 // Which graphics chip is drawing the game. A gaming laptop has two, and Windows decides which one a browser gets: a page
 // can only ask (js/app.js asks for the strong one), so Settings shows the answer. Returns { name, weak } or null.

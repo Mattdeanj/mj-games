@@ -7,6 +7,9 @@ assert.deepEqual(go({ quality: "high", pace: { medium: 0.6 } }).pace, { medium: 
 assert.equal(go({ quality: "medium" }).quality, "medium");
 assert.equal(go({ quality: "medium", pace: { medium: 0.8 } }).quality, "medium");
 assert.equal(go({ quality: "medium", pace: { medium: 0.55 } }).quality, "low", "a device that could not hold the old Medium goes to Low");
+assert.equal(settle({ quality: "medium" }, false, true).quality, "low", "a tablet's old Medium, and split screen's on a small chip, goes to Low");
+assert.equal(settle({ quality: "high" }, false, true).quality, "medium", "a picked High is kept there: it is the same picture");
+assert.equal(settle({ quality: "medium", look: 2 }, false, true).quality, "medium", "and a Medium picked since is left alone");
 assert.equal(go({ quality: "low", pace: { low: 0.5 } }).quality, "low");
 assert.equal(go({ units: "km" }).quality, undefined, "a save with no choice gets the starting one");
 assert.equal(go({ quality: "medium", pace: { medium: 0.55 }, look: 2 }).quality, "medium", "only once: a Medium picked since is left alone");

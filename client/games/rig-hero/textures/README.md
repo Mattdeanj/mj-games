@@ -6,6 +6,12 @@ Each square is a photo divided by its own average, so in the game it adds grain 
 The photos are from Poly Haven (polyhaven.com), released as CC0 (public domain):
 rock_boulder_dry, sandstone_cracks, rock_ground, floor_pebbles_01, forrest_ground_01, sand_01, brown_mud_03, snow_02.
 
+# High graphics
+
+`high/`: larger photos and shapes for High graphics only, built by `tools/rig-hero/ground-high.py` from Poly Haven's CC0
+textures: rock_boulder_dry, sandstone_cracks, rock_ground, rocky_trail, forrest_ground_01, sand_01, brown_mud_03,
+snow_02, marble_cliff_04, marble_cliff_05, asphalt_pit_lane, aerial_asphalt_01.
+
 # Relief and leaves
 
 `relief.jpg`: the shape of the same eight surfaces (red and green: the photo's normal map; blue: its height), from the

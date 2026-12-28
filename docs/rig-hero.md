@@ -179,7 +179,7 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
 - **What each draws.** Low is unchanged. Medium is what High was: sharpness up to 2, 4096 shadows over 112 m, crease shading, true reflections, thick grass, trees in full out to 162 m. The lighter Medium of before is gone, so anything older in this file about "Medium" describes that one, and "High only" now means "not on Low".
 - **In code** the test is `quality !== "low"` for all of that. `quality === "high"` is only for the new High.
 - **High waits** (`js/quality.js`): its key is greyed until `HIGH_READY` is true. `?high=1` in the address opens it for trying out.
-- **Older saves** (`settle`, once, marked `look: 2`): High becomes Medium with the sharpness it had settled at. Medium becomes the new Medium, except on a device whose picture was already down to about its smallest: that goes to Low. Split screen's own setting follows the same rule.
+- **Older saves** (`settle`, once, marked `look: 2`): High becomes Medium with the sharpness it had settled at. Medium becomes the new Medium, except on a device whose picture was already down to about its smallest, on a tablet, and for split screen on a computer's small chip: the new Medium draws about twice the old one, so those go to Low.
 - **New players** start on Medium; a tablet (touch, short side 700 or more) on Low.
 - **Graphics chip.** On a computer, Settings names the chip the game runs on, and says how to change it when it is the small one in the processor. Chrome on Windows does not let a page choose (Chrome's own docs: it uses the adapter its other work is on, usually the integrated one).
 - **High, step 1: light** (target: an RTX 4060 laptop, 2880 x 1800).
@@ -187,7 +187,13 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
   - `js/ao.js`: shade where things meet, at half size, in place of Medium's crease shading.
   - `js/natural.js`: foliage and grass moved from emerald toward olive. More sun, a brighter exposure; less of both on pale ground (slickrock, desert, cities).
   - Cost over ten frames (`node tests/high.mjs t9`): 624 calls and 4.08 M triangles against Medium's 487 and 3.35 M. **Not yet run on a real graphics chip.**
-- Checks: `node tests/quality.mjs`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
+- **High, step 2: ground and rock.** Medium and Low neither draw nor download any of it.
+  - `textures/high/` (13.9 MB, built by `tools/rig-hero/ground-high.py`): 2048 px photos of the eight kinds of ground, each with its shape (slope and height, 1024 px), two whole cliff faces, and asphalt. The game starts on the Medium photos and changes over when all are in. The site's offline worker keeps them the first time they are used, and the phone copy leaves them out.
+  - `js/ground-high.js`: the ground is traced through its height map out to 30 m, so stones stand proud, hide what is behind them and shade each other. The traced surface is never above the drawn one, so the tyres still stand on what the physics uses. Bare rock also wears a cliff face 13 to 16 m across. Farther off each photo is laid over itself turned and larger, so it does not repeat as a grid.
+  - Where kinds of ground meet, `TerrainView._ease` spreads each kind over two metres and the shader (`HIGH_EDGE`) draws a ragged line through the spread. Looks only: grip still changes where the bake says.
+  - `js/loose-stones.js`: up to 14 cm stones within 26 m of the rig on numbered trails, fixed by place. Looks only.
+  - `roadLook`: circuits, mountain roads and towns get asphalt grain, stains, cracks and worn paint. Cities' open ground wears asphalt in place of soil.
+- Checks: `node tests/quality.mjs`, `node tests/high.mjs <trail>`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
 
 ## Keeping it smooth (owner, 2026-12-24: "make sure this isn't laggy ... like a production game")
 

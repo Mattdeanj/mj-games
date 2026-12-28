@@ -9,6 +9,7 @@ const SRC = path.join(ROOT, "client/games/rig-hero"), ART = path.join(ROOT, "cli
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, "../rh-artifact"));
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 for (const d of ["css", "js", "vendor", "models", "textures", "data"]) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });
+fs.rmSync(path.join(OUT, "textures/high"), { recursive: true, force: true });      // High graphics is for a gaming computer on the site: without these it wears the Medium photos
 const copy = (from, to, keep) => { fs.mkdirSync(path.join(OUT, to), { recursive: true }); for (const f of fs.readdirSync(path.join(ART, from))) if (keep(f)) fs.copyFileSync(path.join(ART, from, f), path.join(OUT, to, f)); };
 copy("trails", "art/trails", f => /^t\d+\.webp$/.test(f));
 copy("gear/prints", "art/gear/prints", f => f.endsWith(".webp"));

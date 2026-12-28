@@ -16,7 +16,7 @@
 //    on this computer still talk to each other directly.
 import { pull, padType, TYPE_NAME } from "./gamepad.js";
 import { Net, serverBase, slotOf, wake } from "./net.js";
-import { GRAPHICS, HIGH_NOTE, highOpen, settle } from "./quality.js";
+import { GRAPHICS, HIGH_NOTE, highOpen, settle, chipOf } from "./quality.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
@@ -143,7 +143,10 @@ class Seat {
 // ---------------------------------------------------------------- the join screen and the two frames
 export class Split {
   constructor(app) { this.app = app; this.pads = new SeatPads(() => navigator.getGamepads ? navigator.getGamepads() : []); this.on = false; this.trail = ""; this.seats = []; this.waiting = []; this.files = new Map(); this.root = null; this.online = ""; this.code = ""; this.room = null; }
-  get cfg() { const s = this.app.save, c = s.split && typeof s.split === "object" ? s.split : (s.split = {}); if (c.layout !== "stack") c.layout = "side"; if (!c.quality) c.quality = "medium"; settle(c, highOpen(this.app.params)); if (!Array.isArray(c.kid)) c.kid = [false, false]; return c; }
+  get cfg() { const s = this.app.save, c = s.split && typeof s.split === "object" ? s.split : (s.split = {}); if (c.layout !== "stack") c.layout = "side"; if (!c.quality) c.quality = "medium"; settle(c, highOpen(this.app.params), c.look === undefined && this._small()); if (!Array.isArray(c.kid)) c.kid = [false, false]; return c; }
+  // The trail is drawn twice here, which is more than a computer's small chip can do at Medium: a split screen not set
+  // since Medium became the full picture starts on Low there. Asked once a save.
+  _small() { const r = this.app.renderer, k = r && chipOf(r.getContext()); return !!(k && k.weak); }
   shared() { const s = this.app.settings, o = {}; for (const k of SHARED) o[k] = s[k]; o.quality = this.cfg.quality; return o; }
   seat(n, win) { const s = this.seats[n - 1]; if (s) s.win = win; return s || null; }
 
