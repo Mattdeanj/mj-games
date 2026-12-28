@@ -26,7 +26,7 @@ const SAY = { radiator: "Radiator holed. Go easy on the gas or the engine cooks.
 
 // A rival's weapons: the same ones the player has, worked by the computer and heard from where it stands.
 class RivalArms extends Gadgets {
-  constructor(g, c) { super({ rig: c.rig, veh: c.veh, model: c.model, gear: new Set(), world: g.world, scene: g.scene, parts: g.parts, app: g.app, settings: g.settings, sound: g.sound, derby: g.derby, convoy: null, net: null, done: false, get paused() { return g.paused; }, feel: { tap() {} }, input: {}, hud: { bare: true, say() {} } }); this.real = g; }
+  constructor(g, c) { super({ rig: c.rig, veh: c.veh, model: c.model, gear: new Set(), world: g.world, scene: g.scene, parts: g.parts, app: g.app, settings: g.settings, sound: g.sound, derby: g.derby, guns: () => g.guns(), convoy: null, net: null, done: false, get paused() { return g.paused; }, feel: { tap() {} }, input: {}, hud: { bare: true, say() {} } }); this.real = g; }
   _burst(f, type, q, gain, len) { const a = this.g.veh.p, b = this.real.veh.p, d = Math.hypot(a[0] - b[0], a[2] - b[2]); super._burst(f, type, q, gain / (1 + d * 0.09), len); }
 }
 
