@@ -2020,6 +2020,9 @@ photographs. Garage pictures are studio renders of the models (`art/rigs/<id>.we
 The US Ranger has its own generator. Run `node tools/rig-hero/rigs/ford-ranger-raptor.mjs` from the repository
 root with the detail kit dependencies installed. Leave `DRAFT` unset for baked shading and meshopt packing.
 The shell follows curved cross sections, with separate lamp pockets, bed liner, cockpit and LT285/70R17 wheels.
+Its nose is one curved surface: `skin` turns the corner in plan (`corner`, `lean`, `turn`), and `wrap(u, y)` walks along it
+from the centre line, so the lamps, grille, letters and bumper are outlines drawn on that surface with `panels.mjs` and
+bend round into the wing. Move a lamp by moving its outline, not by placing boxes in front of the body.
 Only the Ranger limits bright peaks in its local reflection probe. Its front arms follow each hub separately
 and the rear axle carries the Watts linkage. These transforms only read wheel positions. Run `node tests/models.mjs`
 in `client/games/rig-hero` to check both cross-axle poses, dirt materials and the mobile budget. Refresh the
