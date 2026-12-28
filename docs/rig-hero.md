@@ -1937,7 +1937,11 @@ where you tap.
 - **Few keys.** Drive (the last trail in one tap), five labels, and Ways to play: race, recovery jobs, split screen, tracks and
   places, and the other MJ Games. A new mode goes in `waysToPlay`. How to drive is in Settings, and on the screen until the first drive.
 - **It moves.** `CampView` is a `TripView`: tapping Trails leans the same camera in to the map (`App.takeCamp` hands the picture to
-  `js/trip.js`), tapping Garage rides up the road and the garage opens behind it. Reduced motion cuts instead.
+  `js/trip.js`), tapping Garage rides up the road. The ride comes to
+  rest where the garage's own camera stands (`_doorPose`; the camp's garage front has the workshop's measures), its last picture is
+  held while the garage is built, and `GarageView.enter` carries on from the same spot: a fade, and the rig drives out of the door.
+  Move the workshop's front or the lot's camera and `_doorPose` and `_atShop` have to follow. Reduced motion cuts instead.
+- The camp's look (fire, props, garage front, backdrops in `textures/camp/`, 680 KB) is from the outside model Astra, `astra/camp-look`.
 - **Labels** are placed over their things on every picture, pushed apart where two would touch, and always whole and on the screen;
   a stalk points to the thing when the label had to move. A tap near the thing itself counts too.
 - **Never waited for.** The keys come first. Behind them is the camp as it was last time, a small JPEG kept with the saved copy of
@@ -1945,7 +1949,7 @@ where you tap.
 - **Low** draws the camp once, keeps the picture and lets the 3D go; it is drawn again when the rig, its gear, the trail, the light
   or the screen's shape changes.
 - **One 3D picture at a time.** `App._leaveCamp` ends it before any other screen or a drive.
-- Cost on Medium: 130 to 185 draw calls and 170,000 to 280,000 triangles (a trail draws more). Not timed on a real phone.
+- Cost on Medium: 140 to 197 draw calls and 225,000 to 340,000 triangles (a trail draws more). Not timed on a real phone.
 - Nothing grows in the camera's view (`_clearing`). New scenery in `js/trailhead.js` that is not an instanced plant can stand in the
   camp: look at every kind of country after changing it.
 - Check: `node client/games/rig-hero/tests/camp.mjs` (`VIEW=phone` for one screen, `SHOT=dir` for pictures).

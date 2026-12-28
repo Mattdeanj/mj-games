@@ -11,7 +11,7 @@ import { RIG } from "./rigs.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
-const miles = m => (m / 1609.34).toFixed(1) + " mi", KEPT = "rig-hero-home";
+const miles = m => (m / 1609.34).toFixed(1) + " mi", KEPT = "rig-hero-home", LOOK = 2;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
 const ICON = {
   trails: "M2 20 9 7l4 7 3-4 6 10z M9 7v0",
   tracks: "M5 21V3 M5 4h13l-3 4 3 4H5",
@@ -69,7 +69,7 @@ export function openHome(app, warm) {
 
   let view = null, riding = false, room = null; const shape = () => app.menu.clientWidth + "x" + app.menu.clientHeight;
   // the garage is up the road, and the camera goes there first
-  const ride = async () => { if (riding) return; if (low || !view || view.dead || !view.settled()) return app.garage(); riding = true; app.menu.classList.add("riding"); const v = view; await v.ride(); if (app.campView === v && pic.isConnected) app.garage(); };
+  const ride = async () => { if (riding) return; if (low || !view || view.dead || !view.settled()) return app.garage(); riding = true; app.menu.classList.add("riding"); const v = view, from = await v.ride(); if (app.campView === v && pic.isConnected) app.garage(false, null, from); };
   const gear = S.gear.length, spots = [
     tile("trails", "Trails", trails.length + " to drive", () => { if (!riding) app.pickTrail(states()); }, "spot"),
     tile("garage", "Garage", rig.name + (gear ? " · " + gear + " gear" : ""), ride, "spot"),
@@ -101,7 +101,7 @@ export function openHome(app, warm) {
   keepCopy();
 
   // ---- the picture
-  const mud = S.mud && S.mud[rig.id], ids = app.build(), light = lightNow(), keyOf = () => [rig.id, ids.join("+"), next && next.id, light, mud ? Math.round(mud.m * 9) + "." + Math.round(mud.d * 9) : "", S.convoy || "", low ? "low" : "", shape()].join("|").replace(/["<>&]/g, "");
+  const mud = S.mud && S.mud[rig.id], ids = app.build(), light = lightNow(), keyOf = () => [rig.id, ids.join("+"), next && next.id, light, mud ? Math.round(mud.m * 9) + "." + Math.round(mud.d * 9) : "", S.convoy || "", low ? "low" : "", shape(), LOOK].join("|").replace(/["<>&]/g, "");
   const here = () => pic.isConnected && app.menu.classList.contains("camp"); let run = 0;
   const keepStill = async v => { const key = keyOf(), src = await v.still(); if (!src || !here()) return false; app._still = { key, rig: rig.id, src }; const n = el("img", "camp-still"); n.alt = ""; n.src = src; n.dataset.key = key; n.dataset.rig = rig.id; try { await n.decode(); } catch (e) { /* shown all the same */ } if (!here()) return false; pic.querySelector(".camp-still").replaceWith(n); keepCopy(); return true; };
   const wait = (test, ms) => new Promise(done => { const t0 = performance.now(), look = () => { if (test()) return done(true); if (!here() || performance.now() - t0 > ms) return done(false); setTimeout(look, 60); }; look(); });
