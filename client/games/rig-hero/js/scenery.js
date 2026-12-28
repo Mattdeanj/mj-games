@@ -775,6 +775,7 @@ export class Forest {
   _grown(plants) {
     const old = [this.mat, this.matLow, this.depth, ...Object.values(this.geo)];
     this.plants = plants; this.geo = {}; this.mat = highPlantMaterial(0.0035, 0.035, this.time, SNOWFALL); this.matLow = highPlantMaterial(0.05, 0.012, this.time, SNOWFALL); this.depth = highPlantDepth();
+    if (this.trailDetail) this.mat.defines = { RH_TRAIL_BARK: 1 };
     this.replant = [...this.tiles.keys()]; this.replanted = () => { for (const o of old) o.dispose(); };
   }
   _replant() {
@@ -1054,6 +1055,9 @@ export class Grass {
   }
   _scanned(plants) {
     for (const k of this.kinds) { this.scene.remove(k.im); k.im.geometry.dispose(); k.im.dispose(); }
+    // The palette already accounts for the local grass colour. Reserve
+    // most of the dry tips for open country, away from the ferns.
+    this.dryTips = ({ forest: .20, pine: .36, sierra: .48, alpine: .32 })[this.world.meta.biome] ?? .85;
     Object.assign(this, MEADOW); this.high = true; this.under *= 2; this.meadow = !!(this.view && this.view.pal.direct); this.cx = Infinity; this.job = null;
     this.kinds = [this._mesh(plants.geo("tuft", 0), 1), this._mesh(plants.geo("clump", 1), 0.8), this._mesh(plants.geo("tuft", 2), 1.1), this._mesh(plants.geo("fern", 0), 0.75), this._mesh(plants.geo("fern", 1), 0.6)];
     this.grassKinds = 3; for (const k of this.kinds) { k.M = new Float32Array(this.max * 16); k.C = new Float32Array(this.max * 3); }
@@ -1092,8 +1096,12 @@ export class Grass {
       const y = w.ground(px, pz); if (w.waterDepth(px, pz, y) > 0) continue;
       const fade = Math.min(1, (REACH - d) / 8), sc = (0.6 + h * 0.75) * fade * (thin < 1 ? Math.min(1.45, 1 / Math.sqrt(thin)) : 1); if (sc < 0.05) continue;
       // Group undergrowth in drifts. Keep the same cell, density limit and tread exclusions.
-      const drift = this.high && this.view.trailDetail
-        ? .5 * Math.sin(px * .57 + pz * .31) + .5 * Math.sin(pz * .83 - px * .27) : 0;
+      let drift = 0;
+      if (this.high && this.view.trailDetail) {
+        const bend = Math.sin(px * .18 - pz * .143);
+        drift = .46 * Math.sin(px * .57 + pz * .31 + 1.6 * bend)
+              + .38 * Math.sin(pz * .83 - px * .27 - bend) + .16 * bend;
+      }
       const fernHere = !grass && h2 < (this.high ? 0.16 + .135 * drift : 0.45), G = this.grassKinds, K = this.kinds[fernHere ? G + (i & 1) % (this.kinds.length - G) : (Math.imul(i, 7) + Math.imul(j, 13) >>> 0) % G];
       if (K.n >= this.max) continue;
       const yaw = h3 * 40, k = 0.8 + h2 * 0.45, A = K.M || K.im.instanceMatrix.array, C = K.C || K.im.instanceColor.array, o = K.n * 16;
@@ -1110,9 +1118,9 @@ export class Grass {
       const own = this.meadow && this.view._sat(px, pz) ? this.view._tint : null;      // and is as green as the picture is there
       const col = own ? [own[0] * 1.1, own[1] * 1.1, own[2] * 0.8] : fernHere ? this.veg : this.col, b = fernHere ? k * 1.5 : k; C[K.n * 3] = col[0] * b; C[K.n * 3 + 1] = col[1] * b; C[K.n * 3 + 2] = col[2] * b;
       if (drift) {
-        const straw = Math.max(0, .42 - drift);
+        const straw = Math.max(0, .42 - drift) * this.dryTips * (fernHere ? .18 : 1);
         C[K.n * 3] *= 1 + .35 * straw;
-        C[K.n * 3 + 1] *= .94 - .12 * straw;
+        C[K.n * 3 + 1] *= 1 - .16 * straw;
         C[K.n * 3 + 2] *= 1 - .09 * straw;
       }
       K.n++;
