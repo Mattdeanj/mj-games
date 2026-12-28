@@ -368,7 +368,7 @@ export class Gadgets {
     const cam = g._camera.bind(g); g._camera = (dt, snap) => { if (T.hold > 0 && !snap) return; cam(dt, snap); };
     T.dates = ["Nov 5, 1955", "Oct 21, 2015", "Sep 2, 1885", "Oct 26, 1985"]; T.trails = []; T.armed = true; T.ready = true;
     this.set("circuits", true);
-    g.hud.say("Time circuits are on. Take it to 88 miles an hour.", 6);
+    g.hud.tip("Time circuits are on. Take it to 88 miles an hour.", 6);
   }
   _flash(k) { const f = this.tj.flash; if (!f) return; const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches; f.style.transition = "none"; f.style.opacity = String(calm ? k * 0.35 : k); void f.offsetWidth; f.style.transition = "opacity " + (0.35 + k * 0.5) + "s ease-out"; f.style.opacity = "0"; }
   // jagged bolts between points on the body's box, redrawn every frame they show

@@ -320,7 +320,7 @@ export class Playground {
   }
   _goal(id) {
     const g = this.g, sv = g.app.save; if (!sv) return; const d = sv[this.doneKey] = sv[this.doneKey] || {}; if (d[id]) return;
-    d[id] = 1; if (g.app.persist) g.app.persist(); const t = this.goals.find(q => q[0] === id); g.hud.say("Challenge done: " + t[1] + ". " + Object.keys(d).length + " of " + this.goals.length + ".", 6); g.sound.click();
+    d[id] = 1; if (g.app.persist) g.app.persist(); const t = this.goals.find(q => q[0] === id); g.hud.news("Challenge done: " + t[1] + ". " + Object.keys(d).length + " of " + this.goals.length + ".", 6); g.sound.click();
   }
   _ft(m) { return this.g.settings.units === "km" ? m.toFixed(1) + " m" : Math.round(m * 3.281) + " ft"; }
   // Everything that is measured: the flex ramp, the pyramid, the teeter, the cars, the hill, the jump, the rally, the mud run, the tug.
@@ -345,7 +345,7 @@ export class Playground {
       let load = on ? dz : 0, any = on; for (const q of others) { const qz = q.p[2] - T.zc; if (Math.abs(q.p[0] + 33) < 1.9 && Math.abs(qz) < 7.4 && q.p[1] < T.gy + 4.5) { any = true; load += qz; } }      // (a friend's rig tips it too, so it lies the same way on every screen)
       if (any) { const want = load > 0.5 ? 1 / 7 : load < -0.5 ? -1 / 7 : T.s; T.s += Math.max(-dt * 0.11, Math.min(dt * 0.11, want - T.s)); this.plank.rotation.x = Math.atan(T.s); }
       if (on && !T.on) T.from = dz > 0 ? 1 : -1;
-      if (!on && T.on && up && Math.abs(x + 33) < 1.9 && (z - T.zc) * T.from < -7) { hud.say("Across the teeter-totter.", 3); this._goal("teeter"); }
+      if (!on && T.on && up && Math.abs(x + 33) < 1.9 && (z - T.zc) * T.from < -7) { hud.news("Across the teeter-totter.", 3); this._goal("teeter"); }
       T.on = on; }
     // crush cars
     { let flat = 0; const press = (c, wheels, mine) => { for (const wh of wheels) if (wh.contact && Math.abs(wh.cx + 33) < 2.2 && Math.abs(wh.cz - c.zc) < 1.0 && c.q < 1) { c.q = Math.min(1, c.q + dt * 2.5); c.grp.scale.y = 1 - 0.5 * c.q; if (mine) this._crushed = true; } };
@@ -364,28 +364,28 @@ export class Playground {
     // Moon Shot: in the air over the gap, then down on the landing
     { const inLane = Math.abs(x - 252) < 7;
       if (inLane && z < 32 && z > 19 && !W.some(q => q.contact) && v.p[1] > P.base + 3) C.moon = 3;
-      else if (C.moon > 0) { C.moon -= dt; if (inLane && z < 17 && z > -16 && W.filter(q => q.contact).length >= 3 && up) { C.moon = 0; hud.say("Moon Shot cleared.", 4); this._goal("moon"); } } }
+      else if (C.moon > 0) { C.moon -= dt; if (inLane && z < 17 && z > -16 && W.filter(q => q.contact).length >= 3 && up) { C.moon = 0; hud.news("Moon Shot cleared.", 4); this._goal("moon"); } } }
     // the rally loop
     { const Rl = P.rally, n = Rl.length; let bi = 0, bd = 1e9;
       if (z > 180) for (let i = 0; i < n; i++) { const d = (Rl[i][0] - x) * (Rl[i][0] - x) + (Rl[i][1] - z) * (Rl[i][1] - z); if (d < bd) { bd = d; bi = i; } }
       bd = Math.sqrt(bd);
       if (C.rally) {
         const r = C.rally; r.t += dt; live = "Rally · " + lapTime(r.t).slice(0, -1);
-        if (bd > 13) { C.rally = null; hud.say("Off the road: that rally run is not timed.", 4); }
+        if (bd > 13) { C.rally = null; hud.news("Off the road: that rally run is not timed.", 4); }
         else if (bi > r.max && bi - r.max < 14) r.max = bi;
         else if (r.max > n - 12 && bi <= 2) { C.rally = null; this._rec("rally", r.t, true, "Rally " + lapTime(r.t), lapTime(this.bests.rally || r.t)); if (r.t < 80) this._goal("rally"); }
-      } else if (bd < 7 && bi >= 1 && bi <= 3 && v.v[0] > 1.5) { C.rally = { t: 0, max: bi }; hud.say("Rally run started. Stay on the gravel.", 3); } }
+      } else if (bd < 7 && bi >= 1 && bi <= 3 && v.v[0] > 1.5) { C.rally = { t: 0, max: bi }; hud.news("Rally run started. Stay on the gravel.", 3); } }
     // the mud run: stop on the line, wait for the lights, time to the far end
     { const M = P.mudrun, lane = M.x.findIndex(lx => Math.abs(x - lx) < 4.5), R = C.mud;
-      if (!R) { if (lane >= 0 && z > M.z0 + 0.5 && z < M.z0 + 9 && v.speed < 0.4) { C.mudWait = (C.mudWait || 0) + dt; if (C.mudWait > 1.5) { C.mud = { t: -3, lane, n: 3 }; C.mudWait = 0; hud.flash("3", "Mud run · leave on GO"); } } else C.mudWait = 0; }
+      if (!R) { if (lane >= 0 && z > M.z0 + 0.5 && z < M.z0 + 9 && v.speed < 0.4) { C.mudWait = (C.mudWait || 0) + dt; if (C.mudWait > 1.5) { C.mud = { t: -3, lane, n: 3 }; C.mudWait = 0; hud.call("3", "Mud run · leave on GO"); } } else C.mudWait = 0; }
       else { R.t += dt;
-        if (R.t < 0) { const n = Math.ceil(-R.t); if (n !== R.n) { R.n = n; hud.flash(String(n), "Mud run"); } if (z < M.z0 - 0.3) { C.mud = null; hud.flash("Jumped the start", "Line up again"); } }
-        else { if (!R.go) { R.go = true; hud.flash("GO", "Mud run"); g.sound.click(); } live = "Mud run · " + lapTime(R.t).slice(0, -1);
+        if (R.t < 0) { const n = Math.ceil(-R.t); if (n !== R.n) { R.n = n; hud.call(String(n), "Mud run"); } if (z < M.z0 - 0.3) { C.mud = null; hud.call("Jumped the start", "Line up again"); } }
+        else { if (!R.go) { R.go = true; hud.call("GO", "Mud run"); g.sound.click(); } live = "Mud run · " + lapTime(R.t).slice(0, -1);
           if (z < M.z1) { C.mud = null; this._rec("mud", R.t, true, "Mud run " + lapTime(R.t), lapTime(this.bests.mud || R.t)); } else if (lane < 0 || R.t > 120) C.mud = null; } } }
     // tug of war: strapped on the pad, whoever drags the pair 6 m wins
     { const c = g.convoy, T = P.pad;
       if (c && c.strap && Math.abs(x - T.x) < T.hl + 4 && Math.abs(z - T.z) < T.hw + 3) { const mid = (x + c.veh.p[0]) / 2; if (C.tug == null) { C.tug = mid; hud.say("Strap on. Pull!", 3); }
-        else if (Math.abs(mid - C.tug) > 6) { const mine = (x - c.veh.p[0]) * (mid - C.tug) > 0; hud.flash(mine ? "You win" : (c.remote ? c.name : c.rig.name) + " wins", "Tug of war"); C.tug = mid; } live = live || "Tug of war"; }
+        else if (Math.abs(mid - C.tug) > 6) { const mine = (x - c.veh.p[0]) * (mid - C.tug) > 0; hud.call(mine ? "You win" : (c.remote ? c.name : c.rig.name) + " wins", "Tug of war"); C.tug = mid; } live = live || "Tug of war"; }
       else C.tug = null; }
     this.pz = z; this.live = live;
   }
@@ -432,7 +432,7 @@ export class Playground {
     this.list(false); this._put(s.x, s.z, s.hd); this.armed = s.ex != null ? s : null; this.away.delete(s.id); this.cur = {};
     if (s.id === "teeter" && this.tt) { this.tt.s = 1 / 7; this.plank.rotation.x = Math.atan(1 / 7); }
     if (s.id === "crush" && this.cars) { this._crushed = false; for (const c of this.cars) { c.q = 0; c.grp.scale.y = 1; } }
-    g.hud.flash(s.name, s.rating ? level(s.rating) : this.title); g.hud.say(g._obNote(s), 7); g.hud.sync(); g.sound.click();
+    g.hud.flash(s.name, s.rating ? level(s.rating) : this.title); g.hud.tip(g._obNote(s), 7); g.hud.sync(); g.sound.click();
   }
   // "Back to trail" here: back to the start of the obstacle the rig is in, else upright where it stands (out of deep water).
   reset() {
@@ -482,14 +482,14 @@ export class Playground {
       if (d > 14) this.away.add(s.id);
       else if (d < 7 && !this.armed && this.away.has(s.id)) {
         this.away.delete(s.id); this.armed = s;
-        hud.flash(s.name, level(s.rating)); hud.say(g._obNote(s), 8);
+        hud.flash(s.name, level(s.rating)); hud.tip(g._obNote(s), 8);
       }
     }
     const a = this.armed;
     if (a && !g.done) {
       const dEnd = Math.hypot(a.ex - x, a.ez - z), len = Math.hypot(a.ex - a.x, a.ez - a.z);
       if (dEnd < 5 && v.upY > 0.5) {
-        this.armed = null; hud.say("Conquered: " + a.name + ".", 4); g.sound.click();
+        this.armed = null; hud.news("Conquered: " + a.name + ".", 4); g.sound.click();
         if (g.app.conquer && !g.kid) g.app.conquer(g.trailId, a.name, g.rig.id, g.ci || (g.ci = rigStats(g.rig, [...g.gear]).score));
         if (g.net) g.net.event("conquer", { text: a.name });
         if (a.id === "wall") this._goal("wall"); if (a.id === "kahuna" && v.pressure === 0) this._goal("kahuna");
@@ -507,14 +507,14 @@ export class Playground {
         const t = this.lapT, was = this.best;
         if (!was || t < was) { this.best = t; const sv = g.app.save; if (sv) { (sv.playLap = sv.playLap || {})[g.rig.id] = +t.toFixed(2); if (g.app.persist) g.app.persist(); } }
         if (t < 50) this._goal("lap50");
-        hud.flash("Lap " + lapTime(t), was && t >= was ? "Best " + lapTime(was) : was ? "New best, by " + (was - t).toFixed(2) + " s" : "First timed lap in this rig");
-      } else hud.say("Lap started. Stay on the road and it is timed.", 3);
+        hud.call("Lap " + lapTime(t), was && t >= was ? "Best " + lapTime(was) : was ? "New best, by " + (was - t).toFixed(2) + " s" : "First timed lap in this rig");
+      } else hud.news("Lap started. Stay on the road and it is timed.", 3);
       this.lapOn = true; this.lapT = 0;
     }
     this.prevS = on ? s : -1;
     const dl = this.lapOn ? "Lap " + lapTime(this.lapT).slice(0, -1) : this.best ? "Best lap " + lapTime(this.best) : "";
     if (hud.dist.textContent !== dl) hud.dist.textContent = dl;
-    if (this.tip > 0 && (this.tip -= dt) <= 0) hud.say("Drive anywhere. Go to, top left, sets you down at any spot. Only laps of the oval are timed.", 8);
+    if (this.tip > 0 && (this.tip -= dt) <= 0) hud.tip("Drive anywhere. Go to, top left, sets you down at any spot. Only laps of the oval are timed.", 8);
     // the fire, the flags, the balloons
     const df = Math.hypot(this.fire[0] - x, this.fire[2] - z);
     if (!still) {

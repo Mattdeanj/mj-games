@@ -87,6 +87,7 @@ node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 node client/games/rig-hero/tests/touch.mjs            # after touching a held control or the page's touch rules: pedals and pad come on and let go, the browser keeps out ("Touch check passed.")
+node client/games/rig-hero/tests/tips.mjs             # Settings, Tips and Announcements: each takes its own lines off, key answers stay ("Tips check passed.")
 node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, kerb or pavement mesh: rigs stand on what is drawn, not in it ("Stands-on check passed.")
 node client/games/rig-hero/tests/kid.mjs             # Kid controls: four "children" drive trails and roads ("Kid controls check passed."; LONG=1 drives them end to end)
 node client/games/rig-hero/tests/kid-fly.mjs         # Kid controls in the air ("Kid flying check passed.")
@@ -129,6 +130,13 @@ node client/games/rig-hero/tests/trip.mjs            # the trail menu: every tra
   there Settings says how to add the game to the home screen, where `manifest.webmanifest` (`display: fullscreen`) and the
   `apple-mobile-web-app-capable` tag open it with no browser bars.
 - Not checked on a real iPhone or iPad: the checks run in headless Chrome with a touch screen emulated.
+
+## Tips and announcements (owner, 2026-12-28: "you should be able to turn it off if you want")
+Two switches in Settings, both on to begin with: Tips (`settings.tips`) and Announcements (`settings.news`). A new message picks its call in `js/hud.js`:
+- `hud.tip(text, secs)`: how to drive something, or what to try when stuck.
+- `hud.news(text, secs)` for a line and `hud.flash(title, sub)` for a banner: names of places, what was conquered, what other drivers are doing.
+- `hud.say(text, secs)` and `hud.call(title, sub)` always show. Only for what the driver would be lost without: the answer to a key,
+  why the rig will not go, a start signal, a timed result or a trail score, a friend's request, the connection.
 
 ## Kid controls (`js/kid.js`, `js/kid-ui.js`; owner, 2026-12-27: "make it easier for a toddler to play this game")
 
