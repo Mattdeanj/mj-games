@@ -15,7 +15,7 @@ const R = Math.random, clamp = (x, a, b) => x < a ? a : x > b ? b : x, V = new T
 const LEAP = 3.2, SPEED = 9;      // m ahead of the Tumbler's middle it comes out; m/s it leaves with at the least
 
 export function remake(v, rig, gear, world, aids) {
-  const keep = { tc: v.tc, mode: v.mode, time: v.time, rain: v.rain }, nv = new Vehicle(rig, gear, world, { rockMu: world.meta.biome === "slickrock" ? 1.16 : 1 }); if (aids) aids(nv);
+  const keep = { launched: v.launched, blasts: v.blasts, tc: v.tc, mode: v.mode, time: v.time, rain: v.rain }, nv = new Vehicle(rig, gear, world, { rockMu: world.meta.biome === "slickrock" ? 1.16 : 1 }); if (aids) aids(nv);
   for (const k of Object.keys(v)) if (!(k in nv)) delete v[k];
   Object.assign(v, nv, keep); return v;
 }
