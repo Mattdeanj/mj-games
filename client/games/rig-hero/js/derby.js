@@ -28,7 +28,7 @@ const SAY = { radiator: "Radiator holed. Go easy on the gas or the engine cooks.
 
 // A rival's weapons: the same ones the player has, worked by the computer and heard from where it stands.
 class RivalArms extends Gadgets {
-  constructor(g, c) { super({ rig: c.rig, veh: c.veh, model: c.model, gear: new Set(), world: g.world, scene: g.scene, parts: g.parts, app: g.app, settings: g.settings, sound: g.sound, derby: g.derby, convoy: null, net: null, done: false, get paused() { return g.paused; }, feel: { tap() {} }, input: {}, hud: { bare: true, say() {} } }); this.real = g; }
+  constructor(g, c) { super({ rig: c.rig, veh: c.veh, model: c.model, gear: new Set(), guns: () => g.guns(), world: g.world, scene: g.scene, parts: g.parts, app: g.app, settings: g.settings, sound: g.sound, derby: g.derby, convoy: null, net: null, done: false, get paused() { return g.paused; }, feel: { tap() {} }, input: {}, hud: { bare: true, say() {} } }); this.real = g; }
   _burst(f, type, q, gain, len) { const a = this.g.veh.p, b = this.real.veh.p, d = Math.hypot(a[0] - b[0], a[2] - b[2]); super._burst(f, type, q, gain / (1 + d * 0.09), len); }
 }
 
@@ -50,7 +50,7 @@ export class Derby extends Arena {
       const rig = RIG[seats[k].rig]; if (!rig) continue; let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); continue; }
       const gear = new Set([...(seats[k].gear || []), ...(rig.comes || [])]), veh = new Vehicle(rig, gear, this.w, {}), n = (names.get(rig.name) || 0) + 1; names.set(rig.name, n); veh.rain = g.rain;
       const model = buildRig(rig, veh, gear, asset), c = { rig, veh, model, name: n > 1 ? rig.name + " (" + n + ")" : rig.name }; g.scene.add(model.root);
-      add(c, k + 1); c.drv = new DerbyDriver(this.setup.level, (this.setup.seed || 1) + k * 13); if (c.rig.cannon && this.setup.weapons) aimGun(c.veh); else if (c.arms.length && this.setup.weapons) { c.arm = new RivalArms(g, c); } c.tag = this._plate(c); g.scene.add(c.tag);
+      add(c, k + 1); c.drv = new DerbyDriver(this.setup.level, (this.setup.seed || 1) + k * 13); if (c.rig.cannon && this.setup.weapons) aimGun(c.veh); else if (c.arms.length && this.setup.weapons) { c.armed = true; } c.tag = this._plate(c); g.scene.add(c.tag);
     }
     g.strike = s => this.strike(s); this.heat = new Heat(this, this.cars, (e, h) => this._told(e, h)); this.me = this.cars[0];
   }
@@ -65,7 +65,7 @@ export class Derby extends Arena {
     }
     for (let j = 0; j < S.rivals.length; j++) {
       const rig = RIG[S.rivals[j].rig]; if (!rig) continue; let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); continue; } if (g.gone) return;
-      const k = S.men.length + j, m = (names.get(rig.name) || 0) + 1; names.set(rig.name, m); const name = m > 1 ? rig.name + " (" + m + ")" : rig.name, r = new RemoteRig(g, { id: "c" + k, name, rig: rig.id, gear: [...(S.rivals[j].gear || []), ...(rig.comes || [])] }, rig, asset), c = { rig, veh: r.veh, model: r.model, name, far: !link.leads, id: r.id, r }; r.veh.rain = g.rain; r.delay = 0.09; r.model.root.visible = true;
+      const k = S.men.length + j, m = (names.get(rig.name) || 0) + 1; names.set(rig.name, m); const name = m > 1 ? rig.name + " (" + m + ")" : rig.name, r = new RemoteRig(g, { id: "c" + k, name, rig: rig.id, gear: [...(S.rivals[j].gear || []), ...(rig.comes || [])] }, rig, asset), c = { rig, veh: r.veh, model: r.model, name, far: !link.leads, id: r.id, r }; r.veh.rain = g.rain; r.delay = 0.09; r.model.root.visible = true; r.near = g.net.local;
       this._add(c, k + 1); c.k = k; if (!c.far) { c.drv = new DerbyDriver(S.level, S.seed + k * 13); if (S.weapons && rig.cannon) this.aim(c); } cars.push(c);
     }
     this.watch = !cars.includes(own[0]); if (this.watch) own[0].dmg.dead = "Watching";
@@ -162,6 +162,7 @@ export class Derby extends Arena {
 
   // ------------------------------------------------------------ the driving screen
   ui() {
+    for (const c of this.cars) if (c.armed && !c.arm) c.arm = new RivalArms(this.g, c);      // (not before there is a screen: the first gun in the game puts its marks on it)
     const g = this.g, root = g.hud.root, bar = this.bar = el("div", "arenabar derbybar live"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Your rig's damage, and the derby");
     bar.innerHTML = '<svg class="d-rig" viewBox="0 0 44 66" aria-hidden="true"><rect data-w="0" x="1" y="9" width="6" height="14" rx="2"/><rect data-w="1" x="37" y="9" width="6" height="14" rx="2"/><rect data-w="2" x="1" y="44" width="6" height="14" rx="2"/><rect data-w="3" x="37" y="44" width="6" height="14" rx="2"/><path data-s="front" d="M10 6q12-7 24 0v9H10z"/><path data-s="rear" d="M10 51h24v9q-12 5-24 0z"/><rect data-s="left" x="9" y="17" width="6" height="32"/><rect data-s="right" x="29" y="17" width="6" height="32"/><rect data-s="top" x="17" y="24" width="10" height="25" rx="2"/><circle data-e="1" cx="22" cy="' + (this.me && this.me.dmg.eng === "rear" ? 55 : this.me && this.me.dmg.eng === "floor" ? 37 : 11) + '" r="3.6"/></svg>';
     const read = el("div", "d-read"), top = el("div", "d-top"); this.leftEl = el("b", "d-left"); this.timeEl = el("span", "d-time"); this.healthEl = el("i", "d-health"); this.healthEl.append(el("u")); this.faultEl = el("span", "d-fault"); this.faultEl.setAttribute("role", "status"); top.append(this.leftEl, this.timeEl); read.append(top, this.healthEl, this.faultEl); bar.append(read);

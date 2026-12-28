@@ -88,7 +88,7 @@ export class Damage {
   // Something lands on it. h: { dmg (before armor), at: [x, y, z] in the rig's axes from its centre, dir: the way it was going, same axes, kind, by: whose doing, tire }
   // Returns what got through the armor.
   take(h, t = 0) {
-    const v = this.v, d = h.dmg / this.shrug; if (!(d > 0)) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at), was = !!this.dead;
+    const v = this.v, d = h.dmg / this.shrug; if (!(d > 0)) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
     if (h.by && h.by !== this) { this.last = h.by; this.lastAt = t; }
     this.taken += d;
     // the side it lands on, and what gets past it: more and more as it is beaten flat
@@ -117,7 +117,6 @@ export class Damage {
     this.log.push({ t: "crush", at: at.slice(), dir: f.slice(), d, kind: h.kind, side, by: h.by && h.by !== this ? h.by : null });
     this._apply();
     if (this.engine <= 0) this.kill("Engine dead"); else if (this.gearbox <= 0) this.kill("Gearbox dead");
-    if (this.dead && !was && this.last) { this.last.wrecks++; }
     if (h.by && h.by !== this) { h.by.given += d; h.by.best = Math.max(h.by.best, d); }
     return d;
   }
@@ -129,7 +128,8 @@ export class Damage {
        this.log.push({ t: "wheel", i, dir: h && h.dir }); if (this.lost >= 3) this.kill("No wheels left"); }
   }
   _fail(what) { this.log.push({ t: "fail", what }); }
-  kill(why) { if (this.dead) return; this.dead = why; this.engine = Math.min(this.engine, 0); this.log.push({ t: "dead", why }); this._apply(); }
+  // credit: whoever hit it last wrecked it (not when it was counted out, or its driver left).
+  kill(why, credit = true) { if (this.dead) return; this.dead = why; if (credit && this.last) this.last.wrecks++; this.engine = Math.min(this.engine, 0); this.log.push({ t: "dead", why }); this._apply(); }
   // What is broken, in the numbers the physics drives by.
   _apply() {
     const v = this.v; if (this.dead) { v.tq = this.tq0 * 1e-4; v.power = this.power0 * 1e-4; return; }
@@ -140,7 +140,7 @@ export class Damage {
   // Each step: a leaking radiator, an engine that is failing.
   step(dt, gas) {
     if (this.dead) return;
-    if (this.rad <= 0) { const was = this.heat; this.heat = Math.min(1.2, this.heat + dt * (0.008 + 0.022 * Math.abs(gas))); if (this.heat > 1) { this.engine -= dt * 1.1; if (was <= 1) this._fail("heat"); if (this.engine <= 0) { this.kill("Overheated"); if (this.last) this.last.wrecks++; } } this._apply(); }
+    if (this.rad <= 0) { const was = this.heat; this.heat = Math.min(1.2, this.heat + dt * (0.008 + 0.022 * Math.abs(gas))); if (this.heat > 1) { this.engine -= dt * 1.1; if (was <= 1) this._fail("heat"); if (this.engine <= 0) { this.kill("Overheated"); } } this._apply(); }
   }
   // What the wreck does to the driver's hands: a bent axle pulls to one side and will not turn all the way.
   drive(inp) {
@@ -164,13 +164,15 @@ const TIRED = 120; export const tired = t => t < TIRED ? 1 : Math.min(6, 1 + (t 
 // A car that is `far` belongs to another player's game (js/derby-link.js), which works out what a hit does to it: here only
 // the other of the two is moved and hurt, and `ram` is called so that game can be told.
 const FAR_PAIR = 0.6;      // seconds in which two reports of a touch, one from each game, are the same crash
+const ECHO = 0.35;          // and in which the first of them has said all there is about who is thrown where
 export const pairKey = (i, j) => Math.min(i, j) * 16 + Math.max(i, j);
 export function clash(cars, t, told, ram) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     let A = cars[i], B = cars[j]; if (A.far && B.far || A.gone || B.gone) continue; const apart = !!(A.far || B.far); if (A.far) [A, B] = [B, A]; const a = A.veh, b = B.veh;
-    const va = [a.v[0], a.v[2]], vb = [b.v[0], b.v[2]], vn = touch(a, b, apart); if (vn < SOFT) continue;
+    const va = [a.v[0], a.v[2]], vb = [b.v[0], b.v[2]], key = i * 16 + j, C = cars.last || (cars.last = new Map()), e = C.get(key), wy = a.w[1], vn = touch(a, b, apart); if (vn < SOFT) continue;
+    if (apart && e && t - e.t < ECHO) { a.v[0] = va[0]; a.v[2] = va[1]; a.w[1] = wy; }      // (the other rig is still shown as it was before this very crash: it does not throw ours again)
     // each pair is one crash at a time: the grinding after it is not twenty more
-    const key = i * 16 + j, C = cars.last || (cars.last = new Map()); const e = C.get(key); if (e && t - e.t < (apart ? FAR_PAIR : 0.25) && vn < e.vn * 1.3) continue; C.set(key, { t, vn });
+    if (e && t - e.t < (apart ? FAR_PAIR : 0.25) && vn < e.vn * 1.3) continue; C.set(key, { t, vn });
     const nx = HIT.nx, nz = HIT.nz, ia = Math.max(0, -(va[0] * nx + va[1] * nz)), ib = Math.max(0, vb[0] * nx + vb[1] * nz), sum = ia + ib || 1, y = (Math.max(a.p[1] - a.cgH + 0.65, b.p[1] - b.cgH + 0.65));
     const hit = (X, Y, into, sx) => { const d = crash(vn, X.veh.mass, Y.veh.mass, into) * tired(t); if (!d || !X.dmg) return 0; if (X.far) return d / X.dmg.shrug; return X.dmg.take({ dmg: d, kind: "ram", by: Y.dmg, at: local(X.veh, HIT.px, y, HIT.pz), dir: turnIn(X.veh, nx * sx, 0, nz * sx) }, t); };
     const da = hit(A, B, ia / sum, 1), db = hit(B, A, ib / sum, -1); if (apart && ram) ram(A, B, { vn, into: ib / sum, at: local(b, HIT.px, y, HIT.pz), dir: turnIn(b, -nx, 0, -nz) }); if (told && (da || db)) told({ a: A, b: B, vn, da, db, x: HIT.px, y, z: HIT.pz, nx, nz });
@@ -312,7 +314,7 @@ export class Heat {
     for (const c of C) {
       if (c.dmg.dead || c.far) continue; const v = c.veh;
       if (v.upY < 0.25 && v.speed < 4) { if ((c.over += dt) > OVER) { c.over = 0; c.dmg.take({ dmg: 14, kind: "wall", at: [0, v.rig.roof - v.cgH, 0], dir: [0, -1, 0] }, t); v.place(v.p[0], v.p[2], v.heading()); this.told("up", { a: c }); } } else c.over = 0;
-      if (this.left.length > 1 && (c.idle += dt) > IDLE + WARN) { c.dmg.kill("Counted out: no hits"); this.told("idle", { a: c }); }
+      if (this.left.length > 1 && (c.idle += dt) > IDLE + WARN) { c.dmg.kill("Counted out: no hits", false); this.told("idle", { a: c }); }
     }
     const now = C.filter(c => c.dmg.dead && !this.out.includes(c)).sort((a, b) => a.dmg.given - b.dmg.given);
     for (const c of now) { this.out.push(c); c.outT = t; }

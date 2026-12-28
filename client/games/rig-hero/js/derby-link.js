@@ -159,10 +159,10 @@ export class DerbyLink {
   }
   stated(c, r) {
     const D = c.dmg; SIDES.forEach((s, i) => { D.side[s] = r[1 + i]; }); D.engine = r[6]; D.gearbox = r[7]; D.rad = r[8]; D.arms = r[9]; D.heat = r[10] / 100; D.bias = r[11] / 100; for (let i = 0; i < 4; i++) { D.wheels[i] = r[12 + i]; if (!D.tracks) { if (D.wheels[i] <= 50) c.veh.wheels[i].flat = true; if (D.wheels[i] <= 0 && !c.veh.wheels[i].gone) { c.veh.wheels[i].gone = true; D.log.push({ t: "wheel", i }); } } }
-    D.armsOut = !!r[17]; if (r[16] && !D.dead) this.end(c, ENDS[r[16] - 1]);
+    D.armsOut = !!r[17]; if (r[16] && !D.dead) this.end(c, ENDS[r[16] - 1], r[16] - 1 < CREDIT);
   }
   // One of them is out. credit: whoever hit it last wrecked it.
-  end(c, why, credit = false) { const D = c.dmg; if (D.dead) return; if (!c.far) { D.kill(why); return; } D.dead = why; D.engine = Math.min(0, D.engine); D.log.push({ t: "dead", why }); if (credit && D.last) D.last.wrecks++; }
+  end(c, why, credit = false) { const D = c.dmg; if (D.dead) return; if (!c.far) { D.kill(why, credit); return; } D.dead = why; D.engine = Math.min(0, D.engine); D.log.push({ t: "dead", why }); if (credit && D.last) D.last.wrecks++; }
   placed(r) {
     const now = performance.now() / 1000, t = r[0] / 1000;
     for (let i = 1; i + 14 <= r.length; i += 14) {
