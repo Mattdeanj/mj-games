@@ -1,7 +1,7 @@
 // The rules of a race, with no drawing in them (js/race.js puts them on screen; tests/race.mjs runs them bare).
 // A race is the trail from its start to a finish line, everyone away together on the green. Whoever is first over the
 // line wins. A computer's rig has to drive all of it: when it is on its side, has fallen off the trail or has made no
-// ground for GIVE_UP seconds it is put back on the trail a little way back (RESET_HOLD is 0: the owner took the ten second hold out), which is what Back
+// ground for GIVE_UP seconds (sooner for a better driver, `giveUp` in LEVELS) it is put back on the trail a little way back (RESET_HOLD is 0: the owner took the ten second hold out), which is what Back
 // to trail costs the player in a race too. The third time at the same spot it is set down just past it, as the player's
 // third Back to trail is, and held for SPOT_HOLD: nothing on the real ground can end anyone's race.
 import { Vehicle } from "./physics.js";
@@ -80,7 +80,7 @@ export class Racer {
     if (!isFinite(v.p[0] + v.p[1] + v.p[2])) note = this.reset("lost");
     else if (this.downT > 2.5) note = this.reset("over");
     else if (this.offT > 3) note = this.reset("off");
-    else if (t - this.bestT > GIVE_UP) note = this.reset("stuck");
+    else if (t - this.bestT > (this.L.giveUp || GIVE_UP)) note = this.reset("stuck");
     if (this.s >= this.finish) { this.done = true; this.time = t; }
     return note;
   }

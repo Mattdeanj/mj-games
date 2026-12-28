@@ -18,11 +18,12 @@ import { SURFACES, SAND, MUD, SNOW, BED, ROCK } from "./surfaces.js";
 // bend · brake: share of the tyres' grip it will plan to brake with · top: fastest it will go off pavement, m/s · react: seconds from the
 // green to moving · prep: sets the rig up before an obstacle, or only once it is stuck · think: seconds it sits before
 // another go at something · lift: every so
-// often it eases off for a moment, as a cautious driver does
+// often it eases off for a moment, as a cautious driver does · giveUp: seconds without making ground before it goes back to the trail for another run.
+// A grade 5 obstacle stops a rig on 35s and who gets over is luck: with 45 for all, a Medium that did beat a Hard that did not (Hell's Gate)
 export const LEVELS = {
   easy: { id: "easy", name: "Easy", pace: 0.68, grip: 0.5, brake: 0.4, top: 13, react: 1.1, prep: false, think: 3, lift: 0.25, bump: 8, spin: 2, tip: 0.4, gas: 0.5, aim: 0.12 },
-  medium: { id: "medium", name: "Medium", pace: 0.86, grip: 0.76, brake: 0.62, top: 22, react: 0.45, prep: true, think: 1, lift: 0, bump: 12, spin: 1.5, tip: 0.52, gas: 0.72, aim: 0.12 },
-  hard: { id: "hard", name: "Hard", pace: 1, grip: 0.9, brake: 0.8, top: 40, react: 0.18, prep: true, think: 0, lift: 0, bump: 20, spin: 1, tip: 0.62, gas: 1, aim: 0.12 }
+  medium: { id: "medium", name: "Medium", pace: 0.86, grip: 0.76, brake: 0.62, top: 22, react: 0.45, prep: true, think: 1, lift: 0, bump: 12, spin: 1.5, tip: 0.52, gas: 0.72, aim: 0.12, giveUp: 32 },
+  hard: { id: "hard", name: "Hard", pace: 1, grip: 0.9, brake: 0.8, top: 40, react: 0.18, prep: true, think: 0, lift: 0, bump: 20, spin: 1, tip: 0.62, gas: 1, aim: 0.12, giveUp: 20 }
 };
 const OFFROAD = 0.72;
 const CAMBER = 1;
