@@ -279,6 +279,14 @@ def s2_read(lat, lon, tr_inv, x0, z0, x1, z1, e_org, n_org, res=10):
 
 
 # ---------------------------------------------------------------- bake
+def nudge_line(px, pz, nudge):
+    """Slide the line sideways where the map is further off the road than `snap_to_roadbed` can see. `nudge`: [metre along
+    the line, metres to the left of travel], read off the lidar, nothing outside the first and last."""
+    i = np.arange(len(px)); k = np.array(nudge, float); off = np.where((i < k[0, 0]) | (i > k[-1, 0]), 0, np.interp(i, k[:, 0], k[:, 1])); off = ndimage.gaussian_filter1d(off, 12.0, mode="nearest")
+    tx, tz = np.gradient(px), np.gradient(pz); ln = np.hypot(tx, tz) + 1e-9
+    return px + tz / ln * off, pz - tx / ln * off
+
+
 def snap_to_roadbed(px, pz, zone, e_org, n_org, reach=6, ease=2.0):
     """The mapped line is drawn by hand and sits a few metres off the real wheel tracks in places, which on
     1 m lidar can put it over a cut bank or along a sidehill. Slide it sideways (never more than `reach`
@@ -361,6 +369,7 @@ def bake(tid):
     si = np.linspace(0, L, n)
     px = ndimage.gaussian_filter1d(np.interp(si, s, px), float(T.get("line_ease", 2.5)), mode="nearest")
     pz = ndimage.gaussian_filter1d(np.interp(si, s, pz), float(T.get("line_ease", 2.5)), mode="nearest")
+    if T.get("nudge"): px, pz = nudge_line(px, pz, T["nudge"])
     if T.get("lidar", True) and T.get("snap", True):
         px, pz = snap_to_roadbed(px, pz, zone, e_org, n_org, ease=float(T.get("snap_ease", 2.0)))
         px = ndimage.gaussian_filter1d(px, 2.0, mode="nearest"); pz = ndimage.gaussian_filter1d(pz, 2.0, mode="nearest")

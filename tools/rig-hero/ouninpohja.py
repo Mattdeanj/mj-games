@@ -105,6 +105,9 @@ def main():
     crowd = lambda n, m, a, b, k: {"name": n, "a": at(max(1, m - a)), "b": at(min(end - 1, m + b)), "n": k}
     T = {"name": "Ouninpohja, Rally Finland", "state": "TRK", "difficulty": 5, "stages": [], "paved": True, "road": True, "open": True, "gravel": True, "survey": True, "dem": "mml", "rails": "none",
          "picture": 0.55, "obstacles": False, "biome": "boreal", "width": 6.4, "rail": 1.6, "boulders": 1500, "max_cross": 14, "survey_ease": 2.2, "snap_ease": 12, "line_ease": 6,
+        # the last 700 m of Hassintie is mapped up to 17 m east of the road: read off the 2 m survey (metres to the left)
+        "nudge": [[32640, 0], [32680, 1], [32720, 4], [32760, 7], [32800, 8.5], [32840, 13], [32880, 12], [32920, 11], [32960, 7.5], [33000, 6], [33040, 9.5],
+                  [33080, 12], [33120, 16], [33160, 16.5], [33200, 13.5], [33240, 13], [33280, 14.5], [33320, 12.5], [33372, 8]],
          "line": line, "start_at": at(LEAD), "finish_at": at(LEAD + STAGE), "sections": sections, "lakes": lakes, "houses": houses,
          "raceday": {"rally": True, "crowds": [crowd("Start", LEAD, 60, 120, 90), crowd("Yellow house", s["yellow"], 120, 260, 420), crowd("Mutanen junction", s["mutanen"], 110, 130, 220),
                                                crowd("Kakaristo", s["kakaristo"], 260, 200, 620), crowd("Liisanmutka", s["liisan"], 90, 110, 160), crowd("Finish", LEAD + STAGE, 160, 60, 160)],
