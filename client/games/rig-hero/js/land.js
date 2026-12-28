@@ -39,9 +39,37 @@ export class Land {
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const top = this.top = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.5 }));
     const rim = []; for (let i = 0; i < W; i++) rim.push(i); for (let j = 1; j < H; j++) rim.push(j * W + W - 1); for (let i = W - 2; i >= 0; i--) rim.push((H - 1) * W + i); for (let j = H - 2; j >= 0; j--) rim.push(j * W);
-    const sp = [], sc = [], si = [], cut = [new THREE.Color("#6b4a2e"), new THREE.Color("#3a281a")]; rim.forEach((q, i) => { sp.push(pos[q * 3], pos[q * 3 + 1], pos[q * 3 + 2], pos[q * 3], 0, pos[q * 3 + 2]); for (const w of cut) sc.push(w.r, w.g, w.b); if (i) si.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1); });
+    // World height keeps bedding continuous round the corners. Only the
+    // exposed rim gets this treatment, on the original two triangles per edge.
+    const sediment = {
+      slickrock:["#c47848","#703321"], desert:["#c89762","#694031"],
+      alpine:["#8c8b81","#46454c"], sierra:["#938673","#454141"],
+      prairie:["#997446","#604333"], pine:["#795335","#43372f"]
+    };
+    const cut = (sediment[data.biome] || ["#735437","#39322b"]).map(v=>new THREE.Color(v));
+    const sp=[], sc=[], si=[], uv=[];
+    rim.forEach((q,i)=>{
+      const x=pos[q*3],y=pos[q*3+1],z=pos[q*3+2];
+      sp.push(x,y,z,x,0,z); uv.push(x+z,y,x+z,0);
+      for (const w of cut) sc.push(w.r,w.g,w.b);
+      if(i) si.push(i*2-2,i*2,i*2-1,i*2-1,i*2,i*2+1);
+    });
     const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute("color", new THREE.Float32BufferAttribute(sc, 3)); sg.setIndex(si); sg.computeVertexNormals();
     const side = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, envMapIntensity: 0.4 }));
+    if (!lite) {
+      sg.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+      side.material.onBeforeCompile = shader => {
+        shader.vertexShader = "varying vec2 bed;\n"+shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n bed = uv;");
+        shader.fragmentShader = "varying vec2 bed;\n"+shader.fragmentShader.replace("#include <color_fragment>", `
+          #include <color_fragment>
+          float grain = fract(52.982*fract(dot(floor(bed*510.),vec2(.06711,.00584))));
+          float h = bed.y + .008*sin(bed.x*11.) + .002*sin(bed.x*43.) + grain*.001;
+          float band = fract(h*52.);
+          diffuseColor.rgb *= .78+.24*grain+.18*sin(h*156.)+.23*smoothstep(.06,.16,band);
+          diffuseColor.rgb *= .74+.26*smoothstep(.0,.008,bed.y);
+        `);
+      };
+    }
     // the route
     const n = Math.min(lite ? 260 : 520, P.n), pts = []; for (let i = 0; i < n; i++) { const q = Math.round(i / (n - 1) * (P.n - 1)), v = at(P.x[q], P.z[q], 0.006); if (!pts.length || v.distanceTo(pts[pts.length - 1]) > 0.0035) pts.push(v); }
     const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal"), tube = (r, color, lift, em) => { const t = new THREE.TubeGeometry(pts.length > 1 ? curve : new THREE.LineCurve3(pts[0], pts[0].clone().setX(pts[0].x + 0.01)), Math.min(lite ? 260 : 700, pts.length * 2), r, lite ? 4 : 6); t.translate(0, lift, 0); return new THREE.Mesh(t, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: em, roughness: 0.6 })); };
