@@ -59,7 +59,7 @@ export function drawPaper(c, { geo, relief }, { x = 0, y = 0, w = WIDE } = {}) {
     line(f.states, "rgba(74, 56, 36, .75)", 1.5, [7, 3, 1.5, 3]); line(f.borders, "#6a4b32", 2.4, us ? [11, 4, 2, 4] : [6, 3]);
     if (us && !near) for (const [abbr, , nx, ny] of f.names) { if (["RI", "DE", "CT", "NJ", "DC", "MD", "MA", "NH", "VT"].includes(abbr)) continue; text(abbr, nx, ny, 27, "rgba(70, 52, 32, .5)", { weight: 700, space: 2 }); }
     if (us && near) for (const [, name, nx, ny] of f.names) text(name.toUpperCase(), nx, ny, 26, "rgba(70, 52, 32, .42)", { weight: 700, space: 7 });
-    if (us) { text("PACIFIC", 78, 560, 19, "#5b7f80", { space: 5 }); text("ATLANTIC", 1520, 560, 19, "#5b7f80", { space: 5 }); text("GULF", 1010, 890, 19, "#5b7f80", { space: 6 }); text("CANADA", 640, 42, 25, "rgba(70, 52, 32, .5)", { space: 12 }); text("MEXICO", 640, 920, 25, "rgba(70, 52, 32, .5)", { space: 10 }); }
+    if (us) { text("PACIFIC", 78, 528, 19, "#5b7f80", { space: 5 }); text("ATLANTIC", 1520, 560, 19, "#5b7f80", { space: 5 }); text("GULF", 1010, 890, 19, "#5b7f80", { space: 6 }); text("CANADA", 640, 42, 25, "rgba(70, 52, 32, .5)", { space: 12 }); text("MEXICO", 640, 920, 25, "rgba(70, 52, 32, .5)", { space: 10 }); }
     if (near) for (const [name, tx, ty, rank] of f.towns) { if (rank > (z > 4 ? 6 : 4)) continue; if (tx < x || tx > x + w || ty < y || ty > y + h) continue; g.beginPath(); g.arc(tx, ty, 4 * thin, 0, 7); g.fillStyle = "#fffaf0"; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.6 * thin; g.stroke(); text(name, tx + 8 * thin, ty, rank < 4 ? 21 : 18, INK, { align: "left", weight: 600, halo: "rgba(243, 233, 206, .8)" }); }
     g.restore();
   };
@@ -128,15 +128,14 @@ function fieldMarks(g, scale) {
   // US Albers, 500 km along a standard parallel.
   g.translate(822,943);
   const unit = scale * 125;
-  g.fillStyle = "#f5ebcf"; g.fillRect(-16,-34,4*unit+34,56);
+  g.fillStyle = "#f5ebcf"; g.fillRect(-16,-62,4*unit+34,84);
   g.font = "700 18px " + FONT; g.textAlign="left"; g.fillStyle = INK;
   if ("letterSpacing" in g) g.letterSpacing = "0px";
   g.fillText("US   0", -5,-15); g.fillText("500 km", 4*unit-52,-15);
   g.strokeStyle=INK; g.lineWidth=2; g.strokeRect(0,0,unit*4,9);
   for (const i of [0,2]) g.fillRect(i*unit,0,unit,9);
-  g.translate(-761,-320);
-  for (const [i,name,color] of [[0,"Road","#b0603a"],[1,"River","#54898f"]]) {
-    g.fillStyle=color; g.fillRect(106, i*25,36,4); g.fillStyle=INK; g.fillText(name,150,i*25+2);
+  for (const [x,name,color] of [[0,"Road","#b0603a"],[84,"River","#54898f"]]) {
+    g.fillStyle=color; g.fillRect(x,-45,24,4); g.fillStyle=INK; g.fillText(name,x+31,-42);
   }
   g.restore();
 }

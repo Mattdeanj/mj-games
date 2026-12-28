@@ -4543,7 +4543,19 @@ the 3D board directly under the expanded three-rival layout, so the menu heading
 of the original trail. It was a visual inspection, independent of the interaction tests. Some shots preceded
 final lighting, fold, terrain and performance adjustments. No physical phone, iPad or controller was tested.
 
-The initial baseline passed phone, side, iPad, recovery and gamepad. Laptop timed out settling the land and race UI
-timed out tapping Gear and mods. The modified branch passed recovery. All four trip checks hit timeouts under
-concurrent software rendering. The serial race UI run was interrupted at handoff. Repeat all seven checks serially
-on the final commits, including gamepad. No test was changed.
+### Verified separately (2026-12-28)
+
+All seven checks (trip on phone, side, iPad and laptop, recovery jobs, race UI, gamepad) were run one at a time on
+`b7fc4855`, on this work as delivered and on the final code. All pass all three times, laptop and race UI included: the
+earlier timeouts came from the machine they ran on. No test was changed.
+
+- **Cost**, measured apart from the table above with the shadow pass drawn (393 × 740, Medium, Bronco, Hell's Revenge): at
+  most 7 more draw calls and 24,000 more triangles. On Low 3 or 4 more calls and fewer triangles.
+- **Disposal**: three rounds of map, land and board, with rain, snow and night, settle at the same count of geometries and
+  textures each time, and closing the menu leaves the same 6 geometries and 9 textures as before.
+- **Fixed**: the glossier pin heads put a glint beside the number ("1" read as "-1"), so they are duller. The finished
+  pennants stood edge-on to the camera and could hardly be seen: they are tipped to face it and sit on the pin's upper right,
+  clear of the number and of the neighbours' names. The road and river key was printed over the California coast: it is above
+  the scale now. "Pacific" moved out from under the compass.
+- Looked at: whole and close map, land, and boards in clear, snow and night, on phone, iPad and laptop, and on Low (some
+  boards before these fixes, which do not touch the board). Rain on a phone on its side. Not on a real phone or iPad, nor with a real controller.

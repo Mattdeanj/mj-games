@@ -121,7 +121,7 @@ export class TripView {
     const flag = new THREE.PlaneGeometry(1, 1, 10, 3), fp = flag.attributes.position, colors = [];
     for (let i = 0; i < fp.count; i++) {
       const x = fp.getX(i) + .5, y = fp.getY(i), wave = Math.sin(9*x + y*.7);
-      fp.setXYZ(i, x*1.2, .66 + y*(1.32-.38*x) + .09*wave - .12*x*x, .12*wave + .6*y);
+      fp.setXYZ(i, x*1.2, .66 + y*(1.32-.38*x) + .09*wave - .12*x*x, .12*wave);
       colors.push(...new THREE.Color(i%11 === 9 || i%11 === 10 ? "#c04426" : Math.abs(y) === .5 ? "#cfb88b" : "#ffffff").toArray());
     }
     flag.setAttribute("color", new THREE.Float32BufferAttribute(colors,3)); flag.computeVertexNormals();
@@ -151,18 +151,20 @@ export class TripView {
         if (vFoot >= 0.) { outgoingLight = vec3(.022,.012,.005); diffuseColor.a = .58*(1.-smoothstep(0.,.85,vFoot)); }
         #include <opaque_fragment>`);
     };
-    this.heads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), S("#ffffff", { roughness:.23, envMapIntensity:1.1 }), N);
+    this.heads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), S("#ffffff", { roughness:.5, envMapIntensity:.8 }), N);
     this.needles = new THREE.InstancedMesh(shaft, nickel, N);
     const cotton = S("#ffffff", { vertexColors:true, side:THREE.DoubleSide, roughness:.96, emissive:"#ffd9a8", emissiveIntensity:.1 });
     // Placement scales X and Y only. Keep the folds proportional to the
     // flag height at every zoom instead of projecting metres off the pin.
+    // (The flag is tipped back to face the camera, so its height is the
+    // length of the matrix column, not its Y.)
     cotton.onBeforeCompile = shader => {
       shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `
         #include <begin_vertex>
-        transformed.z *= instanceMatrix[1].y;
+        transformed.z *= length(instanceMatrix[1].xyz);
       `).replace("#include <beginnormal_vertex>", `
         #include <beginnormal_vertex>
-        objectNormal.z /= instanceMatrix[1].y;
+        objectNormal.z /= length(instanceMatrix[1].xyz);
       `);
     };
     this.flags = new THREE.InstancedMesh(flag, cotton, N);
@@ -184,7 +186,8 @@ export class TripView {
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), a = this._v, d = new THREE.Vector3(), c = new THREE.Color(), one = new THREE.Vector3(); let f = 0; this.groups.forEach((g, i) => {
       this.world(g.x, g.y, a); g.head.copy(a).addScaledVector(this.up, HIGH * px).addScaledVector(this.off, -g.dy * px).setX(a.x - g.dx * px); d.copy(g.head).sub(a); const L = d.length(), many = g.list.length > 1, r = (many ? 15 : 13) * px, lv = levelOf(g.list[0]);
       this.needles.setMatrixAt(i, M.compose(a.clone().addScaledVector(d, 0.5), Q.setFromUnitVectors(up, d.normalize()), one.set(1.5 * px, L, 1.5 * px))); this.heads.setMatrixAt(i, M.compose(g.head, Q.identity(), one.set(r, r, r))); this.heads.setColorAt(i, c.set(many ? "#f0e4c6" : g.ids[0] === this.lit ? "#fff2c8" : lv.color));
-      if (!many && g.list[0].done) { const at = g.head.clone().addScaledVector(this.up, 9 * px); this.flags.setMatrixAt(f, M.compose(at, Q.setFromAxisAngle(up, PI), one.set(19 * px, 15 * px, 1))); this.flags.setColorAt(f++, c.set("#fff7e2")); }
+      if (!many && g.list[0].done) { // tipped back to face the camera, on the head's upper right: seen from any height, clear of the number and of the names of its neighbours
+        const tip = this._pitch() - 0.2, at = g.head.clone(), C = Math.cos(tip), D = Math.sin(tip); at.x -= 3 * px; at.y += (7.5 * C + 17 * D) * px; at.z += (7.5 * D - 17 * C) * px; this.flags.setMatrixAt(f, M.compose(at, Q.set(0, Math.cos(tip / 2), Math.sin(tip / 2), 0), one.set(17 * px, 9.5 * px, 1))); this.flags.setColorAt(f++, c.set("#fff7e2")); }
     }); this.heads.count = this.needles.count = this.groups.length; this.flags.count = f; for (const m of [this.heads, this.needles, this.flags]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   // ---- going about
