@@ -46,6 +46,7 @@ const GUESSES = [20, 0.2];
 // the encryption). The free host counts traffic by the month (5 GB) and stops the rooms when it is used up, so voice may take
 // about half of that and never the rooms themselves. The count is in memory: a server that has slept starts it again.
 const TALK_OVER = 100, TALK_DAY = 90 * 1024 * 1024, DAY_MS = 24 * 60 * 60 * 1000;
+const TRAIL_ID = /^[tkp]\d{1,3}$/;      // places a room can be on: trails (t), tracks, towns and cities (k), the Playground (p); canHost in the game's js/net.js is the same rule
 const EVENTS = new Set(['strap', 'unstrap', 'conquer', 'finish', 'horn', 'drag', 'dragdone', 'race', 'racedone']);      // drag: a start on the strip; dragdone: a racer's time; race: a race called on a trail; racedone: a racer over its line
 
 interface Bucket { n: number; t: number }
@@ -114,7 +115,7 @@ function seat(room: Room, socket: RigSocket, p: Json): Driver {
 export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
   switch (ev) {
     case 'create': {
-      if (!idOk(p.trail, /^[tk]\d{1,3}$/)) return { error: 'Pick a trail first.' };
+      if (!idOk(p.trail, TRAIL_ID)) return { error: 'Pick a trail first.' };
       if (!idOk(p.rig, /^[a-z0-9-]{1,40}$/)) return { error: 'Pick a rig first.' };
       leave(socket); sweep();
       if (rooms.size >= MAX_ROOMS) return { error: 'The server is full right now. Try again in a few minutes.' };
@@ -133,7 +134,7 @@ export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
       if (!room) { g.n--; guesses.set(from, g); }
       // A driver coming back after a dropped connection finds the room gone if they were the last one in it, or if the
       // host that held it was restarted (on a serverless host a connection lasts minutes). They open it again as it was.
-      if (!room && p.revive && code.length === 4 && idOk(p.trail, /^[tk]\d{1,3}$/) && idOk(p.rig, /^[a-z0-9-]{1,40}$/)) {
+      if (!room && p.revive && code.length === 4 && idOk(p.trail, TRAIL_ID) && idOk(p.rig, /^[a-z0-9-]{1,40}$/)) {
         if (rooms.size >= MAX_ROOMS) return { error: 'The server is full right now. Try again in a few minutes.' };
         room = { code, trail: p.trail, drivers: new Map(), created: now(), updated: now(), nextId: 1 };
         rooms.set(code, room);

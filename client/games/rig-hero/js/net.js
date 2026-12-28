@@ -10,6 +10,8 @@
 // a minute to wake: the first connection is given that long, and the sheet says what is going on meanwhile.
 const TIMEOUT = 8000, WAKE = 90000, SLOW = 4000;
 const FULL_AGAIN = 5000, FULL_TRIES = 14;      // coming back to a full room: how often, and how many times, to ask again
+// the places a room can be on (TRAIL_ID in server/rigRooms.ts)
+export const canHost = id => /^[tkp]\d/.test(id);
 // where a driver stands among everyone in the room, 0 to 3, the same on every screen: the order the seats were taken
 export function slotOf(you, ids) { const n = x => +String(x).replace(/\D/g, "") || 0; return ids.filter(i => i !== you && n(i) < n(you)).length; }
 const away = base => { try { return new URL(base).origin !== location.origin; } catch (e) { return false; } };

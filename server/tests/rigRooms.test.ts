@@ -136,6 +136,18 @@ test('a room can be hosted on a track, and a driver can take the seat again with
   assert.equal(again.trail, 'k3'); assert.equal(again.drivers.length, 1);
 });
 
+test('a room can be hosted in the Playground, and opened there again after it was lost; made-up places are refused', () => {
+  const join = setup();
+  const a = fakeSocket('a'), b = fakeSocket('b');
+  join(a); join(b);
+  const made = a.call('create', { trail: 'p1', rig: 'jeep-wrangler-jl', name: 'Ann' });
+  assert.equal(made.trail, 'p1');
+  assert.equal(b.call('join', { code: made.code, rig: 'ford-bronco', name: 'Bo' }).trail, 'p1');
+  for (const trail of ['p', 'p1234', 'pp1', 'P1', '../p1', 'p1/', 'q1']) assert.match(a.call('create', { trail, rig: 'jeep-wrangler-jl' }).error, /Pick a trail/, trail);
+  const c = fakeSocket('c'); join(c);
+  assert.equal(c.call('join', { code: 'WXYZ', revive: true, trail: 'p1', rig: 'ford-bronco' }).trail, 'p1');
+});
+
 test('a room whose host only dropped off is still there for a friend, and for the host coming back', () => {
   const join = setup();
   const a = fakeSocket('a'); join(a);

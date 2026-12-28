@@ -15,7 +15,7 @@
 //    drives alone). Each driver has a seat of their own in the room, so the server and the friends see nothing new; the two
 //    on this computer still talk to each other directly.
 import { pull, padType, TYPE_NAME } from "./gamepad.js";
-import { Net, serverBase, slotOf, wake } from "./net.js";
+import { Net, canHost, serverBase, slotOf, wake } from "./net.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
@@ -219,7 +219,7 @@ export class Split {
     this.room = { code: nets[0].code, host, nets, names }; a.joinVoice(nets[0]);      // one microphone and one set of speakers for the two of them, on player 1's seat
     return nets[0].trail;
   }
-  async _host(trailId) { if (!/^[tk]\d/.test(trailId)) throw new Error("The Playground cannot be driven online yet. Pick another place, or choose Just us."); return this._seats(this._turn, true, (n, info) => n.create(trailId, info), async () => []); }
+  async _host(trailId) { if (!canHost(trailId)) throw new Error("This place cannot be driven online. Pick another one, or choose Just us."); return this._seats(this._turn, true, (n, info) => n.create(trailId, info), async () => []); }
   _join(code) {
     return this._seats(this._turn, false, (n, info) => n.join(code, info), async n => {
       const r = await n.peek(code); if (!this.app.catalog.trails.find(x => x.id === r.trail && x.built)) throw new Error("That room is on a trail this copy of the game does not have.");

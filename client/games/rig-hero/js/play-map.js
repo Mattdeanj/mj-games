@@ -83,7 +83,7 @@ export class PlayMap {
       x.lineWidth = 3; x.strokeStyle = "rgba(20,20,22,.85)"; x.strokeText(s.name, lx, b); x.fillStyle = "#fff"; x.fillText(s.name, lx, b);
     }
     // other rigs, then yours: an arrow the way it points
-    const cv = this.game.convoy; if (cv && cv.veh) { x.fillStyle = "#4aa3ff"; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.arc(PX(cv.veh.p[0]), PZ(cv.veh.p[2]), 5, 0, 7); x.stroke(); x.fill(); }
+    const seen = this.game.net ? [...this.game.remotes.values()].filter(r => r && r.seen) : [this.game.convoy]; for (const cv of seen) if (cv && cv.veh) { x.fillStyle = "#4aa3ff"; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.arc(PX(cv.veh.p[0]), PZ(cv.veh.p[2]), 5, 0, 7); x.stroke(); x.fill(); }
     x.save(); x.translate(PX(v.p[0]), PZ(v.p[2])); x.rotate(v.heading()); x.fillStyle = "#e23b2e"; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -11); x.lineTo(7, 8); x.lineTo(0, 4); x.lineTo(-7, 8); x.closePath(); x.stroke(); x.fill(); x.restore();
   }
 
@@ -94,7 +94,7 @@ export class PlayMap {
     let hit = null, hd = 22; for (const [a, b, s] of this.dots) { const d = Math.hypot(a - sx, b - sy); if (d < hd) { hd = d; hit = s; } }
     if (hit) { this.toggle(); P.goTo(P.spots.indexOf(hit)); return; }
     let x = (sx - this.ox) / this.k, z = (sy - this.oz) / this.k; if (x < X0 + 4 || x > X1 - 4 || z < Z0 + 4 || z > Z1 - 4) return;
-    const bad = (px, pz) => { const t = w.nearTile(px, pz); if (!t) return true; if (t.s[(Math.round(pz - t.tz * w.NS) * w.NN + Math.round(px - t.tx * w.NS)) * 3 + 2] > 100) return true; if (w.hasRocks && Math.abs(w.rockAt(px, pz)) > 0.3) return true; if (P.blocked && P.blocked(px, pz, 2.5)) return true; return P.solid.some(q => Math.hypot(q[0] - px, q[1] - pz) < q[2] + 2.5); };
+    const bad = (px, pz) => !P.clear(px, pz);
     if (bad(x, z)) { let ok = false; for (let r = 4; r <= 60 && !ok; r += 4) for (let a = 0; a < 12; a++) { const px = x + Math.cos(a * 0.5236) * r, pz = z + Math.sin(a * 0.5236) * r; if (!bad(px, pz)) { x = px; z = pz; ok = true; break; } } if (!ok) return; }
     this.toggle(); P._put(x, z, g.veh.heading()); P.armed = null; P.cur = {}; g.camYaw = g.veh.heading(); g._camera(0.1, true); g.hud.say("Set down here.", 2);
   }

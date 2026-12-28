@@ -852,8 +852,10 @@ export class Game {
     // two on one computer, in a room: it is the friends they line up with, once those are in sight. With no friend in the room
     // there is nobody to make way for: one who comes later finds their own place (or this rig, which was here first, would be moved)
     if (room && !far.length) { if (!net.far.size) this.joinAt = false; return; }
+    if (this.play && !all.every(r => this.world.groundIn(r.veh.p[0], r.veh.p[2], 30))) return;      // the ground round them first
     this.joinAt = false; if (this.started) return;
     const c = room ? far.reduce((a, b) => b.s > a.s ? b : a) : this.convoy, head = this.world.startS ? this.world.startS - 4 : 0;
+    if (this.play) { const d = r => Math.hypot(r.veh.p[0] - this.veh.p[0], r.veh.p[2] - this.veh.p[2]); return d(c) < 60 && all.every(r => d(r) > 7) ? undefined : this.play.jumpTo(c, room && !net.first ? 20 : 9); }      // no trail to line up along: beside them, wherever they have got to
     if (c.s - head > 30 && !net.local) return this._joinBehind(c, room && !net.first ? 21 : 10);
     const o = {}, clear = s => { this.world.pathAt(s, o); return all.every(r => Math.hypot(r.veh.p[0] - o.x, r.veh.p[2] - o.z) > 9); };
     let s = c.s >= 11 ? c.s - 10 : c.s + 11;      // at the trailhead: a rig's length clear of them
