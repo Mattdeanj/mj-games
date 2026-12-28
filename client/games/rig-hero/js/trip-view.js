@@ -121,7 +121,7 @@ export class TripView {
     const flag = new THREE.PlaneGeometry(1, 1, 10, 3), fp = flag.attributes.position, colors = [];
     for (let i = 0; i < fp.count; i++) {
       const x = fp.getX(i) + .5, y = fp.getY(i), wave = Math.sin(9*x + y*.7);
-      fp.setXYZ(i, x, .5 + y*(1-.38*x) + .09*wave - .12*x*x, .14*wave);
+      fp.setXYZ(i, x*1.2, .66 + y*(1.32-.38*x) + .09*wave - .12*x*x, .12*wave + .6*y);
       colors.push(...new THREE.Color(i%11 === 9 || i%11 === 10 ? "#c04426" : Math.abs(y) === .5 ? "#cfb88b" : "#ffffff").toArray());
     }
     flag.setAttribute("color", new THREE.Float32BufferAttribute(colors,3)); flag.computeVertexNormals();
@@ -153,7 +153,19 @@ export class TripView {
     };
     this.heads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), S("#ffffff", { roughness:.23, envMapIntensity:1.1 }), N);
     this.needles = new THREE.InstancedMesh(shaft, nickel, N);
-    this.flags = new THREE.InstancedMesh(flag, S("#ffffff", { vertexColors:true, side:THREE.DoubleSide, roughness:.96, emissive:"#ffd9a8", emissiveIntensity:.1 }), N);
+    const cotton = S("#ffffff", { vertexColors:true, side:THREE.DoubleSide, roughness:.96, emissive:"#ffd9a8", emissiveIntensity:.1 });
+    // Placement scales X and Y only. Keep the folds proportional to the
+    // flag height at every zoom instead of projecting metres off the pin.
+    cotton.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `
+        #include <begin_vertex>
+        transformed.z *= instanceMatrix[1].y;
+      `).replace("#include <beginnormal_vertex>", `
+        #include <beginnormal_vertex>
+        objectNormal.z /= instanceMatrix[1].y;
+      `);
+    };
+    this.flags = new THREE.InstancedMesh(flag, cotton, N);
     for (const m of [this.heads, this.needles, this.flags]) { m.frustumCulled = false; m.count = 0; this.pins.add(m); }
   }
   spotAt(id) { const t = this.trails.find(q => q.id === id); return t && t.spot; }
