@@ -291,3 +291,37 @@ grade. The gauges looked at on a phone upright and sideways and on a desktop: no
 Fixed: nothing. Not reviewed: the ground and rock graphics branch (`astra/ground-and-rock`) and PR 75 (online rooms).
 
 Left, for the owner: on an upright phone the gauges box is now about half the screen's width, where it was a third.
+
+## 2026-12-27 evening: two-player split screen (PR 86, `95f691e7`) and kid controls on a controller (PR 85, `4080acb0`)
+
+Asked for by the owner with the split screen itself ("Do it with Opus in careful steps, and then you can use Fable to
+review the work"). PR 86 contains PR 85; both were read against `main` (`39427ba8`) and checked together.
+
+Checks, all passing: `split` (side by side on t17, and `LAYOUT=stack VIEW=1536x730`), `split-places` (eight kinds of
+place), `kid-pad`, `kid-ui`, `kid`, `gamepad`, `touch`, `online`, `race-online`, `race-ui`, `garage-reset`,
+`garage-gear`, a third of `hud-overlap` on the five half-screen sizes (1,760 layouts, none failing), the client syntax
+check and `tests/e2e/offline-update.mjs`. Also tried by hand in a browser, which `split.mjs` does not do: a new rig in the
+middle of a drive (the other half swaps the model, and a touch still moves both rigs), one half restarting the trail,
+Kid controls turned on from one half's own pause menu, and sound with and without a click on the page.
+
+One driver: every change outside `js/split.js` was read for what it does when there is no seat. The sound levels are the
+same numbers (0.5, and 0.14 in stealth), files load by the same fetch, the room link's delay and send rate are untouched,
+and the only thing a one-driver player sees is the Split screen tile (screens of 600 px and up, not the phone copy).
+
+Fixed (PR against the split screen branch):
+- **Sound in only one half.** A browser lets a page make sound after a click or a key on it. A click on the two halves
+  lands in one of them, and the other's sound stayed off until the next drive. Seen with a real mouse click in the test
+  browser (half 1 running, half 2 suspended). The page now lets both go once any part of it has had a click
+  (`Split._hear`). Played with controllers alone on a page never clicked there is still no sound, as in the one-driver
+  game: whether Chrome counts a controller's button could not be tried here.
+- **Units and sound in a half's pause menu** changed that half alone and were gone at the next split screen, though the
+  notes say they follow the main Settings. They now change the main Settings and the other half (`Seat.keep`).
+
+Left:
+- A trail that fails to load in one half only leaves the other on "Waiting for Player 2" until the first presses Ready
+  again. The halves share each download, so a failure is nearly always both halves', which recovers by itself.
+- Player 1's rig and gear are copied from the owner's Garage the first time only; later Garage changes in the one-driver
+  game do not reach the split screen's player 1. The build thread's choice, for the owner to judge.
+- Not tried by anyone: real controllers, a real graphics chip, Safari. Two controllers of one make give the browser the
+  same name: if both drop out and come back in the other order the halves trade hands (Swap sides is on the join screen
+  only).
