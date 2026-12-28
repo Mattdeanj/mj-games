@@ -63,15 +63,15 @@ async function fetchBytes(url) { const r = await fetch(url); if (!r.ok) throw ne
 // `read.ahead(files)` starts fetching files that are about to be asked for, all at once: the trail's far ground, its mid
 // sheets, the ground round the start, its picture and its city come down side by side, not one after the other as each
 // step of the load gets to them (on a phone's connection each step waited a round trip or more for its file).
-function reader(dir, meta) {
+export function reader(dir, meta) {
   const map = meta.bundles, got = {}, early = new Map();
   const get = async f => { const e = map && map[f]; if (!e) return bytes(dir + f); const b = await (got[e[0]] || (got[e[0]] = bytes(dir + e[0]))); return b.slice(e[1], e[1] + e[2]); };
   const read = f => { const p = early.get(f); if (p) { early.delete(f); return p; } return get(f); };
   read.ahead = files => { for (const f of files) if (f && !early.has(f)) { const p = get(f); p.catch(() => {}); early.set(f, p); } };
   return read;
 }
-async function picture(data) {
-  const blob = new Blob([await data], { type: "image/jpeg" });
+export async function picture(data, type = "image/jpeg") {
+  const blob = new Blob([await data], { type });
   const bmp = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
   const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
   return { data: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };

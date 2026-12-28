@@ -103,6 +103,7 @@ node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
 node client/games/rig-hero/tests/workshop.mjs        # the lot and the shop on a phone both ways up, an iPad and a laptop, and with no WebGL ("Workshop check passed."; VIEW=phone, side, ipad or laptop runs one, SHOT=dir keeps pictures)
+node client/games/rig-hero/tests/trip.mjs            # the trail menu: every trail's land, then the map, land and board on four screens ("Trip planning check passed."; VIEW, SHOT as above, DATA=1 for the land files alone)
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
 
@@ -217,6 +218,16 @@ up to a million triangles mid-trail; trail data is never let go of, so a 45 km t
 - Tried and dropped: handing every shader to the driver before the first frame (`compileAsync`). The rig's materials
   change on their first view, so each was built twice. Not measured on a real phone: how long its graphics driver takes to
   build the 34 or so shaders a scene needs, which on iPhones and iPads may be the larger part of the wait.
+
+### Opening the game (owner, 2026-12-28: "when you first open the game ... sometimes that takes awhile")
+- The screen used to stay blank until 93 script files were there, each found only once the one before it had been read.
+  `tools/rig-hero/pack.mjs` makes them one (esbuild) in the website and the phone copy. The source runs unpacked, as before.
+- `index.html` shows something before the script: the title the first time, and after that the home screen as it was left
+  (`App.home` keeps its markup under `rig-hero-home`). A key tapped on it is remembered and pressed when the game can answer.
+- The site's offline worker waits at most 2 s for its list of files (was 3.5 s), then opens what is saved on the device.
+- Measured on an 8 Mbit/s link with 60 ms delay and a CPU slowed three times: something to see after 0.27 s (was 1.6 to
+  1.8 s), the home screen usable the first time after 1.1 s (was 1.6 to 1.8 s) and shown at 0.23 s on later openings.
+- Check: `node client/games/rig-hero/tests/open.mjs`. Not measured on a real phone.
 
 ### Low graphics is the bare minimum (owner, 2026-12-26)
 The owner's iPad lagged on every setting, Low included: "if we change the graphics to low, I'm okay with you giving
@@ -1867,6 +1878,42 @@ garage getting fitted", and the page where you pick a rig is the lot of the same
   something moves. Low uses pixel ratio 1, a 512 shadow map, no work light and no idle drift. Reduced motion skips the moves.
   With no WebGL the print stays (`shop-still`). The context is freed when the garage closes.
 - Check: `node client/games/rig-hero/tests/workshop.mjs`. Not seen on a real phone or iPad.
+
+## The trail menu is planning a trip (2026-12-28)
+
+The owner picked three of five ideas for it: the paper map on the hood, the real trail in 3D, and the trailhead board.
+Not wanted: a rig readiness line, quick picks. The plain list stays one tap away.
+
+- **Three steps.** The map lies on your own rig's hood, a pin for every place, coloured by difficulty (blue: circuits, cities
+  and other places), with a flag where you have finished. Tap a pin or a card and that trail's land rises off the map: turn it
+  with a finger, tap a marker for the obstacle's name, rating and what it needs. "Drive now" goes from there; "To the trailhead" is
+  the board, where weather, time of day, night, friends and rivals are picked.
+- `App.pickTrail(state, places)` opens it from everywhere a trail is picked (home, race, jobs, split screen, the garage,
+  leaving a drive). `App.trails()` is still the plain list. List and Map swap them and the choice is kept (`save.tripList`).
+  No 3D to be had, or the map's files missing: the list.
+- `js/trip.js` is the menu, `js/trip-view.js` the picture (rig, cloth, pins, camera, sky), `js/paper-map.js` draws the paper,
+  `js/land.js` builds a trail's model, `js/trailhead.js` is the country, the board and the table. The last two and the
+  paper's look can be dressed without touching the rest.
+- **On any hood.** `frontOf` reads the rig's shape from above off its own triangles, `hoodOf` finds the flattest place wide
+  enough that is not the roof, and `_lay` lets the cloth down over it. The RB1, the Tumbler and the Batpod have no such place
+  and get a folding table. A new rig needs nothing.
+- **The cards** under the map run west to east, then the circuits, cities and other places, west to east too.
+- **Pins** closer than a fingertip gather into one with a count; a tap on it looks closer, where they lean apart and show names.
+- **The land** is one file a trail, `art/land/<id>.bin` (1 to 44 KB, 0.85 MB for all 34): heights, colours made from the
+  trail's satellite picture, the route and the places along it. A new trail, a re-baked one or one whose obstacles change needs
+  `node tools/rig-hero/relief.mjs <id>`; the check fails without it. Gentle land is drawn up to four times its height. Where a
+  satellite picture was stretched past its own edge (Black Bear Pass, t38), the model paints that part in the picture's
+  average colours.
+- **Nothing is waited for that can be fetched before.** The land used to be read from the trail's own files, which in the phone
+  copy meant its whole driving bundle, 1 to 3 MB. Now the home screen fetches the map after the rig's model; once the map is
+  up the lands follow, the last trail driven and those in view first, and then the cards' pictures as they come near the
+  screen. With the data saver on, a land is fetched when it is tapped. It rises in 0.45 s.
+- **The board's face is as high as its keys need** with every row out, so nothing on it has to be slid. The rest of the
+  picture shows the sign (`js/signs.js`) and the country. Night chosen here is for that drive only, as is a race.
+- `tools/rig-hero/paper-map.py` bakes the paper's lines (Natural Earth, public domain) and hill shade: 0.35 MB.
+- Cost at 393x740 on Medium with the Bronco: map 107 to 114 draw calls and 212,000 triangles, land 113 and 249,000, board
+  about 30. It draws only when something moves, and everything it holds is let go when a drive starts.
+- Check: `node client/games/rig-hero/tests/trip.mjs`. Not seen on a real phone or iPad, nor with a real controller.
 
 ## The workshop, detailed
 
@@ -4050,10 +4097,17 @@ Tried and dropped: cutting the engine at once with the brakes on (fewer still of
 Checks: `tests/track.mjs` (new part `wide`; `turnin` unchanged), road-grip, mechanics, obstacles and all-trails on t34, race on k7, k5 and k1, stock, tuning, release, playground, smooth-road, terrain-modes,
 hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race, city-convoy, fly, syntax, types.
 
-## The braking line (`js/brake-line.js`, `Markers._brakeLine` in `js/scenery.js`; hourly run 61, 2026-12-26)
+## The line to follow (`js/guide-line.js`; owner's ask, 2026-12-28)
+
+It was a flat, even orange strip. It is now a run of chevrons pointing the way, laid on the ground: they stay where they are, so they run under the rig as it drives. A thin dark edge keeps them clear of pale rock, a wash of
+colour joins them up, and far off, where they are too small to tell apart, they become an even band and fade out. One mesh and one draw call on every trail and road. Its rows are a ring: only the ones the rig has passed are laid again,
+at the far end, so it is closer to the ground than before (a row every 0.65 m on a trail, not 1.5) without reading more of it. Widths, spacing and colours are `LOOK` and the uniforms at the top of the file.
+Check: `tests/guide-line.mjs` (rows on the ground and in order after driving, backing up and being set down; the colours of the braking line).
+
+## The braking line (`js/brake-line.js`, drawn by `js/guide-line.js`; hourly run 61, 2026-12-26)
 
 Every place has an orange line painted down it. On a paved road (not on trails) it now says how fast is too fast, like Forza's: green where the rig's speed is fine, amber where it is only just,
-red and twice as wide where it has to brake (the width is for anyone who cannot tell red from green). `BrakeLine.read` works backwards along the road from 90 m or more ahead: what each bend allows this rig (74% of
+red and nearly twice as wide where it has to brake (the width is for anyone who cannot tell red from green). `BrakeLine.read` works backwards along the road from 90 m or more ahead: what each bend allows this rig (74% of
 its tires' grip as they are now, rain included, or 60% of what would tip it), and what it can still slow down to in time, up or down hill. It turns round with the rig, and wraps at the end of a lap.
 Colours follow the speed every frame; the road is read again every 1.5 m. About 0.03 ms a frame. Settings has "Braking line", On or Off; Off is the plain orange line. Boston keeps its brick line instead, and it is not shown while flying.
 

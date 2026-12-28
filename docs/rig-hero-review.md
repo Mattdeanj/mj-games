@@ -416,3 +416,23 @@ garage's 201 and 372,000; every rock mark laid (2,600) made no difference that c
 the iPad, real networks. The contact sounds were judged by the owner, not here.
 The garage's finishing pass and the signs were made and checked by their own threads; here they were only run together with the rest.
 PR 101 (High becomes Medium) is not in it: the owner chose to wait until the new High is finished.
+
+## 2026-12-28, small hours: the trail menu, the driving line and the faster opening (PRs 102, 104, 105), joined onto the batch above
+
+Heads: 102 `b7fc4855`, 104 `ee2b29a4`, 105 `3ff902f7`. Read, joined and looked at. Split screen's own choice of race or jobs decides what the map offers,
+as it does in the list; picking the next trail for a room stays the plain list. Hell's Revenge's ground model was made again for its new line.
+
+Fixed:
+- **An update could leave a phone with an empty screen** (105, `tools/offline-worker.js`). Rig Hero's ninety scripts became one. A phone that never finished
+  saving the old ones, on a slow signal, goes by its old list, asks for scripts the site no longer has, and nothing starts. The new worker now looks for
+  that as it takes over and opens the page again; and later updates do the same for themselves. Seen by going from the live site's build to this one.
+- A list that came too late for one opening is now read to its end, so the next opening has it (105).
+- With an older saved copy of the game behind the new page, an early tap left "Getting ready" over everything (105, `index.html`).
+- **The map stayed frozen once a phone had taken its picture away** (which it may do while another app is in front): `js/trip-view.js`, and the
+  same in the garage (`js/garage-view.js`). Both now draw again, light included.
+- A race started from a trailhead's board, left by way of the home screen, made the next Race a plain drive (102, `_raceOnce`).
+- The small ground models went on coming down behind a drive that was loading (102, `readyLands`).
+- The line was laid once for good, so where its ground had not come down yet it stayed at the wrong height until driven past (104, `js/guide-line.js`).
+
+Update tried as a phone, live build to this one, in a browser: good signal (new game at the first opening), slow list (old game once, then the
+new one), no connection, some scripts never saved. Each opened and drove. Not tried: Safari, a real phone, an iPad or a controller.

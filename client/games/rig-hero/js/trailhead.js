@@ -1,0 +1,107 @@
+// The trailhead the trip planner stands at: open ground in the trail's own kind of country, hills behind it, and the
+// wooden board where the last choices are made. js/trip-view.js owns the rig, the map, the camera and the sky; this file
+// owns the place, so it can be dressed without touching how any of it works.
+//
+// Metres. The rig stands at the origin with its nose toward -Z; the reader stands in front of the nose looking +Z, so
+// +X is on their left. What it offers:
+//   new Trailhead(scene, { lite })     lite: Low graphics
+//   .country(biome, { rain, snow })    the ground, plants and hills of one kind of country
+//   .board(name, sub, aspect, share)   the board, its writing part `aspect` times as wide as high, with the trail's sign over it.
+//                                      `share`: how much of the picture's height the writing part takes
+//   .face                              { x, y, z, w, h }: the writing part of the board, facing -Z. The menu's keys lie on it
+//   .table(on)                         a folding table in front of the nose, for a rig whose hood cannot hold a map: its top is TABLE
+//   .night(on)                         the lantern on the board
+//   .update(t)                         wind, in seconds
+//   .dispose()
+import * as THREE from "../vendor/three.module.min.js";
+import { headPlants } from "./scenery.js";
+import { PALETTES } from "./terrain-view.js";
+import { Signs, sign } from "./signs.js";
+
+export const TABLE = { y: 0.86, w: 1.62, d: 1.06, gap: 0.42 };      // height of the top, its size, how far ahead of the nose it stands
+export const BOARD = { x: 4.1, z: -1.4, foot: 0.62 };      // where the board stands, and how high its writing part starts
+const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; };
+const picture = (c, wrap) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+
+// Weathered planks lying across, one above another.
+function planks(w, h, rows) {
+  const [c, g] = canvas(w, h), r = seeded(41);
+  for (let i = 0; i < rows; i++) {
+    const y = i * h / rows, H = h / rows, l = 26 + r() * 6; g.fillStyle = "hsl(" + (27 + r() * 5) + " " + (30 + r() * 8) + "% " + l + "%)"; g.fillRect(0, y, w, H);
+    for (let k = 0; k < 90; k++) { const q = y + r() * H, x = r() * w - w * 0.2, L = w * (0.1 + r() * 0.6); g.strokeStyle = r() < 0.55 ? "rgba(20, 11, 5, " + (0.08 + r() * 0.2) + ")" : "rgba(255, 226, 184, " + (0.03 + r() * 0.08) + ")"; g.lineWidth = 0.6 + r() * 1.8; g.beginPath(); g.moveTo(x, q); g.bezierCurveTo(x + L * 0.3, q + (r() - 0.5) * 7, x + L * 0.7, q + (r() - 0.5) * 7, x + L, q); g.stroke(); }
+    if (r() < 0.6) { const x = w * (0.15 + r() * 0.7), q = y + H * (0.3 + r() * 0.4); for (let k = 5; k; k--) { g.strokeStyle = "rgba(26, 13, 6, .4)"; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, q, 3.4 * k, 1.8 * k, 0, 0, 7); g.stroke(); } }
+    g.fillStyle = "rgba(10, 5, 2, .75)"; g.fillRect(0, y + H - 3, w, 3); g.fillStyle = "rgba(255, 230, 190, .12)"; g.fillRect(0, y, w, 2);
+  }
+  return picture(c);
+}
+// Grain for open ground: light and dark specks about a middle grey, so the colour comes from the country.
+function grain() {
+  const [c, g] = canvas(256, 256), r = seeded(9); g.fillStyle = "#e4e4e4"; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { const v = r() < 0.5 ? 255 : 96, a = 0.06 + r() * 0.22, s = 0.6 + r() * r() * 5, x = r() * 256, y = r() * 256; g.fillStyle = "rgba(" + v + "," + v + "," + v + "," + a + ")"; for (const dx of [0, x < 8 ? 256 : -256]) for (const dy of [0, y < 8 ? 256 : -256]) { g.beginPath(); g.ellipse(x + dx, y + dy, s, s * 0.7, r() * 3, 0, 7); g.fill(); } }
+  return picture(c, true);
+}
+
+export class Trailhead {
+  constructor(scene, { lite = false } = {}) {
+    this.scene = scene; this.lite = lite; this.group = new THREE.Group(); scene.add(this.group); this.time = { value: 0 }; this.old = [];
+    this.wood = planks(512, 512, 7); this.speck = grain(); this.woodMat = new THREE.MeshStandardMaterial({ map: this.wood, roughness: 0.9, envMapIntensity: 0.5 }); this.steel = new THREE.MeshStandardMaterial({ color: "#8d9296", metalness: 0.6, roughness: 0.45 });
+  }
+  country(biome, { rain = false, snow = false } = {}) {
+    if (this.land) this._clear(this.land); const G = this.land = new THREE.Group(), P = PALETTES[biome] || PALETTES.forest, r = seeded(713), C = a => new THREE.Color(a[0], a[1], a[2]); this.group.add(G); this.biome = biome;
+    const dirt = C(P.cls[0]), green = C(P.cls[5]), rock = C(P.cls[1]), white = new THREE.Color(0.8, 0.83, 0.88), soak = rain ? 0.55 : 1, dry = biome === "slickrock" || biome === "desert";
+    // the ground: a worn pull-off, then the country's own cover, rising a little away from the lot
+    const rings = 34, seg = 64, pos = [], col = [], uv = [], idx = [], rise = this._rise = (x, z) => { const d = Math.hypot(x, z), k = Math.max(0, Math.min(1, (d - 13) / 45)); return k * k * (3 + 2.2 * Math.sin(x * 0.07 + 1) + 2 * Math.cos(z * 0.06)); };
+    for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) { const d = 150 * Math.pow(i / rings, 1.9), a = j / seg * Math.PI * 2, x = Math.cos(a) * d, z = Math.sin(a) * d; pos.push(x, rise(x, z), z); uv.push(x / 3.2, z / 3.2); const w = Math.max(0, Math.min(1, (d - 6 - 2.4 * Math.sin(a * 3 + 1) - 1.6 * Math.sin(a * 7)) / 5)), c = dirt.clone().lerp(dry ? dirt.clone().lerp(green, 0.35) : green, w).multiplyScalar((0.9 + 0.2 * r()) * soak); if (snow) c.lerp(white, 0.5 + 0.42 * w); col.push(c.r, c.g, c.b); }
+    for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const o = i * (seg + 1) + j; idx.push(o, o + 1, o + seg + 1, o + 1, o + seg + 2, o + seg + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const floor = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: this.speck, vertexColors: true, roughness: rain ? 0.55 : 0.97, envMapIntensity: rain ? 0.8 : 0.35 })); floor.receiveShadow = true; G.add(floor);
+    // three lines of hills, each paler than the one in front
+    const tall = { alpine: 1.7, sierra: 1.45, slickrock: 0.8, desert: 0.75, prairie: 0.28, pine: 0.5, forest: 0.62 }[biome] || 0.7, far = C(P.far), cliff = C(P.cliff), mesa = dry;
+    for (let k = 0; k < 3; k++) {
+      const R = 170 + k * 130, H = R * 0.16 * tall * (0.75 + k * 0.3), n = 120, q = [], qc = [], qi = [], s = k * 2.7, base = far.clone().lerp(cliff, mesa ? 0.7 : 0.25 + k * 0.15); if (snow || biome === "alpine" && k === 2) base.lerp(white, snow ? 0.6 : 0.3);
+      for (let j = 0; j <= n; j++) { const a = j / n * Math.PI * 2; let v = 0.5 + 0.26 * Math.sin(a * 3 + s) + 0.16 * Math.sin(a * 7 + s * 2) + 0.09 * Math.sin(a * 17 + s) + 0.05 * Math.sin(a * 41 + s * 3); if (mesa) v = 0.34 + 0.5 * Math.round(Math.max(0, v) * 2.4) / 2.4 + 0.02 * Math.sin(a * 60); const x = Math.cos(a) * R, z = Math.sin(a) * R; q.push(x, -4, z, x * 1.05, H * Math.max(0.06, v), z * 1.05); const lo = base.clone().multiplyScalar(0.72), hi = base.clone().multiplyScalar(1.05); qc.push(lo.r, lo.g, lo.b, hi.r, hi.g, hi.b); if (j) qi.push(j * 2 - 2, j * 2 - 1, j * 2, j * 2, j * 2 - 1, j * 2 + 1); }
+      const h = new THREE.BufferGeometry(); h.setAttribute("position", new THREE.Float32BufferAttribute(q, 3)); h.setAttribute("color", new THREE.Float32BufferAttribute(qc, 3)); h.setIndex(qi); h.computeVertexNormals(); G.add(new THREE.Mesh(h, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    }
+    // what grows here, clear of the rig, the board and the ways the camera looks from
+    const plants = headPlants(biome, this.time, this.lite), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sets = new Map(), N = this.lite ? 60 : 130; this.old.push(plants.mat);
+    for (let i = 0; i < N; i++) {
+      let pick = r(), k = 0; while (k < plants.kinds.length - 1 && (pick -= plants.kinds[k].share) > 0) k++; const kind = plants.kinds[k], a = r() * Math.PI * 1.5 - Math.PI * 0.25, d = (kind.tall ? 11 : 7) + Math.pow(r(), 1.3) * 48, x = Math.cos(a) * d, z = Math.sin(a) * d, v = i % 2, sc = kind.scale * (0.75 + r() * 0.5); if (z < 5 && Math.abs(x) < 9) continue;
+      const near = kind.close && d < 17, geo = near ? kind.close : kind.far[v]; let set = sets.get(geo); if (!set) sets.set(geo, set = []); set.push([x, rise(x, z) - 0.06, z, sc, r() * 6.28, 0.85 + r() * 0.3]);
+    }
+    for (const [geo, list] of sets) { const m = new THREE.InstancedMesh(geo, plants.mat, list.length), c = new THREE.Color(); list.forEach(([x, y, z, s, a, t], i) => { m.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(up, a), new THREE.Vector3(s, s, s))); m.setColorAt(i, snow ? c.set("#ffffff").multiplyScalar(1.25) : c.setRGB(t, t, t)); }); m.frustumCulled = false; G.add(m); }
+    for (const k of plants.kinds) for (const q of [...k.far, k.close]) if (q && !sets.has(q)) q.dispose();
+    // stones along the edge of the lot
+    const stone = new THREE.DodecahedronGeometry(1, 0), n = 26, rocks = new THREE.InstancedMesh(stone, new THREE.MeshStandardMaterial({ color: rock, roughness: 0.95, flatShading: true, envMapIntensity: 0.4 }), n);
+    for (let i = 0; i < n; i++) { const a = 0.15 + i / n * (Math.PI - 0.3), d = 8.6 + r() * 1.6, s = 0.18 + r() * r() * 0.6; rocks.setMatrixAt(i, M.compose(new THREE.Vector3(Math.cos(a) * d, s * 0.25, Math.sin(a) * d), Q.setFromEuler(new THREE.Euler(r() * 3, r() * 6, r() * 3)), new THREE.Vector3(s * 1.3, s * 0.8, s))); } rocks.castShadow = !this.lite; G.add(rocks);
+    this._weather = { rain, snow };
+  }
+  board(name, sub, aspect, share = 0.68) {
+    if (this.kiosk) { this._clear(this.kiosk); this.signs.dispose(); } const K = this.kiosk = new THREE.Group(); this.group.add(K);
+    const h = 1.75, w = Math.max(0.95, Math.min(4.2, h * aspect)), { x, z, foot } = BOARD, y = foot + h / 2, box = (W, H, D, X, Y, Z, m = this.woodMat, rot) => { const g = new THREE.BoxGeometry(W, H, D), b = new THREE.Mesh(g, m); if (rot) b.rotation.z = rot; b.position.set(X, Y, Z); b.castShadow = !this.lite; b.receiveShadow = true; K.add(b); return b; };
+    this.face = { x, y, z: z - 0.05, w, h };
+    box(w + 0.1, h + 0.1, 0.09, x, y, z).material = this.woodMat; const top = foot + h + 0.72;
+    for (const s of [-1, 1]) { const X = x + s * (w / 2 + 0.13); box(0.16, top + 0.12, 0.16, X, top / 2 - 0.05, z + 0.02); box(0.13, 0.5, 0.13, X - s * 0.17, top - 0.22, z + 0.02, this.woodMat, s * -0.78); }
+    box(w + 0.22, 0.09, 0.15, x, foot - 0.06, z - 0.02); box(w + 0.22, 0.09, 0.15, x, foot + h + 0.06, z - 0.02);
+    // a little roof of boards over it
+    for (const s of [-1, 1]) { const b = box(w + 0.95, 0.05, 0.62, x, top + 0.16, z + s * 0.27); b.rotation.x = s * 0.5; }
+    // the trail's name, in the same signs that stand along the trails (js/signs.js)
+    const world = { meta: { id: "trailhead", biome: this.biome || "forest" }, height: () => 0, nearTile: () => true, length: 0 }; this.signs = new Signs(this.scene, world);
+    this.signs.configure({ settings: { quality: "medium" }, rain: this._weather && this._weather.rain, sky: { weather: { snow: this._weather && this._weather.snow } } });
+    const room = Math.max(0.12, h / share * (1 - share) - 0.09), tall = Math.min(0.5, room * 0.74);      // what the picture shows above the writing part
+    sign(world, "land", x, foot + h + Math.min(0.42, 0.03 + room / 2), z - 0.13, Math.PI, Math.min(w * 0.8, tall * 4.6), tall, name, { sub, mounted: true });
+    // the lantern, lit after dark
+    const lamp = this.lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.15, 10), new THREE.MeshStandardMaterial({ color: "#d9c48f", emissive: "#ffb347", emissiveIntensity: 0, roughness: 0.4 })); lamp.position.set(x - w / 2 - 0.13, foot + h + 0.12, z - 0.2); K.add(lamp);
+    const glow = this.glow = new THREE.PointLight("#ffbe6b", 0, 5, 1.5); glow.position.set(x, foot + h + 0.2, z - 1.3); K.add(glow); this.night(this._night);
+  }
+  night(on) { this._night = !!on; if (!this.lantern) return; this.lantern.material.emissiveIntensity = on ? 3 : 0; this.glow.intensity = on ? 9 : 0; }
+  table(on, nose = -2) {
+    if (this.desk) { this._clear(this.desk); this.desk = null; } if (!on) return null; const D = this.desk = new THREE.Group(), T = TABLE, z = nose - T.gap - T.d / 2; this.group.add(D);
+    const add = (g, m, x, y, q, rx = 0) => { const b = new THREE.Mesh(g, m); b.position.set(x, y, q); b.rotation.x = rx; b.castShadow = !this.lite; b.receiveShadow = true; D.add(b); }; for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(T.w, 0.022, T.d / 6 - 0.008), this.steel, 0, T.y - 0.011, z - T.d / 2 + (i + 0.5) * T.d / 6);
+    const L = Math.hypot(T.y, T.d * 0.7), a = Math.atan2(T.d * 0.7, T.y); for (const s of [-1, 1]) for (const e of [-1, 1]) add(new THREE.CylinderGeometry(0.014, 0.014, L, 8), this.steel, s * (T.w / 2 - 0.09), T.y / 2, z, e * a);
+    return { x: 0, y: T.y, z };
+  }
+  update(t) { this.time.value = t; }
+  _clear(g) { g.removeFromParent(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight && o.dispose) o.dispose(); for (const m of [o.material]) if (m && m !== this.woodMat && m !== this.steel) m.dispose(); }); }
+  dispose() { for (const g of [this.land, this.kiosk, this.desk]) if (g) this._clear(g); if (this.signs) this.signs.dispose(); for (const m of [this.wood, this.speck, this.woodMat, this.steel, ...this.old]) m.dispose(); this.group.removeFromParent(); }
+}

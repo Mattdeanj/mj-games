@@ -2,7 +2,7 @@ import { Signs, sign } from "./signs.js";
 // Everything in the world that isn't ground or rig: sky and light, trees, water, trail markers, dust and spray.
 import * as THREE from "../vendor/three.module.min.js";
 import { EXTENSION } from "./aim.js";
-import { BrakeLine, POINTS as BRAKE_POINTS } from "./brake-line.js";
+import { GuideLine } from "./guide-line.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES } from "./terrain-view.js";
 import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
@@ -712,6 +712,12 @@ export function townTrees(time) {
   const kinds = ["palm", "oak", "stonepine"].map((k, i) => treePair(k, 11 + i*17));
   return { kinds, mat: swayMaterial(0.0035, time), depth: leafDepth() };
 }
+// What grows round a trailhead (js/trailhead.js): the biome's own trees and shrubs, a few shapes of each, light enough to
+// stand about in a menu. `close` ones are the full shapes, for the few plants near the camera.
+export function headPlants(biome, time, bare = false) {
+  const kinds = (MIX[biome] || MIX.forest).map(([type, share, trunk, scale]) => ({ type, share, scale, tall: !!trunk, far: [3, 20].map(v => bare ? barePlant(type, buildPlant(type, v, true)) : trunk ? treePair(type, v).far : buildPlant(type, v, false)), close: bare || !trunk ? null : buildPlant(type, 37, false) }));
+  return { kinds, mat: bare ? bareMaterial() : swayMaterial(0.0035, time) };
+}
 const CELL = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4), CLEAR = 2.6, CLEAR_LOW = 1.4;      // m from the driven line to the bark of the nearest tree, and to the middle of a bush
 export class Forest {
   // `bare` (Low graphics): each square's plants of one kind are one mesh of plain solid shapes, with no ground cover
@@ -1316,10 +1322,10 @@ export function buildWater(scene, world, bump) {
 // ---------------------------------------------------------------- rain and snow
 // Falling rain or snow in a box that travels with the camera.
 export class Weather {
-  constructor(scene, kind, n = 900) {
-    this.kind = kind; this.n = n; this.scene = scene; const snow = kind === "snow", R = Math.random;
+  constructor(scene, kind, n = 900, wide = 36) {      // wide: metres across the part of the air it falls in, about the camera
+    this.kind = kind; this.n = n; this.wide = wide; const tall = this.tall = Math.min(16, wide); this.scene = scene; const snow = kind === "snow", R = Math.random;
     this.p = new Float32Array(n * 3); this.v = new Float32Array(n);
-    for (let i = 0; i < n; i++) { this.p[i * 3] = (R() - 0.5) * 36; this.p[i * 3 + 1] = R() * 16 - 3; this.p[i * 3 + 2] = (R() - 0.5) * 36; this.v[i] = snow ? 1.2 + R() * 1.2 : 15 + R() * 6; }
+    for (let i = 0; i < n; i++) { this.p[i * 3] = (R() - 0.5) * wide; this.p[i * 3 + 1] = (R() - 3 / 16) * tall; this.p[i * 3 + 2] = (R() - 0.5) * wide; this.v[i] = snow ? 1.2 + R() * 1.2 : 15 + R() * 6; }
     const g = this.geo = new THREE.BufferGeometry();
     if (snow) {
       this.pos = new Float32Array(n * 3); g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3));
@@ -1336,7 +1342,7 @@ export class Weather {
     const { p, v, n, pos } = this, snow = this.kind === "snow"; this.t += dt;
     for (let i = 0; i < n; i++) {
       p[i * 3 + 1] -= v[i] * dt; if (snow) { p[i * 3] += Math.sin(this.t * 0.9 + i) * 0.4 * dt; p[i * 3 + 2] += Math.cos(this.t * 0.7 + i * 1.3) * 0.4 * dt; } else p[i * 3] += 1.6 * dt;
-      if (p[i * 3 + 1] < -3) p[i * 3 + 1] += 16; if (p[i * 3] > 18) p[i * 3] -= 36;
+      if (p[i * 3 + 1] < -3 / 16 * this.tall) p[i * 3 + 1] += this.tall; if (p[i * 3] > this.wide / 2) p[i * 3] -= this.wide;
       const x = cam.x + p[i * 3], y = cam.y + p[i * 3 + 1], z = cam.z + p[i * 3 + 2];
       // a flake right at the lens would fill the screen
       if (snow) { const close = p[i * 3] * p[i * 3] + p[i * 3 + 1] * p[i * 3 + 1] + p[i * 3 + 2] * p[i * 3 + 2] < 9; pos[i * 3] = x; pos[i * 3 + 1] = close ? y - 500 : y; pos[i * 3 + 2] = z; }
@@ -1426,7 +1432,6 @@ function banner(text, sub, color, size = 58, ink = "#1b1c1e") {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 export const TERRAIN_COLOR = { R: "#c9a27a", S: "#e2c078", W: "#7fb6cf", N: "#e8eef5", M: "#9a7a55" };
-const LINE_OK = new THREE.Color("#39c56b"), LINE_WARN = new THREE.Color("#ffb020"), LINE_STOP = new THREE.Color("#ff2d1f");
 export class Markers {
   constructor(scene, world) {
     this.scene = scene; this.world = world; this.group = new THREE.Group(); scene.add(this.group);
@@ -1461,42 +1466,12 @@ export class Markers {
     this.dashGeo = new THREE.PlaneGeometry(0.16, 1.0).rotateX(-Math.PI / 2);
     this.dashMat = new THREE.MeshBasicMaterial({ color: "#efe9da", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: true });
     this.dash = new THREE.InstancedMesh(this.dashGeo, this.dashMat, 90); this.dash.count = 0; this.dash.frustumCulled = false; this.group.add(this.dash);
-    this.lineMat = new THREE.MeshBasicMaterial({ color: "#f0a530", transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, side: THREE.DoubleSide });
-    this.line = new THREE.Mesh(new THREE.BufferGeometry(), this.lineMat); this.line.frustumCulled = false; this.line.visible = false; this.group.add(this.line);
-    this.linePos = new Float32Array(60 * 2 * 3);
-    this.line.geometry.setAttribute("position", new THREE.BufferAttribute(this.linePos, 3));
-    const idx = []; for (let i = 0; i < 59; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } this.line.geometry.setIndex(idx);
+    // the line to follow: chevrons on the ground, which on a paved road say how fast is too fast (guide-line.js)
+    this.guide = new GuideLine(world); this.lineMat = this.guide.mat; this.group.add(this.guide.mesh);
     this.lastS = -1e9;
-    // On a paved road the line says how fast is too fast (brake-line.js): green, amber, and red and wider where the rig has to brake.
-    // With the setting off, and on every trail, it is the plain orange line above.
-    if (m.paved) {
-      this.brake = new BrakeLine(world); const N = BRAKE_POINTS; this.bPos = new Float32Array(N * 6); this.bCol = new Float32Array(N * 8);
-      const g = new THREE.BufferGeometry(), id = []; g.setAttribute("position", new THREE.BufferAttribute(this.bPos, 3)); g.setAttribute("color", new THREE.BufferAttribute(this.bCol, 4));
-      for (let i = 0; i < N - 1; i++) { const a = i * 2; id.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(id);
-      this.bMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, side: THREE.DoubleSide });
-      this.bLine = new THREE.Mesh(g, this.bMat); this.bLine.frustumCulled = false; this.bLine.visible = false; this.group.add(this.bLine); this.bS = -1e9;
-    }
-  }
-  // the coloured line, ahead of `veh`; returns whether it is what shows
-  _brakeLine(s, veh, on) {
-    const B = this.brake; if (!B) return false;
-    if (!on || !veh) { this.bLine.visible = false; this.bS = -1e9; return false; }
-    const w = this.world, sp = Math.abs(veh.fwdSpeed), N = BRAKE_POINTS, P = this.bPos, C = this.bCol, o = this._bo || (this._bo = {});
-    if (Math.abs(s - this.bS) > 1.5 || Math.abs(sp - this.bSp) > 2) {
-      B.read(veh, s); this.bS = s; this.bSp = sp; const Y = this.bY || (this.bY = new Float32Array(N * 5)), lift = 0.05 + (w.trackLift || 0);
-      for (let k = 0; k < N; k++) { B._at(B.s[k], o); Y[k * 5] = o.x; Y[k * 5 + 1] = o.z; Y[k * 5 + 2] = -o.hz; Y[k * 5 + 3] = o.hx; Y[k * 5 + 4] = w.height(o.x, o.z) + lift; }
-    }
-    const Y = this.bY, L = w.length;
-    for (let k = 0; k < N; k++) {
-      const h = B.heat(k, sp), j = k * 5, half = 0.2 + 0.2 * h, out = !B.loop && (B.s[k] < 0 || B.s[k] > L - 2), c = h < 0.5 ? h * 2 : (h - 0.5) * 2, p = h < 0.5 ? LINE_OK : LINE_WARN, q = h < 0.5 ? LINE_WARN : LINE_STOP;
-      const al = out ? 0 : (0.5 + 0.3 * h) * Math.min(1, k / 3, (N - 1 - k) / 10);      // it fades in ahead of the bumper and out at the far end
-      for (let sd = 0; sd < 2; sd++) { const e = sd ? half : -half, a = (k * 2 + sd) * 3, b = (k * 2 + sd) * 4; P[a] = Y[j] + Y[j + 2] * e; P[a + 1] = Y[j + 4]; P[a + 2] = Y[j + 1] + Y[j + 3] * e;
-        C[b] = p.r + (q.r - p.r) * c; C[b + 1] = p.g + (q.g - p.g) * c; C[b + 2] = p.b + (q.b - p.b) * c; C[b + 3] = al; }
-    }
-    this.bLine.geometry.attributes.position.needsUpdate = this.bLine.geometry.attributes.color.needsUpdate = true; return this.bLine.visible = true;
   }
   update(s, showLine, veh = null, brakeOn = false) {
-    if (this._brakeLine(s, veh, showLine && brakeOn && this.lineMat.visible)) showLine = false;
+    this.guide.update(s, showLine, brakeOn ? veh : null);
     const w = this.world;
     if (Math.abs(s - this.lastS) > 12) {
       this.lastS = s;
@@ -1510,15 +1485,6 @@ export class Markers {
         p.set(o.x, w.height(o.x, o.z) + 0.03, o.z); m4.compose(p, q, sc); this.dash.setMatrixAt(k++, m4);
       }
       this.dash.count = k; this.dash.instanceMatrix.needsUpdate = true;
-    }
-    this.line.visible = !!showLine;
-    if (showLine) {
-      const o = {}, a = this.linePos;
-      for (let i = 0; i < 60; i++) {
-        w.pathAt(s + 3 + i * 1.5, o);
-        for (let sd = 0; sd < 2; sd++) { const k = sd ? 0.22 : -0.22, x = o.x - o.hz * k, z = o.z + o.hx * k, j = (i * 2 + sd) * 3; a[j] = x; a[j + 1] = w.height(x, z) + 0.06; a[j + 2] = z; }
-      }
-      this.line.geometry.attributes.position.needsUpdate = true;
     }
   }
   // Places that are not a trail (the Playground, the arena, the drag strip) have no use for its arches, signs and line.
