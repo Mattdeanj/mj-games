@@ -147,6 +147,6 @@ export class Mechanic extends Figure {
 export function mend(game, dt) {
   const fix = game.harm && game.harm.fix, veh = game.veh; if (!game.harm || ALONE.includes(veh.rig.id)) return;
   if (!game.mechanic) { if (!game._mechanicP) game._mechanicP = loadFigure().then(m => { if (m && !game.gone) game.mechanic = new Mechanic(game, m); else if (!m) game._mechanicP = null; }); return; }
-  const was = game.mechanic.on; game.mechanic.sync(fix, veh, dt);
-  if (was !== game.mechanic.on) { const seated = game.model.root.getObjectByName("Driver"); if (seated) seated.visible = !game.mechanic.on; }
+  game.mechanic.sync(fix, veh, dt);
+  const seated = game.model.root.getObjectByName("Driver"); if (seated) seated.visible = !game.mechanic.on;
 }

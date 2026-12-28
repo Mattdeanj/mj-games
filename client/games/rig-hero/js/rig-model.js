@@ -6,8 +6,8 @@ import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
 import { gearLooks } from "./gear-looks.js";
 import { tyreSquash } from "./tyre-squash.js";
-import { buildTank } from "./tank-model.js";
 import { Driver, loadDriver, slideSeat } from "./driver.js";
+import { buildTank } from "./tank-model.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 // Rigs rebuilt on tools/rig-hero/detail.mjs: compressed like the five above and lit by the same studio probe.
@@ -60,6 +60,8 @@ export async function loadRig(rig, { empty = false } = {}) {
       mat.envMap = probe;
       mat.envMapIntensity = rig.tracks ? 0.7 : mat.name === "Paint" ? 1.44 : 0.98;
       if (mat.name === "Paint" && rig.id.startsWith("defender-")) mat.envMapIntensity = 0.85;      // solid colours on big flat panels: more than this bleaches them
+      if (mat.name === "Paint" && classics.has(rig.id)) mat.envMapIntensity = 0.85;
+      if (mat.name === "Paint" && ownPanels[rig.id]) mat.envMapIntensity = ownPanels[rig.id];
       if (rig.id === "ford-ranger-raptor") {
         if (mat.name === "Paint") mat.envMapIntensity = 0.23;
         if (mat.name === "Rubber") mat.envMapIntensity = 0.69;
@@ -74,6 +76,8 @@ export async function loadRig(rig, { empty = false } = {}) {
   return scene;
 }
 
+// Rigs drawn from panels with tools/rig-hero/parts.mjs, and how strongly each one's paint mirrors the sky.
+const ownPanels = { "ineos-grenadier": 0.85, "unimog": 0.7, "dune-buggy": 1.0, "aston-db5": 1.0 };
 // Per-vehicle reflection probe. The game's sky remains the fallback.
 async function loadProbe(id) {
   const { RGBELoader } = await import("../vendor/RGBELoader.js");
@@ -604,3 +608,6 @@ export function buildRig(rig, veh, gear, scene) {
 }
 const _t = [0, 0, 0],
   _x = new THREE.Vector3(1, 0, 0);
+
+// Flat panels in solid colours, like the Defenders: the same calmer paint. (PR 103 caps bright sun spots for every rig.)
+const classics = new Set(["willys-mb", "toyota-fj40", "chevy-k5", "toyota-older", "humvee"]);

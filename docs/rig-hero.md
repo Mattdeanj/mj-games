@@ -1066,8 +1066,8 @@ Jimny, Grenadier) and adds a third on the rest. Doubling torque as well as power
 
 ## James Bond's DB5, Q Branch, and the Tumbler's weapons
 
-- The Aston Martin DB5 (`aston-db5`) is a game-only rig built by `tools/rig-hero/rigs/aston-db5.mjs`: one smooth lofted surface
-  `surf(s, u)` for the body, with glass, shut lines and the roof hatch as patches of the same surface. Its figures in
+- The Aston Martin DB5 (`aston-db5`) is a game-only rig built by `tools/rig-hero/rigs/aston-db5.mjs`, drawn from
+  panels (see "Grenadier, Unimog, dune buggy and DB5, panel by panel"). Its figures in
   `js/rigs.js` are from memory (the web search gave no sheet): 282 hp, 288 lb ft, 3,311 lb, 98 in wheelbase. Clearance
   (5 in) and the angles are estimates. It has no low range. The computer driver needs about 22 lifts back to the trail
   on Hell's Revenge in it, with four spots it cannot drive: it is a low road car, and that is left as it is.
@@ -2289,6 +2289,63 @@ of detail. ChatGPT's rigs (Wrangler, Bronco, Jimny, GX 550, G 63, Tumbler and Ba
 - In `js/rig-model.js` both use the Ranger's cap on bright sun spots in the reflections (`softSun`) and a lower paint
   reflection, because their flat bonnets went white in the sun. `snorkelX` in `js/rigs.js` stands the snorkel by the body.
 - Sizes: classic 1.26 MB and 214,000 triangles (was 0.66 MB, 126,000); new 1.30 MB and 214,000 (was 0.70 MB, 132,000).
+
+### Five classic 4x4s, panel by panel (owner's ask, 2026-12-28)
+
+"Improve the visuals of every car that Chat GPT hasn't already updated." `willys-mb`, `toyota-fj40`, `chevy-k5`,
+`toyota-older` (Land Cruiser 80) and `humvee` were rebuilt the way the Defenders were. Driving figures did not change.
+
+- `tools/rig-hero/classic-bits.mjs` holds what they share on top of `panels.mjs`: `path` (a smooth line read by its
+  length), `classic(c)` with `cut` and `footS` (points of a wheel arch for an outline), `wrap` (a side that turns the back
+  corner), `bonnet`, `wing`, `lip`, `pane`, `lamp`, `block`, `hinge`, `plate`, `wiper`, `gauges`, `bumper` and `roof`,
+  and `pressed` for steel wheels.
+- "missing -x% of its area" with a minus is a small overlap and harmless. A plus means a hole or a corner failed.
+- Raised ribs need a grid of about 0.025 on the panel under them, or the baked shading shows teeth along the rib.
+- `truck.mjs` keeps the wheel wells and floor behind the body's front where an arch starts ahead of it (the Humvee).
+- Each body must use the `Trim` and `Gunmetal` materials somewhere: the snorkel and winch borrow them, and turn white without.
+- The Humvee's front seats sit 15 cm lower than before, so a driver's head clears the roof. It has no head restraints.
+- All five share the Defenders' calmer reflections (`classics` in `js/rig-model.js`). Shapes are drawn by eye.
+- Sizes, new then old: willys-mb 0.80 MB (0.50), toyota-fj40 1.18 MB (0.64), chevy-k5 1.25 MB (0.44),
+  toyota-older 1.26 MB (0.51), humvee 1.28 MB (0.53). Triangles 143,000 to 268,000 each.
+
+### Grenadier, Unimog, dune buggy and DB5, panel by panel (owner's ask, 2026-12-28)
+
+"Go ahead and improve the visuals of every car that Chat GPT hasn't already updated." These four were redrawn the way the
+Defenders were. Size, wheel positions and driving figures did not change. Shapes are drawn by eye.
+
+- `tools/rig-hero/parts.mjs`: `parts(c)` is everything in `panels(S)` plus what these rigs share: `lamp` and `signal`
+  (a bowl, a bulb and a domed glass), `pane` (rubber, set-back glass and inner frame), `flare` (a lip swept round a wheel
+  arch), `hinge`, `wiper`, `plate`, `shackle`. In `panels.mjs` a panel's `out` may be a function of `u, v`, for one that wraps
+  round a corner.
+- The buggy is one moulding, as the real one is, with an open V8. The DB5 is one front clip and one rear clip that wrap round the nose
+  and the tail along a line seen from above (`skin(u, w)`), with the bonnet, doors and boot lid let into them. A symmetric
+  surface drawn as two mirrored halves shows a dashed line down the middle: draw it as one sheet.
+- DB5: right-hand drive, so the driver sits on the right and the ejector seat stays on the left. The hatch is a real cut in the roof,
+  and the hole shows when it has gone. The front over-riders are the `Rams` node. The guns run back into the body, and the gun
+  tips are where they were, because `js/gadgets.js` fires from fixed points.
+- `studio()` in `detail.mjs` now draws every rig with its weight 49% back (the same two lines as in the DeLorean's pull
+  request): without that, a rebuilt rig with `rearW`, such as the buggy, sat 6 cm off its wheels.
+- `ownPanels` in `js/rig-model.js` sets how strongly each one's paint reflects.
+- Sizes, old to new: Grenadier 0.70 to 1.37 MB, 92,000 to 192,000 stored triangles; Unimog 0.43 to 1.08 MB, 68,000 to 168,000;
+  buggy 0.46 to 1.02 MB, 57,000 to 140,000; DB5 0.62 to 1.25 MB, 75,000 to 205,000. On Hell's Revenge at
+  Medium a frame with the Grenadier goes from 185 to 211 draw calls and from 0.96 to 1.18 million triangles.
+
+### The race cars, panel by panel (owner's ask, 2026-12-28)
+
+"Improve the visuals of every car that Chat GPT hasn't already updated." The 911 GT3 RS, Corvette ZR1X, Quattro S1, Delta S4
+and RB1 were redrawn; their driving figures did not change. Shapes are drawn by eye, not from photographs or drawings.
+
+- `tools/rig-hero/coupe.mjs` gives the panel kit smooth car bodies: `hull` (sides wrapped round the nose and tail), `loft`
+  (wings, doors, bonnet), `dome` (screen, side glass and roof in one skin), and the parts that go with them: `cabin`, `cockpit`,
+  `lip` (splitters), `plane` and `airfoil` (wings), `boxed` (rally arches), `stripe` (paint that stops at the wheels), `liner`
+  (the dark behind the gaps) and `under`. An edge that follows a hull at one distance from the nose needs several points
+  (`up` in the rig files), because the place on the skin shifts with height.
+- The RB1 (`tools/rig-hero/rb1.mjs`) is closed shells on the detail kit; it no longer uses `loft.mjs`. It keeps its helmet.
+- The builder may warn that small trim pieces lose area (thin bands and lamp strips); those were looked at and are drawn right.
+- `studio()` in `detail.mjs` draws every rig with its weight 49% back, because the game moves the body for `rearW` itself.
+- `diffR` in `js/rigs.js` keeps the plain round differential from showing under these low cars.
+- Sizes: 911 1.16 MB and 188,000 triangles, ZR1X 1.16 MB and 187,000, Quattro 1.01 MB and 176,000, Delta 0.95 MB and
+  171,000, RB1 0.73 MB and 117,000.
 
 ### Ford Ranger Raptor and F-150 Raptor R
 

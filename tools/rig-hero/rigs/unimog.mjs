@@ -1,91 +1,137 @@
 // node tools/rig-hero/rigs/unimog.mjs : builds client/games/rig-hero/models/unimog.glb.
-// Mercedes-Benz Unimog U 4023: the short sloping bonnet and tall cab over the front axle, the big star on a black
-// grille, a steel bumper with a winch plate, the raised air intake on the screen pillar, steps up to the doors, a
-// drop-side bed on a ladder frame with a headboard, tool boxes and tanks under it, and single 365/80 R20 tyres.
-// Built on the body kit; the lines are an estimate from photographs.
-import { truck, curve, line, mix, seq, rect, fillet, circle, T, PI } from "../truck.mjs";
-import { bed } from "./ford-bits.mjs";
-const L = 6.0,
-  a0 = 1.36,
-  a1 = 1.54,
-  b0 = 2.86,
-  b1 = 2.92,
-  bedA = 3.14,
-  bedB = 5.88;
+// Mercedes-Benz Unimog U 4023, drawn panel by panel (panels.mjs, parts.mjs): the short bonnet falling away in front of a
+// tall cab, the star on a slatted black grille, lamps sunk in a steel bumper with the winch in its middle, steps up to
+// the doors, the raised air intake on the pillar; behind it a ladder frame with tanks and boxes under a drop-side bed of
+// pressed boards. Single 365/80 R20 tyres on ten-stud wheels. Overall sizes are Mercedes's; the rest is drawn by eye.
+import { truck, curve, line, mix, clamp, smooth, seq, rect, fillet, circle, T, PI } from "../truck.mjs";
+import { parts, grow, UP, FW, BK } from "../parts.mjs";
+const { sin, cos, abs, sqrt, min, max, hypot } = Math;
+const L = 6.0, a0 = 1.36, a1 = 1.54, b0 = 2.86, b1 = 2.92, bedA = 3.14, bedB = 5.88, BELT = 1.86, GUT = 2.655;
+// a disc wheel with ten studs round the portal hub that comes through its middle
+const wheels = (M) => ({
+  tw: 0.36, rimR: 0.5, tread: "bar", rimMat: M.wheel, dish: 0.62, lip: 0.03, brake: false,
+  face: ({ put, lathe, xf, inR, h }) => {
+    const n = 8, sh = new T.Shape(circle(0, 0, inR + 0.004, 56).map((p) => new T.Vector2(...p))); sh.holes = [...seq(n, (i) => { const a = (i + 0.5) * 2 * PI / n; return new T.Path(circle(inR * 0.79 * cos(a), inR * 0.79 * sin(a), inR * 0.088, 14).map((p) => new T.Vector2(...p))); }), new T.Path(circle(0, 0, inR * 0.6, 44).map((p) => new T.Vector2(...p)))];
+    put(M.wheel, new T.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 1 }).rotateY(PI / 2), xf, 0, 0);
+    const rise = (t) => h * 0.2 * (1 - smooth(0.52, 0.66, t)); lathe(M.wheel, seq(8, (i) => { const t = mix(0.36, 0.655, i / 7); return [inR * t, xf + 0.0115 + rise(t)]; }), { n: 44, face: "out" });
+    const x = xf + rise(0) + 0.0115; lathe(M.frame, [[0, x + 0.105], [inR * 0.2, x + 0.105], [inR * 0.24, x + 0.095], [inR * 0.25, x + 0.05], [inR * 0.33, x + 0.045], [inR * 0.35, x + 0.03], [inR * 0.355, x - 0.01], [inR * 0.4, x]], { n: 32 });
+    for (let i = 0; i < 8; i++) put(M.steel, new T.CylinderGeometry(0.006, 0.006, 0.01, 6).rotateZ(-PI / 2).translate(x + 0.05, inR * 0.29, 0).rotateX(i * PI / 4));
+    for (let i = 0; i < 10; i++) { put(M.steel, new T.CylinderGeometry(0.0145, 0.018, 0.026, 6).rotateZ(-PI / 2).translate(x + 0.012, inR * 0.47, 0).rotateX(i * PI / 5)); put(M.steel, new T.CylinderGeometry(0.0065, 0.0065, 0.022, 6).rotateZ(-PI / 2).translate(x + 0.032, inR * 0.47, 0).rotateX(i * PI / 5)); }
+  },
+});
 await truck("unimog", {
-  mats: (mat) => ({ paint: mat("Paint", 0x56683f, 0.1, 0.55, { clearcoat: 0.55, clearcoatRoughness: 0.5 }), rim: mat("Rim", 0x1e1f21, 0.5, 0.5), liner: mat("Bed", 0x6d5a3c, 0, 0.9), frame: mat("Frame", 0x1c1d1f, 0.4, 0.6) }),
+  skin: false,
+  mats: (mat) => ({ paint: mat("Paint", 0x56683f, 0, 0.5, { clearcoat: 0.55, clearcoatRoughness: 0.42 }), wheel: mat("Rim", 0x74787b, 0.55, 0.45), liner: mat("Bed", 0x6d5a3c, 0, 0.9), frame: mat("Frame", 0x1c1d1f, 0.4, 0.55), seal: mat("Seal", 0x0f1011, 0, 0.75), plate: mat("Plate", 0xe9e9e2, 0, 0.5), silver: mat("Silver", 0xc9cdd0, 0.7, 0.3), tank: mat("Tank", 0x9a9ea1, 0.75, 0.4) }),
   body: {
-    s0: 0.14,
-    s1: 5.96,
-    plan: curve([[0.14, 0.98], [0.3, 1.08], [0.6, 1.1], [b1, 1.1], [3.0, 1.14], [5.96, 1.14]]),
-    shoulder: line([[0.14, 1.56], [a0 - 0.02, 1.78], [a0 + 0.04, 1.86], [b1, 1.86], [3.02, 1.74], [L, 1.74]]),
-    top: line([[0.14, 1.6], [a0 - 0.02, 1.84], [a0 + 0.04, 1.86], [b1, 1.86], [3.02, 1.74], [L, 1.74]]),
-    rocker: line([[0.14, 1.0], [b1 + 0.02, 1.0], [3.0, 1.26], [L, 1.26]]),
-    waist: 0.6,
-    tuck: 0.02,
-    tumble: 0.02,
-    rs: 0.04,
-    crownP: 4,
-    open: [[bedA, bedB]],
-    lip: 0.05,
+    s0: 0.14, s1: 5.96, plan: curve([[0.14, 0.98], [0.3, 1.08], [0.6, 1.1], [b1, 1.1], [3.0, 1.14], [5.96, 1.14]]),
+    shoulder: line([[0.14, 1.56], [a0 - 0.02, 1.78], [a0 + 0.04, 1.86], [b1, 1.86], [3.02, 1.74], [L, 1.74]]), top: line([[0.14, 1.6], [a0 - 0.02, 1.84], [a0 + 0.04, 1.86], [b1, 1.86], [3.02, 1.74], [L, 1.74]]),
+    rocker: line([[0.14, 1.0], [b1 + 0.02, 1.0], [3.0, 1.26], [L, 1.26]]), waist: 0.6, tuck: 0.02, tumble: 0.02, rs: 0.04, crownP: 4, open: [[bedA, bedB]], lip: 0.05,
   },
   arch: { W: 0.66, H: 0.64, n: 3.4, rear: { off: true } },
-  cab: (M) => ({ a0, a1, b0, b1, rail: 2.68, crown: 0.04, roofR: 0.06, tumble: 0.08, inset: 0.01, bow: 0.05, backBow: 0, pillars: [], pillarW: 0.09, privacy: 9 }),
-  wheels: (M) => ({ tw: 0.36, rimR: 0.5, tread: "bar", face: "steel", n: 10, dish: 0.6, lugs: 10, cap: M.rim, capR: 0.3 }),
+  cab: () => ({ a0, a1, b0, b1, rail: 2.68, crown: 0.04, roofR: 0.06, tumble: 0.08, inset: 0.01, bow: 0.05, pillars: [] }),
+  wheels,
   draw(c) {
-    const { S, M, v, zs, flankX, seam, seamTop, archTrim, bumper, handles, patch, topAt, r, aR } = c;
-    archTrim(M.black, [[-0.02, -0.004], [-0.004, 0.05], [0.05, 0.05], [0.075, 0.012], [0.08, 0]], { n: 40, which: [0] });
-    seam([[1.5, 1.02], [1.5, 1.85]]);
-    seam([[2.6, 1.02], [2.6, 1.85]]);
-    handles([[2.46, 1.62]], { m: M.black, w: 0.14, h: 0.05 });
-    // steps up to the cab, mirrors on long arms, the raised air intake
-    for (const sx of [-1, 1]) {
-      S.box(M.frame, sx * 1.06, 0.78, zs(2.05), 0.2, 0.03, 0.5, { b: 0.008 });
-      S.box(M.frame, sx * 1.06, 0.52, zs(2.05), 0.2, 0.03, 0.44, { b: 0.008 });
-      for (const s of [1.84, 2.26]) S.rod(M.frame, [sx * 1.1, 0.52, zs(s)], [sx * 1.06, 1.0, zs(s)], 0.014);
-      S.tube(M.black, [[sx * 1.08, 2.0, zs(a0 + 0.1)], [sx * 1.34, 2.1, zs(a0 + 0.06)], [sx * 1.34, 2.5, zs(a0 + 0.06)], [sx * 1.08, 2.6, zs(a0 + 0.14)]], 0.012, { n: 6 });
-      S.box(M.black, sx * 1.36, 2.3, zs(a0 + 0.07), 0.03, 0.36, 0.2, { b: 0.01 });
+    const { S, M, v, zs, arches, r, aR } = c, P = parts(c), { panel, band, gap, rivets, letters, pane, archLine, flare } = P, both = [-1, 1];
+    Object.assign(M.roof, { metalness: 0, roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.42 });
+    // ------------------------------------------------------------------ surfaces
+    const plan = c.B.plan, off = (y) => (y < 1.25 ? 0.025 * ((1.25 - y) / 0.25) ** 2 : 0) + (y < 1.58 ? 0 : y < BELT ? 0.03 * ((y - 1.58) / (BELT - 1.58)) ** 1.6 : 0.03 + 0.085 * (y - BELT) / (GUT - BELT)), X = (s, y) => plan(s) - off(y), side = (s, y) => [X(s, y), y, zs(s)];
+    const VS = [1.05, 1.1, 1.16, 1.22, 1.3, 1.44, 1.58, 1.66, 1.74, 1.8, BELT - 0.001, BELT + 0.001, 2.0, 2.2, 2.4];
+    // the nose: up the side, over a wide rolled edge and in along the bonnet
+    const SH = line([[0.14, 1.55], [1.34, 1.775]]), WR = 0.1, arc = WR * PI / 2, v0 = 1.45, SILL = 1.012;
+    const nose = (s, t) => { const e = clamp((s - 0.14) / 0.09), dip = 0.05 * (1 - sqrt(max(0, 1 - (1 - e) ** 2))), h = SH(s) - WR - v0; if (t < v0) { const y = t + h * smooth(1.2, v0, t); return [X(s, y), y, zs(s)]; } const x0 = X(s, SH(s) - WR), a = (t - v0) / WR, d = dip * smooth(0, 1, (t - v0) / arc); if (a < PI / 2) return [x0 - WR + WR * cos(a), v0 + h + WR * sin(a) - d, zs(s)]; const x = x0 - WR - (t - v0 - arc); return [x, v0 + h + WR + 0.045 * (1 - (x / (x0 - WR)) ** 2) - d + 0.016 * smooth(0.5, 0.42, abs(x)) * smooth(0.24, 0.42, s), zs(s)]; };
+    const tx = (s, x) => v0 + arc + X(s, SH(s) - WR) - WR - x, XB = 0.8;
+    const cut = (i, y0, d = 0) => archLine(i, 0, 1, d, 44).filter(([, y]) => y > y0), front = [0.143, 0.147, 0.153, 0.162, 0.175, 0.19, 0.21, 0.23, 0.26, 0.3, 0.42, 0.6, 0.9, 1.2], roll = seq(9, (i) => v0 + arc * i / 8);
+    // ------------------------------------------------------------------ wings, bonnet
+    const S0 = 0.14, S1 = 1.338, cf = cut(0, SILL).filter(([s]) => s < S1);
+    panel(M.paint, [[S0, 1.05], ...cf, [S1, cf.at(-1)[1]], [S1, tx(S1, XB)], ...seq(9, (i) => { const s = mix(S1, S0, (i + 1) / 9); return [s, tx(s, XB)]; })], nose, { out: [1, 0.6, 0], gu: front, gv: [1.2, 1.25, 1.3, 1.35, 1.4, ...roll] });
+    panel(M.paint, [[S0, tx(S0, XB) + 0.009], ...seq(9, (i) => { const s = mix(S0, S1, (i + 1) / 9); return [s, tx(s, XB) + 0.009]; }), ...seq(10, (i) => { const s = mix(S1, S0, i / 9); return [s, tx(s, 0) + 0.03]; })], nose, { out: UP, gu: front, gv: 0.05, r: 0.004 });
+    for (const sx of both) S.sheet(M.black, seq(10, (i) => { const s = mix(S0 + 0.02, S1, i / 9); return [XB + 0.03, XB - 0.03].map((x) => { const p = nose(s, tx(s, x)); return [sx * p[0], p[1] - 0.016, p[2]]; }); }), { from: [0, -5, 0] });
+    for (const sx of both) { S.box(M.black, sx * 0.86, nose(0.5, tx(0.5, 0.86))[1] + 0.004, zs(0.5), 0.05, 0.02, 0.09, { b: 0.006, rx: 0.18 }); } // bonnet catches
+    // the flank under the screen
+    const cr = cut(0, SILL).filter(([s]) => s > S1 + 0.008); panel(M.paint, [[S1 + 0.008, cr[0][1]], ...cr, [1.654, SILL], [1.654, BELT - 0.006], [S1 + 0.008, BELT - 0.006]], side, { gu: 9, gv: VS }); gap(M.black, [[S1 + 0.004, 1.2], [S1 + 0.004, SH(1.34)]], side);
+    letters(M.silver, "U 4023", [X(1.0, 1.42) + 0.001, 1.42, zs(1.12)], { size: 0.066, depth: 0.006, gapX: 0.006, right: [0, 0, -1] }); letters(M.silver, "U 4023", [-X(1.0, 1.42) - 0.001, 1.42, zs(1.12)], { size: 0.066, depth: 0.006, gapX: 0.006, right: [0, 0, 1] });
+    // ------------------------------------------------------------------ doors
+    const TOP = 2.625, A = (y) => a0 + (a1 - a0) * (y - BELT) / (2.68 - BELT), lean = (y) => A(y) + 0.09 + 0.2 * smooth(BELT + 0.2, BELT, y), D0 = 1.662, D1 = 2.64;
+    const lead = seq(7, (i) => { const y = mix(TOP - 0.03, BELT + 0.02, i / 6); return [lean(y), y]; }), door = [...fillet([[D0, SILL, 0.02], [D1, SILL, 0.05], [D1, TOP, 0.05], [lean(TOP), TOP, 0.03]], 0, 5, true), ...lead, [D0, BELT - 0.01]];
+    const win = [...fillet([[lean(1.95) + 0.05, 1.95, 0.04], [D1 - 0.06, 1.95, 0.05], [D1 - 0.06, 2.565, 0.06], [lean(2.565) + 0.055, 2.565, 0.05]], 0, 5)];
+    panel(M.paint, door, side, { holes: [win], gu: 0.1, gv: VS, back: M.cabin, th: 0.03, r: 0.006 }); pane(win, side, { gv: 0.3, sg: 0.3, w: 0.018 });
+    for (const p of [[[1.658, SILL], [1.658, BELT]], [[D1 + 0.004, SILL], [D1 + 0.004, TOP]], [[1.64, SILL - 0.004], [2.9, SILL - 0.004]], [[lean(BELT + 0.02) - 0.004, BELT + 0.02], [lean(2.1) - 0.004, 2.1], [lean(TOP) - 0.004, TOP]]]) gap(M.black, p, side, { w: 0.04 });
+    panel(M.paint, [[A(BELT + 0.004) + 0.004, BELT + 0.004], ...seq(7, (i) => { const y = mix(BELT + 0.004, TOP, i / 6); return [lean(y) - 0.008, y]; }), [A(TOP) + 0.004, TOP]], side, { gu: 0.1, gv: 0.12, r: 0.003 });
+    // the pressed recess of the lower door, the handle, hinges and the grab bar
+    { const o = rect(2.17, 1.33, 0.74, 0.34, 0.05, 5); band(M.paint, o, side, 0.016, 0.016, { lift: 0.006, r: 0.006, th: 0.01, gu: 0.2, gv: 0.1, rs: 2 }); }
+    { const y = 1.7, s = D1 - 0.15, x = X(s, y); S.box(M.black, x - 0.002, y, zs(s), 0.02, 0.085, 0.2, { b: 0.014, seg: 3, two: true }); S.box(M.trim, x + 0.022, y + 0.008, zs(s), 0.018, 0.034, 0.17, { b: 0.008, two: true }); S.disc(M.steel, x + 0.009, y - 0.026, zs(s + 0.06), 0.011, 0.006, { axis: "x", n: 12, two: true }); }
+    for (const y of [1.16, 1.68]) P.hinge(M.paint, X(1.66, y), y, 1.658, { h: 0.07, a: 0.09, b: 0.06 });
+    // behind the door: the cab's corner with its vent
+    const T1 = b1 - 0.05; panel(M.paint, [[D1 + 0.009, SILL], [T1, SILL], [T1, GUT - 0.014], [D1 + 0.009, GUT - 0.014]], side, { gu: 9, gv: VS, back: M.cabin }); panel(M.trim, rect(2.76, 2.2, 0.1, 0.5, 0.02, 3), side, { lift: 0.006, th: 0.012, r: 0.004, gu: 9, gv: 9 }); for (let i = 0; i < 11; i++) S.box(M.black, X(2.76, 1.99 + i * 0.042) + 0.0065, 1.99 + i * 0.042, zs(2.76), 0.006, 0.016, 0.076, { two: true });
+    for (const sx of both) S.sheet(M.paint, seq(6, (i) => { const a = i / 5 * PI / 2; return VS.concat(GUT - 0.014).map((y) => [sx * (X(2.9, y) - 0.05 + 0.05 * cos(a)), y, zs(b1 - 0.05 + 0.05 * sin(a))]); }), { from: [0, 1.7, zs(2.2)] });
+    // the cab's back wall and its window
+    const bk = (x, y) => [x, y, zs(b1)], bx = (y) => X(2.9, y) - 0.049, bw = rect(0, 2.24, 1.3, 0.56, 0.07, 6); panel(M.paint, [...[SILL, 1.25, 1.58, BELT, GUT - 0.014].map((y) => [bx(y), y]), ...[GUT - 0.014, BELT, 1.58, 1.25, SILL].map((y) => [-bx(y), y])], bk, { two: false, out: BK, holes: [bw], gu: 0.14, gv: 0.12, back: M.cabin }); pane(bw, bk, { two: false, out: BK, w: 0.022, o: 0.01, lift: 0.006 }); for (const x of [-0.5, 0, 0.5]) S.box(M.paint, x, 1.55, zs(b1) + 0.006, 0.05, 0.6, 0.012, { b: 0.004 });
+    // ------------------------------------------------------------------ scuttle, screen, wipers
+    panel(M.trim, [[-1.02, S1 - 0.03], [1.02, S1 - 0.03], [1.02, a0 + 0.02], [-1.02, a0 + 0.02]], (x, s) => [x, 1.8 + 0.055 * smooth(S1 - 0.03, a0, s), zs(s) - 0.045 * (1 - (x / 1.05) ** 2)], { two: false, out: UP, th: 0.05, r: 0.004, gu: 0.12, gv: 0.012 });
+    const C0 = BELT - 0.012, C1 = 2.665, scr = (x, y) => [x, y, zs(A(y)) - 0.05 * (1 - (x / 1.05) ** 2)], fx = (y) => X(2, max(y, BELT + 0.001)) - 0.004, glass = fillet([[-0.955, C0 + 0.05], [0.955, C0 + 0.05], [0.885, C1 - 0.075], [-0.885, C1 - 0.075]], 0.07, 6);
+    panel(M.paint, fillet([[-fx(C0), C0], [fx(C0), C0], [fx(C1), C1], [-fx(C1), C1]], 0.02, 3), scr, { two: false, out: FW, holes: [glass], th: 0.06, r: 0.012, rs: 3, back: M.cabin, gu: 0.09, gv: 0.08 }); pane(glass, scr, { two: false, out: FW, w: 0.03, o: 0.008, lift: 0.005, gu: 0.12, gv: 9, sg: 0.12 });
+    for (const [x, tx2] of [[-0.62, -0.72], [0.0, -0.08], [0.62, 0.55]]) P.wiper(scr, [x + 0.14, C0 + 0.012], [tx2 - 0.02, C0 + 0.33], { len: 0.56, lean: 0.12 });
+    // ------------------------------------------------------------------ roof with its hatch, marker lamps, beacon, horns
+    const XG = X(2.2, GUT) + 0.012, R0 = a1 - 0.05, R1 = b1 + 0.004, half = new T.CatmullRomCurve3([[XG, GUT], [XG - 0.006, GUT + 0.03], [XG - 0.035, GUT + 0.075], [XG - 0.1, GUT + 0.1], [XG - 0.2, GUT + 0.112], [XG - 0.5, GUT + 0.123], [0, GUT + 0.128]].map((p) => new T.Vector3(p[0], p[1], 0)), false, "centripetal"); half.arcLengthDivisions = 400; const LEN = half.getLength(), memo = new Map(), along = (t) => { const k = t.toFixed(5); if (!memo.has(k)) memo.set(k, half.getPointAt(clamp(t / LEN))); return memo.get(k); };
+    const roof = (s, t) => { const q = along(clamp(t, 0, LEN)), p = { x: t > LEN ? LEN - t : q.x, y: q.y }, e = clamp(min((s - R0) / 0.16, (R1 - s) / 0.08)); return [p.x, max(GUT, p.y - (1 - sqrt(max(0, 1 - (1 - e) ** 2))) * 0.09 * smooth(0, 0.1, t) + 0.01 * smooth(0.6, 0.56, p.x) * smooth(R0 + 0.2, R0 + 0.28, s) * smooth(R1 - 0.12, R1 - 0.18, s)), zs(s) - 0.045 * (1 - (p.x / XG) ** 2) * smooth(R0 + 0.3, R0, s)]; };
+    const ends = [0.004, 0.011, 0.022, 0.037, 0.056, 0.08, 0.11, 0.15, 0.2, 0.24, 0.28]; const whole = (s, q) => { const p = roof(s, LEN - abs(q)); return [q < 0 ? -p[0] : p[0], p[1], p[2]]; };
+    panel(M.roof, [[R0, -LEN], [R1, -LEN], [R1, LEN], [R0, LEN]], whole, { two: false, out: UP, gu: [...ends.map((e) => R0 + e), 1.9, 2.05, 2.2, 2.35, 2.5, 2.65, ...ends.slice(0, 9).map((e) => R1 - e).reverse()], gv: [0.012, 0.026, 0.04, 0.055, 0.07, 0.09, 0.11, 0.14, 0.18, 0.24, 0.32, LEN - 0.6, LEN - 0.58, LEN - 0.56, LEN - 0.4, LEN - 0.27, LEN - 0.13].flatMap((t) => [t - LEN, LEN - t]).concat(0), r: 0.0004, th: 0.004 });
+    S.sheet(M.cabin, seq(7, (i) => { const s = mix(R0 + 0.07, R1 - 0.03, i / 6); return both.flatMap((sx) => { const row = [0.02, 0.06, 0.1, 0.2, 0.5, LEN].map((t) => { const p = along(t); return [sx * (p.x - 0.03), p.y - 0.03, zs(s)]; }); return sx < 0 ? row : row.reverse(); }); }), { inside: true, from: [0, 2.2, zs(2.2)] });
+    for (const sx of both) S.box(M.roof, sx * (XG + 0.003), GUT, zs((R0 + R1) / 2), 0.02, 0.018, R1 - R0, { b: 0.005 }); S.box(M.roof, 0, GUT, zs(R1 - 0.01), 2 * XG, 0.018, 0.03, { b: 0.005 }); for (let i = 0; i < 8; i++) { const x0 = mix(-XG, XG, i / 8), x1 = mix(-XG, XG, (i + 1) / 8), q = (x) => [x, GUT, zs(R0 + 0.012) - 0.045 * (1 - (x / XG) ** 2)]; S.bar(M.roof, q(x0), q(x1), 0.018, 0.03, { up: [0, 1, 0], bev: 0 }); }
+    { const s = R1 - 0.003, o = [...seq(12, (i) => { const q = roof(s, LEN * (i / 11) ** 1.5); return [q[0], q[1] - 0.001]; }), [0, GUT]]; S.extrude(M.roof, [...o, ...o.slice(0, -1).reverse().map(([x, y]) => [-x, y])].filter((p, i, l) => i === 0 || hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) > 1e-4), 0.005, { at: zs(s) - 0.0025 }); }
+    { const y = GUT + 0.137; S.box(M.trim, 0, y + 0.006, zs(2.25), 0.72, 0.03, 0.56, { b: 0.012, seg: 3 }); S.box(M.privacy, 0, y + 0.024, zs(2.25), 0.6, 0.008, 0.44, { b: 0.003 }); }
+    for (const x of [-0.72, 0.72]) { const y = roof(1.68, along ? LEN - abs(x) : 0)[1]; S.box(M.trim, x, y + 0.01, zs(1.68), 0.13, 0.03, 0.06, { b: 0.01, seg: 3 }); S.box(M.amber, x, y + 0.02, zs(1.655), 0.1, 0.02, 0.02, { b: 0.006 }); }
+    for (const x of [0.5]) { const y = GUT + 0.125; S.disc(M.trim, -x, y + 0.02, zs(2.72), 0.066, 0.05, { axis: "y", n: 24 }); S.lathe(M.amber, [[0.055, 0], [0.056, 0.05], [0.05, 0.085], [0.034, 0.105], [0, 0.112]], { axis: "y", n: 24, x: -x, y: y + 0.045, z: zs(2.72) }); S.lathe(M.steel, [[0.022, 0], [0.018, 0.12], [0.001, 0.15]], { axis: "z", n: 16, x, y: y + 0.045, z: zs(2.6) }); S.lathe(M.steel, [[0.001, -0.22], [0.02, -0.2], [0.016, -0.02], [0.03, 0.05], [0.055, 0.08]].map(([a, b]) => [a, b]), { axis: "z", n: 18, x, y: y + 0.045, z: zs(2.55) }); S.box(M.black, x, y + 0.012, zs(2.55), 0.03, 0.05, 0.06, { b: 0.004 }); }
+    // ------------------------------------------------------------------ the face: slatted grille, star, name
+    const gf = (x, y) => [x, y, zs(0.143) - 0.012 * (1 - (x / 0.98) ** 2) + 0.03 * smooth(0.84, 0.97, abs(x)) * 0]; S.box(M.black, 0, 1.33, zs(0.24), 1.86, 0.44, 0.02);
+    panel(M.trim, fillet([[-0.965, 1.19], [0.965, 1.19], [0.965, 1.44], [0.9, 1.497], [-0.9, 1.497], [-0.965, 1.44]], 0.02, 4), gf, { two: false, out: FW, th: 0.06, r: 0.008, gu: 0.09, gv: 9, holes: [rect(0, 1.335, 1.7, 0.23, 0.02, 4)] });
+    for (let i = 0; i < 4; i++) S.box(M.trim, 0, 1.247 + i * 0.058, zs(0.158), 1.7, 0.026, 0.04, { b: 0.008, rx: 0.3 }); for (let i = 0; i < 17; i++) S.box(M.black, mix(-0.8, 0.8, i / 16), 1.335, zs(0.185), 0.012, 0.23, 0.02);
+    S.disc(M.trim, 0, 1.335, zs(0.128), 0.142, 0.03, { n: 40 }); S.ring(M.chrome, 0, 1.335, zs(0.108), 0.122, 0.0105, { n: 44, k: 8 }); for (let i = 0; i < 3; i++) { const a = i * 2 * PI / 3, u = [sin(a), cos(a)], w = [cos(a), -sin(a)], tip = [0.12 * u[0], 0.12 * u[1]], g = []; for (const k of [-1, 1]) { const e = [k * 0.0155 * w[0] + u[0] * -0.006, k * 0.0155 * w[1] + u[1] * -0.006]; const t = [[0, 0, -0.014], [e[0], e[1], 0], [tip[0], tip[1], 0]]; const f = (k > 0) ? [t[0], t[2], t[1]] : t; g.push(...f.flat()); } const G = new T.BufferGeometry(); G.setAttribute("position", new T.Float32BufferAttribute(g, 3)); G.computeVertexNormals(); S.put(M.chrome, G, 0, 1.335, zs(0.108)); const H = G.clone(), q = H.attributes.position.array; for (let j = 0; j < q.length; j += 9) for (let m = 0; m < 3; m++) [q[j + 3 + m], q[j + 6 + m]] = [q[j + 6 + m], q[j + 3 + m]]; H.computeVertexNormals(); S.put(M.chrome, H); }
+    letters(M.silver, "UNIMOG", [0.6, 1.473, zs(0.138) - 0.009], { size: 0.034, depth: 0.003, gapX: 0.012, right: [-1, 0, 0] });
+    panel(M.paint, [[-0.93, 1.5], [0.93, 1.5], [0.93, 1.516], [-0.93, 1.516]], gf, { two: false, out: FW, th: 0.03, r: 0.003, gu: 0.09, gv: 9 }); for (const sx of both) S.box(M.paint, sx * 0.968, 1.28, zs(0.158), 0.03, 0.44, 0.03);
+    // ------------------------------------------------------------------ the bumper: folded steel, lamps sunk in its ends, winch behind the middle
+    const by = v.hApp, B = 0.3, fz = (x) => 0.0 + 0.09 * smooth(0.78, 1.14, abs(x)), bf = (x, y) => [x, y, zs(fz(x) + 0.05 * smooth(by + 0.1, by, y))], lh = both.map((sx) => rect(sx * 0.8, by + 0.17, 0.42, 0.165, 0.03, 4)), wh = rect(0, by + 0.165, 0.36, 0.09, 0.03, 4);
+    panel(M.frame, fillet([[-1.14, by], [1.14, by], [1.14, by + B], [-1.14, by + B]], 0.012, 3), bf, { two: false, out: FW, holes: [...lh, wh], th: 0.012, r: 0.005, gu: 0.08, gv: [by + 0.02, by + 0.04, by + 0.06, by + 0.08, by + 0.1] });
+    S.box(M.frame, 0, by + 0.006, zs(0.12), 2.0, 0.012, 0.15); for (const sx of both) S.bar(M.frame, [sx * 0.72, by + B - 0.006, zs(0.09)], [sx * 1.13, by + B - 0.006, zs(0.15)], 0.012, 0.17, { up: [0, 1, 0], bev: 0 }); S.box(M.frame, 0, by + B - 0.006, zs(0.09), 1.5, 0.012, 0.17); for (let i = 0; i < 22; i++) S.box(M.steel, mix(-0.66, 0.66, i / 21), by + B + 0.0012, zs(0.075), 0.008, 0.003, 0.11, { ry: i % 2 ? 0.5 : -0.5 });
+    for (const sx of both) { const z = 0.055; S.box(M.black, sx * 0.8, by + 0.17, zs(z + 0.045), 0.44, 0.19, 0.02); for (const [x, m] of [[0.675, 0], [0.835, 0], [0.955, 1]]) m ? P.signal(M.amber, sx * x, by + 0.17, zs(z + 0.02), 0.036, { dir: -1, two: false }) : P.lamp(sx * x, by + 0.17, zs(z - 0.01), 0.068, { two: false, rim: M.black, deep: 0.04, ribs: x < 0.7 ? 0 : 5 }); for (const y of [0.13, 0.21]) S.rod(M.frame, [sx * 0.6, by + y, zs(0.004)], [sx * 0.86, by + y, zs(0.012)], 0.005, { n: 6 }); S.box(M.black, sx * 0.42, by + 0.1, zs(-0.006), 0.1, 0.13, 0.014, { b: 0.004 }); S.box(M.frame, sx * 0.42, by + 0.1, zs(-0.012), 0.03, 0.075, 0.016, { b: 0.004 }); S.rod(M.steel, [sx * 0.42 - 0.04, by + 0.1, zs(-0.016)], [sx * 0.42 + 0.04, by + 0.1, zs(-0.016)], 0.011, { n: 10 }); for (const [x, y] of [[0.36, 0.045], [0.48, 0.045], [0.36, 0.27], [0.48, 0.27]]) S.disc(M.steel, sx * x, by + y, zs(0.0) + (y < 0.1 ? 0.018 : -0.003), 0.011, 0.008, { n: 6 }); }
+    // the fairlead's rollers, the rope and hook
+    for (const y of [0.128, 0.202]) S.rod(M.steel, [-0.16, by + y, zs(0.01)], [0.16, by + y, zs(0.01)], 0.016, { n: 14 }); for (const sx of both) S.rod(M.steel, [sx * 0.168, by + 0.12, zs(0.0)], [sx * 0.168, by + 0.21, zs(0.0)], 0.013, { n: 12 }); S.rod(M.tank, [0.02, by + 0.165, zs(0.1)], [0.02, by + 0.165, zs(-0.01)], 0.007, { n: 8 }); S.tube(M.steel, [[0.02, by + 0.165, zs(-0.012)], [0.02, by + 0.12, zs(-0.024)], [0.05, by + 0.09, zs(-0.024)], [0.07, by + 0.118, zs(-0.022)]], 0.0085, { n: 8 }); P.plate(M.plate, "U4 023", 0, by + 0.255, zs(-0.006), { w: 0.42, h: 0.075, size: 0.05 });
+    // ------------------------------------------------------------------ the front flares, steps, mirrors, intake
+    const prof = [[-0.014, -0.04], [-0.018, 0.04], [-0.01, 0.062], [0.015, 0.068], [0.06, 0.062], [0.08, 0.045], [0.096, 0.012], [0.1, -0.005]]; flare(M.trim, 0, prof, X, { ymin: [1.05, SILL], bolts: 8, boltAt: 4 });
+    for (const sx of both) {
+      S.box(M.trim, sx * 1.02, 0.93, zs(2.12), 0.16, 0.15, 0.96, { b: 0.02 }); for (const y of [0.52, 0.78]) { S.box(M.frame, sx * 1.04, y, zs(2.05), 0.2, 0.024, 0.46, { b: 0.006 }); for (let i = 0; i < 6; i++) S.box(M.steel, sx * 1.04, y + 0.0135, zs(1.86 + i * 0.076), 0.17, 0.005, 0.02); } for (const s of [1.83, 2.27]) S.bar(M.frame, [sx * 1.08, 0.51, zs(s)], [sx * 1.03, 0.92, zs(s)], 0.02, 0.05);
+      S.tube(M.black, [[sx * 1.075, 1.98, zs(a0 + 0.13)], [sx * 1.3, 2.03, zs(a0 + 0.04)], [sx * 1.33, 2.1, zs(a0 + 0.03)], [sx * 1.33, 2.5, zs(a0 + 0.03)], [sx * 1.28, 2.575, zs(a0 + 0.05)], [sx * 1.03, 2.55, zs(a0 + 0.22)]], 0.0125, { n: 8, seg: 44 });
+      S.box(M.trim, sx * 1.345, 2.33, zs(a0 + 0.02), 0.235, 0.34, 0.075, { b: 0.03, seg: 4, ry: sx * 0.12 }); S.box(M.chrome, sx * 1.342, 2.33, zs(a0 + 0.02) + 0.0385, 0.2, 0.3, 0.003, { ry: sx * 0.12 }); S.box(M.trim, sx * 1.34, 2.085, zs(a0 + 0.02), 0.2, 0.11, 0.07, { b: 0.025, seg: 3, ry: sx * 0.12 }); S.box(M.chrome, sx * 1.337, 2.085, zs(a0 + 0.02) + 0.036, 0.17, 0.085, 0.003, { ry: sx * 0.12 });
+      S.rod(M.black, [sx * (X(2.72, 1.5) + 0.03), 1.3, zs(2.74)], [sx * (X(2.72, 1.9) + 0.035), 1.95, zs(2.74)], 0.013, { n: 8 }); for (const y of [1.3, 1.95]) S.rod(M.black, [sx * (X(2.72, y) - 0.01), y, zs(2.74)], [sx * (X(2.72, y) + 0.032), y, zs(2.74)], 0.013, { n: 8 });
     }
-    S.tube(M.black, [[1.06, 1.8, zs(a0 - 0.1)], [1.1, 2.3, zs(a0 + 0.02)], [1.1, 2.86, zs(a0 + 0.14)]], 0.045, { n: 10 });
-    S.disc(M.black, 1.1, 2.92, zs(a0 + 0.15), 0.075, 0.12, { axis: "y", n: 14 });
-    S.wiper([-0.3, 1.92, zs(a0 + 0.0)], [-0.6, 2.4, zs(a0 + 0.07)]);
-    S.wiper([0.5, 1.92, zs(a0 + 0.0)], [0.2, 2.4, zs(a0 + 0.07)]);
-    for (const sx of [-1, 1]) S.box(M.amber, sx * 0.7, 2.79, zs(a1 + 0.1), 0.1, 0.03, 0.06, { b: 0.008 });
-    // the face: black grille with the star, lamps in the bumper
-    const zf = zs(0.14);
-    S.box(M.black, 0, 1.32, zf - 0.006, 1.5, 0.4, 0.03, { b: 0.012 });
-    S.slats(M.trim, 0, 1.32, zf - 0.03, 1.4, 0.32, 5, { t: 0.016, d: 0.02, tilt: 0 });
-    S.ring(M.chrome, 0, 1.32, zf - 0.05, 0.12, 0.012, { n: 28 });
-    for (let i = 0; i < 3; i++) S.rod(M.chrome, [0, 1.32, zf - 0.05], [0.115 * Math.sin((i * 2 * PI) / 3), 1.32 + 0.115 * Math.cos((i * 2 * PI) / 3), zf - 0.05], 0.009);
-    bumper(M.frame, "front", { yb: v.hApp, h: 0.3, depth: 0.16, hw: 1.14, sweep: 0.03, bevel: 0.02 });
-    for (const sx of [-1, 1]) {
-      S.lampRect(sx * 0.82, v.hApp + 0.16, zs(0.0), 0.26, 0.14, { two: false, bezel: M.black, bw: 0.012 });
-      S.box(M.amber, sx * 1.04, v.hApp + 0.16, zs(0.0), 0.1, 0.1, 0.02);
+    // the intake: a square duct from the wing up the pillar to its mushroom head
+    S.tube(M.trim, [[0.98, 1.72, zs(a0 - 0.2)], [1.07, 1.84, zs(a0 - 0.1)], [1.1, 2.05, zs(a0 - 0.02)], [1.08, 2.4, zs(a0 + 0.06)], [1.06, 2.8, zs(a0 + 0.14)]], 0.047, { n: 14, seg: 40 }); for (const [x, y, s] of [[1.1, 2.05, a0 - 0.02], [1.075, 2.5, a0 + 0.08]]) S.ring(M.steel, x, y, zs(s), 0.05, 0.005, { axis: "y", n: 20 });
+    S.lathe(M.trim, [[0.05, -0.02], [0.056, 0.02], [0.088, 0.03], [0.092, 0.045], [0.092, 0.1], [0.08, 0.125], [0, 0.14]], { axis: "y", n: 28, x: 1.06, y: 2.8, z: zs(a0 + 0.14) }); for (let i = 0; i < 18; i++) S.box(M.black, 1.06 + 0.092 * cos(i * PI / 9), 2.872, zs(a0 + 0.14) + 0.092 * sin(i * PI / 9), 0.006, 0.045, 0.006);
+    // ------------------------------------------------------------------ the bed: planked floor, pressed boards on posts with latches, the headboard
+    const YB = 1.3, YT = 1.74, HB = 1.14, bs = (s, y) => [HB, y, zs(s)]; S.box(M.frame, 0, YB - 0.05, zs((bedA + bedB) / 2), 2.2, 0.06, bedB - bedA + 0.12, { b: 0.008 }); for (let i = 0; i < 9; i++) S.box(M.liner, mix(-0.968, 0.968, i / 8), YB - 0.008, zs((bedA + bedB) / 2), 0.236, 0.03, bedB - bedA + 0.06, { b: 0.004 }); for (const sx of both) S.box(M.frame, sx * 1.1, YB - 0.045, zs(4.52), 0.09, 0.1, 2.88, { b: 0.01 });
+    const swage = (y) => { let d = 0; for (const q of [1.4, 1.52, 1.64]) d += 0.016 * smooth(0.036, 0.022, abs(y - q)); return d; }, board = (s0, s1, surf, o) => panel(M.paint, rect((s0 + s1) / 2, (YB + 0.012 + YT) / 2, s1 - s0, YT - YB - 0.012, 0.01, 3), surf, { gu: [...seq(8, (i) => s0 + 0.026 + i * 0.01), ...seq(8, (i) => s1 - 0.096 + i * 0.01)], gv: [1.4, 1.52, 1.64].flatMap((q) => [-0.036, -0.031, -0.026, -0.022, 0.022, 0.026, 0.031, 0.036].map((d) => q + d)), th: 0.03, r: 0.005, back: M.paint, ...o });
+    for (const [s0, s1] of [[3.13, 4.515], [4.575, 5.9]]) { board(s0, s1, (s, y) => [HB - swage(y) * smooth(s0 + 0.03, s0 + 0.09, s) * smooth(s1 - 0.03, s1 - 0.09, s), y, zs(s)], {}); for (const f of [0.2, 0.8]) { const s = mix(s0, s1, f); S.box(M.frame, HB + 0.006, YB + 0.03, zs(s), 0.014, 0.1, 0.05, { b: 0.004, two: true }); S.rod(M.frame, [HB + 0.012, YB - 0.012, zs(s - 0.045)], [HB + 0.012, YB - 0.012, zs(s + 0.045)], 0.012, { n: 8, two: true }); } S.box(M.steel, HB + 0.004, YT - 0.045, zs(s0 + 0.05), 0.02, 0.035, 0.09, { b: 0.004, two: true }); S.box(M.steel, HB + 0.004, YT - 0.045, zs(s1 - 0.05), 0.02, 0.035, 0.09, { b: 0.004, two: true }); S.box(M.amber, HB + 0.001, YB - 0.045, zs((s0 + s1) / 2), 0.012, 0.03, 0.09, { b: 0.003, two: true }); }
+    for (const s of [3.1, 4.545, 5.93]) { S.box(M.frame, 1.117, 1.5, zs(s), 0.05, 0.54, 0.052, { b: 0.006, two: true }); S.box(M.frame, 1.117, 1.775, zs(s), 0.056, 0.012, 0.06, { b: 0.003, two: true }); }
+    // tailboard
+    { const zt = 5.945, s0 = -1.08, s1 = 1.08; panel(M.paint, rect(0, (YB + 0.012 + YT) / 2, s1 - s0, YT - YB - 0.012, 0.01, 3), (x, y) => [x, y, zs(zt - swage(y) * smooth(1.05, 0.99, abs(x)))], { two: false, out: BK, gu: [...seq(8, (i) => -1.055 + i * 0.01), ...seq(8, (i) => 0.985 + i * 0.01)], gv: [1.4, 1.52, 1.64].flatMap((q) => [-0.036, -0.031, -0.026, -0.022, 0.022, 0.026, 0.031, 0.036].map((d) => q + d)), th: 0.03, r: 0.005, back: M.paint }); for (const x of [-0.7, 0, 0.7]) { S.box(M.frame, x, YB + 0.03, zs(zt) + 0.006, 0.05, 0.1, 0.014, { b: 0.004 }); S.rod(M.frame, [x - 0.045, YB - 0.012, zs(zt) + 0.006], [x + 0.045, YB - 0.012, zs(zt) + 0.006], 0.012, { n: 8 }); } for (const sx of both) S.box(M.steel, sx * 1.04, YT - 0.045, zs(zt) + 0.004, 0.09, 0.035, 0.02, { b: 0.004 }); }
+    // headboard with its guard
+    S.box(M.paint, 0, 1.62, zs(3.075), 2.2, 0.68, 0.035, { b: 0.008 }); for (let i = 0; i < 5; i++) S.box(M.frame, mix(-1.0, 1.0, i / 4), 1.62, zs(3.052), 0.045, 0.68, 0.022, { b: 0.004 }); S.box(M.frame, 0, 1.97, zs(3.07), 2.24, 0.04, 0.05, { b: 0.008 }); for (const sx of both) { S.box(M.frame, sx * 0.66, 2.22, zs(3.07), 0.04, 0.5, 0.04, { b: 0.006 }); } S.box(M.frame, 0, 2.46, zs(3.07), 1.36, 0.04, 0.04, { b: 0.006 }); for (let i = 0; i < 6; i++) S.rod(M.frame, [mix(-0.5, 0.5, i / 5), 1.98, zs(3.07)], [mix(-0.5, 0.5, i / 5), 2.45, zs(3.07)], 0.009, { n: 6 });
+    // ------------------------------------------------------------------ frame, boxes, tanks, mudguards
+    for (const sx of both) {
+      for (const y of [1.035, 1.205]) S.box(M.frame, sx * 0.42, y, zs(4.42), 0.09, 0.014, 2.98); S.box(M.frame, sx * 0.385, 1.12, zs(4.42), 0.014, 0.17, 2.98); for (let i = 0; i < 12; i++) S.disc(M.steel, sx * 0.396, 1.12 + (i % 2 ? 0.045 : -0.045), zs(3.1 + i * 0.245), 0.012, 0.012, { axis: "x", n: 6 });
+      for (const s of [3.3, 4.1, 4.9, 5.7]) S.box(M.frame, sx * 0.76, 1.215, zs(s), 0.62, 0.05, 0.08, { b: 0.006 });
+      // mudguard: a shallow rolled sheet over the tyre, edges turned down, with its flap
+      const mg = (u, x) => [x, 1.2 - 0.33 * abs(u / 0.72) ** 3.2, zs(aR + u)]; for (const [d, inside] of [[0, false], [-0.008, true]]) S.sheet(M.trim, seq(19, (i) => { const u = mix(-0.72, 0.72, i / 18); return seq(3, (j) => { const p = mg(u, mix(0.74, 1.16, j / 2)); return [sx * p[0], p[1] + d, p[2]]; }); }), { inside, from: [sx, 0.4, zs(aR)] }); S.sheet(M.trim, seq(19, (i) => { const p = mg(mix(-0.72, 0.72, i / 18), 1.16); return [[sx * p[0], p[1], p[2]], [sx * p[0], p[1] - 0.045, p[2]]]; }), { from: [0, 0.8, zs(aR)] }); S.box(M.seal, sx * 0.95, 0.72, zs(aR + 0.728), 0.4, 0.34, 0.012, { b: 0.003 });
     }
-    S.box(M.steel, 0, v.hApp + 0.15, zs(-0.01), 0.5, 0.22, 0.03, { b: 0.008 });
-    S.ring(M.steel, 0, v.hApp + 0.08, zs(-0.03), 0.04, 0.014, { axis: "x", n: 12 });
-    // the bed: board floor, drop sides with their posts and latches, headboard, frame, boxes and tanks beneath
-    bed(c, bedA, bedB, { floor: 1.3, m: M.liner, lip: 0.05 });
-    S.box(M.paint, 0, 1.6, zs(3.06), 2.2, 0.7, 0.05, { b: 0.01 });
-    for (let i = 0; i < 4; i++) S.box(M.frame, mix(-0.9, 0.9, i / 3), 1.62, zs(3.03), 0.05, 0.66, 0.03);
-    for (const sx of [-1, 1]) {
-      for (const s of [3.1, 4.05, 5.0, 5.94]) S.box(M.frame, sx * 1.15, 1.5, zs(s), 0.03, 0.5, 0.06);
-      S.box(M.frame, sx * 0.42, 1.12, zs(3.4), 0.09, 0.2, 5.0, { b: 0.01 });
-      S.box(M.frame, sx * 0.85, 1.0, zs(3.55), 0.5, 0.4, 0.6, { b: 0.03 }); // tool box
-      S.disc(M.steel, sx * 0.85, 0.98, zs(4.3), 0.24, 0.6, { axis: "z", n: 20 }); // tank
-      S.box(M.frame, sx * 0.98, 1.2, zs(aR), 0.4, 0.03, 1.4, { b: 0.01 }); // mudguard over the rear wheel
-      S.box(M.frame, sx * 0.98, 1.0, zs(aR + 0.72), 0.36, 0.44, 0.012);
-    }
-    const zr = zs(5.96);
-    S.box(M.paint, 0, 1.5, zr + 0.003, 2.24, 0.46, 0.012, { b: 0.004 });
-    for (const sx of [-1, 1]) {
-      S.box(M.frame, sx * 0.9, 1.08, zr - 0.04, 0.3, 0.14, 0.06, { b: 0.01 });
-      S.box(M.tail, sx * 0.94, 1.08, zr - 0.008, 0.12, 0.09, 0.01);
-      S.box(M.amber, sx * 0.82, 1.08, zr - 0.008, 0.08, 0.09, 0.01);
-    }
-    S.box(M.frame, 0, v.hDep + 0.06, zs(L) - 0.06, 1.9, 0.12, 0.1, { b: 0.01 });
-    S.box(M.steel, 0, v.hDep + 0.04, zs(L) - 0.01, 0.1, 0.08, 0.1);
-    c.drawCabin({ rows: [[1.9, "pair"]], m: M.cabin });
+    // right: battery and tool box, air bottles. left: the aluminium tank with its straps and cap
+    S.box(M.frame, 0.86, 1.0, zs(3.5), 0.48, 0.42, 0.7, { b: 0.02, seg: 3 }); S.box(M.trim, 1.102, 1.0, zs(3.5), 0.012, 0.36, 0.62, { b: 0.006 }); for (const s of [3.3, 3.7]) S.box(M.steel, 1.112, 1.1, zs(s), 0.014, 0.06, 0.035, { b: 0.004 }); for (const y of [0.9, 1.08]) { S.lathe(M.trim, [[0.001, -0.3], [0.06, -0.29], [0.08, -0.25], [0.08, 0.25], [0.06, 0.29], [0.001, 0.3]], { axis: "x", n: 20, x: -0.02, y: y - 0.02, z: zs(3.35 + (y > 1 ? 0 : 0.0)) }); }
+    S.box(M.tank, -0.86, 0.98, zs(3.6), 0.5, 0.46, 0.9, { b: 0.07, seg: 4 }); for (const s of [3.35, 3.85]) S.box(M.frame, -0.86, 0.98, zs(s), 0.515, 0.475, 0.05, { b: 0.07, seg: 4 }); S.disc(M.black, -0.98, 1.225, zs(3.6), 0.05, 0.04, { axis: "y", n: 20 });
+    // ------------------------------------------------------------------ the back end: lamps in guards, crossmember, coupling, plate
+    const dy = v.hDep; S.box(M.frame, 0, dy + 0.06, zs(5.94), 1.9, 0.12, 0.1, { b: 0.01 }); for (const sx of both) { S.box(M.black, sx * 0.86, dy - 0.03, zs(5.955), 0.46, 0.15, 0.06, { b: 0.012 }); for (const [x, m] of [[0.7, M.lens], [0.84, M.tail], [1.0, M.amber]]) P.signal(m === M.lens ? M.bowl : m, sx * x, dy - 0.03, zs(5.988), 0.045, { two: false, dome: 0.25 }); for (const y of [-0.075, 0.015]) S.rod(M.frame, [sx * 0.64, dy + y, zs(6.002)], [sx * 1.08, dy + y, zs(6.002)], 0.005, { n: 6 }); S.box(M.ruby, sx * 0.5, dy + 0.06, zs(5.993), 0.12, 0.05, 0.006, { b: 0.002 }); S.box(M.frame, sx * 0.86, dy + 0.09, zs(5.9), 0.06, 0.16, 0.06); }
+    S.box(M.steel, 0, dy + 0.06, zs(5.98), 0.2, 0.2, 0.03, { b: 0.008 }); for (const y of [0.02, 0.1]) S.box(M.frame, 0, dy + y, zs(5.99), 0.12, 0.022, 0.06, { b: 0.005 }); S.rod(M.steel, [0, dy - 0.02, zs(6.002)], [0, dy + 0.16, zs(6.002)], 0.016, { n: 12 }); P.plate(M.plate, "U4 023", -0.42 + 0.11, dy + 0.06, zs(5.994), { dir: 1, w: 0.2, h: 0.09, size: 0.026 }); for (const x of [0.26, 0.36]) S.disc(M.black, x, dy + 0.065, zs(5.994), 0.034, 0.02, { n: 18 });
+    // ------------------------------------------------------------------ inside
+    S.box(M.black, 0, 1.3, zs(0.85), 1.5, 0.5, 1.1); S.box(M.black, 0, 1.45, zs(1.4), 2.0, 0.78, 0.05);
+    c.drawCabin({ rows: [[1.9, "pair"]], m: M.cabin }); S.box(M.black, 0, 2.6, zs(1.66), 0.3, 0.08, 0.05, { b: 0.01 }); for (const sx of both) S.box(M.cabin, sx * 0.45, 2.6, zs(1.63), 0.5, 0.12, 0.015, { b: 0.005 });
     c.drawUnder({ exhaust: "right" });
   },
 });
