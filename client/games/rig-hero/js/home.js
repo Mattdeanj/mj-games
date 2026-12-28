@@ -29,6 +29,10 @@ const tile = (id, title, sub, go, cls) => { const b = el("button", "tile" + (cls
 // The picture kept from last time: { key, rig, src }
 const kept = app => { if (app._still) return app._still; try { const t = document.createElement("template"); t.innerHTML = localStorage.getItem(KEPT) || ""; const i = t.content.querySelector(".camp-still"); if (i && i.dataset.key) return app._still = { key: i.dataset.key, rig: i.dataset.rig, src: i.getAttribute("src") }; } catch (e) { /* private mode */ } return null; };
 
+// Where the labels stood last time on a screen of this shape, in percent: they start there. Put somewhere by the style sheet and
+// moved when the picture came, they jumped from under a thumb already on its way, and the tap went to another one.
+const stood = (app, shape) => { if (!app._stood) { app._stood = {}; try { const t = document.createElement("template"); t.innerHTML = localStorage.getItem(KEPT) || ""; const m = t.content.querySelector(".camp-marks"), S = m && m.dataset.shape; if (S) { const P = app._stood[S] = {}; for (const b of m.querySelectorAll(".spot")) P[b.dataset.id] = [b.style.left, b.style.top]; } } catch (e) { /* private mode */ } } return app._stood[shape]; };
+
 // The other ways to play, one key deep.
 function waysToPlay(app, places, states) {
   const go = fn => () => { app.closeSheet(); fn(); }, grid = el("div", "ways");
@@ -63,7 +67,7 @@ export function openHome(app, warm) {
   }
   const row = el("div", "camp-row"); row.append(btn("Ways to play", "ways-key", () => waysToPlay(app, built.length > trails.length, states))); if (!S.last && !done) row.append(btn("How to drive", "", () => app.how())); dock.push(row);
 
-  let view = null, riding = false, room = null;
+  let view = null, riding = false, room = null; const shape = () => app.menu.clientWidth + "x" + app.menu.clientHeight;
   // the garage is up the road, and the camera goes there first
   const ride = async () => { if (riding) return; if (low || !view || view.dead || !view.settled()) return app.garage(); riding = true; app.menu.classList.add("riding"); const v = view; await v.ride(); if (app.campView === v && pic.isConnected) app.garage(); };
   const gear = S.gear.length, spots = [
@@ -75,6 +79,7 @@ export function openHome(app, warm) {
   ["trails", "garage", "friends", "logbook", "settings"].forEach((id, i) => { spots[i].dataset.id = id; });
   const stems = spots.map(() => el("i", "stem")); marks.append(...stems, ...spots);
   const sheet = app.show(...dock); sheet.classList.add("camp-dock"); app.menu.classList.add("camp"); app.menu.prepend(pic, top); app.menu.append(marks);
+  { const P = stood(app, shape()); if (P) for (const b of spots) { const q = P[b.dataset.id]; if (q && q[0].endsWith("%")) [b.style.left, b.style.top] = q; } }
 
   // The part of the picture the title and the keys leave free: between them on an upright screen, beside them on a wide one.
   const clear = () => { if (room) return room; const m = app.menu.getBoundingClientRect(), t = top.getBoundingClientRect(), d = sheet.getBoundingClientRect(); if (!m.width) return [0, 0, 1, 1]; const side = d.width < m.width * 0.6; return room = side ? [d.right - m.left, 0, m.width - (d.right - m.left), m.height] : [0, t.bottom - m.top, m.width, Math.max(60, d.top - t.bottom)]; };
@@ -90,11 +95,13 @@ export function openHome(app, warm) {
   const tap = (x, y) => { if (riding) return; let best = null, d = 74; for (const b of spots) { const [a, c] = view.toScreen(view.marks[b.dataset.id]), e = Math.hypot(a - x, c - y); if (e < d) { d = e; best = b; } } if (best) best.click(); };
 
   // The next opening shows this screen at once, before any of the game is there (index.html). A key tapped on it is pressed then.
-  const keepCopy = () => { try { const m = app.menu.getBoundingClientRect(), copy = app.menu.cloneNode(true); for (const q of copy.querySelectorAll(".split-two, .stem, canvas")) q.remove(); if (m.width) for (const b of copy.querySelectorAll(".spot")) if (b.style.left.endsWith("px")) { b.style.left = (parseFloat(b.style.left) / m.width * 100).toFixed(2) + "%"; b.style.top = (parseFloat(b.style.top) / m.height * 100).toFixed(2) + "%"; } copy.classList.remove("riding"); try { localStorage.setItem(KEPT, copy.innerHTML); } catch (e) { copy.querySelector(".camp-still").removeAttribute("src"); localStorage.setItem(KEPT, copy.innerHTML); } } catch (e) { /* private mode, or no room for it */ } };
+  const keepCopy = () => { try { const m = app.menu.getBoundingClientRect(), copy = app.menu.cloneNode(true); for (const q of copy.querySelectorAll(".split-two, .stem, canvas")) q.remove(); if (m.width) for (const b of copy.querySelectorAll(".spot")) if (b.style.left.endsWith("px")) { b.style.left = (parseFloat(b.style.left) / m.width * 100).toFixed(2) + "%"; b.style.top = (parseFloat(b.style.top) / m.height * 100).toFixed(2) + "%"; }
+    if (app.menu.classList.contains("placed")) { const S = shape(), P = {}; for (const b of copy.querySelectorAll(".spot")) P[b.dataset.id] = [b.style.left, b.style.top]; app._stood = Object.assign(app._stood || {}, { [S]: P }); copy.querySelector(".camp-marks").dataset.shape = S; } else if (stood(app, shape())) copy.querySelector(".camp-marks").dataset.shape = shape();
+    copy.classList.remove("riding"); try { localStorage.setItem(KEPT, copy.innerHTML); } catch (e) { copy.querySelector(".camp-still").removeAttribute("src"); localStorage.setItem(KEPT, copy.innerHTML); } } catch (e) { /* private mode, or no room for it */ } };
   keepCopy();
 
   // ---- the picture
-  const mud = S.mud && S.mud[rig.id], ids = app.build(), light = lightNow(), shape = () => { const m = app.menu; return m.clientWidth + "x" + m.clientHeight; }, keyOf = () => [rig.id, ids.join("+"), next && next.id, light, mud ? Math.round(mud.m * 9) + "." + Math.round(mud.d * 9) : "", S.convoy || "", low ? "low" : "", shape()].join("|").replace(/["<>&]/g, "");
+  const mud = S.mud && S.mud[rig.id], ids = app.build(), light = lightNow(), keyOf = () => [rig.id, ids.join("+"), next && next.id, light, mud ? Math.round(mud.m * 9) + "." + Math.round(mud.d * 9) : "", S.convoy || "", low ? "low" : "", shape()].join("|").replace(/["<>&]/g, "");
   const here = () => pic.isConnected && app.menu.classList.contains("camp"); let run = 0;
   const keepStill = async v => { const key = keyOf(), src = await v.still(); if (!src || !here()) return false; app._still = { key, rig: rig.id, src }; const n = el("img", "camp-still"); n.alt = ""; n.src = src; n.dataset.key = key; n.dataset.rig = rig.id; try { await n.decode(); } catch (e) { /* shown all the same */ } if (!here()) return false; pic.querySelector(".camp-still").replaceWith(n); keepCopy(); return true; };
   const wait = (test, ms) => new Promise(done => { const t0 = performance.now(), look = () => { if (test()) return done(true); if (!here() || performance.now() - t0 > ms) return done(false); setTimeout(look, 60); }; look(); });
