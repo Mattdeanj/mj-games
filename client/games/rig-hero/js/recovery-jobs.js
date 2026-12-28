@@ -12,6 +12,7 @@ import { RIGS, RIG } from "./rigs.js";
 import { SURFACES, SAND, MUD, SNOW, ROCK } from "./surfaces.js";
 import { touch } from "./contact.js";
 import { STRAP_REACH } from "./convoy.js";
+import { WINCH_REACH, needsExtension } from "./aim.js";
 import { Spotter } from "./scenery.js";
 import { Grime } from "./grime.js";
 
@@ -21,7 +22,7 @@ export const HOLD = [0.45, 0.62, 0.8];     // how much of its own weight holds a
 export function holdOf(level, mu, puller, stuck) { return HOLD[level - 1] * Math.max(0.5, Math.min(1.6, mu / 0.74)) ** 1.5 * Math.min(1, 1.3 * puller / stuck); }
 export const HOLE = 5.5;                  // metres it has to be dragged before the ground lets go
 const SPAWN_AT = 260, WAKE = 140;         // the rig is set down when you are this close along the trail, and its physics runs inside this range
-const ARRIVE = 28, WINCH_REACH = 30;
+const ARRIVE = 28;
 const BASE = 500, QUICK = 400, QUICK_SECS = 120, HEAVY_CAP = 300, FIRST_PULL = 150, RESET_COST = 100;
 const LOOSEN = 0.03;      // how much of its hold a stuck rig loses each second under a line that is pulling hard
 const IDLE = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
@@ -94,7 +95,7 @@ class Stranded {
     if (d > WINCH_REACH) return "Too far: the line reaches " + this.g._len(WINCH_REACH) + ". Get closer.";
     if (d < HOLE + 3.5) return "Too close: the line needs room to pull. Back off to " + this.g._len(HOLE + 6) + " or more.";
     this.unstrap();
-    me.winch = { ax: b[0], ay: b[1], az: b[2], len: Math.max(1.5, d - 0.1), pull: true, auto: true, end: e1, tension: 0, dist: d, rig: true };
+    me.winch = { ax: b[0], ay: b[1], az: b[2], len: Math.max(1.5, d - 0.1), pull: true, auto: true, end: e1, tension: 0, dist: d, rig: true, ext: needsExtension(d) };
     v.strap = { ax: a[0], ay: a[1], az: a[2], len: me.winch.len, end: e2, tension: 0 };
     this.winched = true; this.jobs.hooked();
     return "";
@@ -243,7 +244,7 @@ export class Jobs {
     if (Math.hypot(o.x + d.x * t - p[0], o.y + d.y * t - p[1], o.z + d.z * t - p[2]) > 2.6) return false;
     const g = this.g, no = c.winchOn();
     if (no) { g.hud.say(no); return true; }
-    g.aim = false; g.hud.say("Winch hooked to the " + c.rig.name + ". Hold the brake and let it pull. Pull in stops and starts the winch.", 6); g._click();
+    g.aim = false; g.hud.say("Winch hooked to the " + c.rig.name + (g.veh.winch.ext ? ", with the extension rope on" : "") + ". Hold the brake and let it pull. Pull in stops and starts the winch.", 6); g._click();
     return true;
   }
   // The line on the trail box, and how far along the pull is.

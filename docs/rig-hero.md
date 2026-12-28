@@ -322,7 +322,7 @@ phone-grip controllers in one "standard" layout, so buttons are named by positio
   `settings.pad.map`): triggers gas and brake, lower face button handbrake, left bumper 4 Low on and
   off, right bumper tire pressure (owner, 2026-12-27; in manual they change gear and those two are on the rig wheel), D-pad up and down the lockers, left sway bar, right terrain mode (trail control
   is on the rig wheel, beside its pace), right face button nitrous
-  or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead), upper face
+  or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead, or where the right stick has slid the view), upper face
   button camera, left stick click turn assist, right stick click look behind, Start pause.
 - **The rig wheel** (Select, Create or Minus): every other control in a ring, built from the range, tire pressure,
   trail control and whatever gear keys are on screen. Hold, point the right stick, let go; or tap it and use the D-pad.
@@ -619,7 +619,9 @@ frame rate or memory measurements were taken.
 
 - `js/convoy.js`: a second rig the computer drives (`?convoy=<rig id>` or the "Convoy rig" picker on the rig screen, saved as `save.convoy`). It follows about 11 m behind, or leads about 13 m ahead after the Convoy key (J). It escalates 4L, lockers, sway bar and tire pressure when stuck, and is set back near the player if it rolls or falls far behind. The two rigs push apart when close; they do not truly collide.
 - Tow strap (Strap key, U): both rigs stopped within `STRAP_REACH` (12 m). The rig in front pulls. It is a second tether in `physics.js` beside the winch (`veh.strap`), with no reel.
-- Winch: the Winch key enters aim mode and the next tap on the ground (3 to 30 m from the hook, ahead or behind) sets the anchor (`game._aimAt`). It takes up line with throttle; Pull in (Z) sets `winch.auto` and reels with no throttle.
+- Winch: the Winch key enters aim mode (`game.aim`) and a tap on the ground (3 to 45.7 m from the hook, ahead or behind) sets the anchor (`game._aimAt`, `_hookTo`). It takes up line with throttle; Pull in (Z) sets `winch.auto` and reels with no throttle.
+- Placing the line (`js/aim.js`; owner, 2026-12-28: "pinch zoom out and in and not be centered around the rig anymore"): the view leaves the rig and looks at a spot on the ground. One finger drags the ground, two pinch, slide and twist, the wheel zooms, the right mouse button turns, the controller's right stick slides the view and its handbrake button hooks to the middle (12 m ahead if it was not moved). A pale blue ring shows where the rope runs out. The usual view, angle and zoom are left alone and come back afterwards. Driving off puts the winch away.
+- Rope: 100 ft on the winch (real ones: WARN VR EVO 10-S 90 ft, Smittybilt X2O Gen3 98.5 ft), plus a 50 ft extension, 150 ft in all (owner, 2026-12-28). The extension (`winch.ext`, drawn orange) goes on by itself only past 100 ft, or past 50 ft with the line doubled ("only if we go past the 100 or if we double up on line"); doubled reaches 75 ft. Constants are in `js/aim.js`; recovery jobs use the same. Check: `node client/games/rig-hero/tests/winch-aim.mjs [folder]` (about 30 s).
 - Check: `node tests/convoy.mjs`. How it drives now: "A convoy rig that keeps up" below.
 
 ## Recovery jobs (`js/recovery-jobs.js`; owner, 2026-12-24: "recovery jobs sounds like fun. Let's have that be a game mode")

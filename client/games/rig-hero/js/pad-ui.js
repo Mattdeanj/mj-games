@@ -87,12 +87,8 @@ export class PadUI {
     if (k) return k.click();
     g.hud.say("Nothing special fitted. Nitrous goes on this button.", 2.5);
   }
-  // The winch with no finger to point it: hook to the ground 12 m ahead of the bumper.
-  _aimAhead() {
-    const g = this.app.game, v = g.veh, w = g.world, r = this.app.canvas.getBoundingClientRect();
-    const x = v.p[0] - v.m[6] * 12, z = v.p[2] - v.m[8] * 12, pt = new THREE.Vector3(x, w.height(x, z) + 0.1, z).project(g.camera);
-    g._aimAt({ clientX: r.left + (pt.x + 1) / 2 * r.width, clientY: r.top + (1 - pt.y) / 2 * r.height });
-  }
+  // The winch with no finger to point it: the right stick slides the view, and the line goes to the middle of it.
+  _aimAhead() { this.app.game._hookAhead(); }
 
   // ---------------------------------------------------------------- the rig wheel
   // Every rig and gear control that has no button of its own, in a ring. Hold the button, point the right stick at one
@@ -227,7 +223,7 @@ export class PadUI {
     if (p.stickPedals) out.push(["Right stick \u2191 \u2193", "Gas and brake, as far as you push it"]);
     out.push([p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"], [L("down"), "4 Low on and off"], [L("up"), "Tire pressure"], [L("down") + "  " + L("up"), "In manual: gear down and up (4 Low and tires move to the rig wheel)"],
       [L("front") + "  " + L("rear"), "Front and rear lockers"], [L("sway"), "Sway bar"], [L("terrain"), "Terrain mode: next"], [L("turn"), "Turn assist"], [L("special"), "Nitrous or the rig's special gear"],
-      [L("winch"), "Winch (then " + L("handbrake") + " hooks it ahead)"], [L("camera"), "Camera"], [L("lookback"), "Look behind"], [L("rig"), "Hold: every other rig and gear control"], [L("pause"), "Pause"]);
+      [L("winch"), "Winch (then " + L("handbrake") + " hooks it ahead, or where the right stick puts the view)"], [L("camera"), "Camera"], [L("lookback"), "Look behind"], [L("rig"), "Hold: every other rig and gear control"], [L("pause"), "Pause"]);
     return out;
   }
 

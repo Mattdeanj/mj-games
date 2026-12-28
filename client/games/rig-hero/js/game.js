@@ -43,6 +43,7 @@ import { Reflection } from "./reflect.js";
 import { buildSky, SKIES, SNOWFALL, Forest, Grass, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 import { onRelease } from "./touch.js";
+import { Aim, WINCH_REACH, WINCH_NEAR, endOf, canDouble, needsExtension } from "./aim.js";
 import { RoadMap } from "./road-map.js";
 import { rigStats } from "./stats.js";
 import { Kid } from "./kid-ui.js";
@@ -188,6 +189,7 @@ export class Game {
     // bring the ground in round the trailhead before the first frame
     for (let i = 0; i < 40; i++) if (!this.view.update(veh.p[0], veh.p[2], 6, q)) break;
     if (this.raceday) this.raceday.settle(veh.p[0], veh.p[2]);
+    this.aimer = new Aim(this);      // the view and the ring while the winch line is being placed
     this._camera(1, true);
     progress(1, "Ready");
     // One finger on the view drags the camera round; two fingers pinch it nearer or farther (the mouse wheel does the same).
@@ -196,8 +198,9 @@ export class Game {
     this.zoom = 1; this.pts = new Map();
     const spread = () => { const [a, b] = [...this.pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     canvas.addEventListener("pointerdown", this._pd = e => {
-      if (e.target !== canvas) return; if (this.aim) return this._aimAt(e);
+      if (e.target !== canvas) return;
       this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
+      if (this.aim) { this.orbitDrag = this._tap = null; this.pinch = 0; return this.aimer.down(e, this.pts); }
       if (this.pts.size === 2) { this.orbitDrag = null; this.pinch = spread(); this._tap = null; } else if (this.pts.size === 1) {
         this.orbitDrag = { x: e.clientX, y: e.clientY, id: e.pointerId };
         const t = this._tap, now = performance.now(); this._tap = { x: e.clientX, y: e.clientY, at: now };
@@ -206,12 +209,13 @@ export class Game {
     });
     canvas.addEventListener("pointermove", this._pm = e => {
       const pt = this.pts.get(e.pointerId); if (pt) { pt.x = e.clientX; pt.y = e.clientY; }
+      if (this.aim) { if (pt) this.aimer.move(e, this.pts); return; }
       if (this.pts.size === 2 && this.pinch) { const d = spread(); if (d > 8) { this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * this.pinch / d)); this.pinch = d; } return; }
       if (!this.orbitDrag || this.orbitDrag.id !== e.pointerId) return; this._look_by(-(e.clientX - this.orbitDrag.x) * 0.006, (e.clientY - this.orbitDrag.y) * 0.004); this.orbitDrag.x = e.clientX; this.orbitDrag.y = e.clientY;
       if (this._tap && Math.hypot(e.clientX - this._tap.x, e.clientY - this._tap.y) > 12) this._tap = null;       // a drag is not half of a double tap
     });
-    canvas.addEventListener("pointerup", this._pu = e => { this.pts.delete(e.pointerId); this.pinch = 0; this.orbitDrag = null; });
-    canvas.addEventListener("wheel", this._wh = e => { if (e.target !== canvas) return; e.preventDefault(); this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+    canvas.addEventListener("pointerup", this._pu = e => { const had = this.pts.delete(e.pointerId); this.pinch = 0; this.orbitDrag = null; if (this.aim && had && this.aimer.up(e, this.pts)) this._aimAt(e); });
+    canvas.addEventListener("wheel", this._wh = e => { if (e.target !== canvas) return; e.preventDefault(); if (this.aim) return this.aimer.wheel(e); this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
     canvas.addEventListener("pointercancel", this._pu);
     canvas.addEventListener("lostpointercapture", this._pu);
     this._relOff = onRelease(() => { this.pts.clear(); this.pinch = 0; this.orbitDrag = null; });      // no finger left counted on the view, or the next drag would be read as half a pinch
@@ -344,6 +348,7 @@ export class Game {
             else if (e.type === "thin-air") this.hud.say("Thin air at " + (Math.round(e.ft / 100) * 100).toLocaleString() + " ft: the engine is down " + Math.round(e.loss * 100) + "%.", 4);
     }
     v.events.length = 0;
+    if (this.aim && v.speed > 3) { this.aim = false; this.hud.sync(); this.hud.say("Winch put away: stop to place the line.", 2.5); }      // the view goes back to the rig
     // boards come back once you've driven off them
     if (w.boards.length) { let near = false; for (const b of w.boards) if (Math.hypot(b.x - v.p[0], b.z - v.p[2]) < 6) near = true; if (!near) { w.boards.length = 0; this.hud.say("Boards back on the rack.", 2.5); } }
     if (v.winch && (v.winch.dist < 3.2 || v.winch.len <= 1.6)) { const rig = v.winch.rig; v.winch = null; this.hud.say(rig ? "The line is all the way in. Pull forward for more room and hook up again." : "Winch line in.", 2.5); this.hud.sync(); }
@@ -530,7 +535,7 @@ export class Game {
       if (v.speed > 2) { this.hud.say("Stop before you run the winch line out."); return; }
       // the next tap on the ground picks the anchor
       this.aim = true;
-      this.hud.say((matchMedia("(pointer: coarse)").matches ? "Tap" : "Click") + " the spot to hook the winch to, within " + this._len(30) + ". Winch again to cancel.", 8);
+      this.hud.say((matchMedia("(pointer: coarse)").matches ? "Tap" : "Click") + " a spot inside the ring to hook the winch to, up to " + this._len(WINCH_REACH) + ". Drag and " + (matchMedia("(pointer: coarse)").matches ? "pinch" : "scroll") + " to look around. Winch again to cancel.", 8);
       return this._click();
     }
     if (id === "winch-pull") {
@@ -562,8 +567,9 @@ export class Game {
     }
     if (id === "winch-double") {
       if (!v.winch) return;
-      v.winch.double = !v.winch.double;
-      this.hud.say(v.winch.double ? "Snatch block on: twice the pull, half the speed." : "Snatch block off: single line.", 4);
+      if (!v.winch.double && !canDouble(v.winch.dist)) { this.hud.say("Too far to double: out and back, the rope reaches " + this._len(WINCH_REACH / 2) + ". Winch in closer first."); return; }
+      v.winch.double = !v.winch.double; v.winch.ext = needsExtension(v.winch.dist, v.winch.double);
+      this.hud.say(v.winch.double ? "Snatch block on" + (v.winch.ext ? ", with the extension rope" : "") + ": twice the pull, half the speed." : "Snatch block off: single line.", 4);
       this.hud.sync(); return this._click();
     }
     if (id === "drone-survey") {
@@ -757,13 +763,22 @@ export class Game {
     if (this.jobs && this.jobs.aim(ray.ray)) return this.hud.sync();      // a tap on the stuck rig: the line goes to it
     for (let t = 0.5; t < 160; t += 0.35) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y <= w.height(x, z)) { hit = [x, w.height(x, z) + 0.25, z]; break; } }
     if (!hit) { this.hud.say("Tap the ground, not the sky."); return; }
-    const fwd = (hit[0] - v.p[0]) * -v.m[6] + (hit[2] - v.p[2]) * -v.m[8], end = fwd >= 0 ? 1 : -1, h = v.hook(end, []);
+    this._hookTo(hit);
+  }
+  // The controller's way: the middle of the view once it has been moved, else 12 m ahead of the bumper.
+  _hookAhead() {
+    const v = this.veh, A = this.aimer, x = v.p[0] + (A.moved ? A.x : -v.m[6] * 12), z = v.p[2] + (A.moved ? A.z : -v.m[8] * 12), y = this.world.height(x, z) + 0.25;
+    const o = this.camera.position; if (this.jobs && this.jobs.aim(new THREE.Ray(o.clone(), new THREE.Vector3(x, y, z).sub(o).normalize()))) return this.hud.sync();
+    this._hookTo([x, y, z]);
+  }
+  _hookTo(hit) {
+    const v = this.veh, end = endOf(v, hit[0], hit[2]), h = v.hook(end, []);
     const dist = Math.hypot(hit[0] - h[0], hit[1] - h[1], hit[2] - h[2]);
-    if (dist > 30) { this.hud.say("Too far: the line reaches " + this._len(30) + ". Tap closer."); return; }
-    if (dist < 3) { this.hud.say("Too close to pull from. Tap further out."); return; }
-    v.winch = { ax: hit[0], ay: hit[1], az: hit[2], len: Math.max(1.5, dist - 0.15), pull: true, auto: false, end, tension: 0, dist };
+    if (dist > WINCH_REACH) { this.hud.say("Too far: that is " + this._len(Math.max(dist, WINCH_REACH + 1.6)) + " and the line reaches " + this._len(WINCH_REACH) + "."); return; }
+    if (dist < WINCH_NEAR) { this.hud.say("Too close to pull from. Tap further out."); return; }
+    v.winch = { ax: hit[0], ay: hit[1], az: hit[2], len: Math.max(1.5, dist - 0.15), pull: true, auto: false, end, tension: 0, dist, ext: needsExtension(dist) };
     this.aim = false;
-    this.hud.say("Winch hooked " + this._len(dist) + (end > 0 ? " ahead" : " behind") + ". Give it throttle to winch, or use Pull in to let the winch do the work.", 6);
+    this.hud.say("Winch hooked " + this._len(dist) + (end > 0 ? " ahead" : " behind") + (v.winch.ext ? ", with the extension rope on" : "") + ". Give it throttle to winch, or use Pull in to let the winch do the work.", 6);
     this._click();
   }
   // Convoy: send the other rig ahead or call it back behind, and the tow strap between the two.
@@ -908,6 +923,7 @@ export class Game {
   centreCamera() { if (!this.orbit && !this.camPitch) return; this.orbit = 0; this.camPitch = 0; this.hud.say("View centred", 2); }
   // Turn and tilt the view. A view that circles the rig cannot tilt below the ground line or past straight down.
   _look_by(yaw, pitch) {
+    if (this.aim) return this.aimer.stick(yaw, pitch);
     const V = VIEWS[this.cam]; if (!V.orbit && !V.look) return;
     this.orbit += yaw; while (this.orbit > Math.PI) this.orbit -= 2 * Math.PI; while (this.orbit < -Math.PI) this.orbit += 2 * Math.PI;
     const base = V.orbit ? V.pitch : 0; this.camPitch = Math.max(Math.max(PITCH_LO, -0.04 - base), Math.min(Math.min(PITCH_HI, 1.42 - base), this.camPitch + pitch));
@@ -978,7 +994,8 @@ export class Game {
     const aspect = canvas.width / Math.max(1, canvas.height), portrait = aspect < 0.9;
     // a steady camera: no shake, no speed zoom, no lean into turns (the owner asked for all of that to go)
     const z = this.zoom || 1;
-    cam.aspect = aspect; const V = VIEWS[this.cam]; cam.fov = (portrait ? 72 : 60) * (V.orbit ? 1 : Math.max(0.6, Math.min(1.25, z))); cam.updateProjectionMatrix();
+    const aiming = this.aimer.live(), G = this._goal || (this._goal = {}); let hard = false;
+    cam.aspect = aspect; const V = VIEWS[aiming ? 0 : this.cam]; cam.fov = (portrait ? 72 : 60) * (V.orbit ? 1 : Math.max(0.6, Math.min(1.25, z))); cam.updateProjectionMatrix();
     const hd = v.heading();
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
     if (this.arena && v.airborne > 0.12 && !snap) dy = 0;      // in the arena the camera holds its line through a flip instead of swinging round with the nose
@@ -998,6 +1015,8 @@ export class Game {
       const k = Math.min(1, (this.droneT - DRONE_UP) / (this.droneLen - DRONE_UP - 0.5)), o = {}; w.pathAt(this.droneA + (this.droneB - this.droneA) * k, o);
       const side = 5 * Math.sin(k * Math.PI);
       tx = o.x - o.hx * 11 - o.hz * side; tz = o.z - o.hz * 11 + o.hx * side; ty = Math.max(w.height(o.x, o.z), w.height(tx, tz)) + 7.5; lx = o.x + o.hx * 5; lz = o.z + o.hz * 5; ly = w.height(lx, lz);
+    } else if (aiming) {                    // placing the winch line: the view is on the ground, not the rig (js/aim.js)
+      hard = this.aimer.camera(dt, portrait, G); tx = G.tx; ty = G.ty; tz = G.tz; lx = G.lx; ly = G.ly; lz = G.lz;
     } else if (this.cam === 2) {            // over the bonnet, from just ahead of the windscreen (from the seat, the detailed rigs' roof and mirror filled a phone's screen)
       const t = [0, 0, 0]; v.toWorld(0, (this.rig.hood + this.rig.roof) / 2 - v.cgH, -v.a + this.rig.ws - 0.2, t); tx = t[0]; ty = t[1]; tz = t[2];
       v.toWorld(0, this.rig.hood - v.cgH - 0.3, -v.a - 12, t); lx = t[0]; ly = t[1]; lz = t[2]; turn();
@@ -1036,10 +1055,10 @@ export class Game {
       if (V.orbit) { cam.position.x += mx * c; cam.position.z += mz * c; }
       this._look.x += mx * c; this._look.z += mz * c;
     }
-    if (snap || !V.orbit && !flying) cam.position.set(tx, ty, tz);
+    if (snap || hard || !V.orbit && !flying) cam.position.set(tx, ty, tz);
     else { const k = Math.min(1, dt * (flying ? 2.5 : 6)); cam.position.x += (tx - cam.position.x) * k; cam.position.y += (ty - cam.position.y) * k; cam.position.z += (tz - cam.position.z) * k; }
     this._look = this._look || new THREE.Vector3(lx, ly, lz);
-    const k = snap ? 1 : Math.min(1, dt * 10); this._look.x += (lx - this._look.x) * k; this._look.y += (ly - this._look.y) * k; this._look.z += (lz - this._look.z) * k;
+    const k = snap || hard ? 1 : Math.min(1, dt * 10); this._look.x += (lx - this._look.x) * k; this._look.y += (ly - this._look.y) * k; this._look.z += (lz - this._look.z) * k;
     cam.lookAt(this._look);
   }
   render() {
@@ -1059,7 +1078,7 @@ export class Game {
     const flyby = this.drone > 0;
     this.markers.update(flyby ? this.droneA - 3 : this.s, true, flyby || this.gadgets && this.gadgets.flying ? null : v, this.settings.brakeLine !== false);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
-    this.recovery.update(v, this.world);
+    this.recovery.update(v, this.world); this.aimer.update();
     { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }      // the convoy rig's own winch line
     this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) c?.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
     if (this.post) {
@@ -1090,7 +1109,7 @@ export class Game {
     if (this.post) this.post.render(this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
   }
   dispose() {
-    if (this.pace) this.pace.dispose();
+    if (this.pace) this.pace.dispose(); if (this.aimer) this.aimer.dispose();
     if (this.map) this.map.dispose();
     if (this.raceday) this.raceday.dispose();
     this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();

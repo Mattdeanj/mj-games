@@ -327,7 +327,7 @@ export const GEAR = [
   ["coilovers", "Coilovers", "Longer, better-damped suspension: more wheel travel, calmer over bumps."],
   ["limited-slip-differential", "Limited Slip Differential", "With a locker off, the axle still sends some drive to the wheel with grip. Best in sand."],
   ["snorkel", "Snorkel", "Wade deep water without drowning the engine."],
-  ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull."],
+  ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull. 100 ft of rope, 150 with the extension."],
   ["shovel", "Shovel", "Clears the ground from around buried tyres, as often as you need."],
   ["spare-tire", "Spare Tire", "Not in use yet.", 1],
   ["zip-ties", "Zip Ties", "Not in use yet.", 1],

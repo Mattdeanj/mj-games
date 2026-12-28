@@ -1,6 +1,7 @@
 import { Signs, sign } from "./signs.js";
 // Everything in the world that isn't ground or rig: sky and light, trees, water, trail markers, dust and spray.
 import * as THREE from "../vendor/three.module.min.js";
+import { EXTENSION } from "./aim.js";
 import { BrakeLine, POINTS as BRAKE_POINTS } from "./brake-line.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES } from "./terrain-view.js";
@@ -1619,6 +1620,9 @@ export class Recovery {
   constructor(scene) {
     this.scene = scene;
     this.cable = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(9), 3)), new THREE.LineBasicMaterial({ color: "#d8d2c4" }));
+    // the extension rope, when one is on: the far end of the line, in orange, from the shackle that joins the two
+    this.ext = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(9), 3)), new THREE.LineBasicMaterial({ color: "#ff7a1f" })); this.ext.frustumCulled = false; this.ext.visible = false; scene.add(this.ext);
+    this.joint = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.03, 6, 12), new THREE.MeshStandardMaterial({ color: "#c23b2a", roughness: 0.5, metalness: 0.5 })); this.joint.visible = false; scene.add(this.joint);
     // the snatch block: a pulley at the anchor, with the line run back to the rig
     this.block = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 14).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#c23b2a", roughness: 0.5, metalness: 0.5 })); this.block.visible = false; scene.add(this.block);
     this.cable.frustumCulled = false; this.cable.visible = false; scene.add(this.cable);
@@ -1634,7 +1638,15 @@ export class Recovery {
       // doubled: the line comes back from the block to the other side of the bumper
       if (w.double) { const dx = w.ax - w.hx, dz = w.az - w.hz, d = Math.hypot(dx, dz) || 1; a.setXYZ(2, w.hx - dz / d * 0.5, w.hy, w.hz + dx / d * 0.5); } else a.setXYZ(2, w.ax, w.ay, w.az);
       a.needsUpdate = true; this.anchor.position.set(w.ax, w.ay + 0.1, w.az); this.block.position.set(w.ax, w.ay + 0.3, w.az); this.block.rotation.y = Math.atan2(w.ax - w.hx, w.az - w.hz); }
-    this.block.visible = !!(w && w.double);
+    this.block.visible = !!(w && w.double); this.ext.visible = this.joint.visible = !!(w && w.ext && w.hx !== undefined);
+    if (this.ext.visible) {
+      // the last EXTENSION metres of the rope's way: to the anchor, or on round the block and back
+      const a = this.cable.geometry.attributes.position, e = this.ext.geometry.attributes.position, P = i => [a.getX(i), a.getY(i), a.getZ(i)], A = P(0), B = P(1), C = P(2), len = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+      const out = len(A, B), at = Math.max(0, out + len(B, C) - EXTENSION), mix = (p, q, t) => p.map((x, i) => x + (q[i] - x) * t), J = at < out ? mix(A, B, at / out) : mix(B, C, (at - out) / (len(B, C) || 1));
+      e.setXYZ(0, ...J); e.setXYZ(1, ...(at < out ? B : J)); e.setXYZ(2, ...C); e.needsUpdate = true; this.joint.position.set(...J);
+      // (the pale line stops at the join)
+      a.setXYZ(at < out ? 1 : 2, ...J); if (at < out) a.setXYZ(2, ...J); a.needsUpdate = true;
+    }
     const st = veh.strap; this.strap.visible = !!(st && st.hx !== undefined);
     if (this.strap.visible) {
       const a = this.strap.geometry.attributes.position, d = Math.hypot(st.ax - st.hx, st.ay - st.hy, st.az - st.hz), sag = Math.max(0, st.len - d) * 0.6 + 0.05;
@@ -1651,7 +1663,7 @@ export class Recovery {
       m.castShadow = true; m.receiveShadow = true; this.scene.add(m); this.boards.push(m);
     }
   }
-  dispose() { this.scene.remove(this.cable); this.scene.remove(this.block); this.scene.remove(this.strap); this.scene.remove(this.anchor); for (const m of this.boards) this.scene.remove(m); }
+  dispose() { this.scene.remove(this.cable); this.scene.remove(this.ext); this.scene.remove(this.joint); this.scene.remove(this.block); this.scene.remove(this.strap); this.scene.remove(this.anchor); for (const m of this.boards) this.scene.remove(m); }
 }
 
 // The spotter: someone on foot at the obstacle, walking backwards ahead of the rig and calling the line with their arms.
