@@ -211,6 +211,8 @@ export class GarageView {
     this.sun.target.position.z = this.z; this.sun.position.z = this.z - 3.4;
     this.renderer.render(this.scene, c); if (this.gone && this.model) this._letGo();
   }
+  // The rig is on its way between the lot and the lift, or settling.
+  moving() { return !this.dead && !document.hidden && !!this.model && (Math.abs(this.z - this._home()) > 1e-3 || !!this.fx.settle); }
   // For the tests: where things are, and what the last picture cost.
   info() { const r = this.renderer.info; return { at: this.at, z: +this.z.toFixed(2), home: Math.abs(this.z - this._home()) < 0.01, up: +this.h.toFixed(3), arm: +this.arm.toFixed(2), busy: !!(this.fx.wheels || this.fx.settle || this.fx.engine) || this.dirty, calls: r.render.calls, triangles: r.render.triangles, textures: r.memory.textures, geometries: r.memory.geometries, reach: +this.reach.toFixed(2), wheels: this.veh ? this.veh.wheels.map(q => +(q.cy - this.veh.r).toFixed(3)) : null, engine: this.shop.key }; }
   dispose() {
