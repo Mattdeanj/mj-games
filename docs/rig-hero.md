@@ -2025,6 +2025,24 @@ of detail. ChatGPT's rigs (Wrangler, Bronco, Jimny, GX 550, G 63, Tumbler and Ba
   reflection, because their flat bonnets went white in the sun. `snorkelX` in `js/rigs.js` stands the snorkel by the body.
 - Sizes: classic 1.26 MB and 214,000 triangles (was 0.66 MB, 126,000); new 1.30 MB and 214,000 (was 0.70 MB, 132,000).
 
+### Five classic 4x4s, panel by panel (owner's ask, 2026-12-28)
+
+"Improve the visuals of every car that Chat GPT hasn't already updated." `willys-mb`, `toyota-fj40`, `chevy-k5`,
+`toyota-older` (Land Cruiser 80) and `humvee` were rebuilt the way the Defenders were. Driving figures did not change.
+
+- `tools/rig-hero/classic-bits.mjs` holds what they share on top of `panels.mjs`: `path` (a smooth line read by its
+  length), `classic(c)` with `cut` and `footS` (points of a wheel arch for an outline), `wrap` (a side that turns the back
+  corner), `bonnet`, `wing`, `lip`, `pane`, `lamp`, `block`, `hinge`, `plate`, `wiper`, `gauges`, `bumper` and `roof`,
+  and `pressed` for steel wheels.
+- "missing -x% of its area" with a minus is a small overlap and harmless. A plus means a hole or a corner failed.
+- Raised ribs need a grid of about 0.025 on the panel under them, or the baked shading shows teeth along the rib.
+- `truck.mjs` keeps the wheel wells and floor behind the body's front where an arch starts ahead of it (the Humvee).
+- Each body must use the `Trim` and `Gunmetal` materials somewhere: the snorkel and winch borrow them, and turn white without.
+- The Humvee's front seats sit 15 cm lower than before, so a driver's head clears the roof. It has no head restraints.
+- All five share the Defenders' calmer reflections (`classics` in `js/rig-model.js`). Shapes are drawn by eye.
+- Sizes, new then old: willys-mb 0.80 MB (0.50), toyota-fj40 1.18 MB (0.64), chevy-k5 1.25 MB (0.44),
+  toyota-older 1.26 MB (0.51), humvee 1.28 MB (0.53). Triangles 143,000 to 268,000 each.
+
 ### Ford Ranger Raptor and F-150 Raptor R
 
 Added on the owner's request (2026-12-24), under More until he says where they belong. Figures are from Ford's 2024
