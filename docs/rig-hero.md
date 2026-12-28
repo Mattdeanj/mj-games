@@ -1378,6 +1378,24 @@ it is a switch (next section). `game.derby` is not there in any other mode.
 - **Not done.** Heats last 2 to 5 minutes. The balance was set by computer drivers against each other,
   not by a person. The cuts leave a faint seam on flat dark bodies (Tumbler, Cybertruck). Nothing was timed on a real phone, iPad or laptop, or played over a real network.
 
+### The Batpod in the derby (`js/batpod.js`; owner, 2026-12-28: "even to the point where if like the Batmobile or the tumbler breaks, then it automatically launches ... he has the weaker gun, and he's going to have a whole lot less health, and then once it breaks, he'll just fall off the bike")
+- A Tumbler that would be out for its engine, gearbox, wheels or heat has `Damage.spare`: `kill` sets `bail` instead of `dead`, and whoever steps the rig calls `launch`. Eject Batpod does the same at any time after the start. Being counted out, or leaving, ends it as it is.
+- The vehicle object stays the same and is made into the Batpod (`remake`); `Damage.become` starts it whole with the score so far, and nothing hurts it for 1.4 s. It has the light guns only. Five hits of 20 finish it, against 143 for the Tumbler and 9 for an old Toyota (`tests/derby.mjs`).
+- `Husk` is the burnt Tumbler (gone after 7 s in a heat). `Fall` is the bike going over and the rider rolling clear and getting up: looks only, on every screen.
+- `Stock` keeps loaded models ready, as many Batpods as there are Tumblers: `buildRig` takes a loaded model apart, so each serves once.
+- Online: record `BIKE` in `js/derby-link.js`, and bit 128 of a report's flags, so a friend who misses the message sees it from the next report. Computer Tumblers do the same.
+
+## A demolition on the spot (`js/brawl.js`; owner, 2026-12-28: "you can be on any map and do an impromptu race or an impromptu demolition, and then it will automatically turn on ... the damage and stuff, and the last man standing")
+- With friends in a room or on a split screen: the Demolition key beside Race asks everyone (`ReadyCheck`, data `CALL` = -1). The caller's game works out the places (`pitch`) and sends them; each game sets its own rig down, says when its ground is there, and the lead starts 3, 2, 1. Not in the derby, recovery jobs or a race set up from the menu, and not while a race is on.
+- Where: near the caller. On a trail, the most level stretch within 130 m and between obstacles; places are on the trail itself or on ground that `fits` (level, dry, clear of trees and walls). In the Playground and the arena, open ground.
+- It runs on the Damage switch's code (`js/harm.js`): `harm.brawl` is the one that is on, `harm.still` before the start and after the end. The switch goes on for everyone who is in and back to each driver's own afterwards. No repairs meanwhile. Only rigs that are in hurt each other. `g.heat` is the derby or the demolition: weapons wait as in the derby, nothing flies, held guns do the derby's share (`HELD`).
+- Out: broken, ten seconds outside the ring (45 m), 55 s without a hit, Drop out, or gone from the room. On the roof four seconds: set upright, at a price. Back to trail does that too, or moves a stuck rig to a free starting place.
+- Afterwards rigs are whole, a Tumbler is a Tumbler again, and on a trail everyone is back where they were with the clock as it was. A finished run starts again at the trailhead. In the Playground and the arena you stay where you are.
+- Messages: records 40 to 45 on the Damage switch's link; the room server knows nothing about them. A friend on an older version answers the call as if for a race and is then left out.
+- Kid controls sit it out.
+- Checks: `tests/brawl-split.mjs [trail]` (run on t34, p1, k20, k4, k6), `tests/brawl-online.mjs [trail]` (three drivers, real room server).
+- Not covered: four players, a real network, real phones; two people calling at the same moment is only the ready check's own rule. Ring size and times are a guess, not played by a person.
+
 ## Damage anywhere, and trail repair (`js/harm.js`, `js/damage-ui.js`; owner, 2026-12-28: "a selectable option anywhere in the game that is normally off", "when you hold trail repair, let's have me get out of the car and fix whatever's broken")
 
 The derby's damage as a switch: Damage in Settings and in the pause menu, off until it is turned on. The rules (`Damage`) and the metal (`Wreck`)

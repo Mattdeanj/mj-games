@@ -46,6 +46,8 @@ import { City } from "./city.js";
 import { Drag } from "./drag.js";
 import { Arena, rearSteerKey } from "./arena.js";
 import { Derby } from "./derby.js";
+import { Brawl, CALL } from "./brawl.js";
+import { Husk, leave, pod, remake, Stock } from "./batpod.js";
 import { Harm } from "./harm.js";
 import { Playground } from "./playground.js";
 import { Town } from "./town.js";
@@ -219,6 +221,7 @@ export class Game {
     if (this.rig.wrecker) this.wrecker = new Wrecker(this.model, veh, this.rig);  // the tow truck's hook, winch drum and beacons
     if (this.harm) this.harm.ui();
     if (this.net) this._online();
+    if (this.brawl) this.brawl.ui();
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
     // bring the ground in round the trailhead before the first frame
     for (let i = 0; i < 40; i++) if (!this.view.update(veh.p[0], veh.p[2], 6, q)) break;
@@ -258,8 +261,12 @@ export class Game {
     return this;
   }
 
+  // Where the rules of a demolition count: the derby's pit, or a demolition on the spot (js/brawl.js). Weapons have a wait and nothing flies.
+  get heat() { return this.derby || (this.brawl && this.brawl.on ? this.brawl : null); }
+
   // way: which way along the trail it may move the spot if a rig cannot stand on it (set-down.js)
   _spawn(s, keepConvoy, way = 0, back = false) {
+    if (this.brawl && this.brawl.holds()) return;      // nobody is set down elsewhere in the middle of a demolition
     this.feel.reset(); if (this.harm) this.harm.back();      // set down again, a damaged rig is like new
     if (this.world.cross) s = this.world.cross.safe(s, this.convoy && !this.convoy.remote ? 22 : 8);      // never in the river
     if (this.drag) return this.drag.stage();            // the strip lines its rigs up side by side on the start line
@@ -295,7 +302,7 @@ export class Game {
     requestAnimationFrame(this._frame);
     let dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now;      // (a frame can carry a time from before start() ran: the rig then stood dead until it was made up)
     if (this.app.hooks && this.app.hooks.dt) dt = this.app.hooks.dt;
-    if (!this.paused || this.derby && this.derby.link) this.tick(dt);      // (a derby with other people does not wait for whoever opened the menu)
+    if (!this.paused || this.derby && this.derby.link || this.brawl && this.brawl.on) this.tick(dt);      // (a derby with other people does not wait for whoever opened the menu)
     if (this.net) this._net(dt);          // paused or not, the room still hears where this rig is
     this.render();
     this.pace.frame(now, this.paused, Math.hypot(this.veh.v[0], this.veh.v[1], this.veh.v[2]));
@@ -313,11 +320,13 @@ export class Game {
     const sail = !!w.cross && w.cross.holding;      // on the ferry: the rig is held until it is across
     if (sail) inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; else if (this.kid) inp = this.kid.step(dt, inp);      // Kid controls (kid-ui.js): the rig drives itself along and is kept on the trail
     this._pad(dt, inp);
-    if (this.drag) inp = this.drag.hold(inp);
+    const brawl = this.brawl && this.brawl.on ? this.brawl : null;
+    if (this.drag && !brawl) inp = this.drag.hold(inp);
     if (this.race) inp = this.race.hold(inp);
     if (this.derby) inp = this.derby.hold(inp);
+    if (brawl) inp = brawl.hold(inp);
     if (this.harm) inp = this.harm.input(inp);
-    if (this.rally) inp = this.rally.hold(inp);
+    if (this.rally && !brawl) inp = this.rally.hold(inp);
     if (this.air && (this.air.t -= dt) <= 0) { v.pressure = this.air.i; this.air = null; for (const wh of v.wheels) wh.flat = wh.flat; this.hud.sync(); }
     if (this.busy > 0 || this.done) { inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; if (this.busy > 0) { this.busy -= dt; if (this.busy <= 0) this._busyDone(); } }
     this.inp = inp;
@@ -326,7 +335,7 @@ export class Game {
     if (this.settings.brakeHelp && w.meta.paved && !this.drag && !this.done && !(this.busy > 0) && !v.winch && !v.strap && !v.strap2 && !(G && G.flying) && !(this.race && this.race.holding) && !(this.rally && this.rally.holding)) {
       const b = this.brakeHelp || (this.brakeHelp = new BrakeHelp(w)); this.inp = inp = b.step(dt, inp, v, this.s, this.offRoad || 0, w.halfAt(Math.max(0, Math.min(w.px.length - 1, this.pi | 0)))); }
     if (!this.started && (Math.abs(inp.drive) > 0.05)) { this.started = true; this.sound.start(engineOf(this.rig, this.gear)); }
-    if (this.started && !this.done) this.clock += dt;
+    if (this.started && !this.done && !brawl) this.clock += dt;
     this.acc += dt; let steps = 0;
     while (this.acc >= 1 / 60 && steps < 4) {
       if (this.net) v.push = null;
@@ -354,13 +363,13 @@ export class Game {
     if (w.pit) { const o = this._pitS(); if (o >= 0) { this.s = o; this.pi = Math.min(w.px.length - 1, Math.round(o / w.meta.pathStep)); off = 0; } }
     if (w.meta.roam) w.roam(this.convoy ? [[this.veh.p[0], this.veh.p[2]], [this.convoy.veh.p[0], this.convoy.veh.p[2]]] : [[this.veh.p[0], this.veh.p[2]]]); else w.want(this.s);
     // a circuit: name each part of the lap as the rig comes into it
-    if (w.sections && !this.done) { const i = this.secNext || 0, q = w.sections[i]; if (q && this.s >= q.s0 - 5) { this.secNext = i + 1; if (i && !this.rally) { const sp = this._split(i - 1); this.hud.flash(q.name, sp.indexOf("vs best") > 0 ? sp.slice(3) : "Part " + (i + 1) + " of " + w.sections.length + sp); } } }
+    if (w.sections && !this.done && !brawl) { const i = this.secNext || 0, q = w.sections[i]; if (q && this.s >= q.s0 - 5) { this.secNext = i + 1; if (i && !this.rally) { const sp = this._split(i - 1); this.hud.flash(q.name, sp.indexOf("vs best") > 0 ? sp.slice(3) : "Part " + (i + 1) + " of " + w.sections.length + sp); } } }
     // the body on the rock: for the sound, the marks and how cleanly an obstacle was driven (rub.js)
     { const o = w.obstacles[this.obNext]; if (o && !this.done) this.card.watch(dt, this.obNext, this.s > o.s0 - 4, v, w.boards.length > 0, !!(this.convoy && this.convoy.strap && this.convoy.pulling || v.strap2)); }
     v.rub = this.rubs.step(v, w); if (this.convoyRubs && this.convoy) this.convoyRubs.step(this.convoy.veh, w); this.marks.flush();
     // named obstacles: announce the next one as it comes up, tick it off once the rig is past it
     const ob = w.obstacles[this.obNext];
-    if (ob && !this.done) {
+    if (ob && !this.done && !brawl) {
       if (this.obTold !== this.obNext && this.s > ob.s0 - 45 && this.s < ob.s1) {
         this.obTold = this.obNext; this.obHelp = false; this.obIn = 0; this.obLane = 0;
         const note = this._obNote(ob);
@@ -389,10 +398,11 @@ export class Game {
     }
     if (this.jobs) this.jobs.update(dt);
     if (this.race) this.race.update(dt);
-    if (this.rally) this.rally.update(dt);
-    if (this.drag) this.drag.update(dt);
+    if (this.brawl) this.brawl.update(dt);
+    if (this.rally && !brawl) this.rally.update(dt);
+    if (this.drag) { if (!brawl) this.drag.update(dt); }
     else if (this.arena) this.arena.update(dt);
-    else if (!this.done && !this.play && this.s >= (this.race && this.race.finish || w.finishS)) this._finish();
+    else if (!this.done && !brawl && !this.play && this.s >= (this.race && this.race.finish || w.finishS)) this._finish();
     // the ground under the hands (feel.js): a controller if there is one in use, else a phone that can vibrate
     this.feel.quiet = !!(this.input.pads && this.input.pads.connected) || !!this.done;
     this.feel.step(v, dt, !v.ev && v.rpm > 0.985 && Math.abs(inp.drive) > 0.5);
@@ -486,7 +496,7 @@ export class Game {
   _coach(dt, inp, off) {
     const v = this.veh, h = this.hud;
     this.hintCool -= dt;
-    if (this.derby) return;      // trail advice (lockers, low range, boards) is no use in the pit, and a locked axle there only steers worse
+    if (this.heat) return;      // trail advice (lockers, low range, boards) is no use in the pit, and a locked axle there only steers worse
     this.coach.watch(dt, v, inp.drive, this.busy > 0, this.arena || this.play ? undefined : this.s);
     if (off > 45 && !this.arena && !this.play && !this.city) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.tip("You're off the trail. Back to trail (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
     if (this.hintCool > 0 || this.done || this.rally && this.rally.holding) return;
@@ -598,7 +608,7 @@ export class Game {
   // ---------------------------------------------------------------- gear
   useGear(id) {
     const v = this.veh, w = this.world, u = this.uses;
-    if (!this.gear.has(id.startsWith("winch-") ? "winch" : id) || this.done || this.busy > 0) return;
+    if (!this.gear.has(id.startsWith("winch-") ? "winch" : id) || this.done || this.busy > 0 || id !== "nitrous" && this._fight()) return;
     if (id === "nitrous") {
       if (v.nitro > 0 || this.nosCool > 0) return;
       v.nitro = NITRO_SECS; this.nosCool = NITRO_SECS + NITRO_COOL; this.sound.nitro && this.sound.nitro(NITRO_SECS); this.hud.say("Nitrous!", 1.5); return;
@@ -657,9 +667,12 @@ export class Game {
       return this._click();
     }
   }
+  // In the middle of a demolition: these keys wait until it is over.
+  _fight() { if (!this.brawl || !this.brawl.on) return false; this.hud.say("Not until the demolition is over.", 2.5); return true; }
   // Where the coach may offer to be set down past a spot. Not in a race: there it takes three calls, as for the computer's rigs.
   _canPast() { return !this.arena && !this.play && !(this.race && this.race.on); }
   reset(toCheckpoint) {
+    if (this.brawl && this.brawl.on) return this.brawl.upright();
     if (this.play) { if (this.harm) this.harm.back(); return this.play.reset(); }
     if (this.done || this.busy > 0) return;
     if (this.jobs) this.jobs.onReset();
@@ -692,7 +705,7 @@ export class Game {
     return i >= 0 && st && st !== "done" ? this.world.obstacles[i] : null;
   }
   retry() {
-    const ob = this.retryOb(); if (!ob || this.done || this.busy > 0) return;
+    const ob = this.retryOb(); if (!ob || this.brawl && this.brawl.on || this.done || this.busy > 0) return;
     if (ob !== this.world.obstacles[this.obNext]) { this.obNext--; this.obState[this.obNext] = undefined; this.retries = 0; if (this.convoy && this.convoy.strap) this.convoy.unstrap(); }
     this.card.again(this.obNext); this.retries = (this.retries || 0) + 1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
     this._spawn(Math.max(0, ob.s0 - 9), false, -1); this.hud.sync(); this.hud.say("Back at the start of " + ob.name + ". Attempt " + (this.retries + 1) + ".", 3); this._click();
@@ -700,6 +713,7 @@ export class Game {
   // Skip: set down at the start of the next obstacle. From the plain driving that is the one ahead; at or in an obstacle
   // it is the one after, and the one left behind is marked skipped (not conquered). No time added, but the run is not a time.
   skipAhead() {
+    if (this._fight()) return;
     if (this.play) return this.play.list(this.play.panel.hidden);      // nothing to skip to: the key opens the Go to list
     if (this.done) return;
     if (this.busy > 0) { this.hud.say(this.busyWhat + ". Skip works again in " + Math.ceil(this.busy) + " s."); return; }      // never a dead key
@@ -711,7 +725,7 @@ export class Game {
   // Set down at the start of obstacle i, wherever the rig is: the keys on the progress bar. Obstacles jumped over are marked
   // skipped. Going back to one keeps what was conquered and offers the rest again. i past the last one: just beyond it.
   skipTo(i) {
-    const obs = this.world.obstacles; if (this.play || this.jobs || this.world.sections || !obs.length || this.done || this.busy > 0) return;
+    const obs = this.world.obstacles; if (this.play || this.jobs || this.world.sections || !obs.length || this.done || this.busy > 0 || this._fight()) return;
     i = Math.max(0, Math.min(obs.length, i | 0));
     const ob = obs[i], last = obs[obs.length - 1], at = ob ? Math.max(0, ob.s0 - 10) : Math.min(this.world.length - 10, last.s1 + 8);
     if (ob && Math.abs(this.s - at) < 4 && this.obNext === i) { this.hud.say(ob.name + " is right here."); return; }
@@ -768,53 +782,45 @@ export class Game {
         this.parts.emit(o.x + bx * z, o.y + by * z, o.z + bz * z, v.v[0] + bx * 6 + (R() - 0.5), v.v[1] + 0.6 + R(), v.v[2] + bz * 6 + (R() - 0.5), 1, 0.45 + R() * 0.3, 0.12, 0.7, 0.12 + R() * 0.12, 0.35, -1, 1.2); } }
     if (this.burn) this.burn.emissiveIntensity = 0.9 + k * 7;
   }
-  // Eject: the Tumbler is finished and its driver rides on with the two front wheels, as the Batpod.
+  // Eject: the Tumbler is finished and its driver rides on with the two front wheels, as the Batpod (js/batpod.js).
   async ejectPod() {
-    if (this.pod || !this.rig.jet || this.done || this._ejecting) return; if (this.derby) return this.hud.say("Not in the derby: the Tumbler stays in one piece, for as long as it can.", 3); this._ejecting = true;
-    let asset; try { asset = await loadRig(POD, { low: this.settings.quality === "low" }); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Batpod would not release.", 3); return; }
-    const v = this.veh, m = v.m, fx = -m[6], fz = -m[8], sp = Math.max(9, v.fwdSpeed), at = [v.p[0], v.p[1], v.p[2]], R = Math.random;
-    if (this.convoy && this.convoy.strap) this.convoy.unstrap(); v.winch = null; this.recovery && this.recovery.clear && this.recovery.clear();
+    if (this.pod || !this.rig.jet || this.done || this._ejecting) return; if (this.derby) return void this.derby.launch(); if (this.brawl && this.brawl.on) return void this.brawl.launch(); this._ejecting = true;
+    let asset; try { asset = this.stock.has(POD) ? this.stock.take(POD) : await loadRig(POD, { low: this.settings.quality === "low" }); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Batpod would not release.", 3); return; }
+    this._ejecting = false; if (this.heat || this.gone || this.pod) return; this.podOut(asset, leave(this.veh)); this.hud.say("Batpod away. The Tumbler is gone.", 4);
+  }
+  // Models a Tumbler may need at any moment, for as many of them as there are here (js/batpod.js).
+  get stock() { return this._stock || (this._stock = new Stock(this.settings.quality === "low")); }
+  // go: what sets it on its way (leave, js/batpod.js), worked out while it was still the Tumbler.
+  podOut(asset, go) {
+    const v = this.veh, at = v.p.slice(); if (this.convoy && this.convoy.strap) this.convoy.unstrap(); v.winch = null; this.recovery && this.recovery.clear && this.recovery.clear();
     // The Tumbler stays where it stopped, burnt out, without the wheels that left.
-    const wreck = this.wreck = this.model.root; if (this.flame) this.flame.visible = false;
-    for (const n of ["FL", "FR"]) { const w = wreck.getObjectByName(n); if (w) w.visible = false; }
-    wreck.traverse(o => { if (o.isMesh && o.material && o.material.color && !o.material._burnt) { o.material = o.material.clone(); o.material._burnt = true; o.material.color.multiplyScalar(0.35); if (o.material.emissive) { o.material.emissive.setScalar(0); o.material.emissiveIntensity = 0; } o.material.roughness = 1; if ("clearcoat" in o.material) o.material.clearcoat = 0; } });
-    this.wreckAt = at; this.wreckT = 0;
-    for (let i = 0; i < 160; i++) { const a = R() * 6.283, e = R() * 1.4, s = 4 + R() * 12, hot = R(); this.parts.emit(at[0] + (R() - 0.5) * 2, at[1] + 0.3 + R(), at[2] + (R() - 0.5) * 2, Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s + 2, Math.sin(a) * Math.cos(e) * s, 1, 0.35 + hot * 0.5, 0.08 + hot * 0.2, 0.9, 0.3 + R() * 0.6, 0.5 + R() * 0.7, 3, 2.5); }
-    this.sound.thud && this.sound.thud(1);
-    // The same vehicle object becomes the Batpod, so everything that holds it carries on.
-    const heading = Math.atan2(fx, -fz), keep = { tc: v.tc, mode: v.mode, time: v.time, rain: v.rain };
-    const nv = new Vehicle(POD, [], this.world, { rockMu: this.world.meta.biome === "slickrock" ? 1.16 : 1 }); this._aids(nv);
-    for (const k of Object.keys(v)) if (!(k in nv)) delete v[k];
-    Object.assign(v, nv, keep); v.place(at[0] + fx * 3.2, at[2] + fz * 3.2, heading);
-    v.p[1] += 0.25; v.v[0] = fx * sp; v.v[1] = 2.2; v.v[2] = fz * sp;
-    this.pod = true;
+    if (this.flame) this.flame.visible = false; this.wreck = new Husk(this, this.model.root, at, this.heat ? 7 : 0); this.sound.thud && this.sound.thud(1);
+    pod(v, this.world, nv => this._aids(nv)); go(); this.pod = true;
     this.model = buildRig(POD, v, new Set(), asset); this.scene.add(this.model.root);
     this.grime = new Grime(this.model, v, this._grimeCols[0], this._grimeCols[1]);
     this.podWheels = ["FL", "FR", "RL", "RR"].map(n => this.model.root.getObjectByName(n)).map(w => w && w.parent && w.parent.parent).filter(Boolean);
     this.sound.start(engineOf(POD, []));
-    this.hud.rebuild && this.hud.rebuild(); if (this.hud.act && this.hud.act.eject) { this.hud.act.eject.hidden = true; this.hud.act.untumble.hidden = false; } if (this.gadgets) this.gadgets.podded();
-    this.hud.say("Batpod away. The Tumbler is gone.", 4); this._ejecting = false;
+    this.hud.rebuild && this.hud.rebuild(); this._podKeys(); if (this.gadgets) this.gadgets.podded();
   }
+  // Which of the two keys is there: Eject Batpod, or Reset Tumbler (not in a demolition: it is what is left of you).
+  _podKeys() { const A = this.hud.act; if (!A || !A.eject) return; A.eject.hidden = !!this.pod; A.untumble.hidden = !this.pod || !!this.heat; }
   // Reset Tumbler: the Batpod is traded back for a whole Tumbler, where the Batpod stands.
-  async resetTumbler() {
-    if (!this.pod || this.done || this._ejecting) return; this._ejecting = true;
-    let asset; try { asset = await loadRig(this.rig, { low: this.settings.quality === "low" }); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Tumbler would not come back.", 3); return; }
-    const v = this.veh, m = v.m, fx = -m[6], fz = -m[8], heading = Math.atan2(fx, -fz), at = [v.p[0], v.p[2]], keep = { tc: v.tc, mode: v.mode, time: v.time, rain: v.rain };
-    this.scene.remove(this.model.root); if (this.wreck) { this.scene.remove(this.wreck); this.wreck = null; }
+  async resetTumbler(own) {
+    if (!this.pod || this.done && !own || this._ejecting || this.heat && !own) return; this._ejecting = true;
+    let asset; try { asset = this.stock.has(this.rig) ? this.stock.take(this.rig) : await loadRig(this.rig, { low: this.settings.quality === "low" }); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Tumbler would not come back.", 3); return; }
+    const v = this.veh, m = v.m, fx = -m[6], fz = -m[8], heading = Math.atan2(fx, -fz), at = [v.p[0], v.p[2]];
+    this.scene.remove(this.model.root); if (this.wreck) { this.wreck.clear(); this.wreck = null; }
     v.winch = null;
-    const nv = new Vehicle(this.rig, this.gear, this.world, { rockMu: this.world.meta.biome === "slickrock" ? 1.16 : 1 }); this._aids(nv);
-    for (const k of Object.keys(v)) if (!(k in nv)) delete v[k];
-    Object.assign(v, nv, keep); v.place(at[0], at[1], heading);
+    remake(v, this.rig, this.gear, this.world, nv => this._aids(nv)); v.place(at[0], at[1], heading);
     this.pod = false; this.podWheels = null; this.flame = null; this.burn = null; this.jetK = 0;
     this.model = buildRig(this.rig, v, this.gear, asset); this.scene.add(this.model.root);
     this.grime = new Grime(this.model, v, this._grimeCols[0], this._grimeCols[1]);
     this.sound.start(engineOf(this.rig, this.gear));
-    this.hud.rebuild && this.hud.rebuild(); if (this.hud.act && this.hud.act.eject) { this.hud.act.eject.hidden = false; this.hud.act.untumble.hidden = true; } if (this.gadgets) this.gadgets.podded();
-    this.hud.say("The Tumbler is back.", 3); this._ejecting = false;
+    this.hud.rebuild && this.hud.rebuild(); this._podKeys(); if (this.gadgets) this.gadgets.podded();
+    if (!own) this.hud.say("The Tumbler is back.", 3); this._ejecting = false;
   }
   _wreck(dt) {
-    if (this.wreck && this.wreckT < 40) { this.wreckT += dt; const a = this.wreckAt, R = Math.random, fire = this.wreckT < 14;
-      if (R() < dt * (fire ? 40 : 10)) this.parts.emit(a[0] + (R() - 0.5) * 2.4, a[1] + 0.6 + R() * 0.6, a[2] + (R() - 0.5) * 2.4, (R() - 0.5), 1.5 + R() * 2, (R() - 0.5), fire && R() < 0.5 ? 1 : 0.12, fire && R() < 0.5 ? 0.5 : 0.11, 0.1, 0.6, 0.3 + R() * 0.4, 1.6 + R(), -1.5, 1.6); }
+    if (this.husks) for (const h of this.husks.slice()) h.update(dt);
     if (this.pod && this.podWheels) for (const g of this.podWheels) g.rotateZ(this.veh.podRoll || 0);
   }
   // Who the ferry carries: your rig, and the convoy rig when the computer drives it.
@@ -827,7 +833,7 @@ export class Game {
     this.card.again(k); this.obNext = k; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0; this.retries = 0;
   }
   jumpToConvoy() {
-    const c = this.jumpT || this.convoy; if (!c || c.isJob || this.done || this.busy > 0) return;
+    const c = this.jumpT || this.convoy; if (!c || c.isJob || this.done || this.busy > 0 || this._fight()) return;
     const who = c.remote ? c.name : c.rig.name;
     if (c.remote && !c.seen) return;
     if (this.play) { if (Math.hypot(c.veh.p[0] - this.veh.p[0], c.veh.p[2] - this.veh.p[2]) < 25) this.hud.say(who + " is right here."); else this.play.jumpTo(c); return; }
@@ -892,6 +898,7 @@ export class Game {
     this._click();
   }
   toggleStrap() {
+    if (this._fight()) return;
     { const r = this.done ? null : this.tied(); if (r) { r.untie(true); this.hud.say(r.name + "'s winch line is off.", 2); this.hud.sync(); return this._click(); } }      // the same key lets go of a friend's line
     const c = this.convoy, v = this.veh; if (!c || this.done) return;
     if (c.isJob && c.free && !c.strap) { this.hud.say("The " + c.rig.name + " is already out."); return; }
@@ -912,7 +919,7 @@ export class Game {
     n.onJoined = d => { this._driver(d); if (!d.near) this.hud.news(d.name + (this.derby ? " is on the way to the pit." : " joined the convoy."), 4); };
     n.onLeft = id => { const r = this.remotes.get(id); this._drop(id); if (!r || r.near) return; this.hud.news(r.name + (this.derby ? " left." : " left the convoy."), 4); };
     n.onState = (id, a) => { const r = this.remotes.get(id); if (r) r.take(a, performance.now() / 1000); };
-    n.onRoster = list => { if (this.derby && this.derby.link) this.derby.link.reseated(); for (const id of [...this.remotes.keys()]) this._drop(id); list.forEach(d => this._driver(d)); };
+    n.onRoster = list => { if (this.derby && this.derby.link) this.derby.link.reseated(); if (this.brawl) this.brawl.reseated(); for (const id of [...this.remotes.keys()]) this._drop(id); list.forEach(d => this._driver(d)); };
     n.onLink = (up, why) => { this.hud.say(up ? "Back online." : why || "Connection lost. Trying to get back to the room…", up ? 3 : 6); this.hud.sync(); };
     n.onEvent = e => {
       const r = this.remotes.get(e.from); if (!r) return;
@@ -937,8 +944,9 @@ export class Game {
     };
     if (!this.drag && !this.arena && !this.jobs && !this.raceSetup) this.regroup = new Regroup(this);
     const R = this.raceSetup ? null : this.race, D = this.drag;      // who can be asked to be ready: for a race on a trail, for a run down the strip
-    if (R) this.check = new ReadyCheck(this, { what: f => R.what(f), go: (f, ids) => R.go(f, ids), busy: () => R.on });
-    else if (D) this.check = new ReadyCheck(this, { what: i => D.what(i), go: (i, ids) => D.begin(i, ids), busy: () => D.racing() });
+    if (this.harm && this.harm.link && !this.derby && !this.jobs && !this.raceSetup) this.brawl = new Brawl(this);      // a demolition, called on the spot
+    const B = this.brawl, for_ = d => d === CALL ? B : R || D && { what: i => D.what(i), go: (i, ids) => D.begin(i, ids) };
+    if (B || R || D) this.check = new ReadyCheck(this, { what: d => (for_(d) || { what: () => "a race" }).what(d), go: (d, ids) => for_(d).go(d, ids), busy: () => !!(B && B.on || R && R.on || D && D.racing()) });
     (n.drivers || []).forEach(d => this._driver(d));
   }
   async _driver(d) {
@@ -947,6 +955,7 @@ export class Game {
     let asset = null; try { asset = await loadRig(rig, { low: this.settings.quality === "low" }); } catch (e) { console.error(e); }
     if (this.gone || !this.remotes.has(d.id) || this.remotes.get(d.id)) return;
     if (!asset) { this.remotes.delete(d.id); return; }
+    if (rig.jet) this.stock.fill(POD, [...this.remotes.values()].filter(q => q && q.rig.jet).length + 1 + (this.rig.jet ? 1 : 0));      // (before it is wanted: a Tumbler can turn into the Batpod at any moment)
     if (rig.cannon || rig.jet || rig.bond) this.guns(); const r = new RemoteRig(this, d, rig, asset); r.veh.rain = this.rain; r.grime = new Grime(r.model, r.veh, this._grimeCols[0], this._grimeCols[1]);
     this.remotes.set(d.id, r); if (this.derby) r.tag.visible = false; this.hud.sync(); if (this.drag && this.running) this.drag.crowd();
   }
@@ -1118,7 +1127,7 @@ export class Game {
   }
   // Kid controls on or off, also in the middle of a drive. A run with any of it in is not a time and wins nothing in the logbook.
   // The Damage switch, in the middle of a drive.
-  setDamage(on) { if (this.derby) return; if (this.harm) this.harm.turn(on); else if (on) { this.harm = new Harm(this, true); this.harm.ui(); } this.hud.sync(); }
+  setDamage(on) { if (this.derby || this.brawl && this.brawl.keepDamage(on)) return; if (this.harm) this.harm.turn(on); else if (on) { this.harm = new Harm(this, true); this.harm.ui(); } this.hud.sync(); }
   setKid(on) {
     if (on && !this.kid) { this.kidRun = this.skipped = true; this.kid = new Kid(this); }
     else if (!on && this.kid) { const k = this.kid; this.kid = null; k.dispose(); this.hud.fit(true); }
@@ -1208,7 +1217,7 @@ export class Game {
     this.model.sync(this.inp); if (this.wrecker) this.wrecker.update(dt, CALM); this._nod(dt); this._jet(dt); this._nos(dt); this._wreck(dt); if (this.gadgets && this.gadgets.post) this.gadgets.post(dt);
     mend(this, dt);
     for (const c of this.rigs()) { c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
-    this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt); if (this.derby) this.derby.sync(dt); if (this.harm) this.harm.draw(dt);
+    this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt); if (this.derby) this.derby.sync(dt); if (this.harm) this.harm.draw(dt); if (this.brawl) this.brawl.draw(dt);
     this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw(); if (this.gadgets && this.gadgets.draw) this.gadgets.draw();
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);
@@ -1217,7 +1226,7 @@ export class Game {
     this.sky.follow(v.p, c); if (this.fall) this.fall.update(dt, c); this.night.update();
     { const s = this.hill.update(dt, v.p[0], v.p[2], this.night.on); if (!this.night.on) this.sky.sun.intensity = this.sky.sunFull * (0.38 + 0.62 * s); }      // the rig in the shade of a hill: the sun lamp dims, so it and everything near it are in that shade      // (in a hill's shade the sky still lights from the sun's side: a little of it stays, so the ground is not flat and black)
     const flyby = this.drone > 0;
-    this.markers.update(flyby ? this.droneA - 3 : this.s, true, flyby || this.gadgets && this.gadgets.flying ? null : v, this.settings.brakeLine !== false);   // the orange line down the trail shows for everyone, with or without a spotter
+    this.markers.update(flyby ? this.droneA - 3 : this.s, !(this.brawl && this.brawl.on), flyby || this.gadgets && this.gadgets.flying ? null : v, this.settings.brakeLine !== false);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
     this.recovery.update(v, this.world); this.aimer.update();
     { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }      // the convoy rig's own winch line
@@ -1252,6 +1261,7 @@ export class Game {
     if (this.post) this.post.render(this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
   }
   dispose() {
+    if (this.brawl) { this.brawl.dispose(); this.brawl = null; } if (this.husks) for (const h of this.husks.slice()) h.clear();
     if (this.harm) this.harm.dispose();
     if (this.pace) this.pace.dispose(); if (this.aimer) this.aimer.dispose();
     if (this.map) this.map.dispose();

@@ -97,7 +97,7 @@ export class Cannon {
     this.flashes = []; this.light = game.settings.quality !== "high" || !(game.rig.cannon || game.rig.jet || game.rig.bond) ? null : new THREE.PointLight(0xffb060, 0, 60, 1.6); if (this.light) game.scene.add(this.light);
     if (this.mine) this._ui();
   }
-  get wait() { return this.g.derby ? this.g.derby.reload : RELOAD; }      // (a small pit: the derby gives the others longer between rounds)
+  get wait() { const H = this.g.heat; return H ? H.reload : RELOAD; }      // (a small pit: the derby gives the others longer between rounds)
   get mine() { return !!(this.g.veh.rig.cannon && this.g.veh.gun); }
 
   // ---------------------------------------------------------------- the driver's side: the keys and the two marks on the view (js/crosshair.js)
