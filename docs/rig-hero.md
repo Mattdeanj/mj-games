@@ -222,6 +222,47 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
 - **The High test copy.** `HIGH=1 node tools/rig-hero/artifact.mjs <dir>` keeps the High pictures and opens High (`window.RH_HIGH`); a computer starts on it. `ONLY=t9,k6` leaves the other places out. It is its own private artifact, never published over the phone copy. Settings there also shows the measured speed and picture size, as `?high=1` does.
 - Checks: `node tests/quality.mjs`, `node tests/high.mjs <trail>`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
 
+## High: buildings and people
+
+Use `?high=1` and select High. The default gate in `quality.js` is unchanged. The new branches in `city.js` and `arena.js` run only on High. The spotter reads the same High flag the game sets on `NATURAL` before building the scene and excludes k30.
+
+- `js/buildings-high.js` gives each wall a right-facing metre grid. The fragment shader intersects a 10–25 cm reveal and a second box beyond the glass, with room finishes, partial blinds, shop displays and night lighting. Reveal depth fades between 30 and 100 m. The glass samples the existing rig cubemap, so its viewpoint is approximate and reflections need the usual reflection setting. Shop lettering comes from a local canvas.
+- Trim, projecting awnings, ladders, rails, rooftop plant and pavement furniture use boxes instanced in 64 m cells. Cells leave the scene at 175 m from their centres. No new collision segments or changes to the surveyed outline. The placement pass checks road segments, kerb outlines, pavement triangles, buildings and the existing solid grid. It skips the Freedom Trail line. Furniture and pedestrian positions are decorative. Walkers turn back along short checked stretches and people disappear immediately beside the rig.
+- `js/people-high.js` builds ten figures (427–451 triangles), with shared poses and an atlas projected from their triangles. The stands use up to 140 close instances per design within 32 m of the rig, then flat pictures. Scoring drives the visual cheer even if sound is muted. The spotter uses separate shoulder pivots for the same six signals. Reduced motion at entry freezes walking, cheering, sway and the repeated signal wave. Direction cues still follow the driving state. City and arena teardown releases instance buffers along with the place's textures, materials and geometries.
+- Five WebP files in `textures/high/` total 11,742,506 bytes. Each has a 2048 × 2048 diffuse photo in RGB and the corresponding 2K displacement in alpha. Both inputs were checked against the Poly Haven file manifest before conversion. No external models or runtime asset services.
+
+| Surface | Poly Haven source (diffuse and displacement) | Licence |
+| --- | --- | --- |
+| Brick | [Red Brick](https://polyhaven.com/a/red_brick) | [CC0](https://polyhaven.com/license) |
+| Limestone | [Medieval Blocks 05](https://polyhaven.com/a/medieval_blocks_05) | [CC0](https://polyhaven.com/license) |
+| Concrete | [Concrete Wall 004](https://polyhaven.com/a/concrete_wall_004) | [CC0](https://polyhaven.com/license) |
+| Granite | [Granite Tile](https://polyhaven.com/a/granite_tile) | [CC0](https://polyhaven.com/license) |
+| Pavement | [Concrete Pavement](https://polyhaven.com/a/concrete_pavement) | [CC0](https://polyhaven.com/license) |
+
+### Cost and checks
+
+Chromium with SwiftShader, starting at `8e61b3e`. The High rows use the ten-frame average printed by `node tests/high.mjs` at 640 × 360 including the extra passes. Triangle differences use the printed rounded values. These are starting views. Boston also measured 930 calls and 4.79 M triangles in an earlier pass, so the small call difference should be treated as run variation. The measurements do not bound every view.
+
+| High | Base calls | New calls | Change | Base triangles | New triangles | Change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Boston k21 | 910 | 909 | −1 | 4.65 M | 4.72 M | +0.07 M |
+| Salt Lake City k20 | 1,182 | 1,306 | +124 | 6.07 M | 6.26 M | +0.19 M |
+| Arena k4 | 669 | 689 | +20 | 2.69 M | 3.68 M | +0.99 M |
+
+For the exact Low and Medium comparison, both checkouts ran the same seeded Wrangler start at 640 × 360, five fixed ticks, a warm-up draw and one counted render with the animation loop stopped. Each entry below was identical before and after.
+
+| Place | Low calls | Low triangles | Medium calls | Medium triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Boston | 478 | 1,341,961 | 612 | 2,364,903 |
+| Salt Lake City | 736 | 1,464,425 | 881 | 2,731,157 |
+| Arena | 240 | 494,383 | 433 | 1,294,412 |
+
+Reviewed 1920 × 1080 renders of both city starts, shop streets, close fronts, skylines and the arena floor in day and night light. The camera and rig were staged for the detail shots. The arena views use noon and its default stadium lighting. No RTX 4060 was available to check 2880 × 1800, 60 fps or GPU memory. The street view uses the existing reflection probe and distant pedestrians and hardware have a finite draw range.
+
+Quality, arena, stands-on and night passed. At the default 1280 × 620, split-screen missed the remote-position tolerance, then timed out at the finish and could not find the result or exit button. Both the base and this branch did that when run alone. The same test passed at `VIEW=960x600` on this branch.
+
+The Node stubs in city-race and city-convoy both lack the `document.fonts.load` used by the existing signs module. With a temporary font stub outside the repository, city-race passed. City-convoy reported the Boston Grave Digger time off route failure. The same test with the same stub on the base commit produced byte-identical output. No gameplay code or test thresholds were adjusted.
+
 ## Keeping it smooth (owner, 2026-12-24: "make sure this isn't laggy ... like a production game")
 
 What a frame costs is measured with `node client/games/rig-hero/tests/perf.mjs t34,t38,k1 medium 393 852 3` (draw calls,
