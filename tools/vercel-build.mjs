@@ -76,9 +76,9 @@ const rigTab = (t, href, what) => {
 };
 edit("index.html", (t) => rigTab(t, "client/games/rig-hero/", "Naval Warfare"));
 edit("client/games/mud-steel-glory/index.html", (t) => rigTab(t, "../rig-hero/", "Mud, Steel & Glory"));
-// Rig Hero's trails and rig models are big (over 100 MB together): the worker does not fetch them up front. It keeps
+// Rig Hero's trails, rig models and High graphics' ground photos are big (over 100 MB together): the worker does not fetch them up front. It keeps
 // each one the first time a player loads it, so a trail already driven still opens with no connection.
-const tooBigToPrefetch = (f) => /^\/client\/games\/rig-hero\/(data|models)\//.test(f) && !/\/data\/(catalog|index)\.json$/.test(f);
+const tooBigToPrefetch = (f) => /^\/client\/games\/rig-hero\/(data|models|textures\/high)\//.test(f) && !/\/data\/(catalog|index)\.json$/.test(f);
 
 // iOS reads the launch screens itself, once.
 const made = writeOfflineWorker(out, { skip: (f) => f.startsWith("/client/assets/app-icon/splash/"), later: tooBigToPrefetch });

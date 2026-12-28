@@ -86,7 +86,7 @@ export class CityMap {
   // Set the rig down at a tapped spot: on the nearest street if the spot is inside a building, facing along the street.
   _go(x, z) {
     const D = this.city.data, g = this.game, [X0, Z0, X1, Z1] = D.box;
-    if (x < X0 + 4 || x > X1 - 4 || z < Z0 + 4 || z > Z1 - 4) return;
+    if (x < X0 + 4 || x > X1 - 4 || z < Z0 + 4 || z > Z1 - 4 || g._fight()) return;
     let best = null, bd = 1e9;
     for (const st of D.streets) for (let i = 0; i + 3 < st.p.length; i += 2) {
       const ax = st.p[i] / 10, az = st.p[i + 1] / 10, bx = st.p[i + 2] / 10, bz = st.p[i + 3] / 10, l = Math.hypot(bx - ax, bz - az) || 1;

@@ -10,7 +10,7 @@ import { Hurt, jobsOf, drives, walk } from "../js/harm.js";
 import { touch } from "../js/contact.js";
 
 const show = D => `engine ${D.engine.toFixed(0)} gearbox ${D.gearbox.toFixed(0)} radiator ${D.rad.toFixed(0)} wheels ${D.wheels.map(Math.round).join("/")} steer ${D.steer.toFixed(0)} sides ${Object.values(D.side).map(Math.round).join("/")} ${D.faults.join("; ")}`;
-const carry = v => { const D = new Damage(v.rig, v), c = { dmg: D, veh: v, rig: v.rig, marks: [], told() {}, arms: false }; c.mendWheel = i => { D.wheels[i] = 100; v.wheels[i].flat = v.wheels[i].gone = false; }; v.harm = c.hurt = new Hurt({ live: true, felt() {} }, c); return c; };
+const carry = v => { const D = new Damage(v.rig, v), c = { dmg: D, veh: v, rig: v.rig, marks: [], told() {}, arms: false }; c.mendWheel = i => { D.wheels[i] = 100; v.wheels[i].flat = v.wheels[i].gone = false; }; v.harm = c.hurt = new Hurt({ live: true, felt() {}, who: o => o.harm ? o.harm.c : null }, c); return c; };
 
 // 1. A quick driver over real trails: scuffs at most.
 for (const [id, rig, dist] of [["t34", "jeep-wrangler-jl", 2500], ["t38", "toyota-older", 2500], ["k6", "porsche-gt3-rs", 2500]]) {

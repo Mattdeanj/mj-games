@@ -189,35 +189,13 @@ export class Tracks {
       const k = 2400 * Math.max(0, wade - 0.3); Fx -= k * v[0] * (1 + vv * 0.5); Fz -= k * v[2] * (1 + vv * 0.5);
       const fl = world.flowAt ? world.flowAt(p[0], p[2]) : null; if (fl) { const qx = fl[0] - v[0], qz = fl[1] - v[2], qs = Math.hypot(qx, qz), kw = 550 * Math.min(wade, 1.3) * 5 * qs; Fx += kw * qx; Fz += kw * qz; V.current = qs; }
     }
-    V.afloat = V.wetVol * 1000 / mass;
+    V.afloat = V.wetVol * 1000 / mass; const F = [0, 0, 0];
     if (wade > (V.snorkel ? 2.2 : FORD) && V.stalled <= 0) { V.engineWater += h; if (V.engineWater > 1.6) { V.stalled = 6; V.engineWater = 0; V._hit(18, "water"); V.events.push({ type: "stall" }); } } else V.engineWater = Math.max(0, V.engineWater - h * 0.5);
     if (V.stalled > 0) V.stalled -= h; if (V.nitro > 0) V.nitro -= h;
-    // the winch and the tow straps, as in physics.js (a strap holds what a strap can: it is the other rig that comes)
-    for (let k = 0; k < 3; k++) {
-      const wn = k === 2 ? V.strap2 : k ? V.strap : V.winch; if (!wn) continue;
-      const hz = V._hookZ(wn.end), ox = ux * V.bumperY + bx * hz, oy = uy * V.bumperY + by * hz, oz = uz * V.bumperY + bz * hz, dx = wn.ax - p[0] - ox, dy = wn.ay - p[1] - oy, dz = wn.az - p[2] - oz, dist = Math.hypot(dx, dy, dz);
-      wn.hx = p[0] + ox; wn.hy = p[1] + oy; wn.hz = p[2] + oz; wn.dist = dist; const most = wn.max !== undefined ? wn.max : mass * G * (k ? 1.6 : wn.double ? 2.3 : 1.15); let F = 0;
-      if (wn.give !== undefined) F = wn.give;
-      else if (dist > wn.len) { const vx = v[0] + w[1] * oz - w[2] * oy, vy = v[1] + w[2] * ox - w[0] * oz, vz = v[2] + w[0] * oy - w[1] * ox, vr = -(vx * dx + vy * dy + vz * dz) / dist - (wn.vr || 0); F = Math.max(0, Math.min(most, wn.stiff ? (dist - wn.len) * wn.stiff + (vr + 2 * (wn.vr || 0)) * 9000 : (dist - wn.len) * (k ? 60000 : 900000) - vr * (k ? 9000 : 120000))); }
-      wn.tension = F; wn.imp = (wn.imp || 0) + F * h;
-      if (!k && wn.pull && F < most * 0.98 && (wn.auto || dAbs > 0.02)) wn.len = Math.max(1.5, wn.len - (wn.auto ? 0.75 : 0.55) * (wn.double ? 0.5 : 1) * (wn.fast || 1) * h);
-      if (F > 0) at(ox, oy, oz, dx / dist * F, dy / dist * F, dz / dist * F);
-    }
-    if (V.push) { Fx += V.push[0]; Fz += V.push[1]; }
-    if (V.mire) {      // a stuck tank to recover (js/recovery-jobs.js): held as any stuck rig is
-      const M = V.mire, a = Math.hypot(p[0] - M.x, p[2] - M.z) / M.r, f = M.f = Math.max(0, 1 - a * a); if (M.hx === undefined) { M.hx = p[0]; M.hz = p[2]; }
-      if (f > 0) { const max = M.k * f * mass * G, st = mass * 60, dx = p[0] - M.hx, dz = p[2] - M.hz, d = Math.hypot(dx, dz), far = max / st, F = Math.min(max, st * d) / (d || 1); Fx -= dx * F + v[0] * mass * 4 * f; Fz -= dz * F + v[2] * mass * 4 * f; if (d > far) { M.hx = p[0] - dx / d * far; M.hz = p[2] - dz / d * far; } }
-    }
+    lines(V, F, at, h, dAbs);
 
     // ---- 5. move
-    v[0] += Fx * V.inv * h; v[1] += Fy * V.inv * h; v[2] += Fz * V.inv * h;
-    let wx = w[0] * rx + w[1] * ry + w[2] * rz, wy = w[0] * ux + w[1] * uy + w[2] * uz, wz = w[0] * bx + w[1] * by + w[2] * bz;
-    wx += (Tx * rx + Ty * ry + Tz * rz) / V.Ix * h; wy += (Tx * ux + Ty * uy + Tz * uz) / V.Iy * h; wz += (Tx * bx + Ty * by + Tz * bz) / V.Iz * h;
-    const dA = 1 - 0.3 * h; wx *= dA; wy *= dA; wz *= dA;
-    w[0] = rx * wx + ux * wy + bx * wz; w[1] = ry * wx + uy * wy + by * wz; w[2] = rz * wx + uz * wy + bz * wz;
-    p[0] += v[0] * h; p[1] += v[1] * h; p[2] += v[2] * h;
-    const q = V.q, hx = w[0] * h * 0.5, hy = w[1] * h * 0.5, hz = w[2] * h * 0.5, qx = q[0] + hx * q[3] + hy * q[2] - hz * q[1], qy = q[1] + hy * q[3] + hz * q[0] - hx * q[2], qz = q[2] + hz * q[3] + hx * q[1] - hy * q[0], qw = q[3] - hx * q[0] - hy * q[1] - hz * q[2], ql = 1 / Math.hypot(qx, qy, qz, qw);
-    q[0] = qx * ql; q[1] = qy * ql; q[2] = qz * ql; q[3] = qw * ql; V._basis();
+    F[0] += Fx; F[1] += Fy; F[2] += Fz; carry(V, F, [Tx, Ty, Tz], h);
     V.spinMax = spinMax; V.box.plain = false; V.box.road = sp; V.box.loose = V.wheels[0].surf !== ASPHALT; const thr = Math.max(this.resp, S && au < 2 ? 0.3 * Math.abs(S) : 0);
     V.rpm = V.box.step(sp, boxTop, thr, brake, 0, h, V.load, false); V.gearNo = V.box.g; V.shiftN = V.box.n; V.shiftDir = V.box.dir; V.boxKind = V.box.feel;
 
@@ -231,4 +209,38 @@ export class Tracks {
     }
     if (mn) this.muNow = mm / mn; this.down = down;
   }
+}
+
+// What pulls on a rig without wheels, from outside: the winch, the tow straps, a push and a bog it is stuck in (js/legs.js uses it too).
+// Fo: the force so far; at(ox, oy, oz, X, Y, Z): puts a force somewhere on the rig; dAbs: how far the pedal is down.
+export function lines(V, Fo, at, h, dAbs) {
+  const m = V.m, p = V.p, v = V.v, w = V.w, mass = V.mass, ux = m[3], uy = m[4], uz = m[5], bx = m[6], by = m[7], bz = m[8];
+  // the winch and the tow straps, as in physics.js (a strap holds what a strap can: it is the other rig that comes)
+  for (let k = 0; k < 3; k++) {
+    const wn = k === 2 ? V.strap2 : k ? V.strap : V.winch; if (!wn) continue;
+    const hz = V._hookZ(wn.end), ox = ux * V.bumperY + bx * hz, oy = uy * V.bumperY + by * hz, oz = uz * V.bumperY + bz * hz, dx = wn.ax - p[0] - ox, dy = wn.ay - p[1] - oy, dz = wn.az - p[2] - oz, dist = Math.hypot(dx, dy, dz);
+    wn.hx = p[0] + ox; wn.hy = p[1] + oy; wn.hz = p[2] + oz; wn.dist = dist; const most = wn.max !== undefined ? wn.max : mass * G * (k ? 1.6 : wn.double ? 2.3 : 1.15); let F = 0;
+    if (wn.give !== undefined) F = wn.give;
+    else if (dist > wn.len) { const vx = v[0] + w[1] * oz - w[2] * oy, vy = v[1] + w[2] * ox - w[0] * oz, vz = v[2] + w[0] * oy - w[1] * ox, vr = -(vx * dx + vy * dy + vz * dz) / dist - (wn.vr || 0); F = Math.max(0, Math.min(most, wn.stiff ? (dist - wn.len) * wn.stiff + (vr + 2 * (wn.vr || 0)) * 9000 : (dist - wn.len) * (k ? 60000 : 900000) - vr * (k ? 9000 : 120000))); }
+    wn.tension = F; wn.imp = (wn.imp || 0) + F * h;
+    if (!k && wn.pull && F < most * 0.98 && (wn.auto || dAbs > 0.02)) wn.len = Math.max(1.5, wn.len - (wn.auto ? 0.75 : 0.55) * (wn.double ? 0.5 : 1) * (wn.fast || 1) * h);
+    if (F > 0) at(ox, oy, oz, dx / dist * F, dy / dist * F, dz / dist * F);
+  }
+  if (V.push) { Fo[0] += V.push[0]; Fo[2] += V.push[1]; }
+  if (V.mire) {      // a stuck tank to recover (js/recovery-jobs.js): held as any stuck rig is
+    const M = V.mire, a = Math.hypot(p[0] - M.x, p[2] - M.z) / M.r, f = M.f = Math.max(0, 1 - a * a); if (M.hx === undefined) { M.hx = p[0]; M.hz = p[2]; }
+    if (f > 0) { const max = M.k * f * mass * G, st = mass * 60, dx = p[0] - M.hx, dz = p[2] - M.hz, d = Math.hypot(dx, dz), far = max / st, F = Math.min(max, st * d) / (d || 1); Fo[0] -= dx * F + v[0] * mass * 4 * f; Fo[2] -= dz * F + v[2] * mass * 4 * f; if (d > far) { M.hx = p[0] - dx / d * far; M.hz = p[2] - dz / d * far; } }
+  }
+}
+// Move a rig on by h seconds under a force F and a turning force T.
+export function carry(V, F, T, h) {
+  const m = V.m, p = V.p, v = V.v, w = V.w, rx = m[0], ry = m[1], rz = m[2], ux = m[3], uy = m[4], uz = m[5], bx = m[6], by = m[7], bz = m[8];
+  v[0] += F[0] * V.inv * h; v[1] += F[1] * V.inv * h; v[2] += F[2] * V.inv * h;
+  let wx = w[0] * rx + w[1] * ry + w[2] * rz, wy = w[0] * ux + w[1] * uy + w[2] * uz, wz = w[0] * bx + w[1] * by + w[2] * bz;
+  wx += (T[0] * rx + T[1] * ry + T[2] * rz) / V.Ix * h; wy += (T[0] * ux + T[1] * uy + T[2] * uz) / V.Iy * h; wz += (T[0] * bx + T[1] * by + T[2] * bz) / V.Iz * h;
+  const dA = 1 - 0.3 * h; wx *= dA; wy *= dA; wz *= dA;
+  w[0] = rx * wx + ux * wy + bx * wz; w[1] = ry * wx + uy * wy + by * wz; w[2] = rz * wx + uz * wy + bz * wz;
+  p[0] += v[0] * h; p[1] += v[1] * h; p[2] += v[2] * h;
+  const q = V.q, hx = w[0] * h * 0.5, hy = w[1] * h * 0.5, hz = w[2] * h * 0.5, qx = q[0] + hx * q[3] + hy * q[2] - hz * q[1], qy = q[1] + hy * q[3] + hz * q[0] - hx * q[2], qz = q[2] + hz * q[3] + hx * q[1] - hy * q[0], qw = q[3] - hx * q[0] - hy * q[1] - hz * q[2], ql = 1 / Math.hypot(qx, qy, qz, qw);
+  q[0] = qx * ql; q[1] = qy * ql; q[2] = qz * ql; q[3] = qw * ql; V._basis();
 }

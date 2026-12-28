@@ -201,6 +201,101 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
 - Not covered: a pavement drawn more than 30 cm over the ground (a paved deck over a sunk road, one place in Boston) is
   left alone; rocks and water on trails are not looked at.
 
+## Low, Medium and High (owner, 2026-12-27)
+"Leave the low graphics the way they are ... turn the current high into the new medium, and then the new high, let's leave it grayed out for now until we're finished."
+- **What each draws.** Low is unchanged. Medium is what High was: sharpness up to 2, 4096 shadows over 112 m, crease shading, true reflections, thick grass, trees in full out to 162 m. The lighter Medium of before is gone, so anything older in this file about "Medium" describes that one, and "High only" now means "not on Low".
+- **In code** the test is `quality !== "low"` for all of that. `quality === "high"` is only for the new High.
+- **High is open** since 2026-12-28 (`HIGH_READY` in `js/quality.js`), on the owner's word and before anyone had measured it on a gaming chip. Nobody is moved to it: it has to be picked, on any device. Its files (`textures/high/`, 33 MB) are fetched only then.
+- **Older saves** (`settle`, once, marked `look: 2`): High becomes Medium with the sharpness it had settled at. Medium becomes the new Medium, except on a device whose picture was already down to about its smallest, on a tablet, and for split screen on a computer's small chip: the new Medium draws about twice the old one, so those go to Low.
+- **New players** start on Medium; a tablet (touch, short side 700 or more) on Low.
+- **Graphics chip.** On a computer, Settings names the chip the game runs on, and says how to change it when it is the small one in the processor. Chrome on Windows does not let a page choose (Chrome's own docs: it uses the adapter its other work is on, usually the integrated one).
+- **High, step 1: light** (target: an RTX 4060 laptop, 2880 x 1800).
+  - `js/sun-cascade.js`: three sun shadow pictures, 60, 240 and 960 m across, each 4096. The second and third belong to lights that shine nothing; the shared lighting code (`THREE.ShaderChunk`) reads the finest picture that holds a spot when there are exactly three shadow-casting suns, and is unchanged otherwise. The wide two are drawn every second and fifth frame and move by whole dots, so edges do not crawl. Far trees throw shadows and plants receive them. A new shadow-casting directional light in a scene would break the count of three.
+  - `js/ao.js`: shade where things meet, at half size, in place of Medium's crease shading.
+  - `js/natural.js`: foliage and grass moved from emerald toward olive. More sun, a brighter exposure; less of both on pale ground (slickrock, desert, cities).
+  - Cost over ten frames (`node tests/high.mjs t9`): 624 calls and 4.08 M triangles against Medium's 487 and 3.35 M. **Not yet run on a real graphics chip.**
+- **High, step 2: ground and rock.** Medium and Low neither draw nor download any of it.
+  - `textures/high/` (13.9 MB, built by `tools/rig-hero/ground-high.py`): 2048 px photos of the eight kinds of ground, each with its shape (slope and height, 1024 px), two whole cliff faces, and asphalt. The game starts on the Medium photos and changes over when all are in. The site's offline worker keeps them the first time they are used, and the phone copy leaves them out.
+  - `js/ground-high.js`: the ground is traced through its height map out to 30 m, so stones stand proud, hide what is behind them and shade each other. The traced surface is never above the drawn one, so the tyres still stand on what the physics uses. Bare rock also wears a cliff face 13 to 16 m across. Farther off each photo is laid over itself turned and larger, so it does not repeat as a grid.
+  - Where kinds of ground meet, `TerrainView._ease` spreads each kind over two metres and the shader (`HIGH_EDGE`) draws a ragged line through the spread. Looks only: grip still changes where the bake says.
+  - `js/loose-stones.js`: up to 14 cm stones within 26 m of the rig on numbered trails, fixed by place. Looks only.
+  - `roadLook`: circuits, mountain roads and towns get asphalt grain, stains, cracks and worn paint. Cities' open ground wears asphalt in place of soil.
+- **High, step 3: trees and plants.** Medium and Low neither draw nor download any of it.
+  - `js/plants-high.js` and `textures/high/plants.bin`, `leaves*.webp`, `bark*.webp` (8 MB), built by `tools/rig-hero/plants-high.py` from Poly Haven's scanned trees. A scanned fir is four million triangles. The tool photographs real branches and leaf clumps (16 pictures, colour and facing), then stands each real branch back on its own simplified trunk as a curved card: 1,400 to 8,400 triangles near, 100 to 260 past 85 m times the reach.
+  - They keep the old plants' places and heights, so what a rig hits and flies over is unchanged. The game starts with the usual plants and replants a square a frame once the files are in. Kinds with no scanned twin (yucca, cactus, palmetto, stone pine, snags, logs) keep their shape and wear the new pictures.
+  - Into the shadow pictures goes the far shape, which sits behind the near one in the same buffers (`withThin`, `shadowFewNear`).
+  - A picture drawn small averages thin needles away: `cut` in `plants.bin` holds, per picture and size, the see-through limit that keeps its outline as full.
+  - Light passes through leaves from behind. Wind leans the plant, nods its branches and trembles their ends; `prefers-reduced-motion` stops it.
+  - Grass reaches 46 m, worked out 26 rows a frame. On roads coloured by the satellite picture it grows wherever that picture is green, in its colour.
+  - Trunks are thickened to the old ones' girth, since that is what a rig comes up against (`stout`).
+  - Cost over ten frames (`node tests/high.mjs t9`): 606 calls and 7.1 M triangles against Medium's 458 and 3.35 M; the frame that draws all three shadow pictures has 13 M. **Not yet run on a real graphics chip.**
+- **High, step 4: rigs up close** (`js/shine.js`; Medium and Low have none of it).
+  - `Surround` draws the land round the rig into a 256-pixel cube, one side a frame, without the rig, its dust, the grass and the driving line. Every rig in the game mirrors that one cube, so another rig shows the land round yours. It replaces the studio probe in `rig-model.js` and the Jeep's own cube in `wrangler.js`.
+  - `shine(material)` is put on from `Grime._patch`, once a material. Paint: metal flake under clear lacquer, reflections 1.9 times what lacquer really gives (a look choice). Glass: more mirror the flatter you look along it. The sun's glint is held down so a flat roof no longer burns out white.
+  - `rhUnder` shades the ground and paved roads under your own rig, darkest at the tires. Other rigs do not have it.
+  - Cost over ten frames: t9 723 calls and 7.6 M triangles (step 3: 606 and 7.1 M), k6 974 and 5.7 M. `?reflect=0` turns the cube and the finish off. **Not yet run on a real graphics chip.**
+- **High, step 5: clouds, dust, water, street trees.** Medium and Low have none of it, and nothing more is downloaded.
+  - Clouds (`js/clouds-high.js`): real volumes, marched through once into a 2048-pixel picture of the whole sky, one 128-pixel square a frame. The wind slides the picture along between redraws; every 30 s a fresh one fades in. `HEAPS` is how cloudy a clear day is, by country. The dome keeps its old clouds until the first picture is whole. `?clouds=512` makes the picture smaller (the test does).
+  - Dust and spray (`js/dust-high.js`): the same `emit` calls, up to 2,400 at a time, drawn as lit volumes that thin out at the ground. Twice as many puffs, each about half as solid, hanging 1.7 times as long, so the rig stays in sight. Thrown water is torn sheets of drops.
+  - Water (`js/water-high.js`): laid over the usual material. Depth is judged from how far in from the shore a spot is, not from the bed. Rings spread from tires standing in it.
+  - Street trees (`scannedTrees` in `js/scenery.js`): Boston, Salt Lake City and Monaco wear the scanned oaks, pruned so boughs start above a rig's roof. Palms and stone pines keep their shape in the new pictures.
+  - Cost: t9 729 calls and 7.6 M triangles over ten frames, as step 4; Boston 908 and 4.7 M. **Not yet run on a real graphics chip**: watch for a hitch every 30 s while the sky is redrawn.
+- **High, step 6: motion and edges.** Medium and Low have none of it.
+  - `js/between.js`: the driving still steps 60 times a second, but each picture shows the rigs part way between two steps, so they glide on a 120 Hz screen. Only what is drawn moves (`show` before `render`, `back` after). `tests/between.mjs`.
+  - Motion blur (`RH_BLUR` in `js/post.js`): each spot is smeared along the way it crossed the picture since the last one, for a shutter of 1/110 s, so it looks the same at 60 and 120 pictures a second. Your own rig stays sharp. It replaces the streaked edges at speed, and is off for `prefers-reduced-motion`. `post.shut` holds the shutter for tests.
+  - Leaf and grass edges are shared over the graphics chip's four samples a pixel (`alphaToCoverage`), and the edge smoothing phones use runs on top for wires and glints.
+  - Dust thins out where it meets your rig (`uRigInv` in `js/dust-high.js`), so no puff is cut off along a door. `Surround`'s camera never stands exactly over a line of the ground's grid: on the arena's start it did, and the garbage it drew speckled the rig (`tests/high.mjs` looks for it).
+  - `js/pace.js` still aims for 60 pictures a second on High and gives up sharpness, not detail, when it falls well short.
+- **High, second round: light on its way to the eye** (`js/air-high.js`, laid over the picture by `RH_AIR` in `js/post.js`). Medium and Low have none of it.
+  - Air: at half size, each line of sight is walked in 28 steps out to 320 m and asks the sun's three shadow pictures whether light reaches it, so beams stand between trees. Out in the open it is held to a third, where it would only be a veil. At night the headlight and light-bar cones show instead.
+  - Bounce: at half size, light from what stands next to a surface, strongest in the shade.
+  - Eye: 64 looks at the picture set the exposure, 0.72 to 1.4 (1.08 at night), followed over about a second. The glow round bright things spreads in three sizes.
+  - The dial (`rich` in `js/pace.js`, 0 to 3, saved as `settings.rich`; starts at 1): 1 turns air and bounce on; 2 and 3 take full trees from 85 m to 149 and 204 m and grass from 46 m to 66 and 90 m (`RICH_TREES`, `RICH_GRASS` in `js/game.js`). It goes up while there is room and is given up before any sharpness is.
+- **High, ChatGPT's trail pass** (`astra/high-trail-detail`, 2026-12-28; numbered trails only). Boulders wear the cliff scans from three sides (`boulderDetail` in `js/ground-high.js`; granite toned from white to pale grey); a finer exposure of the ground close to (`HIGH_GRAIN`) and a bent repeat (`rhBend`); shade baked into crowns and flared trunks (`shapeTree`), bark moved per tree; grass and ferns in drifts. Draw calls and triangles stay about level.
+- **The High test copy.** `HIGH=1 node tools/rig-hero/artifact.mjs <dir>` keeps the High pictures and opens High (`window.RH_HIGH`); a computer starts on it. `ONLY=t9,k6` leaves the other places out. It is its own private artifact, never published over the phone copy. Settings there also shows "Frame rate" (also on a phone): pictures a second, picture size, sharpness and the dial, as `?high=1` does.
+- Checks: `node tests/quality.mjs`, `node tests/high.mjs <trail>`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
+
+## High: buildings and people
+
+Use `?high=1` and select High. The default gate in `quality.js` is unchanged. The new branches in `city.js` and `arena.js` run only on High. The spotter reads the same High flag the game sets on `NATURAL` before building the scene and excludes k30.
+
+- `js/buildings-high.js` gives each wall a right-facing metre grid. The fragment shader intersects a 10–25 cm reveal and a second box beyond the glass, with room finishes, partial blinds, shop displays and night lighting. Reveal depth fades between 30 and 100 m. The glass samples the existing rig cubemap, so its viewpoint is approximate and reflections need the usual reflection setting. Shop lettering comes from a local canvas.
+- Trim, projecting awnings, ladders, rails, rooftop plant and pavement furniture use boxes instanced in 64 m cells. Cells leave the scene at 175 m from their centres. No new collision segments or changes to the surveyed outline. The placement pass checks road segments, kerb outlines, pavement triangles, buildings and the existing solid grid. It skips the Freedom Trail line. Furniture and pedestrian positions are decorative. Walkers turn back along short checked stretches and people disappear immediately beside the rig.
+- `js/people-high.js` builds ten figures (427–451 triangles), with shared poses and an atlas projected from their triangles. The stands use up to 140 close instances per design within 32 m of the rig, then flat pictures. Scoring drives the visual cheer even if sound is muted. In the stands they wear bright shirts and their normals lean up (`lift`), so the lights above reach them; without it the stands went nearly black. The spotter uses separate shoulder pivots for the same six signals. Reduced motion at entry freezes walking, cheering, sway and the repeated signal wave. Direction cues still follow the driving state. City and arena teardown releases instance buffers along with the place's textures, materials and geometries.
+- Five WebP files in `textures/high/` total 11,742,506 bytes. Each has a 2048 × 2048 diffuse photo in RGB and the corresponding 2K displacement in alpha. Both inputs were checked against the Poly Haven file manifest before conversion. No external models or runtime asset services.
+
+| Surface | Poly Haven source (diffuse and displacement) | Licence |
+| --- | --- | --- |
+| Brick | [Red Brick](https://polyhaven.com/a/red_brick) | [CC0](https://polyhaven.com/license) |
+| Limestone | [Medieval Blocks 05](https://polyhaven.com/a/medieval_blocks_05) | [CC0](https://polyhaven.com/license) |
+| Concrete | [Concrete Wall 004](https://polyhaven.com/a/concrete_wall_004) | [CC0](https://polyhaven.com/license) |
+| Granite | [Granite Tile](https://polyhaven.com/a/granite_tile) | [CC0](https://polyhaven.com/license) |
+| Pavement | [Concrete Pavement](https://polyhaven.com/a/concrete_pavement) | [CC0](https://polyhaven.com/license) |
+
+### Cost and checks
+
+Chromium with SwiftShader, starting at `8e61b3e`. The High rows use the ten-frame average printed by `node tests/high.mjs` at 640 × 360 including the extra passes. Triangle differences use the printed rounded values. These are starting views. Boston also measured 930 calls and 4.79 M triangles in an earlier pass, so the small call difference should be treated as run variation. The measurements do not bound every view.
+
+| High | Base calls | New calls | Change | Base triangles | New triangles | Change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Boston k21 | 910 | 909 | −1 | 4.65 M | 4.72 M | +0.07 M |
+| Salt Lake City k20 | 1,182 | 1,306 | +124 | 6.07 M | 6.26 M | +0.19 M |
+| Arena k4 | 669 | 689 | +20 | 2.69 M | 3.68 M | +0.99 M |
+
+For the exact Low and Medium comparison, both checkouts ran the same seeded Wrangler start at 640 × 360, five fixed ticks, a warm-up draw and one counted render with the animation loop stopped. Each entry below was identical before and after.
+
+| Place | Low calls | Low triangles | Medium calls | Medium triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Boston | 478 | 1,341,961 | 612 | 2,364,903 |
+| Salt Lake City | 736 | 1,464,425 | 881 | 2,731,157 |
+| Arena | 240 | 494,383 | 433 | 1,294,412 |
+
+Reviewed 1920 × 1080 renders of both city starts, shop streets, close fronts, skylines and the arena floor in day and night light. The camera and rig were staged for the detail shots. The arena views use noon and its default stadium lighting. No RTX 4060 was available to check 2880 × 1800, 60 fps or GPU memory. The street view uses the existing reflection probe and distant pedestrians and hardware have a finite draw range.
+
+Quality, arena, stands-on and night passed. At the default 1280 × 620, split-screen missed the remote-position tolerance, then timed out at the finish and could not find the result or exit button. Both the base and this branch did that when run alone. The same test passed at `VIEW=960x600` on this branch.
+
+The Node stubs in city-race and city-convoy both lack the `document.fonts.load` used by the existing signs module. With a temporary font stub outside the repository, city-race passed. City-convoy reported the Boston Grave Digger time off route failure. The same test with the same stub on the base commit produced byte-identical output. No gameplay code or test thresholds were adjusted.
+
 ## Keeping it smooth (owner, 2026-12-24: "make sure this isn't laggy ... like a production game")
 
 What a frame costs is measured with `node client/games/rig-hero/tests/perf.mjs t34,t38,k1 medium 393 852 3` (draw calls,
@@ -1360,7 +1455,7 @@ it is a switch (next section). `game.derby` is not there in any other mode.
   gearbox, radiator, steering, weapons, four wheels (over half gone the tire is flat, at nothing the wheel is off) and ten panels. A hit is worth
   the speed it takes out of the rig, so a heavy rig hurts a light one more; the rig that drives into another is braced and hurt less.
   What gets past a side grows as that side is beaten flat. Engine or gearbox at nothing, three wheels gone, or boiled dry: out.
-- **Armor** (`armorOf`): divides what lands by 1 + 4 x armor. Tumbler 0.7, Aston Martin 0.4, Humvee and Cybertruck 0.3, the tank 1. `rig.armor` in
+- **Armor** (`armorOf`): divides what lands by 1 + 4 x armor. Tumbler 0.7, Aston Martin 0.4, Humvee and Cybertruck 0.3, the tank 1, the walker 0.95. `rig.armor` in
   `js/rigs.js` wins over the table. Skid plates and a roll cage from the gear cards add a little.
 - **Weapons** (`WEAPONS`): what each round does, and how long until it works again. `js/gadgets.js` asks `derby.arm(id)` before anything fires and reports
   through `derby.round`, `burst` and `slash`; `js/cannon.js` reports to `game.strike`. Computer rigs fire through `RivalArms`, the same gadgets without a screen.
@@ -1391,6 +1486,24 @@ it is a switch (next section). `game.derby` is not there in any other mode.
   (three browsers, the real room code, 0.1 s of delay), the `derby` scene of `tests/hud-overlap.mjs`. After a change to `js/contact.js` run all of them: the derby uses `touch` and `HIT`.
 - **Not done.** Heats last 2 to 5 minutes. The balance was set by computer drivers against each other,
   not by a person. The cuts leave a faint seam on flat dark bodies (Tumbler, Cybertruck). Nothing was timed on a real phone, iPad or laptop, or played over a real network.
+
+### The Batpod in the derby (`js/batpod.js`; owner, 2026-12-28: "even to the point where if like the Batmobile or the tumbler breaks, then it automatically launches ... he has the weaker gun, and he's going to have a whole lot less health, and then once it breaks, he'll just fall off the bike")
+- A Tumbler that would be out for its engine, gearbox, wheels or heat has `Damage.spare`: `kill` sets `bail` instead of `dead`, and whoever steps the rig calls `launch`. Eject Batpod does the same at any time after the start. Being counted out, or leaving, ends it as it is.
+- The vehicle object stays the same and is made into the Batpod (`remake`); `Damage.become` starts it whole with the score so far, and nothing hurts it for 1.4 s. It has the light guns only. Five hits of 20 finish it, against 143 for the Tumbler and 9 for an old Toyota (`tests/derby.mjs`).
+- `Husk` is the burnt Tumbler (gone after 7 s in a heat). `Fall` is the bike going over and the rider rolling clear and getting up: looks only, on every screen.
+- `Stock` keeps loaded models ready, as many Batpods as there are Tumblers: `buildRig` takes a loaded model apart, so each serves once.
+- Online: record `BIKE` in `js/derby-link.js`, and bit 128 of a report's flags, so a friend who misses the message sees it from the next report. Computer Tumblers do the same.
+
+## A demolition on the spot (`js/brawl.js`; owner, 2026-12-28: "you can be on any map and do an impromptu race or an impromptu demolition, and then it will automatically turn on ... the damage and stuff, and the last man standing")
+- With friends in a room or on a split screen: the Demolition key beside Race asks everyone (`ReadyCheck`, data `CALL` = -1). The caller's game works out the places (`pitch`) and sends them; each game sets its own rig down, says when its ground is there, and the lead starts 3, 2, 1. Not in the derby, recovery jobs or a race set up from the menu, and not while a race is on.
+- Where: near the caller. On a trail, the most level stretch within 130 m and between obstacles; places are on the trail itself or on ground that `fits` (level, dry, clear of trees and walls). In the Playground and the arena, open ground.
+- It runs on the Damage switch's code (`js/harm.js`): `harm.brawl` is the one that is on, `harm.still` before the start and after the end. The switch goes on for everyone who is in and back to each driver's own afterwards. No repairs meanwhile. Only rigs that are in hurt each other. `g.heat` is the derby or the demolition: weapons wait as in the derby, nothing flies, held guns do the derby's share (`HELD`).
+- Out: broken, ten seconds outside the ring (45 m), 55 s without a hit, Drop out, or gone from the room. On the roof four seconds: set upright, at a price. Back to trail does that too, or moves a stuck rig to a free starting place.
+- Afterwards rigs are whole, a Tumbler is a Tumbler again, and on a trail everyone is back where they were with the clock as it was. A finished run starts again at the trailhead. In the Playground and the arena you stay where you are.
+- Messages: records 40 to 45 on the Damage switch's link; the room server knows nothing about them. A friend on an older version answers the call as if for a race and is then left out.
+- Kid controls sit it out.
+- Checks: `tests/brawl-split.mjs [trail]` (run on t34, p1, k20, k4, k6), `tests/brawl-online.mjs [trail]` (three drivers, real room server).
+- Not covered: four players, a real network, real phones; two people calling at the same moment is only the ready check's own rule. Ring size and times are a guess, not played by a person.
 
 ## Damage anywhere, and trail repair (`js/harm.js`, `js/damage-ui.js`; owner, 2026-12-28: "a selectable option anywhere in the game that is normally off", "when you hold trail repair, let's have me get out of the car and fix whatever's broken")
 
@@ -5318,6 +5431,26 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
   on an older version sees no shots.
 - **Checks.** `tests/tank.mjs` (driving and the gun, no browser), `tests/tank-online.mjs` (two browsers), the `tank` scene of `tests/hud-overlap.mjs`, `tests/models.mjs`.
 - **Not done.** Trees stop it as they stop any rig. The test driver, which drives it like a car, gets through 6 of the 8 obstacles on Hell's Revenge; the two it does not are hot tubs.
+
+## The walker (`js/legs.js`, `js/walker-model.js`, `js/walker.js`; owner, 2026-12-28: "let's build a walker that will crush crawling ... walk up steep inclines and have good traction and slippery surfaces ... rival the tank in the demolition")
+The Imperial AT-ST appears under More. Its grey armour, hinged shutters, cheek weapons, chin barrels, cooling fans and circular feet follow the supplied Star Wars references. The chin barrels are decorative. The existing side weapons fire as before. The internal ID stays `ibex-walker` for saves and multiplayer. Game dimensions and performance are unchanged. Its row has `tracks: { legs: true, ... }`: all that asks `rig.tracks` ("no wheels") holds for it too.
+
+- **Walking.** `Vehicle` hands every step to `Legs.sub`. A hoof that is down stays where it is; when the hull has gone half a stride past, the leg swings to a new foothold, the flattest it can find
+  round the spot where it would land, lifted over whatever is between. All the push comes out of a friction cone under each hoof (`GRIP`), so it can slide. Gyros hold it level; a hard enough hit
+  knocks it over and it gets up by itself after about a second. `tests/walker.mjs`: 26 mph flat out, 50 degrees of rock, 38 of sand, 36 of mud, 30 of ice, a 51 in ledge, a 6 ft ditch; a 13 ft wall stops it.
+  It wades 8.5 ft. Standing, the wheel turns it on the spot. The test driver took it along the first 25 minutes of Hell's Revenge, Pritchett, the Rubicon, Black Bear, Holy Cross, Black Gap and Glamis and never got stuck or fell over (`tests/walker.mjs` does not run these).
+- **The model.** `node tools/rig-hero/rigs/ibex-walker.mjs` builds `models/ibex-walker.glb` (Body, Cab > GunL, GunR, and one right leg: Thigh, Shin, Hoof). `buildWalker` bends the legs so each hoof is where the
+  physics has it, knees to the front. Where the front is rock (a steep climb) the knee swings round the outside to the back, and home again once there is room (`choose`); hooves settle on what is under
+  their toes and heel (`Legs._rest`). `tests/walker-legs.mjs` walks the real model over slopes, ledges and gullies and feels every piece for ground above it (owner: "it's legs are sticking through the rock").
+  Taking a picture somewhere far along a trail: load the ground first (`world.loadAll()`, then `view.update` until it returns 0), or the rough far ground is drawn there and swallows the legs. `tracks.falls` lists hooves set down; `footfalls` makes the thud (`sound.step`) and dust of them.
+- **Lasers** (`beams: true`; his words: light "green lasers ... pretty comparable to the cannons on the Batmobile", heavy "a heavy, thicker red laser ... comparable to like the tank's cannon"). The same keys, aim and
+  counter as the tank (above), in `js/cannon.js`: `BEAMS` has the muzzles and how far the guns swing. Light: STREAM `lasers`, the Tumbler's cannons' rate (five a second, one barrel and then the other), damage and magazine (100, `MAGS.cannons`), without the burst on each round.
+  Heavy: `Cannon._beam`, there at once and flat, then the blast, damage and wait of a tank's round.
+- **In a derby.** Armor 0.95. A bumper meets its legs: `LOW` of a crash reaches the machinery in the cab, and a leg that is beaten enough goes out (it limps; with both out it is finished, "Legs gone"). What it runs into
+  is kicked, `KICK` times its weight. Computer walkers use both lasers. Practice heats (`tests/derby-sim.mjs`, medium, computer drivers): 55 to 45 against the tank one on one.
+  Before the leg and kick rules it lost all 9. Armor, legs and kick are my choice. The Damage switch uses the same rules.
+- **Online.** Sent as the tank is; firing bit 32 is the green pair. A friend's walker walks by itself under the hull they report (`Legs.follow`). `RIG=ibex-walker node tests/tank-online.mjs`; `tests/brawl-walker.mjs` puts it in a demolition on the spot with a friend.
+- **Not done.** Trees stop it as they stop any rig. Nobody has listened to it, and it has not been driven by a person.
 
 ## Glamis, Imperial Sand Dunes (`k8`; owner, 2026-12-28: "I like the idea of having sand dunes. Pick the most famous sand dunes")
 

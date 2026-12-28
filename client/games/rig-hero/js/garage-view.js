@@ -51,7 +51,7 @@ export class GarageView {
   // as [left, top, width, height]. Throws if the browser gives no WebGL: the caller keeps the still picture. With no host it is
   // got ready out of sight (`ahead`), and `open` puts it on the screen.
   constructor(host, { quality = "medium", clear = null } = {}) {
-    this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : quality === "high" ? 2 : 1.5; this.clear = clear || (() => [0, 0, host.clientWidth, host.clientHeight]);
+    this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear || (() => [0, 0, host.clientWidth, host.clientHeight]);
     const c = this.canvas = document.createElement("canvas"); c.className = "rig-live"; c.setAttribute("role", "img"); c.hidden = true;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" });
     r.debug.checkShaderErrors = false;      // asking makes the browser wait for each one
@@ -133,7 +133,7 @@ export class GarageView {
     this._drop(); this.veh = veh; this.sat = sat; this.hung = hung; this.model = model;
     this._pose(0, 0, 0); this.scene.add(model.root); this.canvas.hidden = false; this.canvas.dataset.rig = rig.id;
     const b = new THREE.Box3().setFromObject(model.root), w = sat.w, tw = Math.max(...w.map(q => Math.abs(q.x))) + (veh.tw || 0.28) / 2 + 0.05, half = Math.max(rig.w / 2 + 0.1, tw);
-    this.size = { x: half, y0: 0, y1: Math.min(b.max.y, rig.roof + veh.clr - rig.clr + veh.r - rig.tire * 0.0127 + 0.5), z0: b.min.z, z1: b.max.z, r: veh.r, w: w.map(q => [q.x, q.z]) }; this.out = -ROOM.z - b.max.z + 0.9;      // out front, its tail is still in the doorway
+    this.size = { x: half, y0: 0, y1: rig.tracks?.legs ? b.max.y : Math.min(b.max.y, rig.roof + veh.clr - rig.clr + veh.r - rig.tire * 0.0127 + 0.5), z0: b.min.z, z1: b.max.z, r: veh.r, w: w.map(q => [q.x, q.z]) }; this.out = -ROOM.z - b.max.z + 0.9;      // out front, its tail is still in the doorway
     const span = Math.min(...w.map(q => Math.abs(q.z))) - veh.r - 0.12; this.shop.fitRig({ halfW: half, nose: b.min.z, belly: veh.hBelly, frame: rig.w * 0.36, points: [-clamp(span, 0.3, 1.1), clamp(span, 0.3, 1.1)] });
     if (rig.alive) this.alive = new Alive(model, veh, rig);
     if (rig.wrecker) { this.wrecker = new Wrecker(model, veh, rig); this.wrecker.update(0, true); }
