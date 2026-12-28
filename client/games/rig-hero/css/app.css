@@ -896,3 +896,18 @@ button.t-room:focus-visible { outline: 2px solid var(--amber); outline-offset: 1
 }
 .lot-keys .more-rigs { grid-column: auto; margin: 0; width: auto; }
 .home-hero .opening { margin: 0; font-size: 16px; color: #f1e8d6; text-shadow: 0 1px 8px rgba(0, 0, 0, .9); }
+
+/* ---- the demolition derby (js/derby.js): your rig from above, what is broken, how many are left */
+.derbybar { --d-ok: #7fc06a; --d-warn: #f0b03e; --d-bad: #ff6a4a; --d-out: #55504a; gap: 9px; padding: 5px 12px 5px 7px; }
+.derbybar .d-rig { width: 34px; height: 51px; flex: none; }
+.derbybar .d-rig :is(rect, path, circle) { fill: var(--d-ok); transition: fill .25s; }
+.derbybar .d-rig circle { stroke: #14110d; stroke-width: 1.5; }
+.derbybar .d-read { display: flex; flex-direction: column; gap: 4px; min-width: 112px; }
+.derbybar .d-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; white-space: nowrap; }
+.derbybar .d-left { font: 700 18px/1 var(--display); letter-spacing: .04em; color: var(--bone); }
+.derbybar .d-time { font-size: 13px; font-variant-numeric: tabular-nums; opacity: .9; }
+.derbybar .d-health { display: block; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.derbybar .d-health u { display: block; height: 100%; width: 100%; border-radius: 3px; transition: width .25s; }
+.derbybar .d-fault { font-size: 12px; line-height: 1.1; color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.gadgets .key[data-wait]:not([data-wait=""]) { opacity: .62; } .gadgets .key[data-wait]:not([data-wait=""])::after { content: " " attr(data-wait); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .derbybar .d-rig *, .derbybar .d-health u { transition: none; } }

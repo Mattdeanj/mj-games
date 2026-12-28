@@ -23,6 +23,7 @@ const ANY_AXLE = AXLE["ford-f150-raptor-r"];      // the keys shown, greyed, whe
 import { Feel } from "./feel.js";
 import { LEVELS, raceEnds, RESET_HOLD } from "./race.js";
 import { MAX_RIVALS, place } from "./race-core.js";
+import { DERBY_LEVELS, armorOf, armsOf } from "./derby-core.js";
 import { guard, releaseAll, full } from "./touch.js";
 import { Split, mySeat } from "./split.js";
 import { openTrip } from "./trip.js";
@@ -38,6 +39,14 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
 const miles = m => (m / 1609.34).toFixed(1) + " mi";
 const feet = m => Math.round(m * 3.281).toLocaleString("en-US") + " ft";
+
+// Who you meet in a demolition derby. rigs: drawn from at random each time; none of its own: the ones you picked.
+const DERBY_WHO = {
+  mix: { name: "Mixed", small: "a bit of all", note: "A new mix of trucks and cars every time.", rigs: ["toyota-older", "chevy-k5", "ford-bronco", "defender-classic", "jeep-wrangler-jl", "toyota-fj40", "ford-f150-raptor-r", "rivian-r1t", "ineos-grenadier", "audi-quattro-s1", "porsche-gt3-rs", "dune-buggy", "suzuki-jimny", "delorean"] },
+  heavy: { name: "Heavies", small: "big and tough", note: "The heaviest rigs there are. Bring weight or armor.", rigs: ["unimog", "gmc-hummer-ev", "grave-digger", "humvee", "cybertruck", "mercedes-g-class", "ford-f150-raptor-r"] },
+  armed: { name: "Armed", small: "guns and mines", note: "Rigs with weapons and armor among ordinary ones. Turn Weapons on.", rigs: ["tumbler", "aston-db5", "humvee", "cybertruck", "unimog", "ford-f150-raptor-r"] },
+  pick: { name: "Your pick", small: "choose each", note: "Choose what each of them drives, below." }
+};
 
 class App {
   constructor() {
@@ -70,7 +79,7 @@ class App {
       loud: n => { const v = (this.save.vol || {})[n]; return typeof v === "number" ? Math.max(0, Math.min(2, v)) : 1; }, keep: (n, v) => { const o = Object.assign({}, this.save.vol); delete o[n]; if (v !== 1) o[n] = v; for (const k of Object.keys(o).slice(0, -30)) delete o[k]; this.save.vol = o; this.persist(); } });
     this.hooks = null; this.game = null; this.state = null;
     if (this.seat) { const st = this.seat; st.app = this; this.padUI.pads.source = () => { const p = st.pad(); return p ? [p] : []; }; this.sound.vol = 0.36; this.sound.pan = st.split.cfg.layout === "side" ? (st.n === 1 ? -0.55 : 0.55) : 0; document.body.classList.add("seat"); this.padUI._mode(!st.keys); }
-    this.mode = ["jobs", "race"].includes(this.params.get("mode")) ? this.params.get("mode") : "";      // "jobs": recovery jobs (js/recovery-jobs.js); "race": racing (js/race.js); "": a plain run
+    this.mode = ["jobs", "race", "derby"].includes(this.params.get("mode")) ? this.params.get("mode") : "";      // "jobs": recovery jobs (js/recovery-jobs.js); "race": racing (js/race.js); "": a plain run
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !coarse, powerPreference: "high-performance" });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.82;
@@ -116,6 +125,17 @@ class App {
     return R;
   }
   raceSetup() { const R = this.save.race; return { level: R.level, end: R.end, cars: R.cars.slice(0, R.n).map(c => ({ rig: c.rig, gear: this.buildOf(c) })) }; }
+  // The demolition derby (js/derby.js): how many rivals, how good, whether weapons work, and who they are.
+  _derbySave() {
+    const ok = id => RIG[id] && !RIG[id].off, D = this.save.derby = Object.assign({ n: 4, level: "medium", weapons: true, who: "mix", cars: [], best: {} }, this.save.derby), first = ["toyota-older", "chevy-k5", "ford-bronco", "defender-classic", "jeep-wrangler-jl"].filter(ok);
+    D.n = Math.max(1, Math.min(5, D.n | 0)); if (!DERBY_LEVELS[D.level]) D.level = "medium"; if (!DERBY_WHO[D.who]) D.who = "mix"; if (!Array.isArray(D.cars)) D.cars = []; if (!D.best || typeof D.best !== "object") D.best = {};
+    for (let k = 0; k < 5; k++) { const c = D.cars[k] = Object.assign({ rig: first[k], gear: [], fit: {} }, D.cars[k]); if (!ok(c.rig)) c.rig = first[k]; if (!c.fit || typeof c.fit !== "object") c.fit = {}; c.gear = (Array.isArray(c.gear) ? c.gear : []).filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS); }
+    return D;
+  }
+  derbySetup() {
+    const D = this._derbySave(), pool = (DERBY_WHO[D.who].rigs || []).filter(id => RIG[id] && !RIG[id].off && id !== this.save.rig); for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    return { level: D.level, weapons: D.weapons, seed: (Math.random() * 1e6) | 0, cars: (pool.length ? Array.from({ length: D.n }, (_, k) => ({ rig: pool[k % pool.length], gear: [] })) : D.cars.slice(0, D.n).map(c => ({ rig: c.rig, gear: this.buildOf(c) }))) };
+  }
   // The convoy rig's own cards and mods, once it has been given any in the Garage; until then it carries what you carry.
   convoyGear() { const b = this.save.convoyBuild; if (!b || !this.save.convoy) return null; b.rig = this.save.convoy; return this.buildOf(b); }
   setupLine(b) { const r = RIG[b.rig], f = b.fit[r.id] || {}, e = engineOf(r, this.buildOf(b)), bits = [(f.tire || r.tire) + "\u2033 tires"]; if (f.lift) bits.push("+" + f.lift + "\u2033 lift"); bits.push(e.hp.toLocaleString("en-US") + " hp"); bits.push(b.gear.length ? b.gear.map(g => GEAR_BY_ID[g].name).join(", ") : "no gear cards"); return bits.join(" · "); }
@@ -194,6 +214,7 @@ class App {
       friends: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M16 11a3 3 0 1 0 0-6 M2 20c0-3 3-5 6-5s6 2 6 5 M16 15c3 0 6 2 6 5",
       logbook: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M9 9h6 M9 13h6",
       how: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M3.5 10.5 10 12 M20.5 10.5 14 12 M12 14v7",
+      derby: "M2 17h5l2-4h4 M22 17h-4l-2-4h-3 M6 19.500a1.500 1.500 0 1 0 0-.01 M18 19.500a1.500 1.500 0 1 0 0-.01 M12 9V4 M8 9 5.500 5 M16 9l2.500-4",
       race: "M5 21V3 M5 4h4v4h4V4h4v4h-4v4h4v-4 M9 8v4H5 M9 12h4",
       jobs: "M3 15h6l2-5h6l3 5h1v3H3z M7 18.5a1.5 1.5 0 1 0 0-.01 M17 18.5a1.5 1.5 0 1 0 0-.01 M9 10l3-6 M12 4l2 2",
       split: "M3 5h18v14H3z M12 5v14 M6 12h3 M15 12h3",
@@ -211,6 +232,7 @@ class App {
       tile("trails", "Trails", trails.length + " real trails in " + states + " states", () => this.pickTrail(this.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => this.stateName(a).localeCompare(this.stateName(b)))[0] : undefined)),
       tile("tracks", "More", tracks.length ? "Race circuits, the drag strip and other places" : "None yet", () => this.pickTrail("TRK", true)),
       tile("race", "Race", "Beat one to three rivals to the finish", () => this.raceScreen()),
+      tile("derby", "Demolition derby", "Last rig running wins", () => this.derbyScreen()),
       ...(this.canSplit() ? [tile("split", "Split screen", "Two drivers on one screen", () => this.splitScreen())] : []),
       tile("jobs", "Recovery jobs", "Pull stuck rigs out for a score", () => { this.mode = "jobs"; this.pickTrail(this.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => this.stateName(a).localeCompare(this.stateName(b)))[0] : undefined); }),
       tile("garage", "Garage", rig.name + " · " + (gear ? gear + " gear" : "no gear"), () => this.garage()),
@@ -260,6 +282,35 @@ class App {
     const foot = el("div", "garage-foot"); foot.append(...(split ? [btn("Done", "key-amber", back)] : [btn("Pick a trail", "key-amber", () => this.pickTrail(this.pickedState)), btn("Race friends online", "", () => this.onlineSheet())]));
     nodes.push(el("h3", null, R.n > 1 ? "The rivals" : "The rival"), list, ...(split ? [] : [el("p", "sub", "You drive your own rig from the Garage: " + RIG[this.save.rig].name + ", Crawl Index " + rigStats(RIG[this.save.rig], this.build()).score + ". With friends, host or join a room and press the Race key on the trail.")]), foot);
     this.show(...nodes);
+  }
+
+  // ---------------------------------------------------------------- the demolition derby
+  // A rig as the derby sees it: its weight, its armor and what it can shoot.
+  _derbyLine(r, weapons) { const a = armorOf(r), arms = armsOf(r); return (Math.round(r.mass * 2.2046 / 10) * 10).toLocaleString("en-US") + " lb · " + (a >= 0.6 ? "heavily armored" : a >= 0.25 ? "armored" : a >= 0.08 ? "tough" : a < 0 ? "fragile" : "no armor") + (arms.length ? weapons ? " · armed" : " · weapons off" : ""); }
+  derbyScreen() {
+    if (this.seat) return this.seatGarage(); this._editOff(); this.state = "menu"; this.mode = "derby"; warmRig(RIG[this.save.rig]); const back = () => { this.mode = ""; this.home(); }, D = this._derbySave(), me = RIG[this.save.rig], bar = el("div", "bar"); bar.append(btn("Back", "key-small", back), el("h2", null, "Demolition derby"));
+    bar.append(Object.assign(el("p", "sub", "Everyone in one small pit, and the last rig running wins. Bodies crumple, panels and wheels come off, tires pop, and engines, radiators, steering and gearboxes fail. Heavy and armored rigs last longer. Hitting with your tail keeps your engine out of it. Damage counts only here."), { style: "flex-basis:100%;margin:0" }));
+    const pick = (title, note, opts, cur, set) => { const box = el("div", "panel fit race-row"), row = el("div", "fit-row"), keys = el("div", "fit-keys"); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title);
+      for (const [v, big, small] of opts) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", v === cur ? "true" : "false"); k.append(el("b", null, big), el("small", null, small)); k.onclick = () => { const y = scrollY, m = this.menu.scrollTop; set(v); this.persist(); this.derbyScreen(); scrollTo(0, y); this.menu.scrollTop = m; }; keys.append(k); }
+      const head = el("div", "fit-head"); head.append(el("h3", null, title), el("span", "sub", note)); row.append(head, keys); box.append(row); return box; };
+    const LV = { easy: "They drive slower and mostly go for each other.", medium: "They hit hard, back off and come again.", hard: "Flat out, aimed at your weak side, and several may come for you at once." }, best = D.best[D.level];
+    const nodes = [bar,
+      pick("Rivals", D.n === 1 ? "One on one." : D.n + " other rigs in the pit.", [1, 2, 3, 4, 5].map(n => [n, String(n), n > 1 ? "rivals" : "rival"]), D.n, v => { D.n = v; }),
+      pick("Difficulty", LV[D.level] + (best ? " Your best here: " + place(best.pos) + " of " + best.of + ", " + best.score.toLocaleString("en-US") + " points." : ""), Object.values(DERBY_LEVELS).map(l => [l.id, l.name, "all rivals"]), D.level, v => { D.level = v; }),
+      pick("Weapons", D.weapons ? "Rigs that carry guns, cannons, rockets, mines or tire slashers can use them, yours and theirs." : "Bumpers only.", [[true, "On", "for all"], [false, "Off", "for all"]], D.weapons, v => { D.weapons = v; }),
+      pick("Who you face", DERBY_WHO[D.who].note, Object.keys(DERBY_WHO).map(k => [k, DERBY_WHO[k].name, DERBY_WHO[k].small]), D.who, v => { D.who = v; })];
+    const list = el("div", "race-cars"), card = (kick, r, line, go, label) => { const c = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy"; const b = el("div", "body"); b.append(el("p", "kicker", kick), el("h3", null, r.name), el("div", "sub", line), btn(label, "key-small", go)); c.append(img, b); list.append(c); };
+    card("You", me, this._derbyLine(me, D.weapons), () => this.garage(), "Change your rig");
+    if (D.who === "pick") D.cars.slice(0, D.n).forEach((c, k) => card("Rival " + (k + 1), RIG[c.rig], this._derbyLine(RIG[c.rig], D.weapons), () => this.garage(false, { build: c, title: "Rival " + (k + 1), note: "What this rival drives in the derby.", back: () => this.derbyScreen() }), "Change rig and setup"));
+    const foot = el("div", "garage-foot"); foot.append(btn("Into the pit", "key-amber", () => { this.mode = "derby"; this.drive("k4"); })); nodes.push(list, foot); this.show(...nodes);
+  }
+  // How a derby went. watch: you are out and the others are still at it.
+  derbyDone(r, o = {}) {
+    const D = this._derbySave(), me = r.me, dl = el("dl", "result"), row = (a, b, cls) => { dl.append(el("dt", cls, a), el("dd", cls, b)); }, num = x => x.toLocaleString("en-US"); let top = false;
+    if (r.done && !r.kid) { const was = D.best[r.level]; if (!was || me.score > was.score) { top = !!was; D.best[r.level] = { pos: me.pos, of: r.of, score: me.score, rig: me.rig }; } this.persist(); }
+    for (const q of r.rows) { row((q.pos ? place(q.pos) + " · " : "") + q.name, q.pos === 1 ? "Last one running" : q.pos ? q.why + " · " + fmtTime(q.t) : "Still running", q.me ? "total" : ""); dl.append(el("dd", "why", "Damage dealt " + num(q.dealt) + (q.wrecks ? " · " + q.wrecks + (q.wrecks === 1 ? " rig wrecked" : " rigs wrecked") : "") + (r.done ? " · " + num(q.score) + " points" : ""))); }
+    const close = f => () => { this.closeSheet(); f && f(); }, row2 = el("div", "row"); row2.append(btn("Again", "key-amber", close(() => this.drive("k4"))), ...(o.watch ? [btn("Keep watching", "", close(o.watch))] : []), btn("Change the derby", "", close(() => this.quit())));
+    this.openSheet(el("p", "kicker", "Demolition derby · " + DERBY_LEVELS[r.level].name), el("h2", null, me.pos === 1 && r.done ? "You won" : "You're out" + (me.pos ? ", " + place(me.pos) + " of " + r.of : "")), el("p", "sub", (top ? "A new best at this level. " : "") + (r.best ? "Your biggest hit did " + r.best + " damage." : "You did not land a hit.")), dl, row2);
   }
 
   // ---------------------------------------------------------------- state and trail picker
@@ -636,6 +687,7 @@ class App {
       ["Night", "The Night key turns the trail to night, and the same key brings the day back. It never gets dark by itself. Every rig has headlights; the Trail Lights gear card adds a roof light bar, ditch lights and rock lights that show far more of the trail."],
       ["Recovery jobs", "A game mode from the home screen. A few rigs are stuck beside the trail and the bar at the top shows where. Pull up within 40 feet and press Strap, then drive away gently until the strap is tight and pull the rig out of its hole. Low range and lockers give you the pull; a gentle run at the strap helps when grip runs out. With the Winch card, press Winch and tap the stuck rig instead, then hold your brake while it reels in. You score more for a quick job, for a first hook-up that works, and for pulling out a rig heavier than yours. Skip sets you down beside the next one."],
       ["Race", "A game mode from the home screen. Pick one to three rivals, what each drives and how it is set up (rig, tires, lift, engine and gear cards), and how good they all are: Easy, Medium or Hard. Everyone lines up at the trailhead; three lights, then go. The clock box shows your place and the coloured dots on the bar are the others. First through the finish gate wins. The computer's rigs drive every foot of it and cannot skip. You keep all your keys, but a skip ahead means the result is not counted, and Back to trail costs only the ground you lose" + (RESET_HOLD ? " and " + RESET_HOLD + " seconds standing still" : "") + "; a third one at the same spot sets you down past it and holds you 25 seconds. With friends, online or on a split screen, the Race key asks everyone first; the lights start when all are ready."],
+      ["Demolition derby", "A game mode from the home screen, in a small pit in the arena. One to five rivals, and the last rig running wins. The picture at the top is your rig from above: each side, each tire and the engine go from green to red as they are beaten in. A side soaks up hits until it is flat, and then what is behind it fails: the engine and radiator in front, the gearbox behind, the steering at the front wheels. Hit with your tail to save your engine, aim at the other rig's engine and wheels, and do not sit still: a rig that hits nobody for most of a minute is counted out. Weapons need a few seconds between uses. On your roof, Flip upright or a short wait puts you back on your wheels. Damage counts only here."],
       ["Friends together", "Regroup brings everyone to the rig in front; when you are all together the same key takes everyone to the next obstacle. Next trail, in the pause menu and at the finish, takes the whole room to another trail: the host picks, and on a split screen either of you."],
       ["Convoy", "Pick a convoy rig on the rig screen and the computer drives it behind you. Gear and mods beside it gives it its own gear cards, tires, lift and engine. The Convoy key sends it ahead or calls it back. With both rigs stopped within 40 feet, the Strap key joins them: the rig in front pulls the one behind, so get in front to pull it out, or send it ahead to pull you."]
     ].forEach(([t, p]) => { const c = el("div", "panel"); c.append(el("h3", null, t), el("p", null, p)); g.append(c); });
@@ -837,9 +889,9 @@ class App {
     const t = this.catalog.trails.find(x => x.id === trailId);
     if (this.tripView) { this.tripView.dispose(); this.tripView = null; }      // two pictures at once would be too much for a phone
     this.menu.hidden = true; this.loading.hidden = false;
-    document.getElementById("load-title").textContent = t.name;
+    document.getElementById("load-title").textContent = this.mode === "derby" ? "Demolition derby" : t.name;
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
-    if (this.mode !== "jobs") this.save.last = trailId; this.persist();
+    if (this.mode !== "jobs" && this.mode !== "derby") this.save.last = trailId; this.persist();
     this.fit(); this._loading = true;
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
@@ -876,6 +928,6 @@ class App {
   leave() { if (this.seat && !this.seat.mayEnd()) return this.padUI.say(this.seat.other + " is still driving. Press again to end it for both."); this.closeSheet(); this.quit(); }
   // This half is closing: give the graphics memory and the sound back at once, not when the browser gets round to it.
   shut() { this._shut = true; if (this.game) { this.game.dispose(); this.game = null; } if (this.sound.ctx) this.sound.ctx.close().catch(() => {}); if (this.sound.keep) this.sound.keep.pause(); this.persist(); if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); } }
-  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; this.game.dispose(); this.game = null; this.renderer.clear(); this.pickTrail(s); } this.state = "menu"; }
+  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; this.game.dispose(); this.game = null; this.renderer.clear(); if (this.mode === "derby") return this.derbyScreen(); this.pickTrail(s); } this.state = "menu"; }
 }
 new App();
