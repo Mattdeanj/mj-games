@@ -4323,3 +4323,40 @@ Rigs on their own tires come out the same (Wrangler, Willys, Jimny). The check n
 at 10,500 ft: the first is told 4L and nothing else, the second nothing. What is left is a Jimny on 66s, which is simply too weak for them.
 The winch was measured too, for the first time: pulled over 26 obstacles rated 4 and up, a G-Class and a Jimny got over 49 of 52 on the
 line alone, with 2 rollovers. Nothing changed there.
+
+## Hot tubs on Hell's Revenge (`tools/rig-hero/hot-tubs.mjs`; owner, 2026-12-27: "disappointed that Hell's Revenge doesn't have any hot tubs. Add a section of all the hot tubs")
+
+- **They were in the ground already.** The tubs are potholes in the sandstone, and the 1 m USGS lidar the trail is baked from has
+  them as closed bowls. The route map's line goes a few metres to the side of each, so nobody drove into one. Filling the
+  surveyed ground from below finds the bowls. The tool takes the line through three of them, as the side tracks on
+  OpenStreetMap do (© OpenStreetMap contributors, ODbL, read 2026-12-28), and adds 56 m to the trail.
+- Where, in metres along the trail now:
+
+| Tub | Metre | Bowl (survey) | Known from |
+| --- | --- | --- | --- |
+| Devil's Hot Tub | 5,867 | 10.7 by 7.0 m at 1.7 m up, 3.7 m to where it spills | mapped side track (way 947389791) goes through it; name by description |
+| Car Wash | 5,941 | 11.0 by 5.6 m at 0.6 m up, 0.8 m to where it spills | name by description |
+| (no name) | beside 5,917 | 8.4 by 4.6 m at 1.7 m up, 2.8 m to where it spills | the mapped track goes round it, and so does ours |
+| Mickey's Hot Tub | 6,369 | 6.9 by 3.7 m at 1.4 m up, 2.4 m to where it spills | mapped by name (node 8669825415, way 935565491) |
+
+- **The names of the first two are a reading, not a fact.** Guides agree there are three tubs (moabadventurecenter.com,
+  schwarttzy.com) and that Devil's is the widest and deepest, the Car Wash the shallowest and right beside it, and
+  Mickey's farther on. The bowls are matched to that by their measured size. One guide has the Car Wash first; here Devil's comes first.
+- In life only Mickey's is open: the county's page says the other potholes are closed to vehicles (they are on private land).
+- **Shape `B`** (`World._bowl`): h, half-width, half-length, turn, floor height, water height. Heights 1 m apart round a bowl off, so
+  this takes the foot of the wall out to where it stands: a flat floor and a steep wall, never below the surveyed floor
+  (`tests/hot-tubs.mjs` checks that). h is what `obstacles-grade.mjs` sizes. How steep the real walls are is not in any source
+  found, so the wall is set by the grade: Devil's 5, Mickey's 4, Car Wash 2, my reading of trail reports (one of a group got up
+  Devil's, several got up Mickey's, the Car Wash is "fairly easy").
+- **Look** (`TerrainView._tub`): silt on the floor, damp rock over the water, a brown tide mark and pale mineral lines at levels the
+  water has stood at, varnish run down the walls, tyre rubber on the way out. Rain stands 30 cm deep in the Car Wash, 16 cm in
+  Mickey's and 55 cm in the unnamed one (`rain` on a pool: no foam, no current). Devil's is dry.
+- Photographs were found (amusingplanet.com, traildamage.com, utvguide.net) but could not be opened from here, so the look is
+  from written descriptions and what sandstone potholes are like, not matched to a picture.
+- After a re-bake of t34: `hot-tubs.mjs` once, `obstacles-grade.mjs` with the `ONLY` line at the head of the tool, the new length in
+  `data/index.json`, then `catalog.mjs`.
+- Not changed: OpenStreetMap also has the Escalator and Tip-Over Challenge, about 640 and 850 m before ours along the trail.
+- Checked: `tests/hot-tubs.mjs` (new), obstacles on t34 (8 of 8 hold), all-trails, race over the full trail, convoy, kid, set-down, skip, mechanics and
+  wheels-ground on t34, types, room tests. In a browser at 393x852 a frame at Devil's and at Mickey's took no longer than on main (539 against 613 ms,
+  697 against 772, software drawing). The scripted Wrangler on 35s cannot drive Devil's, as meant, and was put past Mickey's once in the whole-trail run.
+  Not checked: a real phone, or how the tubs feel by hand.

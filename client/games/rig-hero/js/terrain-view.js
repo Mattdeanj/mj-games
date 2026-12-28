@@ -678,6 +678,26 @@ export class TerrainView {
     const n = 0.9 + 0.2 * vnoise(x * 0.13, z * 0.13) + (coarse ? 0 : 0.08 * (vnoise(x * 0.9, z * 0.9) - 0.5));
     const k = n * ao;
     col[o] = r * k; col[o + 1] = g * k; col[o + 2] = b * k;
+    if (this.world.tubs.length && !coarse) this._tub(col, o, x, z, slopeY);
+  }
+  // A pothole that has held rain for a few thousand years shows it: silt washed into the bottom, damp rock over the water, a
+  // brown tide mark and pale lines of mineral at the levels it has stood at, and dark varnish run down the walls from the rim.
+  _tub(col, o, x, z, slopeY) {
+    for (const t of this.world.tubs) {
+      const dx = x - t.x, dz = z - t.z; if (dx * dx + dz * dz > t.R * t.R) continue;
+      const w = this.world, sm = (a, b, q) => { q = Math.max(0, Math.min(1, (q - a) / (b - a))); return q * q * (3 - 2 * q); };
+      const u = dx * t.c + dz * t.s, v = -dx * t.s + dz * t.c, a = (u * t.ec + v * t.es) / t.a, b = (-u * t.es + v * t.ec) / t.b, q = Math.hypot(a, b), in_ = 1 - sm(1.3, 1.95, q);
+      if (in_ <= 0) continue;
+      const y = w.ground(x, z) + w.cutAt(x, z), hf = y - t.floor, hw = y - t.level, ang = Math.atan2(b, a), wob = 0.16 * (vnoise(x * 0.8 + 7, z * 0.8) - 0.5);
+      const wet = t.level > t.floor, P = this.pal.cls;
+      // varnish: streaks that keep to their own bearing round the bowl, on the steep part and just over the rim
+      const st = sm(0.5, 0.78, vnoise(Math.cos(ang) * 7 + t.x, Math.sin(ang) * 7 + t.z) * 0.75 + 0.25 * vnoise(Math.cos(ang) * 19, Math.sin(ang) * 19 + q)) * sm(0.35, 0.9, hf) * Math.max(0.25, 1 - sm(0.78, 0.97, slopeY)) * in_;
+      const tide = (1 - sm(0.55, 0.85, hf + wob)) * in_, line = h => Math.max(0, 1 - Math.abs(hf + wob * 0.5 - h) / 0.07), pale = Math.min(1, line(0.8) + 0.7 * line(1.12) + 0.45 * line(1.5)) * in_;
+      let k = (1 - 0.5 * st) * (1 - 0.24 * tide); if (wet) k *= 1 - 0.34 * (1 - sm(0.02, 0.3, hw + wob * 0.6));
+      const silt = (1 - sm(0.1, 0.3, hf + wob)) * sm(0.8, 0.93, slopeY) * 0.8;
+      for (let c = 0; c < 3; c++) { let m = col[o + c] * k; m += (Math.min(1, col[o + c] * 1.25 + 0.1) - m) * pale * 0.42; m += (P[SAND][c] * (wet && hw < 0.06 ? 0.55 : 0.92) - m) * silt; col[o + c] = m; }
+      return;
+    }
   }
 
   // ---------------------------------------------------------------- far and mid
