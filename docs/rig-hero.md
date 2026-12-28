@@ -2308,6 +2308,23 @@ Defenders were. Size, wheel positions and driving figures did not change. Shapes
   buggy 0.46 to 1.02 MB, 57,000 to 140,000; DB5 0.62 to 1.25 MB, 75,000 to 205,000. On Hell's Revenge at
   Medium a frame with the Grenadier goes from 185 to 211 draw calls and from 0.96 to 1.18 million triangles.
 
+### The race cars, panel by panel (owner's ask, 2026-12-28)
+
+"Improve the visuals of every car that Chat GPT hasn't already updated." The 911 GT3 RS, Corvette ZR1X, Quattro S1, Delta S4
+and RB1 were redrawn; their driving figures did not change. Shapes are drawn by eye, not from photographs or drawings.
+
+- `tools/rig-hero/coupe.mjs` gives the panel kit smooth car bodies: `hull` (sides wrapped round the nose and tail), `loft`
+  (wings, doors, bonnet), `dome` (screen, side glass and roof in one skin), and the parts that go with them: `cabin`, `cockpit`,
+  `lip` (splitters), `plane` and `airfoil` (wings), `boxed` (rally arches), `stripe` (paint that stops at the wheels), `liner`
+  (the dark behind the gaps) and `under`. An edge that follows a hull at one distance from the nose needs several points
+  (`up` in the rig files), because the place on the skin shifts with height.
+- The RB1 (`tools/rig-hero/rb1.mjs`) is closed shells on the detail kit; it no longer uses `loft.mjs`. It keeps its helmet.
+- The builder may warn that small trim pieces lose area (thin bands and lamp strips); those were looked at and are drawn right.
+- `studio()` in `detail.mjs` draws every rig with its weight 49% back, because the game moves the body for `rearW` itself.
+- `diffR` in `js/rigs.js` keeps the plain round differential from showing under these low cars.
+- Sizes: 911 1.16 MB and 188,000 triangles, ZR1X 1.16 MB and 187,000, Quattro 1.01 MB and 176,000, Delta 0.95 MB and
+  171,000, RB1 0.73 MB and 117,000.
+
 ### Ford Ranger Raptor and F-150 Raptor R
 
 Added on the owner's request (2026-12-24), under More until he says where they belong. Figures are from Ford's 2024
@@ -5066,7 +5083,7 @@ it is no part of a rig's weight.
 
 **Sitting.** `fit(SEATS[id])` finds the pose: on the cushion, against the backrest, under the roof, within reach of the wheel.
 In low cars the figure sits deeper and leans back, then is drawn a little smaller (the smallest is the Roadster, 0.85). `back`
-slides the drawn seat along the floor in nine rigs whose seat and wheel do not suit anybody. Hands turn with the wheel, the
+slides the drawn seat along the floor in seven rigs whose seat and wheel do not suit anybody. Hands turn with the wheel, the
 head looks into the bend and over the shoulder in reverse, and the body leans with the ground.
 
 **After a rig is remodelled** run `node tests/driver-seat.mjs`. It fails when the steering wheel is not where `SEATS` has it, the

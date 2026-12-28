@@ -40,11 +40,11 @@ export function thrifty(S) { const box = S.box; S.box = (m, x, y, z, w, h, d, o 
 
 export function panels(S) {
   // th: how deep its edge goes. r: radius of the rolled edge. gu, gv: grid step along u and v (or a list of lines).
-  // out: roughly which way it faces (or a function of u, v, for a panel that wraps round a corner). lift: how far proud of the surface. back: a material for its inner face.
+  // out: roughly which way it faces (or a function, of u, v or of the point itself, for a panel that wraps round a corner). lift: how far proud of the surface. back: a material for its inner face.
   function panel(m, outline, surf, { holes = [], th = 0.018, r = 0.004, gu = 0.08, gv = 0.08, two = true, out = [1, 0, 0], lift = 0, back = null, step = 0.05, rs = 2 } = {}) {
     const e = 5e-4, frame = (u, v) => {
       const a = surf(u + e, v), b = surf(u - e, v), c = surf(u, v + e), d = surf(u, v - e), du = unit([a[0] - b[0], a[1] - b[1], a[2] - b[2]]), dv = unit([c[0] - d[0], c[1] - d[1], c[2] - d[2]]);
-      let n = unit(cross(du, dv)); const w = typeof out === "function" ? out(u, v) : out; if (n[0] * w[0] + n[1] * w[1] + n[2] * w[2] < 0) n = n.map((x) => -x); return { p: surf(u, v), n, du, dv };
+      let n = unit(cross(du, dv)); const w = typeof out !== "function" ? out : out.length === 1 ? out(surf(u, v)) : out(u, v); if (n[0] * w[0] + n[1] * w[1] + n[2] * w[2] < 0) n = n.map((x) => -x); return { p: surf(u, v), n, du, dv };
     };
     const rings = [outline, ...holes].map((p, i) => { const q = tidy(p); if (area(q) > 0 !== (i === 0)) q.reverse(); return divide(q, step); });
     const norm = rings.map(outward), inner = rings.map((p, i) => p.map((a, k) => [a[0] - norm[i][k][0] * r, a[1] - norm[i][k][1] * r]));
