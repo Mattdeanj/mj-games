@@ -90,7 +90,7 @@ export class Vapour {
   constructor(game) {
     this.g = game;
     this.reduced = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    this.capacity = ({ low: 400, medium: 1200, high: 2000 }[game.settings.quality] || 1200) / (this.reduced ? 2 : 1);
+    this.capacity = ({ low: 400, medium: 2000, high: 2000 }[game.settings.quality] || 2000) / (this.reduced ? 2 : 1);
     const geo = new T.InstancedBufferGeometry(),
       quad = new T.PlaneGeometry();
     geo.index = quad.index;

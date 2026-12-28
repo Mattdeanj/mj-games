@@ -11,6 +11,7 @@ const errs = [];
 page.on("console", m => { if (m.type() === "error" || m.type() === "warning") errs.push(m.type() + ": " + m.text()); });
 page.on("pageerror", e => errs.push("pageerror: " + e.message + "\n" + (e.stack || "").split("\n").slice(0, 4).join("\n")));
 if (process.env.PRE) await page.addInitScript("window.__pre = async function(g){" + process.env.PRE + "}");
+if (process.env.QUALITY) await page.addInitScript(v => localStorage.setItem("rig-hero-v1", JSON.stringify({ rig: v[1], gear: [], gearMine: 1, settings: { quality: v[0], look: 2, sound: false } })), [process.env.QUALITY, process.env.RIG || "jeep-wrangler-jl"]);      // (high needs &high=1 as well)
 await page.goto(s.url + q);
 if (q.includes("trail=")) {
   await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 120000 }).catch(e => errs.push("never started: " + e.message));

@@ -8,11 +8,12 @@ import { gearLooks } from "./gear-looks.js";
 import { tyreSquash } from "./tyre-squash.js";
 import { Driver, loadDriver, slideSeat } from "./driver.js";
 import { buildTank } from "./tank-model.js";
+import { buildWalker } from "./walker-model.js";
 import { lighten } from "./lighter.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 // Rigs rebuilt on tools/rig-hero/detail.mjs: compressed like the five above and lit by the same studio probe.
-const kitIds = new Set(["m1-abrams", "cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch"]);
+const kitIds = new Set(["m1-abrams", "ibex-walker", "cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch"]);
 
 // A model's file is kept after its first download (the last few rigs; the studio probe for good), and the menu asks for
 // the chosen rig's ahead of time (`warmRig`), so picking a trail does not wait for 1 to 3 MB that never change.
@@ -337,7 +338,7 @@ function liveAxles(shell, wheels, track, independentFront = false) {
 const LIFT_RATE = 8; // how quickly (per second) a wheel settles between the drawn road or pavement and the ground beside it
 const LIFT_RUN = 0.12; // and over how many metres of travel it does so when the rig is moving
 export function buildRig(rig, veh, gear, scene) {
-  if (rig.tracks) return buildTank(rig, veh, scene);
+  if (rig.tracks) return rig.tracks.legs ? buildWalker(rig, veh, scene) : buildTank(rig, veh, scene);
   const has = (id) => (gear.has ? gear.has(id) : gear.includes(id));
   const r = veh.r,
     a = veh.a,

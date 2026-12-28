@@ -33,6 +33,7 @@ import { PRESSURES } from "./rigs.js";
 import { kitOf, rearDrive, ownDrive } from "./stock.js";
 import { gearingOf, redlineSpeed, setupOf } from "./tuning.js";
 import { Tracks } from "./tracks.js";
+import { Legs } from "./legs.js";
 import { roadOf, shareOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
 const G = 9.81;
@@ -146,7 +147,7 @@ export class Vehicle {
     // same ride height (more droop, less bump travel), a firmer set less.
     this.arbK = sus.arb / sus.k;      // the bars are set against the rig's own spring rate, not the setup's
     this.cs = travel * Math.max(0.3, Math.min(0.64, 0.46 / sus.k));
-    if (rig.tracks) this.cs = rig.tracks.sag;      // (torsion bars are stiff: far more travel up than down)
+    if (rig.tracks && rig.tracks.sag) this.cs = rig.tracks.sag;      // (torsion bars are stiff: far more travel up than down)
     const L = wb + rig.fo + rig.ro, w = rig.w, h = rig.roof - clr;
     this.L = L; this.inv = 1 / mass;
     this.Ix = mass / 12 * (h * h + L * L) * 0.9;   // pitch
@@ -231,7 +232,7 @@ export class Vehicle {
     this.pitch = 0; this.roll = 0; this.upY = 1; this.engineWater = 0; this.stalled = 0; this.zip = 0;
     this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.landT = 0; this.wade = 0;
     this._basis();
-    if (rig.tracks) this.tracks = new Tracks(this, rubbed);      // a tank: its own driving model, js/tracks.js
+    if (rig.tracks) this.tracks = rig.tracks.legs ? new Legs(this, rubbed) : new Tracks(this, rubbed);      // a tank or a walker: a driving model of its own, js/tracks.js and js/legs.js
   }
 
   get air() { return PRESSURES[this.pressure].air; }

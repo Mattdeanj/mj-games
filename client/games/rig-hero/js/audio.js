@@ -203,6 +203,15 @@ export class Sound {
     n.buffer = this.buf; f.type = "lowpass"; f.frequency.value = 900 + k * 900; ng.gain.setValueAtTime(0.05 + k * 0.14, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
     n.connect(f); f.connect(ng); ng.connect(this.master); n.start(t, Math.random()); n.stop(t + 0.2);
   }
+  // a walker's hoof coming down: a heavy thud, the grit under it, and the leg's hydraulics letting go
+  step(k) {
+    const c = this.ctx; if (!c || k < 0.05) return;
+    const o = c.createOscillator(), g = c.createGain(), n = c.createBufferSource(), f = c.createBiquadFilter(), ng = c.createGain(), h = c.createBufferSource(), hf = c.createBiquadFilter(), hg = c.createGain(), t = c.currentTime;
+    o.type = "sine"; o.frequency.setValueAtTime(82 + Math.random() * 10, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.2);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1 + k * 0.2, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + 0.26); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.3);
+    n.buffer = this.buf; f.type = "lowpass"; f.frequency.value = 500 + k * 700; ng.gain.setValueAtTime(0.03 + k * 0.08, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.15); n.connect(f); f.connect(ng); ng.connect(this.master); n.start(t, Math.random()); n.stop(t + 0.17);
+    h.buffer = this.buf; hf.type = "bandpass"; hf.Q.value = 3; hf.frequency.setValueAtTime(900, t + 0.05); hf.frequency.exponentialRampToValueAtTime(2300, t + 0.28); hg.gain.setValueAtTime(0.0001, t + 0.05); hg.gain.exponentialRampToValueAtTime(0.012 + k * 0.014, t + 0.12); hg.gain.exponentialRampToValueAtTime(0.0005, t + 0.3); h.connect(hf); hf.connect(hg); hg.connect(this.master); h.start(t + 0.05, Math.random()); h.stop(t + 0.32);
+  }
   knock(k) {
     const c = this.ctx; if (!c) return;
     const o = c.createOscillator(), g = c.createGain(), n = c.createBufferSource(), f = c.createBiquadFilter(), ng = c.createGain(), t = c.currentTime;

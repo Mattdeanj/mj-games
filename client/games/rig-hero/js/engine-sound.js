@@ -222,7 +222,7 @@ export class EngineVoice {
     }
     if (e.lay === "turbine") {
       // The tank's gas turbine: no firing beat at all. A whistle from the compressor that climbs as it spools, a softer one from the
-      // power turbine under it, and the rush of the exhaust over the back deck. Under those the tracks: links slapping down one after
+      // power turbine under it, and the rush of the exhaust over the back deck. Under those the tracks (a walker has the same turbine and none; its footfalls are js/audio.js step): links slapping down one after
       // another, a loop of eight of them played faster the faster it goes.
       const nz = (type, f, q) => { const sr = keep(ctx.createBufferSource()), fl = ctx.createBiquadFilter(), g = ctx.createGain(); sr.buffer = noise; sr.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; sr.connect(fl); fl.connect(g); g.connect(this.out); sr.start(0, Math.random()); return [fl, g]; };
       this.tw = [1, 1.502, 0.5].map(k => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = k < 1 ? "triangle" : "sine"; g.gain.value = 0; o.connect(g); g.connect(this.out); o.start(); return [o, g, k]; });
@@ -289,7 +289,7 @@ export class EngineVoice {
       this.spool += (Math.max(rpm, load * 0.55) - this.spool) * Math.min(1, dt / 0.7); const s = this.spool, on = dead ? 0 : 1, f = 620 + s * 1150;
       this.tw.forEach(([o, g, k], i) => { o.frequency.setTargetAtTime(f * k, t, 0.08); g.gain.setTargetAtTime(on * [0.016 + s * 0.016, 0.004 + s * 0.007, 0.022 + load * 0.03][i], t, 0.1); });
       this.tr[0].frequency.setTargetAtTime(330 + s * 500 + load * 260, t, 0.1); this.tr[1].gain.setTargetAtTime(on * (0.1 + s * 0.16 + load * 0.2), t, 0.1); this.th[0].frequency.setTargetAtTime(1700 + s * 1500, t, 0.1); this.th[1].gain.setTargetAtTime(on * (0.012 + s * 0.026 + load * 0.02), t, 0.1);
-      this.tl[0].playbackRate.setTargetAtTime(Math.max(0.12, sp / LINK_V), t, 0.05); this.tl[1].gain.setTargetAtTime(Math.min(1, sp / 1.2) * (0.13 + Math.min(1, sp / 12) * 0.12), t, 0.06); this.tl[2].frequency.setTargetAtTime(900 + sp * 110, t, 0.1);
+      this.tl[0].playbackRate.setTargetAtTime(Math.max(0.12, sp / LINK_V), t, 0.05); this.tl[1].gain.setTargetAtTime(e.legs ? 0 : Math.min(1, sp / 1.2) * (0.13 + Math.min(1, sp / 12) * 0.12), t, 0.06); this.tl[2].frequency.setTargetAtTime(900 + sp * 110, t, 0.1);
       return;
     }
     if (P.gain > 1) this.trim.gain.setTargetAtTime(0.78 * (1 + (P.gain - 1) * Math.min(1, rpm * 2 + load)), t, 0.08);      // an upgraded engine is louder when it is working, not at idle

@@ -17,8 +17,9 @@ await page.route("**/__card.html", (r) => r.fulfill({ contentType: "text/html", 
 await page.goto(new URL("__card.html", s.url).href);
 for (const id of ids) {
   const url = await page.evaluate(async (id) => {
-    const T = await import("./vendor/three.module.min.js"), { RIGS } = await import("./js/rigs.js"), { Vehicle } = await import("./js/physics.js"), { loadRig } = await import("./js/rig-model.js");
-    const rig = RIGS.find((r) => r.id === id), v = new Vehicle(rig, []), car = await loadRig(rig), W = 1920, H = 1080;
+    const T = await import("./vendor/three.module.min.js"), { RIGS } = await import("./js/rigs.js"), { Vehicle } = await import("./js/physics.js"), { loadRig, buildRig } = await import("./js/rig-model.js");
+    const rig = RIGS.find((r) => r.id === id), v = new Vehicle(rig, []), raw = await loadRig(rig), W = 1920, H = 1080; let car = raw;
+    if (rig.tracks && rig.tracks.legs) { const m = buildRig(rig, v, [], raw); v.p[1] = v.cgH; m.sync({}); car = m.root; }      // (its model file holds the pieces of one leg)
     const HIDE = /^(Shield|Guns|Minis|Passenger|Slasher)/; // gadgets that are put away until they are used
     car.traverse((o) => { if (HIDE.test(o.name) && !HIDE.test(o.parent?.name || "")) o.visible = false; if (o.isMesh) o.castShadow = o.receiveShadow = true; });
     const scene = new T.Scene(); scene.background = new T.Color(0xb4b8c0); scene.add(car);

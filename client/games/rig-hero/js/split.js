@@ -19,6 +19,7 @@
 import { pull, padType, TYPE_NAME } from "./gamepad.js";
 import { Net, serverBase, slotOf, canHost, PIT, placeIn } from "./net.js";
 import { serverLine } from "./friends.js";
+import { GRAPHICS, HIGH_NOTE, highOpen, settle, chipOf } from "./quality.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
@@ -174,8 +175,11 @@ class Seat {
 // ---------------------------------------------------------------- the join screen and the two frames
 export class Split {
   constructor(app) { this.app = app; this._listen(window); this.pads = new SeatPads(() => navigator.getGamepads ? navigator.getGamepads() : []); this.on = false; this.trail = ""; this.crew = null; this.heat = null; this.seats = []; this.waiting = []; this.files = new Map(); this.root = null; this.online = ""; this.code = ""; this.room = null; }
-  get cfg() { const s = this.app.save, c = s.split && typeof s.split === "object" ? s.split : (s.split = {}); if (c.layout !== "stack") c.layout = "side"; if (!["jobs", "race", "derby"].includes(c.play)) c.play = ""; if (!["low", "medium", "high"].includes(c.quality)) c.quality = "medium"; if (!Array.isArray(c.kid)) c.kid = [false, false]; return c; }
+  get cfg() { const s = this.app.save, c = s.split && typeof s.split === "object" ? s.split : (s.split = {}); if (c.layout !== "stack") c.layout = "side"; if (!["jobs", "race", "derby"].includes(c.play)) c.play = ""; if (!c.quality) c.quality = "medium"; settle(c, highOpen(this.app.params), c.look === undefined && this._small()); if (!Array.isArray(c.kid)) c.kid = [false, false]; return c; }
   get play() { const p = this.cfg.play; return this.online ? "" : p; }
+  // The trail is drawn twice here, which is more than a computer's small chip can do at Medium: a split screen not set
+  // since Medium became the full picture starts on Low there. Asked once a save.
+  _small() { const r = this.app.renderer, k = r && chipOf(r.getContext()); return !!(k && k.weak); }
   shared() { const s = this.app.settings, o = {}; for (const k of SHARED) o[k] = s[k]; o.quality = this.cfg.quality; return o; }
   seat(n, win) { const s = this.seats[n - 1]; if (s) s.win = win; return s || null; }
 
@@ -230,7 +234,8 @@ export class Split {
     const what = this.what = row("What to do", "play", [["", "Just drive"], ["jobs", "Recovery jobs"], ["race", "Race rivals"], ["derby", "Demolition derby"]], ""), wn = what.lastChild, riv = btn("Rivals", "key-small", () => { this.draw = null; if (c.play === "derby") a.derbyScreen(true); else a.raceScreen(true); }), show = () => { const p = c.play || ""; wn.textContent = NOTE[p]; riv.hidden = p !== "race" && p !== "derby"; riv.textContent = p === "derby" ? "Set up" : "Rivals"; };
     what.firstChild.append(riv); what.addEventListener("click", () => { show(); if (this.draw) this.draw(); }); show();
     layout.addEventListener("click", () => this.draw && this.draw());
-    a.show(bar, seats, foot, what, ...this._friends(), layout, row("Graphics", "quality", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], "The trail is drawn twice, so this is set apart from your own Graphics setting. Go to Low if it is not smooth."));
+    const open = highOpen(a.params), graphics = row("Graphics", "quality", GRAPHICS, "The trail is drawn twice, so this is set apart from your own Graphics setting. Go to Low if it is not smooth." + (open ? "" : " " + HIGH_NOTE)); if (!open) graphics.querySelector("button:last-of-type").disabled = true;
+    a.show(bar, seats, foot, what, ...this._friends(), layout, graphics);
     this.draw();
   }
 

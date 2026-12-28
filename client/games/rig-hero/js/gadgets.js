@@ -60,7 +60,9 @@ export class Gadgets {
     game._camera = (dt, snap) => { cam(dt, snap); if (this.camT > 0 && this.seat) { const p = this.seat.getWorldPosition(new THREE.Vector3()), c = game.camera, v = game.veh; c.position.set(v.p[0] + 0.5, Math.max(p.y + 7, v.p[1] + 9), v.p[2] + 0.5); c.lookAt(v.p[0], v.p[1], v.p[2]); } };
   }
   _panel() {
-    const game = this.g, B = this.bond, list = this.list = game.pod ? [
+    const game = this.g, B = this.bond, list = this.list = game.pod && game.heat ? [      // in a demolition it has its lighter gun, and nothing else
+      ["guns", "Machine guns", "Fire the machine guns", true],
+    ] : game.pod ? [
       ["cannons", "Cannons", "Fire the twin blast cannons beside the front wheel. Their rounds burst where they land.", true],
       ["guns", "Machine guns", "Fire the machine guns under the cannons", true],
       ["grapple", "Grapple", "Fire the grappling hook into the ground ahead and reel the Batpod to it"],
@@ -99,7 +101,7 @@ export class Gadgets {
     const hud = game.hud, acts = hud.root.querySelector(".actions"), armed = list.filter(q => game.pod || game.rig.jet || B ? ROUNDS[q[0]] : 0), rest = list.filter(q => !armed.includes(q));
     if (armed.length) { this.sight = new Crosshair(game, armed.map(([id, , title]) => ({ id, name: ROUNDS[id], mag: !!STREAM[id], title: title.replace(/\.$/, ""), press: () => this.trigger(id), state: () => this._ready(id) }))); for (const w of this.sight.list) this.keys[w.id] = w.key; }
     const make = ([id, label, title, toggle]) => { const b = el("button", "key", label); b.type = "button"; b.title = title; if (toggle) b.setAttribute("aria-pressed", "false"); b.onclick = () => this.use(id); this.keys[id] = b; return b; };
-    if (rest.length === 1) { this.solo = make(rest[0]); if (acts) acts.insertBefore(this.solo, acts.firstChild); return; }      // one left: no panel to open for it
+    if (!rest.length) return; if (rest.length === 1) { this.solo = make(rest[0]); if (acts) acts.insertBefore(this.solo, acts.firstChild); return; }      // one left: no panel to open for it
     const open = this.open = el("button", "key", this.time ? "Flux" : this.strap ? "Thrusters" : this.rocket ? "SpaceX" : B ? "Q Branch" : "Gadgets"); open.type = "button"; open.title = this.rocket ? "Open the thruster panel" : "Open the gadget panel"; open.setAttribute("aria-expanded", "false");
     const panel = this.panel = el("div", "gadgets"); panel.hidden = true; panel.setAttribute("role", "group"); panel.setAttribute("aria-label", this.rocket ? "SpaceX package" : B ? "Q Branch gadgets" : "Gadgets");
     open.onclick = () => { panel.hidden = !panel.hidden; open.setAttribute("aria-expanded", String(!panel.hidden)); open.setAttribute("aria-pressed", String(!panel.hidden)); };
@@ -134,7 +136,7 @@ export class Gadgets {
   others() { const g = this.g, o = []; if (g.derby) return g.derby.targets(g.veh); if (g.net) { for (const r of g.remotes.values()) if (r && r.veh) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); return o; }
   set(id, on) { this.on[id] = on; const b = this.keys[id]; if (b) b.setAttribute("aria-pressed", String(!!on)); }
   // Can this rig fly (its own thrusters or hover conversion, or the Thrusters card)?
-  get canFly() { return !!this.keys.fly && !this.g.derby; }
+  get canFly() { return !!this.keys.fly && !this.g.heat; }
   get flying() { const m = this.g.veh.man; return !!(m && m.hover); }
   // The steering, pushed up or down (climb: 1 to -1). On the ground a firm push up, held a moment, takes off: no need
   // to find the Fly key (the owner, 2026-12-25). In the air it climbs and descends (physics.js), and held down with the
@@ -152,7 +154,7 @@ export class Gadgets {
   }
   _ready(id) {
     if (STREAM[id]) return counter(this.g.veh, id);
-    const D = this.g.derby, left = D && !this.on[id] ? D.left(id) : 0; if (left > 0) return { wait: true, text: Math.ceil(left) + "s", fill: 1 - left / D.wait(id) };
+    const D = this.g.heat, left = D && !this.on[id] ? D.left(id) : 0; if (left > 0) return { wait: true, text: Math.ceil(left) + "s", fill: 1 - left / D.wait(id) };
     const n = id === "rocket" ? 2 - this.rockets.length : id === "mine" ? 3 - this.mines.length : 1; return n > 0 ? {} : { wait: true, text: "wait", fill: 0 };
   }
   use(id) {
@@ -355,7 +357,7 @@ export class Gadgets {
     if (!g.hud.bare) { const s = g.world.slicks; for (let i = s.length - 1; i >= 0; i--) { s[i].t -= dt; if (s[i].t <= 0) { s.splice(i, 1); const d = this.slickMesh.splice(i, 1)[0]; if (d) g.scene.remove(d); } } }
     if (this.smokeT > 0) { this.smokeT -= dt; for (let i = 0; i < 3; i++) { const a = tail(0.45), c = 0.55 + R() * 0.2; P.emit(a[0], a[1], a[2], v.v[0] * 0.3 + m[6] * 2 + (R() - 0.5) * 2, 0.6 + R(), v.v[2] * 0.3 + m[8] * 2 + (R() - 0.5) * 2, c, c, c, 0.75, 0.7 + R() * 0.6, 5 + R() * 3, -0.25, 1.5); } }
     // mines and rockets
-    for (let i = this.mines.length - 1; i >= 0; i--) { const mn = this.mines[i]; mn.t -= dt; if (g.derby && mn.t < 1.2 && (mn.w = (mn.w || 0) + dt) < 25 && !this.others().some(o => Math.hypot(o.p[0] - mn.m.position.x, o.p[2] - mn.m.position.z) < o.L * 0.5 + 0.4)) mn.t = 1.2; else if (g.derby && mn.w > 0 && mn.t < 1.19) mn.t = 0;      // in the derby it lies there until somebody drives onto it
+    for (let i = this.mines.length - 1; i >= 0; i--) { const mn = this.mines[i]; mn.t -= dt; if (g.heat && mn.t < 1.2 && (mn.w = (mn.w || 0) + dt) < 25 && !this.others().some(o => Math.hypot(o.p[0] - mn.m.position.x, o.p[2] - mn.m.position.z) < o.L * 0.5 + 0.4)) mn.t = 1.2; else if (g.heat && mn.w > 0 && mn.t < 1.19) mn.t = 0;      // in the derby it lies there until somebody drives onto it
       mn.m.material.emissiveIntensity = Math.sin(this.t * (mn.t < 1 ? 30 : 12)) > 0 ? 3 : 0; if (mn.t <= 0) { const p = mn.m.position; g.scene.remove(mn.m); this.mines.splice(i, 1); this.blast(p.x, p.y, p.z, 1, null, [0, 0, 0], "mine"); } }
     for (let i = this.rockets.length - 1; i >= 0; i--) { const r = this.rockets[i], q0 = [...r.p]; r.step(dt); const p = r.p; let on = null, at = p;
       // what it met on the way, a step at a time: at its fastest it goes a metre and a third in a frame
