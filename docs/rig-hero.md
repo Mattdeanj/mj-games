@@ -5396,6 +5396,11 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
   right bumper is the heavier weapon and the left the lighter (owner: "the lighter of the two weapons on the left bumper, the heavier of the two weapons on the right bumper"). Tire
   pressure and 4 Low, which the bumpers do on other rigs, take a button this rig has no use for, else they are on the rig wheel (`Crosshair.buttons`). With manual shifting on the
   bumpers still change gear: the heavier weapon is on the special button, the lighter on a spare one or the rig wheel. Nitrous stays on special.
+  - Aiming with a finger (owner, 2026-12-28: "trying to drag and move it is a little tricky ... It doesn't always register and it's not very intuitive"): `Swipe` in
+    `js/crosshair.js`, one a finger. The aim goes the way the finger goes (it used to go the other way sideways); a slow finger places it finely, a quick one swings it, and it slows on a rig.
+    The finger holding a fire key can slide to aim as well. While someone is aiming (`sight.aiming`: a finger, the right stick, or anything in `sight.swipes`) the aim holds its
+    direction as the rig turns (a car's within its weapons' reach) and the drag is not eased. A second finger is a pinch only once both have moved; one that lifts leaves the other
+    going; only two still, quick taps centre the view. Rigs without weapons keep the old direction and speed. Check: `tests/aim-touch.mjs`.
   - A gun fires for as long as its key is held and its magazine lasts (`js/mags.js`): the key shows rounds left out of the size, and it reloads only when it is empty, in a derby too, for
     rivals too. The tank's machine gun has 250 (21 s), the DB5's miniguns 3,000 (22 s), the Batpod's .50s 400 (22 s), the Tumbler's and Batpod's cannons 100 (20 s). The sizes
     of the cars' machine guns come from what such guns carry on vehicles: 400 for an M2 on a CROWS station (Wikipedia, "CROWS"), 3,000 for an M134 (Dillon Aero catalog); the tank's is the owner's (1,000 was "too many", "maybe more like 250"), and so are the cannons' 20 to 22 s; the
