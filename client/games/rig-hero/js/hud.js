@@ -176,7 +176,7 @@ export class Hud {
     quiet(peds); peds.addEventListener("pointerdown", e => { if (e.target !== peds) return; const g = gasB.getBoundingClientRect(), k = brakeB.getBoundingClientRect(); (Math.abs(e.clientX - (g.left + g.right) / 2) <= Math.abs(e.clientX - (k.left + k.right) / 2) ? gasB : brakeB)._hold.press(e); });
     // A rig on legs has neither: one round stick walks it, whichever way it is pushed, and where the pedals were is a second one that aims (the owner,
     // 2026-12-28: "He's going to have an actual thing to drag"). The view can be dragged as well. (Kid controls have a pad of their own.)
-    this.touchEls = game.walks || game.rig.tracks && game.rig.tracks.legs ? this._sticks() : [pad, peds]; left.append(this.touchEls[0]); feet.append(this.touchEls[1]); if (this.touchEls[0] !== pad) this.pad = null;
+    this.touchEls = game.rig.sticks || game.rig.tracks && game.rig.tracks.legs ? this._sticks() : [pad, peds]; left.append(this.touchEls[0]); feet.append(this.touchEls[1]); if (this.touchEls[0] !== pad) this.pad = null;
     // Nitrous has its own small round key at the right, always in reach and outside the gear menu (Matt: "its own
     // dedicated button ... off to the right side and reasonably sized"). The ring around it is the gauge.
     this.nos = null;

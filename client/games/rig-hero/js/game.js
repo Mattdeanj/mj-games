@@ -354,9 +354,9 @@ export class Game {
   tick(dt) {
     const v = this.veh, w = this.world;
     if (!this.paused) for (const code of this.input.take()) this._key(code);
-    const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying); this.input.paved = !!(this.arena || this.drag) || v.wheels.some(k => k.contact && k.surf === ASPHALT); this.input.bends = v.aidMode === 0 && !this.arena && !this.drag; this.input.walks = this.walks;
+    const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying); this.input.paved = !!(this.arena || this.drag) || v.wheels.some(k => k.contact && k.surf === ASPHALT); this.input.bends = v.aidMode === 0 && !this.arena && !this.drag; this.input.sticks = this.sticks;
     let inp = this.input.read(dt, v.fwdSpeed, this.kid || v.crawl || v.man || v.winch || v.strap || v.strap2 || v.airborne > 0.1 || v.upY < 0.5); const own = inp;
-    if (inp.way) { this._walk(dt, inp); this.hud.aimBy(dt); }
+    if (inp.way) { if (this.walks) this._walk(dt, inp); this.hud.aimBy(dt); }
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
     const sail = !!w.cross && w.cross.holding;      // on the ferry: the rig is held until it is across
     if (sail) inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; else if (this.kid) inp = this.kid.step(dt, inp);      // Kid controls (kid-ui.js): the rig drives itself along and is kept on the trail
@@ -1065,6 +1065,8 @@ export class Game {
   // A rig on legs, in its own driver's hands: one stick for the way it goes, and one that aims.
   _walkTip(P, keys) { return P ? "Left stick walks any way you push it, right stick aims. " + P.label("down") + " green lasers, " + P.label("up") + " heavy laser, " + P.label("gas") + " grenades." : keys ? "W A S D walks, any direction. The arrow keys or a drag aim. F heavy laser, R green lasers, B grenades." : "Left stick walks any way you push it. The right one aims, or drag the screen."; }
   get walks() { return !!(this.rig.tracks && this.rig.tracks.legs) && !this.kid; }
+  // Two sticks and no pedals: the walker, and any rig with `sticks: true` in its row, which gets the stick as `way` on its input and does with it what it likes.
+  get sticks() { return this.walks || !!this.rig.sticks && !this.kid; }
   // The stick as the view has it -> a way on the map, and a way to face: where it is going, as far as its weapons still reach what the view is on, or backwards
   // when that is behind it. Standing, it turns on the spot once the view has gone further round than the cab does.
   _walk(dt, inp) {

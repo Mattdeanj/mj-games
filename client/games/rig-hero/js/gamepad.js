@@ -98,7 +98,7 @@ export class Pads {
     this.held = {}; this.edges = []; this.used = 0; this.digital = false; this.stickPedals = false; this.low = false;      // low: the rig is in low range (set by the game)
     this._down = []; this._ramp = { gas: 0, brake: 0 }; this._mid = false; this._full = 0; this._t = 0;
     this._rw = 0; this._rs = 0; this._pulse = 0; this._pt = 0; this._rt = 0; this._tr = [0, 0];
-    this.wayX = 0; this.wayY = 0; this.twin = false;      // the left stick as a direction, to the right and ahead; twin: it walks the walker (set by Input.read)
+    this.wayX = 0; this.wayY = 0; this.squeezeL = 0; this.squeezeR = 0; this.twin = false;      // the left stick as a direction, to the right and ahead; twin: a rig of two sticks (set by Input.read), whose triggers are only squeezeL and squeezeR, 0 to 1
     this.kid = false; this.small = null;      // Kid controls for whoever holds this one, and what they are pressing (kidPad)
     this.onchange = null;
     if (typeof addEventListener === "function") {
@@ -166,7 +166,7 @@ export class Pads {
     let g = gasCurve(gt, c.thr, this.low && !this.digital), b = brakeCurve(bt);
     if (this.wheelOpen) this.lookY = 0; else if (this.stickPedals) { if (ryv < 0) g = Math.max(g, gasCurve(-ryv, c.thr, this.low)); else if (ryv > 0) b = Math.max(b, brakeCurve(ryv)); this.lookY = 0; }
     else this.lookY = c.invert ? -ryv : ryv;
-    this.wayX = stickAxis(lx, ly, c.dead); this.wayY = -stickAxis(ly, lx, c.dead); if (this.twin) { g = b = 0; if (!this.wheelOpen) this.lookY = c.invert ? -ryv : ryv; }      // the walker: one stick walks, the other aims, and no pedals
+    this.wayX = stickAxis(lx, ly, c.dead); this.wayY = -stickAxis(ly, lx, c.dead); this.squeezeL = travel(bv); this.squeezeR = travel(gv); if (this.twin) { g = b = 0; if (!this.wheelOpen) this.lookY = c.invert ? -ryv : ryv; }      // the walker: one stick walks, the other aims, and no pedals
     this.gas = g; this.brake = b;
     if (this.kid) {
       const k = this.small = kidPad(p); this.steer = k.steer; this.gas = g = k.go ? 1 : 0; this.brake = b = 0; this.climb = this.lookX = this.lookY = 0; this.held = {};
