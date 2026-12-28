@@ -2,6 +2,8 @@
 // A room is a handful of drivers on the same trail. Each browser drives its own rig with its own physics and
 // sends where the rig is about fifteen times a second; the server only checks and passes those on. It owns the
 // room list, who is in each room, and the limits (room size, message size and rate), nothing about the driving.
+// Voice chat (js/voice.js in the game) goes straight from device to device; the server only introduces the two devices to
+// each other ('voice', 'signal') and carries the sound itself ('talk') between two that cannot reach each other.
 // Rooms live in memory only: a room is a drive in progress. It closes when the last driver leaves it, and is kept a
 // few minutes when the last driver's connection only dropped (a phone that left the game to text the code to a friend).
 
@@ -11,7 +13,7 @@ export interface RigAuth { userId: number; username: string }
 export interface RigSocket {
   id: string;
   data: { rig?: RigAuth | null };
-  handshake: { auth?: Record<string, unknown> };
+  handshake: { auth?: Record<string, unknown>; address?: string; headers?: Record<string, unknown> };
   on(event: string, fn: (...args: any[]) => void): void;
   emit(event: string, ...args: any[]): void;
   volatile?: { emit(event: string, ...args: any[]): void };
@@ -34,14 +36,35 @@ const STATE_GAP_MS = 30;                // a driver's position messages closer t
 const EVENT_GAP_MS = 150;               // and so are their other messages
 const IDLE_MS = 6 * 60 * 60 * 1000;     // a room nobody has moved in for this long is closed
 const EMPTY_KEEP_MS = 10 * 60 * 1000;   // a room whose last driver dropped off (and did not leave) waits this long for them or a friend
+const SIGNAL_MAX = 12000;               // letters in one voice introduction (a WebRTC offer is about 2,000)
+const TALK_MAX = 400;                   // bytes in one packet of carried sound (js/voice.js sends 324, 25 times a second)
+const SIGNALS = [80, 10], TALKS = [50, 35];   // voice messages, and packets of sound: how many at once, and how many a second after that
+// Codes that open no room, from one internet address. There are 331,776 codes: without this, one connection could try them
+// all in minutes and turn up in strangers' rooms, where people talk.
+const GUESSES = [20, 0.2];
+// Carried sound sent out by the whole server in a day, with what goes around each packet (TALK_OVER: 62 bytes measured, and
+// the encryption). The free host counts traffic by the month (5 GB) and stops the rooms when it is used up, so voice may take
+// about half of that and never the rooms themselves. The count is in memory: a server that has slept starts it again.
+const TALK_OVER = 100, TALK_DAY = 90 * 1024 * 1024, DAY_MS = 24 * 60 * 60 * 1000;
 const EVENTS = new Set(['strap', 'unstrap', 'conquer', 'finish', 'horn', 'drag', 'dragdone', 'race', 'racedone']);      // drag: a start on the strip; dragdone: a racer's time; race: a race called on a trail; racedone: a racer over its line
 
-interface Driver { id: string; socket: RigSocket; name: string; rig: string; gear: string[]; userId: number | null; lastState: number; lastEvent: number }
+interface Bucket { n: number; t: number }
+interface Driver { id: string; socket: RigSocket; name: string; rig: string; gear: string[]; userId: number | null; lastState: number; lastEvent: number; voice: boolean; muted: boolean; signals: Bucket; talks: Bucket }
 interface Room { code: string; trail: string; drivers: Map<string, Driver>; created: number; updated: number; nextId: number; emptied?: number }
 
 const rooms = new Map<string, Room>();
 const where = new Map<string, string>();   // socket id -> room code
 let now: () => number = () => Date.now();
+const guesses = new Map<string, Bucket>();   // address -> what it has left of GUESSES
+let talkDay = 0, talkBytes = 0;
+// One more message from this driver: true while they keep to the rate.
+function allow(b: Bucket, [most, perSec]: number[]): boolean {
+  const t = now(); b.n = Math.min(most, b.n + (t - b.t) / 1000 * perSec); b.t = t;
+  if (b.n < 1) return false; b.n--; return true;
+}
+// The address a driver comes from. Render's front door (Cloudflare) writes the real one in a header no visitor can set.
+function addressOf(s: RigSocket): string { const h = s.handshake.headers || {}, a = h['cf-connecting-ip']; return typeof a === 'string' && a ? a : s.handshake.address || s.id; }
+const voiceOf = (d: Driver): Json => ({ id: d.id, name: d.name, on: d.voice, muted: d.muted });
 
 function newCode(): string {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -66,6 +89,7 @@ const publicDriver = (d: Driver): Json => ({ id: d.id, name: d.name, rig: d.rig,
 function sweep(): void {
   const t = now();
   for (const r of rooms.values()) if ((!r.drivers.size && t - (r.emptied || 0) > EMPTY_KEEP_MS) || t - r.updated > IDLE_MS) { for (const d of r.drivers.values()) where.delete(d.socket.id); rooms.delete(r.code); }
+  for (const [k, g] of guesses) if (t - g.t > GUESSES[0] / GUESSES[1] * 1000) guesses.delete(k);
 }
 function leave(socket: RigSocket, dropped = false): void {
   const code = where.get(socket.id); if (!code) return;
@@ -80,6 +104,7 @@ function seat(room: Room, socket: RigSocket, p: Json): Driver {
   const d: Driver = {
     id: 'd' + room.nextId++, socket, name: cleanName(p.name, who ? who.username.slice(0, 16) : 'Driver ' + room.nextId), rig: p.rig, gear: cleanGear(p.gear),
     userId: who ? who.userId : null, lastState: 0, lastEvent: 0,
+    voice: false, muted: false, signals: { n: SIGNALS[0], t: now() }, talks: { n: TALKS[0], t: now() },
   };
   room.drivers.set(socket.id, d); where.set(socket.id, room.code); room.updated = now(); room.emptied = undefined;
   return d;
@@ -101,7 +126,11 @@ export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
     case 'join': {
       const code = typeof p.code === 'string' ? p.code.toUpperCase().replace(/[^A-Z]/g, '') : '';
       sweep();
+      const from = addressOf(socket), g = guesses.get(from) || { n: GUESSES[0], t: now() };
+      g.n = Math.min(GUESSES[0], g.n + (now() - g.t) / 1000 * GUESSES[1]); g.t = now();
+      if (g.n < 1) return { error: 'Too many wrong codes. Wait a minute and try again.' };
       let room = rooms.get(code);
+      if (!room) { g.n--; guesses.set(from, g); }
       // A driver coming back after a dropped connection finds the room gone if they were the last one in it, or if the
       // host that held it was restarted (on a serverless host a connection lasts minutes). They open it again as it was.
       if (!room && p.revive && code.length === 4 && idOk(p.trail, /^[tk]\d{1,3}$/) && idOk(p.rig, /^[a-z0-9-]{1,40}$/)) {
@@ -144,6 +173,37 @@ export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
       for (const d of room.drivers.values()) if (d !== me && (!out.to || out.to === d.id)) d.socket.emit('rig:event', out);
       return { ok: true };
     }
+    // voice chat on, off or muted: the others are told, and the driver hears who else has it on
+    case 'voice': {
+      const room = rooms.get(where.get(socket.id) || ''), me = room && room.drivers.get(socket.id);
+      if (!room || !me) return { error: 'You are not in a room.' };
+      if (!allow(me.signals, SIGNALS)) return { error: 'Too fast.' };
+      me.voice = !!(p && p.on); me.muted = me.voice && !!p.muted;
+      const others = [...room.drivers.values()].filter((d) => d !== me);
+      for (const d of others) d.socket.emit('rig:voice', voiceOf(me));
+      return { ok: true, others: others.filter((d) => d.voice).map(voiceOf) };
+    }
+    // one device's introduction to another, passed on unread
+    case 'signal': {
+      const room = rooms.get(where.get(socket.id) || ''), me = room && room.drivers.get(socket.id);
+      if (!room || !me || !me.voice || !p || typeof p.d !== 'object' || !p.d) return null;
+      if (!allow(me.signals, SIGNALS) || JSON.stringify(p.d).length > SIGNAL_MAX) return null;
+      for (const d of room.drivers.values()) if (d !== me && d.voice && d.id === p.to) d.socket.emit('rig:signal', me.id, p.d);
+      return null;
+    }
+    // sound for the drivers this one cannot reach directly
+    case 'talk': {
+      const room = rooms.get(where.get(socket.id) || ''), me = room && room.drivers.get(socket.id);
+      if (!room || !me || !me.voice || !p || !Array.isArray(p.to) || !(p.a instanceof Uint8Array) || !p.a.length || p.a.length > TALK_MAX) return null;
+      if (!allow(me.talks, TALKS)) return null;
+      const day = Math.floor(now() / DAY_MS); if (day !== talkDay) { talkDay = day; talkBytes = 0; }
+      for (const d of room.drivers.values()) {
+        if (d === me || !d.voice || !p.to.includes(d.id)) continue;
+        const cost = p.a.length + TALK_OVER; if (talkBytes + cost > TALK_DAY) { me.socket.emit('rig:talkfull'); return null; }
+        talkBytes += cost; (d.socket.volatile || d.socket).emit('rig:talk', me.id, p.a);
+      }
+      return null;
+    }
     case 'leave': leave(socket); return { ok: true };
   }
   return { error: 'Unknown request.' };
@@ -160,7 +220,7 @@ export function attachRigRooms(nsp: RigNamespace, opts: RigOptions = {}): void {
     next();
   });
   nsp.on('connection', (socket) => {
-    for (const ev of ['create', 'join', 'event', 'leave']) {
+    for (const ev of ['create', 'join', 'event', 'voice', 'leave']) {
       socket.on('rig:' + ev, (payload: Json, reply?: (res: Json) => void) => {
         let res: Json;
         try { res = handleRig(socket, ev, payload || {}); } catch (err) { res = { error: err instanceof Error ? err.message : 'Something went wrong.' }; }
@@ -168,10 +228,11 @@ export function attachRigRooms(nsp: RigNamespace, opts: RigOptions = {}): void {
       });
     }
     socket.on('rig:state', (payload: Json) => { try { handleRig(socket, 'state', payload); } catch { /* a bad position message is dropped */ } });
+    for (const ev of ['signal', 'talk']) socket.on('rig:' + ev, (payload: Json) => { try { handleRig(socket, ev, payload); } catch { /* dropped */ } });
     socket.on('disconnect', () => leave(socket, true));
   });
 }
 
 /** Tests only. */
-export function resetRigRoomsForTests(clock?: () => number): void { rooms.clear(); where.clear(); now = clock || (() => Date.now()); }
+export function resetRigRoomsForTests(clock?: () => number): void { rooms.clear(); where.clear(); guesses.clear(); talkDay = talkBytes = 0; now = clock || (() => Date.now()); }
 export function rigRoomCountForTests(): number { return rooms.size; }

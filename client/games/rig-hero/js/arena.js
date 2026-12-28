@@ -385,7 +385,7 @@ export class Arena {
   // Set the rig down on its mark at the west end, facing the mound.
   stage() {
     const g = this.g, v = g.veh;
-    v.place(-52, 0, Math.PI / 2); v.winch = null; v.strap = null; v.push = null; v.steer = 0; v.rearSteer = 0; v.man = null;
+    v.place(-52, g.net ? [0, 9, -9, 18][g.net.slot % 4] : 0, Math.PI / 2); v.winch = null; v.strap = null; v.push = null; v.steer = 0; v.rearSteer = 0; v.man = null;
     for (const wh of v.wheels) { wh.spin = 0; wh.dLat = 0; wh.dLong = 0; }
     for (let i = 0; i < 90; i++) v.step(1 / 60, HOLD);
     v.events.length = 0; v.damage = 0; this.w.boards.length = 0; g.aim = false;
