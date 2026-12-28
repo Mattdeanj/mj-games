@@ -29,7 +29,7 @@ function planks(w, h, rows) {
   const [c, g] = canvas(w, h), r = seeded(41);
   for (let i = 0; i < rows; i++) {
     const y = i * h / rows, H = h / rows, l = 26 + r() * 6; g.fillStyle = "hsl(" + (27 + r() * 5) + " " + (30 + r() * 8) + "% " + l + "%)"; g.fillRect(0, y, w, H);
-    for (let k = 0; k < 90; k++) { const q = y + r() * H, x = r() * w - w * 0.2, L = w * (0.1 + r() * 0.6); g.strokeStyle = r() < 0.55 ? "rgba(20, 11, 5, " + (0.08 + r() * 0.2) + ")" : "rgba(255, 226, 184, " + (0.03 + r() * 0.08) + ")"; g.lineWidth = 0.6 + r() * 1.8; g.beginPath(); g.moveTo(x, q); g.bezierCurveTo(x + L * 0.3, q + (r() - 0.5) * 7, x + L * 0.7, q + (r() - 0.5) * 7, x + L, q); g.stroke(); }
+    for (let k = 0; k < 460; k++) { const q = y + r() * H, x = r() * w - w * 0.2, L = w * (0.1 + r() * 0.6); g.strokeStyle = r() < 0.55 ? "rgba(20, 11, 5, " + (0.08 + r() * 0.2) + ")" : "rgba(255, 226, 184, " + (0.03 + r() * 0.08) + ")"; g.lineWidth = 0.6 + r() * 1.8; g.beginPath(); g.moveTo(x, q); g.bezierCurveTo(x + L * 0.3, q + (r() - 0.5) * 7, x + L * 0.7, q + (r() - 0.5) * 7, x + L, q); g.stroke(); }
     if (r() < 0.6) { const x = w * (0.15 + r() * 0.7), q = y + H * (0.3 + r() * 0.4); for (let k = 5; k; k--) { g.strokeStyle = "rgba(26, 13, 6, .4)"; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, q, 3.4 * k, 1.8 * k, 0, 0, 7); g.stroke(); } }
     g.fillStyle = "rgba(10, 5, 2, .75)"; g.fillRect(0, y + H - 3, w, 3); g.fillStyle = "rgba(255, 230, 190, .12)"; g.fillRect(0, y, w, 2);
   }
@@ -72,7 +72,18 @@ function fittings(parent, shadow, material) {
 export class Trailhead {
   constructor(scene, { lite = false } = {}) {
     this.scene = scene; this.lite = lite; this.group = new THREE.Group(); scene.add(this.group); this.time = { value: 0 }; this.old = [];
-    this.wood = planks(512, 512, 7); this.speck = grain(); this.woodMat = new THREE.MeshStandardMaterial({ map: this.wood, roughness: 0.9, envMapIntensity: 0.5 }); this.steel = new THREE.MeshStandardMaterial({ color: "#8d9296", metalness: 0.6, roughness: 0.45 });
+    this.wood = planks(1024, 256, 1); this.speck = grain(); this.woodMat = new THREE.MeshStandardMaterial({ map: this.wood, roughness: 0.9, envMapIntensity: 0.5 }); this.steel = new THREE.MeshStandardMaterial({ color: "#8d9296", metalness: 0.6, roughness: 0.45 });
+    // A sparse hemisphere beyond the last ridge. Depth testing hides stars
+    // behind the trees and roof even when the camera is close to the board.
+    const random=seeded(477), points=[];
+    for(let i=0;i<(lite?320:1650);i++) {
+      const a=random()*Math.PI, y=.035+random()*.74, d=Math.sqrt(1-y*y);
+      points.push(740*d*Math.cos(a),740*y,740*d*Math.sin(a));
+    }
+    const stars=new THREE.BufferGeometry();
+    stars.setAttribute("position",new THREE.Float32BufferAttribute(points,3));
+    this.stars=new THREE.Points(stars,new THREE.PointsMaterial({color:"#d7e1ef",size:1.25,sizeAttenuation:false,fog:false,transparent:true,opacity:.74,depthWrite:false}));
+    this.stars.visible=false; this.group.add(this.stars);
   }
   country(biome, { rain = false, snow = false } = {}) {
     if (this.land) this._clear(this.land); const G = this.land = new THREE.Group(), P = PALETTES[biome] || PALETTES.forest, r = seeded(713), C = a => new THREE.Color(a[0], a[1], a[2]); this.group.add(G); this.biome = biome;
@@ -107,21 +118,101 @@ export class Trailhead {
     if (this.kiosk) { this._clear(this.kiosk); this.signs.dispose(); } const K = this.kiosk = new THREE.Group(); this.group.add(K);
     const h = 1.75, w = Math.max(0.95, Math.min(4.2, h * aspect)), { x, z, foot } = BOARD, y = foot + h / 2, box = (W, H, D, X, Y, Z, m = this.woodMat, rot) => { const g = new THREE.BoxGeometry(W, H, D), b = new THREE.Mesh(g, m); if (rot) b.rotation.z = rot; b.position.set(X, Y, Z); b.castShadow = !this.lite; b.receiveShadow = true; K.add(b); return b; };
     this.face = { x, y, z: z - 0.05, w, h };
-    box(w + 0.1, h + 0.1, 0.09, x, y, z).material = this.woodMat; const top = foot + h + 0.72;
-    for (const s of [-1, 1]) { const X = x + s * (w / 2 + 0.13); box(0.16, top + 0.12, 0.16, X, top / 2 - 0.05, z + 0.02); box(0.13, 0.5, 0.13, X - s * 0.17, top - 0.22, z + 0.02, this.woodMat, s * -0.78); }
-    box(w + 0.22, 0.09, 0.15, x, foot - 0.06, z - 0.02); box(w + 0.22, 0.09, 0.15, x, foot + h + 0.06, z - 0.02);
-    // a little roof of boards over it
-    for (const s of [-1, 1]) { const b = box(w + 0.95, 0.05, 0.62, x, top + 0.16, z + s * 0.27); b.rotation.x = s * 0.5; }
+    const dry = ["desert","slickrock"].includes(this.biome);
+    const wet = !dry && this.biome !== "prairie", snow = this._weather?.snow;
+    const room = Math.max(.12,h/share*(1-share)-.09), tall = Math.min(.5,room*.74);
+    const top = foot+h+Math.min(.76,Math.max(.37,room*.92));
+    const trim = fittings(K,!this.lite);
+    const split = dry ? "#9e7957" : "#705037", rim = dry ? "#c3a482" : "#936644";
+    // One draw for seven separate boards. Map the original grain in strips,
+    // leaving a recessed dark reveal through the joints.
+    const boards = new THREE.InstancedMesh(new THREE.BoxGeometry(w+.09,h/7-.006,.09),this.woodMat,7);
+    boards.castShadow=!this.lite; boards.receiveShadow=true;
+    for (let i=0;i<7;i++) {
+      boards.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,foot+(i+.5)*h/7,z));
+      boards.setColorAt(i,new THREE.Color(i%3===0?"#c9bdaf":"#d8ccbd"));
+    }
+    K.add(boards);
+    trim.box("#271b15",x,y,z+.05,w+.08,h,.02);
+    const r = seeded(396);
+    for (const s of [-1,1]) {
+      const X=x+s*(w/2+.115);
+      box(top+.1,.16,.16,X,top/2-.05,z+.02,this.woodMat,Math.PI/2);
+      box(.145,.56,.14,X-s*.20,top-.22,z+.04,this.woodMat,-s*.78);
+      trim.box(split,X,top/2,z-.068,.148,top,.019);
+      trim.box(rim,X-s*.074,top/2,z-.075,.012,top,.018);
+      trim.box("#473528",X,.24,z-.081,.164,.48,.02);
+      for (let i=0;i<7;i++) {
+        const q=foot+(i+.5)*h/7;
+        const edge=x+s*(w/2+.014);
+        trim.box("#352318",edge,q-.005,z-.048,.032,.032,.005);
+        trim.box("#928975",edge,q,z-.052,.021,.021,.008,0,0,q);
+        if (!this.lite) {
+          trim.box("#dacfb4",edge+.002,q+.007,z-.057,.013,.004,.002);
+          trim.box("#37241c",edge-s*.019,q-.025,z-.046,.071,.004,.001,0,0,r()*.18);
+        }
+      }
+      if (!this.lite) for(let i=0;i<42;i++) {
+        const q=r()*top, moss=wet && (q<.65 || r()<.15);
+        trim.box(moss ? (i%2?"#858045":"#505531") : i%2?"#442d21":rim,X+.13*(r()-.5),q,z-.08,moss?.024:.003,moss?.026:.04+r()*.38,.005,0,0,(r()-.5)*.09);
+      }
+      const yRail=foot+(s>0?h+.041:-.042);
+      box(w+.12,.08,.14,x,yRail,z-.01);
+      trim.box(rim,x,yRail+.035,z-.084,w+.14,.012,.014);
+      for(const end of [-1,1]) {
+        const X=x+end*(w/2+.053);
+        trim.box(split,X,yRail,z-.085,.046,.078,.01);
+        if (!this.lite) for(let j=0;j<4;j++) trim.box("#563827",X+.01*j-.016,yRail,z-.091,.003,.064,.002,0,0,.09*j);
+      }
+    }
+    // Cedar shakes in staggered courses over a dark fascia and a metal drip lip.
+    for (const s of [-1,1]) {
+      const pitch=s*.38;
+      trim.box("#412e22",x,top+.074,z+s*.26,w+.87,.062,.59,pitch);
+      trim.box("#332d27",x,top-.026,z+s*.54,w+.91,.074,.046);
+      trim.box("#928777",x,top+.003,z+s*.565,w+.94,.016,.018);
+      const n=this.lite?6:Math.ceil((w+.9)/.16);
+      for(let j=0;j<(this.lite?1:3);j++) for(let i=0;i<n;i++){
+        const step=(w+.9)/n, dz=.48-.178*j;
+        trim.box(snow?"#e2e5e0":["#564235","#796451","#655042","#51433b"][Math.floor(r()*4)],
+          x+(i+.5-n/2+(j%2)*.25)*step,top+.235-dz*.4+j*.01,z+s*(dz+r()*.018),step-.004,.034,this.lite?.27:.24,pitch);
+      }
+    }
+    trim.box(snow?"#e8edef":"#615951",x,top+.281,z,w+.94,.06,.105);
+    // Covered leaflet holder on the outside of the left post.
+    const bx=x+w/2+.34, by=foot+.61;
+    trim.box(split,bx,by,z-.08,.31,.43,.1);
+    for (let i=-1;i<=1;i++) {
+      trim.box("#e8ddba",bx+i*.074,by+.018,z-.15,.096,.25,.014,0,0,-i*.08);
+      trim.box(i?"#63765a":"#ac512e",bx+i*.074,by+.102,z-.16,.081,.041,.008,0,0,-i*.08);
+    }
+    trim.box("#42544b",bx,by-.088,z-.157,.326,.174,.135);
+    trim.box("#323734",bx,by+.2,z-.128,.36,.035,.24,-.22);
+    trim.finish();
     // the trail's name, in the same signs that stand along the trails (js/signs.js)
     const world = { meta: { id: "trailhead", biome: this.biome || "forest" }, height: () => 0, nearTile: () => true, length: 0 }; this.signs = new Signs(this.scene, world);
     this.signs.configure({ settings: { quality: "medium" }, rain: this._weather && this._weather.rain, sky: { weather: { snow: this._weather && this._weather.snow } } });
-    const room = Math.max(0.12, h / share * (1 - share) - 0.09), tall = Math.min(0.5, room * 0.74);      // what the picture shows above the writing part
     sign(world, "land", x, foot + h + Math.min(0.42, 0.03 + room / 2), z - 0.13, Math.PI, Math.min(w * 0.8, tall * 4.6), tall, name, { sub, mounted: true });
-    // the lantern, lit after dark
-    const lamp = this.lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.15, 10), new THREE.MeshStandardMaterial({ color: "#d9c48f", emissive: "#ffb347", emissiveIntensity: 0, roughness: 0.4 })); lamp.position.set(x - w / 2 - 0.13, foot + h + 0.12, z - 0.2); K.add(lamp);
-    const glow = this.glow = new THREE.PointLight("#ffbe6b", 0, 5, 1.5); glow.position.set(x, foot + h + 0.2, z - 1.3); K.add(glow); this.night(this._night);
+    // The lantern hangs beside the sign, just outside its right edge.
+    const L = fittings(K,false), iron="#312f29", copper="#997447", lx=x-w*.456, ly=foot+h+Math.min(.37,room*.51), lz=z-.227;
+    const scale=Math.min(1,w*.82,room*2.6);
+    const lamp=this.lantern=new THREE.Mesh(new THREE.CylinderGeometry(.048,.055,.14,12),
+      new THREE.MeshStandardMaterial({color:"#e8bb72",emissive:"#ffb347",roughness:.32}));
+    lamp.position.set(lx,ly,lz); lamp.scale.setScalar(scale); K.add(lamp);
+    L.box(iron,0,.141,.113,.025,.023,.254);
+    for (const s of [-1,1]) {
+      L.box(iron,s*.048,0,-.035,.009,.174,.009);
+      L.box(copper,s*.03,.112,0,.009,.07,.01,0,0,s*.44);
+      L.round(iron,0,s*.082,0,.071,.027,.071);
+      L.round(copper,0,s*.066,0,.06,.008,.06);
+    }
+    L.round(iron,0,.102,0,.044,.02,.044);
+    const cage=L.finish(); cage.position.copy(lamp.position); cage.scale.copy(lamp.scale);
+    const glow=this.glow=new THREE.PointLight("#ffb45d",0,5,1.5);
+    glow.position.set(lx+.25,ly-.28,z-.78); K.add(glow);
+    this.night(this._night);
   }
-  night(on) { this._night = !!on; if (!this.lantern) return; this.lantern.material.emissiveIntensity = on ? 3 : 0; this.glow.intensity = on ? 9 : 0; }
+  night(on) { this._night = !!on; this.stars.visible = !!on && !this._weather?.snow && !this._weather?.rain; if (!this.lantern) return; this.lantern.material.emissiveIntensity = on ? 3 : 0; this.glow.intensity = on ? 5.2 : 0; }
   dress(world, up) {
     if (this.weights) this._clear(this.weights);
     const G = this.weights = new THREE.Group(); this.group.add(G);
@@ -189,5 +280,5 @@ export class Trailhead {
   }
   update(t) { this.time.value = t; }
   _clear(g) { g.removeFromParent(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight && o.dispose) o.dispose(); for (const m of [o.material]) if (m && m !== this.woodMat && m !== this.steel) m.dispose(); }); }
-  dispose() { for (const g of [this.land, this.kiosk, this.desk, this.weights]) if (g) this._clear(g); if (this.signs) this.signs.dispose(); for (const m of [this.wood, this.speck, this.woodMat, this.steel, ...this.old]) m.dispose(); this.group.removeFromParent(); }
+  dispose() { for (const g of [this.land, this.kiosk, this.desk, this.weights, this.stars]) if (g) this._clear(g); if (this.signs) this.signs.dispose(); for (const m of [this.wood, this.speck, this.woodMat, this.steel, ...this.old]) m.dispose(); this.group.removeFromParent(); }
 }
