@@ -81,8 +81,8 @@ export function openTrip(app, want, places) {      // places: only the circuits,
       foot.append(btn(plan.friends ? "Open a room" : plan.rivals ? "Race" : jobs ? "Take the call" : "Drive", "key-amber board-go", () => start(t, true))); if (f) { const k = board.querySelector('[data-opt="' + f + '"]'); if (k) k.focus({ preventScroll: true }); } };
     board.append(rows, foot); const full = () => { const was = plan.rivals, vis = board.style.cssText; if (racing && !plan.friends) plan.rivals = 3; draw(); board.hidden = false; board.style.cssText = "visibility:hidden;left:0;top:0;width:" + clear()[2] * (clear()[2] > 700 ? 0.84 : 0.94) + "px"; const h = board.offsetHeight; board.hidden = true; board.style.cssText = vis; plan.rivals = was; draw(); return h; }, need = full();      // as high as it gets with every row out
     board.classList.toggle("flat", !view); const id = t.id; if (!view) { board.hidden = false; return; }
-    const ready = biome => { if (step !== "board" || trail.id !== id || !view || view.dead) return; view.toBoard(t.name, t.state === "TRK" ? miles(t.built.length) : app.stateName(t.state) + "  ·  " + miles(t.built.length), need, Object.assign({ biome }, sky(t))); };
-    loadLand(id).then(d => ready(d.biome), () => ready("forest"));
+    const ready = (biome, dunes = false) => { if (step !== "board" || trail.id !== id || !view || view.dead) return; view.toBoard(t.name, t.state === "TRK" ? miles(t.built.length) : app.stateName(t.state) + "  ·  " + miles(t.built.length), need, Object.assign({ biome, dunes }, sky(t))); };
+    loadLand(id).then(d => ready(d.biome, d.dunes), () => ready("forest"));
   };
   const placeBoard = () => { if (!view._board) return; const [x, y, w, h] = view.faceBox(); board.style.left = x.toFixed(1) + "px"; board.style.top = y.toFixed(1) + "px"; board.style.width = w.toFixed(1) + "px"; board.style.height = h.toFixed(1) + "px"; if (board.hidden && view.at === "board") { board.hidden = false; if (document.body.classList.contains("pad")) { const f = board.querySelector(".board-go"); if (f) f.focus({ preventScroll: true }); } } };
 
@@ -93,7 +93,7 @@ export function openTrip(app, want, places) {      // places: only the circuits,
   };
 
   // the map stands in the kind of country the last trail driven was in, always by day
-  const HOME = { biome: "slickrock", time: "trail", weather: "clear", night: false };
+  const HOME = { biome: "slickrock", dunes: false, time: "trail", weather: "clear", night: false };
   toMap();
   try {
     // (onframe: the cards follow the part of the map in view, however it was moved)

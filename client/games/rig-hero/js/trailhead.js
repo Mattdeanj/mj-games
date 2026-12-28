@@ -128,21 +128,21 @@ export class Trailhead {
     this.stars=new THREE.Points(stars,new THREE.PointsMaterial({color:"#d7e1ef",size:1.25,sizeAttenuation:false,fog:false,transparent:true,opacity:.74,depthWrite:false}));
     this.stars.visible=false; this.group.add(this.stars);
   }
-  country(biome, { rain = false, snow = false } = {}) {
-    if (this.land) this._clear(this.land); const G = this.land = new THREE.Group(), P = PALETTES[biome] || PALETTES.forest, r = seeded(713), C = a => new THREE.Color(a[0], a[1], a[2]); this.group.add(G); this.biome = biome;
+  country(biome, { rain = false, snow = false, dunes = false } = {}) {
+    if (this.land) this._clear(this.land); const G = this.land = new THREE.Group(), P = dunes && PALETTES.dunes || PALETTES[biome] || PALETTES.forest, r = seeded(713), C = a => new THREE.Color(a[0], a[1], a[2]); this.group.add(G); this.biome = biome;
     const dirt = C(P.cls[0]), green = C(P.cls[5]), rock = C(P.cls[1]), white = new THREE.Color(0.8, 0.83, 0.88), soak = rain ? 0.55 : 1, dry = biome === "slickrock" || biome === "desert";
     // the ground: a worn pull-off, then the country's own cover, rising a little away from the lot
     const rings = this.lite ? 16 : 34, seg = this.lite ? 48 : 64, pos = [], col = [], uv = [], idx = [], rise = this._rise = (x, z) => { const d = Math.hypot(x, z), k = Math.max(0, Math.min(1, (d - 13) / 45)); return k * k * (3 + 2.2 * Math.sin(x * 0.07 + 1) + 2 * Math.cos(z * 0.06)); };
-    for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) { const d = 150 * Math.pow(i / rings, 1.9), a = j / seg * Math.PI * 2, x = Math.cos(a) * d, z = Math.sin(a) * d; pos.push(x, rise(x, z), z); uv.push(x / 3.2, z / 3.2); const w = Math.max(0, Math.min(1, (d - 6 - 2.4 * Math.sin(a * 3 + 1) - 1.6 * Math.sin(a * 7)) / 5)), c = dirt.clone().lerp(dry ? dirt.clone().lerp(green, 0.35) : green, w).multiplyScalar((0.9 + 0.2 * r()) * soak); if (snow) c.lerp(white, 0.5 + 0.42 * w); col.push(c.r, c.g, c.b); }
+    for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) { const d = 150 * Math.pow(i / rings, 1.9), a = j / seg * Math.PI * 2, x = Math.cos(a) * d, z = Math.sin(a) * d; pos.push(x, rise(x, z), z); uv.push(x / 3.2, z / 3.2); const w = Math.max(0, Math.min(1, (d - 6 - 2.4 * Math.sin(a * 3 + 1) - 1.6 * Math.sin(a * 7)) / 5)), c = dirt.clone().lerp(dry ? dirt.clone().lerp(green, dunes ? 0.05 : 0.35) : green, w).multiplyScalar((0.9 + 0.2 * r()) * soak); if (snow) c.lerp(white, 0.5 + 0.42 * w); col.push(c.r, c.g, c.b); }
     for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const o = i * (seg + 1) + j; idx.push(o, o + 1, o + seg + 1, o + 1, o + seg + 2, o + seg + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const floor = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: this.speck, vertexColors: true, roughness: rain ? 0.55 : 0.97, envMapIntensity: rain ? 0.8 : 0.35 })); floor.receiveShadow = true; G.add(floor);
     // three lines of hills, each paler than the one in front
-    const tall = { alpine: 1.7, sierra: 1.45, slickrock: 0.8, desert: 0.75, prairie: 0.28, pine: 0.5, forest: 0.62 }[biome] || 0.7, far = C(P.far), cliff = C(P.cliff), mesa = dry;
+    const polar = biome === "polar", smooth = dunes || polar, tall = dunes ? 0.42 : { polar: 0.62, alpine: 1.7, sierra: 1.45, slickrock: 0.8, desert: 0.75, prairie: 0.28, pine: 0.5, forest: 0.62 }[biome] || 0.7, far = C(P.far), cliff = C(P.cliff), mesa = dry && !dunes;
     for (let k = 0; k < 3; k++) {
       const R=170+k*130, H=R*.21*tall*(.75+k*.3), n=this.lite?104:224, layers=this.lite?1:4;
       const q=[], qc=[], qi=[], tex=[], s=k*2.7, peak=biome==="alpine" || biome==="sierra";
-      const base=mesa ? new THREE.Color(biome==="desert"?"#ac6441":"#ad4d31") : peak ? cliff.clone() : green.clone();
+      const base=mesa ? new THREE.Color(biome==="desert"?"#ac6441":"#ad4d31") : peak || dunes ? cliff.clone() : green.clone();
       base.lerp(far,.22+k*.24);
       for(let j=0;j<=n;j++){
         const a=j/n*Math.PI*2;
@@ -150,13 +150,14 @@ export class Trailhead {
         let v=.57+.23*Math.sin(3*a+s)+.16*Math.sin(7*a+2*s)+.12*Math.sin(17*a+s);
         if (mesa) v=.19+.22*Math.round(v*3.6)+crag*.36;
         else if (peak) v+=.2*(1-Math.abs(Math.cos(12*a+s)))+crag;
-        else v+=crag*.36;
+        else if (dunes) v=.3+.34*Math.pow(1-Math.abs(Math.sin(4.5*a+s+.5*Math.sin(3*a))),1.5)+.26*Math.pow(1-Math.abs(Math.sin(7.5*a-s)),1.4);      // sand: long slopes up to a sharp crest
+        else if (!polar) v+=crag*.36;
         for(let l=0;l<=layers;l++) {
-          const t=l/layers, d=R*(.85+.14*t+crag*(1-t));
+          const t=l/layers, d=R*(.85+.14*t+(smooth?0:crag)*(1-t));
           const y=H*v*t-4*(1-t);
           q.push(Math.cos(a)*d,y,Math.sin(a)*d);
           tex.push(j/n*28,y/19+crag*.26);
-          const stone=base.clone().multiplyScalar(.68+.34*t+(mesa?.1*Math.cos(t*18):0)+crag*2);
+          const stone=base.clone().multiplyScalar(.68+.34*t+(mesa?.1*Math.cos(t*18):0)+(smooth?0:crag*2));
           if (snow || peak && v*t>.82+crag) stone.lerp(white,snow?.48+.41*t:.8);
           qc.push(stone.r,stone.g,stone.b);
           const u=q.length/3-1,b=u-layers-1;
@@ -169,7 +170,7 @@ export class Trailhead {
       G.add(new THREE.Mesh(h, new THREE.MeshLambertMaterial({ map, vertexColors:true, side:THREE.DoubleSide })));
     }
     // what grows here, clear of the rig, the board and the ways the camera looks from
-    const plants = headPlants(biome, this.time, this.lite), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sets = new Map(), N = this.lite ? 60 : 130;
+    const plants = headPlants(dunes ? "dunes" : biome, this.time, this.lite), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sets = new Map(), N = (this.lite ? 60 : 130) * (dunes || biome === "polar" ? 0.3 : 1);
     for (let i = 0; i < N; i++) {
       let pick = r(), k = 0; while (k < plants.kinds.length - 1 && (pick -= plants.kinds[k].share) > 0) k++; const kind = plants.kinds[k], a = r() * Math.PI * 1.5 - Math.PI * 0.25, d = (kind.tall ? 11 : 7) + Math.pow(r(), 1.3) * 48, x = Math.cos(a) * d, z = Math.sin(a) * d, v = i % 2, sc = kind.scale * (0.75 + r() * 0.5); if (z < 5 && Math.abs(x) < 9 || z>0 && Math.abs(x-7)<2.25 || biome==="prairie" && kind.tall && d<29) continue;
       const near = kind.close && d < 17, geo = near ? kind.close : kind.far[v]; let set = sets.get(geo); if (!set) sets.set(geo, set = []); set.push([x, rise(x, z) - 0.06, z, sc, r() * 6.28, 0.85 + r() * 0.3]);
@@ -177,7 +178,7 @@ export class Trailhead {
     for (const [geo, list] of sets) { const m = new THREE.InstancedMesh(geo, plants.mat, list.length), c = new THREE.Color(); list.forEach(([x, y, z, s, a, t], i) => { m.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(up, a), new THREE.Vector3(s, s, s))); m.setColorAt(i, snow ? c.set("#ffffff").multiplyScalar(1.25) : c.setRGB(t, t, t)); }); m.frustumCulled = false; G.add(m); }
     for (const k of plants.kinds) for (const q of [...k.far, k.close]) if (q && !sets.has(q)) q.dispose();
     // stones along the edge of the lot
-    const stone = new THREE.DodecahedronGeometry(1, 0), n = 26, extras = this.lite ? 0 : 162, rocks = new THREE.InstancedMesh(stone, new THREE.MeshStandardMaterial({ color: snow ? white : rock, roughness: 0.95, flatShading: true, envMapIntensity: 0.4 }), n+extras);
+    const stone = new THREE.DodecahedronGeometry(1, 0), n = 26, extras = this.lite ? 0 : 162, rocks = new THREE.InstancedMesh(stone, new THREE.MeshStandardMaterial({ color: snow ? white : polar ? C(P.cls[9] || P.cls[4]) : rock, roughness: 0.95, flatShading: true, envMapIntensity: 0.4 }), n+extras);
     for (let i = 0; i < n; i++) { const a = 0.15 + i / n * (Math.PI - 0.3), d = 8.6 + r() * 1.6, s = Math.abs(Math.cos(a)*d-7)<2.2 ? 0.015 : 0.18 + r() * r() * 0.6; rocks.setMatrixAt(i, M.compose(new THREE.Vector3(Math.cos(a) * d, s * 0.25, Math.sin(a) * d), Q.setFromEuler(new THREE.Euler(r() * 3, r() * 6, r() * 3)), new THREE.Vector3(s * 1.3, s * 0.8, s))); } rocks.castShadow = !this.lite; G.add(rocks);
         // The two wheel paths continue through an opening in the split rails.
     // Keep all furniture behind the rig, clear of the low map camera.
@@ -235,7 +236,7 @@ export class Trailhead {
     const h = 1.75, w = Math.max(0.95, Math.min(4.2, h * aspect)), { x, z, foot } = BOARD, y = foot + h / 2, box = (W, H, D, X, Y, Z, m = this.woodMat, rot) => { const g = new THREE.BoxGeometry(W, H, D), b = new THREE.Mesh(g, m); if (rot) b.rotation.z = rot; b.position.set(X, Y, Z); b.castShadow = !this.lite; b.receiveShadow = true; K.add(b); return b; };
     this.face = { x, y, z: z - 0.05, w, h };
     const dry = ["desert","slickrock"].includes(this.biome);
-    const wet = !dry && this.biome !== "prairie", snow = this._weather?.snow;
+    const wet = !dry && this.biome !== "prairie" && this.biome !== "polar", snow = this._weather?.snow;
     const room = Math.max(.12,h/share*(1-share)-.09), tall = Math.min(.5,room*.74);
     const top = foot+h+Math.min(.76,Math.max(.37,room*.92));
     const trim = fittings(K,!this.lite);

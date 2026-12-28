@@ -17,7 +17,7 @@ export function loadLand(id) {
     const b = await bytes(id), D = new DataView(b.buffer, b.byteOffset), H = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + D.getUint32(0, true)))), R = H.R; let o = 4 + D.getUint32(0, true);
     const n = H.n, x = new Float32Array(n), z = new Float32Array(n); for (let i = 0; i < n; i++, o += 4) { x[i] = R.x0 + D.getUint16(o, true) / 65535 * (R.w - 1) * R.res; z[i] = R.z0 + D.getUint16(o + 2, true) / 65535 * (R.h - 1) * R.res; }
     const [img, pic] = await Promise.all([decode(b.slice(o, o + H.png)), picture(b.slice(o + H.png), "image/webp")]), h = new Float32Array(R.w * R.h), tint = new Uint8Array(h.length * 3); for (let i = 0; i < h.length; i++) { h[i] = R.base + img.data[i] * R.q; for (let k = 0; k < 3; k++) tint[i * 3 + k] = pic.data[i * 4 + k]; }
-    return { id, biome: H.biome, arena: !!H.arena, R, h, tint, route: { x, z, n, loop: !!H.loop }, stops: H.stops };
+    return { id, biome: H.biome, dunes: !!H.dunes, arena: !!H.arena, R, h, tint, route: { x, z, n, loop: !!H.loop }, stops: H.stops };
   })();
   kept.set(id, p); p.catch(() => kept.delete(id)); return p;
 }
@@ -44,9 +44,10 @@ export class Land {
     const sediment = {
       slickrock:["#c47848","#703321"], desert:["#c89762","#694031"],
       alpine:["#8c8b81","#46454c"], sierra:["#938673","#454141"],
-      prairie:["#997446","#604333"], pine:["#795335","#43372f"]
+      prairie:["#997446","#604333"], pine:["#795335","#43372f"],
+      dunes:["#e0bd86","#a98352"], polar:["#c3d9e6","#6a5b50"], jungle:["#a4582f","#5b3222"]
     };
-    const cut = (sediment[data.biome] || ["#735437","#39322b"]).map(v=>new THREE.Color(v));
+    const cut = (sediment[data.dunes ? "dunes" : data.biome] || ["#735437","#39322b"]).map(v=>new THREE.Color(v));
     const sp=[], sc=[], si=[], uv=[];
     rim.forEach((q,i)=>{
       const x=pos[q*3],y=pos[q*3+1],z=pos[q*3+2];
