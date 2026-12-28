@@ -430,5 +430,17 @@
   "biome": "polar",
   "elevMax": 302,
   "approx": false
+ },
+ "k50": {
+  "id": "k50",
+  "length": 33410,
+  "gain": 654,
+  "lidar": 1.0,
+  "bytes": 9468643,
+  "lat": 61.755925,
+  "lon": 24.90234,
+  "biome": "boreal",
+  "elevMax": 182,
+  "approx": false
  }
 }

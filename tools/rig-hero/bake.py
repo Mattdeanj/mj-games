@@ -103,7 +103,8 @@ def _year(key):
 
 def read1m(zone, e0, n0, w, h):
     """1 m lidar heights for pixel centres e0+i, n0-j (i<w, j<h). NaN where there is none."""
-    if DEM: return DEM.heights(*np.meshgrid(e0 + np.arange(w, dtype=np.float64), n0 - np.arange(h, dtype=np.float64)))
+    if DEM == "mml": return read_mml(e0, n0, w, h)
+    if own_ground(): return DEM.heights(*np.meshgrid(e0 + np.arange(w, dtype=np.float64), n0 - np.arange(h, dtype=np.float64)))
     ck = os.path.join(CACHE, "dem1m", "%d_%.1f_%.1f_%d_%d.npy" % (zone, e0, n0, w, h))
     if os.path.exists(ck): return np.load(ck)
     os.makedirs(os.path.dirname(ck), exist_ok=True)
@@ -131,6 +132,53 @@ def read1m(zone, e0, n0, w, h):
                         log("   retry", key.split("/")[-1], ex); time.sleep(2)
     np.save(ck, out)
     return out
+
+
+DEM = None      # where the close-up heights come from: None is the USGS 1 m lidar, "mml" the Finnish 2 m lidar model
+MML = "https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/"
+
+
+def mml_sheet(E, N):
+    """The map sheet of the National Land Survey of Finland (TM35FIN division, 6 x 6 km) a point lies on, and its corner."""
+    c = int((E + 76000) // 192000) + 2; r = int((N - 6570000) // 96000)
+    x = E - (c * 192000 - 460000); y = N - (6570000 + r * 96000); name = "KLMNPQRSTUVWX"[r] + str(c); w, h = 192000.0, 96000.0
+    for _ in range(3):
+        w /= 2; h /= 2; q = 1 + 2 * int(x >= w) + int(y >= h); name += str(q); x %= w; y %= h
+    return name + "ABCDEFGH"[2 * int(x // 6000) + int(y // 6000)], E - x % 6000, N - y % 6000
+
+
+_mml = {}
+def mml_tile(E, N):
+    """One 6 km sheet of the 2 m elevation model (© National Land Survey of Finland, CC BY 4.0), row 0 in the north; None if it cannot be had."""
+    name, e0, n0 = mml_sheet(E, N)
+    if name not in _mml:
+        f = os.path.join(CACHE, "mml", name + ".tif"); os.makedirs(os.path.dirname(f), exist_ok=True)
+        if not os.path.exists(f):
+            r = requests.get(MML + name[:2] + "/" + name[:3] + "/" + name + ".tif", timeout=300); r.raise_for_status(); open(f, "wb").write(r.content)
+        with rasterio.open(f) as d:
+            a = d.read(1).astype(np.float32); T = d.transform
+            assert abs(T.c - e0) < 3 and abs(T.f - (n0 + 6000)) < 3 and T.a == 2, (name, T)
+        a[(a < -100) | (a > 2000)] = np.nan; _mml[name] = a
+    return _mml[name], e0, n0 + 6000
+
+
+def read_mml(e0, n0, w, h, step=1.0):
+    """2 m lidar heights resampled to pixel centres e0 + i * step, n0 - j * step. TM35FIN and UTM 35 (WGS84) agree to under a metre."""
+    ck = os.path.join(CACHE, "mml", "%.1f_%.1f_%d_%d_%g.npy" % (e0, n0, w, h, step))
+    if os.path.exists(ck): return np.load(ck)
+    a0 = math.floor((e0 - 12) / 2) * 2; b0 = math.ceil((n0 + 12) / 2) * 2; W = int((w * step + 32) // 2); H = int((h * step + 32) // 2)
+    g = np.full((H, W), np.nan, np.float32)          # the survey's own cells under this window: cell (r, c) is centred on a0 + 2c + 1, b0 - 2r - 1
+    x = a0
+    while x < a0 + 2 * W:
+        y = b0 - 2; xe = (x // 6000 + 1) * 6000; xe -= 0
+        while y > b0 - 2 * H - 2:
+            t, te, tn = mml_tile(x + 1, y + 1); c0 = int((x - te) // 2); r0 = int((tn - (y + 2)) // 2); c = int((x - a0) // 2); r_ = int((b0 - (y + 2)) // 2)
+            m = min(W - c, 3000 - c0); k = min(H - r_, 3000 - r0); g[r_:r_ + k, c:c + m] = t[r0:r0 + k, c0:c0 + m]; y -= 2 * k
+        x += 2 * m
+    ex = e0 + np.arange(w) * step; ny = n0 - np.arange(h) * step
+    if step > 2: g = ndimage.gaussian_filter(np.nan_to_num(g, nan=float(np.nanmedian(g))), step / 4)
+    out = ndimage.map_coordinates(g, np.meshgrid((b0 - 1 - ny) / 2, (ex - a0 - 1) / 2, indexing="ij"), order=3 if np.isfinite(g).all() else 1, mode="nearest").astype(np.float32)
+    np.save(ck, out); return out
 
 
 def terr_tile(z, x, y):
@@ -232,13 +280,23 @@ def s2_read(lat, lon, tr_inv, x0, z0, x1, z1, e_org, n_org, res=10):
 
 
 # ---------------------------------------------------------------- bake
-DEM = None        # a trail outside the lidar survey can bring its own ground: a module with heights(E, N) and picture(E, N) (antarctica.py)
+# DEM can also be a module of its own, for ground outside the lidar surveys: heights(E, N) and picture(E, N), as in antarctica.py.
+def own_ground(): return DEM is not None and DEM != "mml"
 
 
-def snap_to_roadbed(px, pz, zone, e_org, n_org, reach=6):
+def nudge_line(px, pz, nudge):
+    """Slide the line sideways where the map is further off the road than `snap_to_roadbed` can see. `nudge`: [metre along
+    the line, metres to the left of travel], read off the lidar, nothing outside the first and last."""
+    i = np.arange(len(px)); k = np.array(nudge, float); off = np.where((i < k[0, 0]) | (i > k[-1, 0]), 0, np.interp(i, k[:, 0], k[:, 1])); off = ndimage.gaussian_filter1d(off, 12.0, mode="nearest")
+    tx, tz = np.gradient(px), np.gradient(pz); ln = np.hypot(tx, tz) + 1e-9
+    return px + tz / ln * off, pz - tx / ln * off
+
+
+def snap_to_roadbed(px, pz, zone, e_org, n_org, reach=6, ease=2.0):
     """The mapped line is drawn by hand and sits a few metres off the real wheel tracks in places, which on
     1 m lidar can put it over a cut bank or along a sidehill. Slide it sideways (never more than `reach`
-    metres) onto the bench the lidar shows: the ground itself is not touched."""
+    metres) onto the bench the lidar shows: the ground itself is not touched. `ease`: over how many 2-point steps the
+    slide is evened out; a fast road wants it long, so that moving the line over adds no bends of its own."""
     blocks = {}
     def sample(X, Z):
         out = np.full(X.shape, np.nan, np.float32)
@@ -266,7 +324,7 @@ def snap_to_roadbed(px, pz, zone, e_org, n_org, reach=6):
     j = int(np.argmin(cost)); sel = np.zeros(len(x), int)
     for i in range(len(x) - 1, -1, -1):
         sel[i] = j; j = back[i, j]
-    off = ndimage.gaussian_filter1d(offs[sel], 2.0, mode="nearest")
+    off = ndimage.gaussian_filter1d(offs[sel], ease, mode="nearest")
     off[0] = 0                                    # the trailhead stays where the map puts it
     log("  line moved onto the roadbed: mean %.1f m, most %.1f m" % (np.abs(off).mean(), np.abs(off).max()))
     xs = x + nx[:, 0] * off; zs = z + nz[:, 0] * off
@@ -290,12 +348,12 @@ def polar_meta(P, loc, at_ll):
 
 
 def bake(tid):
-    import trails
-    T = trails.TRAILS[tid]
-    paved = bool(T.get("paved"))
     global DEM
-    DEM = None
-    if T.get("dem") == "rema":
+    import trails
+    T = trails.TRAILS[tid]; DEM = None
+    paved = bool(T.get("paved"))
+    if T.get("dem") == "mml": DEM = "mml"
+    elif T.get("dem") == "rema":
         import antarctica as DEM
         DEM.fetch()
     if not T.get("route") and not T.get("line"):
@@ -327,10 +385,11 @@ def bake(tid):
     s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]
     L = float(s[-1]); n = int(L) + 1
     si = np.linspace(0, L, n)
-    px = ndimage.gaussian_filter1d(np.interp(si, s, px), 2.5, mode="nearest")
-    pz = ndimage.gaussian_filter1d(np.interp(si, s, pz), 2.5, mode="nearest")
+    px = ndimage.gaussian_filter1d(np.interp(si, s, px), float(T.get("line_ease", 2.5)), mode="nearest")
+    pz = ndimage.gaussian_filter1d(np.interp(si, s, pz), float(T.get("line_ease", 2.5)), mode="nearest")
+    if T.get("nudge"): px, pz = nudge_line(px, pz, T["nudge"])
     if T.get("lidar", True) and T.get("snap", True):
-        px, pz = snap_to_roadbed(px, pz, zone, e_org, n_org)
+        px, pz = snap_to_roadbed(px, pz, zone, e_org, n_org, ease=float(T.get("snap_ease", 2.0)))
         px = ndimage.gaussian_filter1d(px, 2.0, mode="nearest"); pz = ndimage.gaussian_filter1d(pz, 2.0, mode="nearest")
     # smoothing shortens the line, so space it at exactly 1 m again: point k is then k metres along,
     # which the zone, ford and rock placement below rely on
@@ -383,9 +442,10 @@ def bake(tid):
     GX, GZ = np.meshgrid(gx, gz)
     glon, glat = tr_inv.transform(e_org + GX, n_org - GZ)
     tz = 14 if max(gw, gh) * MIDRES < 30000 else 13
-    if DEM: midh = ndimage.gaussian_filter(DEM.heights(e_org + GX, n_org - GZ), 0.4)
+    if own_ground(): midh = ndimage.gaussian_filter(DEM.heights(e_org + GX, n_org - GZ), 0.4)
     else: midh = Terr(tz, glon.min() - 0.002, glat.min() - 0.002, glon.max() + 0.002, glat.max() + 0.002).sample(glon, glat).astype(np.float32)
     midh = ndimage.gaussian_filter(midh, 0.6)
+    if DEM == "mml": midh = read_mml(e_org + gx[0], n_org - gz[0], gw, gh, float(MIDRES))      # the survey covers the whole country: the far side of the lake is real too
     street = bool(T.get("street")); town = None; pin_h = None
     if street:
         # A circuit through a town. The elevation tiles see roofs, cliffs and quay walls as one blur, so the ground is
@@ -411,7 +471,7 @@ def bake(tid):
     FX, FZ = np.meshgrid(fx0 + np.arange(fn) * fres, fz0 + np.arange(fn) * fres)
     flon, flat = tr_inv.transform(e_org + FX, n_org - FZ)
     zf = int(np.clip(round(math.log2(40075000 * math.cos(math.radians(lat0)) / 256 / fres)), 7, 12))
-    farh = DEM.heights(e_org + FX, n_org - FZ, False) if DEM else Terr(zf, flon.min() - 0.01, flat.min() - 0.01, flon.max() + 0.01, flat.max() + 0.01).sample(flon, flat)
+    farh = DEM.heights(e_org + FX, n_org - FZ, False) if own_ground() else Terr(zf, flon.min() - 0.01, flat.min() - 0.01, flon.max() + 0.01, flat.max() + 0.01).sample(flon, flat)
     farh = np.maximum(farh, -50)
     if street: farh[farh < 0.6] = SEA_BED          # far out the tiles' own zero is the sea
     fbase = math.floor(float(farh.min()))
@@ -486,7 +546,7 @@ def bake(tid):
     cres = 10
     while (cx1 - cx0) / cres > 2048 or (cz1 - cz0) / cres > 2048: cres *= 2
     CX, CZ = np.meshgrid(cx0 + (np.arange((cx1 - cx0) // cres) + 0.5) * cres, cz0 + (np.arange((cz1 - cz0) // cres) + 0.5) * cres)
-    s2 = (DEM.picture(e_org + CX, n_org - CZ)[0], np.zeros(CX.shape, np.float32)) if DEM else s2_read(lat0, lon0, tr_inv, cx0, cz0, cx1, cz1, e_org, n_org, cres)
+    s2 = (DEM.picture(e_org + CX, n_org - CZ)[0], np.zeros(CX.shape, np.float32)) if own_ground() else s2_read(lat0, lon0, tr_inv, cx0, cz0, cx1, cz1, e_org, n_org, cres)
     biome = trails.biome(T)
     if s2: rgb, ndvi = s2
     snow_map = None
@@ -698,7 +758,7 @@ def bake(tid):
         if T.get("survey"):
             # a road the 1 m lidar survey covers (`survey`, Pikes Peak): the survey already holds the road, its cuts and
             # its fills, so the road's rise and fall is the survey's own along the line, only smoothed enough to drive fast
-            hc = ndimage.gaussian_filter1d(hc_survey, 5.0, mode="nearest"); nat_line = hc.copy()
+            hc = ndimage.gaussian_filter1d(hc_survey, float(T.get("survey_ease", 5.0)), mode="nearest"); nat_line = hc.copy()
         elif road:
             # the tiles see the mountain over a tunnel, not the road in it: run the road straight between its mouths.
             # Then a long easing, because 30 m tiles on a mountainside put a hand-drawn line up and down the slope.
@@ -758,6 +818,7 @@ def bake(tid):
             # the tightest bends (under 38 m) get one whether or not there is a drop: that is where the hay bales go
             tight_l = ndimage.binary_dilation(kap > 1 / 38, np.ones(15, bool)); tight_r = ndimage.binary_dilation(kap < -1 / 38, np.ones(15, bool))
             rails = ((((rails & 1) > 0) & out_l) | tight_l) * 1 + ((((rails & 2) > 0) & out_r) | tight_r) * 2
+        elif T.get("rails") == "none": rails[:] = 0          # a gravel road through the woods has none
         for ka, kb in tunnels: rails[ka:kb + 1] = 3
         # a mapped bridge: the bank under it stands as a wall (js/track.js faces it with stone arches), a parapet on both sides
         for a_, b_ in T.get("bridge", []):
@@ -851,7 +912,7 @@ def bake(tid):
             cls[(nd > 0.25) & (nd < 0.55) & (slope < 18)] = GRASS
             if biome["sandy"]: cls[(nd < 0.2) & (slope < 12)] = SAND
             cls[slope > biome["rock_slope"]] = ROCK
-            cls[(relief > 3.2) & (slope > 22)] = ROCK
+            cls[(relief > 3.2) & (slope > biome.get("rock_rough", 22))] = ROCK
         tread = smooth(2.7, 1.3, d)
         on_rock = cls == ROCK
         cls[(tread > 0.5) & ~on_rock] = GRAVEL if biome["gravel"] else DIRT
@@ -870,8 +931,13 @@ def bake(tid):
                 cls[(sn > 0.5) & (d > hw + 30)] = SNOW
         if paved and road:
             # a mountain road: a gravel shoulder, then whatever the mountainside is; the forest comes close
-            cls[d < hw + 1.7] = GRAVEL; cls[d < hw + 0.6] = ASPHALT
-            veg = veg * smooth(hw + 4, hw + 9, d); tread = smooth(hw + 1.2, hw, d)
+            if T.get("gravel"):
+                # a gravel road through the forest: the packed road, a loose edge, a mown grass verge, then the trees close in
+                cls[d < hw + 4.2] = GRASS; cls[d < hw + 0.75] = GRAVEL
+                veg = veg * smooth(hw + 3.4, hw + 6.5, d); tread = smooth(hw + 0.4, hw - 0.7, d)
+            else:
+                cls[d < hw + 1.7] = GRAVEL; cls[d < hw + 0.6] = ASPHALT
+                veg = veg * smooth(hw + 4, hw + 9, d); tread = smooth(hw + 1.2, hw, d)
         elif paved:
             cls[d < hw + 7] = GRASS; cls[d < hw + 0.6] = ASPHALT
             veg = veg * smooth(hw + 9, hw + 16, d); tread = smooth(hw + 1.2, hw, d)
@@ -1066,7 +1132,7 @@ def bake(tid):
             he, hn = tr.transform(*np.array(b_["p"]).T); q = np.c_[np.asarray(he) - e_org, -(np.asarray(hn) - n_org)]
             dq, iq = tree.query(q)
             if dq.min() < hw_ + 2.5 or dq.min() > 160 or bore[iq].any(): continue
-            side.append({"k": "b", "h": b_["h"], "p": [[round(float(x), 1), round(float(z), 1)] for x, z in q]})
+            side.append({"k": "b", "h": b_["h"], **({"c": "yellow"} if b_.get("yellow") else {}), "p": [[round(float(x), 1), round(float(z), 1)] for x, z in q]})
         def ground_at(xs, zs):
             # the finished close-up ground at points (what the game drives and draws); the coarse ground where there is none.
             # By now the coarse heights have been rewritten from the close-up tiles, so natural() would count a gully or a
@@ -1115,7 +1181,9 @@ def bake(tid):
             RD_ = T["raceday"]
             road_meta["raceday"] = {"crowds": [{"name": c_["name"], "s0": at_(c_["a"]), "s1": at_(c_["b"]), "n": c_["n"]} for c_ in RD_.get("crowds", [])],
                                     "lots": [loc_(l_["p"]) for l_ in RD_.get("lots", [])], "miles": [{"n": m_["n"], "name": m_.get("name"), "s": at_(m_["p"])} for m_ in RD_.get("miles", [])],
-                                    "cog": [loc_(c_) for c_ in RD_.get("cog", [])]}
+                                    "cog": [loc_(c_) for c_ in RD_.get("cog", [])], **({"rally": True} if RD_.get("rally") else {})}
+        if T.get("gravel"): road_meta["gravel"] = True
+        if T.get("rally"): road_meta["rally"] = {"splits": [at_(q) for q in T["rally"]["splits"]], "record": T["rally"]["record"]}      # a timed special stage (js/rally.js)
         log("  road: %d tunnels and sheds, %d bored (%s m), barriers on %.0f%% of the sides, %d buildings, %d lakes" % (len(tunnels), len(bores), ", ".join(str(b - a) for a, b in bores), 50 * np.mean((rails & 1) + (rails >> 1)), len(side), len(lakes)))
     places = [{"name": n_, "s0": at_ll([lo_, la_])} for n_, lo_, la_ in T.get("places", [])]
     meta = {
