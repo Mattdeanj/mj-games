@@ -611,7 +611,7 @@ export class Vehicle {
     // throttle feel by terrain mode
     let expo = this.mode === "rock" ? 1.7 : this.mode === "slippery" ? 1.5 : this.mode === "sand" ? 0.8 : 1.15;
     // Up to speed on pavement in high range the pedal answers as a road car's does: most of the engine by three quarters of the way down. On the trail, and in a bend or a slide, it stays as fine as it was.
-    if (!tcLow && !this.box.loose && this.mode === "auto") expo += (ROAD_PEDAL[0] - expo) * Math.max(0, Math.min(1, (Math.abs(fwd) - ROAD_PEDAL[1]) / ROAD_PEDAL[2])) * (1 - Math.min(1, Math.abs(input.steer) / 0.3));
+    if (!tcLow && !this.box.loose && this.mode === "auto" && !this.fine) expo += (ROAD_PEDAL[0] - expo) * Math.max(0, Math.min(1, (Math.abs(fwd) - ROAD_PEDAL[1]) / ROAD_PEDAL[2])) * (1 - Math.min(1, Math.abs(input.steer) / 0.3));
     const thr = Math.pow(Math.abs(drive), expo), dir = drive < 0 ? -1 : 1;
     // The pedal's first touch (BASE_GAS) asks for a pace, not a push: about 5 mph in low range and 10 mph in high.
     // The engine gives what that pace needs, up hill or on the flat. Travel past the first touch adds real throttle
@@ -703,7 +703,7 @@ export class Vehicle {
     const loose = aidMode === 0 && (dirt && (rwd || this.road.split && this.tc === "4H" || wild > 0) || road) ? Math.max(0, Math.min(1, (this.speed - TC_LOOSE[0]) / (TC_LOOSE[1] - TC_LOOSE[0]))) * (dirt ? rwd || this.road.split ? 1 : wild : Math.max(0, Math.min(1, Math.max((Math.abs(input.steer) - 0.1) / 0.3, (Math.abs(w[1]) - 0.1) / 0.3)))) : 0;
     // Pulling away on pavement in high range, with the switch On: the real systems are at work from the first turn of the wheels. Ours woke at 9 mph,
     // by when the tyres had been spun up 20 mph past the road and the engine had been through first gear without the rig going anywhere.
-    const off = (go ? !rwd : aidMode === 0) && !tcLow && W[2].surf === ASPHALT && W[3].surf === ASPHALT && (rwd || W[0].surf === ASPHALT && W[1].surf === ASPHALT) ? 1 : 0;
+    const off = !(this.fine && Math.abs(input.steer) > 0.3) && (go ? !rwd : aidMode === 0) && !tcLow && W[2].surf === ASPHALT && W[3].surf === ASPHALT && (rwd || W[0].surf === ASPHALT && W[1].surf === ASPHALT) ? 1 : 0;
     const tcA = go ? 1 : aidMode === 2 || this.burn ? 0 : Math.max(aid, loose, off);
     if (tcA > 0) {
       // traction control: the engine is held to what the driven tyres have left after cornering, so power cannot spin the rig

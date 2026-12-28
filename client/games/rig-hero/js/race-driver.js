@@ -317,8 +317,10 @@ export class RaceDriver {
     } else if (rough < 0.05) {
       this._smooth += Math.abs(sp) * dt;
       if (this._smooth > 6 && !this._stuck) v.frontLock = false;
-      if (this._smooth > 14 && !v.kit.rlAuto) v.rearLock = false;
-      if (this._smooth > 30 && v.tc === "4L" && Math.abs(grade) < 0.18 && (Math.abs(sp) < 4 || L.prep) && v.kit.ranges.indexOf("4H") >= 0) {      // (one who knows the rig changes up on the move)
+      if (this._smooth > 14 && !this._stuck && !v.kit.rlAuto) v.rearLock = false;
+      // (Not while it is stuck: this undid low range and the locker as fast as the rules for a stuck rig put them in, so it never got
+      // as far as backing off, and leaned on a wall in Boston until it was put back on the road.)
+      if (this._smooth > 30 && !this._stuck && v.tc === "4L" && Math.abs(grade) < 0.18 && (Math.abs(sp) < 4 || L.prep) && v.kit.ranges.indexOf("4H") >= 0) {      // (one who knows the rig changes up on the move)
         v.setTC("4H"); if (!v.kit.swayAuto) v.sway = false; }
       // still in low range where it could be going faster than that will: change up on the move. (It used to wait until it was
       // down to a walk, which on an open road was never, and drove the whole race at 33 mph.)

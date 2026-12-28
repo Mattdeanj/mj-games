@@ -112,7 +112,7 @@ export function gearingOf(rig, gearIds) {
 // SWAP_TOP (m/s): past that the axle is geared to suit it (the 19,000 rpm V10 pulled a
 // K5 to 140 mph in first). TOP_LEAST (m/s): what top gear is good for at the very least, whatever tires it stands on. 0 for a rig whose gearing nobody published (GUESSED): there the top speed still sets it.
 const GUESSED = ["tumbler", "red-bull-rb1", "porsche-gt3-rs", "lancia-delta-s4"];
-const SWAP_FIRST = 1.25, SWAP_TOP = 50, EV_RED = 6000, TOP_LEAST = 22.4;
+const SWAP_FIRST = 1.25, SWAP_TOP = 80, EV_RED = 6000, TOP_LEAST = 22.4;
 export function redlineSpeed(rig, gearIds) {
   const c = axleChoices(rig, gearIds); if (!c || GUESSED.indexOf(rig.id) >= 0) return 0;
   const own = boxOf(rig, engineOf(rig, [])), e = engineOf(rig, idsOf(gearIds)), b = boxOf(rig, e); if (own.kind === "ev" && !rig.ev) return 0;
