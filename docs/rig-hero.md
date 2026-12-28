@@ -4527,10 +4527,33 @@ Measured with a made-up driver who presses and lets go to hold a speed, 0.2 s la
 Climbing, 124 obstacle tries a row (two rigs, eight trails, 37s and lockers, low range), key held down: 92, 93 and 96 cleared before and 92, 95 and
 98 now, from 6, 3 and 20 m back. Kept to 9 mph by letting go and pressing again it is a little worse: 67 and 59 before, 59 and 57 now. Tried and left out:
 building faster when the rig is not gaining speed, or on a climb. Both brought most of the wheelspin back and cleared about as many.
-Paved roads were measured too (all at once, against building): no clear gain, so they are left alone.
+Paved roads were measured too (all at once, against building): no clear gain, so they were left alone (fast bends since run 85, below).
 
 Checks: `tests/keys.mjs` (new part), mechanics, thumb, gamepad, coach-ui, kid, fly, release, split, drive, syntax, types. The driver is made
 up: nobody has tried real keys.
+## The brake key, and the gas key in a paved bend (`BEND_GAS` in `js/input.js`; hourly run 85, 2026-12-27)
+
+**The brake on a key was measured and stays as it is**, all or nothing. A made-up driver who presses and lets go 0.2 s late, 60 s a drive, on the steepest
+falls of seven trails (three rigs, 2.5 to 20 mph, high and low range), seven dirt trails and four paved roads, against four keys that build up and a
+perfect pedal. Off the pavement a softer key changed nothing that could be told from chance: slides, time off the trail and rolls went either way, and so did the
+perfect pedal's. On pavement it runs further past the speed wanted before a bend (metres past it up by 10 to 110%), which is what a brake is for.
+
+What the paved drives did show: tall rigs ran wide where the gas key was pressed again in the middle of a bend, the whole engine at once with the wheel hard over.
+Now, on pavement, faster than 18 mph and with the wheel past 35%, the key pressed again starts at 20% and builds in 0.8 s; once the wheel comes
+straight the rest comes in a quarter of a second. A key held on into the bend is not taken back. Aids On only: with Sport or Off, in the arena, on the drag strip, in the air and with the
+handbrake it is as before (`input.bends`, set by the game). Phone and controller pedals are not touched.
+
+| six rigs, 60 s a drive | before | now |
+|---|---|---|
+| Nürburgring, Transfăgărășan, Pikes Peak (198 drives): seconds with the rig off the road | 97 | 46 |
+| same: spun, rolled or well off the road | 15 | 13 (no real change) |
+| same: average speed | 40.3 mph | 40.2 mph |
+| Monaco, Salt Lake City, Boston (54 drives): seconds off the road | 71 | 68 |
+
+Building over 0.4 and 1.3 s was tried too, 96 drives each: 51 s off the road before, 26 with the quicker one, 16 with this one, 14 with the slower, which cost speed.
+
+Checks: `tests/keys.mjs` (new part), mechanics, thumb, gamepad, coach-ui, kid, fly, release, split, drive, syntax, types. The driver is made up; not driven by hand.
+
 ## Signs, rebuilt
 
 Every sign used to be a flat, unlit rectangle with a post through its middle. They are now built things, made by one
