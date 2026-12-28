@@ -2,7 +2,7 @@
 // people in them, catch fences, crash barriers, lamps, trees and the painted grid. Where things stand comes from
 // meta.paved (tools/rig-hero/trackside.py and street.py say what is the map's and what is a rule); how they look is here.
 import * as THREE from "../vendor/three.module.min.js";
-import { townTrees } from "./scenery.js";
+import { townTrees, scannedTrees } from "./scenery.js";
 
 const CELL = 160;            // buildings are drawn in squares this size, so the ones behind the camera cost nothing
 const SHOP = 3.9, FLOOR = 3.2;
@@ -220,10 +220,11 @@ export class Street {
     const T = townTrees(this.time), list = this.P.trees || [], R = rng(41); this.own.push(T.mat, T.depth); this.groves = [];
     T.kinds.forEach((g, k) => { const at = list.filter(q => q[2] === k); if (!at.length) { g.near.dispose(); g.far.dispose(); return; }
       const M = at.map(q => new THREE.Matrix4().compose(new THREE.Vector3(q[0], this.w.height(q[0], q[1]) - 0.1, q[1]), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.283), new THREE.Vector3().setScalar(0.85 + R() * 0.4)));
-      const make = geo => { const im = new THREE.InstancedMesh(geo, T.mat, at.length); im.customDepthMaterial = T.depth; im.frustumCulled = false; im.count = 0; this.t.group.add(im); return im; }; const near = make(g.near), far = make(g.far); near.castShadow = true; this.groves.push({ at, M, near, far }); });
+      const make = geo => { const im = new THREE.InstancedMesh(geo, T.mat, at.length); im.customDepthMaterial = T.depth; im.frustumCulled = false; im.count = 0; this.t.group.add(im); return im; }; const near = make(g.near), far = make(g.far); near.castShadow = true; this.groves.push({ at, M, near, far, kind: ["palm", "oak", "stonepine"][k] }); });
     this._lod(this.w.px[0], this.w.pz[0]);
+    if (this.t.high) scannedTrees(this.groves.map(g => ({ type: g.kind, near: g.near, far: g.far })), this.time, () => this.gone, this.own);
   }
   _lod(x, z) { this.lx = x; this.lz = z; for (const g of this.groves) { let a = 0, b = 0; g.at.forEach((q, i) => { if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < 8100) g.near.setMatrixAt(a++, g.M[i]); else g.far.setMatrixAt(b++, g.M[i]); }); g.near.count = a; g.far.count = b; g.near.instanceMatrix.needsUpdate = g.far.instanceMatrix.needsUpdate = true; } }
   update(dt, x, z) { this.time.value += dt; if (Math.hypot(x - this.lx, z - this.lz) > 20) this._lod(x, z); }
-  dispose() { for (const m of this.own) { if (m.map) m.map.dispose(); m.dispose(); } }
+  dispose() { this.gone = true; for (const m of this.own) { if (m.map) m.map.dispose(); m.dispose(); } }
 }

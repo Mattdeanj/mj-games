@@ -25,6 +25,7 @@ const SCENES = [
   ["db5", "?trail=t34&rig=aston-db5&gear=nitrous"],
   ["roadster", "?trail=t34&rig=tesla-roadster&gear=nitrous"],
   ["tank", "?trail=t34&rig=m1-abrams&gear=winch,shovel,drone-survey&convoy=ford-bronco"],      // its round key is Fire, and it has no rig controls to fold out
+  ["walker", "?trail=t34&rig=ibex-walker&gear=winch,shovel,drone-survey&convoy=ford-bronco"],
   ["delorean", "?trail=t34&rig=delorean&gear=nitrous"],
   ["lever", "?trail=t34&rig=red-bull-rb1&gear=nitrous,thrusters"],
   ["drag", "?trail=k3&rig=porsche-gt3-rs&gear=nitrous"],

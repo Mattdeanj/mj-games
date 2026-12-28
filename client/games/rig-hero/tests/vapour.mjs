@@ -11,7 +11,7 @@ const rig = RIG["tesla-roadster"];
 const world = { ground: (x, z) => 0.04 * x + 0.08 * z, surface: () => ASPHALT };
 for (const [quality, budget] of [
   ["low", 400],
-  ["medium", 1200],
+  ["medium", 2000],
   ["high", 2000],
 ]) {
   for (const reduced of [false, true]) {

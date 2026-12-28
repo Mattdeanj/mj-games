@@ -31,7 +31,7 @@ function clump(seed) {
 export class FarWoods {
   // `tint(x, z)`: the satellite picture's colour there as linear [r, g, b], or null outside it
   constructor(scene, world, tint, quality) {
-    this.scene = scene; this.world = world; this.tint = tint; this.reach = quality === "high" ? 900 : 620; this.tiles = new Map(); this.at = null;
+    this.scene = scene; this.world = world; this.tint = tint; this.reach = quality !== "low" ? 900 : 620; this.tiles = new Map(); this.at = null;
     this.geo = [clump(11), clump(57), clump(203)]; this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const near = world.meta.near, L = near.size; this.L = L; this.near = new Set(); for (const p of near.packs) for (const t of p.tiles) this.near.add(t[0] + "," + t[1]);
     this.live = new Set(); this.road = new Set();      // squares whose own trees are drawn now; and 16 m squares on or beside the road, kept clear

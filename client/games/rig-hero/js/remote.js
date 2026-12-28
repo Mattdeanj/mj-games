@@ -11,6 +11,9 @@ import { STRAP_REACH } from "./convoy.js";
 import { lineTo, tether, closing, gapOf, winchPull, SNAP, IN } from "./tie.js";
 import { WINCH_REACH } from "./aim.js";
 import { LAUNCH } from "./cannon.js";
+import { Husk, pod, remake } from "./batpod.js";
+import { POD } from "./rigs.js";
+import { Grime } from "./grime.js";
 
 export const SEND_HZ = 15;
 const DELAY = 0.13, COAST = 0.35, LOST = 4;
@@ -18,7 +21,7 @@ const TC = ["2H", "4H", "4L"];
 
 // What one report holds, as plain numbers (the server passes on nothing else):
 // 0 time, 1-3 position, 4-7 orientation, 8-10 velocity, 11 steer, 12-15 spring travel, 16-19 wheel turn,
-// 20 flags, 21 distance along the trail, 22 wheel slip (four digits), 23 which trail (the letter's code and the number), so
+// 20 flags (128: the Tumbler's driver is on the Batpod), 21 distance along the trail, 22 wheel slip (four digits), 23 which trail (the letter's code and the number), so
 // that a driver still on the last trail, or already on the next, is not drawn on this one; 24 the sender's round trip to the server (ms);
 // and with their winch line on another driver (tie.js): 25 its length, 26 2 when it is doubled, else 1 (0, 0 with none, where more follows)
 // A rig with a gun (js/cannon.js) then adds 27 where its turret points, 28 how high the gun is, 29 how many rounds it has fired, 30-32 where the last one went.
@@ -31,7 +34,7 @@ export const trailNo = id => id ? id.charCodeAt(0) * 1000 + (+id.slice(1) || 0) 
 const r3 = x => Math.round(x * 1000) / 1000, r4 = x => Math.round(x * 10000) / 10000;
 export function pack(veh, s, inp, t, ms = 0) {
   const W = veh.wheels, p = veh.p, q = veh.q, v = veh.v;
-  const flags = Math.max(0, TC.indexOf(veh.tc)) | (veh.rearLock ? 4 : 0) | (veh.frontLock ? 8 : 0) | (veh.sway ? 16 : 0) | (inp && (inp.brake > 0.05 || inp.handbrake) ? 32 : 0) | (inp && inp.reverse ? 64 : 0);
+  const flags = Math.max(0, TC.indexOf(veh.tc)) | (veh.rearLock ? 4 : 0) | (veh.frontLock ? 8 : 0) | (veh.sway ? 16 : 0) | (inp && (inp.brake > 0.05 || inp.handbrake) ? 32 : 0) | (inp && inp.reverse ? 64 : 0) | (veh.rig.pod ? 128 : 0);
   let slip = 0; for (let i = 0; i < 4; i++) slip = slip * 10 + Math.min(9, Math.round((W[i].slip || 0) * 9));
   const G = veh.gun, h = G && G.hit, R = veh.rammed, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : veh.blasts ? [veh.blasts.size, 0, veh.blasts.n, ...veh.blasts.p.map(r3)] : R ? [0, 0, 0, 0, 0, 0] : []; if (R) gun.push(R.id, r3(R.x), r3(R.z), r3(R.turn), R.key);
   const S = veh.sight; if (G || veh.blasts) { if (!R) gun.push(0, 0, 0, 0, 0); gun.push((veh.firing || 0) + LAUNCH * (veh.launched || 0), S ? r3(S.yaw) : 0, S ? r3(S.el) : 0); }
@@ -57,6 +60,7 @@ function plate(name, talking, level = null) {
 
 export class RemoteRig {
   constructor(game, who, rig, asset) {
+    this.pod = false;
     this.remote = true; this.near = !!who.near; this.g = game; this.w = game.world; this.id = who.id; this.name = who.name; this.rig = rig; this.gear = new Set(who.gear || []);
     this.veh = new Vehicle(rig, this.gear, this.w, { rockMu: this.w.meta.biome === "slickrock" ? 1.16 : 1 });
     this.model = buildRig(rig, this.veh, this.gear, asset); this.model.root.visible = false; game.scene.add(this.model.root);
@@ -98,7 +102,7 @@ export class RemoteRig {
   // Set the rig where it was DELAY ago. Once a frame.
   advance(dt, now) {
     this.quiet += dt; const b = this.buf; if (!this.seen || !b.length) return;
-    this.veh.time += dt;
+    this.veh.time += dt; if (this.rig.jet) this._bike(b[b.length - 1]);
     const t = now + this.lead - (this.near ? 0 : this.delay);      // (the other half of a split screen reports every frame: nothing to wait for)
     { const K = this.kick, O = this.off, e = Math.exp(-dt / YIELD), f = Math.exp(-dt / BACK); for (let i = 0; i < 3; i++) { O[i] = (O[i] + K[i] * dt) * f; K[i] *= e; } const l = Math.hypot(O[0], O[1]); if (l > GIVE) { O[0] *= GIVE / l; O[1] *= GIVE / l; } }
     while (this.due.length && this.due[0][0] <= t) this._struck(this.due.shift());
@@ -142,6 +146,15 @@ export class RemoteRig {
     v.wade = wet ? 0.3 : 0; if (v.tracks) v.tracks.follow(W);
     if (v.gun && A.length > 32 && B.length > 32) { let d = B[27] - A[27]; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; v.gun.yaw = A[27] + d * f; v.gun.el = L(28); }
     this.firing = B[38] || 0; if (!v.gun && A.length > 40 && B.length > 40) { const S = v.sight || (v.sight = { yaw: 0, el: 0, far: 90, aim: null, off: false }); S.yaw = L(39); S.el = L(40); }
+  }
+  // Their Tumbler has become the Batpod, or the Batpod a Tumbler again. told: by a message of its own (a derby), which can be here before
+  // the first report that shows it.
+  _bike(a) { const on = !!(a[20] & 128); if (on === !!this.pod) { this.podAt = 0; return; } if (this.podAt && this.veh.time - this.podAt < 3) return; this.become(on); }
+  become(on, told) {
+    if (!!this.pod === on || !this.rig.jet) return; const K = this.g.stock, need = on ? POD : this.rig; if (!K.has(need)) return void K.fill(need); if (on) K.fill(this.rig); const asset = K.take(need), g = this.g, v = this.veh, old = this.model, at = v.p.slice(), q = v.q.slice(), u = v.v.slice(); this.pod = on; this.podAt = told ? v.time || 1e-3 : 0; for (const h of g.husks ? g.husks.slice() : []) if (h.of === this) h.clear();
+    if (on) { pod(v, this.w); if (this.seen) { const h = new Husk(g, old.root, at, g.heat ? 7 : 40); h.of = this; } else g.scene.remove(old.root); this.model = buildRig(v.rig, v, new Set(), asset); }
+    else { g.scene.remove(old.root); remake(v, this.rig, this.gear, this.w); this.model = buildRig(this.rig, v, this.gear, asset); }
+    v.p = at; v.q = q; v.v = u; v._basis(); this.model.root.visible = this.seen; g.scene.add(this.model.root); if (this.grime) this.grime = new Grime(this.model, v, g._grimeCols[0], g._grimeCols[1]); if (g.derby) g.derby.changed(this, old);
   }
   ahead() { return this.s > this.g.s; }
   place() { /* its own driver places it */ }
@@ -224,6 +237,7 @@ export class RemoteRig {
   }
   sync() { if (this.seen) this.model.sync(this.inp); }
   dispose() {
+    for (const h of this.g.husks ? this.g.husks.slice() : []) if (h.of === this) h.clear();
     if (this.strap) this.unstrap(false); this.unwinch(false); this.untie(false);
     this.g.scene.remove(this.tag); for (const t of this._plates ? this._plates.values() : [this.tag.material.map]) t.dispose(); this.tag.material.dispose();
     this.model.dispose && this.model.dispose();

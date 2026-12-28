@@ -13,7 +13,7 @@ export function field(w, pit, rigs, level, seed = 1) {
   return cars;
 }
 export function heat(w, pit, cars, max = 480) {
-  let ms = 0, n = 0, hits = 0; const H = new Heat(pit, cars, e => { if (e === "hit") hits++; }), aim = c => { const m = c.veh.m; return [-m[6], -m[7], -m[8]]; };
+  let ms = 0, n = 0, hits = 0; const H = new Heat(pit, cars, e => { if (e === "hit") hits++; }), aim = c => { const m = c.veh.m, T = c.veh.rig.cannon && c.drv.goal && c.drv.goal.veh; if (T) { const q = [0, 1, 2].map(i => T.p[i] - c.veh.p[i]), L = Math.hypot(...q) || 1; return q.map(x => x / L); } /* (a turret turns to it) */ return [-m[6], -m[7], -m[8]]; };
   while (H.t < max && !H.done) {
     const t = H.t;
     for (const c of cars) {
