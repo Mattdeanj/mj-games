@@ -2023,6 +2023,8 @@ The shell follows curved cross sections, with separate lamp pockets, bed liner, 
 Its nose is one curved surface: `skin` turns the corner in plan (`corner`, `lean`, `turn`), and `wrap(u, y)` walks along it
 from the centre line, so the lamps, grille, letters and bumper are outlines drawn on that surface with `panels.mjs` and
 bend round into the wing. Move a lamp by moving its outline, not by placing boxes in front of the body.
+The Bronco Raptor and Wrangler 392 (`hero.mjs`) have their noses made the same way: `cornerNose` in `nose.mjs` is the
+surface, `raptorFace` and `wranglerFace` draw on it, and the bonnet is one sheet whose front edge follows it (`lip`).
 Only the Ranger limits bright peaks in its local reflection probe. Its front arms follow each hub separately
 and the rear axle carries the Watts linkage. These transforms only read wheel positions. Run `node tests/models.mjs`
 in `client/games/rig-hero` to check both cross-axle poses, dirt materials and the mobile budget. Refresh the
