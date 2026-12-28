@@ -185,7 +185,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .sheet-box { width: min(520px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .sheet-box h2 { font-size: 38px; }
 .sheet-box .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.sheet-box .lab { width: 92px; color: var(--dim); font-size: 14px; }
+.sheet-box .lab { width: 104px; color: var(--dim); font-size: 14px; }
 .result { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-variant-numeric: tabular-nums; }
 .result dt { color: var(--dim); } .result dd { margin: 0; text-align: right; font-weight: 600; }
 .result .total { font: 700 26px var(--display); color: var(--amber); border-top: 1px solid var(--line); padding-top: 6px; }
@@ -195,12 +195,15 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 /* ---- driving screen */
 .trailbox { padding: 4px 8px 5px; min-width: 0; flex: 1; max-width: 290px; }
 .t-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.t-skip { flex: none; font: 700 11px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); background: var(--amber); border: 0; border-radius: 6px; padding: 6px 8px; min-height: 26px; cursor: pointer; }
+.t-skip { flex: none; font: 700 11px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); background: var(--amber); border: 0; border-radius: 6px; padding: 6px 8px; min-height: 32px; cursor: pointer; position: relative; }
+/* a thumb's worth of key round the small label: up to the screen's edge and down to the progress bar, which would take a low tap as its last obstacle */
+.t-skip::after { content: ""; position: absolute; inset: -12px -3px -7px; } .t-row > .t-skip:last-child::after { right: -9px; }
 .t-skip:disabled { opacity: .35; }
 .t-again { background: transparent; color: var(--amber); box-shadow: inset 0 0 0 1.5px var(--amber); }
 .t-name { font: 700 19px/1.1 var(--display); text-transform: uppercase; letter-spacing: .04em; overflow-wrap: anywhere; }
 .t-stage { flex: 1; min-width: 0; font-size: 11.5px; color: var(--amber); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t-bar { position: relative; height: 5px; border-radius: 99px; background: rgba(241, 232, 214, .12); margin: 5px 4px 2px; }
+.t-bar { position: relative; height: 5px; border-radius: 99px; background: rgba(241, 232, 214, .12); margin: 8px 4px 2px; }
+@media (orientation: landscape) and (max-height: 360px) { .t-skip { min-height: 26px; } .t-skip::after { bottom: -4px; } .t-bar { margin-top: 5px; } }      /* no height to spare: the touch area alone is bigger */
 .t-bar .ob { position: absolute; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; transform: rotate(45deg); background: var(--ink); border: 1.5px solid var(--bone); border-radius: 2px; z-index: 3; }
 .t-bar .ob.on { border-color: var(--amber); background: var(--amber); }
 .t-bar .ob.done { border-color: #7fd08a; background: #2f8f45; }
@@ -321,6 +324,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .pedal { appearance: none; width: 78px; height: 96px; border-radius: 12px; border: 1px solid var(--line); background: rgba(24, 20, 15, .66); color: var(--bone); font: 700 15px var(--display); letter-spacing: .08em; text-transform: uppercase; touch-action: none; }
 .pedal.gas { height: 118px; background: rgba(224, 163, 58, .28); border-color: var(--amber); }
 .pedal { position: relative; overflow: hidden; }
+/* over snow the see-through keys need more behind them for their words to be read */
+.snowy .pedal { background: rgba(24, 20, 15, .78); } .snowy .pedal.gas { background: rgba(92, 62, 14, .8); }
+.snowy .hud-top > .pause, .snowy .hud-top > .fullk { background: rgba(24, 20, 15, .66); } .touch.snowy .steer { background: rgba(24, 20, 15, .72); }
 .pedal span { position: relative; }
 .pedal-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--amber); opacity: .85; pointer-events: none; }
 .pedal.brake .pedal-fill { background: var(--bone); }
@@ -497,6 +503,13 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .nosb.burn { background: radial-gradient(circle at 50% 40%, #e6f6ff 0, #6fc0ff 70%); color: #06142e; box-shadow: 0 0 16px rgba(120, 200, 255, .95); } .nosb.burn i { color: #0b2a55; } .nosb.burn::before { background: conic-gradient(#fff var(--fill), rgba(6, 20, 46, .35) 0); }
 .nosb:active { transform: scale(.94); }
 @media (prefers-reduced-motion: reduce) { .nosb:active { transform: none; } }
+/* the tank's Fire key: the same key in orange, refilling while the next round is loaded; and the two marks on the view,
+   the ring where it is looking and the cross where a round fired now would land */
+.nosb.fireb { background: radial-gradient(circle at 50% 38%, #7a2a12 0, #2a0f08 66%), #2a0f08; color: #fff1e2; box-shadow: 0 2px 6px rgba(0, 0, 0, .6), 0 0 12px rgba(255, 110, 40, .7); } .nosb.fireb i { color: #ffc9a3; } .nosb.fireb::before { background: conic-gradient(#ff8b3d var(--fill), rgba(255, 255, 255, .14) 0); }
+.nosb.fireb.wait { box-shadow: 0 2px 6px rgba(0, 0, 0, .6); color: #d9c1b2; } .nosb.fireb.wait::before { background: conic-gradient(#b0582a var(--fill), rgba(255, 255, 255, .12) 0); }
+.gun-want, .gun-lay { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none !important; z-index: 1; } .gun-want[hidden], .gun-lay[hidden] { display: none; }
+.gun-want::before { content: ""; position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; box-shadow: 0 0 3px rgba(0, 0, 0, .8), inset 0 0 3px rgba(0, 0, 0, .8); } .gun-want.on::before { border-color: #ff6a3a; }
+.gun-lay::before, .gun-lay::after { content: ""; position: absolute; background: #ffb25e; box-shadow: 0 0 3px #000; } .gun-lay::before { left: -9px; top: -1px; width: 18px; height: 2px; } .gun-lay::after { left: -1px; top: -9px; width: 2px; height: 18px; } .gun-lay.wait::before, .gun-lay.wait::after { background: #c9c2b8; }
 .pedal.brake.hand { border-color: #e2452c; box-shadow: 0 0 10px rgba(226, 69, 44, .7); } .pedal.brake.hand .pedal-fill { background: #e2452c; } .pedal.brake.hand span { color: #fff; text-shadow: 0 1px 2px #000; font-size: 13px; }
 .tread-chart { display: grid; gap: 3px; margin-top: 6px; }
 .tread-row { display: grid; grid-template-columns: 74px 1fr 44px; align-items: center; gap: 8px; font: 600 12px var(--display); letter-spacing: .04em; color: var(--bone); }
@@ -532,6 +545,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 /* Stock capability (js/stock.js): the plate carries only the controls the rig really has, so it closes up round them.
    --dash-fill is the share of the full plate's width in use (set in dash.js). */
 .dash.stock { --dash-w: 470px; width: calc(var(--dash-fill, 1) * (var(--dash-w) - 44px) + 44px); }
+.dash.bare, .dash.bare ~ .dash-show { display: none !important; } /* nothing to switch: the tank */
 .dash.stock .d-hide { grid-column: -2 / -1; grid-row: 1 / -1; }
 .dash.stock .d-terr { grid-column: 1 / -2; }
 .dash.stock.no-terr { grid-template-rows: 64px; }
@@ -745,6 +759,21 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .racelamps i.on { background: #ff3a2a; box-shadow: 0 0 16px #ff3a2a; }
 .racelamps.go i.on { background: #2cff5a; box-shadow: 0 0 16px #2cff5a; }
 .racelamps b { font: 700 18px/1 var(--display); letter-spacing: .06em; min-width: 3.2ch; text-align: center; color: var(--bone); }
+.rallycount { padding: 6px 16px; } .rallycount b { font-size: 26px; min-width: 2.2ch; color: #ff8b76; } .rallycount.go b { color: #2cff5a; }
+/* a rally stage's pace notes (js/rally.js): the next bend large, the two after it small */
+.pacenotes { display: flex; align-items: stretch; gap: 4px; pointer-events: none; min-width: 0; }
+.pacenotes[hidden] { display: none; }
+.pn { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; column-gap: 5px; padding: 3px 8px; border-radius: 8px; background: rgba(16, 14, 11, .8); border: 1px solid var(--line); color: var(--bone); min-width: 58px; }
+.pn svg { width: 22px; height: 22px; } .pn path { fill: none; stroke: var(--bone); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pn b { font: 700 19px/1 var(--display); } .pn span { grid-column: 1 / -1; text-align: center; font: 600 11px/1.15 var(--display); letter-spacing: .02em; color: #d9cfbb; min-height: 1.15em; white-space: nowrap; }
+.pn.now { min-width: 104px; border-color: rgba(224, 163, 58, .7); } .pn.now svg { width: 32px; height: 32px; } .pn.now path { stroke: var(--amber); } .pn.now b { font-size: 28px; } .pn.now span { font-size: 12px; }
+@media (orientation: portrait) and (max-width: 699px) { .pacenotes .pn:nth-child(3) { display: none; } .pn.now { min-width: 96px; } }      /* the gauges have the rest of that line */
+@media (orientation: landscape) and (max-height: 360px) { .pn, .pn.now { grid-template-columns: auto auto auto; padding: 0 7px; min-width: 0; } .pn span { grid-column: auto; min-height: 0; } .pn svg, .pn.now svg { width: 18px; height: 18px; } .pn b, .pn.now b { font-size: 18px; } .rallycount:not([hidden]) ~ .pacenotes { display: none; } .rallycount { padding: 0 14px; } .rallycount b { font-size: 20px; } }      /* one line high, and the count in its place */
+.pn.slow b { color: #ff8b76; } .pn.slow.now path { stroke: #ff8b76; }
+.t-bar b.rv-split { position: absolute; top: 50%; width: 2px; height: 12px; margin: -6px 0 0 -1px; background: var(--bone); border-radius: 1px; }
+.rally-cars { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }
+.rally-car { display: grid; gap: 2px; padding: 8px; border-radius: 10px; border: 1px solid var(--amber); background: rgba(224, 163, 58, .12); color: var(--bone); text-align: left; cursor: pointer; font: inherit; }
+.rally-car img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; } .rally-car b { font: 700 16px/1.15 var(--display); } .rally-car span { font-size: 13px; color: #d9cfbb; }
 /* a race has been called: who is set, and the keys to answer (js/together.js). Among the messages while driving, on top of a menu that is open */
 .readycard { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; pointer-events: auto; text-align: left; max-width: 100%; }
 .readycard > b { font: 700 16px/1.15 var(--display); letter-spacing: .03em; color: var(--bone); }
@@ -824,7 +853,7 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .kid-btn { appearance: none; border-radius: 50%; border: 4px solid var(--bone); display: grid; place-items: center; cursor: pointer; font-family: var(--display); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
 .kid-go { width: clamp(104px, 18vmin, 140px); aspect-ratio: 1; background: var(--amber); color: #1b1408; font-size: clamp(42px, 7.6vmin, 60px); font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: .02em; }
 .kid-horn, .kid-fly { width: clamp(74px, 13vmin, 100px); aspect-ratio: 1; background: rgba(24, 20, 15, .82); padding: 0; }
-.kid-horn svg { width: 62%; fill: var(--bone); stroke: var(--bone); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; } .kid-horn .w { fill: none; }
+.kid-horn svg { width: 62%; fill: var(--bone); stroke: var(--bone); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; } .kid-horn .w { fill: none; } .kid-horn.boom { background: #a33a16; } .kid-horn.boom svg { fill: #ffc04a; stroke: #ffc04a; }
 .kid-fly { background: var(--bone); color: #1b1408; padding: 0; align-content: center; font-size: clamp(22px, 4vmin, 32px); font-weight: 800; line-height: 1; text-transform: uppercase; }
 .kid-fly svg { width: 44%; fill: none; stroke: currentColor; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; margin-top: -4px; } .kid-fly.down { background: #ffd07a; transform: scale(.94); }
 /* a phone on its side has little height to give away */
@@ -896,3 +925,20 @@ button.t-room:focus-visible { outline: 2px solid var(--amber); outline-offset: 1
 }
 .lot-keys .more-rigs { grid-column: auto; margin: 0; width: auto; }
 .home-hero .opening { margin: 0; font-size: 16px; color: #f1e8d6; text-shadow: 0 1px 8px rgba(0, 0, 0, .9); }
+
+/* ---- the demolition derby (js/derby.js): your rig from above, what is broken, how many are left */
+.derbybar { --d-ok: #7fc06a; --d-warn: #f0b03e; --d-bad: #ff6a4a; --d-out: #55504a; gap: 9px; padding: 5px 12px 5px 7px; }
+.derbybar .d-rig { width: 34px; height: 51px; flex: none; }
+.derbybar .d-rig :is(rect, path, circle) { fill: var(--d-ok); transition: fill .25s; }
+.derbybar .d-rig circle { stroke: #14110d; stroke-width: 1.5; }
+.derbybar .d-read { display: flex; flex-direction: column; gap: 4px; min-width: 112px; }
+.derbybar .d-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; white-space: nowrap; }
+.derbybar .d-left { font: 700 18px/1 var(--display); letter-spacing: .04em; color: var(--bone); }
+.derbybar .d-time { font-size: 13px; font-variant-numeric: tabular-nums; opacity: .9; }
+.derbybar .d-health { display: block; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.derbybar .d-health u { display: block; height: 100%; width: 100%; border-radius: 3px; transition: width .25s; }
+.derbybar .d-fault { font-size: 12px; line-height: 1.1; color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.gadgets .key[data-wait]:not([data-wait=""]) { opacity: .62; } .gadgets .key[data-wait]:not([data-wait=""])::after { content: " " attr(data-wait); font-variant-numeric: tabular-nums; }
+/* before a derby with friends: who is here */
+.derby-in { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .derby-in li { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .derbybar .d-rig *, .derbybar .d-health u { transition: none; } }

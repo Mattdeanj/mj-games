@@ -237,7 +237,7 @@ export function detailedRig(id, root, shell, wheels, shocks, axles, steel, veh, 
     links = suspension(id, root, body, shocks, steel, veh, axles);
   const flex = wheels.map((w, i) => tire(id, w, veh, i));
   // The HDR panorama supplies broad highlights. The local cube adds terrain color.
-  finishes.get("Paint").envMapIntensity = 1.12;
+  finishes.get("Paint").envMapIntensity = 0.3;      // (the roof is painted, and flat: at 1.12 it went white wherever it caught the bright side of the picture)
   finishes.get("Glass").envMapIntensity = 1.05;
   finishes.get("Privacy").envMapIntensity = 0.84;
   const wet = { value: 0 },

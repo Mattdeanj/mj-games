@@ -13,6 +13,7 @@
 // x is revs as a share of the redline. tn(x) is torque as a share of peak torque, pn(x) power as a share of peak power.
 // The driving model (physics.js) uses them at the revs the gearbox (gearbox.js) puts the engine at.
 const SHAPE = {
+  turbine: { pts: [[0.1, 0.98], [0.33, 1], [0.6, 0.9]] },      // a gas turbine's own output wheel: most of its twist down low, and it only fades
   na:     { pts: [[0.1, 0.72], [0.45, 0.93], [0.68, 1]] },
   rev:    { pts: [[0.1, 0.6], [0.4, 0.8], [0.76, 1]] },
   race:   { pts: [[0.2, 0.5], [0.5, 0.75], [0.84, 1]] },
@@ -25,6 +26,7 @@ const SHAPE = {
 };
 export function shapeOf(e) {
   if (!e || e.lay === "ev") return "ev";
+  if (e.lay === "turbine") return "turbine";
   if (e.fuel === "diesel") return "diesel";
   // another induction than the engine was built with (INDUCTIONS in rigs.js): its curve is that induction's
   if (e.ind && e.ind !== e.ind0) return e.ind === "sc" ? "blower" : e.ind === "twin" ? "twin" : e.ind === "turbo" ? "turbo" : e.tune === 3 || e.red > 7400 ? "rev" : "na";

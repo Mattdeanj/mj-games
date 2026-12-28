@@ -75,10 +75,12 @@ def _names(tid, kinds, real, rng):
     return out
 
 
-def plan(tid, L, diff, biome, share, px, pz, grade, hollow, rng):
+def plan(tid, L, diff, biome, share, px, pz, grade, hollow, rng, wanted=()):
     """Returns (obstacles, feats, rocks, zones): the named obstacles of one trail and what they are made of."""
     real_list = REAL.get(tid, [])
     n = int(np.clip(round(L / 1609.34 / 1.3), 3, 16)); n = max(n, len(real_list))
+    # `wanted`: a trail that says itself what stands where (tracks.json "plan": name, kind, metres along)
+    if wanted: n = len(wanted)
     lead = min(120.0, L * 0.06); slot = (L - 2 * lead) / n
     # which slots hold the real obstacles (spread evenly, in order)
     real_at = {int((j + 0.5) * n / len(real_list)): j for j in range(len(real_list))} if real_list else {}
@@ -87,12 +89,13 @@ def plan(tid, L, diff, biome, share, px, pz, grade, hollow, rng):
                "creek": 2.0 if share.get("W") else 0, "bog": 2.0 if share.get("M") else 0, "wash": 1.5 if share.get("S") else 0, "drift": 1.5 if share.get("N") else 0}
     kinds, prev = [], None
     for k in range(n):
-        if k in real_at: kind = real_list[real_at[k]][1]
+        if wanted: kind = wanted[k]["kind"]
+        elif k in real_at: kind = real_list[real_at[k]][1]
         else:
             ks = [x for x in weights if weights[x] > 0 and x != prev and kinds.count(x) < 1 + n // 5]
             p = np.array([weights[x] for x in ks], float); kind = ks[int(rng.choice(len(ks), p=p / p.sum()))]
         kinds.append(kind); prev = kind
-    names = _names(tid, kinds, {k: real_list[j][0] for k, j in real_at.items()}, rng)
+    names = _names(tid, kinds, {k: q["name"] for k, q in enumerate(wanted)} if wanted else {k: real_list[j][0] for k, j in real_at.items()}, rng)
 
     k_h = (0.47 + 0.038 * diff) * float(os.environ.get("RH_OBS_SCALE", 1))      # how tall things are, by the trail's difficulty
     npts = len(px)
@@ -114,7 +117,8 @@ def plan(tid, L, diff, biome, share, px, pz, grade, hollow, rng):
         R = lambda s, d, r, h: lr.append((s, d, r, h))
         # the gentlest pitch near the slot's middle (the lowest level hollow for water and mud)
         lo, hi = lead + slot * (k + 0.2), lead + slot * (k + 0.8)
-        cand = np.arange(int(lo), int(hi), 10)
+        if wanted: lo, hi = wanted[k]["s"] - wanted[k].get("play", 40), wanted[k]["s"] + wanted[k].get("play", 40) + 1
+        cand = np.arange(int(lo), int(hi), 5 if wanted else 10)
         if kind in ("creek", "bog"): score = [grade[max(c - 15, 0):c + 15].max() * 400 + hollow[c] * 0.05 for c in cand]
         else: score = [max(grade[max(c - 25, 0):c + 25].max(), 0.04) + rng.uniform(0, 0.01) + 0.25 * bend(c) for c in cand]
         c = float(cand[int(np.argmin(score))])
@@ -220,7 +224,8 @@ def plan(tid, L, diff, biome, share, px, pz, grade, hollow, rng):
         for s, d, r, h in lr:
             if side and d * side > 2.4 - r * 1.25: continue
             x, z, _ = at(s, d); rocks.append((x, z, r, h))
-        o = {"name": names[k], "kind": kind, "s0": round(s0, 1), "s1": round(s1, 1), "note": note, "real": k in real_at, "rating": rating}
+        o = {"name": names[k], "kind": kind, "s0": round(s0, 1), "s1": round(s1, 1), "note": wanted[k].get("note", "") + (note.replace("rock humps", "humps").replace("Snow over rock ledges.", "Loose snow over hard, wind-cut ledges.") if biome["id"] == "polar" else note) if wanted else note, "real": bool(wanted[k].get("real")) if wanted else k in real_at, "rating": rating}
+        if wanted and wanted[k].get("aim"): o["aim"] = wanted[k]["aim"]
         if side: o["bypass"] = side
         obstacles.append(o)
     return obstacles, feats, rocks, zones

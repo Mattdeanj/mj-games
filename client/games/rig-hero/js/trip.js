@@ -15,7 +15,7 @@ import { RIG } from "./rigs.js";
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
 const miles = m => (m / 1609.34).toFixed(1) + " mi", feet = m => Math.round(m * 3.281).toLocaleString("en-US") + " ft";
-const NO_RACE = t => t.drag || t.arena || t.id === "p1";
+const NO_RACE = t => t.drag || t.arena || t.free || t.rally || t.ferry || t.id === "p1";
 // what the drive is for: a split screen has its own choice of race or jobs (js/split.js `play`), and does not race in the town
 const purpose = app => app.mode === "split" ? app.split.play : app.mode;
 export const drivable = (app, t) => t.built && !(purpose(app) === "jobs" && t.state === "TRK") && !(purpose(app) === "race" && (NO_RACE(t) || app.mode === "split" && t.id === "k30"));
@@ -28,6 +28,7 @@ export function openTrip(app, want, places) {      // places: only the circuits,
   const pic = el("div", "trip-pic"), over = el("div", "trip-over"), bar = el("div", "bar trip-bar"), head = el("h2", null, title), board = el("div", "trip-board"), info = el("div", "trip-info"); board.hidden = true;
   const whole = btn("Whole map", "key-small trip-whole", () => { view.lookAt(); }), toList = btn("List", "key-small trip-list", () => { app.save.tripList = true; app.persist(); app.trails(trail ? trail.state : places ? "TRK" : app.pickedState); }); whole.hidden = true;
   const back = btn("Back", "key-small", () => step === "board" ? toLand() : step === "land" ? toMap() : race ? app.raceScreen() : split ? app.split.lobby() : app.home()); bar.append(back, head, whole, toList);
+  const camp = app.takeCamp();      // the home screen's picture, if it is up: the camera only has to lean in (js/camp.js)
   const sheet = app.show(info); sheet.classList.add("trip-sheet"); app.menu.classList.add("trip"); app.menu.prepend(pic, over, bar, board);
   const go = (s, focus) => { step = s; app.menu.dataset.step = s; room = null; board.hidden = true; over.innerHTML = ""; tags = []; stops = []; head.textContent = s === "map" ? title : trail.name; whole.hidden = true; if (focus && document.body.classList.contains("pad")) { const f = focus(); if (f) f.focus({ preventScroll: true }); } };
   // the part of the picture the menu leaves free
@@ -83,8 +84,8 @@ export function openTrip(app, want, places) {      // places: only the circuits,
       foot.append(btn(plan.friends ? "Open a room" : plan.rivals ? "Race" : jobs ? "Take the call" : "Drive", "key-amber board-go", () => start(t, true))); if (f) { const k = board.querySelector('[data-opt="' + f + '"]'); if (k) k.focus({ preventScroll: true }); } };
     board.append(rows, foot); const full = () => { const was = plan.rivals, vis = board.style.cssText; if (racing && !plan.friends) plan.rivals = 3; draw(); board.hidden = false; board.style.cssText = "visibility:hidden;left:0;top:0;width:" + clear()[2] * (clear()[2] > 700 ? 0.84 : 0.94) + "px"; const h = board.offsetHeight; board.hidden = true; board.style.cssText = vis; plan.rivals = was; draw(); return h; }, need = full();      // as high as it gets with every row out
     board.classList.toggle("flat", !view); const id = t.id; if (!view) { board.hidden = false; return; }
-    const ready = biome => { if (step !== "board" || trail.id !== id || !view || view.dead) return; view.toBoard(t.name, t.state === "TRK" ? miles(t.built.length) : app.stateName(t.state) + "  ·  " + miles(t.built.length), need, Object.assign({ biome }, sky(t))); };
-    loadLand(id).then(d => ready(d.biome), () => ready("forest"));
+    const ready = (biome, dunes = false) => { if (step !== "board" || trail.id !== id || !view || view.dead) return; view.toBoard(t.name, t.state === "TRK" ? miles(t.built.length) : app.stateName(t.state) + "  ·  " + miles(t.built.length), need, Object.assign({ biome, dunes }, sky(t))); };
+    loadLand(id).then(d => ready(d.biome, d.dunes), () => ready("forest"));
   };
   const placeBoard = () => { if (!view._board) return; const [x, y, w, h] = view.faceBox(); board.style.left = x.toFixed(1) + "px"; board.style.top = y.toFixed(1) + "px"; board.style.width = w.toFixed(1) + "px"; board.style.height = h.toFixed(1) + "px"; if (board.hidden && view.at === "board") { board.hidden = false; if (document.body.classList.contains("pad")) { const f = board.querySelector(".board-go"); if (f) f.focus({ preventScroll: true }); } } };
 
@@ -95,13 +96,15 @@ export function openTrip(app, want, places) {      // places: only the circuits,
   };
 
   // the map stands in the kind of country the last trail driven was in, always by day
-  const HOME = { biome: "slickrock", time: "trail", weather: "clear", night: false };
+  const HOME = { biome: "slickrock", dunes: false, time: "trail", weather: "clear", night: false };
   toMap();
   try {
-    view = app.tripView = new TripView(pic, { quality: S.quality, clear, onpins, onframe: () => { if (step === "map" && view.at === "map") placePins(); else if (step === "land") placeStops(); else if (step === "board") placeBoard(); const w = view.view.w; if (step === "map" && Math.abs(w - (shown || 0)) > 1) { shown = w; sift(); } }, ontap: (x, y) => {
-      if (step === "map") { let q = null, d = 34; for (const p of tags) { const e = Math.hypot(p.x - x, p.y - y); if (e < d) { d = e; q = p; } } if (q) q.b.click(); } else if (step === "land" && view.land) { let k = -1, d = 40; stops.forEach((b, i) => { const [a, c] = view.toScreen(view.headOf(i)), e = Math.hypot(a - x, c - y); if (e < d) { d = e; k = i; } }); if (k >= 0) pickStop(k); } } });
+    // (onframe: the cards follow the part of the map in view, however it was moved)
+    const how = { quality: S.quality, clear, onpins, onframe: () => { if (step === "map" && view.at === "map") placePins(); else if (step === "land") placeStops(); else if (step === "board") placeBoard(); const { x, y, w } = view.view; if (step === "map" && (!shown || Math.abs(w - shown.w) > 1 || Math.hypot(x - shown.x, y - shown.y) > w * 0.05)) { shown = { x, y, w }; sift(); } }, ontap: (x, y) => {
+      if (step === "map") { let q = null, d = 34; for (const p of tags) { const e = Math.hypot(p.x - x, p.y - y); if (e < d) { d = e; q = p; } } if (q) q.b.click(); } else if (step === "land" && view.land) { let k = -1, d = 40; stops.forEach((b, i) => { const [a, c] = view.toScreen(view.headOf(i)), e = Math.hypot(a - x, c - y); if (e < d) { d = e; k = i; } }); if (k >= 0) pickStop(k); } } };
+    if (camp) (view = app.tripView = camp).lean(pic, how); else view = app.tripView = new TripView(pic, how);
     view.setTrails(list.map(t => ({ id: t.id, state: t.state, difficulty: t.difficulty, arena: t.arena, built: t.built, done: done(t) })));
-    view.setRig(RIG[app.save.rig], app.build()); view.ready.then(mapUp, e => { console.error(e); if (view && view.canvas.isConnected) app.trails(want); });      // no map to be had: the list
+    if (!camp) view.setRig(RIG[app.save.rig], app.build()); view.ready.then(mapUp, e => { console.error(e); if (view && view.canvas.isConnected) app.trails(want); });      // no map to be had: the list
   } catch (e) { console.error(e); view = null; return app.trails(want); }      // this browser gives no second picture: the list
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!sheet.isConnected) return ro.disconnect(); room = null; }); ro.observe(app.menu); ro.observe(sheet); ro.observe(bar); }
   if (document.body.classList.contains("pad")) cards[0].focus({ preventScroll: true });

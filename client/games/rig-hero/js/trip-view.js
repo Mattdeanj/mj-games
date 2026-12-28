@@ -69,14 +69,14 @@ export class TripView {
   }
   // ---- the country, the sky and the weather it stands under
   setting(o) {
-    const S = this.sets = Object.assign({ biome: "slickrock", time: "trail", weather: "clear", night: false }, this.sets, o), country = S.biome + S.weather, key = country + S.time + S.night; if (key === this._setKey) return; this._setKey = key; const sc = this.scene;
+    const S = this.sets = Object.assign({ biome: "slickrock", dunes: false, time: "trail", weather: "clear", night: false }, this.sets, o), country = S.biome + S.dunes + S.weather, key = country + S.time + S.night; if (key === this._setKey) return; this._setKey = key; const sc = this.scene;
     if (this.sky) { sc.remove(this.sky.dome, this.sky.sun, this.sky.sun.target, this.hemi); this.sky.dome.geometry.dispose(); this.sky.sun.shadow.map?.dispose(); this.sky.dispose(); }
     const sky = this.sky = buildSky(sc, this.renderer, S.biome, S.time, S.weather, this.lite), W = sky.weather; this.hemi = sc.children.find(q => q.isHemisphereLight);
     // the sky is turned until its sun stands behind the reader's left shoulder: the map and the board are always lit
     const D = sky.sunDir, turn = Math.atan2(0.62, -0.78) - Math.atan2(D.x, D.z); sky.dome.rotation.y = turn; this.sunDir = D.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), turn); if (this.sunDir.y < 0.35) { this.sunDir.y = 0.35; this.sunDir.normalize(); }
     const sh = sky.sun.shadow; sh.mapSize.setScalar(1024); Object.assign(sh.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 1, far: 40 }); sh.camera.updateProjectionMatrix(); sh.normalBias = 0.02; sh.bias = -0.0004; sky.sun.castShadow = !this.lite;
     if (S.night) { const U = sky.dome.material.uniforms, C = h => new THREE.Color(h); U.uZ.value.copy(C("#04060d")); U.uH.value.copy(C("#141b2e")); U.uS.value.multiplyScalar(0.1); U.uW.value.copy(C("#1b2233")); sky.sun.color.set("#9db4ff"); sky.sun.intensity *= 0.16; this.hemi.intensity *= 0.16; sc.fog.color.set("#0b101b"); sc.environment = null; }
-    if (country !== this._country) { this._country = country; this.place.country(S.biome, { rain: !!W.rain, snow: !!W.snow }); if (this.fall) { this.fall.obj.removeFromParent(); this.fall.geo.dispose(); this.fall.mat.dispose(); this.fall = null; } if (W.rain || W.snow) this.fall = new Weather(sc, W.snow ? "snow" : "rain", this.lite ? 700 : 1800, 6); if (W.snow) this.fall.mat.size = 0.028; if (this._board) this.board(...this._board); }
+    if (country !== this._country) { this._country = country; this.place.country(S.biome, { rain: !!W.rain, snow: !!W.snow, dunes: S.dunes }); if (this.fall) { this.fall.obj.removeFromParent(); this.fall.geo.dispose(); this.fall.mat.dispose(); this.fall = null; } if (W.rain || W.snow) this.fall = new Weather(sc, W.snow ? "snow" : "rain", this.lite ? 700 : 1800, 6); if (W.snow) this.fall.mat.size = 0.028; if (this._board) this.board(...this._board); }
     this.place.night(S.night); this.dirty = this.shade = true;
   }
   // ---- the map
@@ -111,13 +111,63 @@ export class TripView {
     if (this.model) this._dropRig(); this.model = model; model.sync(HOLD); model.root.traverse(o => { if (o.isMesh) { o.castShadow = !this.lite; o.receiveShadow = !this.lite; } }); this.scene.add(model.root);
     const b = new THREE.Box3().setFromObject(model.root), F = frontOf(model.root, b.min.z, 2.6, 1.02), H = rig.track > 0.8 ? hoodOf(F, b.max.y) : null, T = this.place.table(!H, b.min.z); this.onHood = !!H; this.canvas.dataset.rig = rig.id;
     if (H) this._lay(H, F); else this._lay({ x: 0, y: T.y + 0.002, z: T.z, width: 1.5, slope: 0 }, null); this.now = null; this._group(true); this.shade = this.dirty = true;
+    this.place.dress((x, y) => this.world(x, y), this.up);
   }
   _dropRig() { const m = this.model; this.model = null; m.root.removeFromParent(); m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const t of Object.values(o.material)) if (t && t.isTexture && t !== this.scene.environment) t.dispose(); }); m.dispose(); }
   // ---- the pins
   _pins() {
     const N = 64, S = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.62, envMapIntensity: 0.6 }, o)); this.pins = new THREE.Group(); this.scene.add(this.pins);
-    const flag = new THREE.BufferGeometry(); flag.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0, 1, 0, 1, 0.55, 0], 3)); flag.computeVertexNormals();
-    this.heads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), S("#ffffff"), N); this.needles = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 0.6, 1, 6), S("#dfe3e6", { metalness: 0.7 }), N); this.flags = new THREE.InstancedMesh(flag, S("#ffffff", { side: THREE.DoubleSide, roughness: 0.8, emissive: "#ffffff", emissiveIntensity: 0.25 }), N);
+    // A hemmed pennant with a dipped free edge and two ripples in the cloth.
+    const flag = new THREE.PlaneGeometry(1, 1, 10, 3), fp = flag.attributes.position, colors = [];
+    for (let i = 0; i < fp.count; i++) {
+      const x = fp.getX(i) + .5, y = fp.getY(i), wave = Math.sin(9*x + y*.7);
+      fp.setXYZ(i, x*1.2, .66 + y*(1.32-.38*x) + .09*wave - .12*x*x, .12*wave);
+      colors.push(...new THREE.Color(i%11 === 9 || i%11 === 10 ? "#c04426" : Math.abs(y) === .5 ? "#cfb88b" : "#ffffff").toArray());
+    }
+    flag.setAttribute("color", new THREE.Float32BufferAttribute(colors,3)); flag.computeVertexNormals();
+    // The needle and its soft footprint share an instance. Cancel the tilt on
+    // the footprint so even widely splayed pins keep the shadow at the tip.
+    const shaft = new THREE.CylinderGeometry(1.15, .38, 1, 8, 1, true).toNonIndexed();
+    const pos = Array.from(shaft.attributes.position.array), norm = Array.from(shaft.attributes.normal.array);
+    for (let j=0; j<10; j++) for (const a of [null, (j+1)*PI/5, j*PI/5]) {
+      pos.push(a === null ? 0 : Math.cos(a)*5, -1, a === null ? 0 : Math.sin(a)*4);
+      norm.push(0,1,0);
+    }
+    shaft.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+    shaft.setAttribute("normal",new THREE.Float32BufferAttribute(norm,3));
+    shaft.deleteAttribute("uv");
+    const nickel = S("#c6b79d", { metalness:.62, roughness:.28, transparent:true });
+    nickel.onBeforeCompile = shader => {
+      shader.vertexShader = "varying float vFoot;\n" + shader.vertexShader.replace("#include <begin_vertex>", `
+        #include <begin_vertex>
+        vFoot = -1.;
+        if (position.y < -.75) {
+          float unit = length(instanceMatrix[0].xyz);
+          vec3 offset = unit * vec3(position.x-.8,.27,position.z+.7);
+          transformed = vec3(0.,-.5,0.) + vec3(dot(instanceMatrix[0].xyz,offset),dot(instanceMatrix[1].xyz,offset),dot(instanceMatrix[2].xyz,offset)) / vec3(unit*unit,dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),unit*unit);
+          vFoot = length(position.xz) / 5.;
+        }`);
+      shader.fragmentShader = "varying float vFoot;\n" + shader.fragmentShader.replace("#include <opaque_fragment>", `
+        if (vFoot >= 0.) { outgoingLight = vec3(.022,.012,.005); diffuseColor.a = .58*(1.-smoothstep(0.,.85,vFoot)); }
+        #include <opaque_fragment>`);
+    };
+    this.heads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), S("#ffffff", { roughness:.5, envMapIntensity:.8 }), N);
+    this.needles = new THREE.InstancedMesh(shaft, nickel, N);
+    const cotton = S("#ffffff", { vertexColors:true, side:THREE.DoubleSide, roughness:.96, emissive:"#ffd9a8", emissiveIntensity:.1 });
+    // Placement scales X and Y only. Keep the folds proportional to the
+    // flag height at every zoom instead of projecting metres off the pin.
+    // (The flag is tipped back to face the camera, so its height is the
+    // length of the matrix column, not its Y.)
+    cotton.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `
+        #include <begin_vertex>
+        transformed.z *= length(instanceMatrix[1].xyz);
+      `).replace("#include <beginnormal_vertex>", `
+        #include <beginnormal_vertex>
+        objectNormal.z /= length(instanceMatrix[1].xyz);
+      `);
+    };
+    this.flags = new THREE.InstancedMesh(flag, cotton, N);
     for (const m of [this.heads, this.needles, this.flags]) { m.frustumCulled = false; m.count = 0; this.pins.add(m); }
   }
   spotAt(id) { const t = this.trails.find(q => q.id === id); return t && t.spot; }
@@ -136,7 +186,8 @@ export class TripView {
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), a = this._v, d = new THREE.Vector3(), c = new THREE.Color(), one = new THREE.Vector3(); let f = 0; this.groups.forEach((g, i) => {
       this.world(g.x, g.y, a); g.head.copy(a).addScaledVector(this.up, HIGH * px).addScaledVector(this.off, -g.dy * px).setX(a.x - g.dx * px); d.copy(g.head).sub(a); const L = d.length(), many = g.list.length > 1, r = (many ? 15 : 13) * px, lv = levelOf(g.list[0]);
       this.needles.setMatrixAt(i, M.compose(a.clone().addScaledVector(d, 0.5), Q.setFromUnitVectors(up, d.normalize()), one.set(1.5 * px, L, 1.5 * px))); this.heads.setMatrixAt(i, M.compose(g.head, Q.identity(), one.set(r, r, r))); this.heads.setColorAt(i, c.set(many ? "#f0e4c6" : g.ids[0] === this.lit ? "#fff2c8" : lv.color));
-      if (!many && g.list[0].done) { const at = g.head.clone().addScaledVector(this.up, 9 * px); this.flags.setMatrixAt(f, M.compose(at, Q.setFromAxisAngle(up, PI), one.set(19 * px, 15 * px, 1))); this.flags.setColorAt(f++, c.set("#fff7e2")); }
+      if (!many && g.list[0].done) { // tipped back to face the camera, on the head's upper right: seen from any height, clear of the number and of the names of its neighbours
+        const tip = this._pitch() - 0.2, at = g.head.clone(), C = Math.cos(tip), D = Math.sin(tip); at.x -= 3 * px; at.y += (7.5 * C + 17 * D) * px; at.z += (7.5 * D - 17 * C) * px; this.flags.setMatrixAt(f, M.compose(at, Q.set(0, Math.cos(tip / 2), Math.sin(tip / 2), 0), one.set(17 * px, 9.5 * px, 1))); this.flags.setColorAt(f++, c.set("#fff7e2")); }
     }); this.heads.count = this.needles.count = this.groups.length; this.flags.count = f; for (const m of [this.heads, this.needles, this.flags]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   // ---- going about

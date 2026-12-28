@@ -1,6 +1,7 @@
 // One trail's ground: heights, surfaces and the route. No rendering here, so the physics tests can load it in Node.
 import { decodePNG } from "./png.js";
 import { ASPHALT } from "./surfaces.js";
+import { Crossings } from "./crossings.js";
 
 const KEY = (tx, tz) => (tx + 32768) * 65536 + (tz + 32768);
 
@@ -45,6 +46,7 @@ function evenLine(cm, loop) {
   for (let pass = 0; pass < 30; pass++) y = y.map((v, i) => i === 0 || i === n - 1 ? (loop ? (y[(i + n - 1) % n] + y[(i + 1) % n]) / 2 : v) : (y[i - 1] + y[i + 1]) / 2).map((v, i) => Math.max(cm[i] - 0.5, Math.min(cm[i] + 0.5, v)));
   return y.map(v => v / 100);
 }
+const ROAM_IN = 620, ROAM_OUT = 1100;    // m: ground this near a rig is brought in · past this it is let go (the view reaches 540 m)
 const EVEN_PASSES = 12;                  // how many times over the stored steps are evened out on pavement
 export const SHELF_HALF = 1.6;      // half of the level part of a one lane shelf road, m
 const STAY_NEAR = 10, STAY_BY = 4, STAY_MAX = 12;      // stayOnPath: route points either side that are the same stretch · m nearer another has to be · m off the route where any stretch will do
@@ -59,12 +61,14 @@ export class World {
     for (let i = 1; i < n; i++) this.ps[i] = this.ps[i - 1] + Math.hypot(this.px[i] - this.px[i - 1], this.pz[i] - this.pz[i - 1]);
     this.length = this.ps[n - 1];
     this.packState = meta.near.packs.map(() => 0);      // 0 not loaded, 1 loading, 2 loaded
+    this._coming = [];                                  // the promise of each pack that is on its way
     this.onTile = null;                                 // callback(kind, tx, tz, tile)
+    this.offSurf = meta.dunes ? 2 : 0;                  // what lies beyond the close-up ground: sand round the dunes, dirt anywhere else
     this._lt = null; this._lk = -1;
     this.boards = [];                                   // traction boards laid on the ground: {x,z,ax,az,hl,hw}
     this.props = null;                                  // shapes standing on the ground that are not in the tiles (js/arena.js): add(x, z) and surf(x, z)
     this.waters = meta.water || [];
-    this.sea = meta.paved && meta.paved.sea != null ? meta.paved.sea : null;      // a town by the sea: level water wherever the ground is below it
+    this.sea = meta.paved && meta.paved.sea != null ? meta.paved.sea : meta.sea ?? null;      // a town by the sea, or a trail over a wide river: level water wherever the ground is below it
     for (const w of this.waters) { w.c = Math.cos(w.rot); w.s = Math.sin(w.rot); }
     // rocks of the rock gardens: [x, z, footprint radius, height], found through a 4 m grid
     this.rocks = (meta.rocks || []).map(r => [r[0] / 10, r[1] / 10, r[2] / 100 * 1.25, r[3] / 100]);
@@ -83,18 +87,20 @@ export class World {
     this.feats = (meta.feats || []).map(f => {
       const t = f[0], p = f.slice(4), o = { t, x: f[1], z: f[2], c: Math.cos(f[3]), s: Math.sin(f[3]), p };
       // u0..u1 along the trail and half-width vw: where the shape is not zero
-      if (t === "L") { o.u0 = -6.4; o.u1 = p[2] + 2.2; o.vw = p[1]; } else if (t === "H") { o.u0 = -p[2]; o.u1 = p[2]; o.vw = p[1]; }
+      if (t === "L") { o.u0 = -6.4; o.u1 = p[2] + 2.2; o.vw = p[1]; } else if (t === "K") { o.u0 = -p[2]; o.u1 = p[2]; o.vw = p[1]; } else if (t === "R") { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1] + 1.7; }
+      else if (t === "H") { o.u0 = -p[2]; o.u1 = p[2]; o.vw = p[1]; }
       else if (t === "B") { o.u0 = -Math.max(p[1], p[2]) * 1.02; o.u1 = -o.u0; o.vw = o.u1; o.ec = Math.cos(p[3]); o.es = Math.sin(p[3]); }
       else if (t === "S") { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1] + 1.5; } else { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1]; }
       // The shape is whole across the trail (out to `core`), then runs on into the ground beside it and thins out
       // unevenly, as a rib of bedrock does: nothing stops dead at the edge of the trail.
       const hs = Math.sin(o.x * 12.9898 + o.z * 78.233) * 43758.5453;
-      o.core = o.vw; o.ext = t === "B" ? 0 : 7 + 6 * (hs - Math.floor(hs)); o.vw = o.core + o.ext;      // (a pothole ends at its rim)
+      o.core = o.vw; o.ext = t === "B" || t === "K" || t === "R" ? 0 : 7 + 6 * (hs - Math.floor(hs)); o.vw = o.core + o.ext;      // (a pothole ends at its rim, a log at its ends, a rut at its walls)
       o.R = Math.hypot(Math.max(-o.u0, o.u1), o.vw);
       return o;
     });
     // the potholes among them (hot tubs), with the height of the floor and of the rain in it: what terrain-view.js stains
     this.tubs = this.feats.filter(f => f.t === "B").map(f => ({ x: f.x, z: f.z, c: f.c, s: f.s, ec: f.ec, es: f.es, b: f.p[1], a: f.p[2], floor: f.p[4], level: f.p[5], R: Math.max(f.p[1], f.p[2]) * 2 }));
+    this.earth = meta.biome === "jungle";      // no bedrock here: the obstacle shapes are dug in mud and earth, and only their logs are hard
     this.featGrid = new Map();
     this.feats.forEach(f => {
       for (let cz = Math.floor((f.z - f.R) / 4); cz <= Math.floor((f.z + f.R) / 4); cz++) for (let cx = Math.floor((f.x - f.R) / 4); cx <= Math.floor((f.x + f.R) / 4); cx++) {
@@ -114,6 +120,7 @@ export class World {
     if (meta.paved && meta.paved.bores && meta.paved.bores.length) this.bores = meta.paved.bores.map(b => [b.i, b.i + b.y.length - 1]);
     // where a run begins and ends: the ends of the trail, or a hill climb's own start and finish lines (`paved.start`, `paved.finish`)
     this.startS = (meta.paved && meta.paved.start) || 0; this.finishS = meta.paved && meta.paved.finish ? meta.paved.finish : this.length - 8;
+    this.cross = meta.crossings ? new Crossings(this, meta.crossings) : null;      // log bridges and a ferry
     if (meta.paved) this.sections = meta.paved.sections.map((q, i, a) => ({ name: q.name, s0: q.s, s1: a[i + 1] ? a[i + 1].s : this.length }));
   }
 
@@ -211,6 +218,8 @@ export class World {
     const dx = x - f.x, dz = z - f.z, u = dx * f.c + dz * f.s, v = -dx * f.s + dz * f.c, av = Math.abs(v);
     if (av >= f.vw || u <= f.u0 || u >= f.u1) return 0;
     if (f.t === "B") return this._bowl(f, u, v, x, z);
+    if (f.t === "K") { const q = u / f.p[2]; return f.p[0] * Math.sqrt(1 - q * q) * Math.min(1, (f.vw - av) / 0.3); }      // h, half-length, half-thickness. A log lying across
+    if (f.t === "R") return this._rut(f, u, v);
     // every shape carries the same broken, blocky surface: facets about a metre across
     const rough = 1 + 0.1 * Math.sin(u * 2.9 + v * 1.3) * Math.sin(v * 3.3 - u * 0.7) + 0.06 * Math.sin(u * 6.1) * Math.sin(v * 5.3);
     return this._feat(f, u, v, av) * rough;      // above the ground where it is rock standing proud, below it where the rock is cut away
@@ -227,6 +236,14 @@ export class World {
     const cut = p[0] * foot * foot * (3 - 2 * foot) * wall * wall * (3 - 2 * wall), over = Math.max(0, this._bare(x, z) - p[4]);
     // (the two are blended over a hand's breadth, so there is no crease where the floor meets the wall; the last 3 cm mark all of the bowl as cut)
     const k = Math.max(0, 0.12 - Math.abs(cut - over)); return -Math.max(0, Math.min(cut, over) - k * k / 0.48) - 0.03 * wall;
+  }
+  // R: rut depth, half-width, length, wall height, seed. A stretch of road trucks have sunk: walls as high as `wall` either
+  // side, and in the floor two ruts with a ridge between them that a rig's axles have to clear. It wanders a little from side to side.
+  _rut(f, u, v) {
+    const p = f.p, sm = (a, b, t) => { t = (t - a) / (b - a); return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); }, end = Math.min(u - f.u0, f.u1 - u);
+    const k = sm(0, 6.5, end), e = Math.abs(v - 0.28 * k * Math.sin(u * 0.21 + p[4])), lump = 0.5 + 0.5 * Math.sin(u * 0.83 + p[4] * 2) * Math.sin(u * 0.31 + v * 1.7);
+    const floor = sm(p[1] + 0.5 + 0.12 * lump, p[1], e), rut = sm(0.42, 0.2, Math.abs(e - 0.82)) * (0.86 + 0.14 * lump), bank = Math.exp(-(((e - p[1] - 0.85) / 0.33) ** 2));
+    return k * (-p[3] * floor - p[0] * rut * floor + 0.18 * bank * (0.6 + 0.4 * lump) * Math.min(1, (f.vw - Math.abs(v)) / 0.3)) + 0.03 * k * floor * Math.sin(u * 3.7 + v * 2.1);
   }
   // the ground as it was surveyed, straight from its tile
   _bare(x, z) {
@@ -281,6 +298,13 @@ export class World {
     }
     return top + cut;
   }
+  // Is this spot on a log or a boulder, in country where the obstacle shapes are earth (`earth`)?
+  _log(x, z) {
+    const k = KEY(Math.floor(x / 4), Math.floor(z / 4)), fl = this.featGrid.get(k), l = this.rockGrid.get(k);
+    if (fl) for (const f of fl) if (f.t === "K" && this.featAdd(f, x, z) > 0.03) return true;
+    if (l) for (const r of l) if ((x - r[0]) ** 2 + (z - r[1]) ** 2 < r[2] * r[2] * 0.94) return true;
+    return false;
+  }
   // What all the shapes together do to the ground here, without the loose rocks (what the shape meshes draw).
   rockAtFeats(x, z) {
     const fl = this.featGrid.get(KEY(Math.floor(x / 4), Math.floor(z / 4))); let top = 0, cut = 0;
@@ -320,9 +344,14 @@ export class World {
     });
   }
 
-  async loadPack(i) {
-    if (this.packState[i]) return;
+  // Resolves when the pack is in, also for one that is already on its way. One that failed to come can be asked for again
+  // after a few seconds (a phone that lost its signal for a moment).
+  loadPack(i) {
+    if (this.packState[i]) return this._coming[i];
     this.packState[i] = 1;
+    return this._coming[i] = this._loadPack(i).catch(e => { setTimeout(() => { if (this.packState[i] === 1) this.packState[i] = 0; }, 3000); throw e; });
+  }
+  async _loadPack(i) {
     const p = this.meta.near.packs[i];
     const [hb, sb] = await Promise.all([this.load(p.h), this.load(p.s)]);
     const [img, simg] = await Promise.all([decode(hb), decode(sb)]), n = this.NN, q = this.meta.near.q;
@@ -337,6 +366,7 @@ export class World {
         s.set(simg.data.subarray(o * 3, (o + n) * 3), j * n * 3);
       }
       const tile = { tx: t[0], tz: t[1], h, s };
+      if (this.meta.dunes) this._evenTile(h, q);      // (bare sand shows every stored step in a low sun)
       if (this.meta.paved && this.meta.paved.y) { this._evenTile(h, q); if (!this.meta.city) this._roadTile(tile); }
       if (this.bank) this._bankTile(tile); else if (this.shelves) this._shelfTile(tile);
       this.near.set(KEY(t[0], t[1]), tile);
@@ -467,8 +497,31 @@ export class World {
     }
   }
 
+  // A place too big to hold all at once, driven in any direction (`meta.roam`, the dunes): its packs are squares of ground,
+  // sent for by where the rig is and let go again well behind it. Resolves when all within r is in.
+  wantAt(x, z, r = ROAM_IN) {
+    const jobs = [];
+    this.meta.near.packs.forEach((p, i) => { if (this.packState[i] !== 2 && this._packGap(i, x, z) < r) jobs.push(this.loadPack(i)); });
+    return Promise.all(jobs);
+  }
+  // How far a point is from the nearest edge of a pack's ground.
+  _packGap(i, x, z) {
+    if (!this._packBox) { this._packBox = this.meta.near.packs.map(p => { const a = p.tiles.map(t => t[0]), b = p.tiles.map(t => t[1]), S = this.NS; return [Math.min(...a) * S, Math.min(...b) * S, (Math.max(...a) + 1) * S, (Math.max(...b) + 1) * S]; }); }
+    const b = this._packBox[i]; return Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3]));
+  }
+  // `at`: every place that still needs its ground, [x, z] each (the rig, the convoy).
+  roam(at) {
+    for (const [x, z] of at) this.meta.near.packs.forEach((p, i) => { if (!this.packState[i] && this._packGap(i, x, z) < ROAM_IN) this.loadPack(i).catch(e => console.error(e)); });
+    for (let i = 0; i < this.packState.length; i++) {
+      if (this.packState[i] !== 2 || at.some(q => this._packGap(i, q[0], q[1]) < ROAM_OUT)) continue;
+      for (const t of this.meta.near.packs[i].tiles) this.near.delete(KEY(t[0], t[1]));
+      this.packState[i] = 0; this._lk = undefined;
+    }
+  }
+
   // Load the packs for the stretch of trail around s (metres along it). Returns a promise for the ones it started.
   want(s, ahead = 700, behind = 350) {
+    if (this.meta.roam) { const o = this.pathAt(s, {}); return this.wantAt(o.x, o.z); }
     const packs = this.meta.near.packs, jobs = [], L = this.length, lap = !!(this.meta.paved && this.meta.paved.loop);
     for (let i = 0; i < packs.length; i++) {
       const a = packs[i].s0, b = i + 1 < packs.length ? packs[i + 1].s0 : this.length;
@@ -512,6 +565,7 @@ export class World {
       const g = (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + n] * (1 - u) + h[o + n + 1] * u) * v;
       return (this.hasRocks ? g + this.rockAt(x, z) : g) + (this.props ? this.props.add(x, z) : 0) - (this.rutN ? this.rutAt(x, z) : 0);
     }
+    if (this.cross) { const y = this.cross.deckY(x, z); if (y === y) return y; }      // a deck stands at its own height, whether or not the ground beside it is in yet
     if (this.bores) { const y = this._boreY(x, z); if (y === y) return y; }
     return this.coarse(x, z);
   }
@@ -576,12 +630,15 @@ export class World {
   // Surface class id at a point (nearest sample). Off the detailed tiles everything is dirt.
   surface(x, z) {
     const t = this.nearTile(x, z);
-    if (!t) return 0;
+    if (!t) return this.offSurf;
     if (this.props) { const s = this.props.surf(x, z); if (s >= 0) return s; }
     const n = this.NN;
     let i = Math.round(x - t.tx * this.NS), j = Math.round(z - t.tz * this.NS);
-    if (this.hasRocks && Math.abs(this.rockAt(x, z)) > 0.03) return 1;      // on a rock, or in one that is cut away
-    return t.s[(j * n + i) * 3];
+    const c = t.s[(j * n + i) * 3];
+    // Antarctica: the groomed line is packed snow, and so are the shapes that stand on snow and ice; beside the line it is soft
+    if (this.meta.biome === "polar" && (c === 4 || c === 9)) return this.hasRocks && Math.abs(this.rockAt(x, z)) > 0.03 || c === 4 && t.s[(j * n + i) * 3 + 1] > 90 ? 10 : c;
+    if (this.hasRocks && (this.earth ? this._log(x, z) : Math.abs(this.rockAt(x, z)) > 0.03)) return 1;      // on a rock, or in one that is cut away
+    return c;
   }
   tread(x, z) {
     const t = this.nearTile(x, z);

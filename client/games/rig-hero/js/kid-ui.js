@@ -59,6 +59,7 @@ export class Kid {
     const row = el("div", "kid-row"), horn = el("button", "kid-btn kid-horn"), go = el("button", "kid-btn kid-go", "Go"); horn.type = go.type = "button";
     horn.setAttribute("aria-label", "Horn"); go.setAttribute("aria-label", "Go faster");
     horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 19h9l17-9v28l-17-9H6z"/><path class="w" d="M37 17c3 4 3 10 0 14M41 12c6 7 6 17 0 24"/></svg>';
+    if (this.g.rig.cannon) { horn.setAttribute("aria-label", "Fire the cannon"); horn.classList.add("boom"); horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3l5 12 12-5-5 12 9 6-12 3 2 13-11-8-11 8 2-13-12-3 9-6-5-12 12 5z"/></svg>'; }
     press(horn, () => this.horn(true), () => this.horn(false)); press(go, () => { t.gas = 1; }, () => { t.gas = 0; });
     row.append(horn, go); this.flies = false; this.keys = { horn, go };
     if (g.gadgets && g.gadgets.canFly) {      // held: up it goes. Let go: it floats down (KidHelp.fly)
@@ -93,8 +94,9 @@ export class Kid {
     for (const e of [this.l, this.r]) { const s = el("span", "kid-signs"), i = el("i", "kid-sign stick"); i.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16"/><circle class="k" cx="' + (e === this.l ? 14.5 : 25.5) + '" cy="20" r="5.5"/></svg>'; s.append(i); e.append(s); }
     this.keys.menu.textContent = "Hold " + N[9];
   }
-  horn(on) { clearTimeout(this._ht); this.g.sound.horn(on); if (on) this._ht = setTimeout(() => this.g.sound.horn(false), MAX_HORN * 1000); }
-  toot() { this.horn(true); clearTimeout(this._ht); this._ht = setTimeout(() => this.g.sound.horn(false), 450); }
+  // (a tank has no horn worth the name: its key fires the cannon)
+  horn(on) { const gun = this.g.cannon; if (gun && gun.mine) { if (on) gun.press(); return; } clearTimeout(this._ht); this.g.sound.horn(on); if (on) this._ht = setTimeout(() => this.g.sound.horn(false), MAX_HORN * 1000); }
+  toot() { this.horn(true); if (this.g.cannon && this.g.cannon.mine) return; clearTimeout(this._ht); this._ht = setTimeout(() => this.g.sound.horn(false), 450); }
   // ---------------------------------------------------------------- driving
   // Before anything else reads the controls each frame. Returns what the rig is given.
   step(dt, inp) {
