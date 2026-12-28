@@ -13,6 +13,7 @@
 //  - 63 tonnes on that much track press on the ground less than a car's tyres do: it does not sink or bog easily.
 // `veh.wheels` stays four entries long, one for each quarter of the rollers, because the dust, the marks, the sound, the coach
 // and the gauges all read it. They are readings only: nothing here takes anything from them.
+import { shareOf } from "./road.js";
 import { SURFACES, DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT, ICE, PACKED } from "./surfaces.js";
 
 const G = 9.81, B = [0, 1, 0], one = x => x < 0 ? 0 : x > 1 ? 1 : x, lim = (x, a) => x < -a ? -a : x > a ? a : x;
@@ -150,7 +151,7 @@ export class Tracks {
     const drive = V.stalled > 0 ? 0 : input.drive, brake = Math.max(0, input.brake || 0), dAbs = Math.abs(drive), dir = drive < 0 ? -1 : 1, hand = !!input.handbrake;
     let u = (vb[0] + vb[1]) / 2, dl = vb[0] - vb[1];
     const top = V.rig.vmax * (dir < 0 ? 0.45 : 1), boxTop = V.rig.vmax * 1.05 / V.gearing, sp = Math.abs(u) + Math.abs(dl) * 0.4;
-    V.box.rev = V.box.backing = !!input.reverse; V.box.lc = false; const pl = V.box.pull(V.curve, sp, boxTop, V._pull, false), Fraw = Math.min(V.tq / r * pl[0], V.power * 0.88 * pl[1] / Math.max(Math.abs(u), 0.8)) * (V.box.loose ? 1 : V.road.eff);
+    V.box.rev = V.box.backing = !!input.reverse; V.box.lc = false; const pl = V.box.pull(V.curve, sp, boxTop, V._pull, false), Fraw = Math.min(V.tq / r * pl[0], V.power * 0.88 * pl[1] / Math.max(Math.abs(u), 0.8)) * shareOf(V.road, V.box.loose, sp, true);
     let Fmax = Fraw * pl[2] * V.altK * (V.nitro > 0 ? 1.5 : 1) * one((top - u * dir) / 0.6); V.jetOn = V.afterburner && drive > 0.96 && V.stalled <= 0; if (V.jetOn) Fmax *= 2;
     // on another rig's winch line with your feet off (js/tie.js): out of gear while the line pulls, as in physics.js
     const led = V.strap2 && V.strap2.max !== undefined && V.strap2.tension > 300 && dAbs < 0.02;

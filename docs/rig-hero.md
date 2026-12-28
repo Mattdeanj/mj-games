@@ -5381,15 +5381,15 @@ What was wrong, measured on level pavement, floored from a stop with the aids On
 The readout itself was honest: rated peaks, horsepower = torque x rpm / 5252. Floored, a rig averages about 75 to 80% of its rated power on
 the way to 60 mph, because tires limit it at the start and the revs drop at each change.
 
-How it works now, high range only (low range, where obstacles are graded, is untouched):
+How it works now, high range only (low range, where obstacles are graded, drives as before; only its tachometer lost the double count):
 
 - `redlineSpeed` (`js/tuning.js`): the road speed at the redline from the redline, first gear, the axle and the tire. Rigs in `GUESSED`
   (figures estimated) and electric rigs keep the old way. A box with a crawler gear pulls away in `lo` (the Unimog in third).
 - Traction control from the first turn of the wheels on pavement, aids On (`off`, `TC_AWAY` in `js/physics.js`). Launch control uses it in four-wheel drive.
 - The box holds its gear while tires spin on pavement too, on the limiter, except with one side on the grass (`split`). `UP_FOOT` lets part
   throttle build more revs, `KICK` takes a lower gear sooner when floored, `STALL` holds the launch revs until the road catches up.
-- `ROAD_PEDAL`: above about 16 mph in high range, wheel straight, the pedal gives more at part travel. On the trail and in a bend it is as fine as before.
-- `PULL` (`js/road.js`): each rig's share of rated power that reaches the road and its grip under power, on pavement only, set from the road tests below.
+- `ROAD_PEDAL`: above about 16 mph on pavement in high range, wheel straight, the pedal gives more at part travel. On dirt and in a bend it is as fine as before.
+- `PULL` (`js/road.js`): each rig's share of rated power that reaches the road (off the pavement this comes in with speed, `shareOf`, and with the aids Off not at all, so slides are held as before) and its grip under power on pavement, set from the road tests below.
 
 | Rig | Real, 0 to 60 s (quarter mile) | Game | Source |
 | --- | --- | --- | --- |
@@ -5420,7 +5420,7 @@ How it works now, high range only (low range, where obstacles are graded, is unt
 
 Estimated, no road test found: K5 with the 350 (12.5, from 11.9 for the 400 V8), Willys, Unimog, Supra at 1,000 hp, Hitch, Cherry Bomb, Tumbler, buggy,
 Batpod, RB1, Delta S4. The Cybertruck's quarter mile and the redline of some rigs are from memory. The DB5's and Grenadier's low `PULL` shares stand for
-gross ratings and losses together. Consequences of real gearing: the Grave Digger is out of revs at 72 mph (it did 156), the Unimog at 66, the Humvee at 76.
+gross ratings and losses together. Consequences of real gearing: the Grave Digger is out of revs at 72 mph (it did 156; low range still runs to its old 90), the Unimog at 66, the Humvee at 76.
 
 Checks: `tests/acceleration.mjs` holds every rig to the table (5% or 0.2 s) and checks that no gear is taken back, revs do not sag and changes come near the redline.
 `tests/engine-output.mjs` allows for `PULL`; `tests/loose-gears.mjs` expects the G-Class in third at about 58 mph on pavement (its real second); `tests/tuning.mjs` times

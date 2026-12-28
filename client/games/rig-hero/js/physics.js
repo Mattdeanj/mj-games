@@ -33,7 +33,7 @@ import { PRESSURES } from "./rigs.js";
 import { kitOf, rearDrive, ownDrive } from "./stock.js";
 import { gearingOf, redlineSpeed, setupOf } from "./tuning.js";
 import { Tracks } from "./tracks.js";
-import { roadOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
+import { roadOf, shareOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
 const G = 9.81;
 const SAMPLE_ANG = [-0.95, -0.5, 0, 0.5, 0.95];
@@ -594,7 +594,7 @@ export class Vehicle {
     // (Regear and tyre size, `gk`: every gear tops out that much sooner or later. Geared deep enough that top gear runs
     // out of revs before the rig's own top speed, the redline in top gear is the new top speed.)
     const boxTop = tcLow ? vlim0 : this.redV || Math.max(50, paved ? vlim0 : 0) / gk, vlim = tcLow || gk === 1 && !this.redV || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), vmost = this.box.backing ? Math.min(vlim, REV_MS / gk) : vlim, pl = (this.box.rev = !!input.reverse, this.box.lc = this.launch > 0, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
-    const Fraw = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * (tcLow || this.box.loose ? 1 : this.road.eff);
+    const Fraw = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * (this.share = tcLow || this.box.loose && this.aidMode === 2 ? 1 : shareOf(this.road, this.box.loose, Math.abs(fwd)));
     let Fmax = Fraw * pl[2] * hurt * this.altK;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
     this.jetOn = (!!this.rig.jet || this.rocket || this.afterburner) && drive > 0.96 && this.stalled <= 0 && this.launch !== 1 && !this.burn;
@@ -606,8 +606,8 @@ export class Vehicle {
     Fmax *= Math.max(0, Math.min(1, (vmost - vd) / 2));
     // throttle feel by terrain mode
     let expo = this.mode === "rock" ? 1.7 : this.mode === "slippery" ? 1.5 : this.mode === "sand" ? 0.8 : 1.15;
-    // Up to speed in high range the pedal answers as a road car's does: most of the engine by three quarters of the way down. On the trail, and in a bend or a slide, it stays as fine as it was.
-    if (!tcLow && this.mode === "auto") expo += (ROAD_PEDAL[0] - expo) * Math.max(0, Math.min(1, (Math.abs(fwd) - ROAD_PEDAL[1]) / ROAD_PEDAL[2])) * (1 - Math.min(1, Math.abs(input.steer) / 0.3));
+    // Up to speed on pavement in high range the pedal answers as a road car's does: most of the engine by three quarters of the way down. On the trail, and in a bend or a slide, it stays as fine as it was.
+    if (!tcLow && !this.box.loose && this.mode === "auto") expo += (ROAD_PEDAL[0] - expo) * Math.max(0, Math.min(1, (Math.abs(fwd) - ROAD_PEDAL[1]) / ROAD_PEDAL[2])) * (1 - Math.min(1, Math.abs(input.steer) / 0.3));
     const thr = Math.pow(Math.abs(drive), expo), dir = drive < 0 ? -1 : 1;
     // The pedal's first touch (BASE_GAS) asks for a pace, not a push: about 5 mph in low range and 10 mph in high.
     // The engine gives what that pace needs, up hill or on the flat. Travel past the first touch adds real throttle

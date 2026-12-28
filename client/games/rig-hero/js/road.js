@@ -48,6 +48,10 @@ export function roadOf(rig) {
   const b = BRAKE[rig.id] || BRAKE_TYPE[rig.type] || BRAKE_TYPE.suv;
   return { brake: rig.brake || b[0], bias: rig.bias || b[1], aeroF: rig.aeroF != null ? rig.aeroF : AERO_F[rig.id] || AERO_FRONT[rig.type] || 0.42, split: SPLIT[rig.id] || null, eff: (PULL[rig.id] || [1, 1])[0], bite: (PULL[rig.id] || [1, 1])[1] };
 }
+// The share that applies now. Off the pavement it comes in with speed (m/s, from and over): at a crawl in sand or up a dirt climb a rig has
+// all it had before, and by a brisk pace it is no quicker there than on the road. (Not with the aids Off, physics.js: a slide on gravel is held on every bit of the power.)
+const LOOSE_EFF = [4, 5], LOOSE_EFF_TRACKS = [9, 3];
+export const shareOf = (road, loose, speed, tracks) => { const [a, b] = tracks ? LOOSE_EFF_TRACKS : LOOSE_EFF; return loose ? 1 - (1 - road.eff) * Math.max(0, Math.min(1, (speed - a) / b)) : road.eff; };
 // --- Drafting. The hole a rig punches in the air trails behind it: tucked in there, another rig has less air to push
 // and less pressing on its wings. `mine`, `theirs`: vehicles. Returns 0 (clear air) to 1 (right on the bumper).
 export const DRAFT_FROM = 18, DRAFT_LEN = 45, DRAFT_DRAG = 0.38, DRAFT_AERO = 0.25;

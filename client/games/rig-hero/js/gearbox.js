@@ -119,7 +119,7 @@ export class Gearbox {
     const i0 = this.idle / this.red;
     if (!this.K) { this.x += (Math.min(1, v / top) - this.x) * Math.min(1, 12 * h); return this.x; }      // electric: one gear, revs are road speed
     const K = this.K, N = this.gears, at = g => v / this.vr(g, top);
-    this.held = !this.manual && !this.backing && (this.loose || !this.split) && this.g >= 1 && v - this.road > SPIN_OVER[0] + SPIN_OVER[1] * this.road && this.road / this.vr(this.g, top) < SPIN_ROAD * thr;
+    this.held = !this.manual && !this.backing && (this.loose || !low && !this.split) && this.g >= 1 && v - this.road > SPIN_OVER[0] + SPIN_OVER[1] * this.road && this.road / this.vr(this.g, top) < SPIN_ROAD * thr;
     if (this.hold > 0) this.hold -= h; if (this.noUp > 0) this.noUp -= h;
     this._v = v; this._top = top; this._thr = thr; const own = this.manual;
     // how it is being driven: up with the foot at once, down again only after a while off it
@@ -130,7 +130,7 @@ export class Gearbox {
     if (this.backing && !own) { this.g = low ? 1 : this.lo; this.shiftT = 0; }      // there is one reverse gear, about as short as the one it pulls away in
     else if (this.shiftT <= 0 && this.hold <= 0 && !own) {
       if (this.g < (low ? 1 : this.lo)) this.g = low ? 1 : this.lo;
-      const x = at(this.g), up0 = Math.max(K.up[0], low ? this.loose ? SOFT_UP[0] : 0.5 : 0, this.loose && this.soft ? SOFT_UP[1] : 0), up = Math.min(0.97, up0 + (0.96 - up0) * (low ? this.foot : Math.pow(this.foot, UP_FOOT)));
+      const x = at(this.g), up0 = Math.max(K.up[0], low ? this.loose ? SOFT_UP[0] : 0.5 : 0, this.loose && this.soft ? SOFT_UP[1] : 0), up = Math.min(0.97, up0 + (0.96 - up0) * (low || this.loose ? this.foot : Math.pow(this.foot, UP_FOOT)));
       const st = this.g > 1 ? this.rat(this.g - 1) / this.rat(this.g) : 1.5;      // the step to the next gear down
       // down when a lower gear would still sit under the change-up point with room to spare; under braking, sooner
       const down = Math.max(up / st * (!low && !this.loose && thr > 0.9 ? KICK : 0.72), brake > 0.2 && thr < 0.1 ? K.brake : 0);
@@ -147,7 +147,7 @@ export class Gearbox {
     // pulling away: the converter or clutch lets the engine run ahead of the road
     // (in manual mode only first gear and reverse are slipped like that: in a taller gear the clutch just keeps the
     // engine from stalling, so the revs sit low and the engine bogs until the driver changes down)
-    const xl = this.lc ? this.xLC : this.xL, slip = own && this.g > 1 ? i0 : i0 + thr * (xl - i0) * (1 - Math.pow(Math.min(1, x / (xl + 0.05)), low ? 1 : STALL));
+    const xl = this.lc ? this.xLC : this.xL, slip = own && this.g > (low ? 1 : this.lo) ? i0 : i0 + thr * (xl - i0) * (1 - Math.pow(Math.min(1, x / (xl + 0.05)), low ? 1 : STALL));
     // (the wheels it is geared to are the spinning ones, so wheelspin is in x already. It was added a second time here: the
     // tachometer, the note and the power readout ran ahead of the engine that was doing the pushing.)
     x = Math.min(1.02, Math.max(x, slip, i0));
@@ -203,7 +203,8 @@ export class Gearbox {
       // change down at speed) the engine holds the rig back. In a gear above first the engine gets no help from a
       // slipped clutch: it gives what its curve has at those revs, through a ratio that much taller than first, so a
       // tall gear at low speed bogs.
-      if (this.g > 1) { const xb = Math.max(xg, i0); out[0] = curve.tn(xb) * this.rat(this.g) / this.rat(low ? 1 : this.lo); out[1] = Math.max(curve.pn(xb), 0.02); }
+      const L = low ? 1 : this.lo; if (this.g < L) out[0] *= this.rat(this.g) / this.rat(L);
+      if (this.g > L) { const xb = Math.max(xg, i0); out[0] = curve.tn(xb) * this.rat(this.g) / this.rat(L); out[1] = Math.max(curve.pn(xb), 0.02); }
       out[2] = (this.shiftT > 0 && this.hard ? (this.hard === "manual" ? 0 : this.hard === "seq" ? 0.3 : this.hard === "dct" ? 0.9 : 0.7) : 1) * Math.max(0, Math.min(1, (1.015 - xg) / 0.02));
       this.over = Math.max(0, Math.min(1, (xg - 1.005) / 0.05));
       return out;
@@ -211,7 +212,7 @@ export class Gearbox {
     // a hard change up: a manual has the clutch in, a race box cuts the spark, an automatic and a twin-clutch ease it
     // (not in low range: there the drive never lets go, so a climb does not depend on where a change happens to fall)
     out[2] = this.shiftT > 0 && this.hard && !low ? (this.hard === "manual" ? 0 : this.hard === "seq" ? 0.3 : this.hard === "dct" ? 0.9 : 0.7) : 1;
-    if (!this.backing) out[2] *= Math.max(0, Math.min(1, (1.03 - xg) / 0.04));      // the rev limiter, for tyres spinning in a gear it holds
+    if (this.loose || !low && !this.backing) out[2] *= Math.max(0, Math.min(1, (1.03 - xg) / 0.04));      // the rev limiter, for tyres spinning in a gear it holds
     return out;
   }
 }
