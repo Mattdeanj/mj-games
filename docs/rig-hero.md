@@ -1771,6 +1771,42 @@ garage getting fitted", and the page where you pick a rig is the lot of the same
   With no WebGL the print stays (`shop-still`). The context is freed when the garage closes.
 - Check: `node client/games/rig-hero/tests/workshop.mjs`. Not seen on a real phone or iPad.
 
+## The workshop, detailed
+
+The existing lift, sling and wall groups carry their new hardware. The nine engine layouts use
+bank-local castings, gaskets, rails, ignition leads, accessory drives and induction hardware.
+Stage changes affect exhaust finish, inlet size and braided plumbing. The EV has a finned inverter,
+shaft bearings and cable glands. Low keeps the simpler geometry.
+
+The slab has tracks from the front door, spills, worn stripes, a grate and baked pools under the tubes.
+Mortar and aggregate catch light through procedural normals above Low. The street face has folded ribs,
+drainage and service hardware. The gravel yard leads to layered sandstone and scrub. More switches
+the yard to a cooler map with tripod lamps, a container and stars. No new lights, external assets or
+camera changes. No mechanic. A future figure could wipe a cloth between their hands at the bench,
+with a still pose for reduced motion.
+
+Measured against 9b25636 in Chromium. Counts below sum indexed triangles and meshes across all groups,
+including hidden walls and night props, excluding the unchanged rig. These are scene totals before culling.
+
+| Assembly | Before | After |
+| --- | --- | --- |
+| Room and lots | 75,544 / 71 meshes | 115,836 / 73 meshes |
+| Low room and lots | 72,664 / 71 | 72,664 / 71 |
+| Stock twin-turbo V6 with sling | 6,568 / 4 | 17,108 / 5 |
+| Largest tested engine with sling | 7,296 | 21,528 |
+| Low maximum with sling | 7,296 | 7,296 |
+
+The module grew by 30,120 bytes uncompressed. Maximum texture edge fell from 1216 to 1024.
+Alternating constructor runs in a busy software-rendered environment gave median 255 to 283 ms
+and Low 156 to 102 ms (11 samples after three warmups per version). Repeat on an idle machine.
+A two-room disposal check covered 144 engine swaps per quality with no missed disposal events.
+
+Desktop emulation only. Reviewed four viewport sizes, both lots and all five bays during development.
+The fixed camera crops the sign in some close frames. No physical phone or iPad testing.
+Regression checks were handed off before completion. The starting branch had timeouts on landscape,
+laptop and the combined workshop run. The modified iPad run passed. Both phone orientations timed
+out on the winch view under load. Recheck serially before merging.
+
 ## Circuits: banking and kerbs
 
 The survey under the circuits is 10 to 30 m a sample, so a road comes out flat across. `World._bankInit` (loops only)
