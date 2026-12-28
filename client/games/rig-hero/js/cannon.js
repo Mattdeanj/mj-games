@@ -15,6 +15,8 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { SURFACES } from "./surfaces.js";
 import { Crosshair } from "./crosshair.js";
+import { loaded, spend, reload, counter } from "./mags.js";
+import { Rocket, leaves } from "./rocket.js";
 
 export const TRAVERSE = 0.7, ELEVATE = 0.44, UP = 0.349, DOWN = -0.175;      // the real gun's: 40 and 25 degrees a second, +20 and -10 degrees
 export const RELOAD = 4.5, SPEED = 420, RANGE = 1400;      // seconds between rounds; m/s, a quarter of the real thing's, so the shell can be seen to go; and how far one flies, m
@@ -70,7 +72,7 @@ export const STREAM = {
   cannons: { every: 0.16, bit: 4, kind: "cannon", shove: 160, heavy: true, at: v => v.rig.pod ? [[0.3, 0.5], [-0.3, 0.5]] : [[0.22, 0.62], [-0.22, 0.62]] },
   coax: { every: 0.085, bit: 8, kind: "gun", shove: 45 },
 };
-const BURST = 3;      // seconds one press lasts in a derby, which gives every weapon a wait (js/derby.js)
+export const LAUNCH = 16;      // the bit beside those of STREAM that says a rocket has just left the rails
 // Is a point inside a rig (its box, grown by `more`)?
 export function inside(v, x, y, z, more = 0.1) {
   const m = v.m, dx = x - v.p[0], dy = y - v.p[1], dz = z - v.p[2], X = dx * m[0] + dy * m[1] + dz * m[2], Y = dx * m[3] + dy * m[4] + dz * m[5], Z = dx * m[6] + dy * m[7] + dz * m[8];
@@ -86,7 +88,7 @@ function fireball(seed) {
 
 export class Cannon {
   constructor(game) {
-    this.g = game; this.tracers = []; this.idle = []; this.mg = { left: 0, t: 0 }; this.shells = []; this.craters = []; this.rings = []; this.told = 0; this.v = new THREE.Vector3(); this.crack = 0;
+    this.g = game; this.tracers = []; this.idle = []; this.mg = { left: 0, t: 0 }; this.shells = []; this.sent = []; this.craters = []; this.rings = []; this.told = 0; this.v = new THREE.Vector3(); this.crack = 0;
     const mat = o => new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, ...o });
     this.geo = { shell: new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8).rotateX(Math.PI / 2), trail: new THREE.CylinderGeometry(0.09, 0.012, 1, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 0.5), ring: new THREE.RingGeometry(0.72, 1, 40).rotateX(-Math.PI / 2) };
     this.mat = { shell: new THREE.MeshBasicMaterial({ color: 0xffe7b0, fog: false }), trail: mat({ color: 0xff8a2a, opacity: 0.75 }), tracer: mat({ color: 0xffc060, opacity: 0.85 }), ring: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }) };
@@ -100,16 +102,16 @@ export class Cannon {
 
   // ---------------------------------------------------------------- the driver's side: the keys and the two marks on the view (js/crosshair.js)
   _ui() {
-    const g = this.g, G = () => g.veh.gun, mg = this.mg, left = () => g.derby && !(mg.left > 0) ? g.derby.left("guns") : 0;
+    const g = this.g, G = () => g.veh.gun, mg = this.mg;
     this.sight = new Crosshair(g, [
       { id: "shell", name: "Cannon", title: "Fire the cannon", press: () => this.press(), state: () => { const w = G() ? G().load : 0; return { wait: w > 0, text: w > 0 ? Math.ceil(w) + "s" : "ready", fill: 1 - w / this.wait }; } },
-      { id: "coax", name: "Guns", title: "Fire the machine gun beside the cannon, for as long as it is held", press: () => this.rattle(), state: () => { const w = left(); return { wait: w > 0, text: w > 0 ? Math.ceil(w) + "s" : mg.left > 0 ? "firing" : "ready", fill: w > 0 ? 1 - w / g.derby.wait("guns") : 1 }; } },
+      { id: "coax", name: "Guns", mag: true, title: "Fire the machine gun beside the cannon, for as long as it is held", press: () => this.rattle(), state: () => counter(g.veh, "coax") },
     ]);
     this.key = this.sight.list[0].key; this.want = this.sight.want; this.lay = this.sight.lay;
   }
-  // The machine gun: for as long as its key is held; in a derby, a burst.
+  // The machine gun: for as long as its key is held, until its magazine is empty.
   rattle() {
-    const g = this.g, mg = this.mg; if (!this.mine || mg.left > 0) return; if (g.derby && !g.derby.arm("guns") || g.harm && !g.harm.may("guns")) return; mg.left = g.derby ? BURST : 0.2; mg.t = 0; if (!this.said) { this.said = 1; g.hud.say("Hold it to keep firing. It aims with the cannon.", 3.5); }
+    const g = this.g, mg = this.mg; if (!this.mine || mg.left > 0) return; if (!loaded(g.veh, "coax")) return g.sound.click(); if (g.derby && !g.derby.arm("guns") || g.harm && !g.harm.may("guns")) return; mg.left = 0.2; mg.t = 0; if (!this.said) { this.said = 1; g.hud.say("Hold it to keep firing. It aims with the cannon.", 3.5); }
   }
   press() {
     const g = this.g, v = g.veh; if (!this.mine || g.paused || g.done || g.busy > 0 || g.race && g.race.holding) return;
@@ -215,9 +217,11 @@ export class Cannon {
     if (!this.nb || this.nc !== c) this._noise(c); for (const [type, f, Q, gain, len] of [["bandpass", 1100, 0.6, 0.42, 0.06], ["lowpass", 210, 0.7, 0.6, 0.085]]) { const n = c.createBufferSource(), k = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.nb; k.type = type; k.frequency.value = f * (0.94 + R() * 0.12); k.Q.value = Q; g.gain.setValueAtTime(gain * G, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); n.connect(k); k.connect(g); g.connect(s.master); n.start(t, R() * 1.5); n.stop(t + len + 0.02); }
   }
   _noise(c) { this.nc = c; const n = this.nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1; }
+  // Were the weapons knocked out while a key was held?
+  get jammed() { const g = this.g, D = g.derby && g.derby.me && g.derby.me.dmg; return !!(D && (D.armsOut || D.dead) || g.harm && g.harm.unarmed); }
   _streams(dt) {
     const g = this.g, v = g.veh, mg = this.mg, S = STREAM.coax;
-    if (this.mine) { const w = this.sight && this.sight.list[1]; if (w && w.down && mg.left > 0 && !g.derby && !(g.harm && g.harm.unarmed)) mg.left = Math.max(mg.left, dt + 0.05); if (g.done || g.derby && g.derby.me && g.derby.me.dmg.dead) mg.left = 0; v.firing = mg.left > 0 ? S.bit : 0; if (mg.left > 0) { mg.left -= dt; if ((mg.t -= dt) <= 0) { mg.t = Math.max(0, mg.t + S.every); this.volley(v, "coax"); this._tap(v.p); g.feel.tap(0.16); } } }
+    if (this.mine) { const w = this.sight && this.sight.list[1]; if ((reload(v, dt) || []).length) { g.sound.clunk(); if (w && w.down) this.rattle(); } if (w && w.down && mg.left > 0 && !this.jammed) mg.left = Math.max(mg.left, dt + 0.05); if (g.done || g.derby && g.derby.me && g.derby.me.dmg.dead) mg.left = 0; v.firing = mg.left > 0 ? S.bit : 0; if (mg.left > 0) { mg.left -= dt; if ((mg.t -= dt) <= 0) { mg.t = Math.max(0, mg.t + S.every); this.volley(v, "coax"); this._tap(v.p); g.feel.tap(0.16); if (spend(v, "coax")) { mg.left = 0; v.firing = 0; g.sound.clunk(); g.hud.say("Machine gun empty. Reloading.", 2); } } } }
     // friends online: their guns, for as long as they say they are firing (a derby shows a car's by itself: js/derby-link.js)
     if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.firing && r.quiet < 0.5) { const T = r.gunT || (r.gunT = {}); for (const id in STREAM) { const q = STREAM[id]; if (!(r.firing & q.bit) || g.derby && q.at) continue; if ((T[id] = (T[id] || 0) - dt) <= 0) { T[id] = q.every; if (q.at || r.veh.gun) { this.volley(r.veh, id); this._tap(r.veh.p); } } } }
     for (let i = this.tracers.length - 1; i >= 0; i--) { const q = this.tracers[i], len = Math.min(9, 1 + q.t * 0.4), end = Math.min(q.far, q.t); if (q.t - len > q.far) { g.scene.remove(q.m); this.idle.push(q.m); this.tracers.splice(i, 1); continue; }
@@ -316,6 +320,9 @@ export class Cannon {
     const g = this.g, v = g.veh; if (g.sight) g.sight.update();
     if (this.mine) { if (!g.done) v.gun.aim = this.look(g.camera); train(v, dt); } this._streams(dt);
     if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.shot) { this.theirs(r.veh, r.shot); r.shot = null; }
+    // a friend's rocket: launched when they say so, and gone where they say it burst
+    if (g.net && !g.derby) for (const r of g.remotes.values()) if (r && r.veh) { const up = r.seen && (r.firing & LAUNCH) > 0; if (up && !r.up) { const T = pointed(r.veh), a = spot(r.veh, 0, 0.75, r.veh.noseZ - 0.2), d = T.map((q, i) => q - a[i]), L = Math.hypot(...d) || 1; this.sent.push({ by: r, r: new Rocket(g.scene, g.parts, a, d.map(q => q / L), leaves(r.veh.fwdSpeed || 0)) }); } r.up = up; if (r.blast && r.blast.size > 0.6) { const i = this.sent.findIndex(q => q.by === r); if (i >= 0) this.sent.splice(i, 1)[0].r.end(); } }
+    for (let i = this.sent.length - 1; i >= 0; i--) { const q = this.sent[i].r; if (q.t > 5 || q.p[1] < g.world.height(q.p[0], q.p[2])) { q.end(); this.sent.splice(i, 1); } else q.step(dt); }
     if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.blast) { if (!g.derby) this.burst(r.blast.p, { by: r.veh, dir: r.blast.dir, size: r.blast.size }); if (g.harm && r.blast.size > 0.6) g.harm.burst("rocket", r.veh, ...r.blast.p); r.blast = null; }      // (a derby shows the weapon itself being fired: js/derby-link.js)
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const s = this.shells[i]; let e = null; s.t -= dt;
@@ -331,6 +338,6 @@ export class Cannon {
   // the keys and the marks on the view, after the camera has moved
   draw() { if (!this.sight) return; const g = this.g, G = g.veh.gun, on = this.mine && !g.done; this.sight.draw(on ? G.aim : null, on ? lies(g.veh) : null, { on, wait: on && G.load > 0 }); }
   // Put down somewhere else, or a new rig: nothing in the air, the gun straight ahead.
-  clear() { for (const s of this.shells) this.g.scene.remove(s.m); this.shells.length = 0; for (const q of this.tracers) this.g.scene.remove(q.m); this.tracers.length = 0; this.mg.left = 0; }
+  clear() { for (const s of this.shells) this.g.scene.remove(s.m); this.shells.length = 0; for (const q of this.tracers) this.g.scene.remove(q.m); this.tracers.length = 0; this.mg.left = 0; for (const q of this.sent) q.r.end(); this.sent.length = 0; }
   dispose() { this.clear(); for (const m of this.craters) { this.g.scene.remove(m); m.geometry.dispose(); } for (const k in this.geo) this.geo[k].dispose(); for (const k in this.mat) this.mat[k].dispose(); this.scorch.dispose(); for (const t of this.fires) t.dispose(); if (this.sight) this.sight.dispose(); }
 }
