@@ -3781,6 +3781,7 @@ other stayed 0.3 m deep; and two rigs over 2.5 m apart in height did not touch a
   both rigs, shows the friend's rig pushed at once, and sends the push with its reports (slots 31 to 35, no server change). The other game takes
   what is left of it after the push it saw itself, so one crash counts once. A friend on an older version just does not feel the extra push.
 - `HIT` and the returned closing speed are what the derby reads for damage.
+- `touch(a, b, true)` moves only `a`: the derby online uses it for a rig another game drives, and sends its own hits.
 
 | at most inside each other | before | now |
 |---|---|---|
