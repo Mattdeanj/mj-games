@@ -138,11 +138,11 @@ export class Dunes extends Town {
     // air
     if (!on && v.upY > 0.3) this.fly = (this.fly || 0) + dt; else { if (this.fly > 0.7 && !this.g.gadgets) { this._rec("air", this.fly, false, "Air " + this.fly.toFixed(1) + " s", (this.bests.air || this.fly).toFixed(1) + " s"); if (this.fly >= 1.5) this._goal("air"); } this.fly = 0; }
     // the big bowl: down to the floor and out over the rim
-    { const b = this.bowl || (this.bowl = this.spots.find(s => s.id === "bowl")); if (b) { const d = Math.hypot(b.x - x, b.z - z), up = v.p[1] - v.cgH - b.y; if (d > 90) this.bowlFrom = true; if (d < 14 && up < 3) { if (this.bowlFrom && !this.bowlIn) hud.say("The bottom of the big bowl. Now drive out.", 4); this.bowlIn = this.bowlFrom; } if (this.bowlIn && up > 13 && on) { this.bowlIn = this.bowlFrom = false; this._goal("bowl"); } } }
+    { const b = this.bowl || (this.bowl = this.spots.find(s => s.id === "bowl")); if (b) { const d = Math.hypot(b.x - x, b.z - z), up = v.p[1] - v.cgH - b.y; if (d > 90) this.bowlFrom = true; if (d < 14 && up < 3) { if (this.bowlFrom && !this.bowlIn) hud.news("The bottom of the big bowl. Now drive out.", 4); this.bowlIn = this.bowlFrom; } if (this.bowlIn && up > 13 && on) { this.bowlIn = this.bowlFrom = false; this._goal("bowl"); } } }
     if (near && near.id === "store" && nd < 40) this.way = true; if (this.way && near && near.id === "swing" && nd < 30) { this.way = false; this._goal("swing"); }
     const line = live || (near ? near.name : this.w.ns < this.w.meta.dunes.mapped && this.w.nd < 40 ? "Sand Highway" : this.title); if (line !== this._line) { this._line = line; hud.stage.textContent = line; }
     const dl = C && C.go && live ? lapTime(C.t).slice(0, -1) : ""; if (hud.dist.textContent !== dl) hud.dist.textContent = dl;
-    if (this.tip > 0 && (this.tip -= dt) <= 0) hud.say("Air down, pick the Sand mode and keep your speed up. The orange line goes to the Swingset; Go to and the Map key set you down anywhere.", 9);
+    if (this.tip > 0 && (this.tip -= dt) <= 0) hud.tip("Air down, pick the Sand mode and keep your speed up. The orange line goes to the Swingset; Go to and the Map key set you down anywhere.", 9);
     if (!still) {
       for (const f of this.flags) if (Math.abs(f.position.x - x) < 260 && Math.abs(f.position.z - z) < 260) this._wave(f, this.t);
       if (this.swings && Math.hypot(this.swings[0].position.x - x, this.swings[0].position.z - z) < 200) this.swings.forEach((s, i) => { s.rotation.x = 0.13 * Math.sin(this.t * 2.1 + i * 1.3); });
