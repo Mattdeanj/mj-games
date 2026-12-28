@@ -99,7 +99,8 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Stuck with a convoy rig along (the strap never mentioned by the hints): done 2026-12-27 (run 81), see "The hints call on your convoy rig" in `docs/rig-hero.md`.
 - [x] Trail control over whole stretches of trail: looked at 2026-12-27 (run 82), sound. Stuck on it, the hints were silent: done, see "Stuck on trail control" in `docs/rig-hero.md`.
 - [x] Steering with the arrow keys, never looked at before: done 2026-12-27 (run 83), see "Steering with keys" in `docs/rig-hero.md`.
-- [ ] The gas on a key is all or nothing too (Shift for a creep): not measured yet.
+- [x] The gas on a key was all or nothing too: off the pavement it builds while held, done 2026-12-27 (run 84), see "The gas on a key" in `docs/rig-hero.md`.
+- [ ] The brake on a key is still all or nothing: not measured yet.
 - [ ] The Willys cannot climb that t31 bank even aired down (60 hp in deep sand).
 - [ ] What is left of that: at 30 to 35 mph through Boston the big rigs are still left behind about once in 1.2 km. Most of it is plain waiting behind traffic you
       got past, and slower corners. Quicker rivals there also knock more (Hard: 7, was 3).
@@ -259,3 +260,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-27 19:13 Denver (run 81). Stuck with a convoy rig along, the hints now call on it: send it ahead, hook the strap, take it off. Set down past a spot 80 of 156 times before, 8 of 139 now, over nine drives with no gear; the strap got the rig out of 82 of 96. The strap itself surveyed first, sound: 141 of 149. Checked: coach, coach-ui (new part), convoy t34, recovery-jobs, skip, mechanics, syntax, tsc.
 - 2026-12-27 20:10 Denver (run 82). Main merged in (split screen, voice chat). Stuck on trail control, the hints now speak: out of 43 of 43 places on six drives, before they said nothing at 20. Trail control itself surveyed over 24 km, sound. Checked: coach (both ways), coach-ui, convoy t34, split, mechanics, models, syntax, tsc.
 - 2026-12-27 21:05 Denver (run 83). Arrow keys steer finer at speed and come back quicker: a made-up driver on keys left the road, spun or rolled 29 times in 68 drives before, 7 now, and is 2 to 7 mph quicker. Checked: keys (new), mechanics, thumb, gamepad, kid, fly, release, split, drive, syntax, tsc.
+- 2026-12-27 22:12 Denver (run 84). The gas on a key builds while it is held, off the pavement. A made-up driver holding 4 and 11 mph on six trails: wheelspin 392 s before, 188 now; distance run past the speed wanted 222 m before, 99 now; 6% slower at a crawl. Held down, it clears as many obstacles as before (340 of 496 tries before, 342 now). ChatGPT's signs branch looked at and handed to the thread Matt asked to finish it, with its faults; its garage branch goes to PR 97. Checked: keys (new part), mechanics, thumb, gamepad, coach-ui, kid, fly, release, split, drive, syntax, tsc.

@@ -24,10 +24,17 @@ export function slideFrom(x, off) { const d = x - off, room = d >= 0 ? 1 - off :
 // a key held on purpose. Let go, it comes back quicker, and the other key takes it through the middle quicker again, which
 // is what catches a slide. Pairs: at a walk, at speed. Check: tests/keys.mjs.
 const KEY_AT = [1, 7], KEY_OUT = [2.6, 1.4], KEY_BACK = [4, 6], KEY_OVER = 7, KEY_FINE = 0.4, KEY_LATE = 0.4;
+// The gas on a key was all or nothing too: the whole engine the moment it went down, which on a trail spun the wheels and
+// overshot the speed that was wanted. Off the pavement it now starts at GAS_FROM and builds while the key is held (GAS_RISE, a
+// share a second: slower at a crawl, KEY_AT_G m/s, than once rolling), and is gone the moment it is let go. It is the same on a climb: a quicker one there
+// brought the wheelspin back and cleared no more obstacles. On pavement (`paved`,
+// set by the game), in the air and with the handbrake on it is all there at once, as it was. The same for the key that backs up.
+// Check: tests/keys.mjs.
+const GAS_FROM = 0.2, GAS_RISE = [0.5, 0.8], KEY_AT_G = [3, 8];
 const HOLD_MS = 1.2;
 export class Input {
   constructor() {
-    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false, climb: 0 }; this.canFly = false; this.flying = false; this.pressed = []; this.steer = 0;      // canFly and flying are set by the game: a rig that can fly, and one in the air
+    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false, climb: 0 }; this.canFly = false; this.flying = false; this.pressed = []; this.steer = 0; this.gasK = 0; this.paved = false;      // canFly and flying are set by the game: a rig that can fly, and one in the air
     this.reverse = false; this.holdBrake = 0; this.held = 0; this.tilt = false; this.feel = "normal";      // `feel` is set by the app from the settings
     addEventListener("keydown", e => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
@@ -58,11 +65,19 @@ export class Input {
     if (st * this.steer < 0) return mix(KEY_OVER);
     return mix(KEY_OUT[1] * (Math.abs(this.steer) > KEY_FINE ? KEY_LATE : 1));
   }
+  // The gas a held key gives after `dt` more seconds; `down` is whether a gas key is held, at more than Shift's creep.
+  _keyGas(dt, down, sp, hand) {
+    if (!down) return this.gasK = 0; if (this.paved || this.flying || hand) return this.gasK = 1;
+    const q = Math.max(0, Math.min(1, (sp - KEY_AT_G[0]) / (KEY_AT_G[1] - KEY_AT_G[0])));
+    return this.gasK = this.gasK ? Math.min(1, this.gasK + (GAS_RISE[0] + (GAS_RISE[1] - GAS_RISE[0]) * q) * dt) : GAS_FROM;
+  }
   // dt seconds, forward speed m/s, free: nothing may hold the rig (it flies, is being pulled, or drives itself)
   // -> { drive, brake, steer, reverse, handbrake }
   read(dt, fwdSpeed, free) {
     const k = this.keys;
-    let gas = (k.has("KeyW") || k.has("ArrowUp")) ? (k.has("ShiftLeft") || k.has("ShiftRight") ? 0.18 : 1) : 0, brk = (k.has("KeyS") || k.has("ArrowDown")) ? 1 : 0;
+    const up = k.has("KeyW") || k.has("ArrowUp"), dn = k.has("KeyS") || k.has("ArrowDown"), slow = k.has("ShiftLeft") || k.has("ShiftRight"), backs = this.reverse && !(this.stick && this.stick.manual);
+    const full = this._keyGas(dt, backs ? dn && !up : up && !slow, Math.abs(fwdSpeed || 0), k.has("Space"));
+    let gas = up ? (backs ? 1 : slow ? 0.18 : full) : 0, brk = dn ? (backs && !up ? full : 1) : 0;
     let st = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
     let hand = k.has("Space");
     let analog = false;

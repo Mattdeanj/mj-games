@@ -4441,3 +4441,28 @@ Measured with two kinds of key driver (0.2 s late; one eases off early, one late
 A third kind of driver, who taps towards an exact wheel angle, did about the same before and after. Slower or quicker rates than these were worse on one ground or the other.
 
 Checks: new `tests/keys.mjs` (18 drives: 16 before, 2 now), mechanics, thumb, gamepad, kid, fly, release, split, drive, syntax, types. The driver is made up: nobody has tried real keys.
+
+## The gas on a key (`GAS_*`, `Input._keyGas` in `js/input.js`; hourly run 84, 2026-12-27)
+
+The gas key gave the whole engine the moment it went down. On a trail that spun the wheels and ran past the speed that was wanted; Shift (18%)
+was the only other setting. Off the pavement the key now starts at 20% and builds while it is held, half a share a second at a crawl and 0.8
+once rolling, so all of it takes 1.6 s from a stop. Let go, it is gone at once. The key that backs up does the same. It is all there at once, as
+before, with a wheel on pavement, on the drag strip, in the arena, in the air and with the handbrake. Pedals on a phone or controller are
+not touched (`input.paved` is set by the game each frame).
+
+Measured with a made-up driver who presses and lets go to hold a speed, 0.2 s late, five rigs on six trails, 45 s each:
+
+| | before | now |
+|---|---|---|
+| holding 4 and 11 mph: a wheel spinning (24 drives) | 392 s | 188 s |
+| same: metres run past 1.15 times the speed wanted | 222 | 99 |
+| same: average speed | 5.1 and 11.6 mph | 4.7 and 10.9 |
+| 27 mph where the trail lets it: off the trail, spun or stuck (12 drives) | 6 | 3 |
+
+Climbing, 124 obstacle tries a row (two rigs, eight trails, 37s and lockers, low range), key held down: 92, 93 and 96 cleared before and 92, 95 and
+98 now, from 6, 3 and 20 m back. Kept to 9 mph by letting go and pressing again it is a little worse: 67 and 59 before, 59 and 57 now. Tried and left out:
+building faster when the rig is not gaining speed, or on a climb. Both brought most of the wheelspin back and cleared about as many.
+Paved roads were measured too (all at once, against building): no clear gain, so they are left alone.
+
+Checks: `tests/keys.mjs` (new part), mechanics, thumb, gamepad, coach-ui, kid, fly, release, split, drive, syntax, types. The driver is made
+up: nobody has tried real keys.

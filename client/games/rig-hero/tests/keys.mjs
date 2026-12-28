@@ -39,4 +39,27 @@ for (const [id, rigs] of [["k6", ["jeep-wrangler-jl", "porsche-gt3-rs"]], ["k7",
 }
 for (const how of ["was", "now"]) console.log(`${how}: ${n} drives, off the road, spun or rolled ${T[how].bad} times, ${T[how].off.toFixed(0)} s off it, ${(T[how].mph / n).toFixed(1)} mph`);
 ok(T.now.bad <= 4 && T.now.bad < T.was.bad / 2 && T.now.mph > T.was.mph, "the driver on the keys stays on the road better than before, and is no slower");
+// the gas on a key: what it does by itself, then a driver holding a crawl by pressing it and letting go (0.2 s late), with the
+// gas building as it does now and all there at once as it was
+const press = (secs, set = {}, k = ["ArrowUp"]) => { const I = new Input(); Object.assign(I, set); for (const c of k) I.keys.add(c); let r; for (let t = 0; t < secs - 1e-6; t += DT) r = I.read(DT, set.sp || 0, true); return r.drive; };
+ok(press(0.1) < 0.3 && press(0.8) < 0.65 && press(1.8) === 1, "off the pavement the gas key starts gently and still gives all of it, in 1.6 s");
+ok(press(0.05, { paved: true }) === 1 && press(0.05, { flying: true }) === 1 && press(0.05, {}, ["ArrowUp", "Space"]) === 1, "on pavement, in the air and with the handbrake it is all there at once");
+ok(press(1.8, {}, ["ArrowUp", "ShiftLeft"]) === 0.18 && press(0.1, { reverse: true }, ["ArrowDown"]) > -0.3 && press(1.8, { reverse: true }, ["ArrowDown"]) === -1, "Shift still creeps, and backing up builds the same way");
+const C = { was: { spin: 0, over: 0, m: 0 }, now: { spin: 0, over: 0, m: 0 } };
+for (const [id, rig] of [["t34", "jeep-wrangler-jl"], ["t10", "ford-bronco"], ["t22", "suzuki-jimny"]]) {
+  const w = await loadWorld(id);
+  for (const top of [2, 5]) for (const how of ["was", "now"]) {
+    w.restore(); const v = makeRig(w, rig, [], 20), I = new Input(), o = {}, Q = [], S = C[how]; if (how === "was") I.paved = true;
+    let i = w.nearestOnPath(v.p[0], v.p[2], -1, 200), st = 0, on = false; const s0 = w.ns;
+    for (let t = 0; t < 40; t += DT) {
+      i = w.stayOnPath(v.p[0], v.p[2], i, 60); const sp = Math.max(0, v.fwdSpeed); w.pathAt(w.ns + 4 + sp * 0.8, o); let e = Math.atan2(o.x - v.p[0], -(o.z - v.p[2])) - v.heading(); e = Math.atan2(Math.sin(e), Math.cos(e));
+      Q.push(sp); const q = Q.length > LATE ? Q.shift() : Q[0], band = Math.max(0.3, top * 0.06); st += Math.max(-5 * DT, Math.min(5 * DT, Math.max(-1, Math.min(1, e * 1.8)) - st)); on = on ? q <= top + band : q < top - band;
+      I.keys.clear(); if (on) I.keys.add("ArrowUp"); const brake = q > top * 1.25 + 0.6 ? 1 : 0; v.step(DT, { drive: brake ? 0 : I.read(DT, v.fwdSpeed, true).drive, brake, steer: st, reverse: false, handbrake: false });
+      if (v.wheels.some(k => k.spin > 1.5)) S.spin += DT; S.over += Math.max(0, sp - top * 1.15) * DT;
+    }
+    S.m += w.ns - s0;
+  }
+}
+for (const how of ["was", "now"]) console.log(`${how}: holding 4 and 11 mph with the gas key: wheels spinning ${C[how].spin.toFixed(0)} s, ${C[how].over.toFixed(0)} m run past the speed wanted, ${C[how].m.toFixed(0)} m driven`);
+ok(C.now.spin < C.was.spin * 0.7 && C.now.over < C.was.over * 0.7 && C.now.m > C.was.m * 0.88, "a crawl on the gas key spins the wheels less and runs away less");
 if (bad) { console.log(bad + " keys check(s) failed."); process.exit(1); } console.log("Keys check passed.");
