@@ -261,12 +261,31 @@ class Cell extends T.LOD {
     const mesh=new T.Mesh(g,mat);mesh.castShadow=mesh.receiveShadow=true;this.add(mesh);
     this.autoUpdate=true;
   }
+  // Distant signs initially stand on the coarse DEM. When the surveyed tile
+  // arrives, move only the collar, stones and lower post vertices. A board
+  // stays at its original elevation, even on a steep bank.
+  settle(a){
+    const pos=this.geo.attributes.position;
+    for(let i=a.feet.length-1;i>=0;i--){
+      const f=a.feet[i];
+      if(!f.world.nearTile(f.x,f.z))continue;
+      const dy=f.world.height(f.x,f.z)-f.base;
+      const dx=-dy*Math.tan(a.lean);
+      for(let j=f.first;j<f.end;j++){
+        if(pos.getY(j)+this.position.y>f.base+.36)continue;
+        pos.setXYZ(j,pos.getX(j)+dx*Math.cos(a.yaw),pos.getY(j)+dy,pos.getZ(j)-dx*Math.sin(a.yaw));
+      }
+      pos.needsUpdate=true;
+      a.feet.splice(i,1);
+    }
+  }
   update(camera){
     const p=camera.matrixWorld.elements;
     let changed=false;
     for(const a of this.parts){
       const d=(a.x-p[12])**2+(a.z-p[14])**2;
       const lod=d<6400?0:d<(a.local?32400:640000)?1:2;
+      if(lod===0 && a.feet.length)this.settle(a);
       if(a.lod!==lod){a.lod=lod;changed=true;}
     }
     if(!changed)return;
@@ -338,7 +357,9 @@ function buildSign(kit,cell,a,far){
   const span=a.span??(drag?1:k==="park"?w*.54:wide?w*(k==="land"?.34:k==="map"?.485:.5):0);
   const zPost=-beam/2, top=h/2+(arch?.52:banner?.38:-.04);
   if(!a.mounted)for(const X of span?[-span,span]:[0]){
-    const base=kit.world.height(x+Math.cos(yaw)*X,z-Math.sin(yaw)*X)-y-X*a.lean;
+    const first=cell.p.length/3;
+    const footX=x+Math.cos(yaw)*X, footZ=z-Math.sin(yaw)*X;
+    const ground=kit.world.height(footX,footZ), base=ground-y-X*a.lean;
     const H=top-base+.29, Y=top-H/2;
     if(k==="park"&&!low){
       box(X,Y,0,.73,H,.79,"#a18e77",kit.steel);
@@ -363,6 +384,9 @@ function buildSign(kit,cell,a,far){
         const q=i*1.257,R=beam*.65+.12;
         put(new T.IcosahedronGeometry(.075+r()*.1).scale(1,.64,.92).rotateY(q).translate(X+R*Math.cos(q),base+.04,zPost+R*Math.sin(q)),kit.steel,i%2?dust:"#897460");
       }
+    }
+    if(!far && !kit.world.nearTile(footX,footZ)){
+      a.feet.push({world:kit.world,x:footX,z:footZ,base:ground,first,end:cell.p.length/3});
     }
   }
   if((arch||banner)&&!a.mounted){
@@ -499,7 +523,7 @@ export class Signs {
     for(const a of this.items){
       const key=Math.round(a.x/1000)+":"+Math.round(a.z/1000);
       if(!cells.has(key))cells.set(key,new Cell(a.x,a.y,a.z));
-      const c=cells.get(key);a.range=[];a.lod=-1;
+      const c=cells.get(key);a.range=[];a.feet=[];a.lod=-1;
       for(const far of [false,true]){
         const start=c.i.length;buildSign(this,c,a,far);a.range.push([start,c.i.length]);
       }
