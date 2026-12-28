@@ -148,7 +148,7 @@ export class Game {
     { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.snow.value = SNOWFALL.value = this.sky.weather.snow ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
     this.forest = new Forest(scene, world, q, this.settings.quality === "low", this.settings.quality === "high");
     if (this.settings.quality !== "low" && this.app.params.get("reflect") !== "0") this.reflect = new Reflection(r);      // true reflections on water and wet ground: not on Low
-    if (this.settings.quality !== "low") this.grass = new Grass(scene, world, this.forest);      // thick grass and undergrowth round the rig: not on Low
+    if (this.settings.quality !== "low") this.grass = new Grass(scene, world, this.forest, this.view);      // thick grass and undergrowth round the rig: not on Low
     this.rocks = new Rocks(scene, world, this.view.detail, this.view); if (this.settings.quality === "high" && this.view.trailDetail) this.stones = new LooseStones(scene, world, this.view);
     this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } };
     this.water = buildWater(scene, world, this.view.bump); this.tracks = new TrackMap(); this.tracks.world = world; this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();

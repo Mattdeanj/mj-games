@@ -193,6 +193,15 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
   - Where kinds of ground meet, `TerrainView._ease` spreads each kind over two metres and the shader (`HIGH_EDGE`) draws a ragged line through the spread. Looks only: grip still changes where the bake says.
   - `js/loose-stones.js`: up to 14 cm stones within 26 m of the rig on numbered trails, fixed by place. Looks only.
   - `roadLook`: circuits, mountain roads and towns get asphalt grain, stains, cracks and worn paint. Cities' open ground wears asphalt in place of soil.
+- **High, step 3: trees and plants.** Medium and Low neither draw nor download any of it.
+  - `js/plants-high.js` and `textures/high/plants.bin`, `leaves*.webp`, `bark*.webp` (8 MB), built by `tools/rig-hero/plants-high.py` from Poly Haven's scanned trees. A scanned fir is four million triangles. The tool photographs real branches and leaf clumps (16 pictures, colour and facing), then stands each real branch back on its own simplified trunk as a curved card: 1,400 to 8,400 triangles near, 100 to 260 past 85 m times the reach.
+  - They keep the old plants' places and heights, so what a rig hits and flies over is unchanged. The game starts with the usual plants and replants a square a frame once the files are in. Kinds with no scanned twin (yucca, cactus, palmetto, stone pine, snags, logs) keep their shape and wear the new pictures. City and town trees are still the Medium ones.
+  - Into the shadow pictures goes the far shape, which sits behind the near one in the same buffers (`withThin`, `shadowFewNear`).
+  - A picture drawn small averages thin needles away: `cut` in `plants.bin` holds, per picture and size, the see-through limit that keeps its outline as full.
+  - Light passes through leaves from behind. Wind leans the plant, nods its branches and trembles their ends; `prefers-reduced-motion` stops it.
+  - Grass reaches 46 m, worked out 26 rows a frame. On roads coloured by the satellite picture it grows wherever that picture is green, in its colour.
+  - Trunks are thickened to the old ones' girth, since that is what a rig comes up against (`stout`).
+  - Cost over ten frames (`node tests/high.mjs t9`): 606 calls and 7.1 M triangles against Medium's 458 and 3.35 M; the frame that draws all three shadow pictures has 13 M. **Not yet run on a real graphics chip.**
 - Checks: `node tests/quality.mjs`, `node tests/high.mjs <trail>`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
 
 ## Keeping it smooth (owner, 2026-12-24: "make sure this isn't laggy ... like a production game")

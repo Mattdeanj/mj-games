@@ -6,6 +6,7 @@ import { DIRT, ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, SURFACES, TER
 import { PALETTES } from "./terrain-view.js";
 import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
 import { NATURAL, NATURAL_GLSL } from "./natural.js";
+import { highPlants, highPlantMaterial, highPlantDepth } from "./plants-high.js";
 import { REFL_GLSL, reflUniforms } from "./reflect.js";
 
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
@@ -685,10 +686,13 @@ const FULL_TREE = 130, RESORT = 6;
 // Into the shadow picture go only the trees near enough to fall inside it: the front `sh` of the list.
 // (on High, the near one of the sun's three pictures only: the wider two take every tree)
 const nearSun = cam => cam.right < 40;
-function shadowFewNear(r, o, c, sc) { this.userData.all = this.count; if (nearSun(sc)) this.count = this.userData.sh || 0; }
+function shadowFewNear(r, o, c, sc) {
+  this.userData.all = this.count; if (nearSun(sc)) this.count = this.userData.sh || 0;
+  const t = this.geometry.userData.thin; if (t) this.geometry.setDrawRange(t[0], t[1]);      // a scanned tree (js/plants-high.js) throws its far shape's shadow
+}
 function shadowNone(r, o, c, sc) { this.userData.all = this.count; if (nearSun(sc)) this.count = 0; }
 function shadowFew() { this.userData.all = this.count; this.count = this.userData.sh || 0; }
-function shadowAll() { this.count = this.userData.all; }
+function shadowAll() { this.count = this.userData.all; const t = this.geometry.userData.thin; if (t) this.geometry.setDrawRange(0, t[0]); }
 // Trees for a town's streets and squares, near and far versions: a palm, a broad-leaved street tree and a pine.
 function palm(seed) {
   const R = rnd(seed), H = 6.4 + R() * 1.8, parts = [], n = LOW ? 9 : 17, bend = (R() - 0.5) * 0.7, green = new THREE.Color("#5d8a3a");
@@ -734,11 +738,29 @@ export class Forest {
     this.rock = pal.cls[ROCK].map(c => c * 0.85);
     world.trees = new Map();
     this.line = new Map(); for (let i = 0; i < world.px.length; i++) { const k = CELL(world.px[i], world.pz[i]), a = this.line.get(k); if (a) a.push(i); else this.line.set(k, [i]); }      // the driven line, by 4 m squares
+    if (full) highPlants().then(p => { if (p && !this.gone) this._grown(p); });
     this.onTrail = new Set(); for (let i = 0; i < world.px.length; i++) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.onTrail.add((Math.floor(world.px[i] / 3) + a) * 100003 + Math.floor(world.pz[i] / 3) + b);
+  }
+  // High: the scanned plants are here. What already stands is planted again in them, a square a frame (see `update`).
+  _grown(plants) {
+    const old = [this.mat, this.matLow, this.depth, ...Object.values(this.geo)];
+    this.plants = plants; this.geo = {}; this.mat = highPlantMaterial(0.0035, 0.035, this.time, SNOWFALL); this.matLow = highPlantMaterial(0.05, 0.012, this.time, SNOWFALL); this.depth = highPlantDepth();
+    this.replant = [...this.tiles.keys()]; this.replanted = () => { for (const o of old) o.dispose(); };
+  }
+  _replant() {
+    const tile = this.replant.shift(); if (this.tiles.has(tile)) { this.remove(tile); this.add(tile); }
+    if (!this.replant.length) { this.replant = null; this.replanted(); }
   }
   _geo(type, v, low) {
     const key = type + v + (low ? "L" : "");
     if (this.geo[key]) return this.geo[key];
+    if (this.plants && type !== "stone") {
+      const stand = buildPlant(type, v * 17 + 3, low && !this.plants.has(type));
+      if (!this.plants.has(type)) { this.plants.dress(stand, type === "log"); if (low && !SMALL[type]) matchCrown(stand, this._geo(type, v, false)); return this.geo[key] = stand; }
+      const geo = this.plants.geo(type, v, low, type === "fern" ? null : stand); stand.dispose();
+      if (!low && this.plants.far(type) && !SMALL[type]) this.plants.withThin(geo, this._geo(type, v, true));
+      return this.geo[key] = geo;
+    }
     const geo = type === "stone" && this.trailDetail ? scree(v * 17 + 3) : buildPlant(type, v * 17 + 3, low);
     if (low && !SMALL[type]) matchCrown(geo, this._geo(type, v, false));
     return this.geo[key] = geo;
@@ -900,7 +922,8 @@ export class Forest {
   update(dt, x, z) {
     if (this.bare) return;
     if (!still) this.time.value += dt;
-    const R = FULL_TREE * this.q * (this.boost || 1), reach = this._reach(), far = Math.max(R, reach), half = this.world.NS * 0.7072;
+    if (this.replant) this._replant();
+    const R = this.plants ? 85 * (this.boost || 1) : FULL_TREE * this.q * (this.boost || 1), reach = this._reach(), far = Math.max(R, reach), half = this.world.NS * 0.7072;
     let a = null, b = null;
     for (const m of this.tiles.values()) {
       const d = Math.hypot(m.cx - x, m.cz - z);
@@ -936,7 +959,7 @@ export class Forest {
     }
   }
   remove(tile) { const m = this.tiles.get(tile); if (m) for (const im of m) { this.scene.remove(im); im.dispose(); } this.tiles.delete(tile); this.world.trees.delete(tile); }
-  dispose() { for (const t of [...this.tiles.keys()]) this.remove(t); for (const k in this.geo) this.geo[k].dispose(); this.mat.dispose(); this.matLow.dispose(); this.depth.dispose(); if (this.matBare) this.matBare.dispose(); }
+  dispose() { this.gone = true; for (const t of [...this.tiles.keys()]) this.remove(t); for (const k in this.geo) this.geo[k].dispose(); this.mat.dispose(); this.matLow.dispose(); this.depth.dispose(); if (this.matBare) this.matBare.dispose(); }
 }
 
 // ---------------------------------------------------------------- rocks
@@ -979,47 +1002,72 @@ function stoneLook(m, tex, biome, band) {
 // that reach, so none is seen to appear. Grass grows on grass, thinner grass and ferns on a woodland floor, nothing on the
 // driven line, on rock, sand or road, or under water. One mesh, one draw call; looks only (a tyre does not feel it).
 const GRASS_REACH = 26, GRASS_STEP = 0.62, GRASS_MAX = 6500;
+// On High, in the scanned grass (js/plants-high.js): farther out, closer together, three clumps and two ferns by turns, and
+// worked out a few rows a frame, so that no frame has the whole field to do.
+const MEADOW = { reach: 46, step: 0.46, max: 16000, rows: 26 };
 export class Grass {
-  constructor(scene, world, forest) {
-    this.scene = scene; this.world = world; this.cx = Infinity; this.cz = Infinity;
+  constructor(scene, world, forest, view) {
+    this.scene = scene; this.world = world; this.view = view; this.cx = Infinity; this.cz = Infinity; this.forest = forest;
+    this.reach = GRASS_REACH; this.step = GRASS_STEP; this.max = GRASS_MAX; this.rows = Infinity;
     const R = rnd(977), parts = [];
     for (let i = 0; i < 2; i++) parts.push(upright(0.95, 0.62, i * 1.571 + R() * 0.5, 5, "#ffffff", 31 + i));
-    this.geo = merge(parts);
     const fern = []; for (let i = 0; i < 3; i++) fern.push(bough(0.03, i * 2.094 + R() * 0.6, 0.8, 0.34, -0.85, "#ffffff", 77 + i, 4, -0.2));
-    this.fernGeo = merge(fern);
     const woods = WOODS[world.meta.biome];
     this.under = world.meta.city || (world.meta.paved && world.meta.paved.street) ? 0 : woods ? 0.3 : 0;      // how thickly a woodland floor is grown over
     this.col = forest.grass; const pal = PALETTES[world.meta.biome] || PALETTES.forest; this.veg = pal.veg || this.col;
-    const mk = geo => { const im = new THREE.InstancedMesh(geo, forest.matLow, GRASS_MAX); im.count = 0; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(im); return im; };
-    this.mesh = mk(this.geo); this.ferns = mk(this.fernGeo); this.ferns.visible = this.under > 0;
+    this.kinds = [this._mesh(merge(parts)), this._mesh(merge(fern))];      // clumps of grass, then the ferns
+    this.grassKinds = 1; this.kinds[1].im.visible = this.under > 0;
+  }
+  _mesh(geo, size = 1) {
+    const im = new THREE.InstancedMesh(geo, this.forest.matLow, this.max); im.count = 0; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(im);
+    return { im, n: 0, size };
+  }
+  _scanned(plants) {
+    for (const k of this.kinds) { this.scene.remove(k.im); k.im.geometry.dispose(); k.im.dispose(); }
+    Object.assign(this, MEADOW); this.high = true; this.under *= 2; this.meadow = !!(this.view && this.view.pal.direct); this.cx = Infinity; this.job = null;
+    this.kinds = [this._mesh(plants.geo("tuft", 0), 1), this._mesh(plants.geo("clump", 1), 0.8), this._mesh(plants.geo("tuft", 2), 1.1), this._mesh(plants.geo("fern", 0), 0.75), this._mesh(plants.geo("fern", 1), 0.6)];
+    this.grassKinds = 3; for (const k of this.kinds) { k.M = new Float32Array(this.max * 16); k.C = new Float32Array(this.max * 3); }
   }
   update(x, z) {
-    if (Math.hypot(x - this.cx, z - this.cz) < 2.5) return;
-    this.cx = x; this.cz = z;
-    const w = this.world, S = GRASS_STEP, i0 = Math.floor((x - GRASS_REACH) / S), i1 = Math.ceil((x + GRASS_REACH) / S), j0 = Math.floor((z - GRASS_REACH) / S), j1 = Math.ceil((z + GRASS_REACH) / S);
-    const A = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array, FA = this.ferns.instanceMatrix.array, FC = this.ferns.instanceColor.array; let n = 0, nf = 0;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    if (this.forest.plants && !this.high) this._scanned(this.forest.plants);
+    if (!this.job) {
+      if (Math.hypot(x - this.cx, z - this.cz) < 2.5) return;
+      const S = this.step, r = this.reach; this.cx = x; this.cz = z; for (const k of this.kinds) k.n = 0;
+      this.job = { x, z, i0: Math.floor((x - r) / S), i1: Math.ceil((x + r) / S), j: Math.floor((z - r) / S), j1: Math.ceil((z + r) / S) };
+    }
+    const J = this.job; for (let r = 0; r < this.rows && J.j <= J.j1; r++, J.j++) this._row(J, J.j);
+    if (J.j <= J.j1) return;
+    this.job = null;
+    for (const k of this.kinds) {
+      if (k.M) { k.im.instanceMatrix.array.set(k.M.subarray(0, k.n * 16)); k.im.instanceColor.array.set(k.C.subarray(0, k.n * 3)); }
+      k.im.count = k.n; k.im.instanceMatrix.needsUpdate = true; k.im.instanceColor.needsUpdate = true;
+    }
+  }
+  // A mountain road's ground wears the satellite picture: grass grows on what is marked as rock wherever that picture is green.
+  _green(x, z) { const v = this.view, t = v._tint; return v._sat(x, z) && t[1] > t[0] * 1.06 && t[1] > t[2] * 1.15; }
+  _row(J, j) {
+    const w = this.world, S = this.step, REACH = this.reach, { x, z } = J;
+    for (let i = J.i0; i <= J.i1; i++) {
       let h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; h -= Math.floor(h);
       let h2 = Math.sin(i * 269.5 + j * 183.3) * 24634.6345; h2 -= Math.floor(h2);
-      const px = (i + h) * S, pz = (j + h2) * S, d = Math.hypot(px - x, pz - z); if (d > GRASS_REACH) continue;
+      const px = (i + h) * S, pz = (j + h2) * S, d = Math.hypot(px - x, pz - z); if (d > REACH) continue;
       if (!w.nearTile(px, pz)) continue;
-      const cls = w.surface(px, pz), grass = cls === GRASS; if (!grass && !(cls === DIRT && this.under > 0)) continue;
+      const cls = w.surface(px, pz), grass = cls === GRASS || (this.meadow && cls === ROCK && this._green(px, pz)); if (!grass && !(cls === DIRT && this.under > 0)) continue;
       let h3 = Math.sin(i * 12.9898 + j * 78.233) * 13758.5453; h3 -= Math.floor(h3);
       if (h3 > (grass ? 0.9 : this.under)) continue;
       if (w.tread(px, pz) > 0.12) continue;
       const y = w.ground(px, pz); if (w.waterDepth(px, pz, y) > 0) continue;
-      const fade = Math.min(1, (GRASS_REACH - d) / 8), sc = (0.6 + h * 0.75) * fade; if (sc < 0.05) continue;
-      const fernHere = !grass && h2 < 0.45, yaw = h3 * 40, c = Math.cos(yaw) * sc, sn = Math.sin(yaw) * sc, k = 0.8 + h2 * 0.45;
-      if (fernHere) { if (nf >= GRASS_MAX) continue; const o = nf * 16; FA[o] = c * 1.3; FA[o + 1] = 0; FA[o + 2] = -sn * 1.3; FA[o + 3] = 0; FA[o + 4] = 0; FA[o + 5] = sc * 1.3; FA[o + 6] = 0; FA[o + 7] = 0; FA[o + 8] = sn * 1.3; FA[o + 9] = 0; FA[o + 10] = c * 1.3; FA[o + 11] = 0; FA[o + 12] = px; FA[o + 13] = y - 0.02; FA[o + 14] = pz; FA[o + 15] = 1; FC[nf * 3] = this.veg[0] * k * 1.5; FC[nf * 3 + 1] = this.veg[1] * k * 1.5; FC[nf * 3 + 2] = this.veg[2] * k * 1.5; nf++; continue; }
-      if (n >= GRASS_MAX) continue;
-      const o = n * 16, hy = sc * (0.8 + h3 * 0.7);
-      A[o] = c; A[o + 1] = 0; A[o + 2] = -sn; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = hy; A[o + 6] = 0; A[o + 7] = 0; A[o + 8] = sn; A[o + 9] = 0; A[o + 10] = c; A[o + 11] = 0; A[o + 12] = px; A[o + 13] = y - 0.03; A[o + 14] = pz; A[o + 15] = 1;
-      C[n * 3] = this.col[0] * k; C[n * 3 + 1] = this.col[1] * k; C[n * 3 + 2] = this.col[2] * k; n++;
+      const fade = Math.min(1, (REACH - d) / 8), sc = (0.6 + h * 0.75) * fade; if (sc < 0.05) continue;
+      const fernHere = !grass && h2 < (this.high ? 0.16 : 0.45), G = this.grassKinds, K = this.kinds[fernHere ? G + (i & 1) % (this.kinds.length - G) : (Math.imul(i, 7) + Math.imul(j, 13) >>> 0) % G];
+      if (K.n >= this.max) continue;
+      const yaw = h3 * 40, k = 0.8 + h2 * 0.45, A = K.M || K.im.instanceMatrix.array, C = K.C || K.im.instanceColor.array, o = K.n * 16;
+      const s = fernHere ? (this.high ? K.size : 1.3) : this.high ? K.size : 1, c = Math.cos(yaw) * sc, sn = Math.sin(yaw) * sc, up = fernHere ? sc * s : sc * (0.8 + h3 * 0.7) * s;
+      A[o] = c * s; A[o + 1] = 0; A[o + 2] = -sn * s; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = up; A[o + 6] = 0; A[o + 7] = 0; A[o + 8] = sn * s; A[o + 9] = 0; A[o + 10] = c * s; A[o + 11] = 0; A[o + 12] = px; A[o + 13] = y - (fernHere ? 0.02 : 0.03); A[o + 14] = pz; A[o + 15] = 1;
+      const own = this.meadow && this.view._sat(px, pz) ? this.view._tint : null;      // and is as green as the picture is there
+      const col = own ? [own[0] * 1.1, own[1] * 1.1, own[2] * 0.8] : fernHere ? this.veg : this.col, b = fernHere ? k * 1.5 : k; C[K.n * 3] = col[0] * b; C[K.n * 3 + 1] = col[1] * b; C[K.n * 3 + 2] = col[2] * b; K.n++;
     }
-    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
-    this.ferns.count = nf; this.ferns.instanceMatrix.needsUpdate = true; this.ferns.instanceColor.needsUpdate = true;
   }
-  dispose() { this.scene.remove(this.mesh); this.scene.remove(this.ferns); this.mesh.dispose(); this.ferns.dispose(); this.geo.dispose(); this.fernGeo.dispose(); }
+  dispose() { for (const k of this.kinds) { this.scene.remove(k.im); k.im.dispose(); k.im.geometry.dispose(); } }
 }
 // Each profile is a closed circuit of shoulders around the tyre contact patch.
 // Stagger the samples on the crown to keep the longest chord short. Split the

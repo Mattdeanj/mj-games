@@ -1,5 +1,5 @@
 // node tests/high.mjs [trail] — High graphics: the sun's three shadow pictures and the shade pass draw with no shader error,
-// far trees throw shadows, the ground wears its own sharper photos with loose stones on it, and Medium still has one sun picture and none of it. (?high=1 opens High until js/quality.js does.)
+// far trees throw shadows, the ground wears its own sharper photos with loose stones on it, the scanned plants grow, and Medium still has one sun picture and none of it. (?high=1 opens High until js/quality.js does.)
 import { serve } from "./serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 const { chromium } = pw.default || pw, id = process.argv[2] || "t34";
@@ -12,19 +12,25 @@ const look = async (quality, q) => {
   await p.addInitScript(v => localStorage.setItem("rig-hero-v1", JSON.stringify({ rig: "jeep-wrangler-jl", gear: [], gearMine: 1, settings: { quality: v, look: 2, sound: false } })), quality);
   await p.goto(s.url + "?trail=" + id + "&hook=1" + q); await p.waitForFunction(() => window.__rh && __rh.game && __rh.game.running, null, { timeout: 120000 });
   await p.evaluate(() => { __rh.game.running = false; });      // (drawing in software leaves no time for the photos to be unpacked)
-  if (quality === "high") await p.waitForFunction(() => __rh.game.view.highOn.value === 1, null, { timeout: 90000, polling: 500 }).catch(() => {});
+  if (quality === "high") await p.waitForFunction(() => __rh.game.view.highOn.value === 1 && __rh.game.forest.plants, null, { timeout: 90000, polling: 500 }).catch(() => {});
   const r = await p.evaluate(() => {
     const g = __rh.game, R = g.renderer, I = R.info; g.running = false;
     // every stone drawn is on the ground, and going away and coming back finds the same ones
     const stones = g => { if (!g.stones) return null; const S = g.stones, v = g.veh.p, list = () => S.meshes.flatMap(m => { const a = m.instanceMatrix.array, o = []; for (let i = 0; i < m.userData.n; i++) o.push([a[i * 16 + 12], a[i * 16 + 13], a[i * 16 + 14]]); return o; });
       S.update(v[0], v[2]); const one = list(), key = l => l.map(q => q.map(x => x.toFixed(2)).join()).sort().join("|"); S.update(v[0] + 20, v[2] - 13); S.update(v[0], v[2]); const two = list();
       return { n: one.length, off: Math.max(0, ...one.map(q => Math.abs(q[1] - g.world.ground(q[0], q[2])))), same: key(one) === key(two) }; };
+    // the scanned plants stand where the old ones did, as tall, and far fewer of their corners go into the shadow pictures
+    const plants = g => { const F = g.forest; if (!F.plants) return null; const v = g.veh.p, before = [...g.world.trees.values()].map(t => t.length).join();
+      while (F.replant) F.update(0.01, v[0], v[2]); for (let i = 0; i < 80; i++) { F.update(0.01, v[0], v[2]); g.grass.update(v[0], v[2]); }
+      let nan = 0, thin = 0, bad = 0; for (const k in F.geo) { const q = F.geo[k]; for (const a of ["position", "normal", "color", "luv"]) { const A = q.attributes[a].array; for (let i = 0; i < A.length; i++) if (!(A[i] === A[i])) nan++; } const N = q.attributes.normal.array; for (let i = 0; i < N.length; i += 3) if (!N[i] && !N[i + 1] && !N[i + 2]) bad++; if (q.userData.thin) thin++; }
+      return { same: before === [...g.world.trees.values()].map(t => t.length).join(), nan, bad, thin, kinds: Object.keys(F.geo).length, grass: g.grass.kinds.reduce((a, k) => a + k.im.count, 0) }; };
+    const grown = plants(g);
     for (let i = 0; i < 4; i++) { g.tick(1 / 60); g.render(); }
     // over ten frames: the wide shadow pictures are not drawn in every one
     I.autoReset = false; I.reset(); for (let i = 0; i < 10; i++) { g.tick(1 / 60); g.render(); } const calls = I.render.calls / 10, tris = I.render.triangles / 10; I.autoReset = true;
     let suns = 0, far = 0; g.scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) suns++; if (o.isInstancedMesh && (o.userData.kind === 1 || o.userData.kind === 3) && o.castShadow) far++; });
     g.night.set(true); g.render(); g.render(); g.night.set(false); g.render();
-    return { q: g.settings.quality, suns, far, shade: !!(g.post && g.post.shade), sharp: g.view.highOn.value, layers: g.view.photo.value.image.depth, stones: stones(g), calls: Math.round(calls), tris: Math.round(tris) };
+    return { q: g.settings.quality, suns, far, shade: !!(g.post && g.post.shade), sharp: g.view.highOn.value, layers: g.view.photo.value.image.depth, stones: stones(g), grown, calls: Math.round(calls), tris: Math.round(tris) };
   }); await c.close(); return { ...r, errs, big };
 };
 try {
@@ -32,8 +38,9 @@ try {
   check(h.q === "high" && h.suns === 3 && h.shade, "High: three sun pictures and the shade pass", JSON.stringify(h.suns)); if (/^t/.test(id)) check(h.far > 0, "High: far trees throw shadows", h.far);
   check(h.sharp === 1 && h.layers === 10, "High: the ground wears its sharper photos", h.layers + " kinds");
   if (h.stones) check(h.stones.n > 20 && h.stones.off < 0.05 && h.stones.same, "High: loose stones lie on the ground and stay where they are", JSON.stringify(h.stones));
+  check(h.grown && h.grown.same && !h.grown.nan && !h.grown.bad && h.grown.kinds > 0, "High: the scanned plants stand where the old ones did", JSON.stringify(h.grown));
   check(!h.errs.length, "High: no errors, by day or by night", h.errs[0] || "");
-  check(m.q === "medium" && m.suns === 1 && !m.shade && !m.far && !m.stones && !m.big.length, "Medium: as it was", [m.suns, m.far].join()); check(!m.errs.length, "Medium: no errors", m.errs[0] || "");
+  check(m.q === "medium" && m.suns === 1 && !m.shade && !m.far && !m.stones && !m.grown && !m.big.length, "Medium: as it was", [m.suns, m.far].join()); check(!m.errs.length, "Medium: no errors", m.errs[0] || "");
   console.log("  a frame: High " + h.calls + " calls, " + (h.tris / 1e6).toFixed(2) + " M triangles; Medium " + m.calls + ", " + (m.tris / 1e6).toFixed(2) + " M");
 } catch (e) { check(false, "crashed: " + (e.stack || e)); }
 await b.close(); s.close(); console.log(bad ? bad + " check(s) failed." : "High graphics check passed."); process.exit(bad ? 1 : 0);
