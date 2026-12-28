@@ -19,7 +19,7 @@ const HI = 1, RIVAL = 2, SETUP = 3, READY = 4, GO = 5, LOG = 6, STATUS = 7, RAM 
 const CRUSH = 0, PART = 1, TIRE = 2, WHEEL = 3, TRACK = 4, FAIL = 5, DEAD = 6;
 const KINDS = ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire"], SIDES = ["front", "rear", "left", "right", "top"], FAILS = ["radiator", "steering", "weapons", "heat"], ARMS = Object.keys(WAIT_OF);
 export const LEFT = "Left the derby", AWAY = "Lost connection";
-const ENDS = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated", "Counted out: no hits", LEFT, AWAY], CREDIT = 4;      // (the first four are somebody's doing, if anybody hurt it)
+const ENDS = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated", "Counted out: no hits", LEFT, AWAY, "Legs gone"], credit = i => i < 4 || i === 7;      // (the first four and the last are somebody's doing, if anybody hurt it)
 const MOST = 380, GAP = 0.055, WHERE_HZ = 12, SEATS = 6;      // numbers in a message (the server takes 400), seconds between two, the computer's rigs a second, rigs in the pit
 const GATHER = 25, READY_BY = 15, QUIET = 12;      // seconds: for everyone to load after "Again", for their rigs to be built, and without a word before a driver is counted out
 const no = id => +String(id).replace(/\D/g, "") || 0, i2 = x => Math.round(x * 100), codes = s => [...s].map(c => c.charCodeAt(0)), words = a => String.fromCharCode(...a);
@@ -87,7 +87,7 @@ export class DerbyLink {
       case STATUS: if (c && c.far) this.stated(c, r); break;
       case RAM: { const by = this.car(r[1]); if (!c || c.far || !by || H.done) break; const hit = { vn: r[2] / 100, into: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100) }, got = rammed(d.cars, c, by, hit, H.t); c.idle = by.idle = 0; if (c.drv) c.drv.bumped(hit.vn); if (got) d._told("hit", { a: c, b: by, vn: hit.vn, da: got, db: 0, x: (c.veh.p[0] + by.veh.p[0]) / 2, z: (c.veh.p[2] + by.veh.p[2]) / 2 }); break; }
       case STRIKE: { const v = this.car(r[1]); if (v && !v.far && c) d.strike({ kind: KINDS[r[2]], by: c.veh, veh: v.veh, power: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100), told: true }); break; }
-      case ARM: if (c && c.far && c.arm) c.arm.use(ARMS[r[1]]); break;
+      case ARM: if (c && c.far && c.arm) c.arm.use(ARMS[r[1]]); else if (c && c.far && c.rig.beams) c.burst = 3; break;
       case BOOM: if (c && c.far && c.arm) { let best = null, far = 1e9; for (const m of c.arm.mines) { const e = Math.hypot(m.m.position.x - r[1] / 100, m.m.position.z - r[2] / 100); if (e < far) { far = e; best = m; } } if (best) { best.boom = true; best.t = 0; best.w = 99; } } break;
       case SHELL: if (c && c.far) this.g.guns().theirs(c.veh, [r[1] / 100, r[2] / 100, r[3] / 100]); break;
       case OVER: if (this.built && !H.done && from === this.lead) { H.t = Math.max(H.t, r[0] / 10); const places = r.slice(1).map(k => this.car(k)).filter(Boolean); if (places.length) H.finish(places); } break;
@@ -153,13 +153,13 @@ export class DerbyLink {
       case WHEEL: e = { t: "wheel", i: r[2], dir: dir(r.slice(3, 6)) }; c.veh.wheels[r[2]].gone = true; D.wheels[r[2]] = 0; break;
       case TRACK: e = { t: "track", side: r[2] }; if (c.veh.tracks && c.veh.tracks.thrown) c.veh.tracks.thrown[r[2]] = true; D.wheels[r[2]] = D.wheels[r[2] + 2] = 0; break;
       case FAIL: e = { t: "fail", what: FAILS[r[2]] }; break;
-      case DEAD: this.end(c, ENDS[r[2]], r[2] < CREDIT); return;
+      case DEAD: this.end(c, ENDS[r[2]], credit(r[2])); return;
     }
     if (e) D.log.push(e);
   }
   stated(c, r) {
     const D = c.dmg; SIDES.forEach((s, i) => { D.side[s] = r[1 + i]; }); D.engine = r[6]; D.gearbox = r[7]; D.rad = r[8]; D.arms = r[9]; D.heat = r[10] / 100; D.bias = r[11] / 100; for (let i = 0; i < 4; i++) { D.wheels[i] = r[12 + i]; if (!D.tracks) { if (D.wheels[i] <= 50) c.veh.wheels[i].flat = true; if (D.wheels[i] <= 0 && !c.veh.wheels[i].gone) { c.veh.wheels[i].gone = true; D.log.push({ t: "wheel", i }); } } }
-    D.armsOut = !!r[17]; if (r[16] && !D.dead) this.end(c, ENDS[r[16] - 1], r[16] - 1 < CREDIT);
+    D.armsOut = !!r[17]; if (r[16] && !D.dead) this.end(c, ENDS[r[16] - 1], credit(r[16] - 1));
   }
   // One of them is out. credit: whoever hit it last wrecked it.
   end(c, why, credit = false) { const D = c.dmg; if (D.dead) return; if (!c.far) { D.kill(why, credit); return; } D.dead = why; D.engine = Math.min(0, D.engine); D.log.push({ t: "dead", why }); if (credit && D.last) D.last.wrecks++; }

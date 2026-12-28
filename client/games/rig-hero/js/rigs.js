@@ -139,7 +139,7 @@ export const RIGS = [
   // are when it stands, hipX how far out; thigh, shin and ankle: how long each piece of a leg is, m. `track`: from hoof to hoof. `wb` is only the length its legs stand in.
   R("ibex-walker", "Ibex", "Two-legged walker", { mass: 12550, wb: 1.4, track: 1.9, tire: 24, tq: 52000, kw: 783, low: 1, travel: 0.5, clr: 2.0, steer: 46,
     type: "walker", vmax: 12, cg: 2.75, cd: 1.0, sharp: 0.7, hNose: 2.1, hTail: 2.1, color: "#c4561f", fo: 1.0, ro: 0.95, w: 2.8, hood: 4.1, belt: 3.0, roof: 4.2, ws: 0.6, rake: 0.4, tail: 0.3, ev: false, art: true, back: 3.2,
-    tracks: { legs: true, hip: 2.32, hipX: 0.86, thigh: 1.3, shin: 1.28, ankle: 0.3 }, armor: 0.8 })
+    tracks: { legs: true, hip: 2.32, hipX: 0.86, thigh: 1.3, shin: 1.28, ankle: 0.3 }, armor: 0.95, cannon: true, beams: true })
 ];
 // Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
 //   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]

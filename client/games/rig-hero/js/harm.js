@@ -237,7 +237,7 @@ export class Harm {
   }
   _note(c, e) {
     const g = this.g, far = c.you ? 3 : Math.hypot(c.veh.p[0] - g.veh.p[0], c.veh.p[2] - g.veh.p[2]); if (e.t === "part" && e.s === 2) crunch(g.sound, 0.35, far); if (e.t === "tire" && g.gadgets && far < 30) g.gadgets.hiss(0.7); if (!c.you) return;
-    const say = e.t === "fail" ? SAY[e.what] : e.t === "tire" ? CORNERS[e.i] + " tire is gone." : e.t === "wheel" ? CORNERS[e.i] + " wheel came off." : e.t === "track" ? "Track thrown. It only turns one way now." : e.t === "dead" ? e.why + ". Hold Repair to get out and fix it." : ""; if (say && (e.t === "dead" || !c.dmg.dead)) this.say(say, e.t === "dead" ? 6 : 3.5);
+    const say = e.t === "fail" ? SAY[e.what] : e.t === "tire" ? CORNERS[e.i] + " tire is gone." : e.t === "wheel" ? CORNERS[e.i] + " wheel came off." : e.t === "track" ? c.veh.rig.tracks.legs ? "Leg out. It limps on the other one." : "Track thrown. It only turns one way now." : e.t === "dead" ? e.why + ". Hold Repair to get out and fix it." : ""; if (say && (e.t === "dead" || !c.dmg.dead)) this.say(say, e.t === "dead" ? 6 : 3.5);
   }
 
   // ---------------------------------------------------------------- the driving screen
