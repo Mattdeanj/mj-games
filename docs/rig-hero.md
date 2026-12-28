@@ -2297,7 +2297,8 @@ technical specification sheets: Ranger Raptor 405 hp, 430 lb-ft, 5,325 lb, 10.7 
 128.7 in wheelbase, LT285/70R17; F-150 Raptor R on 37s 720 hp, 640 lb-ft, 13.1 in, 33.1 / 24.4 / 24.9 degrees, 145.4 in
 wheelbase, 37x12.5R17, 13.0 and 14.1 in of wheel travel. Not on Ford's sheets: the Raptor R's kerb weight (about 5,950 lb
 as reported), the Ranger's wheel travel (estimated) and the engines' idle and redline. Body lines are estimates from
-photographs. Garage pictures are studio renders of the models (`art/rigs/<id>.webp`).
+photographs. Garage pictures are studio renders of the models (`art/rigs/<id>.webp`). Retake them with
+`node tools/rig-hero/cards.mjs [ids]` after a model changes; rigs without `art: true` show the board game's prints instead.
 
 The US Ranger has its own generator. Run `node tools/rig-hero/rigs/ford-ranger-raptor.mjs` from the repository
 root with the detail kit dependencies installed. Leave `DRAFT` unset for baked shading and meshopt packing.
