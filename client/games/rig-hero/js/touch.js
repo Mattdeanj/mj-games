@@ -41,6 +41,24 @@ export function quiet(el) {
   for (const ev of ["touchstart", "touchmove", "touchend"]) el.addEventListener(ev, stop, { passive: false });
   for (const ev of ["contextmenu", "dragstart", "selectstart"]) el.addEventListener(ev, stop);
 }
+// Tapped keys. A browser makes no click for a finger that lands while another is already on the glass, so with a thumb on the
+// gas every tapped key was dead, and on a thumb that slid a little it gives up too (owner, 2026-12-28: "I have to click it
+// multiple times and maybe it works"). So the buttons inside `root` are worked by the finger itself: down on the key, lifted
+// on it or within SLOP px of it, is one press. A mouse, the keyboard and a button in a list that scrolls keep the browser's click.
+const SLOP = 24;
+export function taps(root) {
+  const on = new Map(), ours = e => { const b = e.target && e.target.closest && e.target.closest("button"); if (!b || !root.contains(b) || scrolls(b)) return null; for (const r of held) if (r.el === b) return null; return b; };
+  const down = e => { if (e.pointerType === "mouse") return; const b = ours(e); if (b) on.set(e.pointerId, { b, r: b.getBoundingClientRect() }); };
+  const up = e => {
+    const p = on.get(e.pointerId); if (!p) return; on.delete(e.pointerId);
+    const r = p.r, x = e.clientX, y = e.clientY; if (x < r.left - SLOP || x > r.right + SLOP || y < r.top - SLOP || y > r.bottom + SLOP) return;
+    if (p.b.isConnected && p.b.getClientRects().length) p.b.click();
+  };
+  const lost = e => { on.delete(e.pointerId); }, touch = e => { if (ours(e)) stop(e); };      // (no click of the browser's own on top of it, nor the one guard() makes of a quick second tap)
+  root.addEventListener("pointerdown", down); addEventListener("pointerup", up); addEventListener("pointercancel", lost); for (const ev of ["touchstart", "touchend"]) root.addEventListener(ev, touch, { passive: false });
+  const off = onRelease(() => on.clear());
+  return () => { off(); on.clear(); root.removeEventListener("pointerdown", down); removeEventListener("pointerup", up); removeEventListener("pointercancel", lost); for (const ev of ["touchstart", "touchend"]) root.removeEventListener(ev, touch); };
+}
 export function forget(rec) { rec.drop(); held.delete(rec); }
 // Let go of everything that is held. `fn` in onRelease is told too (keys held down, fingers on the view).
 export function releaseAll() { for (const r of held) r.drop(); for (const fn of listeners) fn(); }

@@ -5,7 +5,7 @@ import { GEAR_BY_ID } from "./rigs.js";
 import { buildDash } from "./dash.js";
 import { Shifter } from "./shifter.js";
 import { landing, slideFrom } from "./input.js";
-import { hold, quiet, forget, sweep, anyHeld, full } from "./touch.js";
+import { hold, quiet, forget, sweep, taps, anyHeld, full } from "./touch.js";
 
 const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const key = (label, title, kbd) => { const b = $("button", "key"); b.type = "button"; b.innerHTML = "<span></span>" + (kbd ? "<kbd>" + kbd + "</kbd>" : ""); b.firstChild.textContent = label; if (title) b.title = title; return b; };
@@ -17,6 +17,7 @@ const ACTIONS = [["winch", "Winch", "X"], ["traction-boards", "Boards", "V"], ["
 export class Hud {
   constructor(root, game) {
     this.root = root; this.g = game; root.innerHTML = ""; root.hidden = false;
+    this._taps = taps(root);      // every key on the driving screen takes a tap, also with a thumb on the gas (touch.js)
     const touch = matchMedia("(pointer: coarse)").matches || !!(game.app && game.app.seat);      // half a split screen is a small screen: the layout made for those
     root.classList.toggle("touch", touch);
     // --- top: trail, stage, progress, time, damage
@@ -37,10 +38,13 @@ export class Hud {
           game.world.obstacles.forEach((o, k) => { const d = Math.abs((o.s0 + o.s1) / 2 / L - f) * r.width; if (d < bd) { bd = d; best = k; } }); if (bd > 28) best = -1; }
         if (best !== aim) { if (aim >= 0) this.obMarks[aim].classList.remove("aim"); aim = best; if (aim >= 0) { this.obMarks[aim].classList.add("aim"); const o = game.world.obstacles[aim]; this.say("Skip to " + (aim + 1) + " of " + this.obMarks.length + ": " + o.name + (o.rating ? " ◆" + o.rating : "") + ". Lift to go.", 4); } else if (down) this.say("Let go here to stay put.", 2); } };
       const end = go => { const k = aim; down = false; if (aim >= 0) this.obMarks[aim].classList.remove("aim"); aim = -1; if (go && k >= 0) game.skipTo(k); };
-      this.bar.addEventListener("pointerdown", e => { if (e.button > 0) return; down = true; try { this.bar.setPointerCapture(e.pointerId); } catch (_) {} pick(e); e.preventDefault(); });
+      // (a touch above the line, under Skip, is a low tap on Skip: a phone's browser hands it to the nearest marker, which may be the last obstacle)
+      const low = e => { const k = this.skip.getBoundingClientRect(); return !this.skip.disabled && e.clientX > k.left - 3 && e.clientX < k.right + 9 && e.clientY < this.bar.getBoundingClientRect().top; };
+      let under = false;
+      this.bar.addEventListener("pointerdown", e => { if (e.button > 0) return; under = low(e); if (under) { e.preventDefault(); return; } down = true; try { this.bar.setPointerCapture(e.pointerId); } catch (_) {} pick(e); e.preventDefault(); });
       this.bar.addEventListener("pointermove", e => { if (down) pick(e); });
-      this.bar.addEventListener("pointerup", e => { if (down) { pick(e); end(true); } });
-      this.bar.addEventListener("pointercancel", () => end(false));
+      this.bar.addEventListener("pointerup", e => { if (under) { under = false; this.skip.click(); return; } if (down) { pick(e); end(true); } });
+      this.bar.addEventListener("pointercancel", () => { under = false; end(false); });
       this.obMarks.forEach((m, k) => { m.tabIndex = 0; m.setAttribute("role", "button"); m.setAttribute("aria-label", "Skip to " + game.world.obstacles[k].name); m.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); game.skipTo(k); } }); });
     }
     // one line and a thin bar, so it stays out of the view; the button skips the plain driving to the next obstacle
@@ -349,5 +353,5 @@ export class Hud {
     this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", quip ? "quip" : null, sub || ""));
     this.banner.style.animationDuration = secs ? secs + "s" : ""; this.banner.classList.remove("show"); void this.banner.offsetWidth; this.banner.classList.add("show");
   }
-  dispose() { if (this.holds) for (const h of this.holds) forget(h); if (this._fullOff) this._fullOff(); if (this.shifter) this.shifter.dispose(); this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
+  dispose() { this._taps(); if (this.holds) for (const h of this.holds) forget(h); if (this._fullOff) this._fullOff(); if (this.shifter) this.shifter.dispose(); this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
 }

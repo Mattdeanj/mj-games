@@ -195,12 +195,14 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 /* ---- driving screen */
 .trailbox { padding: 4px 8px 5px; min-width: 0; flex: 1; max-width: 290px; }
 .t-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.t-skip { flex: none; font: 700 11px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); background: var(--amber); border: 0; border-radius: 6px; padding: 6px 8px; min-height: 26px; cursor: pointer; }
+.t-skip { flex: none; font: 700 11px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); background: var(--amber); border: 0; border-radius: 6px; padding: 6px 8px; min-height: 32px; cursor: pointer; position: relative; }
+/* a thumb's worth of key round the small label: up to the screen's edge and down to the progress bar, which would take a low tap as its last obstacle */
+.t-skip::after { content: ""; position: absolute; inset: -12px -3px -7px; } .t-row > .t-skip:last-child::after { right: -9px; }
 .t-skip:disabled { opacity: .35; }
 .t-again { background: transparent; color: var(--amber); box-shadow: inset 0 0 0 1.5px var(--amber); }
 .t-name { font: 700 19px/1.1 var(--display); text-transform: uppercase; letter-spacing: .04em; overflow-wrap: anywhere; }
 .t-stage { flex: 1; min-width: 0; font-size: 11.5px; color: var(--amber); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t-bar { position: relative; height: 5px; border-radius: 99px; background: rgba(241, 232, 214, .12); margin: 5px 4px 2px; }
+.t-bar { position: relative; height: 5px; border-radius: 99px; background: rgba(241, 232, 214, .12); margin: 8px 4px 2px; }
 .t-bar .ob { position: absolute; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; transform: rotate(45deg); background: var(--ink); border: 1.5px solid var(--bone); border-radius: 2px; z-index: 3; }
 .t-bar .ob.on { border-color: var(--amber); background: var(--amber); }
 .t-bar .ob.done { border-color: #7fd08a; background: #2f8f45; }

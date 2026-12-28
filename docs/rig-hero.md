@@ -119,6 +119,10 @@ node client/games/rig-hero/tests/trip.mjs            # the trail menu: every tra
   button" lets go only when the thumb is 48 px off the side or the bottom, and takes up again when it comes back.
   A touch in the gap between the pedals goes to the nearer one.
 - A new held control must use `hold`; a key that is only tapped stays a plain `onclick`.
+- **Tapped keys** stay a plain `onclick`, but `taps(root)` (called once by the HUD) presses them. A browser makes no click for
+  a finger that lands while another is down, so with a thumb on the gas every key was dead. Down on the key and lifted on
+  it or within 24 px is one press. Skip's touch area also reaches past its label, so a low tap is not taken by the
+  progress bar under it (which went to the last obstacle).
 - **The browser keeps out**: `guard()` (called once by the app) refuses page drags outside a list that really scrolls,
   pinch and double-tap zoom (the second quick tap is handed to the key as a click, so fast taps are not lost), the
   long-press menu, selection and image drags. The style sheet asks for the same (`touch-action: none` on the view and the
