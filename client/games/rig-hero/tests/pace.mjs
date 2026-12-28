@@ -27,6 +27,13 @@ const check = (name, ok, note) => { console.log((ok ? "ok   " : "FAIL ") + name 
 { const r = device(5, 20, { change: { at: 40000, fixed: 4, fill: 8 }, seconds: 180 }); check("the full picture comes back when the load goes away", r.scale === 1, "scale " + r.scale.toFixed(2)); }
 { const r = device(5, 20); const k = r.app.settings.pace && r.app.settings.pace.medium; const again = device(5, 20, { saved: k, seconds: 5 }); check("the next drive starts where this one settled", k < 1 && again.low <= k + 1e-6 && again.fps > 50, "saved " + k + ", next drive from " + again.scale.toFixed(2)); }
 { const r = device(5, 20, { quality: "low" }); check("on Low the picture goes no lower than half its size", r.used === r.scale && r.low >= 0.5 - 1e-9, "scale " + r.scale.toFixed(2)); }
+// High's dial: each step up costs more; it goes up while there is room, and goes before any sharpness does
+{ const dial = (cost, saved) => { const app = { settings: saved === undefined ? {} : { rich: saved }, persist() {} }, p = new Pace(app, "high"); let now = 0, low = 1, moves = 0, was = p.rich, top = p.rich; for (; now < 180000;) { now += Math.max(1, Math.ceil(cost(p) * 60 / 1000 - 1e-9)) * 1000 / 60; p.frame(now, false, 25); low = Math.min(low, p.scale); top = Math.max(top, p.rich); if (p.rich !== was) { moves++; was = p.rich; } } p.dispose(); return { rich: p.rich, low, moves, top, kept: app.settings.rich }; };
+  const a = dial(() => 6), b = dial(p => 11 + p.rich * 3), c = dial(p => 6 + p.rich * 4 + 16 * p.scale * p.scale), d = new Pace({ settings: {} }, "medium");
+  check("High turns everything on where there is room, and remembers it", a.rich === 3 && a.low === 1 && a.kept === 3, JSON.stringify(a));
+  check("High keeps what fits, without losing sharpness or flickering", b.low === 1 && b.moves <= 12, JSON.stringify(b));
+  check("High gives up the extras before sharpness", c.rich === 0 && c.low < 1, JSON.stringify(c));
+  check("no other setting has the dial", d.rich === 0, "" + d.rich); }
 // the extra sharpness for a slow rig on a device with room
 function crawl(fixed, fill, speedAt, seconds = 60) {
   const app = { settings: {}, persist() {} }, p = new Pace(app, "medium"), tick = 1000 / 60; let now = 0, top = 0, slowFrames = 0, n = 0, sizes = 0, last = 0;

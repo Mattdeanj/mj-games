@@ -381,12 +381,12 @@ export function detailedRig(id, root, shell, wheels, shocks, axles, steel, veh, 
       const center = body.position,
         d = camera.position.distanceTo(center);
       levels.choose(d, quality);
-      if (quality === "low" || d > 14) {
+      if (quality !== "medium" || d > 14) {      // (High draws one picture of the land for every rig: js/shine.js)
         reflection.value = 0;
         return;
       }
       reflection.value = faces >= 6 ? 1 : 0;
-      if (frame++ % (quality === "high" ? 4 : 8) || (faces >= 6 && faces % 6 === 0 && origin.distanceToSquared(center) < 4)) return;
+      if (frame++ % (4) || (faces >= 6 && faces % 6 === 0 && origin.distanceToSquared(center) < 4)) return;
       if (faces % 6 === 0) origin.copy(center);
       cube.position.copy(origin);
       cube.position.y += 0.7;

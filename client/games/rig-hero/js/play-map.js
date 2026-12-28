@@ -118,7 +118,7 @@ export class PlayMap {
     this._down(x, z);
   }
   _down(x, z) {
-    const g = this.game, P = this.play; if (g.gone || g.done) return;
+    const g = this.game, P = this.play; if (g.gone || g.done || g._fight()) return;
     const bad = (px, pz) => !P.clear(px, pz);
     if (bad(x, z)) { let ok = false; for (let r = 4; r <= 60 && !ok; r += 4) for (let a = 0; a < 12; a++) { const px = x + Math.cos(a * 0.5236) * r, pz = z + Math.sin(a * 0.5236) * r; if (!bad(px, pz)) { x = px; z = pz; ok = true; break; } } if (!ok) return; }
     if (this.open) this.toggle(); P._put(x, z, g.veh.heading()); P.armed = null; P.cur = {}; g.camYaw = g.veh.heading(); g._camera(0.1, true); g.hud.say("Set down here.", 2);
