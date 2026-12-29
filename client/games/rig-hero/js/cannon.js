@@ -28,6 +28,7 @@ import { Grenade, lob, THROW } from "./grenade.js";
 
 export const TRAVERSE = 0.7, ELEVATE = 0.44, UP = 0.349, DOWN = -0.175;      // the real gun's: 40 and 25 degrees a second, +20 and -10 degrees
 export const RELOAD = 4.5, SPEED = 420, RANGE = 1400;      // seconds between rounds; m/s, a quarter of the real thing's, so the shell can be seen to go; and how far one flies, m
+const NEAR = 4;      // a blast that comes down this close to a rig, m, counts as a hit on the driver's crosshair
 const REACH = 11, PUSH = 9, HARD = 2600;      // the blast: how far it shoves (m), how hard beside it (m/s, on HARD kg; heavier moves less), and
 const KICK = 0.34, PIVOT_Y = 1.892;    // how far the barrel runs back; how high the gun lies above the ground
 const ASSIST = 0.045, CRATERS = 28;      // a rig this near the line of the view (rad) is what is meant; how many craters are drawn at once
@@ -108,8 +109,24 @@ function fireball(seed) {
   const t = new THREE.DataTexture(a, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
+// A gun going off: white in the middle, with ragged tongues out to the sides. In its own colours, not added to what is behind: it has to show against a bright desert.
+function star(seed, green) {
+  const N = 64, a = new Uint8Array(N * N * 4), n = 5 + seed % 3; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i + 0.5) / N * 2 - 1, y = (j + 0.5) / N * 2 - 1, q = Math.hypot(x, y), t = Math.atan2(y, x), k = 0.4 + 0.52 * Math.pow(0.5 + 0.5 * Math.cos(t * n + seed), 3) * (0.75 + 0.25 * Math.sin(t * 2 + seed * 3)), e = clamp((k - q) / (k * 0.75), 0, 1), hot = e * e, c = (j * N + i) * 4;
+    a[c] = green ? 60 + 195 * hot : 255; a[c + 1] = green ? 255 : 120 + 130 * Math.sqrt(hot); a[c + 2] = green ? 80 + 170 * hot : 30 + 200 * hot; a[c + 3] = 255 * Math.min(1, e * 1.7); }
+  const t = new THREE.DataTexture(a, N, N); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+// The light of it on the air round the muzzle: soft and wide, so that from behind it stands out past the rig's own body when the muzzle itself is out of sight.
+function halo(green) {
+  const N = 32, a = new Uint8Array(N * N * 4); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = Math.min(1, Math.hypot((i + 0.5) / N * 2 - 1, (j + 0.5) / N * 2 - 1)), e = 1 - q, c = (j * N + i) * 4; a[c] = green ? 90 : 255; a[c + 1] = green ? 255 : 170 + 60 * e; a[c + 2] = green ? 120 : 60 + 90 * e; a[c + 3] = 255 * e; }
+  const t = new THREE.DataTexture(a, N, N); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+const HALO = 2, WIDE = 2.4;      // how far that light reaches, m, at the least; and by half the rig's own width, so that a wide one does not hide it
+const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches, SPARK = { mini: 0.5, gun: 0.55, cannon: 0.85 };      // how far a gun's flash reaches from its muzzle, m (any other kind: 0.7)
+
 export class Cannon {
   constructor(game) {
+    this.sparks = []; this.stars = [0, 1].map(k => [1, 2, 3].map(q => star(q, k))); this.halos = [halo(false), halo(true)];
     this.g = game; this.tracers = []; this.idle = []; this.mg = { left: 0, t: 0 }; this.shells = []; this.nades = []; this.sent = []; this.craters = []; this.rings = []; this.told = 0; this.v = new THREE.Vector3(); this.crack = 0;
     const mat = o => new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, ...o });
     this.geo = { shell: new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8).rotateX(Math.PI / 2), trail: new THREE.CylinderGeometry(0.09, 0.012, 1, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 0.5), ring: new THREE.RingGeometry(0.72, 1, 40).rotateX(-Math.PI / 2), beam: new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 0.5) };
@@ -249,19 +266,31 @@ export class Cannon {
     if (S.beam && by.gun) by.gun.tap = 0.07; const k = S.heavy ? 0.05 : S.at ? 0.012 : 0; by.v[0] -= f[0] * k; by.v[2] -= f[2] * k; return hit;
   }
   _round(by, S, a, d) {
-    const g = this.g, P = g.parts, heavy = S.heavy, h = this.trace(by, a, d), far = h ? h.t : 350;
+    const g = this.g, P = g.parts, heavy = S.heavy, h = this.trace(by, a, d), far = h ? h.t : 350; this._spark(by, S, a, d);
     if (S.beam) { P.emit(a[0], a[1], a[2], by.v[0], by.v[1], by.v[2], 0.35, 1, 0.45, 1, 0.55, 0.06, 0, 0); this._bolt(a, d, far); }
     else {
       P.emit(a[0], a[1], a[2], by.v[0], by.v[1], by.v[2], 1, 0.85, 0.4, 1, heavy ? 0.7 : 0.28, 0.05, 0, 0); P.emit(a[0] + d[0] * 0.35, a[1] + d[1] * 0.35, a[2] + d[2] * 0.35, by.v[0], by.v[1], by.v[2], 1, 0.7, 0.25, 0.9, heavy ? 0.5 : 0.18, 0.05, 0, 0);
       if (!S.tracer || R() < S.tracer) this._tracer(a, d, far, heavy);
     }
     const met = g.derby ? g.derby.round(S.kind, by, a, d) : g.harm && h && h.veh ? g.harm.round(S.kind, by, a, d) : false; if (!h) return null; const [x, y, z] = h.p;      // (a derby, and the Damage switch, count what each round does, and draw their own sparks)
+    if (by === g.veh && g.sight && (h.veh || met)) g.sight.hit(1, h.veh);
     if (h.veh) {
       const v = h.veh; if (!g.derby && (!g.net || v === g.veh)) for (let i = 0; i < 3; i++) v.v[i] += d[i] * S.shove / v.mass;      // (online each game moves its own rig)
       if (!met) for (let i = 0; i < (heavy ? 5 : 3); i++) P.emit(x, y, z, -d[0] * 3 + (R() - 0.5) * 7, 1 + R() * 4, -d[2] * 3 + (R() - 0.5) * 7, 1, 0.8, 0.35, 1, 0.05, 0.3, 9.8, 0);
     } else if (h.water) for (let i = 0; i < 4; i++) P.emit(x, y + 0.05, z, (R() - 0.5), 2 + R() * 3, (R() - 0.5), 0.86, 0.92, 0.95, 0.7, 0.12 + R() * 0.12, 0.6, 9.8, 0.4);
     else for (let i = 0; i < (heavy ? 5 : 3); i++) P.emit(x, y + 0.05, z, (R() - 0.5) * 2, 1.5 + R() * 3, (R() - 0.5) * 2, 0.6, 0.48, 0.36, 0.7, 0.2 + R() * 0.25, 0.8, 2, 1.4);
     h.d = d; return h;
+  }
+  // The flash at a muzzle, for every gun there is, whoever fires it (the owner, 2026-12-29: "a little bit more machine gun fire from ones that don't already show it").
+  // One sprite a barrel, lit again by the next round, and it goes along with the rig.
+  _spark(by, S, a, d) {
+    const L = this.sparks; let f = null; for (const q of L) if (q.by === by && Math.hypot(q.p[0] - a[0], q.p[1] - a[1], q.p[2] - a[2]) < 0.45 || q.t <= 0 && !f) { f = q; if (q.by === by && q.t > 0) break; }
+    if (!f) { if (L.length >= 16) return; const m = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false })); m.renderOrder = 9; m.visible = false; this.g.scene.add(m); const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.halos[S.beam ? 1 : 0], transparent: true, depthWrite: false, fog: false, toneMapped: false })); o.renderOrder = 8; o.visible = false; this.g.scene.add(o); L.push(f = { m, o }); }
+    const c = this.g.camera.position, far = Math.hypot(c.x - a[0], c.y - a[1], c.z - a[2]), r = (SPARK[S.kind] || 0.7) * clamp(far / 25, 1, 2.2) * (CALM ? 0.8 : 0.8 + R() * 0.45), o = r * 0.55, set = this.stars[S.beam ? 1 : 0];
+    f.by = by; f.t = f.T = CALM ? 0.09 : 0.05; f.p = [a[0] + d[0] * o, a[1] + d[1] * o, a[2] + d[2] * o]; if (f.m.material.map !== set[0] && !set.includes(f.m.material.map)) f.m.material.needsUpdate = true; f.m.material.map = set[CALM ? 0 : R() * 3 | 0]; f.m.material.rotation = CALM ? 0 : R() * 6.283; f.m.material.opacity = 1; f.m.scale.setScalar(r * 2); f.m.position.set(...f.p); f.m.visible = true;
+    f.o.material.map = this.halos[S.beam ? 1 : 0]; f.o.material.opacity = CALM ? 0.4 : 0.95; f.o.scale.setScalar(Math.max(HALO, by.halfTrack * WIDE) * 2); f.o.position.set(...f.p); f.o.visible = true;
+    // and it lights the ground and the bodywork round it, unless something bigger is
+    const l = this.light, lum = S.heavy ? 70 : 40; if (l && !S.beam && !CALM && far < 70 && l.intensity < lum) { l.position.set(f.p[0] + d[0] * 0.4, f.p[1] + 0.35, f.p[2] + d[2] * 0.4); l.intensity = lum; }
   }
   // What lies on a straight line from `a` along `d`: the nearest rig, building, water or ground. { p, t metres off, veh, at, water } or null.
   trace(by, a, d, far = 350) {
@@ -350,6 +379,8 @@ export class Cannon {
   _land(s, e, K = 1) {
     const g = this.g, w = g.world, P = g.parts, sc = this.scale() * K, q1 = Math.sqrt(K), [x, y, z] = e.p, gy = w.height(x, z), low = y - gy < 1.2, sd = SURFACES[w.surface(x, z)] || {}, soft = sd.soft || 0;
     if (s.m) g.scene.remove(s.m);
+    // the driver's own: did it land on a rig, or near enough to one to hurt it?
+    if (s.by === g.veh && g.sight) { if (e.veh && e.veh !== s.by) g.sight.hit(K < 0.6 ? 1 : 2, e.veh); else if (K >= 0.6) { const o = this.targets(s.by).find(v => Math.hypot(v.p[0] - x, v.p[1] - y, v.p[2] - z) < v.L * 0.35 + NEAR); if (o) g.sight.hit(1, o); } }
     if (e.water) for (let i = 0; i < 90 * sc; i++) { const a = R() * 6.283, q = R() * 3 * q1; P.emit(x, y + 0.1, z, Math.cos(a) * q, (9 + R() * 13) * q1, Math.sin(a) * q, 0.86, 0.92, 0.95, 0.75, 0.2 + R() * 0.5, 1.6 + R(), 9.8, 0.8); }
     else {
       for (let i = 0; i < 70 * sc; i++) { const a = R() * 6.283, el = R() * 1.5, q = (4 + R() * 15) * q1, h = R(); P.emit(x, y + 0.3, z, Math.cos(a) * Math.cos(el) * q, Math.sin(el) * q + 2, Math.sin(a) * Math.cos(el) * q, 1, 0.42 + h * 0.5, 0.1 + h * 0.25, 0.95, 0.4 + R() * 1.1, 0.35 + R() * 0.45, 3, 2.6); }
@@ -416,6 +447,7 @@ export class Cannon {
       if (e) { this.shells.splice(i, 1); this._land(s, e); continue; }
       s.m.position.set(s.p[0], s.p[1], s.p[2]); s.m.lookAt(s.p[0] - s.v[0], s.p[1] - s.v[1], s.p[2] - s.v[2]); s.tail.scale.z = Math.min(16, s.far); s.tail.scale.x = s.tail.scale.y = 1.4;
     }
+    for (const f of this.sparks) if (f.t > 0) { f.t -= dt; const v = f.by.v; for (let i = 0; i < 3; i++) f.p[i] += v[i] * dt; f.m.position.set(...f.p); f.o.position.set(...f.p); if (f.t <= 0) f.m.visible = f.o.visible = false; else f.m.material.opacity = Math.min(1, 0.35 + f.t / f.T); }
     for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t -= dt; if (f.t <= 0) { g.scene.remove(f.m); for (const q of f.m.children) q.material.dispose(); this.flashes.splice(i, 1); } else { const k = f.t / f.T, u = 1 - k; for (const q of f.m.children) { q.scale.setScalar(q.userData.r * (f.k0 + (f.k1 - f.k0) * Math.sqrt(u))); q.material.opacity = Math.min(1, k * 1.6); } } }
     for (let i = this.beams.length - 1; i >= 0; i--) { const b = this.beams[i], k = Math.max(0, (b.t -= dt) / b.T); if (k <= 0) { this._unbeam(b); this.beams.splice(i, 1); } else for (const q of b.m.children) { const r = q.userData.r * (0.25 + 0.75 * k); q.scale.x = q.scale.y = r; q.material.opacity = q.userData.o * Math.min(1, k * 1.7); } }
     for (let i = this.rings.length - 1; i >= 0; i--) { const q = this.rings[i]; q.t += dt; const k = q.t / 0.45; if (k >= 1) { g.scene.remove(q.m); q.m.material.dispose(); this.rings.splice(i, 1); } else { q.m.scale.setScalar((1 + k * 13) * (q.K || 1)); q.m.material.opacity = 0.3 * (1 - k); } }
@@ -425,6 +457,6 @@ export class Cannon {
   draw() { if (!this.sight) return; const g = this.g, G = g.veh.gun, on = this.mine && !g.done; this.sight.draw(on ? G.aim : null, on ? lies(g.veh) : null, { on, wait: on && G.load > 0 }); }
   _unbeam(b) { this.g.scene.remove(b.m); for (const q of b.m.children) q.material.dispose(); }
   // Put down somewhere else, or a new rig: nothing in the air, the gun straight ahead.
-  clear() { for (const s of this.shells) this.g.scene.remove(s.m); this.shells.length = 0; for (const n of this.nades) n.end(); this.nades.length = 0; for (const b of this.beams) this._unbeam(b); this.beams.length = 0; for (const q of this.tracers) this.g.scene.remove(q.m); this.tracers.length = 0; this.mg.left = 0; for (const q of this.sent) q.r.end(); this.sent.length = 0; }
-  dispose() { this.clear(); for (const m of this.craters) { this.g.scene.remove(m); m.geometry.dispose(); } for (const k in this.geo) this.geo[k].dispose(); for (const k in this.mat) this.mat[k].dispose(); this.scorch.dispose(); for (const t of this.fires) t.dispose(); if (this.sight) this.sight.dispose(); }
+  clear() { for (const f of this.sparks) { f.t = 0; f.m.visible = f.o.visible = false; } for (const s of this.shells) this.g.scene.remove(s.m); this.shells.length = 0; for (const n of this.nades) n.end(); this.nades.length = 0; for (const b of this.beams) this._unbeam(b); this.beams.length = 0; for (const q of this.tracers) this.g.scene.remove(q.m); this.tracers.length = 0; this.mg.left = 0; for (const q of this.sent) q.r.end(); this.sent.length = 0; }
+  dispose() { this.clear(); for (const f of this.sparks) { for (const m of [f.m, f.o]) { this.g.scene.remove(m); m.material.dispose(); } } for (const t of [...this.stars.flat(), ...this.halos]) t.dispose(); for (const m of this.craters) { this.g.scene.remove(m); m.geometry.dispose(); } for (const k in this.geo) this.geo[k].dispose(); for (const k in this.mat) this.mat[k].dispose(); this.scorch.dispose(); for (const t of this.fires) t.dispose(); if (this.sight) this.sight.dispose(); }
 }

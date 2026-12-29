@@ -5434,6 +5434,13 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
     The finger holding a fire key can slide to aim as well. While someone is aiming (`sight.aiming`: a finger, the right stick, or anything in `sight.swipes`) the aim holds its
     direction as the rig turns (a car's within its weapons' reach) and the drag is not eased. A second finger is a pinch only once both have moved; one that lifts leaves the other
     going; with a wall behind the rig (the derby's start) the camera comes in over the roof and looks the same way as ever; only two still, quick taps centre the view. Rigs without weapons keep the old direction and speed. Check: `tests/aim-touch.mjs`.
+  - The muzzle flash (owner, 2026-12-29: "a little bit more machine gun fire from ones that don't already show it ... Like some muzzle flash"): `_spark` in `js/cannon.js`, called for every
+    round of every stream in `STREAM`, whoever fires it, so rivals and friends online show it too and a new gun gets it by itself. Two sprites a barrel: a small star at the muzzle, and a
+    soft light as wide as the rig (`HALO`, `WIDE`), because from behind the tank and the DB5 hide their own muzzles. Green for lasers. With reduced motion it is dimmer and does not turn.
+  - The hit sign (same day: "a really subtle way to tell you if it's hitting or not ... it just would stay whatever it is when it's a miss"): `Crosshair.hit`. Four short white strokes inside
+    the ring when a round of the driver's own lands on a rig; larger for a direct hit of a shell, rocket or heavy laser; larger still and red when that finishes the rig. A miss shows nothing.
+    Shells and grenades show it when they land. A gun that keeps hitting keeps it lit, without blinking. The shape and size say it, not the colour. A weapon that goes through `_round` or
+    `_land` has it; any other calls `game.sight.hit(1 or 2, rig)`. Check of both: `tests/hits.mjs`.
   - A gun fires for as long as its key is held and its magazine lasts (`js/mags.js`): the key shows rounds left out of the size, and it reloads only when it is empty, in a derby too, for
     rivals too. The tank's machine gun has 250 (21 s), the DB5's miniguns 3,000 (22 s), the Batpod's .50s 400 (22 s), the Tumbler's and Batpod's cannons 100 (20 s). The sizes
     of the cars' machine guns come from what such guns carry on vehicles: 400 for an M2 on a CROWS station (Wikipedia, "CROWS"), 3,000 for an M134 (Dillon Aero catalog); the tank's is the owner's (1,000 was "too many", "maybe more like 250"), and so are the cannons' 20 to 22 s; the
