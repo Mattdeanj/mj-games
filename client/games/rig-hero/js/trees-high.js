@@ -107,7 +107,7 @@ function builder(g) {
   }
   function rod(a,b,w,end,color,sides=3) {
     const axis=b.clone().sub(a).normalize();
-    const u=new V(0,0,1).cross(axis).normalize(), v=axis.clone().cross(u);
+    const u=(Math.abs(axis.z)>.95 ? new V(1,0,0) : new V(0,0,1)).cross(axis).normalize(), v=axis.clone().cross(u);
     const base=start+extra.flex.length;
     for(let i=0;i<sides;i++) {
       const t=i*2*Math.PI/sides, n=u.clone().multiplyScalar(Math.cos(t)).addScaledVector(v,Math.sin(t));
@@ -117,13 +117,23 @@ function builder(g) {
       indices.push(j,k,j+1,k,k+1,j+1);
     }
   }
-  function fan(a,b,side,color,id) {
-    const n=b.clone().sub(a).normalize(); n.y+=.38; n.normalize();
-    const start=point(a.clone().sub(side),n,color,2+(id%4+.006)/4,((id>>2)+.994)/4,.03);
-    point(a.clone().add(side),n,color,2+(id%4+.994)/4,((id>>2)+.994)/4,.03);
-    point(b.clone().add(side),n,color,2+(id%4+.994)/4,((id>>2)+.006)/4,.88);
-    point(b.clone().sub(side),n,color,2+(id%4+.006)/4,((id>>2)+.006)/4,.88);
-    indices.push(start,start+1,start+2,start,start+2,start+3);
+  function fan(a,b,side,color,id,fold=0) {
+    const axis=b.clone().sub(a).normalize();
+    const n=axis.clone(); n.y+=.38; n.normalize();
+    const along=side.clone().normalize();
+    const depth=axis.clone().cross(along).normalize().multiplyScalar(fold);
+    const base=start+extra.flex.length, sections=fold?2:1;
+    for(let i=0;i<=sections;i++) {
+      const t=i/sections, x=2+(id%4+.006+.988*t)/4, y=(id>>2)/4;
+      const offset=side.clone().multiplyScalar(t*2-1);
+      const normal=n.clone().addScaledVector(along,(t-.5)*.93).normalize();
+      const tip=b.clone().add(offset);
+      if(i===1 && fold) tip.add(depth);
+      point(a.clone().add(offset),normal,color,x,y+.2485,.02);
+      point(tip,normal,color,x,y+.0015,.88);
+      const j=base+2*i;
+      if(i) indices.push(j-2,j,j+1,j-2,j+1,j-1);
+    }
   }
   function frond(dir,side,end) {
     let previous;
@@ -241,49 +251,93 @@ function deadwood(g,v,low) {
   return b.finish(keep);
 }
 
+// Drop the obsolete crown vertices too. Three uses every position for
+// bounds, even when the index buffer references only the surviving wood.
+function keepWood(g) {
+  const {position:p,luv:u}=g.attributes;
+  const remap=new Int32Array(p.count).fill(-1), source=[], keep=[];
+  const count=g.index?g.index.count:p.count;
+  for(let j=0;j<count;j+=3) {
+    const first=g.index?g.index.array[j]:j;
+    if(u.getX(first)>=0) continue;
+    for(let k=j;k<j+3;k++) {
+      const i=g.index?g.index.array[k]:k;
+      if(remap[i]<0) { remap[i]=source.length; source.push(i); }
+      keep.push(remap[i]);
+    }
+  }
+  for(const [key,attr] of Object.entries(g.attributes)) {
+    const n=attr.itemSize, data=new attr.array.constructor(n*source.length);
+    for(let j=0;j<source.length;j++) for(let k=0;k<n;k++)
+      data[j*n+k]=attr.array[source[j]*n+k];
+    g.setAttribute(key,new THREE.BufferAttribute(data,n,attr.normalized));
+  }
+  g.setIndex(keep);
+  return keep;
+}
+
+// Intersect the wood with a horizontal plane at the branch collar.
+// Follow the closest continuous stem, even when the scanned trunk bends.
+function stemAt(p,idx,y,last) {
+  let left=Infinity,right=-Infinity,front=Infinity,back=-Infinity;
+  for(let j=0;j<idx.length;j+=3) for(let k=0;k<3;k++) {
+    const a=idx[j+k], b=idx[j+(k+1)%3], ay=p.getY(a), by=p.getY(b);
+    if((ay<=y)===(by<=y)) continue;
+    const t=(y-ay)/(by-ay);
+    const x=p.getX(a)+(p.getX(b)-p.getX(a))*t;
+    const z=p.getZ(a)+(p.getZ(b)-p.getZ(a))*t;
+    if((x-last.x)**2+(z-last.z)**2>.32**2) continue;
+    left=Math.min(left,x); right=Math.max(right,x);
+    front=Math.min(front,z); back=Math.max(back,z);
+  }
+  return right<left ? null : new V((left+right)*.5,y,(front+back)*.5);
+}
+
 function crown(g,type,v,low) {
   if(type==="fir" || type==="spruce" || type==="pine") return deadwood(g,v,low);
   if(type==="oak" || type==="bush") return broadleaf(g,v,type==="bush");
   if(type!=="aspen" && type!=="birch") return g;
   g.computeBoundingBox();
-  const H=g.boundingBox.max.y, r=random(101+v), b=builder(g);
-  const {position:p,luv:u,color:c}=g.attributes, keep=[];
-  if(!g.index) g.setIndex(Array.from({length:p.count},(_,i)=>i));
-  // Keep the actual stem down to its foot. Discard only the old leaf faces.
-  for(let j=0;j<g.index.count;j+=3) {
-    const i=g.index.array[j];
-    if(u.getX(i)<0) keep.push(i,g.index.array[j+1],g.index.array[j+2]);
-  }
+  const H=g.boundingBox.max.y, r=random(101+v), keep=keepWood(g);
+  const b=builder(g), {position:p,luv:u,color:c}=g.attributes;
   for(let j=0;j<p.count;j++) {
-    if(u.getX(j)>=0) continue;
-    if(u.getX(j)<-1.5 || Math.hypot(p.getX(j),p.getZ(j))<.27) {
+    // Keep the material tag constant across each original face.
+    if(u.getX(j)<-1.5 || type==="birch") {
       u.setXY(j,-6,0);
       c.setXYZ(j,.84,.86,.79);
     }
   }
-  const gold=[[.85,.52,.047],[.62,.61,.065],[.91,.39,.036],[.82,.64,.075],[.51,.56,.062],[.92,.55,.04]][v%6];
   const twig=[.19,.127,.07];
+  let last=new V();
   for(let i=0;i<22;i++) {
-    const t=i/22, angle=i*2.4+r()*.48, dir=new V(Math.cos(angle),0,Math.sin(angle));
+    const t=i/21, angle=i*2.4+r()*.58, dir=new V(Math.cos(angle),0,Math.sin(angle));
     const side=new V(-dir.z,0,dir.x);
-    const y=H*(.35+.51*t), reach=H*(.115+.062*r())*(1-.72*t*t);
-    const root=new V(0,y,0), elbow=root.clone().addScaledVector(dir,reach*.56);
-    elbow.y+=H*(.035+.034*r());
-    const tip=elbow.clone().addScaledVector(dir,.44*reach);
-    tip.y=Math.min(H*.94,elbow.y+H*(.07+.057*r()));
-    if(!low) { b.rod(root,elbow,.041-.021*t,.021,twig); b.rod(elbow,tip,.022,.005,twig); }
+    const y=H*(.345+.535*t), reach=H*(.097+.074*r())*(1-.77*t*t);
+    const collar=stemAt(p,keep,y,last);
+    const root=collar || new V(last.x,y,last.z);
+    if(!collar && !low) b.rod(last,root,.033,.022,twig);
+    last=root;
+    const elbow=root.clone().addScaledVector(dir,reach*.55);
+    elbow.y+=H*(.022+.032*r());
+    if(!low) b.rod(root,elbow,.042-.022*t,.017,twig);
+    // The same sprays at both distances. Near leaves fold along their
+    // central vein. At distance the flat chord keeps exactly the same tips.
     for(let j=-1;j<=1;j++) {
-      const fork=elbow.clone().lerp(tip,.72+.23*r()).addScaledVector(side,j*reach*.34);
-      const a=fork.clone().lerp(elbow,.34);
-      if(!low && j) b.rod(elbow,fork,.014,.004,twig);
-      const d=H*(.125+.048*r())*(1-.3*t);
-      const end=a.clone().addScaledVector(dir,d*(.25+.43*r())).addScaledVector(side,d*j*.43);
-      end.y=Math.min(H,a.y+d*(.65+r()*.38));
+      if(!j && i%4!==1) continue;
+      const fork=elbow.clone().addScaledVector(dir,reach*(.27+.25*r()))
+        .addScaledVector(side,j*reach*(.16+.19*r()));
+      fork.y=Math.min(.939*H,elbow.y+H*(.03+.049*r()));
+      if(!low) b.rod(elbow,fork,.017,.0035,twig);
+      const d=H*(.14+.048*r())*(1-.32*t);
+      const end=fork.clone().addScaledVector(dir,d*(.27+.48*r())).addScaledVector(side,d*j*.42);
+      end.y=Math.min(H,fork.y+d*(.61+r()*.31));
       if(i===21 && !j) end.y=H;
-      const across=side.clone().multiplyScalar(.55*d).addScaledVector(dir,-j*.29*d);
-      across.y=(r()-.5)*Math.min(.44*d,2*(H-end.y));
-      const color=gold.map(x=>x*(.76+.24*t+.09*j));
-      if(!low || j || i===21) b.fan(a,end,across.multiplyScalar(low?1.19:1),color,(i+j+5)%4);
+      const across=side.clone().multiplyScalar(.54*d).addScaledVector(dir,-j*.29*d);
+      across.y=(r()-.5)*Math.min(.51*d,2*(H-end.y));
+      const light=.76+.21*t+.12*r();
+      const color=[light,light,light];
+      const fold=Math.min(d*(.09+.08*r()),H-end.y);
+      b.fan(fork,end,across,color,(i+j+5)%4,low?0:fold);
     }
   }
   return b.finish(keep);

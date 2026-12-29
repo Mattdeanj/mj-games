@@ -182,6 +182,19 @@ const BARK_ORIGIN = `
   }
 #endif
 `;
+// A distant tile shares a single tree geometry. Seed autumn colour from
+// world position so every crown keeps its own colour across that switch.
+const FALL_COLOR = `
+#if defined(USE_INSTANCING) && (defined(USE_COLOR) || defined(USE_INSTANCING_COLOR))
+  if(luv.x>1.5 && luv.y<.25) {
+    vec2 root=instanceMatrix[3].xz;
+    float season=fract(dot(root,vec2(.37193,.61731)));
+    vec3 gold=mix(vec3(.43,.54,.047),vec3(.89,.587,.043),smoothstep(.0,.48,season));
+    gold=mix(gold,vec3(.93,.294,.022),smoothstep(.78,1.,season));
+    vColor.rgb*=gold;
+  }
+#endif
+`;
 const WIND = `
 #ifdef USE_INSTANCING
 { float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0), gust = 0.65 + 0.35 * sin(uTime * 0.37 + ph * 0.3);
@@ -195,6 +208,7 @@ export function highPlantMaterial(amp, nod, time, snowfall) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uTime: time, uAmp: { value: amp }, uNod: { value: nod }, uExtra: EXTRA, uLeaf: LEAVES, uLeafN: LEAVES_N, uBark: BARK, uBarkN: BARK_N, uCut: CUT, uSnowfall: snowfall }); shadeUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime, uAmp, uNod;\nattribute vec2 luv;\nattribute float flex;\nvarying float vExposure;\nvarying vec2 vLuv;\nvarying vec3 vLp, vLn;\nvarying float vShade;\n" + SHADE_GLSL)
+      .replace("#include <color_vertex>", "#include <color_vertex>\n" + FALL_COLOR)
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvExposure = smoothstep(.12, .56, length(position.xz) / max(1., position.y) + .28 * normal.y + .019 * position.y); vLp = position; vLn = normal; vLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif" + BARK_ORIGIN + WIND);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
 uniform sampler2D uLeaf, uLeafN; uniform sampler2DArray uBark, uBarkN; uniform float uSnowfall;
