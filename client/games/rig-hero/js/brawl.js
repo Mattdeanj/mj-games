@@ -124,7 +124,7 @@ export class Brawl {
   what() { return "a demolition"; }
   more(m) { const n = m[0] || 0, i = m.findIndex((x, k) => k % 2 && x === this.you), T = TEAMS[i > 0 ? m[i + 1] : 0]; return [n ? "With " + n + (n > 1 ? " computers" : " computer") : "", m.length > 1 ? T ? (n ? "you" : "You") + " are on the " + T.name + " team" : (n ? "in" : "In") + " teams" : ""].filter(Boolean).join(", "); }
   go(_, ids) {
-    if (this.on) return; const c = this.cfg, men = ids.length, B = this.count_(men), T = sides(c.teams, seatKeys(ids, B), men), rigs = this.g.app.main.mixRigs(B); ids = [...ids, ...rigs.map((_, k) => BOT + k)];
+    if (this.on) return; this.next = null; const c = this.cfg, men = ids.length, B = this.count_(men), T = sides(c.teams, seatKeys(ids, B), men), rigs = this.g.app.main.mixRigs(B); ids = [...ids, ...rigs.map((_, k) => BOT + k)];
     const q = pitch(this.g, ids.length), n = [i1(q.x), i1(q.z), i1(q.R)]; if (T[0]) q.at = apart(q, T);
     if (T[0] || B) this.tell(...this.kept(SIDE, [Math.max(0, Object.keys(DERBY_LEVELS).indexOf(c.level)), ...ids.flatMap((id, i) => [id, T[i] || 0])])); if (B) this.tell(...this.kept(BOTS, rigs.flatMap((id, k) => [BOT + k, ...[...id].map(x => x.charCodeAt(0)), 0]))); ids.forEach((id, i) => n.push(id, i1(q.at[i][0]), i1(q.at[i][1]), i1(q.at[i][2] * 100))); this.tell(SPOTS, ...n); this.open(this.you, n);
   }
@@ -135,7 +135,7 @@ export class Brawl {
   }
   heard(from, what, r) {
     if (what === SIDE || what === BOTS) { if (!this.on) this.kept(what, r); else if (what === SIDE && this.phase === "set") { this.kept(what, r); this.teams = this.next.teams; this.next = null; } return; }
-    if (what === SPOTS) { if (this.on) return; const ids = r.filter((_, i) => i > 2 && i % 4 === 3); if (this.g.check) this.g.check.close(); if (!ids.includes(this.you) || this.g.kid) return this.g.hud.say(this.name(from) + "'s demolition is on without you. Drive on.", 4); return void this.open(from, r); }
+    if (what === SPOTS) { if (this.on) return; const ids = r.filter((_, i) => i > 2 && i % 4 === 3); if (this.g.check) this.g.check.close(); if (!ids.includes(this.you) || this.g.kid) { this.next = null; return this.g.hud.say(this.name(from) + "'s demolition is on without you. Drive on.", 4); } return void this.open(from, r); }      // (its sides and computers are not for the next one)
     if (what === DONE && !this.on && this.was) { this.was = false; return this.g.hud.news((this.team(r[1]) ? TEAMS[this.team(r[1])].name + " team" : r[1] === this.you ? "You" : this.name(r[1])) + " won the demolition.", 4); }
     if (!this.on || !this.men.includes(from)) return;
     if (what === HERE) this.here.add(from); else if (what === START) { if (this.phase === "set") { this.men = r.slice(); if (!r.includes(this.you)) { this.g.hud.say("They started without you.", 4); this.end(); } else this.count(); } }
