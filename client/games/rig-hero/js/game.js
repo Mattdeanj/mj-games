@@ -314,7 +314,7 @@ export class Game {
   // way: which way along the trail it may move the spot if a rig cannot stand on it (set-down.js)
   _spawn(s, keepConvoy, way = 0, back = false) {
     if (this.brawl && this.brawl.holds()) return;      // nobody is set down elsewhere in the middle of a demolition
-    this.feel.reset(); if (this.harm) this.harm.back();      // set down again, a damaged rig is like new
+    this.feel.reset(); if (this.harm) this.harm.back();      // (what is broken stays broken: only a repair mends it)
     if (this.world.cross) s = this.world.cross.safe(s, this.convoy && !this.convoy.remote ? 22 : 8);      // never in the river
     if (this.drag) return this.drag.stage();            // the strip lines its rigs up side by side on the start line
     if (this.arena) return this.arena.stage();
@@ -1208,7 +1208,7 @@ export class Game {
   snapshot() {
     const ob = this.retryOb(), inOb = ob && ob === this.obNow();
     return { s: this.drag ? 0 : ob ? Math.max(0, ob.s0 - 9) : this.s, back: ob && !inOb, clock: this.clock, penalty: this.penalty, points: this.points, resets: this.resets, started: this.started,
-      again: !!ob, jobs: this.jobs ? this.jobs.snapshot() : null, obNext: this.obNext, obState: this.obState.slice(), card: this.card.save(), checkS: this.checkS, uses: Object.assign({}, this.uses), gear: [...this.gear], rig: this.rig.id, skipped: !!this.skipped, kidRun: !!this.kidRun, night: this.night.on };
+      again: !!ob, jobs: this.jobs ? this.jobs.snapshot() : null, obNext: this.obNext, obState: this.obState.slice(), card: this.card.save(), checkS: this.checkS, uses: Object.assign({}, this.uses), gear: [...this.gear], rig: this.rig.id, skipped: !!this.skipped, kidRun: !!this.kidRun, night: this.night.on, harm: this.harm ? this.harm.keep() : null };
   }
   resume(k) {
     if (k.night !== undefined && k.night !== this.night.on) { if (this.play) this.play.night(k.night, true); else this.night.set(k.night, true); }      // a change of rig or gear keeps the hour
@@ -1221,6 +1221,7 @@ export class Game {
     this.kidRun = this.kidRun || !!k.kidRun; this.skipped = this.kidRun || k.skipped || k.rig !== this.rig.id || k.gear.join() !== [...this.gear].join();      // two builds in one run: not a time for either
     if (this.jobs) this.jobs.resume(k.jobs);
     if (!this.drag) this._spawn(k.s);
+    if (this.harm) this.harm.give(k.harm);
     this._camera(1, true); this.hud.sync();
   }
   // Kid controls on or off, also in the middle of a drive. A run with any of it in is not a time and wins nothing in the logbook.
@@ -1232,7 +1233,7 @@ export class Game {
   owns(veh) { return veh === this.veh || !this.net || !!(this.brawl && this.brawl.on && this.brawl.owns(veh)); }
   setDamage(on) { if (this.derby || this.brawl && this.brawl.keepDamage(on)) return; if (this.harm) this.harm.turn(on); else if (on) { this.harm = new Harm(this, true); this.harm.ui(); } this.hud.sync(); }
   setKid(on) {
-    if (on && !this.kid) { this.kidRun = this.skipped = true; this.kid = new Kid(this); }
+    if (on && !this.kid) { this.kidRun = this.skipped = true; this.kid = new Kid(this); if (this.harm) this.harm.fresh(); }      // (nothing is broken under them)
     else if (!on && this.kid) { const k = this.kid; this.kid = null; k.dispose(); this.hud.fit(true); }
   }
   togglePause() { if (this.done || this.app._swap || this.app._picking) return; this.paused = !this.paused; this.app.paused(this.paused); this.sound.update(this.veh, this.paused); this.last = performance.now(); }
