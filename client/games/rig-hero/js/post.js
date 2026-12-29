@@ -10,6 +10,8 @@ import { SHINE } from "./shine.js";
 const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const VERT = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 export class Post {
+  // The day's light in the air: another time of day or weather (Game.setHour).
+  hour(sunDir, sunCol, hazeCol) { const U = this.final.uniforms; U.sunDir.value.copy(sunDir); U.sunCol.value.copy(sunCol); U.hazeCol.value.copy(hazeCol); }
   constructor(renderer, quality, sunDir, sunCol, hazeCol) {
     this.r = renderer; this.ao = quality !== "low" && quality !== "high"; this.shade = quality === "high" ? new AO() : null; this.air = this.shade ? new Air() : null; this.light = null;      // creases: read in the finishing pass itself, or on High worked out properly first
     const type = THREE.HalfFloatType;

@@ -23,11 +23,15 @@ export class Night {
   }
   get hasKit() { const g = this.g; return g.gear.has("trail-lights") && !g.pod; }
 
-  _build() {
+  // What the day looks like, to put back when the night ends. Taken again when another time of day or weather is picked.
+  _keepDay() {
     const g = this.g, scene = g.scene, sky = g.sky, U = sky.dome.material.uniforms, L = g.view.light, hemi = scene.children.find(o => o.isHemisphereLight);
     const P = g.post ? g.post.final.uniforms : null;
     this.day = { hemi, sun: sky.sunFull || sky.sun.intensity, sunC: sky.sun.color.clone(), hk: hemi ? hemi.intensity : 0, w: U.uW.value.clone(), z: U.uZ.value.clone(), h: U.uH.value.clone(), s: U.uS.value.clone(), fog: scene.fog.color.clone(),
       lc: L.sunCol.value.clone(), ls: L.sky.value.clone(), env: scene.environment, pc: P ? P.sunCol.value.clone() : null, ph: P ? P.hazeCol.value.clone() : null };
+  }
+  _build() {
+    const g = this.g, scene = g.scene; this._keepDay();
     const R = rnd(99), sp = []; for (let i = 0; i < 700; i++) { const a = R() * 6.2832, e = Math.asin(0.05 + R() * 0.95), r = 800; sp.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
     this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.6, sizeAttenuation: false, fog: false, depthWrite: false })); this.stars.visible = false; this.stars.frustumCulled = false; scene.add(this.stars);
@@ -41,8 +45,11 @@ export class Night {
   // The same sky, with its lights turned down: what paint and glass reflect at night.
   _env() {
     const g = this.g, pm = new THREE.PMREMGenerator(g.renderer), s = new THREE.Scene(); s.add(g.sky.dome.clone());
-    const t = pm.fromScene(s, 0.02).texture; pm.dispose(); return t;
+    const t = this._envRT = pm.fromScene(s, 0.02); pm.dispose(); return t.texture;
   }
+
+  // The day has changed under the night: change() alters the sky by day's light, and a night that was on comes back over it.
+  over(change) { const on = this.on; if (on) this.set(false, true); change(); if (this.env) { this._envRT.dispose(); this.env = null; } if (this.lights) this._keepDay(); if (on) this.set(true, true); }
 
   set(on, quiet) {
     on = !!on; const g = this.g; if (on === this.on) return;
@@ -96,6 +103,6 @@ export class Night {
     if (!this.lights) return;
     if (this.on) this.set(false, true);
     for (const l of Object.values(this.lights)) if (l) { l.removeFromParent(); if (l.target) l.target.removeFromParent(); l.dispose(); }
-    this.stars.geometry.dispose(); this.stars.material.dispose(); this.stars.removeFromParent(); if (this.env) this.env.dispose(); this.lights = null;
+    this.stars.geometry.dispose(); this.stars.material.dispose(); this.stars.removeFromParent(); if (this.env) this._envRT.dispose(); this.lights = null;
   }
 }

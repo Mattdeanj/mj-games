@@ -918,6 +918,14 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   model files). It chains each material's `onBeforeCompile` and cache key, and skips a shader that is already wrapped.
 - Time of day and weather: `TIMES` and `WEATHER` in `js/scenery.js`, chosen in Settings or with `?time=` and `?weather=`.
   Rain darkens and wets the ground, adds puddles, keeps tyres wet (less grip on rock and dirt) and washes dust off the rig.
+- Settings changed in the middle of a drive. Time of day and weather act at once (`Game.setHour`): the sky, sun, clouds,
+  reflections and the rest keep their objects and take new values (`sky.set` in `js/scenery.js`), so anything new that reads
+  the hour or the weather must follow there too. Graphics cannot be changed under a drive, so `App.redraw` loads the trail
+  again and puts everything back where it was, still paused (`js/same-spot.js` copies the rig, its switches and the ground).
+  `Game.canRedraw` says where that waits for the next drive: races, derby, demolition, rally, a drag or freestyle run, on a
+  ferry, in the Batpod. LESSON: a new vehicle shares its spec tables with the old one, so copies are taken with `still()`
+  before the old game is cleared, and only values that differ are written. Checks: `tests/same-spot.mjs` (`ONLY=trail,spot`
+  runs parts), `tests/same-state.mjs` (every rig, no browser), `tests/settings-live.mjs` (every other row in Settings).
 - `js/post.js` is the finishing pass (Medium and High; `?post=0` turns it off): the frame is drawn to a half-float target,
   then one pass adds crease shading from the depth picture (High only), glow from a quarter-size blur, sun-warmed haze
   with distance, contrast and a vignette. High also widens the shadow area. Far ground gets broad patches, bedding and

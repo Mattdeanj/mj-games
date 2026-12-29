@@ -781,6 +781,7 @@ class App {
     pick("Launch control", "launch", [[true, "On"], [false, "Off"]], !this.settings.launchOff, v => { this.settings.launchOff = !v; aids(); });
     opt("Speed", "units", [["mi", "mph"], ["km", "km/h"]]);
     opt("Graphics", "quality", GRAPHICS); { const r = rows[rows.length - 1]; if (!this.seat && !highOpen(this.params)) { r.lastChild.disabled = true; r.append(el("span", "sub", HIGH_NOTE)); }
+      if (this.game && !this.game.done && !this.seat) rows.push(el("p", "sub kid-note", this.game.canRedraw ? "A change loads the trail again, with you right where you are." : "A change shows on your next drive: this one can't stop to load it."));
       const chip = !this.seat && !matchMedia("(pointer: coarse)").matches && this.renderer ? chipOf(this.renderer.getContext()) : null;
       if (chip) { const c = el("div", "row"); c.append(el("span", "lab", "Graphics chip"), el("span", null, chip.name)); if (chip.weak) c.append(el("span", "sub", WEAK_NOTE)); rows.push(c); }
       // how it has been running, so a device trying High out can be told apart from one that is struggling (phones too)
@@ -832,7 +833,7 @@ class App {
       (() => { const r = el("div", "row"); r.append(btn(g.derby ? "Flip upright" : fight ? "Back in the ring" : "Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), ...(fight && !g.brawl.out ? [btn("Drop out", "", () => { g.togglePause(); g.brawl.drop(); })] : []), btn(g.rally ? "Restart stage" : g.derby ? "Start over" : "Restart trail", "", () => { if (this.seat && g.raceSetup) return this.seat.again(); if (g.derby && g.net) return this.derbyAgain(); this.closeSheet(); this.drive(g.trailId, g.rally && !this.net ? g.rig.id : undefined); }), ...(g.race && g.race.setup || g.derby || fight ? [] : [rig]), ...(this.seat ? [btn(this.seat.keys || this.seat.mate.keys ? "Swap controls" : "Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : g.derby ? g.net ? "Leave the room" : "Change the derby" : "Quit to trails", "", () => this.leave())); return r; })(),
       ...(g.canSpot ? [(() => { const r = el("div", "row"); r.append(btn("Demolition here", "", () => this.spotSheet(g.spot()))); return r; })()] : []),
       ...(g.net ? [this._nextRow()] : []),
-      ...(g.net && !g.net.local ? [btn("Friends and room code", "", () => this.roomSheet({ menu: true })), ...this.voiceRows()] : []), ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; if (k === "damage") g.setDamage(this.settings.damage); }), ...(this._padHelp ? [this._padHelp] : []), help);
+      ...(g.net && !g.net.local ? [btn("Friends and room code", "", () => this.roomSheet({ menu: true })), ...this.voiceRows()] : []), ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; if (k === "damage") g.setDamage(this.settings.damage); if (k === "time" || k === "weather") { this.params.delete(k); g.setHour(); } if (k === "quality") this.redraw(); }), ...(this._padHelp ? [this._padHelp] : []), help);
   }
   // ---------------------------------------------------------------- online convoy: host a room or join one with its code
   _me() { return this.seat ? { name: this.seat.callsign, rig: this.save.rig, gear: this.build() } : { name: (this.save.name || "").trim().slice(0, 16), rig: this.save.rig, gear: this.build() }; }
@@ -1000,7 +1001,14 @@ class App {
     const own = RIG[this.save.rig], foot = el("div", "row"); foot.append(btn("Drive my " + own.name, "", () => go(own.id)), btn("Back", "", () => this.closeSheet()));
     this.openSheet(el("p", "kicker", t.name), el("h2", null, "Pick your rally car"), el("p", "sub", "Both are all-wheel drive Group B cars, made for gravel. Your own rig can run the stage too."), row, foot); return true;
   }
-  async drive(trailId, rigId, gear, net, together) {
+  // Another Graphics setting, picked in the pause menu: the trail is loaded again as it is drawn now and the drive put back as it
+  // was, still paused, with the menu open where it was (js/same-spot.js).
+  async redraw() {
+    const g = this.game; if (!g || this._loading || g.drawn === this.settings.quality || !g.canRedraw) return;
+    const kept = g.snapshot(true); this.closeSheet(); await this.drive(g.trailId, g.rig.id, kept.gear, undefined, false, kept);
+  }
+  // kept: a drive to carry on (redraw).
+  async drive(trailId, rigId, gear, net, together, kept) {
     if (this.mode === "split" && !this.seat) this._letGo(); if (this.mode === "split" && !this.seat) return this.split.begin(trailId);      // each half drives it for itself
     if (!rigId && !net && !this.seat && this._rallyAsk(trailId)) return;
     this._editOff();
@@ -1018,7 +1026,7 @@ class App {
     this.fit(); this._loading = true;
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
-      g.joinAt = !!(net && net.joined && !together); g.inLine = !!together; if (net) net.joined = !!net.pair;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
+      g.joinAt = !!(net && net.joined && !together); g.inLine = !!together; g.kept = kept || null; if (net) net.joined = !!net.pair;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
       await g.load((f, msg) => { bar.style.width = Math.round(f * 100) + "%"; text.textContent = msg; });
       const gone = () => net && net.leg !== leg;      // the room went on to another trail while this one loaded
       if (this.seat && !gone()) await this.seat.together(() => { text.textContent = "Waiting for " + this.seat.other; });
@@ -1026,6 +1034,7 @@ class App {
       this._loading = false; if (gone()) { g.dispose(); return this.moved(net); }
       this.game = g; this.loading.hidden = true;
       this.sound.start(engineOf(g.rig, g.gear));
+      if (kept) { g.paused = true; g.start(true); g.resume(kept); g.kept = null; kept.at = null; this.state = "drive"; this.sound.update(g.veh, true); this.paused(true); const b = this.sheet.querySelector('[data-set="quality"] [aria-pressed="true"]'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "center" }); } return; }
       g.start(); this.state = "drive"; if (this.trip && this.trip.id === trailId && this.trip.night) g.setNight(true);      // night, chosen on the trailhead's board
     } catch (e) {
       console.error(e);

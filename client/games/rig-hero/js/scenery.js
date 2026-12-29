@@ -104,7 +104,19 @@ export function buildSky(scene, renderer, biome, time, weather, plain = false) {
   const pm = new THREE.PMREMGenerator(renderer); const envRT = pm.fromScene(envScene, 0.02), env = envRT.texture; pm.dispose(); ground.geometry.dispose(); ground.material.dispose();
   scene.environment = env;
   return {
-    S, sunK, weather: W, sunDir, dome, sun, follow(p, cam) {
+    S, sunK, weather: W, sunDir, dome, sun,
+    // Another time of day or weather in the middle of a drive (Game.setHour). Everything that looks at this sky holds its sun, its
+    // colours or its reflection picture, so those stay the same things and only take the new sky's values.
+    set(time, weather) {
+      const tmp = new THREE.Scene(), n = buildSky(tmp, renderer, biome, time, weather, plain), h = tmp.children.find(o => o.isHemisphereLight), U = mat.uniforms, V = n.dome.material.uniforms;
+      Object.assign(S, n.S); sunDir.copy(n.sunDir); for (const k of ["uZ", "uH", "uS", "uW"]) U[k].value.copy(V[k].value); U.uCloud.value = V.uCloud.value;
+      scene.fog.color.copy(tmp.fog.color); scene.fog.density = tmp.fog.density; sun.color.copy(n.sun.color); sun.intensity = n.sun.intensity;
+      hemi.color.copy(h.color); hemi.groundColor.copy(h.groundColor); hemi.intensity = h.intensity; this.sunK = n.sunK; this.weather = n.weather;
+      const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: tmp.environment } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: "uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }" });
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(), was = renderer.getRenderTarget(); q.frustumCulled = false; s.add(q); renderer.setRenderTarget(envRT); renderer.render(s, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)); renderer.setRenderTarget(was);
+      m.dispose(); q.geometry.dispose(); n.dispose(); n.dome.geometry.dispose();
+    },
+    follow(p, cam) {
       dome.position.copy(cam); if (!still) mat.uniforms.uT.value = performance.now() / 1000;
       sun.target.position.set(p[0], p[1], p[2]); sun.position.set(p[0] + sunDir.x * 160, p[1] + sunDir.y * 160, p[2] + sunDir.z * 160);
     }, dispose() { envRT.dispose(); mat.dispose(); sun.dispose(); }      // (the sun's shadow picture is the biggest thing a drive holds, 128 MB: left behind, a few drives in a row fill a phone)
