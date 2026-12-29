@@ -3,6 +3,7 @@
 import { SURFACES, SNOW, PACKED, MUD } from "./surfaces.js";
 const R = Math.random;
 export function footfalls(g, veh, dt, far = 0) {
+  if (veh.tracks && veh.tracks.wash) return veh.tracks.wash(g, dt, far);      // (a helicopter: the air it pushes down)
   const L = veh.tracks; if (!L || !L.falls) return; const c = g.view.pal.cls;
   for (const f of L.falls) {
     if (g.sound.step) g.sound.step(Math.min(1.4, f.hard) / (1 + far * far / 500));

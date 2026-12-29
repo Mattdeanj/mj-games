@@ -53,6 +53,14 @@ for (const t of fs.readdirSync(path.join(OUT, "data"))) {
   }
   meta.bundles = map; fs.writeFileSync(path.join(d, "meta.json"), JSON.stringify(meta));
 }
+// The little landscapes under the menu's places (js/land.js) go eight to a file, for the same reason.
+{
+  const d = path.join(OUT, "art/land"), js = path.join(OUT, "js/land.js"), at = {}, was = fs.readFileSync(js, "utf8"), read = /async function bytes\(id\) \{.*\}\n/; if (!read.test(was)) throw new Error("js/land.js no longer reads its files as it did: look at how the bundled ones are opened");
+  fs.readdirSync(d).filter(f => f.endsWith(".bin")).sort().forEach((f, i, all) => { if (i % 8) return; const name = "lands-" + i / 8 + ".bin", parts = [Buffer.from("RHBUNDLE")]; let off = 8; for (const q of all.slice(i, i + 8)) { const b = fs.readFileSync(path.join(d, q)); at[q.slice(0, -4)] = [name, off, b.length]; off += b.length; parts.push(b); fs.rmSync(path.join(d, q)); } fs.writeFileSync(path.join(d, name), Buffer.concat(parts)); });
+  fs.writeFileSync(js, was.replace(read, () => `const AT = ${JSON.stringify(at)}, packs = new Map();
+async function bytes(id) { const [f, off, n] = AT[id]; let p = packs.get(f); if (!p) { p = fetch(new URL(f, HERE).href).then(r => { if (!r.ok) throw new Error("land " + r.status); return r.arrayBuffer(); }); packs.set(f, p); p.catch(() => packs.delete(f)); } return new Uint8Array(await p).slice(off, off + n); }
+`));
+}
 await pack(OUT);
 const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<script type="module" src="js/app.js"', '<script>window.RH_ART = "art/"; window.RH_STANDALONE = true;' + (HIGH ? " window.RH_HIGH = true;" : "") + '</script>\n    <script type="module" src="js/app.js"')
   .replace(/^ *<link rel="(manifest|apple-touch-icon|icon)"[^\n]*\n/gm, "");      // the home screen files stay with the site copy

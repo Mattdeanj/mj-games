@@ -4,18 +4,19 @@
 // are laid along a line round the sprocket, under the rollers, round the idler and back along the top, and carried on as it drives.
 import * as THREE from "../vendor/three.module.min.js";
 import { arm } from "./cannon.js";
+import { diggerParts } from "./digger-model.js";
 
 const PI = Math.PI, LINK = 0.047;      // from the middle of a link to its outer face, m: the line the links lie on runs this far inside the track's outside
 
 export function buildTank(rig, veh, scene) {
-  const T = rig.tracks, n = T.n, A = -veh.a, D = veh.b, r = veh.r, cg = veh.cgH, half = veh.halfTrack, track = veh.tracks, N = Math.round(15.12 / T.pitch);
+  const T = rig.tracks, n = T.n, A = -veh.a, D = veh.b, r = veh.r, cg = veh.cgH, half = veh.halfTrack, track = veh.tracks, tops = T.top || [[-0.9, 0.98, 0.075], [0.35, 0.98, 0.075], [1.55, 0.98, 0.075]];      // tops: what carries the track back along the top [z, y, radius]
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body); if (rig.cannon) arm(veh);
   const get = name => scene.getObjectByName(name), mats = new Map();
   scene.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = !o.material.transparent; mats.set(o.material.name, o.material); });
   const paint = mats.get("Paint"), tail = mats.get("Tail");
   const shell = get("Body"), turret = get("Turret"), gun = get("Gun"), barrel = get("Barrel");
-  shell.position.y -= cg; turret.position.y -= cg; body.add(shell, turret);
-  const rest = barrel.position.z;
+  shell.position.y -= cg; body.add(shell); if (turret) { turret.position.y -= cg; body.add(turret); } const digger = rig.blade || rig.arm ? diggerParts(rig, veh, get, body) : null;      // (a bulldozer, an excavator)
+  const rest = barrel ? barrel.position.z : 0;
   // many of one part: an instanced mesh for each of its materials, all moved by the same matrices
   const many = (name, count, shadow = true) => {
     const src = get(name), list = []; src.updateMatrixWorld(true); const inv = src.matrixWorld.clone().invert();
@@ -23,7 +24,7 @@ export function buildTank(rig, veh, scene) {
     if (src.parent) src.parent.remove(src);
     return { set(i, q) { for (const m of list) m.setMatrixAt(i, q); }, done() { for (const m of list) m.instanceMatrix.needsUpdate = true; }, list };
   };
-  const rollers = many("Roller", n * 2), idlers = many("Idler", 2), sprockets = many("Sprocket", 2), links = many("Link", N * 2);
+  const rollers = many("Roller", n * 2), idlers = many("Idler", 2), sprockets = many("Sprocket", 2);
 
   // ---- the line the links lie on, one side at a time: circles in the order the track meets them, seen from the side (z, y)
   const zs = Array.from({ length: n }, (_, i) => A + (D - A) * i / (n - 1)), F = T.front, R = T.rear;
@@ -34,7 +35,7 @@ export function buildTank(rig, veh, scene) {
   const lay = s => {
     circ.length = 0;
     circ.push([D + R[0], R[1], R[2] - LINK]); for (let i = n - 1; i >= 0; i--) circ.push([zs[i], r + track.st[s * n + i].c - veh.cs, r - LINK]); circ.push([A - F[0], F[1], F[2] - LINK]);
-    for (const z of [-0.9, 0.35, 1.55]) circ.push([z, 0.98, 0.075 + 0.027]);
+    for (const [z, y, q] of tops) circ.push([z, y, q + 0.027]);
     const m = circ.length, out = [], into = [];
     for (let i = 0; i < m; i++) {      // the straight between each circle and the next touches both on the same side
       const a = circ[i], b = circ[(i + 1) % m], dz = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dz, dy), sn = (a[2] - b[2]) / L, cs = Math.sqrt(Math.max(0, 1 - sn * sn)), uz = dz / L, uy = dy / L;
@@ -48,6 +49,7 @@ export function buildTank(rig, veh, scene) {
     }
     point(line[0][0], line[1][0]); return line[2][count - 1];
   };
+  const N = Math.round((T.top ? lay(0) : 15.12) / T.pitch), links = many("Link", N * 2);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Yax = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), HID = new THREE.Matrix4().makeScale(0, 0, 0), flip = new THREE.Quaternion().setFromAxisAngle(Yax, PI);
   const at = (z, seg) => { while (seg < count - 2 && line[2][seg + 1] < z) seg++; return seg; };
   const was = [null, null];
@@ -82,8 +84,8 @@ export function buildTank(rig, veh, scene) {
     body.position.set(p[0], p[1] + lift, p[2]); body.quaternion.setFromRotationMatrix(mm);
     for (let i = 0; i < 4; i++) { const w = veh.wheels[i], g = wheels[i].g; g.position.set(w.cx, w.cy + lift, w.cz); g.quaternion.copy(body.quaternion); }
     const G = veh.gun; if (G) { turret.rotation.y = -G.yaw; gun.rotation.x = G.el; barrel.position.z = rest + G.kick; }
-    belts();
+    if (digger) digger.sync(); belts();
   }
   function dispose() { const all = new Set(); root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.material) all.add(o.material); }); all.forEach(m => m.dispose()); scene.userData.probe?.dispose(); }
-  return { root, body, wheels, sync, paint, dispose, turret, gun, barrel, view: undefined };
+  return { root, body, wheels, sync, paint, dispose, turret, gun, barrel, digger, view: undefined };
 }

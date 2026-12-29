@@ -20,8 +20,10 @@ function hill(id, g) {      // up the hill, both feet off for eight seconds, the
   go(150, 0.7); go(480, 0); const held = back; go(240, 0.7); return { held, on: v.fwdSpeed / MPH };
 }
 for (const id in RIG) {
+  if (RIG[id].tracks && RIG[id].tracks.rotor) continue;      // (a helicopter is flown, not backed up with a wheel: tests/chopper.mjs)
   const t = top(id), l = [["asphalt", ASPHALT], ["gravel", GRAVEL], ["snow", SNOW]].map(([n, s]) => [n, Math.max(lock(id, s, 12), lock(id, s, 20), lock(id, s, 34))]), h = [0.15, 0.3].map(g => hill(id, g));
-  const ok = t > 12 && t < 40 && l.every(q => q[1] < 35) && h.every(q => q.held < 0.4 && q.on > 3); if (!ok) bad++;
+  const slow = RIG[id].blade || RIG[id].arm || RIG[id].tracks && RIG[id].tracks.legs;      // (a bulldozer and an excavator are slow both ways, and a walker steps backward at 12)
+  const ok = t > (slow ? 7 : 12) && t < 40 && l.every(q => q[1] < 35) && h.every(q => q.held < 0.4 && q.on > (slow ? 2 : 3)); if (!ok) bad++;
   console.log(`${ok ? "ok  " : "FAIL"} ${id.padEnd(20)} tops out at ${t.toFixed(0)} mph backwards, tail out at full lock ${l.map(q => q[0] + " " + q[1].toFixed(0)).join(", ")} degrees | feet off on 15% and 30%: back ${h.map(q => q.held.toFixed(2)).join(" and ")} m, then away at ${h.map(q => q.on.toFixed(0)).join(" and ")} mph`);
 }
 console.log(bad ? bad + " failed." : "Reverse check passed."); process.exit(bad ? 1 : 0);

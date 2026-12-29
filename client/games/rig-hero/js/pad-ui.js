@@ -255,12 +255,14 @@ export class PadUI {
     // a rig with weapons: what its buttons do instead
     const g = this.app.game, B = g && !g.kid && g.sight ? g.sight.buttons() : null, NAME = { nos: "Nitrous", psi: "Tire pressure", low: "4 Low on and off" }, slots = B ? Object.keys(B) : [], guns = B && slots.map(q => [L(q), NAME[B[q]] || g.sight.list[B[q]].name + (g.sight.list[B[q]].mag ? ": hold to keep firing" : "")]);
     if (guns) { const got = Object.values(B), left = [!got.includes("psi") && !g.veh.tracks && "tire pressure", !got.includes("low") && g.veh.kit.ranges.indexOf("4L") >= 0 && "4 Low"].filter(Boolean).join(" and "); if (left) guns.push([L("rig"), "Rig wheel: " + left]); }
-    out.push(["Left stick", "Steer"], [L("gas"), "Gas: a light pull holds a walking pace, more adds power"], [L("brake"), "Brake; hold it at a stop to reverse"]);
+    const arm = !!(g && g.sticks && g.veh.rig.arm), flies = !!(g && g.flies), legs = !!(g && (g.walks || arm)) || flies; if (arm) out.push(["Left stick", "Drive, any way you push it"], ["Right stick", "Aim the arm, and turn the view"], [L("gas"), "Dig, grab or throw"], [L("brake"), "Dump, or let go"], ...(guns || []));
+    else if (flies) out.push(["Left stick", "Fly, any way you push it"], ["Right stick", "Turn and aim"], [L("gas"), "Up"], [L("brake"), "Down; at the bottom, land"], ...(guns || [])); else if (legs) out.push(["Left stick", "Walk, any way you push it: a little is a walk, all the way a run"], ["Right stick", "Aim, and turn the view"], ...(guns || []));
+    else out.push(["Left stick", "Steer"], [L("gas"), "Gas: a light pull holds a walking pace, more adds power"], [L("brake"), "Brake; hold it at a stop to reverse"]);
     if (p.stickPedals) out.push(["Right stick \u2191 \u2193", "Gas and brake, as far as you push it"]);
-    const rest = [[p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"], ...(guns ? guns : [[L("down"), "4 Low on and off"], [L("up"), "Tire pressure"]]), [L("down") + "  " + L("up"), "In manual: gear down and up (" + (guns ? "the weapons move, see their keys" : "4 Low and tires move to the rig wheel") + ")"],
+    const rest = [...(legs ? [[L("handbrake"), flies ? "Stop and hover" : "Stand still"]] : [[p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"]]), ...(legs ? [] : guns ? guns : [[L("down"), "4 Low on and off"], [L("up"), "Tire pressure"]]), ...(legs ? [] : [[L("down") + "  " + L("up"), "In manual: gear down and up (" + (guns ? "the weapons move, see their keys" : "4 Low and tires move to the rig wheel") + ")"]]),
       ["front", "Front locker"], ["rear", "Rear locker"], ["sway", "Sway bar"], [L("terrain"), "Terrain mode: next"], ["turn", "Turn assist"], ["special", "Nitrous or the rig's special gear"],
       ["winch", "Winch (then " + L("handbrake") + " hooks it ahead, or where the right stick puts the view)"], [L("camera"), "Camera"], [L("lookback"), "Look behind"], [L("rig"), "Hold: every other rig and gear control"], [L("pause"), "Pause"]];
-    for (const [k, t] of rest) if (["front", "rear", "sway", "turn", "special", "winch"].includes(k)) { if (!slots.includes(k)) out.push([L(k), t]); } else out.push([k, t]);
+    for (const [k, t] of rest) if (["front", "rear", "sway", "turn", "special", "winch"].includes(k)) { if (!slots.includes(k) && !(legs && ["front", "rear", "sway", "turn"].includes(k))) out.push([L(k), t]); } else out.push([k, t]);
     return out;
   }
 

@@ -30,7 +30,8 @@ const HELP = () => {
 async function open(q, vp, mobile) {
   const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: 1, isMobile: !!mobile, hasTouch: !!mobile });
   const page = await ctx.newPage(); page.on("pageerror", e => fails.push("page error: " + e.message));
-  await page.addInitScript(FAKE); await page.goto(s.url + q);
+  await page.addInitScript(FAKE); await page.addInitScript(() => { if (!localStorage.getItem("rig-hero-v1")) localStorage.setItem("rig-hero-v1", '{"stock":false}'); });      // the full off-road kit: every control there is to reach
+  await page.goto(s.url + q);
   if (q.includes("trail=")) { await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 180000 }); await page.evaluate(() => { window.__rh.game.running = false; }); }
   else await page.waitForFunction(() => window.__rh && document.querySelector("#menu button"), null, { timeout: 60000 });
   await page.evaluate(HELP);

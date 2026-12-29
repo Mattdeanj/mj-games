@@ -990,6 +990,11 @@ export class Forest {
     meshes.cx = cx; meshes.cz = cz; meshes.pairs = []; meshes.cover = []; meshes.dist = [];
     this.tiles.set(tile, meshes); this.world.trees.set(tile, trunks);
   }
+  // Small plants and stones within r metres of (x, z) where the ground has been dug or buried are gone.
+  cleared(works, x, z, r) {
+    for (const M of this.tiles.values()) { if (Math.abs(M.cx - x) > 64 + r || Math.abs(M.cz - z) > 64 + r) continue;
+      for (const im of M.cover) { const a = im.instanceMatrix.array; let hit = false; for (let i = 0; i < a.length; i += 16) { const px = a[i + 12], pz = a[i + 14]; if (a[i + 5] && Math.abs(px - x) < r && Math.abs(pz - z) < r && Math.abs(works.at(px, pz)) > 0.06) { for (const k of [0, 1, 2, 4, 5, 6, 8, 9, 10]) a[i + k] = 0; hit = true; } } if (hit) im.instanceMatrix.needsUpdate = true; } }
+  }
   // Wind in the leaves, ground cover only drawn near the rig, and each tree in its full shape or its cheap one by how far
   // it is from the rig (not by which 128 m square it stands in). A square's trees of one kind are two meshes, full and
   // cheap; each draws the front of its list, so the lists are put in order of distance (nearest first for the full
@@ -1136,7 +1141,7 @@ export class Grass {
       const cls = w.surface(px, pz), grass = cls === GRASS || (this.meadow && cls === ROCK && this._green(px, pz)); if (!grass && !(cls === DIRT && this.under > 0)) continue;
       let h3 = Math.sin(i * 12.9898 + j * 78.233) * 13758.5453; h3 -= Math.floor(h3);
       if (h3 > (grass ? 0.9 : this.under)) continue;
-      if (w.tread(px, pz) > 0.12) continue;
+      if (w.tread(px, pz) > 0.12 || w.works && Math.abs(w.works.at(px, pz)) > 0.05) continue;
       const y = w.ground(px, pz); if (w.waterDepth(px, pz, y) > 0) continue;
       const fade = Math.min(1, (REACH - d) / 8), sc = (0.6 + h * 0.75) * fade * (thin < 1 ? Math.min(1.45, 1 / Math.sqrt(thin)) : 1); if (sc < 0.05) continue;
       // Group undergrowth in drifts. Keep the same cell, density limit and tread exclusions.

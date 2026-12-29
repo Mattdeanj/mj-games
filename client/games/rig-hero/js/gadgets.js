@@ -150,7 +150,7 @@ export class Gadgets {
   // A weapon's round key goes down. A gun fires for as long as it is held, until its magazine is empty (js/mags.js).
   trigger(id) {
     if (!STREAM[id]) return this.use(id); if (this.on[id]) return; this.use(id); if (this.on[id]) this.fire[id] = 0.3;
-    if (this.on[id] && !this.said) { this.said = 1; this.g.hud.say("Drag the view to aim: your weapons follow the ring. Hold to keep firing.", 4); }
+    if (this.on[id] && !this.said) { this.said = 1; this.g.hud.say("Slide on the view to aim: your weapons follow the ring. Hold to keep firing, and slide on the key to aim too.", 4); }
   }
   _ready(id) {
     if (STREAM[id]) return counter(this.g.veh, id);

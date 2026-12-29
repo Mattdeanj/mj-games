@@ -6,7 +6,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { Arena } from "./arena.js";
 import { CrowdSound } from "./crowd-sound.js";
-import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, HELD, IDLE, WARN, armsOf, grid, ray, blasted, strike, score, local, turnIn } from "./derby-core.js";
+import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, HELD, IDLE, WARN, armsOf, grid, ray, blasted, strike, ceiling, rotors, score, local, turnIn } from "./derby-core.js";
 import { Scrap, wreckReady } from "./wreck.js";
 import { SAY, CORNERS, takeApart, diagram, paint, looks, shade, smoke, crunch, plate, setPlate } from "./damage-ui.js";
 import { Husk, Fall, leave, pod } from "./batpod.js";
@@ -14,7 +14,7 @@ import { Gadgets } from "./gadgets.js";
 import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { wheelSpray } from "./scenery.js";
-import { arm as aimGun, train, STREAM } from "./cannon.js";
+import { arm as aimGun, train, swing, STREAM } from "./cannon.js";
 import { loaded } from "./mags.js";
 import { place } from "./race-core.js";
 import { DerbyLink, LEFT } from "./derby-link.js";
@@ -112,15 +112,19 @@ export class Derby extends Arena {
     if (this.state === "grid") { for (const c of this.cars) if (!c.you && !c.far) c.veh.step(dt, HOLD); return; }
     const H = this.heat, t = H.t; if (this.watch) this._follow(); for (const c of this.cars) if (c.dmg.bail && !c.far && !c.dmg.dead) { const why = c.dmg.bail; if (!this.launch(c)) { c.dmg.bail = ""; c.dmg.kill(why); } else if (c.you) this._call("Batpod away", true); }
     for (const c of this.cars) {
-      if (c.far) { if (c.burst > 0) this.g.guns().stream(c, dt); continue; } const v = c.veh, D = c.dmg; if (c.you) { D.step(dt, this.g.inp ? this.g.inp.drive : 0); if (D.dead) v.stalled = 1; continue; }
+      if (rotors(c.veh) && !c.far) { const was = c.veh.tracks.low, low = ceiling(c.veh, c.dmg, this.setup.weapons); if (c.you && low !== was && (low || was) && !c.dmg.dead) this.g.hud.say(low ? this.setup.weapons ? c.dmg.armsOut ? "Weapons out: you have to stay low. Keep moving." : "Reloading: down where they can reach you. Keep moving." : "No weapons: you fly low, and ram." : "Loaded. Up you go.", 3); }
+      if (c.far) { if (c.burst > 0 || c.ripple > 0) this.g.guns().stream(c, dt); continue; } const v = c.veh, D = c.dmg; if (c.you) { D.step(dt, this.g.inp ? this.g.inp.drive : 0); if (D.dead) { v.stalled = 1; if (v.tool && v.tool.drop) v.tool.drop(); } continue; }
       if (D.dead && Math.hypot(v.v[0], v.v[1], v.v[2]) < 0.12 && t - c.outT > 2) { v.v[0] = v.v[1] = v.v[2] = 0; continue; }      // a dead rig at rest costs nothing until it is hit
-      c.inp = D.drive(c.drv.input(dt, c, this.cars, this)); D.step(dt, c.inp.drive); v.step(dt, c.inp); v.events.length = 0;
+      c.inp = D.drive(c.drv.input(dt, c, this.cars, this)); D.step(dt, c.inp.drive); v.step(dt, c.inp); v.events.length = 0; if (v.tool && !H.done) c.drv.work(dt, c, this.cars);
       if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { const q = grid(this, c.k, this.cars.length); v.place(q.x, q.z, q.hd); }
+      if (c.arm && !c.pod) { const T = !H.done && !D.dead && c.drv.goal; if (T && rotors(T.veh)) { const m = c.drv.off || [0, 0]; swing(v, [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1], T.veh], dt); } else if (v.sight) v.sight = null; }      // (its guns look up at a helicopter)
       if (c.arm && !H.done) { const id = c.drv.trigger(dt, c, c.arms, a => a !== "oil" && !c.arm.on[a] && loaded(v, a) && !(c.ready[a] > t)); if (id) c.arm.use(id); if (c.arm.on.slash && c.drv.trig <= 0) c.arm.use("slash"); }
       else if (c.rig.cannon && this.setup.weapons && !D.dead) {      // a computer's tank: the turret follows whoever it is after, and fires once it is on them
-        const T = !H.done && c.drv.goal, G = v.gun; G.aim = T ? [T.veh.p[0], T.veh.p[1], T.veh.p[2]] : null; const off = train(v, dt);
-        if (c.rig.beams) this.g.guns().stream(c, dt); const id = T && (c.rig.beams || G.load <= 0) && off < 0.05 && c.drv.trigger(dt, c, c.arms, a => !(c.ready[a] > t) && (a === "shell" ? G.load <= 0 : !(c.burst > 0) && loaded(v, a)));
-        if (id && id !== "shell") { if (this.arm(id, c)) c.burst = 3; }      // (a walker's light lasers, js/cannon.js)
+        const T = !H.done && c.drv.goal, G = v.gun, m = c.drv.off || [0, 0]; G.aim = T ? [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1]] : null; const off = train(v, dt);
+        if (c.rig.beams || rotors(v)) this.g.guns().stream(c, dt); const id = T && (c.rig.beams || rotors(v) || G.load <= 0) && off < 0.05 && c.drv.trigger(dt, c, c.arms, a => !(c.ready[a] > t) && (a === "shell" ? G.load <= 0 : !((a === "hydra" ? c.ripple : c.burst) > 0) && loaded(v, a)));
+        if (id === "rocket") { if (this.arm(id, c)) this.g.guns().lob(v); }      // (a walker's launcher)
+        else if (id === "hydra") { if (this.arm(id, c)) c.ripple = 2.2; }
+        else if (id && id !== "shell") { if (this.arm(id, c)) c.burst = 3; }      // (a walker's light lasers, js/cannon.js)
         else if (id && this.arm("shell", c) && this.g.guns().fire(v, c.model) && this.link) this.link.shell(c, G.hit);
       }
     }
@@ -158,7 +162,7 @@ export class Derby extends Arena {
   }
   // What js/cannon.js calls too: { kind, by, veh, power, at: in the rig's axes, dir: in the world }
   strike(s) {
-    if (this.state === "grid" || !this.setup.weapons && s.kind !== "fire") return 0; const c = this.cars.find(q => q.veh === s.veh), by = this.cars.find(q => q.veh === s.by); if (by && by.far && !s.told) return 0;      // (somebody else's shot, seen here: their game says what it hit)
+    if (this.state === "grid" || !this.setup.weapons && s.kind !== "fire" && !WEAPONS[s.kind].steel) return 0; const c = this.cars.find(q => q.veh === s.veh), by = this.cars.find(q => q.veh === s.by); if (by && by.far && !s.told) return 0;      // (somebody else's shot, seen here: their game says what it hit)
     if (by && by !== c) by.idle = 0; let d; if (c && c.far) { if (this.state !== "run" || !by) return 0; this.link.strike(by, c, s); d = WEAPONS[s.kind].dmg * (s.power == null ? 1 : s.power) / c.dmg.shrug; } else d = strike(this.cars, s, this.heat.t);
     if (d > 8) { this.hot = Math.min(1, this.hot + d * 0.02); if (this.crowd) this.crowd.cheer(Math.min(1, 0.2 + d / 50)); } return d;
   }
@@ -228,7 +232,7 @@ export class Derby extends Arena {
   }
   _note(c, e) {
     const g = this.g; if (e.t === "part" && e.s === 2) this.crunch(0.35, c.you ? 3 : 14); if (e.t === "tire") g.gadgets ? g.gadgets.hiss(0.7) : this.crunch(0.2, 6); if (!c.you) return;
-    if (e.t === "fail") g.hud.say(SAY[e.what] || e.what, 4); else if (e.t === "tire") g.hud.say(CORNERS[e.i] + " tire is gone.", 2.5); else if (e.t === "wheel") g.hud.say(CORNERS[e.i] + " wheel came off.", 3); else if (e.t === "track") g.hud.say(c.rig.tracks.legs ? "Leg out. It limps on the other one." : "Track thrown. It only turns one way now.", 4);
+    if (e.t === "fail") g.hud.say(SAY[e.what] || e.what, 4); else if (e.t === "tire") g.hud.say(CORNERS[e.i] + " tire is gone.", 2.5); else if (e.t === "wheel") g.hud.say(CORNERS[e.i] + " wheel came off.", 3); else if (e.t === "track") g.hud.say(c.rig.tracks.rotor ? "Tail rotor hit. The nose wanders." : c.rig.tracks.legs ? "Leg out. It limps on the other one." : "Track thrown. It only turns one way now.", 4);
   }
   _smoke(c, dt) { if (this.heat) smoke(this.g, c, dt, c.dmg.dead ? this.heat.t - (c.outT ?? this.heat.t) : 0); }
   // After the rigs have been set where they are: their wrecks, and the plates over them.

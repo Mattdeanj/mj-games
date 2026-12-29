@@ -66,10 +66,9 @@ try {
   await page.evaluate(() => { window.__rh.save.gear.splice(0); });
   const nums = id => page.evaluate(id => { document.querySelector('.rig-grid .card-pick[data-id="' + id + '"]').click(); return { ci: document.querySelector(".ci .sub").textContent, changed: document.querySelectorAll(".rig-detail .stat.changed").length }; }, id);
   for (const cap of [false, true]) {
-    await page.evaluate(c => { if (!!window.__rh.save.stock !== c) document.querySelector(".stock-sw").click(); }, cap);
-    for (const r of RIGS.filter(r => !r.off && r.id !== B.id)) assert.deepEqual(await nums(r.id), { ci: "stock build", changed: 0 }, r.name + " with nothing added is stock" + (cap ? ", Stock capability on" : ""));
+    await page.evaluate(c => document.querySelectorAll(".stock-pick button")[c ? 0 : 1].click(), cap);
+    for (const r of RIGS.filter(r => !r.off && r.id !== B.id)) assert.deepEqual(await nums(r.id), { ci: "stock build", changed: 0 }, r.name + " with nothing added is stock" + (cap ? ", Stock capability" : ", Full off-road kit"));
   }
-  await page.evaluate(() => document.querySelector(".stock-sw").click());
   if (C) { await nums(C.id); if (SHOT) await page.locator(".rig-detail").screenshot({ path: SHOT + "/comes-stock.png" });
     await page.evaluate(() => document.querySelectorAll(".fit-row")[1].querySelectorAll(".fit-key")[1].click());
     assert.ok(await page.locator(".rig-detail .stat.changed").count() > 0, "a lift on top still shows as a change"); assert.match(await page.locator(".ci .sub").textContent(), /^stock \d+, [+-]\d+ from gear$/); }
