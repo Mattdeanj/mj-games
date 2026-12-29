@@ -39,11 +39,14 @@ export function warmRig(rig) {
 
 // low: for Low graphics, with fewer triangles (js/lighter.js).
 // `empty`: nobody at the wheel, for a rig that is parked and looked at.
-export async function loadRig(rig, { empty = false, low = false } = {}) {
+// `kit`: what the rigs of one drive share (`shareKit`). Each used to bring its own copy of the same studio probe, 14 MB of a
+// phone's memory a rig, and six armed rigs in the pit is six of them.
+export const shareKit = () => ({ probe: null, dispose() { if (this.probe) this.probe.then((t) => t && t.dispose()); this.probe = null; } });
+export async function loadRig(rig, { empty = false, low = false, kit = null } = {}) {
   const hero = isHero(rig);
   // the model, its decoder and the probe are asked for together
   const dataP = file(rigUrl(rig)).catch((e) => { throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
-  const probeP = hero ? loadProbe(rig.id).catch(() => null) : null;
+  const probeP = !hero ? null : kit ? (kit.probe ||= loadProbe(rig.id).catch(() => (kit.probe = null))) : loadProbe(rig.id).catch(() => null);
   const driverP = empty ? null : loadDriver(rig);
   const loader = new GLTFLoader();
   if (hero) {
@@ -58,7 +61,7 @@ export async function loadRig(rig, { empty = false, low = false } = {}) {
   scene.userData.driver = await driverP; slideSeat(rig.id, scene.getObjectByName("Body"));
   if (low && !detailedIds.has(rig.id)) await lighten(scene).catch((e) => console.warn("Rig not thinned", e));
   if (probe) {
-    scene.userData.probe = probe;
+    if (!kit) scene.userData.probe = probe;      // (a shared one goes with the drive, not with this rig)
     scene.traverse((mesh) => {
       if (!mesh.isMesh) return;
       const mat = mesh.material;
