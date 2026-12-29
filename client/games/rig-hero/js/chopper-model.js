@@ -35,5 +35,5 @@ export function buildChopper(rig, veh, scene) {
     const G = veh.gun; if (G) { turret.rotation.y = -(G.gyaw === undefined ? G.yaw : G.gyaw); gun.rotation.x = G.gel === undefined ? G.el : G.gel; gun.position.z = rest + (G.tap || 0); }
   }
   function dispose() { const all = new Set(); root.traverse(o => { if (o.material) all.add(o.material); }); all.forEach(m => { if (m.map && m.name === "") m.map.dispose(); m.dispose(); }); disc.geometry.dispose(); tdisc.geometry.dispose(); scene.userData.probe?.dispose(); }
-  return { root, body, wheels, sync, paint: mats.get("Paint"), dispose, turret, gun, barrel: gun, rotor, view: undefined };
+  return { root, body, wheels, sync, paint: mats.get("Paint"), dispose, turret, gun, barrel: gun, rotor, stands: [[-1.02, -1.02], [1.02, -1.02], [0, 9.25]], view: undefined };      // stands: where its three wheels are, for the shade under them in the menus
 }

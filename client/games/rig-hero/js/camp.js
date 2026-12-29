@@ -979,7 +979,9 @@ export class CampView extends TripView {
       }
     }
     const tireX=Math.min(1,rig.max.x*.78), wheelbase=(rig.max.z-rig.min.z)*.3;
-    shadow(0,0,rig.max.x*1.37,wheelbase*1.83,.77);
+    const stands=this.model.stands;      // the helicopter: three wheels, set down here, under a body much narrower than its rotor
+    if(stands){shadow(0,1.4,1.5,6.4,.7);for(const [x,z] of stands)shadow(x,z,.34,.5,.94);}
+    else shadow(0,0,rig.max.x*1.37,wheelbase*1.83,.77);
     // a rig on legs: its two feet, and the footprints it came on
     const hooves=this.model.hooves;
     if(hooves)hooves.forEach((h,s)=>{
@@ -991,7 +993,7 @@ export class CampView extends TripView {
         for(const e of [-1,1])shadow(X+.14*e,Z-.42,.09,.17,.55*(1-i/7),.07*i);
       }
     });
-    else for(const s of [-1,1]){
+    else if(!stands)for(const s of [-1,1]){
       for(const e of [-1,1])shadow(tireX*s,wheelbase*e,.39,.61,.94);
       for(let i=0;i<32;i++){
         const X=tireX*s+.00055*i*i,Z=wheelbase+.17*i;

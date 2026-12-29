@@ -26,43 +26,61 @@
     <div id="hud" hidden></div>
     <main id="menu" class="camp"><header class="camp-top"><h1>Rig <span>Hero</span></h1></header><section class="screen camp-dock"><p class="opening" role="status">Getting the game ready…</p></section></main>
     <div id="opening" hidden>
-      <div class="op-stage"><div class="op-rig"><i></i><i class="op-heads"></i><i class="op-all"></i></div><div class="op-dust"></div><div class="op-dust two"></div></div>
+      <div class="op-stage"><div class="op-rig"><i></i><i class="op-fire"></i><i class="op-heads"></i><i class="op-tubes"></i><i class="op-all"></i><div class="op-puffs"><b></b><b></b><b></b><b></b></div><div class="op-puffs"><b></b><b></b><b></b><b></b></div><div class="op-burn"></div></div><div class="op-dust"></div><div class="op-dust two"></div></div>
       <div class="op-flash"></div>
       <div class="op-title" aria-hidden="true"><b class="op-a">Rig</b><b class="op-b">Hero</b></div>
       <div class="op-foot"><p>Your warranty ends here.</p><div class="op-wait" role="status"><span>Setting up camp</span><i></i></div></div>
+      <button class="op-start" aria-label="Start engine"><i></i><span><small>Engine</small><b>Start</b></span></button>
     </div>
     <script>
-      // The opening: a rig in the dark puts its lights on while the camp behind the home screen is built, and hands over to it
-      // when that is there (js/home.js says so). It moves by itself (css/camp.css), so work on the page does not make it stutter.
-      // A tap or any key ends it as soon as there are keys to press. Not for a link straight to a room or a trail, nor for the
-      // checks (?hook=1), unless they ask for it (&opening=1). docs/rig-hero.md, "The opening".
+      // The opening: a dark garage and a start button. The camp behind the home screen is built meanwhile, then the garage
+      // (js/home.js). The press starts the engine and lets the page make sound: a phone allows that from a tap only. It moves
+      // by itself (css/camp.css), so work on the page does not make it stutter. A tap or any key while it runs ends it as soon as
+      // there is a home screen. Not for a link straight to a room or a trail, nor for the checks (?hook=1), unless they ask for
+      // it (&opening=1). docs/rig-hero.md, "The opening".
       (() => {
-        const q = new URLSearchParams(location.search), box = document.getElementById("opening"), menu = document.getElementById("menu"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), box = $("opening"), menu = $("menu"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (["seat", "room", "trail"].some(k => q.has(k)) || q.has("hook") && !q.has("opening")) return box.remove();
-        const LEAST = calm ? 1200 : 2700, MOST = 12000, born = performance.now(); let t0 = 0, home = false, ready = false, skip = false, over = false;
-        const pic = new Image(), go = () => { if (t0) return; t0 = performance.now(); box.classList.add("go"); setTimeout(look, LEAST); };
-        pic.src = "art/opening.webp"; box.style.setProperty("--op", 'url("' + pic.src + '")'); box.hidden = false; menu.classList.add("behind"); menu.inert = true;
-        pic.decode().then(go, go); setTimeout(go, 900); setTimeout(look, MOST);
+        const LEAST = calm ? 2000 : 5000, MOST = 14000; let t0 = 0, home = false, ready = false, skip = false, over = false;      // from the press
+        const pic = new Image(), seen = () => box.classList.add("seen"); pic.src = "art/opening.webp"; box.style.setProperty("--op", 'url("' + pic.src + '")'); box.hidden = false; menu.classList.add("behind"); menu.inert = true; pic.decode().then(seen, seen);
+        // ---- the sound of it, in one file (tools/rig-hero/menu-sound/opening.py): the start, an idle that goes round, the roar
+        const LOOP = [5.3, 7.38696], ROAR = 7.63696, HUSH = .12; let sound = true, file = null, card = null, out = null, idle = null;
+        try { sound = (JSON.parse(localStorage.getItem("rig-hero-v1") || "{}").settings || {}).sound !== false; } catch (e) { /* private mode */ }
+        const AC = window.AudioContext || window.webkitAudioContext, OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        const load = sound && AC && OC ? fetch("sounds/opening.m4a").then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => new Promise((yes, no) => new OC(2, 1, 44100).decodeAudioData(b, yes, no))).then(b => { file = b; }).catch(e => console.warn("The opening goes without its sound", e)) : Promise.resolve();
+        const voice = (at, loop, secs) => { const n = card.createBufferSource(), g = card.createGain(); n.buffer = file; if (loop) { n.loop = true; [n.loopStart, n.loopEnd] = LOOP; } n.connect(g); g.connect(out); n.start(0, at); n.stop(card.currentTime + secs); return { n, g }; };      // (told at once when to stop, so it ends even if this page never runs again)
+        const hush = v => { if (!v) return; const t = card.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, HUSH / 3); try { v.n.stop(t + HUSH * 3); } catch (e) { /* it has ended */ } };
+        const late = () => (performance.now() - t0) / 1000, start = () => { if (!over && !idle && file && t0 && card && card.state === "running" && !document.hidden && late() < LOOP[0]) idle = voice(late() < .2 ? 0 : late(), true, MOST / 1000 + 4); };
+        const wake = () => {      // inside the tap itself. The game's own sound card if it is there, else one it takes over later (Sound.open)
+          if (!sound || !AC) return Promise.resolve(); try {
+            if (api.sound) { card = api.sound.open(); out = card && api.sound.gate; } else { card = window.RH_CARD = window.RH_CARD || new AC(); out = card.destination; }
+            if (!card) return Promise.resolve(); if (navigator.audioSession) navigator.audioSession.type = "playback"; card.onstatechange = start; const p = card.resume(); load.then(start); return p.catch(() => {});
+          } catch (e) { card = null; return Promise.resolve(); }
+        };
+        const press = () => { if (t0 || over) return; const w = wake(), go = () => { if (t0 || over) return; t0 = performance.now(); seen(); box.classList.add("go"); start(); setTimeout(look, LEAST); setTimeout(look, MOST); }; w.then(go); setTimeout(go, 150); };
+        const away = () => { if (!document.hidden) return; hush(idle); if (!api.sound && card) card.suspend().catch(() => {}); };      // (the game's own guards see to it once they are there: js/leave.js)
+        document.addEventListener("visibilitychange", away); addEventListener("pagehide", away);
         const gone = () => { if (!box.isConnected) return; box.remove(); menu.classList.remove("behind", "opened"); };
-        function look() { const now = performance.now(); if (!over && home && (skip || ready && t0 && now - t0 >= LEAST - 20 || now - born >= MOST - 20)) leave(); }
-        function done() { over = true; api.left = performance.now(); window.RH_OPENING = null; removeEventListener("keydown", key, true); menu.inert = false; const f = document.body.classList.contains("pad") && menu.querySelector(".home-drive"); if (f) f.focus({ preventScroll: true }); }
+        function look() { const now = performance.now(); if (!over && home && t0 && (skip || ready && now - t0 >= LEAST - 20 || now - t0 >= MOST - 20)) leave(); }
+        function done() { over = true; api.left = performance.now(); window.RH_OPENING = null; if (idle) hush(idle); removeEventListener("keydown", key, true); document.removeEventListener("visibilitychange", away); menu.inert = false; const f = document.body.classList.contains("pad") && menu.querySelector(".home-drive"); if (f) f.focus({ preventScroll: true }); }
         // over to the camp: the rig comes at you, and the title goes to its place on the home screen
         function leave() {
-          done(); setTimeout(gone, 1400); const E = "cubic-bezier(.5, 0, .2, 1)", play = (s, frames, ms, easing) => box.querySelector(s).animate(frames, { duration: ms, easing: easing || "linear", fill: "forwards" });
+          done(); if (idle && card.state === "running") voice(ROAR, false, 2.35); setTimeout(gone, 1400); const E = "cubic-bezier(.5, 0, .2, 1)", play = (s, frames, ms, easing) => box.querySelector(s).animate(frames, { duration: ms, easing: easing || "linear", fill: "forwards" });
           if (calm) { box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: "forwards" }).finished.then(gone, gone); return; }
           box.classList.add("leave"); menu.classList.add("opened");
           play(".op-rig", [{ transform: "scale(1)" }, { transform: "scale(2.3)" }], 560, "cubic-bezier(.6, 0, .9, .5)");
           play(".op-stage", [{ opacity: 1 }, { opacity: 1, offset: .55 }, { opacity: 0 }], 620);
           play(".op-flash", [{ opacity: 0 }, { opacity: .85, offset: .42 }, { opacity: 0 }], 950);
-          play(".op-foot", [{ opacity: 1 }, { opacity: 0 }], 160);
+          play(".op-foot", [{ opacity: 1 }, { opacity: 0 }], 160); play(".op-start", [{ opacity: 0 }, { opacity: 0 }], 1);
           const h1 = menu.querySelector(".camp-top h1"), to = h1 && [h1.firstChild, h1.querySelector("span")].map(n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); });
           [".op-a", ".op-b"].forEach((s, i) => { const b = box.querySelector(s), o = +getComputedStyle(b).opacity; b.style.animation = "none"; b.style.opacity = 1; const a = b.getBoundingClientRect(), z = to && to[i]; if (!z || !z.height) return play(s, [{ opacity: o }, { opacity: 0 }], 300);
             const k = parseFloat(getComputedStyle(h1).fontSize) / parseFloat(getComputedStyle(b).fontSize); play(s, [{ opacity: o, transform: "none" }, { opacity: 1, transform: "translate(" + (z.left - a.left) + "px," + (z.top + z.height / 2 - a.top - a.height * k / 2) + "px) scale(" + k + ")" }], 760, E); });
           setTimeout(gone, 960);
         }
         const key = e => { if (e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) api.skip(); };
-        const api = window.RH_OPENING = { left: 0, home() { home = true; look(); }, ready() { ready = true; look(); }, skip() { skip = true; look(); }, end() { if (!over) done(); gone(); } };
-        box.addEventListener("pointerdown", api.skip); addEventListener("keydown", key, true);
+        // sound: the game's (js/app.js), once it is there. skip(): the button, and once that is pressed, on to the camp
+        const api = window.RH_OPENING = { left: 0, sound: null, home() { home = true; look(); }, ready() { ready = true; look(); }, skip() { if (!t0) return press(); if (performance.now() - t0 < 400) return; skip = true; look(); }, end() { if (!over) done(); gone(); } };
+        box.addEventListener("click", api.skip); addEventListener("keydown", key, true);      // (click, not pointerdown: a phone lets a page make sound only from a tap that holds still)
       })();
       // Something to see at once: the home screen as it was left last time (App.home keeps it), while the game behind it comes
       // down. A key tapped meanwhile is remembered, and pressed when the game can answer (App.home again).

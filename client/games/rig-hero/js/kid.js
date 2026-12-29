@@ -13,6 +13,7 @@
 // layer on the controls: with the setting off none of it exists, and nothing in the physics knows about it.
 // No three.js in here, so tests/kid.mjs can drive with it in Node. The buttons are in kid-ui.js.
 import { RaceDriver } from "./race-driver.js";
+import { SURFACES } from "./surfaces.js";
 
 export const BASE = 4.47, TOP = 110;            // m/s: 10 mph with nobody on the gas; with Go held down no limit of its own, the rig runs out first
 export const STUCK = 5, PUSH = 2.5;             // seconds without getting anywhere before the push, and how long the push lasts
@@ -199,7 +200,10 @@ export class KidHelp {
   }
   _roam(dt, inp) {
     const { v, w } = this, o = this._o, sp = Math.abs(v.fwdSpeed), hd = v.heading(), cap = gas(inp.drive);
-    let mu = 0, on = 0; for (const q of v.wheels) if (q.contact) { on++; mu += q.mu || 0.7; }
+    let mu = 0, on = 0, spin = 0, soft = 0; for (const q of v.wheels) if (q.contact) { on++; mu += q.mu || 0.7; spin = Math.max(spin, q.spin); if (SURFACES[q.surf].soft > 0.4) soft++; }
+    // sand, mud and snow: tyres aired down, and the gas fed in when they spin, or a rig with no traction control digs itself in
+    if (soft > 1) { this.firmT = 0; if (v.pressure < 2 && !v.tracks) v.pressure = 2; } else if ((this.firmT = (this.firmT || 0) + dt) > 6 && v.pressure) v.pressure = 0;
+    this.feed = Math.min(soft && spin > 3 ? Math.max(0.3, 5 / spin) : 1, (this.feed ?? 1) + dt * 1.5);
     const stopping = this.stopping = Math.max(2, (on ? mu / on : 0.7) * 9.81 * ROAM_BRAKE), far = Math.min(ROAM_FAR, v.a + 4 + sp * 1.8 + sp * sp / (2 * stopping));
     if (this.back > 0) {      // nowhere to go but back
       this.back -= dt; const go = v.fwdSpeed > -1.6;
@@ -221,6 +225,6 @@ export class KidHelp {
     }
     const err = this._to, lock = v.rig.steer * Math.PI / 180, steer = Math.max(-1, Math.min(1, Math.atan((v.a + v.b) * 2 * Math.sin(err) / (3 + sp * 0.8)) / (lock / (1 + sp * 0.045))));
     const target = Math.min(cap, this._ease, Math.max(1.2, Math.min((this._open - v.a) * 0.75, Math.sqrt(2 * stopping * Math.max(0, this._open - v.a - 2))))) / (1 + Math.abs(err) * 0.6), gap = target - v.fwdSpeed;
-    return { drive: one(gap * 0.9 + Math.max(0, v.pitch) * 1.4 + (sp < 0.4 ? 0.3 + this.stillT * 0.15 : 0)), brake: gap < -0.6 ? one(-gap * 0.4) : 0, steer, reverse: false, handbrake: false };
+    return { drive: Math.min(this.feed, one(gap * 0.9 + Math.max(0, v.pitch) * 1.4 + (sp < 0.4 ? 0.3 + this.stillT * 0.15 : 0))), brake: gap < -0.6 ? one(-gap * 0.4) : 0, steer, reverse: false, handbrake: false };
   }
 }
