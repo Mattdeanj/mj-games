@@ -5495,6 +5495,26 @@ The Imperial AT-ST appears under More. Its grey armour, hinged shutters, cheek w
 - **Online.** Sent as the tank is; firing bit 32 is the green pair, and numbers 41-43 are where its last grenade was thrown at, so it bursts in the same place on both screens. A friend's walker walks by itself under the hull they report (`Legs.follow`). `RIG=ibex-walker node tests/tank-online.mjs`; `tests/brawl-walker.mjs` puts it in a demolition on the spot with a friend.
 - **Not done.** Trees stop it as they stop any rig. Nobody has listened to it, and it has not been driven by a person.
 
+## The helicopter (`js/chopper.js`, `js/chopper-model.js`, `js/cannon.js`; owner, 2026-12-28: "I think I'd like a helicopter", "Think about how you're going to display those in the garage too", and of its controls, "Give good options both for the phone and for remotes")
+An AH-64D Apache, `apache`, under More: chin gun and rockets, thin skin, a rival to the tank. Size, weight, power and top speed are the real one's (sources in its row in `js/rigs.js`).
+- **Flight** (`Chopper`, a driving model of its own beside `Tracks` and `Legs`; `tracks.rotor` in the row). The stick asks for a speed over the ground, whichever way it is pushed; the rotor leans to get
+  it and leans back to stop, so it hovers when let go. `fly.up` climbs and sinks. Below `HIGH` it keeps its height over the ground by itself, looking `LOOK` seconds ahead; above, it keeps its altitude. No
+  ceiling. Up lifts it off; Down at the bottom lands it and the rotor idles. With the engine dead it comes down turning. Only its hull and wheels meet
+  things. The rotor itself does not: blades pass through trees and buildings (known, not done). About 181 mph flat out. Pedal drivers (computers on a trail, Kid controls) steer it like a car at `FLY_AT` m.
+- **Controls.** `sticks: true` gives it the walker's two sticks (`Hud._sticks`, `Input.walk`), and `Game._pilot` turns them into flight. Phone: left stick flies, right stick (or a drag anywhere) turns and
+  aims, Up and Down between them. Controller: left stick flies, right stick aims, right trigger up, left trigger down, left bumper chin gun, right bumper rockets. Keys: W A S D, E up, Q down, arrows aim, R
+  chin gun, F rockets, Space stops it. The nose follows the view. Height under the wheels is where 4H is on other rigs. Checks: `tests/chopper-ui.mjs` (`ONLY=phone`, "short phone", "phone on its side",
+  tablet; Switch, Xbox and PlayStation button layouts), `tests/chopper.mjs` (flight with no browser), `RIG=apache node tests/tank-online.mjs`.
+- **Weapons** (`CHIN`, `PODS`, `STREAM` in `js/cannon.js`, `MAGS` in `js/mags.js`). The chin gun turns to the ring: 300 rounds, 625 a minute, 9 s to reload. Rockets: 76, two at a time out of four pods, 10 s
+  to reload; they leave where the nose points, up to `POD_SWING` off it. Hold either key to keep firing. Online: bits 16 and 256.
+- **In a derby** (`ceiling`, `CEILING`, `LOWERED`, `FLAT_OUT` in `js/derby-core.js`; the same in a demolition on the spot). It may fly 6 m up while both magazines hold something; while either reloads, or its
+  weapons are out or switched off, it sinks to 0.3 m, where every bumper reaches it. 15 m/s at most. Every gun on the ground can look up at 6 m, computers aim at it, and those with no guns wait for it to
+  come down (`DerbyDriver._pick`). Armor is nearly none (`ROTOR`, 0.12). Practice heats, computers only, against the tank alone: it wins 14 of 24 on Easy, 19 of 24 on Medium, 7 of 24 on Hard. It beats the
+  Tumbler (14 of 14, Hard) and loses to the walker (0 of 14, Hard). Five ways with tank, walker, Tumbler and a Bronco on Hard it is out early every time: everybody can hit it.
+- **In the garage** it has its own pad in the yard (`Workshop._pad`, `yard(on, pad)`): picked, it comes down onto the H with its rotor at full speed, then stands with it turning slowly. The rotor stands
+  still for reduced motion. Its picture: `node tools/rig-hero/cards.mjs apache`; its model: `node tools/rig-hero/rigs/apache.mjs`.
+- **Dust.** Low over the ground the rotor blows up dust, snow or spray in a ring (`wash`).
+
 ## Glamis, Imperial Sand Dunes (`k8`; owner, 2026-12-28: "I like the idea of having sand dunes. Pick the most famous sand dunes")
 
 The dunes south of Highway 78 at Glamis, California: 19.8 km² of close-up ground, to roam or to follow a 9.7 mile line

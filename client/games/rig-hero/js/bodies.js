@@ -40,5 +40,6 @@ export const BODY = {
   "m1-abrams": [4.02, 4.27, 1.84],
   "bulldozer": [4.26, 3.29, 2.2],      // (with its blade carried low)
   "excavator": [2.64, 2.22, 1.79],      // (its tracks and house: the arm is over the top of this)
+  "apache": [5.55, 9.35, 0.75],      // (by hand: fuselage and tail. The wings and the rotor pass over things)
   "ibex-walker": [1.15, 1.0, 1.2],      // (by hand: its legs, which move, under a cab that reaches a little further)
 };

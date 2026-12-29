@@ -101,6 +101,7 @@ STOCK["m1-abrams"] = { ranges: AWD, has: "Two tracks, both always driven, and st
 STOCK["ibex-walker"] = { ranges: AWD, has: "Two driven legs. Nothing to lock, no tires, and it turns on the spot.", src: "Star Wars AT-ST, game estimates", unsure: "everything" };
 STOCK.bulldozer = { ranges: AWD, has: "Two tracks, both always driven, and a blade that cuts, carries and spreads earth. Nothing to lock and no tires.", src: "none: this game's own machine", unsure: "everything" };
 STOCK.excavator = { ranges: AWD, has: "Two tracks, both always driven, and a house that turns all the way round with a boom, a stick and a bucket. Nothing to lock and no tires.", src: "none: this game's own machine", unsure: "everything" };
+STOCK.apache = { ranges: AWD, has: "Two turboshafts and one rotor. Nothing on it drives a wheel.", src: "Wikipedia, AH-64 Apache; army.mil", unsure: "" };
 // The Batpod drives its one rear tyre.
 STOCK.batpod = { ranges: RWD, has: "One driven rear tyre.", src: "none", unsure: "everything" };
 

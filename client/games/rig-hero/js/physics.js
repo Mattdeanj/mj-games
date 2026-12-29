@@ -34,6 +34,7 @@ import { kitOf, rearDrive, ownDrive } from "./stock.js";
 import { gearingOf, redlineSpeed, setupOf } from "./tuning.js";
 import { Tracks } from "./tracks.js";
 import { toolOf } from "./diggers.js";
+import { Chopper } from "./chopper.js";
 import { Legs } from "./legs.js";
 import { roadOf, shareOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
@@ -234,7 +235,7 @@ export class Vehicle {
     this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.landT = 0; this.wade = 0;
     this._basis();
     this.tool = rig.blade || rig.arm ? toolOf(this) : null;      // a bulldozer's blade, an excavator's arm: js/diggers.js
-    if (rig.tracks) this.tracks = rig.tracks.legs ? new Legs(this, rubbed) : new Tracks(this, rubbed);      // a tank or a walker: a driving model of its own, js/tracks.js and js/legs.js
+    if (rig.tracks) this.tracks = rig.tracks.legs ? new Legs(this, rubbed) : rig.tracks.rotor ? new Chopper(this, rubbed) : new Tracks(this, rubbed);      // a tank, a walker or a helicopter: a driving model of its own, js/tracks.js, js/legs.js and js/chopper.js
   }
 
   get air() { return PRESSURES[this.pressure].air; }
@@ -370,6 +371,7 @@ export class Vehicle {
     this.roll = Math.atan2(m[1], m[4]);
     this.upY = m[4];
     let air = true; for (const wh of this.wheels) if (wh.contact) air = false;
+    if (air && this.rig.tracks && this.rig.tracks.rotor) air = false;      // (a helicopter in the air is where it belongs: no landing to brace for)
     if (!air) this.landT = this.airborne > LAND_AFTER && this.speed > AIR_FROM && !this.world.arena ? LAND_FOR : Math.max(0, this.landT - dt);
     this.airborne = air ? this.airborne + dt : 0;
     // sway bar reconnects itself at speed, as the real ones do

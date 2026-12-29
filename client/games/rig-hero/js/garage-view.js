@@ -46,6 +46,7 @@ const SPOT = {
 const RISE = 0.85, SWING = 1.6;      // the lift, m a second; its arms, swings a second
 const HURRY = 3;      // how much quicker the lift comes down when the rig is wanted out front
 const UNDER = 3.62, FRONT = 8.1, UPRIGHT = 1.0, STRIDE = 2.4, STEP = 0.36;      // a rig taller than the door (the walker). UNDER: how low it gets on its legs to go through, and to stand under the lift's beam; FRONT: where the building ends, for it stands clear out front; UPRIGHT: in how many metres past that it stands up; a full pair of steps, and how high a foot is picked up, m
+const DROP = 5;      // how high over its pad the helicopter is first seen, m
 const GAP = 0.35, ROLL_IN = 4, OUT = 0.5;      // how far apart the wheels go on, s; how far inside a new rig starts when it is driven out to the door, m, and how long that takes, s
 
 export class GarageView {
@@ -135,14 +136,15 @@ export class GarageView {
     this._drop(); this.veh = veh; this.sat = sat; this.hung = hung; this.model = model;
     this._pose(0, 0, 0); this.scene.add(model.root); this.canvas.hidden = false; this.canvas.dataset.rig = rig.id;
     const b = new THREE.Box3().setFromObject(model.root), w = sat.w, tw = Math.max(...w.map(q => Math.abs(q.x))) + (veh.tw || 0.28) / 2 + 0.05, half = rig.tracks?.legs ? Math.max(-b.min.x, b.max.x) + 0.05 : Math.max(rig.w / 2 + 0.1, tw);
-    this.size = { x: half, y0: 0, y1: rig.tracks?.legs ? b.max.y : Math.min(b.max.y, rig.roof + veh.clr - rig.clr + veh.r - rig.tire * 0.0127 + 0.5), z0: b.min.z, z1: b.max.z, r: veh.r, w: w.map(q => [q.x, q.z]) }; this.big = !!rig.yard; if (this.big) { this.size.x = Math.max(-b.min.x, b.max.x) + 0.05; this.size.y1 = b.max.y; } this.shop.yard(this.big); this._reachLight(); this.legs = rig.tracks?.legs ? veh.tracks : null; this.sink = this.legs ? Math.max(0, this.size.y1 - UNDER) : 0;
+    this.size = { x: half, y0: 0, y1: rig.tracks?.legs ? b.max.y : Math.min(b.max.y, rig.roof + veh.clr - rig.clr + veh.r - rig.tire * 0.0127 + 0.5), z0: b.min.z, z1: b.max.z, r: veh.r, w: w.map(q => [q.x, q.z]) }; this.big = !!rig.yard; if (this.big) { this.size.x = Math.max(-b.min.x, b.max.x) + 0.05; this.size.y1 = b.max.y; } this.wing = rig.tracks?.rotor ? veh.tracks : null; this.shop.yard(this.big, !!this.wing); this._reachLight(); if (this.wing) { const s = this.size; s.x = 3.4; s.z0 += 1.4; s.z1 -= 2.2; s.y1 -= 0.6; }      // (the picture is of the helicopter: a blade or two may reach out of it)
+    this.legs = rig.tracks?.legs ? veh.tracks : null; this.sink = this.legs ? Math.max(0, this.size.y1 - UNDER) : 0;
     this.out = this.big ? YARD.z - (b.min.z + b.max.z) / 2 : this.size.y1 > DOOR.h ? -FRONT - (rig.tracks?.legs ? UPRIGHT : 0) - b.max.z : -ROOM.z - b.max.z + 0.9;      // out front, its tail is still in the doorway; one too tall for that stands clear of the building
     const span = Math.min(...w.map(q => Math.abs(q.z))) - veh.r - 0.12; this.shop.fitRig({ halfW: half, nose: b.min.z, belly: veh.hBelly, frame: rig.w * 0.36, points: [-clamp(span, 0.3, 1.1), clamp(span, 0.3, 1.1)] });
     if (rig.alive) this.alive = new Alive(model, veh, rig);
     if (rig.wrecker) { this.wrecker = new Wrecker(model, veh, rig); this.wrecker.update(0, true); }
     // what is new on it, and how that is shown
     const e = engineOf(rig, gearIds), had = this.shop.key, eng = this.shop.engine(e), tyre = [veh.r.toFixed(3), veh.tread && veh.tread.id, gear.has("beadlock-wheels"), gear.has("portal-axels")].join(), now = performance.now() / 1000, quiet = still();
-    if (fresh || !had) { this.fx = {}; this.roll = null; this.z = this._home() + ((had || this.coming) && !quiet && this.at === "lot" ? ROLL_IN : 0); this.shop.back(!!rig.more && !this.big); this._tone(); }      // the first rig is already there; the next is driven out of the shop
+    if (fresh || !had) { this.fx = {}; this.roll = null; this.z = this._home() + ((had || this.coming) && !quiet && this.at === "lot" && !this.wing ? ROLL_IN : 0); this.air = this.wing && !quiet ? DROP : 0; this.shop.back(!!rig.more && !this.big); this._tone(); }      // the first rig is already there; the next is driven out of the shop
     else if (quiet) this.fx = {};
     else { if (tyre !== this.tyre) this.fx.wheels = now; else if (!eng) this.fx.settle = now; if (eng) { this.fx.engine = now; this.fx.part = eng === "part"; } }
     this.tyre = tyre; this.moved = this.dirty = true;
@@ -226,12 +228,15 @@ export class GarageView {
     const fx = this.fx; let dy = 0;
     if (fx.settle) { const a = t - fx.settle; if (a > 1.2) fx.settle = 0; else dy = 0.035 * Math.exp(-4 * a) * Math.sin(13 * a) * (this.h > 0.02 ? 0 : 1); this.moved = true; }
     if (fx.engine) { const a = t - fx.engine, far = fx.part ? 0.16 : 0.75; if (a > 2.4) { fx.engine = 0; this.shop.hang(0, 0); } else this.shop.hang(far * (1 - out3(a / 0.9)), 0.11 * Math.exp(-1.9 * a) * Math.sin(5.2 * a)); this.moved = true; }
+    // the helicopter comes down onto its pad, blades beating, and then they turn over slowly for as long as it is looked at (js/chopper-model.js)
+    if (this.wing && this.model) { if (this.air > 0) { this.air = Math.max(0, this.air - dt * Math.max(0.22, this.air * 1.5)); this.wing.show = 0.12 + 0.88 * Math.min(1, this.air / 1.2); if (!this.air) fx.settle = t; this.moved = true; } else if (!quiet) { this.wing.show = Math.max(0, (this.wing.show || 0) - dt * 0.07); if (this.wing.show > 0 || !this.lite) this.turning = true; } }
     if (this.moved && this.model) {
-      this.shop.lift(this.h, this.arm); this._pose(this.h, dy, this.z); this.wrecker?.update(0, true);
+      this.shop.lift(this.h, this.arm); this._pose(this.h + (this.air || 0), dy, this.z); this.wrecker?.update(0, true);
       if (fx.wheels) {      // each wheel slides onto its hub from outside, turning, one after another
         let left = false; this.model.wheels.forEach((q, i) => { const a = clamp((t - fx.wheels - i * GAP) / 0.55, 0, 1), k = 1 - out3(a); if (a < 1) left = true; q.g.position.x += Math.sign(this.sat.w[i].x || 1) * k * 0.75; q.spin.rotation.x += k * 5; }); if (!left) { fx.wheels = 0; } this.dirty = true;
       }
     }
+    if (this.turning && !this.moved && this.model) { if (now - (this.drawn || 0) < 30) { /* thirty pictures a second do */ } else { this.model.sync(HOLD); this.dirty = true; if ((this._sh = (this._sh || 0) + 1) % 2 === 0) this.renderer.shadowMap.needsUpdate = true; } } this.turning = false;
     if (this.moved) { this.renderer.shadowMap.needsUpdate = true; this.dirty = true; this.moved = !!(fx.wheels || fx.settle || fx.engine) || (this._lastMove = !this._lastMove); }
 
     // the camera: to the bay, all of the part in the free part of the screen; left alone it drifts a little from side to side

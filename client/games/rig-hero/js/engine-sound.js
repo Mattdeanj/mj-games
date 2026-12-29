@@ -193,6 +193,7 @@ function bake(ctx, e, P, rpm, pos, rr) {
   return buf;
 }
 
+const BEAT = 19.3;      // the helicopter: blades over the cabin a second
 const LINK_M = 0.194, LINK_V = 5;      // the tank's track: metres a link, and the speed (m/s) its loop is made at
 
 export class EngineVoice {
@@ -230,6 +231,12 @@ export class EngineVoice {
       const sr = ctx.sampleRate, one = Math.round(sr * LINK_M / LINK_V), b = ctx.createBuffer(1, one * 8, sr), d = b.getChannelData(0), Q = rnd(77);
       for (let k = 0; k < 8; k++) { const amp = 0.55 + Q() * 0.45, f1 = 190 + Q() * 90, f2 = 1150 + Q() * 700, at = Math.round(one * (k + Q() * 0.16)); for (let i = 0; i < sr * 0.11; i++) { const t = i / sr; d[(at + i) % d.length] += amp * (Math.sin(6.2832 * f1 * t) * Math.exp(-t * 55) * 0.7 + Math.sin(6.2832 * f2 * t) * Math.exp(-t * 90) * 0.28 + (Q() * 2 - 1) * Math.exp(-t * 130) * 0.5); } }
       const s = keep(ctx.createBufferSource()), lp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; s.loop = true; lp.type = "lowpass"; lp.frequency.value = 1500; g.gain.value = 0; s.connect(lp); lp.connect(g); g.connect(this.out); s.start(); this.tl = [s, g, lp]; this.spool = 0;
+      if (e.rotor) {      // a helicopter: four blades pass over the cabin 19 times a second, each a soft blow of low air with a slap at its front, and a tail rotor buzzes behind them
+        const L = Math.round(sr * 4 / BEAT), a = ctx.createBuffer(1, L, sr), q = a.getChannelData(0), N = rnd(31); let lo = 0;
+        for (let k = 0; k < 4; k++) { const amp = 0.88 + N() * 0.12, at = Math.round(L * k / 4); for (let i = 0; i < L / 4; i++) { const t = i / sr, w = N() * 2 - 1; lo += (w - lo) * 0.09; q[(at + i) % L] += amp * (Math.sin(6.2832 * 74 * t * (1 - t * 3)) * Math.exp(-t * 60) * 0.75 + lo * Math.exp(-t * 42) * 1.5 + w * Math.exp(-t * 210) * 0.16); } }
+        const b = keep(ctx.createBufferSource()), f = ctx.createBiquadFilter(), v = ctx.createGain(); b.buffer = a; b.loop = true; f.type = "lowpass"; f.frequency.value = 900; v.gain.value = 0; b.connect(f); f.connect(v); v.connect(this.out); b.start(); this.chop = [b, v, f];
+        const o = keep(ctx.createOscillator()), u = ctx.createGain(); o.type = "triangle"; u.gain.value = 0; o.connect(u); u.connect(this.out); o.start(); this.tail = [o, u];
+      }
       return;
     }
     // everything that comes down the exhaust goes through `cut`: the limiter and a gear change silence it together
@@ -289,7 +296,8 @@ export class EngineVoice {
       this.spool += (Math.max(rpm, load * 0.55) - this.spool) * Math.min(1, dt / 0.7); const s = this.spool, on = dead ? 0 : 1, f = 620 + s * 1150;
       this.tw.forEach(([o, g, k], i) => { o.frequency.setTargetAtTime(f * k, t, 0.08); g.gain.setTargetAtTime(on * [0.016 + s * 0.016, 0.004 + s * 0.007, 0.022 + load * 0.03][i], t, 0.1); });
       this.tr[0].frequency.setTargetAtTime(330 + s * 500 + load * 260, t, 0.1); this.tr[1].gain.setTargetAtTime(on * (0.1 + s * 0.16 + load * 0.2), t, 0.1); this.th[0].frequency.setTargetAtTime(1700 + s * 1500, t, 0.1); this.th[1].gain.setTargetAtTime(on * (0.012 + s * 0.026 + load * 0.02), t, 0.1);
-      this.tl[0].playbackRate.setTargetAtTime(Math.max(0.12, sp / LINK_V), t, 0.05); this.tl[1].gain.setTargetAtTime(e.legs ? 0 : Math.min(1, sp / 1.2) * (0.13 + Math.min(1, sp / 12) * 0.12), t, 0.06); this.tl[2].frequency.setTargetAtTime(900 + sp * 110, t, 0.1);
+      this.tl[0].playbackRate.setTargetAtTime(Math.max(0.12, sp / LINK_V), t, 0.05); this.tl[1].gain.setTargetAtTime(e.legs || e.rotor ? 0 : Math.min(1, sp / 1.2) * (0.13 + Math.min(1, sp / 12) * 0.12), t, 0.06); this.tl[2].frequency.setTargetAtTime(900 + sp * 110, t, 0.1);
+      if (this.chop) { const [b, v, f] = this.chop, k = dead ? Math.max(0, rpm) : Math.max(0.35, rpm); b.playbackRate.setTargetAtTime(Math.max(0.2, Math.min(1.1, k * 1.08)), t, 0.15); v.gain.setTargetAtTime((0.1 + 0.34 * load + Math.min(1, sp / 60) * 0.1) * Math.min(1, k * 1.3), t, 0.12); f.frequency.setTargetAtTime(500 + 900 * load + sp * 9, t, 0.15); this.tail[0].frequency.setTargetAtTime(92 * k + 4, t, 0.15); this.tail[1].gain.setTargetAtTime(on * 0.018 * k, t, 0.15); }
       return;
     }
     if (P.gain > 1) this.trim.gain.setTargetAtTime(0.78 * (1 + (P.gain - 1) * Math.min(1, rpm * 2 + load)), t, 0.08);      // an upgraded engine is louder when it is working, not at idle

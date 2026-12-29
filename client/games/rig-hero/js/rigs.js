@@ -148,7 +148,14 @@ export const RIGS = [
     tracks: { n: 7, w: 0.62, sag: 0.06, pitch: 0.225, front: [0.66, 0.6, 0.53], rear: [0.7, 0.62, 0.53], top: [[-0.75, 1.1, 0.12], [0.75, 1.1, 0.12]], hull: [1.3, 0.95, 0.1, 1.9] }, high: 0.16, back: 1.5, blade: { w: 4.35, h: 1.75, out: 2.05, up: 1.15, cap: 7.5 }, armor: 0.95 }),
   R("excavator", "Excavator", "Digs, grabs and smashes", { mass: 57000, wb: 4.0, track: 2.75, tire: 25, tq: 190000, kw: 520, low: 1, travel: 0.2, clr: 0.55, steer: 46,
     type: "tank", vmax: 8.5, cg: 1.35, cd: 1.1, sharp: 0.7, hNose: 0.75, hTail: 0.75, color: "#d8951c", fo: 1.0, ro: 1.0, w: 3.4, hood: 2.5, belt: 2.3, roof: 3.5, ws: 2, rake: 0.2, tail: 0.3, ev: false, art: true, yard: true, back: 2.5, high: 0.36,
-    tracks: { n: 8, w: 0.65, sag: 0.06, pitch: 0.21, front: [0.6, 0.55, 0.49], rear: [0.62, 0.56, 0.49], top: [[-0.8, 1.0, 0.1], [0.8, 1.0, 0.1]], hull: [1.3, 1.4, -1.2, 2.2] }, arm: { cap: 2.6, z: 0 }, sticks: true, armor: 0.75 })
+    tracks: { n: 8, w: 0.65, sag: 0.06, pitch: 0.21, front: [0.6, 0.55, 0.49], rear: [0.62, 0.56, 0.49], top: [[-0.8, 1.0, 0.1], [0.8, 1.0, 0.1]], hull: [1.3, 1.4, -1.2, 2.2] }, arm: { cap: 2.6, z: 0 }, sticks: true, armor: 0.75 }),
+  // The helicopter (the owner, 2026-12-28: "Yeah, I think I'd like a helicopter"). `tracks.rotor`: it flies (js/chopper.js), and like the tank and the walker leaves everything about wheels alone.
+  // An AH-64D: 15.06 m of fuselage, a 14.63 m rotor whose hub is 3.6 m up, 8,006 kg, two T700s of 1,890 hp, 182 mph flat out (Wikipedia, army.mil). `wb` is only a length to hang the four
+  // readings on, with the mast over the middle of it. rotor: radius of the rotor; mast: how high it turns; tail: how far back the tail rotor is. `sticks`: two sticks and no pedals.
+  // `yard`: too big for the garage, it stands outside.
+  R("apache", "AH-64D Apache", "Attack helicopter", { mass: 8006, wb: 3.0, track: 2.03, tire: 26, tq: 60000, kw: 2818, low: 1, travel: 0.3, clr: 0.85, steer: 46,
+    type: "helicopter", vmax: 81, cg: 1.9, cd: 0.5, sharp: 0.8, hNose: 1.05, hTail: 1.5, color: "#4d5140", fo: 4.18, ro: 7.87, w: 2.0, hood: 1.95, belt: 1.95, roof: 3.0, ws: 0.6, rake: 0.6, tail: 0.3, ev: false, art: true, back: 7,
+    tracks: { rotor: 7.315, mast: 3.6, tail: 8.95 }, armor: 0.12, cannon: true, sticks: true, yard: true })
 ];
 // Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
 //   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]
@@ -191,6 +198,7 @@ const SPEC = {
   "ibex-walker":      [79,   75,   62,   70,   1050, 2900, 27500, "Star Wars AT-ST, game estimates"],
   "bulldozer":        [20,   75,   60,   50,   885,  4100, 134500, "none: this game's own machine, sized like a large real one and quicker"],
   "excavator":        [22,   75,   75,   50,   700,  3300, 125700, "none: this game's own machine, sized like a large real one and quicker"],
+  "apache":           [33,   60,   30,   20,   3780, 1190, 17650, "Wikipedia and army.mil, AH-64D (17,650 lb gross, two T700-GE-701C of 1,890 shp each, 182 mph); torque worked out at 20,900 rpm through the nose gearbox; clearance and angles est"],
   "tesla-roadster":   [4.3,  9,    9,    15,   1341, 1033, 3748, "Tesla's October 2026 reveal as reported (1 MW, over 1,400 N·m, just under 1,700 kg, 2,825 mm wheelbase, 2 m wide); length, height, clearance and angles est"]
 };
 for (const r of RIGS) {
@@ -246,6 +254,7 @@ export const ENGINES = {
   "bulldozer":        { name: "885 hp turbo diesel six", lay: "i6", air: "turbo", fuel: "diesel", idle: 700, red: 1950 },
   "excavator":        { name: "700 hp diesel driving hydraulic pumps", lay: "i6", air: "turbo", fuel: "diesel", idle: 750, red: 1900 },
   "ibex-walker":      { name: "1,050 hp gas turbine, driving hydraulic legs", lay: "turbine", legs: true, air: "na", fuel: "jet", idle: 900, red: 3000 },
+  "apache":           { name: "two General Electric T700 turboshafts, 3,780 hp", lay: "turbine", rotor: true, air: "na", fuel: "jet", idle: 1500, red: 3000 },
   "tesla-roadster":   { name: "two rear motors, 1 MW, and ten cold-gas thrusters", lay: "ev", jet: true }
 };
 // Engine swaps (the garage's Engine scale, under Tires and Lift). Each is a real engine with its published power and
@@ -340,11 +349,11 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
-  "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "bulldozer", "excavator"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
+  "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 // The owner's rule: the garage's main list is the off-road rigs. Every other vehicle added since (film cars, track cars)
 // sits under "More", so it is there when looked for and out of the way otherwise. The Grenadier stays in the main list.
-export const MORE = ["cherry-bomb", "hitch", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "m1-abrams", "ibex-walker", "bulldozer", "excavator"];
+export const MORE = ["cherry-bomb", "hitch", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache"];
 for (const r of RIGS) r.more = MORE.indexOf(r.id) >= 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
