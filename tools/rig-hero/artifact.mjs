@@ -69,8 +69,9 @@ if (HIGH) fs.writeFileSync(path.join(OUT, "index.html"), html.replace(/<title>[^
 const files = [];
 {      // the opening's picture goes in the page itself, and the libraries' licences in one file: the copy has no room for more
   const V = path.join(OUT, "vendor"), L = fs.readdirSync(V).filter(f => f.endsWith(".LICENSE")).sort(); fs.writeFileSync(path.join(V, "LICENSES.txt"), L.map(f => "==== " + f.replace(".LICENSE", "") + "\n\n" + fs.readFileSync(path.join(V, f), "utf8")).join("\n\n")); for (const f of L) fs.rmSync(path.join(V, f));
-  const page = path.join(OUT, "index.html"), sound = "sounds/opening.m4a", html = fs.readFileSync(page, "utf8"), was = html.replace(sound, sound.replace("m4a", "mp3")), now = was.replace('"art/opening.webp"', '"data:image/webp;base64,' + fs.readFileSync(path.join(SRC, "art/opening.webp")).toString("base64") + '"');
-  if (now === was || was === html) throw new Error("index.html no longer asks for art/opening.webp and " + sound); fs.writeFileSync(page, now);
+  const page = path.join(OUT, "index.html"), sound = "sounds/opening.m4a", html = fs.readFileSync(page, "utf8"), was = html.replace(/sounds\/opening\.m4a(\?v=\w+)?/, sound.replace("m4a", "mp3")), now = was.replace('"art/opening.webp"', '"data:image/webp;base64,' + fs.readFileSync(path.join(SRC, "art/opening.webp")).toString("base64") + '"');
+  if (now === was || was === html) throw new Error("index.html no longer asks for art/opening.webp and " + sound); const clip = '"art/exhaust.mp4"', film = now.replace(clip, () => 'URL.createObjectURL(new Blob([Uint8Array.from(atob("' + fs.readFileSync(path.join(SRC, "art/exhaust.mp4")).toString("base64") + '"), c => c.charCodeAt(0))], { type: "video/mp4" }))');      // (the exhaust clip too, as a blob: iPhones do not play a video out of a data: address)
+  if (film === now) throw new Error("index.html no longer asks for art/exhaust.mp4: look at how the opening's clip is packed"); fs.writeFileSync(page, film);
 }
 (function walk(d) { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else files.push({ as: path.relative(OUT, p).split(path.sep).join("/"), path: p, size: fs.statSync(p).size }); } })(OUT);
 // index.html and the code go first, so the first publish is already a working page
