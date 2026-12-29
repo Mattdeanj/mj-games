@@ -6,7 +6,7 @@
 // speed, loudness and side each time, and the next stretch comes in over the end of it. Birds fall quiet for a while and start
 // again; single calls (a raven, a hawk, an owl) come minutes apart. So no two minutes are the same.
 // It goes through Sound.master like everything else: Sound off, leaving the game and a friend talking all work on it.
-const RATE = 24000, FADE = 3.5, LOUD = { on: 0.6, quiet: 0.28 };      // RATE: the files' own; a buffer kept at the phone's 48000 would take twice the memory
+const RATE = 24000, FADE = 3.5, LOUD = { on: 0.46, quiet: 0.22 };      // RATE: the files' own; a buffer kept at the phone's 48000 would take twice the memory
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, span = (a, b) => a + Math.random() * (b - a);
 
 // Layers: [recording, how loud, what it is, more]. What it is says when it is heard (`_want`): bird (by day, dry, near the ground,
