@@ -20,10 +20,15 @@ import { SURFACES, SAND, MUD, SNOW, BED, ROCK } from "./surfaces.js";
 // another go at something · lift: every so
 // often it eases off for a moment, as a cautious driver does · giveUp: seconds without making ground before it goes back to the trail for another run.
 // A grade 5 obstacle stops a rig on 35s and who gets over is luck: with 45 for all, a Medium that did beat a Hard that did not (Hell's Gate)
+// And the mistakes of an ordinary driver, which Hard hardly makes (Kid controls borrow this driver and make none: a level without
+// these numbers has none). They are made at the lights, in the bends and at the obstacles, never by easing off along a straight:
+// judge: how wrong it reads a bend, as [too slow by, give or take] shares of its pace; now and then too fast, and it runs wide · late:
+// seconds after a bend before it is back on the gas · shift: seconds off the gas for a gear change · foot: seconds to get the pedal down at
+// the start · wander: metres it drifts about on a road · forget: how often it comes to an obstacle without having set the rig up
 export const LEVELS = {
-  easy: { id: "easy", name: "Easy", pace: 0.68, grip: 0.5, brake: 0.4, top: 13, react: 1.1, prep: false, think: 3, lift: 0.25, bump: 8, spin: 2, tip: 0.4, gas: 0.5, aim: 0.12 },
-  medium: { id: "medium", name: "Medium", pace: 0.86, grip: 0.76, brake: 0.62, top: 22, react: 0.45, prep: true, think: 1, lift: 0, bump: 12, spin: 1.5, tip: 0.52, gas: 0.72, aim: 0.12, giveUp: 32 },
-  hard: { id: "hard", name: "Hard", pace: 1, grip: 0.9, brake: 0.8, top: 40, react: 0.18, prep: true, think: 0, lift: 0, bump: 20, spin: 1, tip: 0.62, gas: 1, aim: 0.12, giveUp: 20 }
+  easy: { id: "easy", name: "Easy", pace: 0.68, grip: 0.5, brake: 0.4, top: 13, react: 1, prep: false, think: 3, lift: 0.25, bump: 8, spin: 2, tip: 0.4, gas: 0.7, aim: 0.12, judge: [0.05, 0.12], late: 0.55, shift: 0.3, foot: 1.4, wander: 0.7 },
+  medium: { id: "medium", name: "Medium", pace: 0.86, grip: 0.76, brake: 0.62, top: 22, react: 0.5, prep: true, think: 1, lift: 0, bump: 12, spin: 1.5, tip: 0.52, gas: 0.88, aim: 0.12, giveUp: 32, judge: [0.04, 0.08], late: 0.25, shift: 0.1, foot: 0.6, wander: 0.35, forget: 0.3 },
+  hard: { id: "hard", name: "Hard", pace: 1, grip: 0.9, brake: 0.8, top: 40, react: 0.25, prep: true, think: 0, lift: 0, bump: 20, spin: 1, tip: 0.62, gas: 1, aim: 0.12, giveUp: 20, judge: [0, 0.02] }
 };
 const OFFROAD = 0.72;
 const CAMBER = 1;
@@ -51,7 +56,7 @@ export class RaceDriver {
     this.log = []; this.back = 0; this.recov = 0; this.charge = 0; this.tries = 0; this.stuckT = 0; this.wait = 0;
     this._cost = new Map(); this._pace_ = new Map(); this._bump_ = new Map(); this._plan = null; this._planT = 0; this._rough = 0;
     this._bestS = -1e9; this._bestT = 0; this._t = 0; this._push = 0; this._kitT = 0; this._smooth = 0; this._aim = 0; this._aimS = -1e9; this._spinT = 0;
-    this._o = {}; this._blocks = []; this._shelf_ = new Map(); this._q = {}; this._a = {}; this._b = {}; this._tv = 0; this._tvT = 0; this._pass = 0; this._liftT = 6 + ((opts.seed || 0) * 7.3) % 9; this._lift = 0; this._shoveT = 0; this._passT = 0;
+    this.seed = (opts.seed || 0) + 1; this._lateT = 0; this._offT = 0; this._go = 0; this._o = {}; this._blocks = []; this._shelf_ = new Map(); this._q = {}; this._a = {}; this._b = {}; this._tv = 0; this._tvT = 0; this._pass = 0; this._liftT = 6 + ((opts.seed || 0) * 7.3) % 9; this._lift = 0; this._shoveT = 0; this._passT = 0;
     this.s = 0; this.off = 0; this.lat = 0; this._near = []; this._lane = 0;
     // how much of the grip it has been promised it believes: it comes down when the rig runs wide or goes over, and creeps back
     this.trust = 1; this._wideT = 0;
@@ -130,6 +135,10 @@ export class RaceDriver {
     for (let k = 0; k <= n; k++) { const key = (s0 + k) * 64 + j; out.push((j - MID) * DSTEP); this.cost(s0 + k, j); cs.push(this._pace_.get(key)); bs.push(this._bump_.get(key)); j = from[k][j]; }
     return this._plan = { s0, d: out, c: cs, b: bs };
   }
+  // The same chance every time for a place on the trail, -1 to 1: this driver's own idea of it.
+  _luck(k) { const x = Math.sin(k * 127.1 + this.seed * 311.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; }
+  // How a bend at `at` looks to it, as a share of the pace it could take there. Never too fast beside a drop or between walls.
+  _judge(at) { const J = this.L.judge; if (!J) return 1; const k = 1 - J[0] + J[1] * this._luck(Math.floor(at / 70)); return k > 1 && (this.room || !this.paved && this._shelf(at)) ? 1 : k; }
   // The speed the rig may hold now and still be slow enough, in time, for everything ahead of it.
   _speed(s, sp, mu) {
     const { w, L } = this, P = this._plan, a = this._a, b = this._b, lv = this.paved ? 0.4 + 0.6 * L.pace : L.pace;      // (a road is read at a glance, so less is held back on one)
@@ -149,7 +158,7 @@ export class RaceDriver {
       let right = 0;
       if (!this.paved) { w.pathAt(at, a); right = (w.height(a.x - a.hz * 1.5, a.z + a.hx * 1.5) - w.height(a.x + a.hz * 1.5, a.z - a.hx * 1.5)) / 3; w.pathAt(at - 4, a); const tilt = Math.abs(right); if (tilt > 0.1) C(Math.max(3.5, CAMBER / (tilt - 0.04) * L.grip), "camber"); }
       if (!this.paved) { const sh = Math.abs(this._shelf(at)); if (sh) C(Math.max(6, SHELF_TOP - 10 * (sh - 0.3)) * (0.55 + 0.5 * L.grip) * this.trust, "shelf"); }
-      if (turn > 1e-4) C(Math.sqrt(Math.max(1.2, aLat - Math.max(-2, G * (tw > 0 ? -right : right))) / turn), "bend");
+      if (turn > 1e-4) C(Math.sqrt(Math.max(1.2, aLat - Math.max(-2, G * (tw > 0 ? -right : right))) / turn) * this._judge(at), "bend");
       // the lie of the ground: a crest it would fly off, a dip it would bottom out in, a steep way down
       const h0 = w.height(a.x, a.z), h2 = w.height(b.x, b.z); w.pathAt(at, a); const h1 = w.height(a.x, a.z), bend = (h0 + h2 - 2 * h1) / 16, grade = (h2 - h0) / 8;
       if (bend < -0.004) C(Math.sqrt(G * 0.75 / -bend), "crest"); else if (bend > 0.006) C(Math.sqrt(G * 1.6 / bend), "dip");
@@ -286,7 +295,7 @@ export class RaceDriver {
     if (this.paved) { const to = this._pass; this._lane += Math.max(-LANE_RATE * dt, Math.min(LANE_RATE * dt, to - this._lane)); }      // where it should be by now, changing lanes at a steady rate (so that a change of mind is not taken for running wide)
     const ld = 3.2 + (this.room ? Math.abs(sp) * 0.5 + Math.max(0, Math.abs(sp) - 9) * 0.6 : Math.abs(sp) * 0.75), look = s + ld; w.pathAt(look, o);
     { const wide = Math.abs(lat - (this.paved ? this._lane : at(s))); if (wide > (this.paved ? 3.2 : 2.4) && Math.abs(sp) > 7 && this._t > this._wideT) { this.slipped(0.88); this._wideT = this._t + 3; } else if (this.trust < 1) this.trust = Math.min(1, this.trust + dt * 0.0015); }
-    const dl = this.room ? this._lane : Math.abs(lat) < LAT + 0.6 ? at(look) : 0, tx = o.x - o.hz * dl, tz = o.z + o.hx * dl;
+    const drift = this.paved && !this.room && L.wander && !this._pass ? L.wander * Math.sin(s / 47 + this.seed) : 0, dl = drift + (this.room ? this._lane : Math.abs(lat) < LAT + 0.6 ? at(look) : 0), tx = o.x - o.hz * dl, tz = o.z + o.hx * dl;
     const err = wrap(Math.atan2(tx - v.p[0], -(tz - v.p[2])) - v.heading());
     // ---- pace
     let mu = 0, on = 0, spin = 0, lifted = 0; for (const wh of v.wheels) { if (wh.spin > spin) spin = wh.spin; if (wh.contact) { on++; mu += wh.mu || 0.7; } else lifted++; }
@@ -308,8 +317,9 @@ export class RaceDriver {
     // a cautious driver eases off for a moment now and then
     if (L.lift) { this._liftT -= dt; if (this._liftT <= 0) { this._lift = 1.2; this._liftT = 9 + (this._t * 3.7) % 8; } if (this._lift > 0) { this._lift -= dt; target *= 1 - L.lift; } }
     // ---- the kit, used before it is needed by a driver who knows the trail, and only once stuck by one who does not
-    const hard = rough > ROUGH_SLOW, knows = L.prep || this._stuck;
-    if (hard && L.prep) {
+    const ob = L.forget ? w.obstacles.findIndex(q => s > q.s0 - 26 && s < q.s1 + 13) : -1, prep = L.prep && !(ob >= 0 && !this._stuck && this._luck(ob + 900) < L.forget * 2 - 1);
+    const hard = rough > ROUGH_SLOW, knows = prep || this._stuck;
+    if (hard && prep) {
       this._smooth = 0;
       if (Math.abs(sp) < 3.5) { if (v.tc !== "4L" && v.kit.ranges.indexOf("4L") >= 0) v.setTC("4L"); if (v.kit.sway && !v.kit.swayAuto && v.tc !== "2H") v.sway = true; }
       if (rough > ROUGH_CRAWL && Math.abs(sp) < 3 && v.canLock(false)) v.rearLock = true;
@@ -354,6 +364,10 @@ export class RaceDriver {
     if (sp > target + 0.6) { brake = Math.min(1, (sp - target) * (sp > 8 ? 0.9 : 0.4)); drive = 0; }
     if (target < 0.1) { drive = 0; brake = 1; }
     if (this.charge > 0 && this.back <= 0) { this.charge -= dt; if (tilt > 0.3) this.charge = 0; else if (sp < this._pace) drive = Math.max(drive, 0.75); }      // take a run at it
+    // off the line, out of a bend and through a gear change an ordinary foot is late
+    if (L.foot && this._go < L.foot) { this._go += dt; drive = Math.min(drive, 0.35 + 0.65 * this._go / L.foot); }
+    if (L.late && this.paved) { if (brake > 0.15) this._lateT = L.late; else if (this._lateT > 0) { this._lateT -= dt; drive = Math.min(drive, 0.15); } }
+    if (L.shift && v.box) { if (v.box.n !== this._gears) { if (this._gears != null && v.box.dir > 0 && drive > 0.5 && v.tc !== "4L") this._offT = L.shift; this._gears = v.box.n; } if (this._offT > 0) { this._offT -= dt; drive = Math.min(drive, 0.2); } }
     // nitrous, if the rig carries it: on an open stretch, by a driver who is trying
     if (L.pace >= 1 && this.gear && this.gear.has("nitrous") && !(v.nitro > 0) && !(this._nosT > this._t) && sp > 8 && this._tv > sp + 8 && Math.abs(err) < 0.08) { v.nitro = 6; this._nosT = this._t + 66; }
     // ---- making ground, or not
@@ -397,5 +411,49 @@ export class RaceDriver {
     if (k % SHIFTS.length === 0) this._base = this._plan ? this._plan.d[0] : 0;
     this._aimS = s - 4; this.back = 2.2 + 0.3 * Math.min(4, k); this._pace = Math.min(4.2, 1.8 + 0.5 * k); this.charge = this.back + 3.5; this._push = 0; this._planT = 0;
     this.log.push([Math.round(s), "retry", k, this._aim]);
+  }
+}
+
+// ---------------------------------------------------------------- the drag strip
+// The computer in the other lane (js/drag.js). In this file because the phone copy is all but full: a new file would not fit in it.
+// It has the same rig as ever at every level: what differs is the driver. A good one is off the line with the green, on launch
+// control, and changes up on the redline. An ordinary one is a little late, rolls the gas on, changes up early or runs into the
+// limiter, breathes off the gas while the lever moves, and now and then lights the tyres up and has to lift.
+// The numbers are set against an ordinary person with their foot flat (tests/person.mjs), not against the best run there is.
+//
+// react: seconds from the green to the foot moving, and how much that varies · foot: seconds until the pedal is on the floor ·
+// launch: how often it stages on launch control · rev: where it means to change up, as a share of the redline · miss: how far off that it
+// is · lift: seconds off the gas for each change · spin: how often it lights the tyres up · wander: metres it drifts about in its lane
+export const DRAG_LEVELS = {
+  easy: { id: "easy", name: "Easy", react: [0.75, 0.18], foot: 0.8, launch: 0, rev: 0.9, miss: 0.08, lift: 0.22, spin: 0.35, wander: 0.55 },
+  medium: { id: "medium", name: "Medium", react: [0.4, 0.12], foot: 0.15, launch: 0, rev: 0.96, miss: 0.03, lift: 0.02, spin: 0.12, wander: 0.25 },
+  hard: { id: "hard", name: "Hard", react: [0.3, 0.09], foot: 0, launch: 0.7, rev: 0, miss: 0, lift: 0, spin: 0, wander: 0 }
+};
+const QUICKEST = 0.14, LIMITER = 0.45;      // nobody is off the line sooner, s; the longest it sits on the limiter before it notices, s
+export class DragDriver {
+  constructor(veh, level, random = Math.random) {
+    const L = this.L = DRAG_LEVELS[level] || DRAG_LEVELS.medium, r = this.r = random, bell = () => (r() + r() + r() - 1.5) / 0.75; this.v = veh;
+    this.react = Math.max(QUICKEST, L.react[0] + bell() * L.react[1]); this.lc = r() < L.launch; this.lit = r() < L.spin; this.gas = 0; this.off = 0; this.on = 0; this.wave = r() * 6; this.gear = 0;
+    veh.aidMode = this.lit ? 2 : 0; veh.launchOn = this.lc;
+    const b = veh.box; this.hands = !!(L.rev && b && b.K && b.gears > 1); if (b && b.K) { b.manual = this.hands; b.gate = b.kind !== "seq" && !this.hands; b.g = b.lo; b.rev = false; b.shiftT = 0; }      // (it works the lever of the box the rig has: a twin-clutch stays a twin-clutch)
+    this._aim();
+  }
+  _aim() { const r = this.r; this.at = this.L.rev + (r() + r() - 1) * this.L.miss; }
+  // How far to the side of its lane's middle it is steering for.
+  drift(t) { return this.L.wander * Math.sin(this.wave + t * 0.7); }
+  // t: seconds since the green. Returns { drive, brake }, or null while it only holds the rig on the line.
+  pedals(dt, t) {
+    const v = this.v, b = v.box; if (t < this.react) return this.lc && t > -1.2 ? { drive: 1, brake: 1 } : null;
+    const L = this.L, sp = v.fwdSpeed; this.gas = Math.min(1, this.gas + dt / Math.max(0.01, L.foot)); let drive = this.gas;
+    if (this.lit) {      // the tyres have let go: a moment to notice, then off the gas until they bite
+      let s = 0; for (const w of v.wheels) s = Math.max(s, w.spin); this.slipT = s > 2 ? (this.slipT || 0) + dt : 0;
+      if (this.slipT > 0.35) { this.off = 0.3 + this.r() * 0.3; this.slipT = 0; } if (t - this.react > 2.2 || sp > 18) { this.lit = false; v.aidMode = 0; }
+    }
+    if (this.hands && b.g >= 1 && b.g < b.gears && b.shiftT <= 0 && this.off <= 0) {
+      const x = b._v / b.vr(b.g, b._top); this.on = x > 0.985 ? this.on + dt : 0;
+      if (x > Math.min(this.at, 0.985) && (this.at < 0.985 || this.on > LIMITER * Math.min(1, (this.at - 0.985) / 0.06 + 0.3))) { b.shiftBy(1); this.off = L.lift * (0.7 + this.r() * 0.6); this.on = 0; this._aim(); }
+    }
+    if (this.off > 0) { this.off -= dt; drive = Math.min(drive, 0.15); }
+    return { drive, brake: 0 };
   }
 }

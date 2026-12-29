@@ -87,6 +87,7 @@ node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 node client/games/rig-hero/tests/touch.mjs            # after touching a held control or the page's touch rules: pedals and pad come on and let go, the browser keeps out ("Touch check passed.")
+node client/games/rig-hero/tests/sound-start.mjs     # after touching how sound starts: heard from the first moment of a trail, a race and a derby, by an iPhone's rules ("Sound start check passed.")
 node client/games/rig-hero/tests/leave.mjs            # after touching sound, voice or pausing: leaving the game silences and pauses it, coming back works ("Leave check passed.")
 node client/games/rig-hero/tests/tips.mjs             # Settings, Tips and Announcements: each takes its own lines off, key answers stay ("Tips check passed.")
 node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, kerb or pavement mesh: rigs stand on what is drawn, not in it ("Stands-on check passed.")
@@ -97,6 +98,7 @@ node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the brows
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
 node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
 node client/games/rig-hero/tests/split-online.mjs    # two computers, a split screen each, in one room: four drivers ("Split screen online check passed."; START=1 with a place's id for a quick look there)
+node client/games/rig-hero/tests/levels.mjs drag     # how each level does against an ordinary person; also derby, race ("Levels check passed.", 1 to 4 minutes)
 node client/games/rig-hero/tests/drag.mjs            # drag strip: Line up is the next run, lanes, two friends ("Drag strip check passed."; PART=solo or friends)
 node client/games/rig-hero/tests/together.mjs        # Regroup, the host's next trail, the ready check: two friends in a room ("Together check passed."; PART=rules, race or move for one part)
 node client/games/rig-hero/tests/split-modes.mjs     # split screen: the keyboard, jobs together, computer rivals ("Split screen modes check passed."; keys, jobs or race for one part)
@@ -346,19 +348,34 @@ up to a million triangles mid-trail; trail data is never let go of, so a 45 km t
   1.8 s), the home screen usable the first time after 1.1 s (was 1.6 to 1.8 s) and shown at 0.23 s on later openings.
 - Check: `node client/games/rig-hero/tests/open.mjs`. Not measured on a real phone.
 
-### The opening (`index.html`, `css/camp.css`; owner, 2026-12-28: "all the buttons are loaded, but not the actual rendering ... opening sequence ... look really cool for a couple seconds while you load the main menu")
-- A Wrangler nose on in the dark: headlights, light bar, the name, then it comes at you and its glare opens on the camp, the name
-  flying to its place on the home screen. It is there before any script and lasts 2.7 s, longer only while the camp is being built.
-- **It leaves when the camp is there** (`RH_OPENING.ready`, called in `js/home.js`; Low shows its camp live until the still is made), or after 12 s without
-  one. A tap, a key or a controller button ends it once there is a home screen, and presses nothing behind it (the menu is `inert`).
-- The friend's rig waits for it (`hold` in `js/camp.js`) and drives up as the view opens (owner: "I like to see it drive up"). On Low
-  and with reduced motion it stands there already, as before.
-- **Only opacity and transform move**, so the browser can go on drawing it while the page builds the camp. Keep it so.
+### The opening (`index.html`, `css/camp.css`; owner, 2026-12-28)
+- He wanted something to look at "while you load the main menu", then: "a dark garage with the silhouette of the Wrangler 392 with a really
+  cool looking start button, and you push the start button and then you hear the V8 crackle to life with some backfires or whatever, and the
+  garage lights come on, and the headlights ... Maybe get some exhaust, lit up". The line is his too: "Your warranty ends here."
+- **The button is there before any script and waits for ever.** The press is also what lets an iPhone make sound, so it is always asked
+  for, also where a browser would not need it. A press anywhere, a key or a controller button counts (a controller cannot open the sound).
+- From the press, in seconds: starter .08, catch .85, backfires .98 1.3 1.86, headlights 2.06, tubes 2.75, light bar and name 3.4, off to the
+  camp at 5. **The times are in three places** and must agree: `css/camp.css`, `tools/rig-hero/menu-sound/opening.py`, `LOOP`/`ROAR` in `index.html`.
+- It leaves when the camp is there (`RH_OPENING.ready`, called in `js/home.js`), idling on until then, or after 14 s without one. A tap
+  or key while it runs ends it once there is a home screen, and presses nothing behind it (the menu is `inert`).
+- **What is got ready behind the button**, in this order (`js/home.js`, `start`): the camp and the friend's rig, the garage with the player's
+  rig in it (`_shopReady`; not on Low or under 4 GB, for the memory), the files of the trail on the Drive button (`trailAhead`: into the
+  browser's cache only). First garage visit in software drawing: 5.9 s before, 2.9 s with it ready; the longest freeze 2.3 s before, 0.6 s now.
+  The camp stands still meanwhile (`held`), and the friend drives up as the view opens (`hold`; owner: "I like to see it drive up").
+- **Only opacity and transform move**, so the browser can go on drawing it while the page builds the camp. Keep it so. Never more than
+  three full flashes in a second. Reduced motion: no flashes or smoke, the lit picture and a fade.
 - Not for a link to a room or a trail, nor a split screen's halves. The checks (`?hook=1`) go without it unless they add `&opening=1`.
-- Reduced motion: the lit picture and a fade. It is silent, because a browser plays nothing before the first touch.
-- The picture is `art/opening.webp` (98 KB: dark, headlights, everything), made by `node tools/rig-hero/opening-shot.mjs` from the
-  game's own model. In the phone copy it goes inside `index.html`, which has no room for one more file.
-- Check: `node client/games/rig-hero/tests/opening.mjs`. Not seen on a real phone.
+- The picture is `art/opening.webp` (285 KB, five lights one above the other), made by `node tools/rig-hero/opening-shot.mjs` from the
+  game's own Wrangler standing in the Garage's own workshop. In the phone copy it goes inside `index.html`.
+- Its sound is `sounds/opening.m4a`, made by `menu-sound/opening.py`: the start, an idle that loops, the roar of leaving, one after the other in
+  one file. Pressed before the game has loaded, the page makes the sound card and leaves it in `window.RH_CARD` for `Sound.open`.
+- Checks: `tests/opening.mjs`, `tests/menu-music.mjs`. Not seen or heard on a real phone.
+
+### Menu music (`js/music.js`; owner, 2026-12-28: "some just nice trail music playing in the main menu too. Some Outwood type instrumental music")
+- `sounds/trail.m4a`, written for the game by `tools/rig-hero/menu-sound/tune.py`, which holds two more tunes to change it for. If the length
+  changes, so must `LOOP` in `js/music.js`.
+- It plays in every menu, fades out for a drive and gives its memory back (17 MB, decoded at 24 kHz), and goes on where it was after it.
+  Settings, Menu music: On, Quiet, Off. Not in a split screen, nor while voice chat is on. It goes through `Sound.gate`, so leaving the game stops it.
 
 ### Low graphics is the bare minimum (owner, 2026-12-26)
 The owner's iPad lagged on every setting, Low included: "if we change the graphics to low, I'm okay with you giving
@@ -904,9 +921,10 @@ The owner wants no breaks or damage, so no card may depend on something failing.
 - iPhone sound: the ring/silent switch mutes Web Audio. `Sound.unlock()` (every touch) sets `navigator.audioSession.type = "playback"` and keeps a silent looping `<audio>` playing so the game is heard on silent. Not yet confirmed on a real iPhone.
 - Leaving the game (`js/leave.js`; owner, 2026-12-28: "once you leave the game, the audio and everything stops", "even if you just go to a different tab ... ideally I guess the game would pause"). Before this only the silent `<audio>` was paused, and the Web Audio graph played its last notes on under the "playback" session.
   - Hidden, `pagehide` or `freeze`: the drive pauses (they come back to the pause menu), the audio context is suspended, the audio session goes back to "auto", the co-driver stops, and voice chat closes the microphone and shows as muted. Coming back, or a touch, undoes all but the pause.
-  - Told nothing (a copy inside another app): four seconds of timers without a frame silence it too, without the pause.
+  - Told nothing (a copy inside another app): four seconds of timers without a frame shut the gate only (a busy phone does that too, and a suspended card may need a tap to come back); after twenty it counts as gone.
   - Last guard: `Sound.gate`, the way out, closes by the audio clock three seconds after the last frame, with no script needed. Any new sound must go through `Sound.master`, or it escapes this.
   - Not tried on a real iPhone.
+- Sound that came on partway through a drive (owner, 2026-12-28: "the audio starts off and then I'll be in the demolition, and partway through it will turn on"). An iPhone starts sound only from a tap that holds still, not from a finger that slid (WebKit bugs 212117, 248265), and the audio context was first made when the trail had loaded, so it waited for a key to be tapped. Now `Sound.open()` makes it on the first tap in the menu (`Sound.card`), and `Sound.start()` builds the engine into it.
 - Sound pass (2026-12-24, Matt: "Engine and tire sound pass", each car sounding like itself, especially the V10 and the Group B cars). Still no sound files, and still nobody has listened to it: the checks measure levels and spectra only.
   - Engine (`js/engine-sound.js`): two tables. `LAY` is the voice a cylinder layout gives; `TUNE` is each rig's own engine by rig id (pipe notes, rasp, cam lope, fixed resonances, induction howl, gear whine, limiter, shift cut, pops, anti-lag, blow-off kind, loudness). A new vehicle needs no entry (it gets its layout's voice); add one to `TUNE` to make it its own. The sound code keys on the rig id so `ENGINES` in `js/rigs.js` did not change.
   - The loops: up to five per engine, spread from idle to redline (`points`), each baked for its revs and cross-faded, so no loop is played far from the speed it was made for (before: two loops, one stretched up to five times for the V10). Each exhaust pulse is a puff plus a ringing pipe; the puff takes over as revs rise, which is what gives the firing note its harmonics (the V10's scream, the flat six's wail). Fixed resonances (`fm`) sit after the drive stage and do not move with revs.
@@ -1369,8 +1387,9 @@ flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels
 - Timing is a real strip's: reaction is green to the nose rolling 0.3 m past the line, elapsed time is from there to the
   finish line, trap speed is the speed across it. Crossing times are interpolated inside the physics step. Leaving before
   the green is a red light and loses.
-- The other lane is the convoy rig (the same rig as the player's when none is picked), driven by `Drag._cpu`: brakes until
-  its own reaction (0.16 to 0.46 s), then flat out, holding its lane. Winner is the lower reaction plus elapsed time.
+- The other lane is the convoy rig (the same rig as the player's when none is picked), kept in its lane by `Drag._cpu`
+  and driven by `DragDriver` (`js/race-driver.js`) at Easy, Medium or Hard, the key beside the distances (`save.dragLevel`; see
+  "How hard the levels are"). It is always the same rig, only driven worse. Winner is the lower reaction plus elapsed time.
 - Online, Start asks the others first ("Keeping friends together"); then the one who pressed it sends `drag` (distance, wait) and every browser runs the same tree; each rig is timed in
   its own browser and sends `dragdone` (the server's `EVENTS` list in `server/rigRooms.ts` allows both). Lanes are by id order.
 - **Line up is the next run** (owner, 2026-12-27: "it doesn't start the drag race over again"): it puts the rigs on the line
@@ -2579,46 +2598,6 @@ engine and gearbox state (`veh.box.x`, revs as a share of redline): `EB_MIN + EB
 rolling resistance). Dropping a gear in the manual mode now slows the rig, and the revs heard are the revs doing it.
 Low range is unchanged.
 
-## Stock capability (owner's ask, 2026-12-24)
-
-By default every rig has the full off-road kit. The Garage has one switch at the head of the Gear section, **Stock
-capability** (`save.stock`). On, the build carries the gear id `stock` (it takes no slot, and rides with `tire-N`,
-`lift-N` and the rest through `App.build`, Change rig and the online room), and the rig keeps only the drivetrain
-controls the real one left the factory with.
-
-- The table is `js/stock.js` (`STOCK`, one entry per rig id): the transfer-case positions it has, front and rear
-  lockers, sway bar disconnect, turn assist, trail or crawl control, terrain modes, traction control, factory
-  limited-slip differentials, and a motor per wheel. Each entry carries `has` (the Garage's line), `src` (the page it
-  was read from, fetched 2026-12-24) and `unsure` (what could not be confirmed and is from memory or a judgement).
-  A rig with no entry keeps the full kit, so a new rig never breaks. The Ranger Raptor and F-150 Raptor R are in the
-  table ahead of their models.
-- `Vehicle.kit` (`kitOf(rig, gear)`) is what the build can switch. `setTC` and `canLock` refuse what is missing, and
-  the top of `step` clears anything the rig lacks, whoever set it (a key, the convoy driver, a friend's rig).
-  A rear-wheel-drive car sits in `2H`, an all-wheel-drive one with no low range in `4H`; the speed readout says RWD or
-  AWD. With no traction control an open axle pulls only as hard as its lighter tyre (`tbr = 1`); a motor per wheel
-  shares torque as if locked.
-- The dashboard (`js/dash.js`) does not build a control the rig lacks: the lever loses its 2H leg on a full-time rig
-  and goes altogether with one range, hero keys and the crawl dial drop out, the terrain row goes, and the plate
-  closes up round what is left (`.dash.stock` in the stylesheet). Keyboard keys for a missing control say so.
-- The Crawl Index of a stock build drops for each missing control (`stockCost` in `js/stats.js`; the weights are a
-  judgement), low range no longer counts in pulling force where there is none, and articulation is measured with the
-  sway bar connected where it cannot be freed.
-- Roll bars that free themselves (owner, 2026-12-24: "let's have it free by itself ... leave the button there and just
-  says auto ... it'll light up when it's doing it"): `sway: "auto"` on the G 63, Defender OCTA and Rivian. The key
-  reads AUTO, cannot be pressed, and its lamp is lit while the bars are free: off the pavement below 20 mph, held to
-  25 mph (`SWAY_FREE_MS`, `SWAY_BACK_MS` in `js/physics.js`; the speeds are a judgement). The GX 550 keeps a key the
-  driver switches, as the owner asked.
-- The same for a differential that locks itself (owner: "if it locks by itself, let's give it the auto treatment"):
-  `rl: "auto"` on the Defender OCTA. It locks when a rear tyre spins or hangs in the air below 25 mph and stays
-  locked two seconds after (the rule is a judgement).
-- The Air Lockers card is a fitted mod (owner: "if you add air lockers, then you should get lockers on something that
-  doesn't normally have lockers"): on a stock rig it adds a rear locker, a front one where the front axle is driven,
-  and turns a self-locking one into a key.
-- Trail control in high range (owner: "let's have trail control work in high range ... the Cybertruck has instant
-  torque"): `crawl: "high"` on a rig with no low range, today the Cybertruck (its Trail Assist). `Vehicle.crawlOK()`.
-- The owner confirmed keeping optional factory lockers (Land Cruiser 80, Grenadier). Not modelled: four-wheel
-  steering (Hummer EV, Cybertruck).
-- Check: `node client/games/rig-hero/tests/stock.mjs` ("Stock capability check passed.").
 ## Combined build check, 12-24 (curves, gears, steering, tyres together)
 
 Quarter mile on the drag strip with the torque curves and gearbox driving the rig (`/tmp` script, flat out from the
@@ -2765,11 +2744,24 @@ the embedded texture, wheel parts, underside, and the 120,000 triangle and 1,200
 
 ## Stock capability (owner's ask, 2026-12-24)
 
-By default every rig has the full off-road kit. The Garage has one switch at the head of the Gear section, **Stock
-capability** (`save.stock`). On, the build carries the gear id `stock` (it takes no slot, and rides with `tire-N`,
-`lift-N` and the rest through `App.build`, Change rig and the online room), and the rig keeps only the drivetrain
-controls the real one left the factory with.
+Every rig drives with **Stock capability** unless the player picks **Full off-road kit** (owner, 2026-12-28: "I'd like
+stock capability to be the default"; the other choice's name is his, "Say full off-road kit"). The pick is two keys at the
+head of the Garage's Gear section; both names are constants in `js/stock.js` (`STOCK_NAME`, `KIT_NAME`). On stock the build
+carries the gear id `stock` (it takes no slot, and rides with `tire-N`, `lift-N` and the rest through `App.build`, Change
+rig and the online room), and the rig keeps only the drivetrain controls the real one left the factory with. A gear list
+without that id is still the full kit (tests, a `?gear=` link, a friend on an older version).
 
+- `save.stock` is only in a save once the player has pressed one of the keys: missing means stock, `false` the full kit.
+  Always ask `isStock(build)`, never `save.stock`. A player who had switched stock on and off again before 2026-12-28 has
+  `false` and keeps the full kit.
+- Rivals, derby rivals and the convoy rig start on stock too, each with its own pick in its Garage setup. Their old
+  `false` was written whenever a setup was opened, so it is dropped once (`save.kitMine`).
+- Kid controls, race rivals and the convoy driver read `Vehicle.kit` and use what the rig has. When a stock rig without
+  lockers is stuck, the hints end by naming the Air Lockers card (`fit` in `js/coach.js`).
+- Kid controls roaming a place with no trail (`KidHelp._roam`) air the tyres down and feed the gas in on sand, mud and snow:
+  flat out, the stock dune buggy (no traction control, no sand mode) dug itself in at Glamis and sat there.
+- What it costs, measured with the test driver on 47 obstacles of eight trails, 45 s each, full kit then stock: Jimny 16
+  then 13, 4Runner 17 then 16, Cybertruck 18 then 12. No rating was changed; Skip and Tow to trail are there for the rest.
 - The table is `js/stock.js` (`STOCK`, one entry per rig id): the transfer-case positions it has, front and rear
   lockers, sway bar disconnect, turn assist, trail or crawl control, terrain modes, traction control, factory
   limited-slip differentials, and a motor per wheel. Each entry carries `has` (the Garage's line), `src` (the page it
@@ -3734,6 +3726,29 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
 - Not confirmed by the owner: the three lengths, the hold times, no rig swap in a race, humans only online, and how
   hard each level feels to a person (tuned against the computer's own times only).
 
+### How hard the levels are (owner, 2026-12-28: "medium is brutal ... they're not just all super optimized to do everything perfect")
+
+What was found: the drag strip had no levels, its driver left 0.16 to 0.46 s after the green and then drove without a fault; in the derby an
+ordinary person came 3.6th, 3.4th and 3.1st of five on Easy, Medium and Hard, so the three were one level. Now the levels differ in the
+mistakes the driver makes, and the rig is the same:
+
+- **Drag strip** (`DRAG_LEVELS`): reaction, how fast the foot goes down, changing up early or on the limiter, a breath off the gas for each
+  change, now and then too much wheelspin. Only Hard uses launch control, and not every time.
+- **Derby** (`DERBY_LEVELS`): how old what it sees is, whether it leads its target, goes for the engine end, uses its tail once the nose is
+  gone, sees the wall coming, loses its nerve, sits dazed after a hit, how it aims a turret, and how much it is after you.
+- **Races** (`LEVELS`): bends misread (`judge`, the same bend the same way for one driver), late back on the gas, slow gear changes, a slow start,
+  drifting about on a road, coming to an obstacle without having set the rig up. Never an easing off along a straight. Kid controls
+  borrow this driver with a level of their own that has none of these numbers, so nothing changes there.
+
+`tests/levels.mjs` measures them against `tests/person.mjs`, an ordinary person made up from guesses (a thumb 0.28 s behind, 0.42 s at
+the lights, straight at the nearest rig). If the owner's own times say otherwise, change that first and the levels after it.
+
+| the person | Easy | Medium | Hard |
+|---|---|---|---|
+| wins the quarter mile, same rig | 100% | 64% | 7% |
+| derby, four rivals: average place, first or second | 2.1, 75% | 2.4, 50% | 3.8, 13% |
+| short races: the rival's time against theirs | 34 to 46% slower | 1 to 4% slower | 10 to 23% quicker |
+
 ### Passing on a road (hourly run 33, 2026-12-25)
 
 A Hard rival starting behind slower rigs lost a third of its time on paved roads. Four causes, all in `js/race-driver.js`, all on paved roads only:
@@ -4474,7 +4489,7 @@ recovery-jobs, skip, race on k7 and k5, arena, gears, syntax, types.
 ## One side on something slippery (`ownDrive` in `js/stock.js`, `share` in `Vehicle.step`; hourly run 59, 2026-12-26)
 
 An open axle pulls only as hard as its slipping wheel allows. The 911, Supra, F1 car, Corvette and Delta S4 left the factory with limited-slip
-differentials, and the Roadster with a motor for each wheel, but the game fitted those only with Stock capability on: with the full kit, the default, they had
+differentials, and the Roadster with a motor for each wheel, but the game fitted those only with Stock capability on: with the full kit, then the default, they had
 less than the real car. And no road car braked a spinning wheel hard enough to send the drive across, as traction control does.
 
 Both now work, with any kit, where one side has at least 1.25 times the grip of the other (in full from 1.5: `SPLIT_MU`). A differential gives the gripping

@@ -118,7 +118,7 @@ export class Derby extends Arena {
       if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { const q = grid(this, c.k, this.cars.length); v.place(q.x, q.z, q.hd); }
       if (c.arm && !H.done) { const id = c.drv.trigger(dt, c, c.arms, a => a !== "oil" && !c.arm.on[a] && loaded(v, a) && !(c.ready[a] > t)); if (id) c.arm.use(id); if (c.arm.on.slash && c.drv.trig <= 0) c.arm.use("slash"); }
       else if (c.rig.cannon && this.setup.weapons && !D.dead) {      // a computer's tank: the turret follows whoever it is after, and fires once it is on them
-        const T = !H.done && c.drv.goal, G = v.gun; G.aim = T ? [T.veh.p[0], T.veh.p[1], T.veh.p[2]] : null; const off = train(v, dt);
+        const T = !H.done && c.drv.goal, G = v.gun, m = c.drv.off || [0, 0]; G.aim = T ? [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1]] : null; const off = train(v, dt);
         if (c.rig.beams) this.g.guns().stream(c, dt); const id = T && (c.rig.beams || G.load <= 0) && off < 0.05 && c.drv.trigger(dt, c, c.arms, a => !(c.ready[a] > t) && (a === "shell" ? G.load <= 0 : !(c.burst > 0) && loaded(v, a)));
         if (id === "rocket") { if (this.arm(id, c)) this.g.guns().lob(v); }      // (a walker's launcher)
         else if (id && id !== "shell") { if (this.arm(id, c)) c.burst = 3; }      // (a walker's light lasers, js/cannon.js)

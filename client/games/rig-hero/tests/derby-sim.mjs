@@ -13,11 +13,12 @@ export function field(w, pit, rigs, level, seed = 1) {
   w.restore(); const cars = rigs.map((id, k) => { const veh = new Vehicle(RIG[id], new Set(), w), c = { veh, name: RIG[id].name, id, k, arms: armsOf(RIG[id]), ready: {} }; c.dmg = new Damage(RIG[id], veh); c.drv = new DerbyDriver(level, seed * 31 + k * 7 + 1); const g = grid(pit, k, rigs.length); veh.place(g.x, g.z, g.hd); for (let i = 0; i < 60; i++) veh.step(1 / 60, REST); return c; });
   return cars;
 }
-export function heat(w, pit, cars, max = 480) {
-  let ms = 0, n = 0, hits = 0; const H = new Heat(pit, cars, e => { if (e === "hit") hits++; }), aim = c => { const m = c.veh.m, T = c.veh.rig.cannon && c.drv.goal && c.drv.goal.veh; if (T) { const q = [0, 1, 2].map(i => T.p[i] - c.veh.p[i]), L = Math.hypot(...q) || 1; return q.map(x => x / L); } /* (a turret turns to it) */ return [-m[6], -m[7], -m[8]]; };
-  while (H.t < max && !H.done) {
+export function heat(w, pit, cars, max = 480, till = null) {      // till: stop once this says so
+  let ms = 0, n = 0, hits = 0; const H = new Heat(pit, cars, e => { if (e === "hit") hits++; }), aim = c => { const m = c.veh.m, T = c.veh.rig.cannon && c.drv.goal && c.drv.goal.veh, o = c.drv.off || [0, 0]; if (T) { const q = [0, 1, 2].map(i => T.p[i] - c.veh.p[i] + (i === 1 ? 0 : o[i >> 1])), L = Math.hypot(...q) || 1; return q.map(x => x / L); } /* (a turret turns to it) */ return [-m[6], -m[7], -m[8]]; };
+  while (H.t < max && !H.done && !(till && till(H))) {
     const t = H.t;
     for (const c of cars) {
+      if (c.dmg.dead && t - c.outT > 2 && Math.hypot(...c.veh.v) < 0.12) continue;      // (as in the game: a dead rig at rest costs nothing)
       const inp = c.dmg.drive(c.drv.input(1 / 60, c, cars, pit)); c.dmg.step(1 / 60, inp.drive); const t0 = performance.now(); c.veh.step(1 / 60, inp); ms += performance.now() - t0; n++; c.veh.events.length = 0;
       if (!isFinite(c.veh.p[0]) || pit.out(c.veh.p[0], c.veh.p[2]) > 3) throw new Error(c.name + " is out of the pit");
       const id = c.dmg.dead ? "" : c.drv.trigger(1 / 60, c, c.arms, q => !(c.ready[q] > t) && loaded(c.veh, q) && !(c.shoot && c.shoot.id === q)); reload(c.veh, 1 / 60); if (id) { c.ready[id] = t + (MAGS[id] ? 0 : WAIT_OF[id] || 7); c.shoot = { id, t: id === "minis" ? 5 : 3 }; }
