@@ -71,14 +71,15 @@ function model(rig, closeup = false) {
     paint.roughness = 0.255;
     paint.metalness = 0.31;
     paint.clearcoatRoughness = 0.075;
-    glass.opacity = 0.53;
-    glass.metalness = 0.24;
+    glass.color.set(0x102536);
+    glass.opacity = 0.62;
+    glass.metalness = 0.12;
     glass.roughness = 0.045;
     tint.opacity = 0.81;
     tint.metalness = 0.22;
     gold.color.set(0xb39155);
-    rim.color.set(0x696966);
-    rubber.color.set(0x292a29);
+    rim.color.set(0x927b58);
+    rubber.color.set(0x242524);
   } else {
     paint.color.set(0xf7600c);
     paint.metalness = 0.268;
@@ -293,7 +294,7 @@ function model(rig, closeup = false) {
     put(m, g);
   }
   function slot(x, y, w, h) {
-    return rr(x, y, w, h, w * 0.48);
+    return rr(x, y, w, h, w * 0.21);
   }
   const special = { "suzuki-jimny": buildSierra, "lexus-gx": buildGX, "mercedes-g-class": buildG63 }[rig.id];
   if (special)
@@ -644,7 +645,7 @@ function model(rig, closeup = false) {
   function wranglerFace() {
     // Seven pierced intakes and two round lamp wells in one stamping. It bows in plan, leans back, rolls over at the top
     // to meet the bonnet and turns round to the wings at its sides.
-    const y = H - 0.178,
+    const y = H - 0.167,
       low = H - 0.452,
       top = (u) => H - 0.042 + crest(u) + (0.036 * PI) / 2,
       side = (v) => snout.along(front0 - 0.007, min(v, H - 0.042));
@@ -660,25 +661,32 @@ function model(rig, closeup = false) {
       ...seq(17, (i) => uTop * (1 - i / 8)).map((u) => [u, top(u)]),
       ...right.map(([u, v]) => [-u, v]).reverse(),
     ];
-    const pitch = 0.1145,
-      openings = seq(7, (i) => slot((i - 3) * pitch, y - 0.053, 0.088, 0.336));
+    const pitch = 0.115,
+      openings = seq(7, (i) => slot((i - 3) * pitch, y - 0.053, 0.086, 0.35));
     const lights = sides.map((s) => round(s * 0.528, y, 0.121));
-    panel(paint, shell, snout.wrap, { ...ahead, out: [0, 0.3, -1], holes: [...openings, ...lights], th: 0.05, r: 0.006, gu: detail ? 0.035 : 0.06, gv: detail ? 0.03 : 0.05 });
-    panel(black, [[-0.59, low + 0.07], [0.59, low + 0.07], [0.59, H - 0.05], [-0.59, H - 0.05]], snout.wrap, { ...ahead, lift: -0.052, th: 0, r: 0, gu: 0.1, gv: 1 });
+    // Sample the tight roll above the lamps separately to keep the paint highlight continuous.
+    const rows = [...seq(11, (i) => low + i * 0.038), ...seq(13, (i) => H - 0.07 + i * 0.008)];
+    panel(paint, shell, snout.wrap, { ...ahead, out: [0, 0.3, -1], holes: [...openings, ...lights], th: 0.05, r: 0.006, gu: detail ? 0.035 : 0.06, gv: rows });
+    tube(gasket, seq(65, (i) => {
+      const u = (i / 32 - 1) * uTop;
+      return snout.at(u, H - 0.036 + crest(u), 0.001);
+    }), 0.004, 72);
+    panel(black, [[-0.59, low + 0.07], [0.59, low + 0.07], [0.59, H - 0.05], [-0.59, H - 0.05]], snout.wrap, { ...ahead, lift: -0.029, th: 0, r: 0, gu: 0.1, gv: 1 });
     for (let i = -3; i <= 3; i++) {
       const x = i * pitch;
-      panel(satin, slot(x, y - 0.053, 0.09, 0.338), snout.wrap, { ...ahead, holes: [slot(x, y - 0.053, 0.078, 0.324)], lift: 0.0035, th: 0.03, r: 0.002, gu: 1, gv: 0.1 });
-      if (detail) {
-        for (let row = -11; row <= 11; row++)
-          for (let col = -2; col <= 2; col++) {
-            const u = x + col * 0.0145 + (row % 2 ? 0.004 : 0),
-              h = y - 0.053 + row * 0.0138;
-            const pts = seq(6, (k) => snout.at(u + 0.0078 * cos((k * PI) / 3), h + 0.0083 * sin((k * PI) / 3), -0.018));
-            line(trim, [...pts, pts[0]], 0.0013, 3);
-          }
-      } else {
-        for (let row = -11; row <= 11; row++) box(trim, ...snout.at(x, y - 0.053 + row * 0.0138, -0.018), 0.08, 0.002, 0.006);
-        for (let col = -2; col <= 2; col++) beam(trim, snout.at(x + col * 0.0145, y - 0.21, -0.018), snout.at(x + col * 0.0145, y + 0.104, -0.018), 0.0012, 4);
+      panel(trim, slot(x, y - 0.053, 0.089, 0.353), snout.wrap, { ...ahead, holes: [slot(x, y - 0.053, 0.077, 0.33)], lift: 0.0035, th: 0.03, r: 0.002, gu: 1, gv: 0.1 });
+      // Staggered hex cells share their walls. Clip the ends under the slot surround.
+      const step = detail ? 0.024 : 0.031;
+      for (let row = -8; row <= 8; row++) {
+        const h = y - 0.053 + row * step * 0.866;
+        if (abs(h - y + 0.053) > 0.171) continue;
+        for (let col = -2; col <= 2; col++) {
+          const u = (col + (row % 2) * 0.5) * step;
+          if (abs(u) > 0.046) continue;
+          const stalk = step / Math.sqrt(3);
+          const pt = (dx, dy) => snout.at(x + u + dx, h + dy * stalk, -0.014);
+          line(steel, [pt(-step / 2, 0.5), pt(0, 1), pt(step / 2, 0.5), pt(step / 2, -0.5)], 0.0019, 3);
+        }
       }
     }
     for (const s of sides) {
@@ -689,30 +697,33 @@ function model(rig, closeup = false) {
       ring(gasket, x, y, b - 0.013, 0.111, 0.0095, "z", 64);
       ring(satin, x, y, b - 0.016, 0.1, 0.0045, "z", 60);
       disc(lens, x, y, b - 0.015, 0.098, 0.017, "z", 56);
-      // Parabolic reflector bowls and a convex outer cover.
+      // The two banks of fluted reflectors flank a dark projector behind a clear cover.
       for (const d of sides) {
-        const yy = y + d * 0.042;
-        sheet(alloy, 32, 6, (u, t) => {
-          const a = tau * u,
-            rr = 0.016 + 0.019 * t;
-          return [x + cos(a) * rr, yy + sin(a) * rr, b - 0.025 - 0.012 * t * t];
-        });
-        disc(black, x, yy, b - 0.029, 0.021, 0.014);
-        put(lens, new T.SphereGeometry(0.017, 20, 10).scale(1, 1, 0.51), x, yy, b - 0.036);
-        box(white, x, yy + 0.006, b - 0.045, 0.018, 0.004, 0.004);
+        for (let k = -2; k <= 2; k++) {
+          const dx = k * 0.026;
+          const height = Math.sqrt(0.079 ** 2 - dx ** 2) - 0.036;
+          sheet(alloy, detail ? 8 : 4, 3, (u, t) => [
+            x + dx + (u - 0.5) * 0.024,
+            y + d * (0.033 + height * t),
+            b - 0.025 - 0.009 * ((2 * u - 1) ** 2 + t * t),
+          ], d > 0);
+          if (detail) box(white, x + dx, y + d * 0.041, b - 0.036, 0.009, 0.006, 0.003);
+        }
+        box(alloy, x, y + d * 0.029, b - 0.039, 0.15, 0.008, 0.009, 0.003);
       }
-      ring(white, x, y, b - 0.028, 0.089, 0.0042, "z", 64);
-      box(steel, x, y, b - 0.032, 0.181, 0.022, 0.012, 0.006);
-      box(white, x, y, b - 0.039, 0.142, 0.006, 0.005, 0.002);
-      put(crystal, new T.SphereGeometry(0.103, 40, 16).scale(1, 1, 0.24), x, y, b - 0.021);
+      box(gasket, x, y, b - 0.03, 0.166, 0.049, 0.021, 0.01);
+      put(lens, new T.SphereGeometry(0.023, 24, 12).scale(2.15, 1, 0.56), x, y, b - 0.039);
+      box(satin, x, y + 0.01, b - 0.05, 0.062, 0.004, 0.003);
+      ring(white, x, y, b - 0.036, 0.091, 0.007, "z", 64);
+      put(crystal, new T.SphereGeometry(0.103, 40, 16).scale(1, 1, 0.29), x, y, b - 0.025);
       swivel = null;
       // Combined repeater and running lamp below the painted flare.
-      box(gasket, s * 0.81, 1.019, nose + 0.071, 0.297, 0.095, 0.236, 0.033, 0.052);
-      box(lens, s * 0.812, 1.022, nose - 0.082, 0.273, 0.062, 0.037, 0.018);
-      box(white, s * 0.787, 1.031, nose - 0.105, 0.206, 0.021, 0.009, 0.004);
-      box(orange, s * 0.916, 1.026, nose - 0.104, 0.044, 0.034, 0.016, 0.007);
-      box(orange, s * 0.958, 1.02, nose + 0.014, 0.012, 0.035, 0.096, 0.005);
-      for (let i = 0; i < 6; i++) box(alloy, s * (0.716 + i * 0.029), 1.009, nose - 0.105, 0.002, 0.016, 0.003);
+      box(gasket, s * 0.818, 0.994, nose + 0.021, 0.294, 0.126, 0.226, 0.025);
+      box(lens, s * 0.824, 1.011, nose - 0.084, 0.257, 0.065, 0.037, 0.012);
+      box(white, s * 0.81, 1.026, nose - 0.105, 0.22, 0.029, 0.009, 0.004);
+      box(orange, s * 0.942, 1.009, nose - 0.101, 0.021, 0.051, 0.016, 0.006);
+      box(orange, s * 0.96, 1.009, nose - 0.046, 0.012, 0.046, 0.095, 0.005);
+      for (let i = 0; i < 12; i++) box(satin, s * (0.714 + i * 0.018), 0.995, nose - 0.104, 0.009, 0.018, 0.003);
     }
     // Centre bumper and upswept wings. Bottom datum is the simulation bumper.
     const base = v.hApp;
@@ -730,12 +741,15 @@ function model(rig, closeup = false) {
         [0.39, 0.164],
       ].map(([a, h]) => [s * a, base + h]);
       front(steel, fillet(wing, 0.046, 7), F + 0.145, 0.182, 0.019);
-      front(gasket, rr(s * 0.663, base + 0.13, 0.307, 0.106, 0.058), F + 0.038, 0.021, 0.006);
-      disc(lens, s * 0.64, base + 0.13, F + 0.022, 0.047, 0.032);
-      ring(satin, s * 0.64, base + 0.13, F + 0.001, 0.046, 0.005);
-      disc(white, s * 0.64, base + 0.13, F + 0.001, 0.024, 0.011);
-      for (const u of [0.377, 0.46, 0.753, 0.804])
-        for (const a of [0.078, 0.166]) disc(satin, s * u, base + a, F + (u > 0.5 ? 0.025 : -0.003), 0.008, 0.01, "z", 6);
+      const pocket = fillet([[0.47, 0.049], [0.753, 0.062], [0.859, 0.118], [0.86, 0.185],
+        [0.47, 0.185]].map(([u, h]) => [s * u, base + h]), 0.036);
+      front(gasket, pocket, F + 0.032, 0.019, 0.006);
+      const fx = s * 0.615, fy = base + 0.119;
+      front(trim, rr(fx, fy, 0.226, 0.113, 0.041), F + 0.013, 0.026, 0.005);
+      disc(lens, fx, fy, F - 0.004, 0.054, 0.021);
+      ring(alloy, fx, fy, F - 0.016, 0.048, 0.005);
+      disc(white, fx, fy, F - 0.017, 0.036, 0.009);
+      put(crystal, new T.SphereGeometry(0.045, 24, 10).scale(1, 1, 0.32), fx, fy, F - 0.016);
       // Recessed parking sensors and exposed fasteners on the steel bumper.
       for (const offset of [0.277, 0.785]) {
         const depth = F + (offset > 0.5 ? 0.019 : -0.025);
@@ -748,8 +762,8 @@ function model(rig, closeup = false) {
         [
           [xx, base + 0.19, F + 0.127],
           [xx, base + 0.227, F + 0.082],
-          [xx, base + 0.268, F + 0.042],
-          [xx, base + 0.268, F + 0.013],
+          [xx, base + 0.293, F + 0.042],
+          [xx, base + 0.293, F + 0.013],
           [xx, base + 0.241, F + 0.006],
         ],
         0.018,
@@ -757,11 +771,8 @@ function model(rig, closeup = false) {
       box(gasket, xx, base + 0.209, F + 0.109, 0.102, 0.033, 0.128, 0.013);
       box(trim, s * 0.788, base + 0.19, nose + 0.04, 0.215, 0.19, 0.217, 0.037);
     }
-    // Removable fairlead blank and inset vent above the skid.
-    front(steel, rr(0, base + 0.102, 0.413, 0.115, 0.027), F - 0.029, 0.021, 0.006);
-    front(gasket, rr(0, base + 0.102, 0.291, 0.061, 0.023), F - 0.047, 0.012, 0.005);
-    for (const s of sides) disc(alloy, 0.176 * s, base + 0.102, F - 0.045, 0.011, 0.013, "z", 6);
-    for (let i = -5; i <= 5; i++) box(black, i * 0.05, base + 0.032, F - 0.007, 0.036, 0.012, 0.014);
+    // Flush cover between the lamp pods.
+    front(steel, rr(0, base + 0.102, 0.476, 0.121, 0.042), F - 0.029, 0.021, 0.008);
     box(black, 0, base + 0.229, nose + 0.05, 1.04, 0.137, 0.158, 0.026);
     box(steel, 0, base - 0.066, F + 0.284, 0.951, 0.037, 0.418, 0.014, 0.474);
     for (let i = -3; i <= 3; i++) box(gasket, i * 0.112, base - 0.085, F + 0.274, 0.039, 0.017, 0.284, 0.008, 0.474);
@@ -771,7 +782,7 @@ function model(rig, closeup = false) {
   function wranglerArch(s, a) {
     const frontAxle = a === A,
       outer = rig.w / 2,
-      inner = frontAxle ? 0.621 : 0.739;
+      inner = frontAxle ? 0.671 : 0.739;
     const path = frontAxle
       ? [
           [nose - 0.067, 1.013],
@@ -832,8 +843,8 @@ function model(rig, closeup = false) {
     ]);
     sweep(black, [
       [inner, -0.01],
-      [inner - 0.111, -0.027],
-      [inner - 0.116, 0.085],
+      [inner - (frontAxle ? 0.012 : 0.111), -0.027],
+      [inner - (frontAxle ? 0.012 : 0.116), 0.085],
       [inner, 0.088],
     ]);
     for (const u of [0, 1]) {
@@ -843,9 +854,9 @@ function model(rig, closeup = false) {
         d = section(u, inner, 0.086);
       sheet(trim, 1, 1, (_, __, i, k) => [a, b, d, c][i + 2 * k], (s === 1) !== (u === 1));
       if (frontAxle && u === 0) {
-        box(paint, s * 0.795, 1.087, nose - 0.043, 0.306, 0.068, 0.073, 0.018, 0.056);
-        box(trim, s * 0.796, 1.038, nose - 0.055, 0.327, 0.069, 0.059, 0.014);
-        box(gasket, s * 0.683, 0.938, nose + 0.038, 0.078, 0.27, 0.195, 0.022);
+        front(paint, fillet([[0.672, 1.044], [0.676, 1.116], [0.875, 1.118],
+          [0.939, 1.095], [0.957, 1.044]].map(([x, y]) => [s * x, y]), 0.033), nose - 0.038, 0.093, 0.009);
+        box(gasket, s * 0.69, 0.913, nose + 0.067, 0.091, 0.258, 0.181, 0.022);
       }
     }
     for (let k = 1; k < 10; k++) disc(gasket, ...section(k / 10, outer + 0.008, 0.009), 0.006, 0.005, "x", 6);
@@ -940,7 +951,7 @@ function model(rig, closeup = false) {
   const crest = (u) => 0.02 * (1 - min(1, abs(u) / 0.66) ** 2);
   const snout = j
     ? cornerNose({
-        width: (y) => 0.675 - 0.012 * T.MathUtils.smoothstep(H - 0.15 - y, 0, 0.3),
+        width: (y) => 0.675 - 0.065 * T.MathUtils.smoothstep(H - 0.184 - y, 0, 0.296),
         start: (y) => nose - 0.062 + 0.11 * (y - H + 0.19) + 0.2 * max(0, y - H + 0.07),
         turn: 0.15,
         square: 4.2,
@@ -1194,7 +1205,7 @@ function model(rig, closeup = false) {
       });
     }
   }
-  const scoop = hoodStart + (j ? 0.235 : 0.304),
+  const scoop = hoodStart + (j ? 0.194 : 0.304),
     scoopLen = hoodZ - scoop - 0.092;
   const crown = (u, t) => {
     const x = (u * 2 - 1) * (j ? 0.298 : 0.467) * (0.91 + 0.15 * t);
@@ -1202,7 +1213,7 @@ function model(rig, closeup = false) {
     if (j) {
       const q = abs(2 * u - 1);
       const f = 1 - T.MathUtils.smoothstep(q, 0.58, 0.997);
-      const y = hoodY(x, z) + (0.085 - 0.007 * q * q) * (1 - T.MathUtils.smoothstep(t, 0.22, 1)) * f + 0.002;
+      const y = hoodY(x, z) + (0.075 - 0.008 * q * q) * (1 - T.MathUtils.smoothstep(t, 0.22, 1)) * f + 0.002;
       return [x, y, z];
     }
     return [x, hoodY(x, z) + (j ? 0.098 : 0.05) * (1 - t * t) * (1 - pow(abs(2 * u - 1), 7)) + 0.003, z];
@@ -1213,34 +1224,14 @@ function model(rig, closeup = false) {
       paint,
       fillet(
         [
-          [-0.254, H + 0.033],
-          [0.254, H + 0.033],
-          [0.211, H + 0.094],
-          [-0.211, H + 0.094],
-        ],
-        0.017,
-      ),
-      scoop,
-      0.024,
-      0.005,
+          [-0.212, H + 0.029], [0.212, H + 0.029],
+          [0.242, H + 0.096], [-0.242, H + 0.096],
+        ], 0.024),
+      scoop, 0.024, 0.006,
     );
-    front(
-      gasket,
-      fillet(
-        [
-          [-0.218, H + 0.045],
-          [0.218, H + 0.045],
-          [0.189, H + 0.085],
-          [-0.189, H + 0.085],
-        ],
-        0.012,
-      ),
-      scoop - 0.018,
-      0.018,
-      0.004,
-    );
-    for (let i = -12; i <= 12; i++) box(trim, i * 0.015, H + 0.065, scoop - 0.03, 0.004, 0.032, 0.006);
-    for (let k = 0; k < 3; k++) box(trim, 0, H + 0.054 + k * 0.011, scoop - 0.03, 0.378, 0.003, 0.006);
+    front(gasket, fillet([[-0.196, H + 0.042], [0.196, H + 0.042],
+      [0.218, H + 0.085], [-0.218, H + 0.085]], 0.017), scoop - 0.018, 0.018, 0.004);
+    for (const d of sides) box(trim, d * 0.096, H + 0.064, scoop - 0.032, 0.009, 0.043, 0.012);
     for (const s of sides) {
       const z = scoop + 0.143;
 
@@ -1281,6 +1272,19 @@ function model(rig, closeup = false) {
       ];
     };
     sheet(mat, 20, 6, pos, !reverse);
+    if (j && !reverse) {
+      // Ceramic border under the rubber seal and folded visors behind the header.
+      for (const s of sides) {
+        const border = (u, t) => {
+          const [x, y, z] = pos(0.5 + s * u * 0.5, t);
+          return [x, y, z - 0.003];
+        };
+        sheet(gasket, 14, 1, (u, t) => border(u, 0.884 + 0.116 * t), s > 0);
+        sheet(gasket, 4, 12, (u, t) => border(1 - u * (0.087 + 0.06 * t ** 10), 0.884 * t), s < 0);
+        box(leather, s * 0.375, upper - 0.052, top + 0.126, 0.454, 0.088, 0.149, 0.024);
+        box(trim, s * 0.375, B + 0.32, ws + 0.721, 0.222, 0.147, 0.035, 0.017, 0.094);
+      }
+    }
     for (const u of [0, 1]) {
       beam(trim, pos(u, 0), pos(u, 1), 0.046, 10);
       const a = pos(u, 0),
@@ -1300,6 +1304,14 @@ function model(rig, closeup = false) {
   endGlass(tint, end, roofEnd, true);
   for (const s of sides) {
     const x = s * 0.346;
+    if (j) {
+      const pivot = [x + 0.176, B + 0.022, ws - 0.055];
+      disc(gasket, ...pivot, 0.019, 0.029);
+      beam(trim, pivot, [x - 0.047, B + 0.081, ws - 0.023], 0.008);
+      box(gasket, x - 0.047, B + 0.081, ws - 0.023, 0.067, 0.021, 0.026, 0.005);
+      beam(black, [x - 0.304, B + 0.063, ws - 0.03], [x + 0.222, B + 0.096, ws - 0.013], 0.009);
+      continue;
+    }
     beam(trim, [x + 0.181, B + 0.012, ws - 0.046], [x - 0.118, B + 0.103, ws - 0.01], 0.012);
     beam(black, [x - 0.304, B + 0.089, ws - 0.032], [x + 0.237, B + 0.144, ws - 0.005], 0.014);
   }
@@ -1688,7 +1700,8 @@ function model(rig, closeup = false) {
   // Alternating chamfered shoulder blocks, split centre rows, raised side lugs.
   for (let i = 0; i < 42; i++)
     for (const s of sides) {
-      const a = ((i + (s === 1 ? 0.47 : 0)) * tau) / 42;
+      const stagger = j ? 0.038 * sin(i * tau / 3) : 0;
+      const a = ((i + stagger + (s === 1 ? 0.47 : 0)) * tau) / 42;
       const center = [
         [-0.049, -0.02],
         [0.011, -0.028],
@@ -1714,6 +1727,11 @@ function model(rig, closeup = false) {
           .rotateZ(-s * tilt)
           .translate(s * x, y, 0);
         put(rubber, g.rotateX(a + (x > 0.1 ? 0.043 : 0)));
+        if (j && detail && x < 0.1) {
+          // Diagonal sipe across each centre lug.
+          put(black, new T.BoxGeometry(0.061, 0.002, 0.003).rotateY(s * 0.21)
+            .rotateZ(-s * tilt).translate(s * x, r - 0.0015, 0).rotateX(a));
+        }
       }
       if (detail) {
         for (const d of [-1, 1])
@@ -1807,7 +1825,7 @@ function model(rig, closeup = false) {
       );
       for (const d of sides)
         put(
-          satin,
+          gold,
           polygon(
             [
               [0.022 * d, 0.082],
