@@ -546,7 +546,7 @@ for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki
       assert.ok(n > min && n < max, level + " " + n);
       // A close-only material without a slot in the driving rig silently
       // disappears when geometry is swapped. Verify the complete mesh.
-      if (["lexus-gx", "mercedes-g-class"].includes(rig.id) && level === "close") {
+      if (["ford-bronco", "lexus-gx", "mercedes-g-class"].includes(rig.id) && level === "close") {
         const bytes = await read("-close");
         const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
         let expected = 0;

@@ -66,9 +66,9 @@ export async function exportLevels(rig, model) {
       const levels = close
         ? [["-close", 1]]
         : [
-            ["", rig.id === "lexus-gx" ? 0.89 : rig.id === "ford-bronco" ? 0.82 : 0.77],
-            ["-far", 0.26],
-            ["-distant", 0.083],
+            ["", rig.id === "lexus-gx" ? 0.89 : rig.id === "ford-bronco" ? 0.71 : 0.77],
+            ["-far", rig.id === "ford-bronco" ? 0.227 : 0.26],
+            ["-distant", rig.id === "ford-bronco" ? 0.074 : 0.083],
           ];
       for (const [suffix, factor] of levels) {
         const output = destination + rig.id + suffix + ".glb";

@@ -42,7 +42,7 @@ export const RIGS = [
     type: "suv", color: "#c7a56d", fo: 0.62, ro: 0.72, w: 2.18, hood: 1.28, belt: 1.34, roof: 1.83, ws: 1.36, rake: 0.20, tail: 0.24, flat: true, wide: true, ev: false }),
   R("jeep-wrangler-jl", "Jeep Wrangler", "Rubicon 392", { mass: 2350, wb: 3.01, track: 1.64, tire: 35, tq: 13600, kw: 350, low: 2.72, travel: 0.29, clr: 0.29, steer: 36,
     type: "suv", color: "#2f5a3d", top: "#1b1e21", fo: 0.72, ro: 1.05, w: 1.90, hood: 1.24, belt: 1.30, roof: 1.92, ws: 1.02, rake: 0.16, tail: 0.03, spare: true, round: true, flares: true, flat: true, ev: false }),
-  R("ford-bronco", "Ford Bronco", "Raptor", { mass: 2600, wb: 2.95, track: 1.87, tire: 37, tq: 13200, kw: 312, low: 3.06, travel: 0.33, clr: 0.33, steer: 35,
+  R("ford-bronco", "Ford Bronco", "Raptor", { art: true, mass: 2600, wb: 2.95, track: 1.87, tire: 37, tq: 13200, kw: 312, low: 3.06, travel: 0.33, clr: 0.33, steer: 35,
     type: "suv", color: "#e07a2b", top: "#1b1e21", fo: 0.78, ro: 1.08, w: 2.18, hood: 1.28, belt: 1.34, roof: 1.98, ws: 1.0, rake: 0.20, tail: 0.04, spare: true, round: true, flares: true, lightbar: true, ev: false }),
   R("toyota-trd-pro", "Toyota 4Runner", "TRD Pro", { mass: 2350, wb: 2.85, track: 1.65, tire: 33, tq: 12000, kw: 243, low: 2.57, travel: 0.25, clr: 0.26, steer: 35,
     type: "suv", color: "#f4f0df", fo: 0.92, ro: 1.18, w: 1.98, hood: 1.16, belt: 1.24, roof: 1.85, ws: 1.0, rake: 0.52, tail: 0.20, rack: true, flares: true, ev: false }),

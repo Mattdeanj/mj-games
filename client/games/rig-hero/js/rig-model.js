@@ -42,10 +42,15 @@ export function warmRig(rig) {
 // `kit`: what the rigs of one drive share (`shareKit`). Each used to bring its own copy of the same studio probe, 14 MB of a
 // phone's memory a rig, and six armed rigs in the pit is six of them.
 export const shareKit = () => ({ probe: null, dispose() { if (this.probe) this.probe.then((t) => t && t.dispose()); this.probe = null; } });
-export async function loadRig(rig, { empty = false, low = false, kit = null } = {}) {
+export async function loadRig(rig, { empty = false, showroom = false, low = false, kit = null } = {}) {
   const hero = isHero(rig);
   // the model, its decoder and the probe are asked for together
-  const dataP = file(rigUrl(rig)).catch((e) => { throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
+  // The parked garage has no distance switch. On High, load the Bronco's
+  // close mesh directly and retain the normal file as a network fallback.
+  const modelFile = showroom && empty && rig.id === "ford-bronco"
+    ? file(new URL("../models/ford-bronco-close.glb", import.meta.url)).catch(() => file(rigUrl(rig)))
+    : file(rigUrl(rig));
+  const dataP = modelFile.catch((e) => { throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
   const probeP = !hero ? null : kit ? (kit.probe ||= loadProbe(rig.id).catch(() => (kit.probe = null))) : loadProbe(rig.id).catch(() => null);
   const driverP = empty ? null : loadDriver(rig);
   const loader = new GLTFLoader();

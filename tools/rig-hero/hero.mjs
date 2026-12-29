@@ -81,20 +81,21 @@ function model(rig, closeup = false) {
     rim.color.set(0x927b58);
     rubber.color.set(0x242524);
   } else {
-    paint.color.set(0xf7600c);
-    paint.metalness = 0.268;
-    paint.roughness = 0.256;
+    paint.color.set(0xf74313);
+    paint.metalness = 0.325;
+    paint.roughness = 0.224;
     paint.clearcoatRoughness = 0.072;
-    trim.color.set(0x303135);
+    trim.color.set(0x272a30);
     trim.roughness = 0.53;
     steel.color.set(0x535659);
     rubber.color.set(0x2b2b2b);
     glass.metalness = 0.22;
     tint.metalness = 0.24;
-    glass.opacity = 0.52;
-    gold.color.set(0x878789);
-    rim.color.set(0x474849);
-    orange.emissiveIntensity = 2.02;
+    glass.opacity = 0.44;
+    gold.color.set(0x979797);
+    rim.color.set(0x313337);
+    orange.emissive.set(0xff8306);
+    orange.emissiveIntensity = 3.25;
   }
 
   const batch = new Map();
@@ -128,7 +129,7 @@ function model(rig, closeup = false) {
     batch.clear();
   }
   function box(m, x, y, z, w, h, d, b = 0, rx = 0, ry = 0, rz = 0) {
-    const g = b ? new RoundedBoxGeometry(w, h, d, detail ? (b > 0.035 ? 4 : 2) : b > 0.049 ? 2 : 1, b) : new T.BoxGeometry(w, h, d);
+    const g = b ? new RoundedBoxGeometry(w, h, d, detail ? (b > 0.035 ? 4 : !j && b < 0.01 ? 1 : 2) : b > 0.049 ? 2 : 1, b) : new T.BoxGeometry(w, h, d);
     put(m, g.rotateX(rx).rotateY(ry).rotateZ(rz), x, y, z);
   }
   function disc(m, x, y, z, rad, depth, axis = "z", n = 32) {
@@ -361,7 +362,7 @@ function model(rig, closeup = false) {
   function raptorFace() {
     // One black panel, corner to corner, that bows with the nose and turns into the wings at its ends. It sits under
     // the bonnet's leading edge, with the lamps let into it.
-    const h = H - 0.217,
+    const h = H - 0.213,
       face = nose - 0.074,
       half = snout.along(nose + 0.05, h);
     panel(trim, rr(0, h, half * 2, 0.362, 0.088), snout.wrap, {
@@ -373,22 +374,27 @@ function model(rig, closeup = false) {
       step: 0.04,
     });
     panel(black, rr(0, h, half * 2 - 0.02, 0.35, 0.08), snout.wrap, { ...ahead, lift: 0.004, th: 0, r: 0 });
-    panel(black, rr(0, H - 0.47, half * 2 - 0.03, 0.17, 0.02), snout.wrap, { ...ahead, lift: 0.004, th: 0, r: 0 });
+    // Painted chin and recessed opening beneath the lower grille surround.
+    panel(paint, rr(0, h - 0.199, half * 2 - 0.03, 0.078, 0.036), snout.wrap, { ...ahead, lift: 0.017, th: 0.046, r: 0.009 });
+    panel(gasket, fillet([[-0.55, h-0.174], [-0.484, h-0.142], [0.484, h-0.142], [0.55, h-0.174]], 0.008), snout.wrap,
+      { ...ahead, lift: 0.029, th: 0.018, r: 0 });
+    // Adjacent columns step half a cell. Each shared edge is drawn once.
     for (let row = -3; row <= 3; row++) {
-      const y = h + row * 0.038;
-      for (let k = -10; k <= 10; k++) {
-        const x = 0.051 * k + (row % 2) * 0.012;
-        if (detail) {
-          const pts = seq(6, (i) => snout.at(x + cos((i * PI) / 3) * 0.026, y + sin((i * PI) / 3) * 0.02, 0.012));
-          line(trim, [...pts, pts[0]], 0.0033, 4);
-        } else if (abs(row) > 1) box(trim, x, y, snout.at(x, y, 0.01)[2], 0.006, 0.041, 0.016, 0, 0, 0, row % 2 ? 0.44 : -0.44);
+      for (let k = -7; k <= 7; k++) {
+        const x = 0.084 * k, y = h + (row + (k % 2) * 0.5) * 0.041;
+        if (abs(y - h) > 0.131) continue;
+        const pts = [[-0.056, 0], [-0.028, 0.0205], [0.028, 0.0205], [0.056, 0], [0.028, -0.0205], [-0.028, -0.0205]];
+        for (const i of [0, 1, 2]) {
+          const [u, v] = pts[i], [a, b] = pts[i + 1];
+          const cx = x + (u + a) / 2, cy = y + (v + b) / 2;
+          box(trim, cx, cy, snout.at(cx, cy, 0.012)[2], Math.hypot(a - u, b - v) + 0.002, 0.004, 0.018, 0, 0, 0, Math.atan2(b - v, a - u));
+        }
       }
-      if (!detail) panel(trim, [[-0.556, y - 0.021], [0.556, y - 0.021], [0.556, y - 0.015], [-0.556, y - 0.015]], snout.wrap, { ...ahead, lift: 0.014, th: 0.012, r: 0.001, gu: 0.16, gv: 1, step: 0.16 });
     }
     // Raised slab letters, with open counters in O, R and D.
-    const place = (pts) => pts.map(([x, y]) => [x * 0.925, y + h]);
+    const place = (pts) => pts.map(([x, y]) => [x * 0.838, y * 0.755 + h]);
     const glyph = (points, holes = []) =>
-      panel(satin, place(points), snout.wrap, { ...ahead, holes: holes.map(place), lift: 0.032, th: 0.05, r: 0.004, gu: 0.1, gv: 1 });
+      panel(steel, place(points), snout.wrap, { ...ahead, holes: holes.map(place), lift: 0.046, th: 0.05, r: 0.004, gu: 0.1, gv: 1 });
     const letter = (cx, pts) => pts.map(([x, y]) => [-cx - x, y]);
     glyph(
       letter(-0.399, [
@@ -404,7 +410,7 @@ function model(rig, closeup = false) {
         [-0.049, -0.074],
       ]),
     );
-    glyph(rr(0.138, 0, 0.228, 0.148, 0.036), [rr(0.138, 0, 0.116, 0.069, 0.014)]);
+    glyph(rr(0.138, 0, 0.242, 0.148, 0.021), [rr(0.138, 0, 0.146, 0.069, 0.014)]);
     glyph(
       letter(0.134, [
         [-0.112, -0.074],
@@ -432,31 +438,40 @@ function model(rig, closeup = false) {
       ]),
       [rr(-0.399, 0, 0.112, 0.068, 0.013)],
     );
+    panel(trim, fillet([[-0.294, h+0.153], [0.294, h+0.153], [0.253, h+0.108], [-0.253, h+0.108]], 0.009), snout.wrap,
+      { ...ahead, lift: 0.036, th: 0.025, r: 0 });
     for (const i of [-1, 0, 1]) {
-      const z = snout.at(0.182 * i, h, 0.012)[2];
+      const z = snout.at(0.182 * i, h, 0.036)[2];
       box(gasket, 0.182 * i, h + 0.127, z, 0.086, 0.034, 0.03, 0.009);
-      box(orange, 0.182 * i, h + 0.127, z - 0.016, 0.059, 0.018, 0.01, 0.004);
+      box(orange, 0.182 * i, h + 0.127, z - 0.019, 0.045, 0.015, 0.01, 0.004);
     }
     // side markers, on the panel's ends where it turns the corner
     panel(orange, rr(half - 0.0185, h + 0.03, 0.013, 0.1, 0.005), snout.wrap, { ...eachSide, lift: 0.028, th: 0.01, r: 0.002 });
     for (const s of sides) {
-      const x = s * 0.683,
+      const x = s * 0.701,
         z = snout.at(x, h)[2];
       swivel = toe(x, z, -s * 0.13);
       disc(gasket, x, h, z + 0.035, 0.142, 0.09, "z", 64);
-      disc(lens, x, h, z - 0.008, 0.127, 0.023, "z", 64);
+      disc(black, x, h, z - 0.008, 0.127, 0.023, "z", 64);
       ring(satin, x, h, z - 0.018, 0.124, 0.006, "z", 56);
-      ring(orange, x, h, z - 0.022, 0.106, 0.0075, "z", 64);
+      ring(orange, x, h, z - 0.036, 0.11, 0.006, "z", 64);
       for (const dir of sides) {
         const y = h + dir * 0.053;
-        disc(black, x, y, z - 0.015, 0.041, 0.022);
+        disc(steel, x, y, z - 0.015, 0.044, 0.022);
+        if (detail) for (let k = -4; k <= 4; k++)
+          box(satin, x + k * 0.015, y, z - 0.024, 0.003, 0.074 - abs(k)*0.009, 0.005);
         ring(alloy, x, y, z - 0.028, 0.031, 0.004);
         put(lens, new T.SphereGeometry(0.025, 24, 12).scale(1, 1, 0.54), x, y, z - 0.029);
-        box(white, x, y + 0.005, z - 0.043, 0.023, 0.005, 0.003);
+        box(alloy, x, y + 0.005, z - 0.043, 0.023, 0.005, 0.003);
       }
       put(crystal, new T.SphereGeometry(0.133, 48, 16).scale(1, 1, 0.2), x, h, z - 0.019);
-      box(trim, x - s * 0.026, h, z - 0.034, 0.276, 0.038, 0.018, 0.007);
-      box(orange, x - s * 0.026, h, z - 0.044, 0.266, 0.018, 0.008, 0.004);
+      // The bar reaches in to the lettering and crosses the outboard projector.
+      const bx = x - s * 0.082;
+      box(gasket, bx, h, z - 0.048, 0.343, 0.067, 0.039, 0.011);
+      box(satin, bx, h, z - 0.067, 0.326, 0.043, 0.009, 0.004);
+      box(orange, bx, h, z - 0.074, 0.317, 0.024, 0.009, 0.004);
+      if (detail) for (let i = -14; i <= 14; i++)
+        box(crystal, bx + i * 0.011, h, z - 0.079, 0.002, 0.022, 0.002);
       swivel = null;
       // Hood trail sights have an open centre.
       punched(
@@ -469,8 +484,8 @@ function model(rig, closeup = false) {
       );
       for (const d of sides) disc(satin, s * 0.82, H + 0.043, nose + 0.28 + d * 0.091, 0.009, 0.006, "y", 8);
     }
-    disc(black, 0, h - 0.117, face - 0.006, 0.024, 0.03);
-    disc(lens, 0, h - 0.117, face - 0.024, 0.014, 0.012);
+    disc(gasket, 0, h, face - 0.029, 0.027, 0.037);
+    disc(lens, 0, h, face - 0.05, 0.017, 0.01);
   }
 
   function raptorFlare(s, a) {
@@ -479,11 +494,11 @@ function model(rig, closeup = false) {
     const curve = new T.CatmullRomCurve3(
       (frontAxle
         ? [
-            [nose - 0.029, v.hApp + 0.146],
-            [a - 0.553, 0.875],
-            [a - 0.391, 1.026],
+            [nose + 0.052, 0.868],
+            [a - 0.525, 0.897],
+            [a - 0.36, 1.041],
             [a - 0.21, 1.071],
-            [a + 0.263, 1.066],
+            [a + 0.231, 1.063],
             [a + 0.448, 0.97],
             [a + 0.55, 0.811],
             [a + 0.658, sill + 0.018],
@@ -505,7 +520,7 @@ function model(rig, closeup = false) {
     const frames = seq(n + 1, (i) => [curve.getPointAt(i / n), curve.getTangentAt(i / n)]);
     const section = (i, x, h) => {
       const [p, t] = frames[i],
-        taper = 0.032 * pow(abs((2 * i) / n - 1), 6);
+        taper = (frontAxle && i < n / 2 ? 0.167 : 0.042) * pow(abs((2 * i) / n - 1), 4);
       return [s * (x - taper), p.y + t.z * h, p.z - t.y * h];
     };
     // Enclose the back of the arch where the body turns toward the bumper.
@@ -526,17 +541,18 @@ function model(rig, closeup = false) {
         0.109,
         0.008,
       );
-      box(trim, s * 0.92, 0.778, nose + 0.025, 0.116, 0.161, 0.119, 0.022);
+      box(trim, s * 0.92, 0.778, nose + 0.044, 0.116, 0.161, 0.119, 0.022);
     }
     const inner = frontAxle ? 0.816 : 0.847;
     const sweep = (mat, profile) => sheet(mat, n, profile.length - 1, (_, __, i, k) => section(i, ...profile[k]), s < 0);
     sweep(trim, [
       [inner, 0.103],
-      [inner + 0.042, 0.127],
+      [inner + 0.062, 0.132],
+      [inner + 0.087, 0.134],
       [outer - 0.116, 0.124],
-      [outer - 0.074, 0.112],
-      [outer - 0.039, 0.098],
-      [outer - 0.018, 0.08],
+      [outer - 0.074, 0.095],
+      [outer - 0.039, 0.078],
+      [outer - 0.018, 0.069],
       [outer - 0.008, 0.059],
       [outer - 0.005, 0.017],
       [outer - 0.012, -0.002],
@@ -556,29 +572,25 @@ function model(rig, closeup = false) {
       sheet(trim, 1, 1, (_, __, u, v) => section(i, u ? outer - 0.009 : inner, v ? 0.096 : -0.018), (s === 1) !== (i === n));
     for (const k of [0.09, 0.215, 0.34, 0.5, 0.66, 0.8, 0.92]) {
       const [x, y, z] = section(Math.round(n * k), outer - 0.004, 0.048);
-      disc(gasket, x, y, z, 0.014, 0.008, "x", 12);
-      disc(satin, x + s * 0.005, y, z, 0.007, 0.007, "x", 6);
+      disc(gasket, x, y, z, 0.009, 0.008, "x", 12);
+      disc(satin, x + s * 0.005, y, z, 0.005, 0.007, "x", 6);
     }
-    box(gasket, s * (outer - 0.007), 1.116, a, 0.017, 0.044, 0.119, 0.008);
-    box(frontAxle ? orange : ruby, s * outer, 1.116, a, 0.009, 0.023, 0.09, 0.004);
+    const [mx, my, mz] = section(Math.round(n * (frontAxle ? 0.22 : 0.76)), outer - 0.004, 0.042);
+    box(gasket, mx, my, mz, 0.012, 0.024, 0.079, 0.005);
+    box(frontAxle ? orange : ruby, mx+s*0.006, my, mz, 0.006, 0.012, 0.061, 0.002);
   }
 
   function raptorBody() {
     for (const s of sides) {
-      const z = ws - 0.13;
-      const x = skin(1.097, z);
-      const panel = fillet(
-        [
-          [z - 0.114, 1.185],
-          [z + 0.107, 1.185],
-          [z + 0.107, 0.978],
-          [z - 0.051, 0.978],
-        ],
-        0.026,
-      );
-      side(gasket, panel, s * (x + 0.007), 0.042, 0.005);
-      for (let k = 0; k < 5; k++) box(steel, s * (x + 0.028), 1.009 + k * 0.026, z + 0.022, 0.011, 0.01, 0.123 + k * 0.009);
-      lettering(satin, "RAPTOR", 0.172, 0.028, 0.0034, (u, y) => [s * (x + 0.031), 1.157 + y, z - s * u]);
+      // Body-coloured louvres behind the front arch, over the dark duct.
+      const z = ws - 0.17;
+
+      for (let k=0; k<4; k++) {
+        const p=z-0.219+k*0.063, y=1.208;
+        const px=s*(skin(y, p)+0.012);
+        side(gasket, [[p-0.027, y-0.014], [p+0.018, y+0.012], [p+0.021, y-0.014]], px, 0.009, 0.001);
+        box(paint, px, y+0.018, p-0.004, 0.032, 0.016, 0.063, 0.007, -0.38);
+      }
       // Quarter graphic follows the shoulder rather than floating on a flat decal.
       const graphic = (u, y) => [s * (skin(y, u) + 0.004), y, u];
       for (const [u, v, mat] of [
@@ -591,6 +603,9 @@ function model(rig, closeup = false) {
       lettering(alloy, "RAPTOR", 0.414, 0.046, 0.005, (u, y) =>
         graphic(end - 0.359 - s * u, 1.259 + y).map((val, i) => (i ? val : val + s * 0.006)),
       );
+      for (const [h, length, m] of [[0.65, 0.347, gasket], [0.736, 0.248, trim], [0.823, 0.195, satin], [0.946, 0.097, steel]]) {
+        sheet(m, 12, 4, (u, t) => graphic(0.815-length*u+0.057*t+(h-0.65)*0.37, h+0.068*t), s<0);
+      }
       // Tubular rock rails with bolt-on step pads.
       beam(trim, [s * 0.991, sill - 0.009, -0.795], [s * 0.991, sill - 0.009, 0.801], 0.034, 16);
       for (const k of [-0.57, 0.36]) {
@@ -617,10 +632,6 @@ function model(rig, closeup = false) {
       );
       disc(satin, s * 0.541, v.hDep - 0.067, Z - 0.132, 0.056, 0.199);
       disc(black, s * 0.541, v.hDep - 0.067, Z - 0.031, 0.049, 0.009);
-      for (const h of [B - 0.12, B - 0.425]) {
-        box(steel, s * 0.601, h, end + 0.093, 0.165, 0.047, 0.043, 0.012);
-        for (const d of sides) disc(satin, s * 0.601 + d * 0.048, h, end + 0.116, 0.008, 0.011, "z", 6);
-      }
       // Contrast stitching and the cross-braced roof structure.
       for (const zz of [ws + 0.789, ws + 1.634])
         for (const d of sides)
@@ -638,8 +649,8 @@ function model(rig, closeup = false) {
       beam(trim, [s * 0.656, R - 0.136, split + 0.05], [-s * 0.654, R - 0.136, last + 0.13], 0.032, 12);
     }
     box(gasket, 0, B + 0.177, end + 0.156, 0.113, 0.603, 0.063, 0.023);
-    disc(black, 0, B - 0.012, end + 0.496, 0.044, 0.084);
-    disc(lens, 0, B - 0.012, end + 0.54, 0.021, 0.011);
+    disc(black, 0, B - 0.012, end + 0.474, 0.036, 0.082);
+    disc(lens, 0, B - 0.012, end + 0.516, 0.017, 0.011);
   }
 
   function wranglerFace() {
@@ -941,7 +952,7 @@ function model(rig, closeup = false) {
     end = Z - 0.196,
     sill = v.hBelly + 0.117;
   const ws = A + (j ? 0.913 : 0.962),
-    top = ws + (j ? 0.289 : 0.36),
+    top = ws + (j ? 0.289 : 0.253),
     edge = W - (j ? 0.079 : 0.115),
     belt = B - 0.049,
     upper = R - 0.107;
@@ -961,8 +972,8 @@ function model(rig, closeup = false) {
     : cornerNose({ width: (y, z) => straight(y, z), start: () => nose - 0.05, turn: 0.17, square: 5, refWidth: 0.875 });
   const front0 = j ? nose + 0.094 : nose + 0.121; // where the straight bodywork begins
   const leftDoor = ws + 0.135,
-    split = leftDoor + (j ? 0.96 : 1.018),
-    last = split + (j ? 0.798 : 0.795);
+    split = leftDoor + (j ? 0.96 : 0.971),
+    last = split + (j ? 0.798 : 0.815);
 
   // Rolled fender lips follow the opening rather than a circular wheel cutout.
   function arch(a, offset) {
@@ -997,8 +1008,8 @@ function model(rig, closeup = false) {
     const f = (y - sill) / (B - sill);
     const stamp = j
       ? 0.031 * sin(PI * f) - 0.023 * pow(1 - f, 4)
-      : 0.032 * sin(PI * f) - 0.024 * pow(1 - f, 4) + 0.024 * Math.exp(-pow((f - 0.81) * 11, 2));
-    const neck = j ? 0.138 : 0.046;
+      : 0.024 * sin(PI * f) - 0.035 * pow(1 - f, 4) + 0.016 * Math.exp(-pow((f - 0.858) * 16, 2));
+    const neck = j ? 0.138 : 0.029;
     const gap = Math.min(...[leftDoor, split, last].map((a) => abs(z - a)));
     const recessed =
       0.009 * (1 - T.MathUtils.smoothstep(gap, 0.003, 0.019)) + 0.012 * (1 - T.MathUtils.smoothstep(y - sill, 0.028, 0.071));
@@ -1008,7 +1019,7 @@ function model(rig, closeup = false) {
       0.013 * Math.exp(-pow((y - B + 0.129) * 17, 2) - pow(Math.min(abs(z - split + 0.156), abs(z - last + 0.156)) * 9, 2));
     const beltPress = j
       ? crown - cup + 0.013 * Math.exp(-pow((y - B + 0.069) * 30, 2)) - 0.009 * Math.exp(-pow((y - sill - 0.13) * 19, 2))
-      : crown - cup + 0.008 * Math.exp(-pow((y - B + 0.056) * 39, 2));
+      : crown - cup + 0.012 * Math.exp(-pow((y - B + 0.066) * 35, 2)) - 0.009 * Math.exp(-pow((y - sill - 0.128) * 28, 2));
     return (
       W +
       stamp +
@@ -1075,7 +1086,7 @@ function model(rig, closeup = false) {
       else raptorFlare(s, a);
       liner();
       if (a === D) {
-        box(trim, s * (W + 0.005), v.hDep + 0.088, end - 0.053, j ? 0.232 : 0.293, 0.155, 0.46, 0.031);
+        box(trim, s * (W + 0.005), v.hDep + 0.088, end - 0.053, j ? 0.232 : 0.293, 0.155, j ? 0.46 : 0.349, 0.031);
         box(black, s * (W - 0.011), v.hDep + 0.017, end - 0.111, 0.235, 0.119, 0.255, 0.021);
       }
     }
@@ -1108,7 +1119,7 @@ function model(rig, closeup = false) {
         0.008 * Math.exp(-pow((u - 0.78) * 15, 2)) +
         0.009 * sin(PI * t)
       );
-    return H - 0.006 + 0.059 * t - 0.037 * u * u + 0.024 * (1 - T.MathUtils.smoothstep(u, 0.53, 0.62)) + 0.009 * sin(t * PI);
+    return H - 0.006 + 0.059 * t - 0.037 * u * u + 0.031 * (1 - T.MathUtils.smoothstep(u, 0.49 + t * 0.06, 0.67 + t * 0.05)) + 0.014 * Math.exp(-pow((u - 0.89) * 14, 2)) + 0.009 * sin(t * PI);
   }
   const hoodHalf = (z) => hoodWidth + (0.042 * (z - hoodStart)) / (hoodZ - hoodStart);
   // The bonnet, in one sheet: its leading edge follows the nose round, and each column runs back from a point of that edge.
@@ -1205,7 +1216,7 @@ function model(rig, closeup = false) {
       });
     }
   }
-  const scoop = hoodStart + (j ? 0.194 : 0.304),
+  const scoop = hoodStart + (j ? 0.194 : 0.568),
     scoopLen = hoodZ - scoop - 0.092;
   if (j) {
     // 392 ram-air inlet. Each station runs from the centre of the crown,
@@ -1267,17 +1278,38 @@ function model(rig, closeup = false) {
     const crown = (u, t) => {
       const x = (u * 2 - 1) * 0.467 * (0.91 + 0.15 * t);
       const z = scoop + scoopLen * t;
-      return [x, hoodY(x, z) + 0.05 * (1 - t * t) * (1 - pow(abs(2 * u - 1), 7)) + 0.003, z];
+      return [x, hoodY(x, z) + 0.023 * (1 - t * t) * (1 - pow(abs(2 * u - 1), 7)) + 0.003, z];
     };
     sheet(trim, 24, detail ? 38 : 14, crown, true);
-    front(gasket, rr(0, H + 0.058, 0.714, 0.043, 0.018), scoop, 0.024, 0.004);
+    sheet(gasket, 32, 1, (u, t) => {
+      const [x, y, z] = crown(u, 0);
+      return [x, mix(hoodY(x, z), y, t), z];
+    }, true);
     for (const s of sides)
       for (let k = 0; k < 12; k++) {
-        const t = 0.115 + k * 0.042,
+        const t = 0.103 + k * 0.061,
           [x, y, z] = crown(0.5 + s * 0.283, t);
         box(gasket, x, y + 0.004, z, 0.193, 0.012, 0.027, 0.004);
         box(steel, x, y + 0.011, z - 0.008, 0.178, 0.005, 0.009, 0.002);
       }
+  }
+  // Painted windscreen header overlaps the front pair of removable panels.
+  if (!j) {
+    box(paint, 0, R - 0.065, top - 0.057, 2 * edge + 0.052, 0.127, 0.129, 0.06);
+    for (const s of sides) {
+      box(gasket, s * 0.684, R - 0.059, top - 0.061, 0.006, 0.12, 0.123, 0.003);
+      // Remote bypass reservoirs mount to the frame. The coil and damper
+      // stroke with the wheels in wrangler.js.
+      for (const a of [A, D]) {
+        const x = s * 0.727, z = a + (a === A ? 0.289 : -0.289);
+        disc(satin, x, 0.821, z, 0.037, 0.207, "y", 12);
+        for (const y of [0.745, 0.901]) disc(gasket, x, y, z, 0.041, 0.022, "y", 12);
+        if (detail) {
+          tube(black, [[x, 0.92, z], [x, 0.976, z], [x, 0.996, a], [x, 0.9, a]], 0.009, 10);
+          lettering(black, "FOX", 0.084, 0.024, 0.003, (u, h) => [x+s*0.037, 0.821+u, z+s*h]);
+        }
+      }
+    }
   }
   // Four doors, black weather seals and the split hardtop.
   const xGlass = (y) => mix(W - 0.013, edge, (y - belt) / (upper - belt));
@@ -1289,7 +1321,7 @@ function model(rig, closeup = false) {
     box(trim, s * (edge + 0.034), upper + 0.018, (roofStart + roofEnd) / 2, 0.037, 0.032, roofLength + 0.04, 0.012);
     box(black, s * (edge + 0.035), upper + 0.028, split, 0.043, 0.08, 0.021, 0.009);
   }
-  for (const z of [split, split + 0.03]) box(black, 0, R - 0.006, z, edge * 2, 0.023, 0.013, 0.006);
+  for (const z of [split, j ? split + 0.03 : last]) box(black, 0, R - 0.006, z, edge * 2, 0.023, 0.013, 0.006);
   for (let i = -3; i <= 3; i++)
     box(j ? paint : roof, i * 0.181, R - 0.001, (split + roofEnd) / 2, 0.069, 0.026, roofEnd - split - 0.218, 0.013);
   box(black, 0, R - 0.003, (split + roofStart) / 2, 0.009, 0.015, split - roofStart, 0.004);
@@ -1304,7 +1336,7 @@ function model(rig, closeup = false) {
       ];
     };
     sheet(mat, 20, 6, pos, !reverse);
-    if (j && !reverse) {
+    if (!reverse) {
       // Ceramic border under the rubber seal and folded visors behind the header.
       for (const s of sides) {
         const border = (u, t) => {
@@ -1336,16 +1368,13 @@ function model(rig, closeup = false) {
   endGlass(tint, end, roofEnd, true);
   for (const s of sides) {
     const x = s * 0.346;
-    if (j) {
+    {
       const pivot = [x + 0.176, B + 0.022, ws - 0.055];
       disc(gasket, ...pivot, 0.019, 0.029);
       beam(trim, pivot, [x - 0.047, B + 0.081, ws - 0.023], 0.008);
       box(gasket, x - 0.047, B + 0.081, ws - 0.023, 0.067, 0.021, 0.026, 0.005);
       beam(black, [x - 0.304, B + 0.063, ws - 0.03], [x + 0.222, B + 0.096, ws - 0.013], 0.009);
-      continue;
     }
-    beam(trim, [x + 0.181, B + 0.012, ws - 0.046], [x - 0.118, B + 0.103, ws - 0.01], 0.012);
-    beam(black, [x - 0.304, B + 0.089, ws - 0.032], [x + 0.237, B + 0.144, ws - 0.005], 0.014);
   }
   beam(trim, [0, B + 0.097, end + 0.051], [0.483, B + 0.141, end + 0.046], 0.013);
   box(black, 0, B + 0.063, end + 0.049, 0.13, 0.055, 0.059, 0.025);
@@ -1536,7 +1565,7 @@ function model(rig, closeup = false) {
     }
     box(black, mx, B + 0.16, mz + 0.063, 0.214, 0.154, 0.032, 0.016);
     box(alloy, mx, B + 0.16, mz + 0.082, 0.189, 0.125, 0.014, 0.007);
-    if (!j) box(orange, mx, B + 0.146, mz - 0.073, 0.176, 0.013, 0.009, 0.004);
+    if (!j) box(crystal, mx + s * 0.051, B + 0.146, mz - 0.073, 0.097, 0.013, 0.009, 0.004);
   }
   // Seats, bolsters, dash, instruments, wheel and centre stack.
   box(black, 0, B - 0.063, ws + 0.103, W * 1.86, 0.202, 0.386, 0.056);
@@ -1567,14 +1596,103 @@ function model(rig, closeup = false) {
   for (const s of sides) beam(steel, [-0.378, B - 0.023, ws + 0.48], [-0.378 + s * 0.169, B, ws + 0.495], 0.018);
   box(black, 0, upper - 0.071, ws + 0.366, 0.237, 0.078, 0.043, 0.018);
   beam(trim, [0, upper, top], [0, upper - 0.072, ws + 0.364], 0.012);
+  if (!j) {
+    const dash = ws + 0.389;
+    // Close the footwells out to the inner sills below the two seat rails.
+    box(black, 0, sill + 0.145, 0.344, 1.706, 0.037, 1.864);
+    if (detail) {
+      // Backlit gauge ticks, switch legends and the steering wheel oval.
+      for (const s of sides) {
+        for (let i = 0; i < 13; i++) {
+          const a = i * PI / 8 - PI / 4;
+          box(white, -0.376 + s * 0.083 + 0.039 * cos(a), B - 0.01 + 0.039 * sin(a), dash + 0.002,
+            0.006, 0.002, 0.002, 0, 0, 0, a);
+        }
+        for (const y of [B - 0.011, B + 0.003])
+          box(satin, -0.378 + s * 0.107, y, ws + 0.501, 0.038, 0.008, 0.005);
+        for (let i = 0; i < 6; i++) box(black, s * 0.212, B - 0.119 + i * 0.026, dash - 0.056, 0.044, 0.014, 0.049);
+      }
+      put(satin, new T.CylinderGeometry(0.042, 0.042, 0.005, 24).rotateX(PI / 2).scale(1, 0.46, 1), -0.378, B - 0.019, ws + 0.513);
+      put(lens, new T.CylinderGeometry(0.037, 0.037, 0.004, 24).rotateX(PI / 2).scale(1, 0.42, 1), -0.378, B - 0.019, ws + 0.517);
+      lettering(alloy, "FORD", 0.052, 0.012, 0.001, (u, y) => [-0.378 + u, B - 0.019 + y, ws + 0.521]);
+      for (const [i, title] of ["NAV", "AUDIO", "PHONE", "TRAIL"].entries())
+        lettering(white, title, 0.037, 0.009, 0.00073, (u, y) => [-0.111 + i * 0.074 + u, B - 0.039 + y, dash - 0.001]);
+      lettering(white, "BRONCO", 0.079, 0.011, 0.001, (u, y) => [u, B - 0.003 + y, dash]);
+    }
+    // The passenger grab rail bolts to the lower dash.
+    tube(trim, [[0.277, 1.147, dash-0.069], [0.299, 1.139, dash+0.018], [0.508, 1.139, dash+0.018], [0.531, 1.147, dash-0.069]], 0.017, 14);
+    box(gasket, -0.376, B-0.009, dash-0.038, 0.327, 0.143, 0.058, 0.025);
+    box(lens, -0.376, B-0.011, dash-0.006, 0.302, 0.121, 0.009, 0.004);
+    for (const s of sides) {
+      const x=-0.376+s*0.083;
+      ring(satin, x, B-0.01, dash, 0.048, 0.003, "z", 22);
+      beam(stitch, [x, B-0.01, dash+0.003], [x-0.032, B+0.009, dash+0.003], 0.002);
+      box(trim, s*0.78, B-0.196, ws+0.58, 0.125, 0.086, 0.429, 0.033);
+      beam(steel, [s*0.759, B-0.156, ws+0.619], [s*0.765, B-0.084, ws+0.412], 0.019);
+      beam(trim, [s*0.75, B+0.152, ws+0.173], [s*0.747, B+0.386, top+0.031], 0.018);
+      box(leather, s*0.375, upper-0.042, top+0.122, 0.442, 0.078, 0.145, 0.024);
+      beam(trim, [-0.378+s*0.038, B-0.047, ws+0.491], [-0.378+s*0.069, B-0.163, ws+0.435], 0.015);
+      for (let k=-2;k<=2;k++) box(black, s*0.592, B-0.079+k*0.021, dash-0.009, 0.099, 0.009, 0.013);
+      for (const z of [ws+0.789, ws+1.634])
+        box(leather, s*0.376, B-0.075, z-0.089, 0.279, 0.411, 0.04, 0.018, 0.119);
+    }
+    box(stitch, -0.378, B+0.146, ws+0.547, 0.019, 0.038, 0.04, 0.006);
+    for (let k=-2;k<=2;k++) {
+      disc(steel, k*0.061, B-0.176, dash-0.009, 0.022, 0.031);
+      box(satin, k*0.061, B-0.168, dash+0.008, 0.004, 0.011, 0.003);
+    }
+    for (let k=0;k<3;k++) box(steel, 0, B+0.003-k*0.046, dash-0.005, 0.273, 0.002, 0.002);
+    if (detail) for (let i=0;i<4;i++) {
+      const x=-0.111+i*0.074;
+      box(i === 0 ? stitch : satin, x, B-0.039, dash-0.004, 0.052, 0.021, 0.003);
+      for (let k=0;k<3;k++) box(trim, x, B-0.072-k*0.012, dash-0.004, 0.052-k*0.006, 0.004, 0.003);
+    }
+    box(satin, 0, upper-0.071, ws+0.389, 0.213, 0.059, 0.006, 0.002);
+  }
   if (j) wranglerFace();
   else raptorFace();
   // Steel bumpers, light pockets, fairlead and recovery eyes.
   for (const [z, y, d] of [
     [F, v.hApp, -1],
-    [Z, v.hDep, 1],
+    [j ? Z : Z - 0.065, v.hDep, 1],
   ]) {
-    if (j && d < 0) continue;
+    if (!j) {
+      if (d < 0) {
+        box(trim, 0, y+0.184, F+0.094, 1.863, 0.076, 0.192, 0.028);
+        box(gasket, 0, y+0.102, F+0.123, 1.63, 0.158, 0.112, 0.023);
+        box(alloy, 0, y+0.029, F+0.043, 0.984, 0.058, 0.131, 0.016);
+        for (let i=-4;i<=4;i++) box(black, i*0.065, y+0.091, F+0.057, 0.013, 0.12, 0.027);
+        for (const s of sides) {
+          const x=s*0.407, fx=s*0.734;
+          box(satin, x, y+0.086, F+0.045, 0.27, 0.147, 0.129, 0.021);
+          box(gasket, x, y+0.086, F-0.019, 0.119, 0.138, 0.026, 0.012);
+          // Forged recovery eyes project through the skid cheeks.
+          punched(alloy, rr(F+0.002, y+0.092, 0.147, 0.123, 0.046), [rr(F-0.013, y+0.095, 0.067, 0.061, 0.029)],
+            0.038, 0.004, g=>g.rotateY(-PI/2).translate(x, 0, 0));
+          front(trim, fillet([[s*0.529, y-0.004], [s*0.875, y+0.036], [s*0.937, y+0.184], [s*0.517, y+0.184]], 0.026), F+0.095, 0.173, 0.009);
+          front(black, rr(fx, y+0.102, 0.277, 0.093, 0.027), F+0.002, 0.023, 0.005);
+          for (const t of sides) {
+            const u=fx+t*0.057;
+            box(steel, u, y+0.101, F-0.011, 0.095, 0.068, 0.023, 0.011);
+            box(lens, u, y+0.101, F-0.023, 0.081, 0.055, 0.011, 0.005);
+            for (const a of sides) disc(white, u+a*0.017, y+0.101, F-0.03, 0.012, 0.005, "z", 10);
+          }
+          for (const u of [0.205, 0.33, 0.554, 0.862]) disc(steel, s*u, y+0.184, F-0.004, 0.011, 0.012, "z", 8);
+        }
+      } else {
+        box(trim, 0, y+0.089, z-0.082, 1.895, 0.178, 0.251, 0.024);
+        box(gasket, 0, y+0.162, z-0.075, 1.706, 0.021, 0.173, 0.009);
+        box(black, 0, y-0.014, z-0.047, 0.115, 0.096, 0.182, 0.012);
+        punched(steel, rr(0, y-0.012, 0.083, 0.083, 0.009), [rr(0, y-0.012, 0.056, 0.056, 0.005)], 0.038, 0.003, g=>g.translate(0, 0, z+0.045));
+        for (const s of sides) {
+          front(trim, fillet([[s*0.542, y], [s*0.84, y], [s*0.954, y+0.107], [s*0.945, y+0.157], [s*0.492, y+0.161]], 0.025), z-0.064, 0.189, 0.011);
+          tube(steel, [[s*0.521, y+0.026, z-0.12], [s*0.509, y-0.037, z-0.056], [s*0.457, y-0.048, z-0.048], [s*0.433, y+0.022, z-0.09]], 0.014, 12);
+          for (const x of [0.188, 0.716]) disc(gasket, s*x, y+0.08, z+(x>0.5?0.043:0.046), 0.014, 0.009, "z", 12);
+        }
+      }
+      continue;
+    }
+    if (d < 0) continue;
     box(trim, 0, y + 0.089, z - d * 0.113, rig.w - 0.212, 0.178, 0.226, 0.043);
     box(steel, 0, y + 0.091, z - d * 0.023, 0.946, 0.137, 0.052, 0.025);
     box(black, 0, y + 0.093, z + d * 0.005, 0.357, 0.096, 0.017, 0.008);
@@ -1617,7 +1735,7 @@ function model(rig, closeup = false) {
     }
   }
   if (!j) {
-    box(black, 0, v.hApp + 0.221, F + 0.205, 1.248, 0.173, 0.203, 0.036);
+    box(black, 0, v.hApp + 0.149, F + 0.262, 1.248, 0.127, 0.203, 0.036);
     for (const s of sides) box(trim, s * (W - 0.094), v.hApp + 0.155, nose + 0.043, 0.14, 0.198, 0.17, 0.022);
     // Folded aluminium skid with dark backing behind the cooling slots.
     const mount = (g) => g.rotateX(-0.89).translate(0, v.hApp - 0.075, F + 0.222);
@@ -1644,11 +1762,6 @@ function model(rig, closeup = false) {
       for (const h of [-0.085, 0.113])
         put(steel, mount(new T.CylinderGeometry(0.011, 0.011, 0.012, 6).rotateX(PI / 2).translate(s * 0.361, h, -0.019)));
     box(steel, 0, v.hApp + 0.023, F + 0.09, 0.943, 0.046, 0.112, 0.012);
-    for (const d of sides) {
-      box(steel, d * 0.817, v.hApp + 0.215, F + 0.097, 0.318, 0.039, 0.23, 0.015);
-      disc(satin, d * 0.34, v.hApp + 0.09, F - 0.018, 0.022, 0.014);
-      disc(gasket, d * 0.34, v.hApp + 0.09, F - 0.028, 0.015, 0.009);
-    }
   }
   // Tailgate and the full-size swing-away spare.
   box(paint, 0, (B + v.hDep) / 2, end - 0.023, W * 1.981, B - v.hDep + 0.03, 0.162, 0.069);
@@ -1660,6 +1773,26 @@ function model(rig, closeup = false) {
       z = end + 0.091;
     const tw = j ? 0.178 : 0.153,
       th = j ? 0.208 : 0.315;
+    if (!j) {
+      // Two individually pocketed 3 x 3 diode boards and a clear centre optic.
+      const cy=B-0.193, cz=end+0.095;
+      box(gasket, x, cy, cz, 0.173, 0.348, 0.108, 0.036);
+      box(ruby, x, cy, cz+0.046, 0.151, 0.326, 0.051, 0.025);
+      box(black, x, cy, cz+0.068, 0.132, 0.31, 0.027, 0.013);
+      box(trim, x+s*0.051, cy, cz+0.077, 0.113, 0.091, 0.054, 0.024);
+      box(satin, x, cy, cz+0.102, 0.093, 0.049, 0.014, 0.006);
+      for (let i=-4;i<=4;i++) box(alloy, x+i*0.009, cy, cz+0.111, 0.004, 0.035, 0.005);
+      for (const t of sides) {
+        const ly=cy+t*0.097;
+        box(ruby, x, ly, cz+0.081, 0.11, 0.103, 0.026, 0.012);
+        for (let i=-1;i<=1;i++) for (let k=-1;k<=1;k++)
+          disc(red, x+0.028*i, ly+0.027*k, cz+0.095, 0.009, 0.006, "z", detail?10:6);
+      }
+      box(trim, s*0.528, R-0.118, end+0.014, 0.078, 0.145, 0.079, 0.024);
+      box(gasket, s*0.637, B-0.195, end+0.063, 0.006, 0.38, 0.016);
+      box(ruby, s*0.782, v.hDep+0.089, Z-0.02, 0.086, 0.018, 0.009, 0.004);
+      continue;
+    }
     box(black, x, y, z, tw + 0.046, th + 0.033, 0.136, 0.041);
     box(ruby, x, y, z + 0.064, tw, th, 0.059, 0.027);
     box(trim, x, y, z + 0.09, tw - 0.042, th - 0.053, 0.031, 0.014);
@@ -1669,13 +1802,6 @@ function model(rig, closeup = false) {
       [...p, p[0]].map(([a, b]) => [a, b, z + 0.103]),
       0.009,
     );
-    if (!j) {
-      box(crystal, x, y, z + 0.113, tw - 0.009, th - 0.014, 0.016, 0.007);
-      for (const k of [-1, 1]) {
-        box(ruby, x, y + k * 0.089, z + 0.107, 0.084, 0.052, 0.016, 0.007);
-        if (detail) for (let i = -3; i <= 3; i++) box(red, x + i * 0.01, y + k * 0.089, z + 0.116, 0.003, 0.038, 0.003);
-      }
-    }
     box(alloy, x, y, z + 0.108, tw - 0.074, 0.034, 0.009, 0.004);
     for (let i = -1; i <= 1; i++) box(red, x + i * 0.027, y - 0.048, z + 0.107, 0.012, 0.034, 0.009);
     for (const h of [v.hDep + 0.212, B - 0.12]) box(trim, s * 0.517, h, end + 0.086, 0.148, 0.042, 0.037, 0.015);
@@ -1683,7 +1809,7 @@ function model(rig, closeup = false) {
   }
   box(black, 0, B - 0.018, end + 0.148, 0.398, 0.351, 0.176, 0.037);
   box(trim, 0, B + 0.301, end + 0.133, 0.076, 0.396, 0.079, 0.023);
-  box(red, 0, B + 0.492, end + 0.169, 0.211, 0.045, 0.052, 0.018);
+  if (j) box(red, 0, B + 0.492, end + 0.169, 0.211, 0.045, 0.052, 0.018);
   if (j) {
     // Rear plate, frame, fasteners, tailgate seal and release.
     const py = v.hDep + 0.099;
@@ -1697,10 +1823,34 @@ function model(rig, closeup = false) {
     }
     box(trim, -0.498, 1.164, end + 0.109, 0.134, 0.036, 0.043, 0.013);
   } else {
-    box(gasket, -0.334, v.hDep + 0.09, Z + 0.064, 0.324, 0.166, 0.026, 0.011);
-    box(alloy, -0.334, v.hDep + 0.09, Z + 0.08, 0.296, 0.143, 0.012, 0.006);
-    lettering(steel, "UTAH", 0.081, 0.018, 0.002, (u, y) => [-0.334 + u, v.hDep + 0.137 + y, Z + 0.089]);
-    lettering(black, "RAPTOR", 0.239, 0.056, 0.005, (u, y) => [-0.334 + u, v.hDep + 0.078 + y, Z + 0.092]);
+    // Chassis brackets, carriers and the plug socket next to the hitch.
+    for (const sign of sides) {
+      beam(steel, [sign*0.421, 0.54, D+0.26], [sign*0.455, v.hDep+0.05, Z-0.148], 0.042, 8);
+      box(black, sign*0.28, v.hDep-0.054, Z-0.279, 0.393, 0.092, 0.221, 0.041);
+      disc(satin, sign*0.541, v.hDep-0.067, Z-0.026, 0.053, 0.003);
+      disc(black, sign*0.541, v.hDep-0.067, Z-0.023, 0.047, 0.005);
+    }
+    box(gasket, -0.096, v.hDep+0.004, Z-0.028, 0.063, 0.058, 0.052, 0.009);
+    box(gasket, 0, B+0.49, end+0.182, 0.368, 0.058, 0.079, 0.025);
+    box(ruby, 0, B+0.49, end+0.219, 0.334, 0.041, 0.024, 0.011);
+    for (const k of [-1, 0, 1]) disc(red, k*0.131, B+0.49, end+0.233, 0.009, 0.007, "z", 12);
+    box(black, -0.551, B-0.163, end+0.084, 0.077, 0.189, 0.036, 0.016);
+    box(trim, -0.551, B-0.163, end+0.11, 0.033, 0.175, 0.042, 0.016);
+    for (const y of [B-0.075, B-0.344]) {
+      box(trim, 0.377, y, end+0.099, 0.501, 0.081, 0.045, 0.012);
+      disc(paint, 0.635, y, end+0.103, 0.026, 0.099, "y", 12);
+      for (const x of [0.506, 0.578]) disc(satin, x, y, end+0.125, 0.012, 0.014, "z", 6);
+    }
+    lettering(steel, "RAPTOR", 0.143, 0.024, 0.003, (u, y)=>[-0.554+u+y*0.22, 1.003+y, end+0.079]);
+    // Raised bucking horse on the hinge side.
+    front(steel, [[-66, 20], [-52, 24], [-38, 17], [-21, 23], [6, 17], [21, 34], [27, 44], [40, 47], [41, 55], [46, 45],
+      [62, 34], [57, 25], [40, 31], [34, 7], [24, -4], [41, -6], [45, -22], [38, -23], [35, -13], [11, -14], [0, -6],
+      [-18, -10], [-13, -27], [-26, -43], [-34, -42], [-24, -25], [-37, -11], [-53, -26], [-61, -22], [-47, -4],
+      [-38, 10], [-52, 16], [-69, 9]].map(([x, y])=>[0.553+x*0.001, B-0.208+y*0.001]), end+0.08, 0.009, 0.001);
+    box(gasket, -0.371, v.hDep + 0.09, Z - 0.036, 0.324, 0.166, 0.026, 0.011);
+    box(alloy, -0.371, v.hDep + 0.09, Z - 0.02, 0.296, 0.143, 0.012, 0.006);
+    lettering(steel, "UTAH", 0.081, 0.018, 0.002, (u, y) => [-0.371 + u, v.hDep + 0.137 + y, Z - 0.011]);
+    lettering(black, "RAPTOR", 0.239, 0.056, 0.005, (u, y) => [-0.371 + u, v.hDep + 0.078 + y, Z - 0.008]);
   }
   flush(body);
   // Wheel local +X is outboard. One sculpted carcass shared by all five hubs.
@@ -1732,7 +1882,7 @@ function model(rig, closeup = false) {
   // Alternating chamfered shoulder blocks, split centre rows, raised side lugs.
   for (let i = 0; i < 42; i++)
     for (const s of sides) {
-      const stagger = j ? 0.038 * sin(i * tau / 3) : 0;
+      const stagger = j ? 0.038 * sin(i * tau / 3) : 0.032 * cos(i * tau / 3);
       const a = ((i + stagger + (s === 1 ? 0.47 : 0)) * tau) / 42;
       const center = [
         [-0.049, -0.02],
@@ -1759,7 +1909,7 @@ function model(rig, closeup = false) {
           .rotateZ(-s * tilt)
           .translate(s * x, y, 0);
         put(rubber, g.rotateX(a + (x > 0.1 ? 0.043 : 0)));
-        if (j && detail && x < 0.1) {
+        if (detail && x < 0.1) {
           // Diagonal sipe across each centre lug.
           put(black, new T.BoxGeometry(0.061, 0.002, 0.003).rotateY(s * 0.21)
             .rotateZ(-s * tilt).translate(s * x, r - 0.0015, 0).rotateX(a));
@@ -1776,7 +1926,7 @@ function model(rig, closeup = false) {
           );
         put(
           rubber,
-          new RoundedBoxGeometry(0.021, 0.046, 0.024, 1, 0.004)
+          (j ? new RoundedBoxGeometry(0.021, 0.046, 0.024, 1, 0.004) : new RoundedBoxGeometry(0.019, i % 2 ? 0.047 : 0.029, 0.022, 1, 0.003))
             .rotateZ(s * 0.27)
             .translate(s * (hw - 0.003), r - 0.079, 0)
             .rotateX(a + 0.043),
@@ -1784,22 +1934,24 @@ function model(rig, closeup = false) {
       }
       put(
         rubber,
-        new T.BoxGeometry(0.027, 0.049, 0.04)
+        new T.BoxGeometry(0.027, j ? 0.049 : i % 2 ? 0.061 : 0.044, j ? 0.04 : 0.037)
           .rotateZ(s * 0.334)
           .translate(s * (hw - 0.012), r - 0.057, 0)
           .rotateX(a + 0.043),
       );
     }
-  for (const s of sides)
-    lettering(trim, s === 1 ? "ALL TERRAIN" : "RUGGED TRAIL", 0.623, 0.041, 0.0042, (u, y) => {
+  if (j || detail) for (const s of sides)
+    lettering(j ? trim : rubber, s === 1 ? (j ? "ALL TERRAIN" : "ALL-TERRAIN T-A") : j ? "RUGGED TRAIL" : "BFGOODRICH", j ? 0.623 : 0.635, j ? 0.041 : 0.036, j ? 0.0042 : 0.0049, (u, y) => {
       const a = (s === 1 ? 0 : PI) - u / 0.322;
       return [hw * 1.033, (0.313 + y) * cos(a), (0.313 + y) * sin(a)];
     });
   // Machined lip, ventilated brake rotor and tapered split spokes.
   disc(black, 0, 0, 0, 0.227, hw * 1.44, "x", 48);
   disc(steel, hw * 0.766, 0, 0, 0.174, 0.021, "x", 48);
-  for (const a of [0.118, 0.135, 0.152]) ring(alloy, hw * 0.843, 0, 0, a, 0.0013, "x", 48);
-  box(j ? gold : ruby, hw * 0.85, 0.008, -0.145, 0.043, 0.132, 0.054, 0.019);
+  for (const a of [0.118, 0.135, 0.152]) ring(j ? alloy : steel, hw * 0.843, 0, 0, a, 0.0013, "x", 48);
+  // The runtime counter-rotates Caliper meshes about the wheel spindle.
+  const brake = j ? gold : mat("Caliper", 0x56534d, 0.58, 0.37);
+  box(brake, hw * 0.85, 0.008, -0.145, 0.043, 0.132, 0.054, 0.019);
   lathe(rim, [
     [-hw * 0.81, 0.234],
     [hw * 0.917, 0.23],
@@ -1825,7 +1977,7 @@ function model(rig, closeup = false) {
         if (abs(cos(a)) > 0.53) continue;
         put(
           rubber,
-          new T.BoxGeometry(0.004, 0.042, 0.003)
+          new T.BoxGeometry(0.004, j ? 0.042 : 0.031, 0.003)
             .rotateX(0.33)
             .translate(hw * 1.029, 0.313, 0)
             .rotateX(a),
@@ -1876,10 +2028,11 @@ function model(rig, closeup = false) {
     }
     for (const s of sides) {
       const shape = [
-        [s * 0.004, 0.061],
-        [s * 0.032, 0.061],
-        [s * (j ? 0.057 : 0.079), 0.194],
-        [s * (j ? 0.03 : 0.05), 0.196],
+        [s * 0.004, 0.062],
+        [s * 0.022, 0.111],
+        [s * 0.043, 0.087],
+        [s * (j ? 0.057 : 0.076), 0.18],
+        [s * (j ? 0.03 : 0.047), 0.181],
       ];
       put(
         rim,
@@ -1897,8 +2050,8 @@ function model(rig, closeup = false) {
           [
             [d * 0.021, 0.077],
             [d * 0.027, 0.077],
-            [d * 0.074, 0.19],
-            [d * 0.066, 0.19],
+            [d * 0.069, 0.174],
+            [d * 0.061, 0.174],
           ],
           0.004,
         )
@@ -1912,7 +2065,7 @@ function model(rig, closeup = false) {
   }
   disc(rim, hw * 0.871, 0, 0, 0.089, 0.047, "x", 32);
   disc(black, hw * 1.015, 0, 0, 0.048, 0.02, "x", 32);
-  ring(steel, hw * 1.079, 0, 0, 0.044, 0.004, "x", 28);
+  ring(j ? steel : rim, hw * 1.079, 0, 0, 0.044, 0.004, "x", 28);
   for (let i = 0; i < 24; i++) {
     const a = (i * tau) / 24;
     disc(black, hw * 1.014, 0.211 * cos(a), 0.211 * sin(a), 0.008, 0.008, "x", 8);
@@ -1924,6 +2077,7 @@ function model(rig, closeup = false) {
     disc(alloy, hw * 1.079, 0.068 * cos(a), 0.068 * sin(a), 0.011, 0.021, "x", 6);
   }
   if (!j) {
+    box(satin, hw * 1.085, 0, 0, 0.006, 0.017, 0.052, 0.003);
     ring(satin, hw * 1.075, 0, 0, 0.036, 0.002, "x", 32);
     if (detail)
       for (let i = 0; i < 42; i++) {
@@ -1945,7 +2099,7 @@ function model(rig, closeup = false) {
     }
     for (let i = 0; i < 48; i++) {
       const a = (tau * i) / 48;
-      disc(black, hw * 0.84, 0.144 * cos(a), 0.144 * sin(a), 0.004, 0.005, "x", 6);
+      disc(j ? black : steel, hw * 0.84, 0.144 * cos(a), 0.144 * sin(a), 0.004, 0.005, "x", 6);
     }
   }
   flush(wheel);
@@ -1957,6 +2111,8 @@ function model(rig, closeup = false) {
     root.add(axis);
   }
   const spare = wheel.clone();
+  // On this wheel the steel batch contains the rotor, score lines and drillings.
+  if (!j) spare.remove(...spare.children.filter(m => m.material === brake || m.material === steel));
   spare.name = "Spare";
   spare.rotation.y = -PI / 2;
   spare.position.set(0, B - 0.012, end + 0.113 + hw);
