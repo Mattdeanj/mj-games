@@ -20,12 +20,13 @@ if (fs.existsSync(path.join(OUT, "sounds"))) {
   for (const f of ["metal-sound.js", "music.js", "ambience.js"]) { const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"), now = was.replace('.m4a"', '.mp3"'); if (now === was) throw new Error("js/" + f + " no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now); }      // (index.html loads one too: further down)
 }
 // An artifact holds at most 256 MiB, and the big models are not packed inside: those go in gzipped (54 MB becomes about 20),
-// under the same name, behind eight letters that say so. The two scripts that read them open them again.
+// under the same name, behind eight letters that say so. The scripts that read them open them again. So do the plants of High.
 {
   const open = `(b => new TextDecoder().decode(new Uint8Array(b, 0, Math.min(8, b.byteLength))) === "RHPACKED" ? new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : b)`;
-  for (const [f, read, now] of [["rig-model.js", "return r.arrayBuffer(); });", `return r.arrayBuffer(); }).then${open};`], ["wrangler.js", "parseAsync(await res.arrayBuffer(), ", `parseAsync(await ${open}(await res.arrayBuffer()), `]]) {
+  for (const [f, read, now] of [["rig-model.js", "return r.arrayBuffer(); });", `return r.arrayBuffer(); }).then${open};`], ["wrangler.js", "parseAsync(await res.arrayBuffer(), ", `parseAsync(await ${open}(await res.arrayBuffer()), `], ["plants-high.js", 'fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })', `fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then${open}`]]) {
     const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"); if (was.split(read).length !== 2) throw new Error("js/" + f + " no longer reads a model as it did: look at how the packed ones are opened"); fs.writeFileSync(js, was.replace(read, () => now));
   }
+  { const f = path.join(OUT, "textures/high/plants.bin"); fs.writeFileSync(f, Buffer.concat([Buffer.from("RHPACKED"), gzipSync(fs.readFileSync(f), { level: 9 })])); }
   const { RIG } = await import(new URL("../../client/games/rig-hero/js/rigs.js", import.meta.url)), models = path.join(OUT, "models");
   for (const f of fs.readdirSync(models)) if (/-(close|distant)\.glb$/.test(f) || RIG[f.slice(0, -4)] && f.endsWith(".glb")) { const b = fs.readFileSync(path.join(models, f)), z = gzipSync(b, { level: 9 }); if (z.length < b.length * 0.9) fs.writeFileSync(path.join(models, f), Buffer.concat([Buffer.from("RHPACKED"), z])); }
 }
