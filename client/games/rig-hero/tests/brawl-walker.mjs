@@ -28,7 +28,7 @@ const aim = (p, name) => D(p, name => { const g = window.__rh.game, C = g.cannon
 try {
   const A = await driver("Ann", "ibex-walker", "?trail=" + trail + "&host=1", false), code = (await D(A, () => window.__rh.net.code)).toLowerCase(), B = await driver("Bo", "chevy-k5", "?room=" + code, false);
   check(await wait(A, () => window.them("Bo")) && await wait(B, () => window.them("Ann")), "a walker and a friend"); await A.waitForTimeout(4000);
-  await D(A, () => window.__rh.game.brawl.key.click()); await wait(B, () => !!window.__rh.game.check.box); await press(B, "ready"); check(await phase(A, "run", 60000) && await phase(B, "run", 60000), "the walker calls a demolition, and it is on");
+  await D(A, () => window.__rh.game.brawl.key.click()); await A.getByRole("button", { name: "Ask everyone" }).click(); await wait(B, () => !!window.__rh.game.check.box); await press(B, "ready"); check(await phase(A, "run", 60000) && await phase(B, "run", 60000), "the walker calls a demolition, and it is on");
   const set = await D(A, () => { const v = window.__rh.game.veh; return { up: v.upY, feet: v.tracks.feet.map(f => f.on) }; }); check(set.up > 0.9 && set.feet.some(f => f), "it stands on its feet in the ring", set);
   await aim(A, "Bo"); await D(A, () => { const g = window.__rh.game, w = g.sight.list[1]; w.touch = true; g.sight.press(1); }); const seen = await wait(B, () => window.them("Ann").r && window.them("Ann").r.firing & 32, null, 15000); await A.waitForTimeout(5000); await shot(B, "green"); await D(A, () => { window.__rh.game.sight.list[1].touch = false; });
   const green = await mine(B); check(seen && green.taken, "the green lasers hurt Bo's rig, and Bo sees them", green);

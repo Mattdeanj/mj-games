@@ -336,7 +336,7 @@ export class Game {
     const m = this.world.meta; this.setKid(!!this.settings.kid);
     if (this.race && this.race.setup) { this.race.begin(); this.hud.flash("Race · " + m.name, "Lights, then go. First to the finish " + (this.race.fin >= (this.world.finishS || this.world.length) - 9 ? "at the end of the trail" : "gate, " + ((this.race.fin - (this.world.startS || 0)) / 1609.34).toFixed(1) + " miles on")); }
     else if (this.jobs) this.hud.flash(this.net ? "Recovery jobs together" : "Recovery jobs", m.name + " · " + this.jobs.list.length + (this.jobs.list.length > 1 ? " rigs to pull out" : " rig to pull out"));
-    else if (this.derby) { if (!this.net) this.hud.flash("Demolition derby", "Last rig running wins"); }
+    else if (this.derby) { if (!this.net) this.hud.flash("Demolition derby", this.derby.me && this.derby.me.team ? "Last team running wins" : "Last rig running wins"); }
     else this.hud.flash(m.name, m.arena ? "Ramps, crush cars and a freestyle clock" : this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
     const P = this.app.seat && this.input.pads; this.hud.tip(this.veh.tool ? this.digs.tip(P && P.connected ? P : null, !matchMedia("(pointer: coarse)").matches) : P && P.connected ? this.flies ? this._flyTip(P) : this.walks ? this._walkTip(P) : P.label("gas") + " is gas, " + P.label("brake") + " brakes and reverses. Hold " + P.label("rig") + " for the rest of the rig's controls." : matchMedia("(pointer: coarse)").matches ? this.flies ? this._flyTip() : this.walks ? this._walkTip() : this.rig.cannon ? "Steer left, pedals right. Hold the brake to reverse. Drag the view to aim, then tap Cannon or Guns." : "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : this.flies ? this._flyTip(null, true) : this.walks ? this._walkTip(null, true) : "W A S D or the arrow keys to drive. Hold S to reverse. " + (this.rig.cannon ? "Drag the view to aim, F to fire." : "The rig's controls are bottom left."), 8);
     if (this.rally) this.rally.greet();
@@ -348,7 +348,7 @@ export class Game {
     requestAnimationFrame(this._frame);
     let dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now;      // (a frame can carry a time from before start() ran: the rig then stood dead until it was made up)
     if (this.app.hooks && this.app.hooks.dt) dt = this.app.hooks.dt;
-    if (!this.paused || this.derby && this.derby.link || this.brawl && this.brawl.on) this.tick(dt);      // (a derby with other people does not wait for whoever opened the menu)
+    if (!this.paused || this.derby && this.derby.link || this.net && this.brawl && this.brawl.on) this.tick(dt);      // (a derby with other people does not wait for whoever opened the menu)
     if (this.net) this._net(dt);          // paused or not, the room still hears where this rig is
     if (this.between && !this.paused) { this.between.show(this._rigs(), Math.min(1, this.acc * 60)); try { this.render(); } finally { this.between.back(); } } else this.render();
     this.pace.frame(now, this.paused, Math.hypot(this.veh.v[0], this.veh.v[1], this.veh.v[2]));
@@ -357,7 +357,9 @@ export class Game {
   }
 
   // every rig that is driven a step at a time
-  _rigs() { const l = [this.veh]; for (const c of [...this.rigs(), ...(this.race ? this.race.cars : []), ...(this.derby ? this.derby.cars : [])]) if (c.veh && !c.gone) l.push(c.veh); return [...new Set(l)]; }
+  // Is that somebody on your own side, in a derby or a demolition with teams?
+  pal(veh) { const H = this.derby || this.brawl && this.brawl.on && this.brawl; return !!H && !!veh && H.pal(veh); }
+  _rigs() { const l = [this.veh]; for (const c of [...this.rigs(), ...(this.race ? this.race.cars : []), ...(this.derby ? this.derby.cars : [])]) if (c.veh && !c.gone) l.push(c.veh); if (this.brawl) l.push(...this.brawl.vehs); return [...new Set(l)]; }
 
   // Advance the world by dt seconds (also called directly by the tests).
   tick(dt) {
@@ -396,6 +398,7 @@ export class Game {
       else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { if (/strap/.test(note)) this.hud.say(note, 3); else this.hud.news(note, 3); this.hud.sync(); } }
       this.digs.step(1 / 60);
       if (this.derby) this.derby.step(1 / 60);
+      if (brawl) brawl.step(1 / 60);
       if (this.race) { const note = this.race.step(1 / 60); if (note) this.hud.news(note, 3); }
       // What stands still is looked at every step, not once a drawn frame: at 20 frames a second a rig at 80 mph moves 1.8 m between frames, and went through a tree.
       this._trees(); if (this.city) this.city.solid(this); if (this.polar) this.polar.solid(this.veh, this.rig.w * 0.55);
@@ -998,7 +1001,7 @@ export class Game {
     const R = this.raceSetup ? null : this.race, D = this.drag;      // who can be asked to be ready: for a race on a trail, for a run down the strip
     if (this.harm && this.harm.link && !this.derby && !this.jobs && !this.raceSetup) this.brawl = new Brawl(this);      // a demolition, called on the spot
     const B = this.brawl, for_ = d => d === CALL ? B : R || D && { what: i => D.what(i), go: (i, ids) => D.begin(i, ids) };
-    if (B || R || D) this.check = new ReadyCheck(this, { what: d => (for_(d) || { what: () => "a race" }).what(d), go: (d, ids) => for_(d).go(d, ids), busy: () => !!(B && B.on || R && R.on || D && D.racing()) });
+    if (B || R || D) this.check = new ReadyCheck(this, { what: d => (for_(d) || { what: () => "a race" }).what(d), more: m => B ? B.more(m) : "", go: (d, ids, more) => for_(d).go(d, ids, more), busy: () => !!(B && B.on || R && R.on || D && D.racing()) });
     (n.drivers || []).forEach(d => this._driver(d));
   }
   async _driver(d) {
@@ -1221,6 +1224,11 @@ export class Game {
   }
   // Kid controls on or off, also in the middle of a drive. A run with any of it in is not a time and wins nothing in the logbook.
   // The Damage switch, in the middle of a drive.
+  // A demolition against computers, alone (the menu's Demolition here): what it needs is made the first time.
+  get canSpot() { return !this.net && !this.derby && !this.jobs && !this.raceSetup && !this.kid && !this.done && !(this.race && this.race.on) && !(this.brawl && this.brawl.on) && !(this.busy > 0); }
+  spot() { if (!this.harm) { this.harm = new Harm(this, false); this.harm.ui(); } if (!this.brawl) { this.brawl = new Brawl(this); this.brawl.ui(); } return this.brawl; }
+  // Does this game move that rig?
+  owns(veh) { return veh === this.veh || !this.net || !!(this.brawl && this.brawl.on && this.brawl.owns(veh)); }
   setDamage(on) { if (this.derby || this.brawl && this.brawl.keepDamage(on)) return; if (this.harm) this.harm.turn(on); else if (on) { this.harm = new Harm(this, true); this.harm.ui(); } this.hud.sync(); }
   setKid(on) {
     if (on && !this.kid) { this.kidRun = this.skipped = true; this.kid = new Kid(this); }

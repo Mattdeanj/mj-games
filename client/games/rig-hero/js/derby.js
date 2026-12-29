@@ -6,7 +6,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { Arena } from "./arena.js";
 import { CrowdSound } from "./crowd-sound.js";
-import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, HELD, IDLE, WARN, armsOf, grid, ray, blasted, strike, ceiling, rotors, score, local, turnIn } from "./derby-core.js";
+import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, HELD, IDLE, WARN, armsOf, grid, ray, blasted, strike, ceiling, rotors, score, local, turnIn, mates, seats, TEAMS } from "./derby-core.js";
 import { Scrap, wreckReady } from "./wreck.js";
 import { SAY, CORNERS, takeApart, diagram, paint, looks, shade, smoke, crunch, plate, setPlate } from "./damage-ui.js";
 import { Husk, Fall, leave, pod } from "./batpod.js";
@@ -20,6 +20,7 @@ import { place } from "./race-core.js";
 import { DerbyLink, LEFT } from "./derby-link.js";
 import { RemoteRig } from "./remote.js";
 import { RIG, POD } from "./rigs.js";
+import { tally } from "./teams.js";
 
 const PIT = [38, 25, 13];                 // half its length, half its width, the round of its corners, m
 const LIGHTS = 3.4;                       // seconds from the first call to the start
@@ -38,14 +39,14 @@ export class Derby extends Arena {
   constructor(game) { super(game); this.on = true; game.derby = this; this.w.clay = CLAY; this.setup = game.derbySetup; this.cars = []; this.state = "grid"; this.held = !!game.net; this.t = -LIGHTS; this.names = new Map(); this.hot = 0; this.outAt = -1; this.told = 0; this.link = game.net ? new DerbyLink(this) : null; }
   // ------------------------------------------------------------ the pit (js/arena.js draws it from these)
   _size() { return { floor: PIT, y: this.w.meta.arena.y }; }
-  get show() { return { name: "DEMOLITION DERBY", led: "LAST RIG RUNNING", bank: 0.34, rise: 3.5 }; }
+  get show() { return { name: "DEMOLITION DERBY", led: (this.g.derbySetup.teams || []).some(t => t) ? "TEAM BATTLE" : "LAST RIG RUNNING", bank: 0.34, rise: 3.5 }; }
   _layout() {}
   add(x, z) { this.top = null; const d = this.out(x, z); return d > 0.6 ? Math.min(10, 1.2 + (d - 0.6) * 1.9) : 0; }      // past the wall, only the camera minds
   surf() { return -1; }
 
   async load() {      // the rigs, taken apart so they can be wrecked
     const g = this.g; await wreckReady(); await this._bikes([g.rig.id, ...this.setup.cars.map(c => c.rig)]); this.scrap = new Scrap(g.scene, this, g.parts, g.settings.quality === "low" ? 14 : 30); const env = g.scene.environment;
-    const add = this._add = (c, k) => { c.k = k; c.arms = armsOf(c.rig); c.ready = {}; c.dmg = new Damage(c.rig, c.veh); c.dmg.spare = !c.far && !!c.rig.jet; c.wreck = takeApart(c, this.scrap, g.settings.quality, k === 0, env); c.seen = 0; this.cars.push(c); };
+    this.sides = this.setup.teams || []; const add = this._add = (c, k) => { c.k = k; if (!this.link) c.team = this.sides[k] || 0; c.arms = armsOf(c.rig); c.ready = {}; c.dmg = new Damage(c.rig, c.veh); c.dmg.spare = !c.far && !!c.rig.jet; c.wreck = takeApart(c, this.scrap, g.settings.quality, k === 0, env); c.seen = 0; this.cars.push(c); };
     add({ rig: g.rig, veh: g.veh, model: g.model, name: "You", you: true, man: true }, 0);
     const names = new Map([[g.rig.name, 1]]), seats = this.link ? [] : this.setup.cars;      // (with other people in the pit, who else there is comes later: field)
     for (let k = 0; k < seats.length; k++) {
@@ -76,15 +77,15 @@ export class Derby extends Arena {
   // With other people (js/derby-link.js): everybody who is in this heat, in the same order in every game. S.men: the players'
   // seat numbers; S.rivals: the computer's rigs, which the lead's game drives and the others are shown.
   async field(S, link) {
-    const g = this.g, mine = +link.you.slice(1), cars = [], names = new Map(), id = n => [link.you, ...g.net.drivers.map(d => d.id)].find(i => +i.slice(1) === n), now = () => performance.now(); this.setup = { level: S.level, weapons: S.weapons, seed: S.seed, cars: S.rivals }; this.n = S.men.length + S.rivals.length; const own = this.cars; this.cars = []; g.hud.say("Rigs into the pit…", 3); await this._bikes([...S.rivals.map(c => c.rig), g.rig.id, ...[...g.remotes.values()].filter(Boolean).map(q => q.rig.id)]);
+    const g = this.g, mine = +link.you.slice(1), cars = [], names = new Map(), id = n => [link.you, ...g.net.drivers.map(d => d.id)].find(i => +i.slice(1) === n), now = () => performance.now(); this.setup = { level: S.level, weapons: S.weapons, seed: S.seed, cars: S.rivals }; this.n = S.men.length + S.rivals.length; this.sides = S.teams || []; const own = this.cars; this.cars = []; g.hud.say("Rigs into the pit…", 3); await this._bikes([...S.rivals.map(c => c.rig), g.rig.id, ...[...g.remotes.values()].filter(Boolean).map(q => q.rig.id)]);
     for (let k = 0; k < S.men.length; k++) {
-      const n = S.men[k]; if (n === mine) { own[0].k = k; own[0].id = link.you; cars.push(own[0]); continue; }
+      const n = S.men[k]; if (n === mine) { own[0].k = k; own[0].team = this.sides[k] || 0; own[0].id = link.you; cars.push(own[0]); continue; }
       let r = null; for (const t = now(); !(r = g.remotes.get(id(n))) && id(n) && now() - t < 10000 && !g.gone;) await new Promise(f => setTimeout(f, 100)); if (g.gone) return; if (!r) continue;      // (their model is still coming down)
-      const c = { rig: r.rig, veh: r.veh, model: r.model, name: r.name, far: true, man: true, id: r.id, no: n, r }; r.delay = 0.07; this._add(c, k + 1); c.k = k; cars.push(c);
+      const c = { rig: r.rig, veh: r.veh, model: r.model, name: r.name, far: true, man: true, id: r.id, no: n, r, team: this.sides[k] || 0 }; r.delay = 0.07; this._add(c, k + 1); c.k = k; cars.push(c);
     }
     for (let j = 0; j < S.rivals.length; j++) {
       const rig = RIG[S.rivals[j].rig]; if (!rig) continue; let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); continue; } if (g.gone) return;
-      const k = S.men.length + j, m = (names.get(rig.name) || 0) + 1; names.set(rig.name, m); const name = m > 1 ? rig.name + " (" + m + ")" : rig.name, r = new RemoteRig(g, { id: "c" + k, name, rig: rig.id, gear: [...(S.rivals[j].gear || []), ...(rig.comes || [])] }, rig, asset), c = { rig, veh: r.veh, model: r.model, name, far: !link.leads, id: r.id, r }; r.veh.rain = g.rain; r.delay = 0.09; r.model.root.visible = true; r.near = g.net.local;
+      const k = S.men.length + j, m = (names.get(rig.name) || 0) + 1; names.set(rig.name, m); const name = m > 1 ? rig.name + " (" + m + ")" : rig.name, r = new RemoteRig(g, { id: "c" + k, name, rig: rig.id, gear: [...(S.rivals[j].gear || []), ...(rig.comes || [])] }, rig, asset), c = { rig, veh: r.veh, model: r.model, name, far: !link.leads, id: r.id, r, team: this.sides[k] || 0 }; r.veh.rain = g.rain; r.delay = 0.09; r.model.root.visible = true; r.near = g.net.local;
       this._add(c, k + 1); c.k = k; if (!c.far) { c.drv = new DerbyDriver(S.level, S.seed + k * 13); if (S.weapons && rig.cannon) this.aim(c); } cars.push(c);
     }
     this.watch = !cars.includes(own[0]); if (this.watch) own[0].dmg.dead = "Watching";
@@ -93,13 +94,13 @@ export class Derby extends Arena {
   }
   aim(c) { aimGun(c.veh); }
   // The countdown, or straight into a heat that has been going for t seconds (whoever came late, and watches).
-  begin(t, late = 0) { this.held = false; if (t != null) { this.t = 0; this.heat.t = t; this.state = "run"; this.g.hud.say("A heat is on. You are in the next one.", 5); } else { this.t = -LIGHTS + late; this.g.hud.flash("Demolition derby", this.watch ? "You are in the next one" : "Last rig running wins"); } }
+  begin(t, late = 0) { this.held = false; if (t != null) { this.t = 0; this.heat.t = t; this.state = "run"; this.g.hud.say("A heat is on. You are in the next one.", 5); } else { this.t = -LIGHTS + late; this.g.hud.flash("Demolition derby", this.watch ? "You are in the next one" : this.me.team ? "You are on the " + TEAMS[this.me.team].name + " team" : "Last rig running wins"); } }
   // Somebody has left the room: their rig goes with them.
   remove(c) { c.gone = true; if (c.fall) c.fall.dispose(); if (c.arm) { c.arm.dispose(); c.arm = null; } c.wreck.dispose(); if (c.tag) { this.g.scene.remove(c.tag); c.tag.material.map.dispose(); c.tag.material.dispose(); c.tag = null; } c.veh.p[1] = -999; }
   lost() { for (const c of this.cars) if (c.far && !c.gone) { this.remove(c); c.model.root.visible = false; } this.watch = true; this.me.dmg.dead = this.me.dmg.dead || "Lost connection"; }
   // ------------------------------------------------------------ the rigs on their marks
   stage() {
-    const g = this.g, n = this.n || (this.link ? 6 : this.cars.length || 1); const put = (v, k) => { const q = grid(this, k, n); v.place(q.x, q.z, q.hd); v.winch = v.strap = v.push = null; v.steer = 0; v.rearSteer = 0; v.man = null; for (const w of v.wheels) { w.spin = 0; w.dLat = 0; w.dLong = 0; } for (let i = 0; i < 70; i++) v.step(1 / 60, HOLD); v.events.length = 0; v.damage = 0; };
+    const g = this.g, n = this.n || (this.link ? 6 : this.cars.length || 1); const seat = seats(Array.from({ length: n }, (_, k) => (this.sides || [])[k] || 0)), put = (v, k) => { const q = grid(this, seat[k] ?? k, n); v.place(q.x, q.z, q.hd); v.winch = v.strap = v.push = null; v.steer = 0; v.rearSteer = 0; v.man = null; for (const w of v.wheels) { w.spin = 0; w.dLat = 0; w.dLong = 0; } for (let i = 0; i < 70; i++) v.step(1 / 60, HOLD); v.events.length = 0; v.damage = 0; };
     if (this.link && !this.n) put(g.veh, g.net.slot); else if (this.cars.length) for (const c of this.cars) { if (c.gone || c.far && c.man) continue; put(c.veh, c.k); if (c.r) { c.rest = c.veh.wheels.map(w => w.c); if (c.far) c.r.tag.visible = false; } } else put(g.veh, 0); this.w.boards.length = 0; g.aim = false; g.pi = this.w.nearestOnPath(g.veh.p[0], g.veh.p[2]); g.s = this.w.ns; g.camYaw = g.veh.heading();
   }
   // The key that sets a rig back on its wheels: only for one that is over, and the roof pays for it.
@@ -132,7 +133,7 @@ export class Derby extends Arena {
   }
   // Watching a heat from the outside: the view goes with whoever is still in it. (Our own rig is out of sight and touches nobody.)
   _follow() {
-    if (!this.star || this.star.gone || this.star.dmg.dead && this.heat.t - (this.star.outT ?? 0) > 3) { const was = this.star; this.star = this.heat.left.find(c => c.man && !c.you && !c.gone) || this.heat.left.find(c => !c.gone && !c.you) || was; if (this.star && this.star !== was) this.g.hud.say("Watching " + this.star.name, 3); }
+    if (!this.star || this.star.gone || this.star.dmg.dead && this.heat.t - (this.star.outT ?? 0) > 3) { const was = this.star; this.star = this.heat.left.find(c => mates(c, this.me) && !c.gone) || this.heat.left.find(c => c.man && !c.you && !c.gone) || this.heat.left.find(c => !c.gone && !c.you) || was; if (this.star && this.star !== was) this.g.hud.say("Watching " + this.star.name, 3); }
     this.g.model.root.visible = false; const s = this.star && this.star.veh, v = this.g.veh; if (!s || s.p[1] < -900) return; for (let i = 0; i < 3; i++) { v.p[i] = s.p[i]; v.v[i] = s.v[i]; v.w[i] = 0; } for (let i = 0; i < 4; i++) v.q[i] = s.q[i]; v._basis(); v.fwdSpeed = s.fwdSpeed;
   }
   // ------------------------------------------------------------ weapons
@@ -148,7 +149,8 @@ export class Derby extends Arena {
   // how long until one of your weapons can be used again, and how long that is from the start
   left(id) { return this.state === "run" && this.me ? Math.max(0, (this.me.ready[id] || 0) - this.heat.t) : 0; }
   wait(id) { return WAIT_OF[id] || 1; }
-  targets(veh) { return this.cars.filter(c => c.veh !== veh && !c.gone).map(c => c.veh); }
+  targets(veh) { const me = this.cars.find(c => c.veh === veh); return this.cars.filter(c => c.veh !== veh && !c.gone && !mates(c, me)).map(c => c.veh); }      // (a mine lets the side that laid it by)
+  pal(veh) { return mates(this.cars.find(c => c.veh === veh), this.me); }
   // A round leaves a muzzle at `a` going along `d`. True if it met a rig (js/gadgets.js then draws no dust).
   round(kind, by, a, d) {
     const h = ray(this.cars, by, a, d); if (!h) return false; const x = a[0] + d[0] * h.t, y = a[1] + d[1] * h.t, z = a[2] + d[2] * h.t; this.strike({ kind, by, veh: h.car.veh, power: HELD[kind], at: h.at, dir: d }); if (Math.random() < 0.5) this.scrap.sparks(x, y, z, kind === "cannon" ? 5 : 2); return true;
@@ -163,7 +165,7 @@ export class Derby extends Arena {
   // What js/cannon.js calls too: { kind, by, veh, power, at: in the rig's axes, dir: in the world }
   strike(s) {
     if (this.state === "grid" || !this.setup.weapons && s.kind !== "fire" && !WEAPONS[s.kind].steel) return 0; const c = this.cars.find(q => q.veh === s.veh), by = this.cars.find(q => q.veh === s.by); if (by && by.far && !s.told) return 0;      // (somebody else's shot, seen here: their game says what it hit)
-    if (by && by !== c) by.idle = 0; let d; if (c && c.far) { if (this.state !== "run" || !by) return 0; this.link.strike(by, c, s); d = WEAPONS[s.kind].dmg * (s.power == null ? 1 : s.power) / c.dmg.shrug; } else d = strike(this.cars, s, this.heat.t);
+    if (mates(by, c)) return 0; if (by && by !== c) by.idle = 0; let d; if (c && c.far) { if (this.state !== "run" || !by) return 0; this.link.strike(by, c, s); d = WEAPONS[s.kind].dmg * (s.power == null ? 1 : s.power) / c.dmg.shrug; } else d = strike(this.cars, s, this.heat.t);
     if (d > 8) { this.hot = Math.min(1, this.hot + d * 0.02); if (this.crowd) this.crowd.cheer(Math.min(1, 0.2 + d / 50)); } return d;
   }
   // ------------------------------------------------------------ what the heat has to say
@@ -173,12 +175,12 @@ export class Derby extends Arena {
       const k = Math.min(1, h.vn / 13), v = you.veh, far = Math.hypot(h.x - v.p[0], h.z - v.p[2]); this.crunch(k, mine ? 0 : far); this.hot = Math.min(1, this.hot + k * 0.35);
       if (g.parts) { const n = Math.round(3 + k * 9); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = 1 + Math.random() * 3 * k; g.parts.emit(h.x, this.y0 + 0.3 + Math.random() * 0.8, h.z, Math.cos(a) * s, 0.8 + Math.random() * 1.6, Math.sin(a) * s, 0.42, 0.33, 0.25, 0.4, 0.5 + Math.random() * 0.6, 0.8 + Math.random(), 0.4, 1.6); } }
       if (mine) { if (g.input.pads) g.input.pads.pulse(Math.min(1, 0.2 + k), 110 + k * 160); g.feel.tap(0.25 + k * 0.75, true); } if (this.crowd && h.vn > 6) this.crowd.cheer(0.1 + k * 0.5);
-      const got = h.a === you ? h.db : h.da; if (what === "hit" && mine && got > 9) this._call(got > 26 ? "Massive hit" : got > 16 ? "Big hit" : "Solid hit", got > 16, true);
+      const got = h.a === you ? h.db : h.da; if (what === "hit" && mine && !h.pals && got > 9) this._call(got > 26 ? "Massive hit" : got > 16 ? "Big hit" : "Solid hit", got > 16, true);
     } else if (what === "up") { if (h.a === you) g.hud.say("Back on your wheels. The roof took a beating.", 3); }
     else if (what === "idle") { if (h.a === you) g.hud.say("Counted out: no hits for " + (IDLE + WARN) + " seconds.", 5); }
     else if (what === "out") {
       const c = h.a, by = c.dmg.last; this.crunch(0.9, 12); if (this.crowd) this.crowd.cheer(0.8); if (c === you) { this.outAt = this.heat.t; this._call("You're out", true); g.hud.say(c.pod && !/Counted|Lost/.test(c.dmg.dead) ? "The Batpod is finished. You are off it and in one piece." : c.dmg.dead + ".", 4); } else if (by === you.dmg) this._call(c.name + " wrecked", true, true); else this._call(c.name + (c.dmg.dead === LEFT ? " left" : " is out"), false, true);
-    } else if (what === "won") { this.wonAt = this.heat.t; this.overT = 0; if (h.a === you) { this._call("Last rig running", true); this._fire(); } else if (you.dmg.dead && this.outAt < this.heat.t - 1) this._call(h.a.name + " wins", true); if (this.crowd) this.crowd.cheer(1); }
+    } else if (what === "won") { this.wonAt = this.heat.t; this.overT = 0; if (you.team && !this.watch) { const w = h.a.team === you.team; this._call(w ? "Your team wins" : TEAMS[h.a.team].name + " team wins", true); if (w) this._fire(); } else if (h.a === you) { this._call("Last rig running", true); this._fire(); } else if (you.dmg.dead && this.outAt < this.heat.t - 1) this._call((h.a.team ? TEAMS[h.a.team].name + " team" : h.a.name) + " wins", true); if (this.crowd) this.crowd.cheer(1); }
   }
   _fire() { const a = this.a; this.a = a + 12; this._pyro(); this.a = a; }
   // news: said about others or how hard a hit was, which Announcements in Settings turns off; the lights, a win and your own end always show
@@ -201,7 +203,7 @@ export class Derby extends Arena {
     const D = this.me && this.me.dmg; if (!this.bar || !D) return; const t = Math.max(0, this.heat.t);
     const key = Math.floor(t) + "|" + this.heat.left.length + "|" + looks(D) + this.state; if (!force && key === this._hk) return; this._hk = key;
     paint(this.svg, D);
-    const n = this.heat.left.length; this.leftEl.textContent = D.dead ? "Out" : n + " left"; this.timeEl.textContent = Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0"); this.healthEl.firstChild.style.width = D.health + "%"; this.healthEl.firstChild.style.background = shade(D.health / 100); const f = D.faults[0] || (D.health > 97 ? "All systems good" : "Still running"); if (this.faultEl.textContent !== f) this.faultEl.textContent = f;
+    const n = this.heat.left.length; if (this.me.team || this.watch && this.heat.teams) tally(this.leftEl, this.heat.left.map(c => c.team), this.me.team); else this.leftEl.textContent = D.dead ? "Out" : n + " left"; this.timeEl.textContent = Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0"); this.healthEl.firstChild.style.width = D.health + "%"; this.healthEl.firstChild.style.background = shade(D.health / 100); const f = D.faults[0] || (D.health > 97 ? "All systems good" : "Still running"); if (this.faultEl.textContent !== f) this.faultEl.textContent = f;
   }
 
   // ------------------------------------------------------------ once a frame
@@ -245,12 +247,12 @@ export class Derby extends Arena {
     }
   }
   _board(force) {
-    if (!this.boardX) return; const H = this.heat, L = H ? H.left : [], key = L.length + "|" + this.state + (H && H.done); if (!force && key === this._bk) return; this._bk = key; const x = this.boardX, w = 512, h = 192; x.fillStyle = "#0b0a09"; x.fillRect(0, 0, w, h); x.strokeStyle = "#e0a33a"; x.lineWidth = 6; x.strokeRect(5, 5, w - 10, h - 10); x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#e0a33a"; x.font = "700 34px 'Barlow Condensed', system-ui, sans-serif"; x.fillText(H && H.done ? "LAST RIG RUNNING" : "DEMOLITION DERBY", w / 2, 44); x.fillStyle = "#f2efe6"; x.font = "700 84px 'Barlow Condensed', system-ui, sans-serif"; x.fillText(H && H.done ? H.winner.name.toUpperCase() : H ? L.length + " RUNNING" : "TONIGHT", w / 2, 122, 470); this.boardT.needsUpdate = true;
+    if (!this.boardX) return; const H = this.heat, L = H ? H.left : [], key = L.length + "|" + this.state + (H && H.done); if (!force && key === this._bk) return; this._bk = key; const x = this.boardX, w = 512, h = 192; x.fillStyle = "#0b0a09"; x.fillRect(0, 0, w, h); x.strokeStyle = "#e0a33a"; x.lineWidth = 6; x.strokeRect(5, 5, w - 10, h - 10); x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#e0a33a"; x.font = "700 34px 'Barlow Condensed', system-ui, sans-serif"; x.fillText(H && H.done ? H.teams ? "LAST TEAM RUNNING" : "LAST RIG RUNNING" : "DEMOLITION DERBY", w / 2, 44); x.fillStyle = "#f2efe6"; x.font = "700 84px 'Barlow Condensed', system-ui, sans-serif"; x.fillText(H && H.done ? H.teams ? TEAMS[H.winner.team].name.toUpperCase() + " TEAM" : H.winner.name.toUpperCase() : H ? L.length + " RUNNING" : "TONIGHT", w / 2, 122, 470); this.boardT.needsUpdate = true;
   }
   // ------------------------------------------------------------ how it went
   result() {
     const H = this.heat, n = this.cars.length, live = H.done ? null : H.left, order = H.done ? H.places : [...live.slice().sort((a, b) => b.dmg.health - a.dmg.health), ...H.out.slice().reverse()];
-    const rows = order.map((c, i) => ({ me: !!c.you, name: c.you ? "You" : c.name, rig: c.pod ? "tumbler" : c.rig.id, pos: live && live.includes(c) ? 0 : i + 1, dealt: Math.round(c.dmg.given), wrecks: c.dmg.wrecks, why: c.dmg.dead || "Still running", t: c.outT || H.t, score: score(c.dmg, i + 1, n) })), me = rows.find(r => r.me); return { rows, me, of: n, level: this.setup.level, weapons: this.setup.weapons, link: this.link, watched: this.watch, t: H.t, done: H.done, best: Math.round(this.me.dmg.best) };
+    const rows = order.map((c, i) => ({ me: !!c.you, name: c.you ? "You" : c.name, rig: c.pod ? "tumbler" : c.rig.id, pos: live && live.includes(c) ? 0 : i + 1, dealt: Math.round(c.dmg.given), wrecks: c.dmg.wrecks, why: c.dmg.dead || "Still running", t: c.outT || H.t, team: c.team || 0, won: H.done && H.won(c), score: score(c.dmg, i + 1, n, H.done && H.won(c)) })), me = rows.find(r => r.me); return { rows, me, of: n, level: this.setup.level, weapons: this.setup.weapons, link: this.link, watched: this.watch, teams: H.teams, winner: H.done ? H.winner.team || 0 : 0, side: this.watch ? 0 : this.me.team || 0, t: H.t, done: H.done, best: Math.round(this.me.dmg.best) };
   }
   _card() { const early = !this.heat.done, again = this.carded; this.carded = early ? "early" : "full"; this.g.app.derbyDone(this.result(), { again: !!again, watch: early ? () => { this.watching = true; } : null }); }
   dispose() { for (const h of (this.g.husks || []).slice()) h.clear(); for (const c of this.cars) { if (c.gone) continue; if (c.fall) c.fall.dispose(); if (c.arm) c.arm.dispose(); c.wreck.dispose(); if (c.r) { if (!c.man) { this.g.scene.remove(c.model.root); c.r.dispose(); } } else if (!c.you) { this.g.scene.remove(c.model.root); c.model.dispose(); } if (c.tag) { c.tag.material.map.dispose(); c.tag.material.dispose(); } } if (this.scrap) this.scrap.dispose(); if (this.link) { this.link.dispose(); this.g.app.derbyWait(null); } this.g.derby = null; super.dispose(); }
