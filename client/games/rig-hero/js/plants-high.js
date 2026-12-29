@@ -158,12 +158,25 @@ const CUT = { value: new Float32Array(128).fill(0.5) };
 const OUTLINE = `
 uniform sampler2D uExtra;
 uniform vec4 uSprayCut[32];
+// Limit the footprint on edge-on cards. At very coarse mips a single
+// sample otherwise mixes the crown with its neighbour or the bark row.
+// Both colour and shadow draws use this exact footprint and border.
+vec4 rhSpray(vec2 uv) {
+  vec2 st=uv-vec2(2.,0.);
+  vec2 dx=dFdx(st),dy=dFdy(st);
+  float width2=max(dot(dx,dx),dot(dy,dy));
+  float scale=min(1.,.03125*inversesqrt(max(width2,1e-14)));
+  vec4 sampleRGBA=textureGrad(uExtra,st,dx*scale,dy*scale);
+  vec2 edge=.5-abs(fract(st*4.)-.5);
+  float fade=smoothstep(.0,min(.102,.004+3.*sqrt(width2)),min(edge.x,edge.y));
+  return sampleRGBA*fade;
+}
 float sprayLimit(int i) { return uSprayCut[i/4][i%4]; }
 uniform float uCut[128]; float rhCutAt = 0.5;
 bool rhGone(float a, vec2 u) {
   if(u.x>1.5) {
     vec2 dx=dFdx(u)*2048., dy=dFdy(u)*2048.;
-    float m=clamp(.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6),0.,6.999);
+    float m=clamp(.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6),0.,6.);
     int tile=int(clamp((u.x-2.)*4.,0.,3.))+4*int(clamp(u.y*4.,0.,3.));
     int base=tile*8+int(m);
     rhCutAt=mix(sprayLimit(base),sprayLimit(base+1),fract(m));
@@ -228,7 +241,7 @@ float rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 diffuseColor.rgb *= vShade;
 if (vLuv.x >= 0.0) {
   bool extra=vLuv.x>1.5;
-  vec4 t = extra ? texture2D(uExtra,vLuv-vec2(2.,0.)) : texture2D(uLeaf, vLuv); rhGone(t.a, vLuv); rhCover = clamp((t.a - rhCutAt) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); if (rhCover < 0.05) discard;
+  vec4 t = extra ? rhSpray(vLuv) : texture2D(uLeaf, vLuv); rhGone(t.a, vLuv); rhCover = clamp((t.a - rhCutAt) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); if (rhCover < 0.05) discard;
   diffuseColor.rgb *= 1. + .115*(1.-vExposure);
   rhThin = extra && vLuv.y>.75 ? 0. : 1.;
   if(extra) {
@@ -304,7 +317,7 @@ export function highPlantDepth() {
   m.onBeforeCompile = sh => {
     sh.uniforms.uExtra = EXTRA; sh.uniforms.uSprayCut = SPRAY_CUT; sh.uniforms.uLeaf = LEAVES; sh.uniforms.uCut = CUT;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 luv;\nvarying vec2 vLuv;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLuv = luv;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\nvarying vec2 vLuv;" + OUTLINE).replace("#include <map_fragment>", "if (vLuv.x >= 0.0 && rhGone(vLuv.x>1.5 ? texture2D(uExtra,vLuv-vec2(2.,0.)).a : texture2D(uLeaf, vLuv).a, vLuv)) discard;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\nvarying vec2 vLuv;" + OUTLINE).replace("#include <map_fragment>", "if (vLuv.x >= 0.0 && rhGone(vLuv.x>1.5 ? rhSpray(vLuv).a : texture2D(uLeaf, vLuv).a, vLuv)) discard;");
   };
   m.customProgramCacheKey = () => "plants-high-depth";
   return m;
