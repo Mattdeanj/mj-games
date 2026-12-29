@@ -22,10 +22,10 @@ export function remake(v, rig, gear, world, aids) {
 // Models kept ready, because a Tumbler that breaks cannot wait for one. buildRig takes a loaded model apart, so each serves once: what is
 // taken is loaded again (the file itself is kept, js/rig-model.js).
 export class Stock {
-  constructor(low) { this.low = low; this.of = new Map(); }
+  constructor(low, kit = null) { this.low = low; this.kit = kit; this.of = new Map(); }
   _(rig) { let q = this.of.get(rig); if (!q) this.of.set(rig, q = { have: [], due: 0, want: 0, last: null }); return q; }
   // At least n of this rig ready, now and after each is taken. Settles when they are here.
-  fill(rig, n = 1) { const q = this._(rig); q.want = Math.max(q.want, n); const all = [q.last]; while (q.have.length + q.due < q.want) { q.due++; all.push(loadRig(rig, { low: this.low }).then(a => { q.have.push(a); }, e => console.error(e)).then(() => { q.due--; })); } return q.last = Promise.all(all); }
+  fill(rig, n = 1) { const q = this._(rig); q.want = Math.max(q.want, n); const all = [q.last]; while (q.have.length + q.due < q.want) { q.due++; all.push(loadRig(rig, { low: this.low, kit: this.kit }).then(a => { q.have.push(a); }, e => console.error(e)).then(() => { q.due--; })); } return q.last = Promise.all(all); }
   has(rig) { return this._(rig).have.length > 0; }
   take(rig) { const a = this._(rig).have.shift(); this.fill(rig); return a; }
 }

@@ -2,6 +2,7 @@
 // switch on anywhere else (js/harm.js): the little picture of the rig, the smoke, the crunch, and how finely a body is taken apart.
 import * as THREE from "../vendor/three.module.min.js";
 import { Wreck, Hull } from "./wreck.js";
+import { TEAMS } from "./derby-core.js";
 
 const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const SAY = { radiator: "Radiator holed. Go easy on the gas or the engine cooks.", steering: "Steering bent. It pulls to one side now.", weapons: "Your weapons are knocked out.", heat: "Overheating. The engine will not last." };
@@ -29,12 +30,13 @@ export function paint(svg, D) {
 // Changes when the picture has to be drawn again.
 export const looks = D => Object.values(D.side).map(x => Math.round(x / 6)).join() + "|" + D.wheels.map(x => Math.round(x / 10)).join() + "|" + Math.round(D.health) + "|" + D.faults.join();
 
-// Somebody else's rig: the name over it, with its engine's health under that. c: { name, dmg, veh, said: they are talking }
+// Somebody else's rig: the name over it, with its engine's health under that. c: { name, dmg, veh, said: they are talking, team: the side
+// it is on, whose colour the name and the edge then have }
 export function plate(c) {
   const cv = document.createElement("canvas"); cv.width = 256; cv.height = 80; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.renderOrder = 20; c.cv = cv; drawPlate(c, t); return s;
 }
 function drawPlate(c, t = c.tag.material.map) {
-  const x = c.cv.getContext("2d"), h = c.dmg.health / 100; x.clearRect(0, 0, 256, 80); x.font = "600 34px 'Barlow Condensed', 'Arial Narrow', sans-serif"; const w = Math.min(248, x.measureText(c.name).width + 28), l = 128 - w / 2; x.fillStyle = c.said ? "rgba(255,190,84,.96)" : "rgba(20,18,15,.82)"; x.beginPath(); x.roundRect(l, 2, w, 74, 12); x.fill(); x.fillStyle = c.said ? "#1b1408" : c.dmg.dead ? "#a59c8c" : "#f1e8d6"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(c.dmg.dead ? "OUT" : c.name, 128, 30, 228); x.fillStyle = "rgba(255,255,255,.16)"; x.fillRect(l + 12, 54, w - 24, 11); x.fillStyle = h > 0.72 ? "#8fd07a" : h > 0.4 ? "#ffc65c" : "#ff7a5c"; x.fillRect(l + 12, 54, (w - 24) * h, 11); t.needsUpdate = true; c.shown = Math.round(h * 20);
+  const x = c.cv.getContext("2d"), h = c.dmg.health / 100; x.clearRect(0, 0, 256, 80); x.font = "600 34px 'Barlow Condensed', 'Arial Narrow', sans-serif"; const w = Math.min(248, x.measureText(c.name).width + 28), l = 128 - w / 2; x.fillStyle = c.said ? "rgba(255,190,84,.96)" : "rgba(20,18,15,.82)"; x.beginPath(); x.roundRect(l, 2, w, 74, 12); x.fill(); if (c.team) { x.strokeStyle = TEAMS[c.team].css; x.lineWidth = 5; x.beginPath(); x.roundRect(l + 2.5, 4.5, w - 5, 69, 10); x.stroke(); } x.fillStyle = c.said ? "#1b1408" : c.dmg.dead ? "#a59c8c" : c.team ? TEAMS[c.team].css : "#f1e8d6"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(c.dmg.dead ? "OUT" : c.name, 128, 30, 228); x.fillStyle = "rgba(255,255,255,.16)"; x.fillRect(l + 12, 54, w - 24, 11); x.fillStyle = h > 0.72 ? "#8fd07a" : h > 0.4 ? "#ffc65c" : "#ff7a5c"; x.fillRect(l + 12, 54, (w - 24) * h, 11); t.needsUpdate = true; c.shown = Math.round(h * 20);
 }
 export function setPlate(c, cam) {
   const v = c.veh, h = v.rig.roof - v.cgH + 0.75; c.tag.position.set(v.p[0], v.p[1] + h, v.p[2]); const d = cam.position.distanceTo(c.tag.position), s = Math.max(0.62, Math.min(4, d * 0.052)); c.tag.scale.set(s * 3.2, s, 1); c.tag.material.opacity = Math.min(1, Math.max(0, (d - 3.5) / 3)) * (c.dmg.dead ? 0.55 : 1);
