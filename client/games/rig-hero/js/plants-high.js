@@ -3,11 +3,12 @@
 // and again wherever a kind has no scanned twin.
 import * as THREE from "../vendor/three.module.min.js";
 import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
+import { POCKET, letGo } from "./quality.js";
 
 const BARKS = 3, MEAN = 0.3;       // the pictures are all brought to this brightness; the plant's own colour is on its corners
 const LEAVES = { value: null }, LEAVES_N = { value: null }, BARK = { value: null }, BARK_N = { value: null };
 const at = f => new URL("../textures/high/" + f, import.meta.url);
-const picture = async f => { const r = await fetch(at(f)); if (!r.ok) throw new Error(f + " " + r.status); return createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" }); };
+const picture = async (f, most) => { const r = await fetch(at(f)); if (!r.ok) throw new Error(f + " " + r.status); return createImageBitmap(await r.blob(), Object.assign({ colorSpaceConversion: "none", premultiplyAlpha: "none" }, most ? { resizeWidth: most, resizeHeight: most, resizeQuality: "high" } : null)); };
 
 const WILD = { value: null }, WILD_CUT = { value: new Float32Array(128).fill(.5) };
 const EXTRA = { value: null }, SPRAY_CUT = { value: new Float32Array(128).fill(.5) };
@@ -20,14 +21,14 @@ export function highPlants(aniso = 8) {
     .catch(() => (loading = null)));
 }
 async function sheet(name, color, aniso) {
-  const t = new THREE.Texture(await picture(name)); t.flipY = false; t.premultiplyAlpha = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = aniso;
+  const t = letGo(new THREE.Texture(await picture(name, POCKET && name === "leaves.webp" ? 2048 : 0))); t.flipY = false; t.premultiplyAlpha = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = aniso;
   if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
 async function stack(name, color, aniso) {
   const ims = await Promise.all(Array.from({ length: BARKS }, (_, i) => picture(name + i + ".webp"))), n = ims[0].width, all = new Uint8Array(n * n * 4 * BARKS);
   const c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d", { willReadFrequently: true });
   ims.forEach((im, i) => { g.drawImage(im, 0, 0); im.close(); all.set(g.getImageData(0, 0, n, n).data, i * n * n * 4); });
-  const t = new THREE.DataArrayTexture(all, n, n, BARKS); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso;
+  c.width = c.height = 0; const t = letGo(new THREE.DataArrayTexture(all, n, n, BARKS)); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso;
   if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
 

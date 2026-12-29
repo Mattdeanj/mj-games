@@ -11,6 +11,33 @@ export const HIGH_NOTE = "High is being built for gaming computers and is not re
 const LOOK = 2;      // which meaning of the three names a save was written under
 const STRUGGLED = 0.6;      // the old Medium was already down to about its smallest picture on this device (js/pace.js)
 
+// A phone or tablet on High. It has a computer's look but not its memory: iOS closes a page that holds too much (High held
+// 1.5 GB on the Amazon road), so there the shadow, ground, leaf and cloud pictures are half as wide, and the page's own copy
+// of a picture is let go once the graphics chip has it. `?pocket=1` or `0` tries either on any device.
+export const POCKET = typeof window !== "undefined" && (p => p === "1" || (p !== "0" && matchMedia("(pointer: coarse)").matches))(new URLSearchParams(location.search).get("pocket"));
+export function letGo(t) {
+  if (POCKET) t.onUpdate = () => { const im = t.image; t.onUpdate = null; if (!im) return; if (im.close) im.close(); else if (im.getContext) im.width = im.height = 0; else if (im.data) im.data = null; };
+  return t;
+}
+// A phone that High closes comes back to the start with no word of why, and would close again on the next drive. So a drive
+// on High there leaves a note until it has run for a while; a note still lying there when the game opens means it was closed.
+const NOTE = "rig-hero-high-try", HELD = 25000;
+export const Trial = {
+  t: 0,
+  begin() { clearTimeout(this.t); try { localStorage.setItem(NOTE, "1"); } catch (e) { /* private mode */ } if (!this.on) { this.on = true; addEventListener("pagehide", () => this.end()); document.addEventListener("visibilitychange", () => { if (document.hidden) this.end(); }); } },
+  running() { clearTimeout(this.t); this.t = setTimeout(() => this.end(), HELD); },
+  end() { clearTimeout(this.t); try { localStorage.removeItem(NOTE); } catch (e) { /* private mode */ } },
+  closed() { let n = null; try { n = localStorage.getItem(NOTE); } catch (e) { /* private mode */ } this.end(); return n === "1"; },
+};
+export const CALMED = "High was too much for this device last time, so Graphics is back on Medium.";
+// Fills texture `t` with a picture brought down to `size`, its see-through part kept apart from its colours (a canvas would mix them).
+export function fetchSmall(t, url, size) {
+  fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    .then(b => createImageBitmap(b, { colorSpaceConversion: "none", premultiplyAlpha: "none", imageOrientation: "flipY", resizeWidth: size, resizeHeight: size, resizeQuality: "high" }))
+    .then(im => { t.flipY = false; t.image = im; t.needsUpdate = true; letGo(t); }).catch(() => {});
+  return t;
+}
+
 const TEST = typeof window !== "undefined" && !!window.RH_HIGH;
 export const highOpen = params => HIGH_READY || TEST || !!(params && params.get("high") === "1");
 

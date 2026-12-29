@@ -7,11 +7,13 @@
 // one lights, and reads its shade from whichever picture is the finest that holds the spot. With any other number of
 // suns the shared code does what it always did, so Low and Medium, the garage and the arena's fill light are untouched.
 import * as THREE from "../vendor/three.module.min.js";
+import { POCKET } from "./quality.js";
 
+const DOTS = POCKET ? 2048 : 4096;
 const PARTS = [      // half: metres from the rig to the edge; every: frames between drawings (only the near one has moving wheels in it)
-  { half: 30, size: 4096, reach: 160, bias: -0.00025, normal: 0.035, every: 1 },
-  { half: 120, size: 4096, reach: 420, bias: -0.0002, normal: 0.14, every: 2 },
-  { half: 480, size: 4096, reach: 1100, bias: -0.0002, normal: 0.55, every: 5 },
+  { half: 30, size: DOTS, reach: 160, bias: -0.00025, normal: 0.035, every: 1 },
+  { half: 120, size: DOTS, reach: 420, bias: -0.0002, normal: 0.14, every: 2 },
+  { half: 480, size: DOTS, reach: 1100, bias: -0.0002, normal: 0.55, every: 5 },
 ];
 export const FAR_SHADE = PARTS[2].half;
 
