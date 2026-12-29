@@ -600,3 +600,16 @@ Checked: back (with the trail map), gamepad, garage-return, workshop, trip, touc
 together, derby-online.
 
 Known and left: not tried on a real phone. Inside a frame (the phone copy) the phone's own back is not handled.
+
+## 2026-12-29, 00:50 to 01:45 Denver: the new High trees (PR 162)
+
+Read and compared side by side with main: Black Bear Pass, the jungle, Salt Lake City and Boston, plus the hardwood trail's oaks on
+their own. Clear at `5ca02b34`, with no fix of ours. The first head, `1d35e6d4`, drew a High frame on t38 about three times slower than
+main in software drawing. Its own thread found and mended that (the shadow pictures read the leaf sheet the dear way); the review had
+not timed frames. **Time a frame against main, not only its calls and triangles, when a shader changes.**
+
+Checked on the first head: high on t9, t38, k10 and k20, trees, trail-trees, offline-update, types, syntax. Again on the last one: high on t9
+and k20, types, syntax, pictures of the aspens. Its thread ran high on t38 and k10 and trees on it, and measured the frame times.
+
+Known and left: never drawn on a real graphics chip. `memory.mjs high` kept 17 MB after Salt Lake City in the full run (on main too), but
+not in four shorter runs; cause not found.
