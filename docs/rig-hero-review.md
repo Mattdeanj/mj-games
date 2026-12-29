@@ -543,10 +543,17 @@ Known and left:
 - `high` takes a trail's id; the arena is `k4`. For true High in a test, save `look: 2` beside the quality, or the old High
   is taken for the new Medium.
 
-## 2026-12-28, 16:30 to 18:00 Denver: the garage's way back, the opening, the walker's sticks, stock as the default, sound, levels (PRs 138, 142 to 149)
+## 2026-12-28, 16:30 to 18:15 Denver: the garage's way back, the opening, the walker's sticks, stock as the default, sound, levels, the helicopter, the bulldozer and the excavator (PRs 138, 142 to 151)
 
 First push, PR 147 (`09e08467`): PRs 142 and 143. Second, PR 149 (`3f29fd88`): the start screen, its sound and the menu's
-tune, with PR 146 inside. Third, the join of 138 (with 144), 145 and 148 on top of those. All read; nothing had to be fixed.
+tune, with PR 146 inside. Third, the join of 138, 144 (flashes and
+the hit sign), 145, 148, 150 (the helicopter) and 151 (the bulldozer, the excavator and ground that moves) on top of those. All
+read, and every place where 150 and 151 met. Fixed:
+- **A broken dig message could hold a friend's game up for good.** The count inside it was believed, and one below zero went
+  round for ever (`js/earth-link.js`, `take`). The server only checks that a message is numbers.
+- `tests/digger-online.mjs` dug on bare rock; it looks for soft ground, and compares a blade with its own driver's game.
+- `tests/reverse.mjs` held the walker to a car's pace, and steered the helicopter like a car.
+
 Where 142 and 145 meet in `js/app.js`, the rivals' cards, the convoy rig and your own race card all ask `isStock`.
 
 Checked: about 55 checks on the join, types, 306 server tests, updates from the live site as a phone does them, and pictures of
@@ -558,3 +565,4 @@ Known and left:
 - `opening` leaves too early for its check when other checks run beside it. Run it alone; so with `online`, `friends`,
   `together`, `race-online` and `camp`.
 - The Tumbler, the tank and the walker as derby rivals were not measured level by level, only ordinary rigs.
+- Who wins a demolition with the helicopter, the bulldozer or the excavator in it was not measured level by level either.
