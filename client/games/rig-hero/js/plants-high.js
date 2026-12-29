@@ -107,7 +107,7 @@ class Plants {
   constructor(bin) {
     const n = new DataView(bin).getUint32(0, true); this.head = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, n))); this.bin = bin; this.start = 4 + n; CUT.value.set(this.head.cut);
   }
-  custom(type) { return ["canopy","kapok","cecropia","acai","banana"].includes(type); }
+  custom(type) { return ["canopy","kapok","cecropia","acai","banana","scots"].includes(type); }
   has(type) { return this.custom(type) || type === "birch" || type !== "cut" && type in this.head; }
   far(type) { return this.custom(type) || type === "birch" || this.head[type][1].length > 0; }
   // `old`: the plant this one stands in for, whose height it keeps (a trunk is hit, and flown over, where the old one was)
@@ -264,6 +264,19 @@ if (vLuv.x >= 0.0) {
   diffuseColor.rgb *= t.rgb / ${MEAN.toFixed(2)};
   rhBu=vec2(vLuv.x,-vLuv.y);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.12, 0.4, t.g * (0.5 + 0.5 * vLn.y)) * 0.85);
+} else if (vLuv.x < -10.5) {
+  float blend=smoothstep(.32,.74,abs(normalize(vLn).x));
+  vec2 st=mix(vLp.xy,vLp.zy,blend);
+  st+=.026*rhN(vLp*8.);
+  vec2 a=st*vec2(1.16,.69), b=st*vec2(1.34,.94);
+  vec2 grey=vec2(.255,.755)+fract(a)*.24;
+  vec2 orange=vec2(.505,.755)+fract(b)*.24;
+  vec3 old=textureGrad(uWild,grey,dFdx(a)*.24,dFdy(a)*.24).rgb;
+  vec3 young=textureGrad(uWild,orange,dFdx(b)*.24,dFdy(b)*.24).rgb;
+  float peel=smoothstep(2.65,5.6,vLp.y+1.36*(rhN(vLp*3.)-.5));
+  rhBu=st;
+  rhBump=texture(uBarkN,vec3(st,0.)).rgb*2.-1.;
+  diffuseColor.rgb*=mix(old,young,peel)*(.72+.48*rhN(vLp*43.));
 } else if (vLuv.x < -7.) {
   vec2 st=vec2(dot(vLp.xz,vec2(.79,.61)),vLp.y);
   rhBu=st;

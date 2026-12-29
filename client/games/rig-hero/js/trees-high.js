@@ -617,7 +617,7 @@ export async function wildSheet(aniso,cuts) {
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=2048;
   const c=canvas.getContext("2d",{willReadFrequently:true});
-  for(const id of [0,1,2,3,4,5,6,7,8,9,12]) {
+  for(const id of [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]) {
     c.save(); c.translate(id%4*512,(id>>2)*512);
     c.beginPath(); c.rect(5,5,502,502); c.clip();
     wildPaint(c,id); c.restore();
@@ -651,6 +651,57 @@ function wildPaint(c,id) {
       line(tip*t,-L*t,tip*t+s*w*.76*Math.sin(3.6*t+.36),-L*(t+.13),.8,150);
     }
     c.restore();
+  }
+  if(id===13 || id===14) {
+    // Broken courses with common corners and inset plates. The upper
+    // copper scales run across the grain, the older grey plates along it.
+    const red=id===14, dx=red?83:43, dy=red?28:94;
+    c.fillStyle=red?"#70391f":"#362e29"; c.fillRect(0,0,512,512);
+    const rows=[];
+    for(let j=-1;j<=512/dy+1;j++) {
+      const row=[];
+      for(let k=-1;k<=512/dx+1;k++) row.push([(k+r()*.64)*dx,(j+r()*.53)*dy]);
+      rows.push(row);
+      if(rows.length===1) continue;
+      const prev=rows[rows.length-2];
+      for(let i=1;i<row.length;i++) {
+        const pts=[prev[i-1],prev[i],row[i],row[i-1]];
+        const l=92+Math.floor(r()*63);
+        c.fillStyle=red?"rgb("+(l+55)+","+Math.round(l*.84)+","+Math.round(l*.49)+")":
+          "rgb("+(l+6)+","+l+","+(l-13)+")";
+        c.beginPath();
+        for(let k=0;k<4;k++) {
+          const [x,y]=pts[k], [u,v]=pts[(k+1)%4];
+          c.lineTo(x,y); c.lineTo((x+u)*.5+4*r(),(y+v)*.5+4*r());
+        }
+        c.closePath(); c.fill();
+        c.strokeStyle=red?"#713e28":"#3d322d"; c.lineWidth=red?1.9:4; c.stroke();
+        const [x,y]=prev[i-1], [u,v]=prev[i];
+        c.strokeStyle=red?"#f3bf86":"#b7af99"; c.lineWidth=1.6;
+        c.beginPath(); c.moveTo(x+4,y+4); c.lineTo(u-6,v+4); c.stroke();
+        for(let k=0;k<7;k++) {
+          const X=x+r()*dx,Y=y+r()*dy;
+          c.strokeStyle=k%2?"#251a154f":"#ffebba44"; c.lineWidth=.8+r();
+          c.beginPath(); c.moveTo(X,Y); c.lineTo(X+dx*r()*.19,Y+dy*r()*.48); c.stroke();
+        }
+      }
+    }
+    return;
+  }
+  if(id===10 || id===11) {
+    // Short pairs of needles radiating from the last growth on each twig.
+    line(256,505,252,99,9,91);
+    for(let j=0;j<(id===10?9:14);j++) {
+      const y=450-j*(id===10?40:26), s=j%2?1:-1;
+      const x=256+s*(89+79*r()), Y=y-64-54*r();
+      line(256,y,x,Y,5,105);
+      for(let i=0;i<49;i++) {
+        const t=.45+.55*r(), X=256+(x-256)*t,h=y+(Y-y)*t;
+        const a=s*(.52+3.6*(r()-.5)), L=24+54*r();
+        for(const f of [a,a+.14]) line(X,h,X+Math.sin(f)*L,h-Math.cos(f)*L,2.3+r()*1.6,97+Math.floor(69*r()));
+      }
+    }
+    return;
   }
   if(id===12) return undergrowth(c,16);
   if(id===8 || id===9) {
@@ -763,18 +814,24 @@ export function rainTree(g,type,v,low) {
       if(!ring) tops.push(ring=new THREE.Box3());
       ring.expandByPoint(q);
     }
+    if(type==="scots") {
+      uv.setXY(i,-11,0); C.setXYZ(i,.87,.84,.8);
+      continue;
+    }
     uv.setXY(i,palm||hand?-8:giant?-9:-10,0);
     C.setXYZ(i,...wood);
   }
   const ends=tops.map(box=>box.getCenter(new V())).sort((a,b)=>b.y-a.y);
   const base=ends[0]||new V(0,2.5,0);
-  if(palm) {
+  if(type==="scots") {
+    scotsCrown(b,base,H,v,low);
+  } else if(palm) {
     for(const end of ends.slice(0,3)) {
       const hub=end.clone(); hub.y+=.55;
       b.rod(end,hub,.072,.044,[.126,.16,.031]);
       for(let j=0;j<9;j++) {
         const a=j*2.4+.32*r(), l=1.86+.7*r(), rise=2.25+1.18*r();
-        plume(b,hub,a,l,rise,rise+1.27-.21*j,.43+.12*r(),dye(green,.72+j*.063),5,low?(end===base && keep.length<=156?2:1):6,low?0:.24);
+        plume(b,hub,a,l,rise,rise+1.27-.21*j,.43+.12*r(),dye(green,.72+j*.063),5,low?(end===base && keep.length<=156?2:1):4,low?0:.24);
       }
     }
   } else {
@@ -821,7 +878,7 @@ export function rainTree(g,type,v,low) {
             const end=move(fork,angle,l,l*(lift+detail()*.76-.52));
             const young=detail()<.035;
             b.fan(move(fork,angle,-.12,-.12),end,radial(angle+1.57,l*.64,(detail()-.5)*l),
-              young?[.19,.079,.032]:dye(tint,.82+.4*detail()),16+(k<2?2:0)+j%2,.13);
+              young?[.19,.079,.032]:dye(tint,.82+.4*detail()),16+(k<2?2:0)+j%2,k===0?.13:0);
           }
         }
       }
@@ -858,7 +915,7 @@ export function rainTree(g,type,v,low) {
   }
   // Soft saplings and climbing shoots share the tree batch. Keep the
   // outer leaves tucked against the bole and below the driver's eye.
-  if(!low && !palm && v%4!==2) {
+  if(!low && !palm && type!=="scots" && v%4!==2) {
     const shoots=random(529+v*319);
     for(let j=0;j<(giant?3:2);j++) {
       const a=v+j*2.76+shoots(), d=giant?.43:hand?.14:.26;
@@ -875,8 +932,54 @@ export function rainTree(g,type,v,low) {
   }
   b.finish(keep);
   // Match the original crown height without stretching the collision zone.
-  const pos=g.attributes.position, scale=(H-2.51)/(g.boundingBox.max.y-2.51);
-  for(let i=0;i<pos.count;i++) if(pos.getY(i)>2.51) pos.setY(i,2.51+(pos.getY(i)-2.51)*scale);
+  const pos=g.attributes.position, anchor=Math.max(2.51,base.y);
+  const scale=(H-anchor)/Math.max(.001,g.boundingBox.max.y-anchor);
+  for(let i=P.count;i<pos.count;i++) if(pos.getY(i)>anchor)
+    pos.setY(i,anchor+(pos.getY(i)-anchor)*scale);
   g.computeBoundingBox();
   return g;
+}
+
+// Both distances follow the same bent leader and branch tips. The twig
+// stream is separate so omitting the finer wood cannot move the outline.
+function scotsCrown(b,base,H,v,low) {
+  const r=random(319*v+289), twig=random(131*v+159);
+  const copper=[.318,.133,.054], dark=[.114,.073,.046];
+  let last=base, collar=base;
+  for(let i=0;i<9;i++) {
+    const t=i/8, a=i*2.4+.72*r(), w=.112-.093*t;
+    const next=move(base,v+.72*i,.37*t,(H*.949-base.y)*(i+1)/9);
+    if(!low) b.rod(last,next,w,w-.009,copper,5);
+    else if(i%3===2) {
+      b.rod(collar,next,w+.024,w-.009,copper);
+      collar=next;
+    }
+    const reach=(1.45+.55*r())*(1-.87*t*t);
+    const knee=move(last,a+.71*(i%2?1:-1),reach*.45,-.21+.22*r());
+    const end=move(last,a,reach,.26+.52*r());
+    const col=dye([.055,.112,.055],.73+.39*t+.17*r());
+    if(low) {
+      const n=radial(a,1,.24).normalize(), side=radial(a+1.57,.048);
+      const k=b.point(last.clone().sub(side),n,copper);
+      b.point(last.clone().add(side),n,copper); b.point(end,n,copper); b.face(k,k+1,k+2);
+      for(let j=0;j<2;j++) b.fan(move(end,a,-.63,-.29),move(end,a,.66,.84),
+        radial(a+1.57+j*1.23,1.07,j*.45),col,27);
+    } else {
+      const bend=knee.clone().lerp(end,.56); bend.y+=.21;
+      b.rod(last,knee,.051,.036,copper,4);
+      b.rod(knee,bend,.036,.025,dark);
+      b.rod(bend,end,.026,.013,dark);
+      for(let j=0;j<6;j++) {
+        const yaw=a+j*2.4, origin=j===0?knee:j===1?bend:end;
+        const shoot=move(origin,yaw,.23+.35*twig(),.09+.32*twig());
+        b.rod(origin,shoot,.015,.005,dark);
+        for(let k=0;k<3;k++) {
+          const dir=yaw+k*2.1+.3*twig();
+          b.fan(shoot,move(shoot,dir,.28+.21*twig(),.22+.4*twig()),
+            radial(dir+1.57,.34,.25*(twig()-.5)),dye(col,.84+.3*twig()),26+k%2,.069);
+        }
+      }
+    }
+    last=next;
+  }
 }
