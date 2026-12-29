@@ -9,7 +9,9 @@
 const NOT = new Set(["rig", "world", "gear", "kit", "eng", "harm", "events", "winch", "strap", "strap2", "mire", "push", "rain", "fine"]), SELF = new Set(["g", "veh", "v", "w"]);      // SELF: a part's way back to its rig (the rig's own `v` and `w` are lists)
 const list = a => Array.isArray(a) || ArrayBuffer.isView(a), plain = o => !!o && (Object.getPrototypeOf(o) === Object.prototype);
 const fresh = o => { const n = {}; for (const k of Object.keys(o)) { const q = o[k]; if (q === null || typeof q !== "object" && typeof q !== "function") n[k] = q; else if (list(q)) n[k] = q.slice(); else if (plain(q)) n[k] = fresh(q); } return n; };
-const skip = (k, a) => NOT.has(k) || typeof a === "function" || SELF.has(k) && a && typeof a === "object" && !list(a);
+// Another rig held by this one, or a list of them (everybody near it, in a room or a race): theirs, and they point back at this one.
+const other = a => !!a && typeof a === "object" && (Array.isArray(a) ? a.some(other) : !!(a.rig && a.wheels && a.p));
+const skip = (k, a) => NOT.has(k) || other(a) || typeof a === "function" || SELF.has(k) && a && typeof a === "object" && !list(a);
 // A rig as it is at this moment, apart from the one that is driven: putting the old drive away lands a rig that flies and mends one that is broken.
 export function still(o) {
   if (!o || typeof o !== "object" || o instanceof Map || o instanceof Set) return o; if (ArrayBuffer.isView(o)) return o.slice(); if (Array.isArray(o)) return o.map(still);

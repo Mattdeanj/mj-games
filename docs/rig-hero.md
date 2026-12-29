@@ -925,7 +925,8 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   `Game.canRedraw` says where that waits for the next drive: races, derby, demolition, rally, a drag or freestyle run, on a
   ferry, in the Batpod. LESSON: a new vehicle shares its spec tables with the old one, so copies are taken with `still()`
   before the old game is cleared, and only values that differ are written. Checks: `tests/same-spot.mjs` (`ONLY=trail,spot`
-  runs parts), `tests/same-state.mjs` (every rig, no browser), `tests/settings-live.mjs` (every other row in Settings).
+  runs parts), `tests/same-state.mjs` (every rig, no browser), `tests/settings-live.mjs` (every other row in Settings),
+  `tests/same-room.mjs` (in an online room: rigs there hold each other, so a copy must never follow one rig into another).
 - `js/post.js` is the finishing pass (Medium and High; `?post=0` turns it off): the frame is drawn to a half-float target,
   then one pass adds crease shading from the depth picture (High only), glow from a quarter-size blur, sun-warmed haze
   with distance, contrast and a vignette. High also widens the shadow area. Far ground gets broad patches, bedding and
