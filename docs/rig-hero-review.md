@@ -542,3 +542,19 @@ Known and left:
 - `brawl-split` on High misses the result card on a machine without a graphics chip: it has come and gone by then.
 - `high` takes a trail's id; the arena is `k4`. For true High in a test, save `look: 2` beside the quality, or the old High
   is taken for the new Medium.
+
+## 2026-12-28, 16:30 to 18:00 Denver: the garage's way back, the opening, the walker's sticks, stock as the default, sound, levels (PRs 138, 142 to 149)
+
+First push, PR 147 (`09e08467`): PRs 142 and 143. Second, PR 149 (`3f29fd88`): the start screen, its sound and the menu's
+tune, with PR 146 inside. Third, the join of 138 (with 144), 145 and 148 on top of those. All read; nothing had to be fixed.
+Where 142 and 145 meet in `js/app.js`, the rivals' cards, the convoy rig and your own race card all ask `isStock`.
+
+Checked: about 55 checks on the join, types, 306 server tests, updates from the live site as a phone does them, and pictures of
+the walker at camp, on the lot and in the shop on a phone, a phone on its side and a laptop.
+
+Known and left:
+- `engine-output` fails on the walker, before this work as well (974 of 1,050 hp, now 717): legs on flat pavement never ask
+  for all of it. The check would have to leave legs out, as it does tracks.
+- `opening` leaves too early for its check when other checks run beside it. Run it alone; so with `online`, `friends`,
+  `together`, `race-online` and `camp`.
+- The Tumbler, the tank and the walker as derby rivals were not measured level by level, only ordinary rigs.
