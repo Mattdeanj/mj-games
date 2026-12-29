@@ -26,6 +26,9 @@ export class Back {
       if (this.at < was) this._system();
       this.sync();
     });
+    // In the tap itself, once the key has done its work: a phone busy with the next screen may draw no frame for a while, and a
+    // quick back before the entry was there left the game. The frames see to whatever opens by itself.
+    addEventListener("click", () => this.sync());
     const loop = () => { requestAnimationFrame(loop); this.sync(); }; requestAnimationFrame(loop);
   }
   _mark() { const s = history.state; return s && s.rh > 0 ? s.rh : 0; }

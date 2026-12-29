@@ -61,6 +61,8 @@ for (const [x, y, dx, dy] of [[0, 0, 16, 10], [0, -24, 0, 0]]) {
   await reach("home", "a rough tap " + [x, y, dx, dy]);
 }
 console.log("rough taps");
+// back at once after a key, before the page has drawn anything: the way in is already there to go back over
+await home(); assert.deepEqual(await page.evaluate(() => { const a = window.__rh, k = [...document.querySelectorAll("#menu .tile")].find(e => /Settings/.test(e.textContent)), was = a.back.at; k.click(); return [was, a.back.at]; }), [0, 1], "a step in is known in the tap itself"); await page.evaluate(() => history.back()); await reach("home", "a very quick back");
 // called off while the server is being reached: nobody is taken into the room after all
 await home(); assert.equal(await page.evaluate(async () => { const a = window.__rh; a.save.name = "Ann"; let go, shut = 0, made = 0; a._link = () => new Promise(r => { go = () => r({ peek: async () => ({}), create: async () => { made++; }, close() { shut++; } }); });
   a.onlineSheet(); if (!a._netMsg || !a._netMsg.isConnected) { const m = a._netMsg = document.createElement("p"); a.openSheet(m); } const p = a.hostRoom("t34"); a.back.press(); go(); await p; return [shut, made, !!a._loading, !!a.game].join(); }), "1,0,false,false", "a room called off");

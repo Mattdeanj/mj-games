@@ -586,3 +586,17 @@ Known and left:
 - The derby crash itself was never seen here, only the memory that was not given back. A real phone has not tried it.
 - When the driver whose game runs the computers loses the connection, they stand still for up to 12 seconds, until
   another game takes over.
+
+## 2026-12-28, 20:15 to 2026-12-29, 01:00 Denver: the menu's tune, the Wrangler at camp, the camp's labels, and one Back (PRs 158, 153, 159, 160)
+
+PR 158 (the tune with banjo and whistling) needed nothing: its loop has no jump and it is as loud as the last one. PR 153 squeezed the
+Friends label at the screen's edge (`width: max-content` in `css/camp.css`). PR 159 put right what the last review missed: team
+battles' `.spot` in `css/app.css` also caught the camp's labels. Look at the start screen after any change to the css. PR 160 is here. Fixed in it:
+- **A quick back right after a key could still leave the game** (`js/back.js`). The history entry for a step in was added with the next
+  drawn frame, and a phone busy with the next screen may draw none for a while. It is now added in the tap itself. Found by pressing
+  random keys and backs for a minute: 4 of 9 rounds left the game before, none of 6 after. `tests/back.mjs` looks for it.
+
+Checked: back (with the trail map), gamepad, garage-return, workshop, trip, touch, camp, leave, opening, menu-music, race-ui, split, friends,
+together, derby-online.
+
+Known and left: not tried on a real phone. Inside a frame (the phone copy) the phone's own back is not handled.
