@@ -204,19 +204,22 @@ const TIRED = 120; export const tired = t => t < TIRED ? 1 : Math.min(6, 1 + (t 
 // Every pair of rigs that touch, once a step: contact.js moves them, this hurts them. cars: [{ veh, dmg }].
 // A car that is `far` belongs to another player's game (js/derby-link.js), which works out what a hit does to it: here only
 // the other of the two is moved and hurt, and `ram` is called so that game can be told.
+// Rigs on the same side (`team` 1 or 2; 0, or none, is every rig for itself) shove each other but never hurt each other.
+export const mates = (a, b) => !!(a && b && a !== b && a.team && a.team === b.team);
 const FAR_PAIR = 0.6;      // seconds in which two reports of a touch, one from each game, are the same crash
 const ECHO = 0.35;          // and in which the first of them has said all there is about who is thrown where
 export const pairKey = (i, j) => Math.min(i, j) * 16 + Math.max(i, j);
-export function clash(cars, t, told, ram) {
+// only(a, b): which pairs to look at, where something else sees to the rest (a demolition on the spot: js/brawl.js).
+export function clash(cars, t, told, ram, only) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
-    let A = cars[i], B = cars[j]; if (A.far && B.far || A.gone || B.gone) continue; const apart = !!(A.far || B.far); if (A.far) [A, B] = [B, A]; const a = A.veh, b = B.veh;
+    let A = cars[i], B = cars[j]; if (A.far && B.far || A.gone || B.gone || only && !only(A, B)) continue; const apart = !!(A.far || B.far); if (A.far) [A, B] = [B, A]; const a = A.veh, b = B.veh;
     const va = [a.v[0], a.v[2]], vb = [b.v[0], b.v[2]], key = i * 16 + j, C = cars.last || (cars.last = new Map()), e = C.get(key), wy = a.w[1], vn = touch(a, b, apart); if (vn < SOFT) continue;
     if (apart && e && t - e.t < ECHO) { a.v[0] = va[0]; a.v[2] = va[1]; a.w[1] = wy; }      // (the other rig is still shown as it was before this very crash: it does not throw ours again)
     // each pair is one crash at a time: the grinding after it is not twenty more
     if (e && t - e.t < (apart ? FAR_PAIR : 0.25) && vn < e.vn * 1.3) continue; C.set(key, { t, vn });
     const nx = HIT.nx, nz = HIT.nz, ia = Math.max(0, -(va[0] * nx + va[1] * nz)), ib = Math.max(0, vb[0] * nx + vb[1] * nz), sum = ia + ib || 1, y = (Math.max(a.p[1] - a.cgH + 0.65, b.p[1] - b.cgH + 0.65));
     const hit = (X, Y, into, sx) => { const d = crash(vn, X.veh.mass, heft(Y.veh), into) * tired(t) * (Y.veh.tool ? Y.veh.tool.hits : 1); if (!d || !X.dmg) return 0; if (X.far) return d / X.dmg.shrug; return X.dmg.take({ dmg: d, kind: "ram", by: Y.dmg, at: local(X.veh, HIT.px, y, HIT.pz), dir: turnIn(X.veh, nx * sx, 0, nz * sx) }, t); };
-    const da = hit(A, B, ia / sum, 1), db = hit(B, A, ib / sum, -1); if (apart && ram) ram(A, B, { vn, into: ib / sum, at: local(b, HIT.px, y, HIT.pz), dir: turnIn(b, -nx, 0, -nz) }); if (told && (da || db)) told({ a: A, b: B, vn, da, db, x: HIT.px, y, z: HIT.pz, nx, nz });
+    const pals = mates(A, B), da = pals ? 0 : hit(A, B, ia / sum, 1), db = pals ? 0 : hit(B, A, ib / sum, -1); if (apart && ram) ram(A, B, { vn, into: ib / sum, at: local(b, HIT.px, y, HIT.pz), dir: turnIn(b, -nx, 0, -nz) }); if (told && (da || db || pals)) told({ a: A, b: B, vn, da, db, pals, x: HIT.px, y, z: HIT.pz, nx, nz });
   }
 }
 
@@ -227,7 +230,7 @@ export function rammed(cars, mine, other, hit, t) {
   const C = cars.last || (cars.last = new Map()), key = pairKey(cars.indexOf(mine), cars.indexOf(other)), e = C.get(key), had = e && t - e.t < FAR_PAIR ? e.vn : 0; if (hit.vn < had * 1.6) return 0;
   C.set(key, { t, vn: hit.vn }); const v = mine.veh, m = v.m, M = other.veh.mass, k = (hit.vn - had) * 1.08 * M / (v.mass + M), d = hit.dir, x = m[0] * d[0] + m[3] * d[1] + m[6] * d[2], z = m[2] * d[0] + m[5] * d[1] + m[8] * d[2];
   v.v[0] += x * k; v.v[2] += z * k; const rx = m[0] * hit.at[0] + m[6] * hit.at[2], rz = m[2] * hit.at[0] + m[8] * hit.at[2]; v.w[1] += Math.max(-2, Math.min(2, (rz * x - rx * z) * 0.6 * k * v.mass / v.Iy));
-  const H = heft(other.veh), dmg = (crash(hit.vn, v.mass, H, hit.into) - crash(had, v.mass, H, hit.into)) * tired(t) * (other.veh.tool ? other.veh.tool.hits : 1); return dmg ? mine.dmg.take({ dmg, kind: "ram", by: other.dmg, at: hit.at, dir: d }, t) : 0;
+  if (mates(mine, other)) return 0; const H = heft(other.veh), dmg = (crash(hit.vn, v.mass, H, hit.into) - crash(had, v.mass, H, hit.into)) * tired(t) * (other.veh.tool ? other.veh.tool.hits : 1); return dmg ? mine.dmg.take({ dmg, kind: "ram", by: other.dmg, at: hit.at, dir: d }, t) : 0;
 }
 
 // The pit: a rounded floor with a concrete wall round it that nobody gets over.
@@ -268,7 +271,7 @@ export function blasted(cars, kind, by, x, y, z, hit) {
 }
 // A weapon has met a rig. s is what js/cannon.js and js/gadgets.js report: { kind, by: vehicle, veh: vehicle, power: 0 to 1, at, dir (world) }.
 export function strike(cars, s, t) {
-  const c = cars.find(q => q.veh === s.veh), w = WEAPONS[s.kind]; if (!c || !w || !c.dmg || c.far) return 0; const by = cars.find(q => q.veh === s.by), k = s.power == null ? 1 : s.power;
+  const c = cars.find(q => q.veh === s.veh), w = WEAPONS[s.kind]; if (!c || !w || !c.dmg || c.far) return 0; const by = cars.find(q => q.veh === s.by), k = s.power == null ? 1 : s.power; if (mates(by, c)) return 0;
   const dir = s.dir ? turnIn(c.veh, s.dir[0], s.dir[1], s.dir[2]) : [-Math.sign(s.at[0]), 0, 0];
   return c.dmg.take({ dmg: w.dmg * k, tire: w.tire * k, kind: s.kind, by: by && by.dmg, at: s.at, dir, pierce: w.pierce }, t);
 }
@@ -293,9 +296,9 @@ export class DerbyDriver {
   bumped(vn) { if (vn > 2) { this.sinceHit = 0; if (this.L.daze && !(this.dazed > 0) && this.back <= 0) this.dazed = this.L.daze * (0.4 + this.r()); } if (vn > 2.5 && this.back <= 0 && this.r() < 0.75) this.away(0.8 + this.r() * 1.1); }
   away(s, swing = false) { this.back = s; this.swing = swing; }
   _pick(me, all) {
-    let best = null, top = -1e9; const hunters = all.filter(c => c !== me && !c.dmg.dead && c.drv && c.drv.goal && (c.drv.goal.you || c.drv.goal.man)).length, men = Math.max(1, all.filter(c => c.man && !c.dmg.dead).length);
+    let best = null, top = -1e9; const hunters = all.filter(c => c !== me && !c.dmg.dead && c.drv && c.drv.goal && (c.drv.goal.you || c.drv.goal.man) && !mates(me, c.drv.goal)).length, men = Math.max(1, all.filter(c => c.man && !c.dmg.dead && !mates(me, c)).length);
     for (const c of all) {
-      if (c === me || c.dmg.dead) continue; const d = Math.hypot(c.veh.p[0] - me.veh.p[0], c.veh.p[2] - me.veh.p[2]);
+      if (c === me || c.gone || c.dmg.dead || mates(me, c)) continue; const d = Math.hypot(c.veh.p[0] - me.veh.p[0], c.veh.p[2] - me.veh.p[2]);
       let k = -d * 0.05 + this.r() * 1.2 + (100 - c.dmg.health) * 0.008 + (me.dmg.last === c.dmg ? 0.7 : 0) + (this.goal === c ? 0.5 : 0) - c.dmg.armor * 1.6; if (rotors(c.veh)) { const T = c.veh.tracks; k += T.low ? 1.5 : me.arms && me.arms.length && !me.dmg.armsOut ? 0 : -5; }      // (a helicopter: out of reach of a bumper until it has to come down)
       if (c.you || c.man) k += this.L.man; if ((c.you || c.man) && this.goal !== c && hunters >= this.L.pack * men) k -= 3;
       if (k > top) { top = k; best = c; }
@@ -303,18 +306,18 @@ export class DerbyDriver {
     this.goal = best;
   }
   input(dt, me, all, pit) {
-    const v = me.veh, L = this.L, D = me.dmg; this.t += dt; this.sinceHit += dt; const rest = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };
+    const v = me.veh, L = this.L, D = me.dmg, mx = pit.cx || 0, mz = pit.cz || 0; this.t += dt; this.sinceHit += dt; const rest = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };
     if (D.dead) return rest; if ((this.cool -= dt) > 0) return rest;
-    if (this.t > this.next || !this.goal || this.goal.dmg.dead) { this._pick(me, all); this.next = this.t + L.think * (0.7 + this.r() * 0.6); this.err = (this.r() - 0.5) * 2 * L.aim; this.weak = this.r() < L.weak; this.shy = this.r() < L.nerve * (this.goal && (this.goal.you || this.goal.man) ? 2 : 1); this.off = [(this.r() - 0.5) * 2 * L.miss, (this.r() - 0.5) * 2 * L.miss]; }
+    if (this.t > this.next || !this.goal || this.goal.gone || this.goal.dmg.dead) { this._pick(me, all); this.next = this.t + L.think * (0.7 + this.r() * 0.6); this.err = (this.r() - 0.5) * 2 * L.aim; this.weak = this.r() < L.weak; this.shy = this.r() < L.nerve * (this.goal && (this.goal.you || this.goal.man) ? 2 : 1); this.off = [(this.r() - 0.5) * 2 * L.miss, (this.r() - 0.5) * 2 * L.miss]; }
     const g = this.goal; if (!g) return rest;
     if (rotors(v)) return this._fly(dt, me, g, all, pit);
     const hd = v.heading(), fx = Math.sin(hd), fz = -Math.cos(hd), sp = v.fwdSpeed, T = g.veh, S = this._saw(g), dx0 = S[0] - v.p[0], dz0 = S[1] - v.p[2], dist = Math.hypot(dx0, dz0);
     // where it will be by the time I get there; the wheels it drives on are worth more than its middle
     const lead = L.lead * clamp(dist / Math.max(6, Math.abs(sp) + 4), 0, 1.4), tf = T.heading(), bias = !this.weak ? 0 : g.dmg.eng === "rear" ? -0.3 : 0.3; let tx = S[0] + T.v[0] * lead + Math.sin(tf) * T.L * bias, tz = S[1] + T.v[2] * lead - Math.cos(tf) * T.L * bias;
     if (v.rig.pod && dist < 11 && this.back <= 0) { const s = this.wing || (this.wing = this.r() < 0.5 ? -1 : 1); tx -= dz0 / (dist || 1) * s * 9; tz += dx0 / (dist || 1) * s * 9; } else this.wing = 0;      // on the Batpod: shoot on the way in, and past them, not into them
-    for (let i = 0; i < 8 && pit.out(tx, tz) > -1.5; i++) { tx *= 0.94; tz *= 0.94; }
-    // a rig whose nose is beaten in turns round and uses its tail
-    const nose = D.eng === "rear" ? 1 : clamp(D.side.front / 100, 0, 1), tail = clamp(D.side.rear / 115, 0, 1), rear = D.eng !== "rear" && nose < L.tail && tail > nose + 0.2 && D.lost < 2;
+    for (let i = 0; i < 8 && pit.out(tx, tz) > -1.5; i++) { tx = mx + (tx - mx) * 0.94; tz = mz + (tz - mz) * 0.94; }
+    // a rig whose nose is beaten in turns round and uses its tail (not where no wall would stop it: it cannot turn at that speed)
+    const nose = D.eng === "rear" ? 1 : clamp(D.side.front / 100, 0, 1), tail = clamp(D.side.rear / 115, 0, 1), rear = !pit.open && D.eng !== "rear" && nose < L.tail && tail > nose + 0.2 && D.lost < 2;
     const bear = Math.atan2(tx - v.p[0], -(tz - v.p[2])), errF = wrap(bear - hd + this.err), errR = wrap(bear - hd - Math.PI + this.err);
     // closer to its side than it can turn: going on would only circle it
     const side = Math.abs(dx0 * -fz + dz0 * fx), along = dx0 * fx + dz0 * fz, R = (v.tracks ? 0.1 : v.wb * 2.3) * (D.bias || D.lost ? 1.35 : 1), circling = Math.hypot(side - R, along) < R - 1.2;
@@ -324,7 +327,7 @@ export class DerbyDriver {
     let drive, steer, brake = 0, reverse = false;
     if (this.dazed > 0 && this.back <= 0) { this.dazed -= dt; drive = 0.3 * L.gas; steer = this.err > 0 ? 0.4 : -0.4; }      // still working out what happened
     else if (this.back > 0) {      // pulling out: away from what was hit, turning toward the open floor
-      this.back -= dt; const ahead = !rear, c = Math.atan2(-v.p[0], v.p[2]), e = wrap((dist > 12 || this.swing ? bear : c) - hd - (ahead ? 0 : Math.PI));
+      this.back -= dt; const ahead = !rear, c = Math.atan2(mx - v.p[0], v.p[2] - mz), e = wrap((dist > 12 || this.swing ? bear : c) - hd - (ahead ? 0 : Math.PI));
       reverse = ahead; steer = ahead ? -clamp(e * 1.6, -1, 1) : clamp(e * 1.6, -1, 1); drive = ahead ? -Math.min(0.8, L.gas) : Math.min(0.8, L.gas);
       const look = 4 + Math.abs(sp) * 0.6, s = ahead ? -1 : 1; if (pit.out(v.p[0] + fx * s * look, v.p[2] + fz * s * look) > -0.5 && Math.abs(sp) > 1) this.back = 0;
       if (this.stuck > 1.1) { this.back = 0; this.stuck = 0; }
@@ -335,7 +338,7 @@ export class DerbyDriver {
     } else {
       steer = clamp(errF * 2.4, -1, 1); const want = Math.abs(errF) > 1.1 ? 5 : Math.abs(errF) > 0.5 ? 7.5 : L.top * (g.you || g.man ? L.soft : 1); drive = clamp((want - sp) * 0.5, 0, 1) * L.gas; if (sp > want + 2) brake = 0.4; if (this.shy && dist < 9 && sp > 5) { drive = 0; brake = Math.max(brake, 0.3); }      // loses its nerve just before the hit
       if (circling && Math.abs(errF) > 0.7 && this.stuck < 0.3 || Math.abs(errF) > 1.9 && dist < 13 && sp < 3) this.away(1 + this.r() * 0.8, true);      // it is behind me and close: back up and swing the nose round
-      const look = 3 + Math.max(0, sp) * L.walls; if (pit.out(v.p[0] + fx * look, v.p[2] + fz * look) > -1 && dist > look) { const c = wrap(Math.atan2(-v.p[0], v.p[2]) - hd); steer = clamp(c * 2, -1, 1); if (sp > 6) { drive = 0; brake = 0.5; } }
+      const look = 3 + Math.max(0, sp) * L.walls; if (pit.out(v.p[0] + fx * look, v.p[2] + fz * look) > -1 && dist > look) { const c = wrap(Math.atan2(mx - v.p[0], v.p[2] - mz) - hd); steer = clamp(c * 2, -1, 1); if (sp > 6) { drive = 0; brake = 0.5; } }
       if (this.stuck > 0.9) { this.stuck = 0; this.away(0.9 + this.r() * 0.9); }
     }
     return { drive, brake, steer, reverse, handbrake: false };
@@ -344,14 +347,14 @@ export class DerbyDriver {
   // is in reach and throws them, or comes down on what is too heavy to lift.
   work(dt, me, all) {
     const T = me.veh.tool; if (!T) return; if (T.kind === "blade") { T.want = T.up * 0.5; return; } if (me.dmg.dead) { T.drop(); return; }
-    let g = null, top = 10.6; for (const c of all) { if (c === me || c.gone || c.dmg.dead) continue; const d = Math.hypot(c.veh.p[0] - me.veh.p[0], c.veh.p[2] - me.veh.p[2]) - (c === this.goal ? 1.5 : 0); if (d < top) { top = d; g = c; } }
+    let g = null, top = 10.6; for (const c of all) { if (c === me || c.gone || c.dmg.dead || mates(me, c)) continue; const d = Math.hypot(c.veh.p[0] - me.veh.p[0], c.veh.p[2] - me.veh.p[2]) - (c === this.goal ? 1.5 : 0); if (d < top) { top = d; g = c; } }
     if (T.mode === "hold") { const o = all.find(c => c !== me && !c.gone && !c.dmg.dead && c.veh !== T.prey && Math.hypot(c.veh.p[0] - me.veh.p[0], c.veh.p[2] - me.veh.p[2]) > 9); T.aim = o ? [...o.veh.p, null] : null; if (T.t > 1.4 + 1.2 * (1 - this.L.shoot)) T.scoop(); return; }
     const a = g || this.goal; T.aim = a ? [a.veh.p[0], a.veh.p[1], a.veh.p[2], a.veh] : null; if ((this.dip = (this.dip || 0) - dt) > 0 || !g || T.busy) return; this.dip = 0.3; if (this.r() > this.L.shoot) return;
     if (g.veh.mass < LIFTS && this.r() < 0.6) T.scoop(); else T.smash(); this.dip = 1.2 + (1 - this.L.shoot) * 3 + this.r() * 1.2;
   }
   // A helicopter: round whoever it is after, at a distance its guns like, nose to them; and when it has to come down, away from everybody.
   _fly(dt, me, g, all, pit) {
-    const v = me.veh, L = this.L, T = g.veh, low = v.tracks.low, near = all.filter(c => c !== me && !c.dmg.dead && !c.gone), dx = T.p[0] - v.p[0], dz = T.p[2] - v.p[2], d = Math.hypot(dx, dz) || 1, want = 12, k = L.top / 16; let x = 0, z = 0;
+    const v = me.veh, L = this.L, T = g.veh, low = v.tracks.low, near = all.filter(c => c !== me && !c.dmg.dead && !c.gone && !mates(me, c)), dx = T.p[0] - v.p[0], dz = T.p[2] - v.p[2], d = Math.hypot(dx, dz) || 1, want = 12, k = L.top / 16; let x = 0, z = 0;
     if (this.t > (this.turnAt || 0)) { this.round = this.r() < 0.5 ? -1 : 1; this.turnAt = this.t + 3 + this.r() * 4; }
     if (low) for (const c of near) { const ex = v.p[0] - c.veh.p[0] - c.veh.v[0] * 0.5, ez = v.p[2] - c.veh.p[2] - c.veh.v[2] * 0.5, q = Math.max(3, Math.hypot(ex, ez)); x += ex / q * 60 / (q * q); z += ez / q * 60 / (q * q); }
     else { const s = this.round * 0.95 * k; x = dx / d * clamp((d - want) * 0.12, -1, 1) - dz / d * s; z = dz / d * clamp((d - want) * 0.12, -1, 1) + dx / d * s; }
@@ -379,31 +382,47 @@ export class DerbyDriver {
 // The rules of the night, whoever drives: rigs meet each other and the wall; one on its roof is set back on its wheels after
 // OVER seconds, at a price; one that has touched nobody for IDLE seconds is warned, and counted out WARN seconds later (a real
 // derby's rule, so nobody wins by hiding); the last one running wins, and if the last two go together, whoever dealt more.
+// In teams it is the last side with a rig running, and everybody on it has won, wrecked or not.
 export const OVER = 4, IDLE = 40, WARN = 15;
 export class Heat {
   constructor(pit, cars, told = () => {}) { this.pit = pit; this.cars = cars; this.told = told; this.t = 0; this.out = []; this.done = false; for (const c of cars) { c.idle = 0; c.over = 0; } }
   get left() { return this.cars.filter(c => !c.dmg.dead); }
+  get teams() { return this.cars.some(c => c.team); }
+  // Nobody left to hit.
+  get settled() { const l = this.left; return l.length < 2 || !!l[0].team && l.every(c => c.team === l[0].team); }
+  won(c) { return c === this.winner || mates(c, this.winner); }
   step(dt) {
     if (this.done) { clash(this.cars, this.t, null, this.ram); for (const c of this.cars) if (!c.far) wall(this.pit, c, this.t); return; }
     this.t += dt; const t = this.t, C = this.cars;
-    clash(C, t, h => { for (const c of [h.a, h.b]) { c.idle = 0; if (c.drv) c.drv.bumped(h.vn); } this.told("hit", h); }, this.ram);
+    clash(C, t, h => { for (const c of [h.a, h.b]) { if (!h.pals) c.idle = 0; if (c.drv) c.drv.bumped(h.vn); } this.told("hit", h); }, this.ram);
     for (const c of C) if (!c.far) wall(this.pit, c, t, h => this.told("wall", h));
     for (const c of C) {
       if (c.dmg.dead || c.far) continue; const v = c.veh;
       if (v.upY < 0.25 && v.speed < 4) { if ((c.over += dt) > OVER) { c.over = 0; c.dmg.take({ dmg: 14, kind: "wall", at: [0, v.rig.roof - v.cgH, 0], dir: [0, -1, 0] }, t); v.place(v.p[0], v.p[2], v.heading()); this.told("up", { a: c }); } } else c.over = 0;
-      if (this.left.length > 1 && (c.idle += dt) > IDLE + WARN) { c.dmg.kill("Counted out: no hits", false); this.told("idle", { a: c }); }
+      if (!this.settled && (c.idle += dt) > IDLE + WARN) { c.dmg.kill("Counted out: no hits", false); this.told("idle", { a: c }); }
     }
     const now = C.filter(c => c.dmg.dead && !this.out.includes(c)).sort((a, b) => a.dmg.given - b.dmg.given);
     for (const c of now) { this.out.push(c); c.outT = t; }
     if (this.follows) { for (const c of now) this.told("out", { a: c }); return; }      // (another player's game keeps the result, and says when it is over: finish)
-    if (this.out.length >= C.length - 1 && C.length > 1) { const w = this.left[0]; if (!w) { const l = this.out.pop(); this.winner = l; } else this.winner = w; this.done = true; this.places = [this.winner, ...this.out.slice().reverse()]; for (const c of now) this.told("out", { a: c }); this.told("won", { a: this.winner }); }
+    if (this.settled && C.length > 1) { const up = this.left.sort((a, b) => b.dmg.given - a.dmg.given); if (!up.length) up.push(this.out.pop()); this.winner = up[0]; this.done = true; const all = [...up, ...this.out.slice().reverse()]; this.places = [...all.filter(c => this.won(c)), ...all.filter(c => !this.won(c))]; for (const c of now) this.told("out", { a: c }); this.told("won", { a: this.winner }); }
     else for (const c of now) this.told("out", { a: c });
   }
   // The end, as the game that keeps the result has it: who came where, the winner first.
-  finish(places) { if (this.done) return; this.done = true; this.places = places; this.winner = places[0]; for (const c of places) if (c.outT == null && c !== this.winner) c.outT = this.t; this.told("won", { a: this.winner }); }
+  finish(places) { if (this.done) return; this.done = true; this.places = places; this.winner = places[0]; for (const c of places) if (c.outT == null && !this.won(c)) c.outT = this.t; this.told("won", { a: this.winner }); }
 }
 
 // ---------------------------------------------------------------- where everyone starts, and how it is scored
 // Round the edge, evenly, facing the middle; the first at the west end, as on the freestyle floor.
 export function grid(pit, k, n) { const a = Math.PI + k / n * Math.PI * 2, x = Math.cos(a) * (pit.a - 6), z = Math.sin(a) * (pit.b - 6); let q = [x, z]; for (let i = 0; i < 30 && pit.out(q[0], q[1]) > -4.5; i++) q = [q[0] * 0.97, q[1] * 0.97]; return { x: q[0], z: q[1], hd: Math.atan2(-q[0], q[1]) }; }
-export const score = (d, pos, of) => Math.round((d.given * 10 + d.wrecks * 250 + (of - pos) * 150 + (pos === 1 ? 500 : 0)) / 10) * 10;
+export const score = (d, pos, of, won = pos === 1) => Math.round((d.given * 10 + d.wrecks * 250 + (of - pos) * 150 + (won ? 500 : 0)) / 10) * 10;
+// In teams the sides start at opposite ends: where in the ring of `grid` each rig stands, for a list of sides in order of rig.
+export function seats(teams) { if (!teams.some(t => t)) return teams.map((_, k) => k); const red = teams.filter(t => t === 1).length, at = [0, 0, red]; return teams.map(t => at[t]++ - (red - 1) / 2); }
+
+// ---------------------------------------------------------------- sides
+// 1 and 2; what each is called and its colour, on the dark panels.
+export const TEAMS = [null, { id: 1, name: "Red", css: "#ff7a66" }, { id: 2, name: "Blue", css: "#7db8ff" }];
+// Split n rigs, the first `men` of them people. "even": people shared out first, then the computers, so that neither side has more than one rig over
+// the other; "cpu": people against the computers.
+export function split(how, men, n) { const o = []; for (let k = 0; k < n; k++) o.push(how === "cpu" ? k < men ? 1 : 2 : k % 2 + 1); return o; }
+// A split somebody made can be played: both sides have a rig.
+export const fairSplit = t => t.includes(1) && t.includes(2) && !t.includes(0);

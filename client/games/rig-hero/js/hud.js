@@ -207,7 +207,8 @@ export class Hud {
     // recovery jobs: the Strap key is there while the stuck rig is in reach
     if (g.jobs) { const c = g.jobs.c, on = !!(c && (c.strap || (g.jobs.reach && !c.free))); this.act.strap.hidden = !on; this.act.strap.firstChild.textContent = c && c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", !!(c && c.strap)); }
     if (this.act.convoy) {
-      const c = g.convoy; this.act.convoy.firstChild.textContent = c.mode === "lead" ? "Convoy · ahead" : "Convoy · behind"; this.act.convoy.setAttribute("aria-pressed", c.mode === "lead");
+      const c = g.convoy || { mode: "", strap: false }; for (const k of ["convoy", "strap", "jump"]) if (this.act[k]) this.act[k].hidden = !g.convoy;      // (none while it sits out a demolition: js/brawl.js)
+      this.act.convoy.firstChild.textContent = c.mode === "lead" ? "Convoy · ahead" : "Convoy · behind"; this.act.convoy.setAttribute("aria-pressed", c.mode === "lead");
       this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap);
     }
     // online: the Jump and Strap keys act on the nearest other driver, and the room chip says who is here

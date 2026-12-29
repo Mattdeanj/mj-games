@@ -226,7 +226,7 @@ export class Cannon {
   // every other rig there is to hit: the ones that are drawn, a race's, a derby's
   targets(me) {
     const g = this.g, o = [], add = v => { if (v && v !== me && v.rig && o.indexOf(v) < 0) o.push(v); }; if (!(g.derby && g.derby.watch)) add(g.veh); for (const r of g.rigs()) if (!g.net || r.seen || r.isJob) add(r.veh);
-    if (g.race && g.race.cars) for (const c of g.race.cars) add(c.veh); if (g.derby && g.derby.cars) for (const c of g.derby.cars) if (c) add(c.veh); return o;
+    if (g.race && g.race.cars) for (const c of g.race.cars) add(c.veh); if (g.derby && g.derby.cars) for (const c of g.derby.cars) if (c) add(c.veh); if (g.brawl) for (const v of g.brawl.vehs) add(v); return o;
   }
 
   // ---------------------------------------------------------------- a round
@@ -306,7 +306,7 @@ export class Cannon {
     const met = g.derby ? g.derby.round(S.kind, by, a, d) : g.harm && h && h.veh ? g.harm.round(S.kind, by, a, d) : false; if (!h) return null; const [x, y, z] = h.p;      // (a derby, and the Damage switch, count what each round does, and draw their own sparks)
     if (by === g.veh && g.sight && (h.veh || met)) g.sight.hit(1, h.veh);
     if (h.veh) {
-      const v = h.veh; if (!g.derby && (!g.net || v === g.veh)) for (let i = 0; i < 3; i++) v.v[i] += d[i] * S.shove / v.mass;      // (online each game moves its own rig)
+      const v = h.veh; if (!g.derby && g.owns(v)) for (let i = 0; i < 3; i++) v.v[i] += d[i] * S.shove / v.mass;      // (online each game moves its own rig)
       if (!met) for (let i = 0; i < (heavy ? 5 : 3); i++) P.emit(x, y, z, -d[0] * 3 + (R() - 0.5) * 7, 1 + R() * 4, -d[2] * 3 + (R() - 0.5) * 7, 1, 0.8, 0.35, 1, 0.05, 0.3, 9.8, 0);
     } else if (h.water) for (let i = 0; i < 4; i++) P.emit(x, y + 0.05, z, (R() - 0.5), 2 + R() * 3, (R() - 0.5), 0.86, 0.92, 0.95, 0.7, 0.12 + R() * 0.12, 0.6, 9.8, 0.4);
     else for (let i = 0; i < (heavy ? 5 : 3); i++) P.emit(x, y + 0.05, z, (R() - 0.5) * 2, 1.5 + R() * 3, (R() - 0.5) * 2, 0.6, 0.48, 0.36, 0.7, 0.2 + R() * 0.25, 0.8, 2, 1.4);
@@ -450,7 +450,7 @@ export class Cannon {
   _shove(s, e, x, y, z, K = 1) {
     const g = this.g, reach = REACH * Math.sqrt(K), push = PUSH * K, L = Math.hypot(...s.v) || 1, dir = [s.v[0] / L, s.v[1] / L, s.v[2] / L];
     for (const v of [...this.targets(null)]) {
-      if (g.net && v !== g.veh && !(g.derby)) continue;      // online each game moves its own rig
+      if (!g.derby && !g.owns(v)) continue;      // online each game moves its own rig
       const on = v === e.veh;
       const dx = v.p[0] - x, dy = v.p[1] - y, dz = v.p[2] - z, d = Math.hypot(dx, dy, dz); if (d > reach && !on) continue;
       const power = on ? 1 : (1 - d / reach) * 0.75, k = push * power * Math.min(1.25, Math.pow(HARD / v.mass, 0.75)), n = Math.max(0.6, Math.hypot(dx, dz)), ux = on ? dir[0] : dx / n, uz = on ? dir[2] : dz / n;

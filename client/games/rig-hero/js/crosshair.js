@@ -57,7 +57,7 @@ export class Crosshair {
   // A round of the driver's own has landed on a rig (js/cannon.js; the owner, 2026-12-29: "a really subtle way to tell you if it's hitting or not ... it just
   // would stay whatever it is when it's a miss"): four short strokes on the diagonals, in the middle of the ring. The shape says it, not the colour, and nothing
   // else ever draws there. k: 1 a round, or a blast close by; 2 a heavy weapon's direct hit; 3 (from _marks) that finished it. While a gun keeps hitting they stay lit and still: no blinking.
-  hit(k, veh = null) {
+  hit(k, veh = null) { if (veh && this.g.pal(veh)) return;
     const m = this.mark, now = performance.now(); if (k >= m.k || now - m.t > LAST[m.k]) { m.k = k; m.t = now; }
     if (veh && k < 3) { const c = this._car(veh); this.prey = { veh, t: now, dead: !c || this.gone.has(c.dmg) }; }      // (the round that finishes it is told of after its damage is done: "dead" is what was already a wreck the picture before)
   }
@@ -91,7 +91,7 @@ export class Crosshair {
       if (s.name && b._n !== s.name) { b._n = s.name; b.firstChild.textContent = s.name; } if (b._t !== t) { b._t = t; b.children[1].textContent = t; b.classList.toggle("wait", !!s.wait); b.setAttribute("aria-label", w.title + (s.wait ? ", " + t : w.mag ? ", " + t + " rounds left" : "")); } if (w.mag && b._of !== of) { b._of = of; b.children[2].textContent = of; } if (b._pc !== pc) { b._pc = pc; b.style.setProperty("--fill", pc); } if (b._d !== w.down) { b._d = w.down; b.classList.toggle("down", w.down); } }
     this._marks(); if (!on || !aim || g.paused || g.lookBack) { this.want.hidden = this.lay.hidden = true; return; }
     const W = g.hud.root.clientWidth, H = g.hud.root.clientHeight, put = (e, p) => { const q = this.v.set(p[0], p[1], p[2]).project(g.camera), ok = q.z < 1 && Math.abs(q.x) < 0.97 && Math.abs(q.y) < 0.97; e.hidden = !ok; if (ok) e.style.transform = "translate(" + ((q.x + 1) / 2 * W).toFixed(1) + "px," + ((1 - q.y) / 2 * H).toFixed(1) + "px)"; };
-    put(this.want, aim); this.want.classList.toggle("on", !!aim[3]); if (lay) put(this.lay, lay); else this.lay.hidden = true; this.lay.classList.toggle("wait", !!wait); this.want.classList.toggle("off", !!off);
+    put(this.want, aim); const pal = !!aim[3] && g.pal(aim[3]); this.want.classList.toggle("on", !!aim[3] && !pal); this.want.classList.toggle("pal", pal); if (lay) put(this.lay, lay); else this.lay.hidden = true; this.lay.classList.toggle("wait", !!wait); this.want.classList.toggle("off", !!off);
   }
   dispose() { for (const r of this.recs) forget(r); if (this.g.hud.nos && this.g.hud.nos.parentNode === this.row) this.g.hud.feet.prepend(this.g.hud.nos); this.row.remove(); this.want.remove(); this.lay.remove(); if (this.g.sight === this) this.g.sight = null; }
 }
