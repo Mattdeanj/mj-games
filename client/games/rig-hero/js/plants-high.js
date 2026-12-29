@@ -160,7 +160,8 @@ bool rhGone(float a, vec2 u) {
   if(u.x>1.5) {
     vec2 span=fwidth(u)*2048.;
     float m=log2(max(1.,max(span.x,span.y)));
-    rhCutAt=mix(.48,.29,smoothstep(1.,5.,m));
+    float cutoff=u.y<.25 ? .28 : u.y<.5 ? .38 : .32;
+    rhCutAt=mix(.48,cutoff,smoothstep(1.,5.,m));
     return a<rhCutAt;
   }
    vec2 dx = dFdx(u) * 4096.0, dy = dFdy(u) * 4096.0; float l = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-6), 0.0, 6.999); int k = (int(clamp(u.y * 4.0, 0.0, 3.0)) * 4 + int(clamp(u.x * 4.0, 0.0, 3.0))) * 8 + int(l); rhCutAt = mix(uCut[k], uCut[k + 1], fract(l)); return a < rhCutAt; }`;
@@ -203,6 +204,7 @@ diffuseColor.rgb *= vShade;
 if (vLuv.x >= 0.0) {
   bool extra=vLuv.x>1.5;
   vec4 t = extra ? texture2D(uExtra,vLuv-vec2(2.,0.)) : texture2D(uLeaf, vLuv); rhGone(t.a, vLuv); rhCover = clamp((t.a - rhCutAt) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); if (rhCover < 0.05) discard;
+  if(extra) t.rgb /= max(.36,t.a);
   diffuseColor.rgb *= t.rgb / ${MEAN.toFixed(2)}; rhThin = 1.0; rhBump = extra ? vec3(.0,.0,1.) : texture2D(uLeafN, vLuv).xyz * 2.0 - 1.0; rhBu = vec2(vLuv.x, -vLuv.y);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.12, 0.4, t.g * (0.5 + 0.5 * vLn.y)) * 0.85);
 } else if (vLuv.x < -5.) {

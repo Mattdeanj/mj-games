@@ -34,13 +34,18 @@ function spray(ctx, id) {
   for(const [path,width] of paths) { ctx.lineWidth=width; ctx.stroke(path); }
   ctx.restore();
   for (const [x,y,a,t] of leaves) {
-    const size = (autumn ? 8 : 11)*(1+t*.85);
+    const size = (autumn ? 8 : id<8 ? 10 : 8)*(1+t*.85);
     ctx.save(); ctx.translate(256+(x-256)*sx,492+(y-492)*sy);
     ctx.rotate(a); ctx.scale(size*(.32+r()*.58),size);
     const v = Math.round(116+r()*70);
     ctx.fillStyle = autumn ? 'rgb('+ (v+16)+','+v+','+(v-28)+')' : 'rgb('+(v-7)+','+(v+5)+','+(v-9)+')';
     ctx.beginPath(); ctx.moveTo(0,0);
-    ctx.bezierCurveTo(-.76,-.12,-.46,-.67,0,-1);
+    if (autumn) ctx.bezierCurveTo(-.76,-.12,-.46,-.67,0,-1);
+    else {
+      ctx.quadraticCurveTo(-.53,-.18,-.27,-.31);
+      ctx.quadraticCurveTo(-.68,-.56,-.24,-.62);
+      ctx.quadraticCurveTo(-.42,-.83,0,-1);
+    }
     ctx.bezierCurveTo(.25,-.69,.79,-.06,0,0); ctx.fill();
     ctx.fillStyle="rgba(255,245,165,.23)";
     ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-1);
@@ -76,7 +81,7 @@ function bark(c) {
 export async function treeSheet(aniso) {
   const canvas=document.createElement("canvas"); canvas.width=canvas.height=2048;
   const c=canvas.getContext("2d");
-  for(let i=0;i<4;i++) {
+  for(let i=0;i<12;i++) {
     c.save(); c.translate(i%4*512,(i>>2)*512);
     spray(c,i); c.restore(); await pause();
   }
@@ -129,11 +134,38 @@ function builder(g) {
   return {point,rod,fan,finish};
 }
 
+// Keep every attachment to the scanned scaffold, including street-tree cuts.
+// Cup the curved sprays and turn their normals around the central vein.
+function broadleaf(g,v,bush) {
+  const {position:p,normal:n,luv:u,color:c}=g.attributes;
+  g.computeBoundingBox();
+  const H=g.boundingBox.max.y, q=new V();
+  for(let i=0;i<p.count;i++) {
+    if(u.getX(i)<0) continue;
+    const a=Math.min(3.99999,u.getX(i)*4), b=Math.min(3.99999,u.getY(i)*4);
+    const x=a%1,y=b%1;
+    const id=((Math.floor(a)+Math.floor(b)*3+v)%4)+(bush?8:4);
+    u.setXY(i,2+(id%4+.006+.988*x)/4,((id>>2)+.006+.988*y)/4);
+    const wing=x*2-1, roll=wing*(1-y);
+    const dx=p.getX(i), dy=p.getY(i), dz=p.getZ(i);
+    const curl=H*.026*roll;
+    p.setXYZ(i,dx+curl*n.getX(i),Math.min(H,dy+curl*n.getY(i)),dz+curl*n.getZ(i));
+    q.set(n.getX(i)+roll*.42,n.getY(i)+.27,n.getZ(i)-roll*.31).normalize();
+    n.setXYZ(i,q.x,q.y,q.z);
+    const value=.86+.26*(1-y)+.13*Math.abs(wing);
+    c.setXYZ(i,c.getX(i)*value,c.getY(i)*value,c.getZ(i)*value);
+  }
+  g.computeBoundingBox();
+  return g;
+}
+
 export function refine(g,type,v,low) {
+  if(type==="oak" || type==="bush") return broadleaf(g,v,type==="bush");
   if(type!=="aspen" && type!=="birch") return g;
   g.computeBoundingBox();
   const H=g.boundingBox.max.y, r=random(101+v), b=builder(g);
   const {position:p,luv:u,color:c}=g.attributes, keep=[];
+  if(!g.index) g.setIndex(Array.from({length:p.count},(_,i)=>i));
   // Keep the actual stem down to its foot. Discard only the old leaf faces.
   for(let j=0;j<g.index.count;j+=3) {
     const i=g.index.array[j];
