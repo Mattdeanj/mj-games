@@ -15,8 +15,8 @@ for (const d of ["css", "js", "vendor", "models", "textures", "sounds", "data"])
 // An artifact takes no .m4a, so the sounds go in as .mp3 (needs ffmpeg) and the script that loads them asks for that.
 // The loops carry 0.1 s of themselves at both ends, which covers the silence an mp3 decoder may add in front.
 if (fs.existsSync(path.join(OUT, "sounds"))) {
-  for (const f of fs.readdirSync(path.join(OUT, "sounds"))) if (f.endsWith(".m4a")) { const p = path.join(OUT, "sounds", f); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", p, "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "160k", p.replace(/m4a$/, "mp3")]); fs.rmSync(p); }
-  const js = path.join(OUT, "js/metal-sound.js"), was = fs.readFileSync(js, "utf8"), now = was.replace('".m4a"', '".mp3"'); if (now === was) throw new Error("js/metal-sound.js no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now);
+  for (const f of fs.readdirSync(path.join(OUT, "sounds"))) if (f.endsWith(".m4a")) { const p = path.join(OUT, "sounds", f); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", p, "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", f === "trail.m4a" ? "112k" : "160k", p.replace(/m4a$/, "mp3")]); fs.rmSync(p); }
+  for (const f of ["metal-sound.js", "music.js"]) { const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"), now = was.replace('.m4a"', '.mp3"'); if (now === was) throw new Error("js/" + f + " no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now); }      // (index.html loads one too: further down)
 }
 // An artifact holds at most 256 MiB, and the big models are not packed inside: those go in gzipped (54 MB becomes about 20),
 // under the same name, behind eight letters that say so. The two scripts that read them open them again.
@@ -59,9 +59,10 @@ const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<scr
 fs.writeFileSync(path.join(OUT, "index.html"), html);
 if (HIGH) fs.writeFileSync(path.join(OUT, "index.html"), html.replace(/<title>[^<]*<\/title>/, "<title>Rig Hero High graphics test</title>"));
 const files = [];
-{      // the opening's picture goes in the page itself: the copy has no room for one more file
-  const page = path.join(OUT, "index.html"), was = fs.readFileSync(page, "utf8"), now = was.replace('"art/opening.webp"', '"data:image/webp;base64,' + fs.readFileSync(path.join(SRC, "art/opening.webp")).toString("base64") + '"');
-  if (now === was) throw new Error("index.html no longer asks for art/opening.webp"); fs.writeFileSync(page, now);
+{      // the opening's picture goes in the page itself, and the libraries' licences in one file: the copy has no room for more
+  const V = path.join(OUT, "vendor"), L = fs.readdirSync(V).filter(f => f.endsWith(".LICENSE")).sort(); fs.writeFileSync(path.join(V, "LICENSES.txt"), L.map(f => "==== " + f.replace(".LICENSE", "") + "\n\n" + fs.readFileSync(path.join(V, f), "utf8")).join("\n\n")); for (const f of L) fs.rmSync(path.join(V, f));
+  const page = path.join(OUT, "index.html"), sound = "sounds/opening.m4a", html = fs.readFileSync(page, "utf8"), was = html.replace(sound, sound.replace("m4a", "mp3")), now = was.replace('"art/opening.webp"', '"data:image/webp;base64,' + fs.readFileSync(path.join(SRC, "art/opening.webp")).toString("base64") + '"');
+  if (now === was || was === html) throw new Error("index.html no longer asks for art/opening.webp and " + sound); fs.writeFileSync(page, now);
 }
 (function walk(d) { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else files.push({ as: path.relative(OUT, p).split(path.sep).join("/"), path: p, size: fs.statSync(p).size }); } })(OUT);
 // index.html and the code go first, so the first publish is already a working page

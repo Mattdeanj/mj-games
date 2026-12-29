@@ -9,6 +9,7 @@ import { CampView } from "./camp.js";
 import { lightNow } from "./hour.js";
 import { loadLand } from "./land.js";
 import { RIG } from "./rigs.js";
+import { trailAhead } from "./game.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
@@ -109,7 +110,7 @@ export function openHome(app, warm) {
   const wait = (test, ms) => new Promise(done => { const t0 = performance.now(), look = () => { if (test()) return done(true); if (!here() || performance.now() - t0 > ms) return done(false); setTimeout(look, 60); }; look(); });
   // the opening (index.html) stands in front until there is a camp to show; with none to be had, it goes too
   const opening = window.RH_OPENING, shown = () => { if (opening) requestAnimationFrame(() => requestAnimationFrame(opening.ready)); };
-  const calls = { clear, onmarks: () => { if (view && app.campView === view) place(); }, ontap: tap }, mine2 = v => { view = app.campView = v; v.q = app.settings.quality; v.shows = scene.join("|"); v.held = () => !app.sheet.hidden; v.hold = opening ? () => !opening.left || performance.now() - opening.left < 480 : null; };      // (the friend drives up when the opening has let go of the view, not behind it)
+  const calls = { clear, onmarks: () => { if (view && app.campView === view) place(); }, ontap: tap }, mine2 = v => { view = app.campView = v; v.q = app.settings.quality; v.shows = scene.join("|"); v.held = () => !app.sheet.hidden || !!opening && !opening.left; v.hold = opening ? () => !opening.left || performance.now() - opening.left < 480 : null; };      // (the friend drives up when the opening has let go of the view, not behind it)
   // The camp has been standing here a moment: the garage is got ready up the road, so that the ride there ends in it.
   const later = v => setTimeout(() => { if (here() && view === v && app.campView === v && !riding) app._shopReady(); }, 900);
   const start = async () => {
@@ -120,7 +121,9 @@ export function openHome(app, warm) {
     const pal = navigator.connection?.saveData ? Promise.resolve() : rigged.then(() => v.friend(S.convoy, rig.id));
     if (!await wait(() => v.dead || v.settled(), 60000) || v.dead || view !== v) return;
     if (!low || opening && window.RH_OPENING) { v.canvas.classList.add("up"); shown(); }      // (Low, at the first opening: seen while it is drawn, until its still takes its place)
-    await Promise.race([pal, new Promise(r => setTimeout(r, 8000))]); await wait(() => v.dead || v.move || !v.pal || v.pull === 1, 12000); if (v.dead || v.move || !here() || view !== v) return;
+    await Promise.race([pal, new Promise(r => setTimeout(r, 8000))]);
+    if (opening && !opening.left) { if (here() && view === v && !v.dead) { app._shopReady(); const save = navigator.connection?.saveData; if (next && !save) wait(() => opening.left || !app.kept.shop || app.kept.shop.made, 20000).then(() => opening.left || trailAhead(next.id).catch(() => {})); } await wait(() => v.dead || opening.left, 1e9); }      // the start button waits to be pressed: time to have the garage ready too, then the files of the trail on the Drive button
+    await wait(() => v.dead || v.move || !v.pal || v.pull === 1, 12000); if (v.dead || v.move || !here() || view !== v) return;
     await new Promise(r => setTimeout(r, 120)); if (v.dead || v.move || !here()) return; const ok = app._still && app._still.key === keyOf() && pic.querySelector(".camp-still").dataset.key === app._still.key || await keepStill(v); later(v); if (low && ok && app.campView === v) { app.campView = view = null; v.dispose(); }
   };
   if (window.ResizeObserver) { let first = true, due = 0; const ro = new ResizeObserver(() => { if (!here()) return ro.disconnect(); room = sizes = null; if (first) { first = false; return; } if (view && !view.dead) view.dirty = true; else if (low) { clearTimeout(due); due = setTimeout(() => { if (here() && !app.campView && !(app._still && app._still.key === keyOf())) start(); }, 400); } }); ro.observe(app.menu); ro.observe(sheet); }
