@@ -9,10 +9,12 @@ const LEAVES = { value: null }, LEAVES_N = { value: null }, BARK = { value: null
 const at = f => new URL("../textures/high/" + f, import.meta.url);
 const picture = async f => { const r = await fetch(at(f)); if (!r.ok) throw new Error(f + " " + r.status); return createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" }); };
 
+const EXTRA = { value: null };
+let trees;
 let loading = null;
 // Resolves to `{ geo(type, v, low) }`, or to null with no connection.
 export function highPlants(aniso = 8) {
-  return loading || (loading = Promise.all([fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), sheet("leaves.webp", true, aniso), sheet("leaves-n.webp", false, aniso), stack("bark-", true, aniso), stack("bark-n-", false, aniso)])
+  return loading || (loading = Promise.all([fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), sheet("leaves.webp", true, aniso), sheet("leaves-n.webp", false, aniso), stack("bark-", true, aniso), stack("bark-n-", false, aniso), import("./trees-high.js").then(async mod => { trees = mod; EXTRA.value = await mod.treeSheet(aniso); })])
     .then(([bin, a, b, c, d]) => { LEAVES.value = a; LEAVES_N.value = b; BARK.value = c; BARK_N.value = d; return new Plants(bin); })
     .catch(() => (loading = null)));
 }
@@ -104,10 +106,11 @@ class Plants {
   constructor(bin) {
     const n = new DataView(bin).getUint32(0, true); this.head = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, n))); this.bin = bin; this.start = 4 + n; CUT.value.set(this.head.cut);
   }
-  has(type) { return type !== "cut" && type in this.head; }
-  far(type) { return this.head[type][1].length > 0; }
+  has(type) { return type === "birch" || type !== "cut" && type in this.head; }
+  far(type) { return type === "birch" || this.head[type][1].length > 0; }
   // `old`: the plant this one stands in for, whose height it keeps (a trunk is hit, and flown over, where the old one was)
   geo(type, v, low, old, trail = false) {
+    if (type === "birch") return trees.refine(this.dress(old.clone()), type, v, low);
     const list = this.head[type][low ? 1 : 0], k = v % list.length, [nv, ni, size] = list[k]; let o = this.start + list[k][3];
     const take = (T, n) => { const a = new T(this.bin, o, n); o += (n * T.BYTES_PER_ELEMENT + 3) & ~3; return a; };
     const p = take(Int16Array, nv * 3), nor = take(Int8Array, nv * 3), c = take(Uint8Array, nv * 3), u = take(Int16Array, nv * 2), f = take(Uint8Array, nv), i = take(Uint16Array, ni);
@@ -122,6 +125,7 @@ class Plants {
       const a = g.boundingBox, b = old.boundingBox, wide = q => q.max.x - q.min.x + q.max.z - q.min.z, k = b.max.y / a.max.y, w = Math.min(k, wide(b) * 1.25 / wide(a));
       g.scale(w, k, w); if (b.max.y > 2.5) stout(g, old);
     }
+    trees.refine(g, type, v, low);
     if (trail) shapeTree(g, type, low, k);
     return g;
   }
@@ -150,14 +154,22 @@ class Plants {
 // a list, by picture and by how small it is drawn, that keeps as much of the picture as there was (made with the pictures).
 const CUT = { value: new Float32Array(128).fill(0.5) };
 const OUTLINE = `
+uniform sampler2D uExtra;
 uniform float uCut[128]; float rhCutAt = 0.5;
-bool rhGone(float a, vec2 u) { vec2 dx = dFdx(u) * 4096.0, dy = dFdy(u) * 4096.0; float l = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-6), 0.0, 6.999); int k = (int(clamp(u.y * 4.0, 0.0, 3.0)) * 4 + int(clamp(u.x * 4.0, 0.0, 3.0))) * 8 + int(l); rhCutAt = mix(uCut[k], uCut[k + 1], fract(l)); return a < rhCutAt; }`;
+bool rhGone(float a, vec2 u) {
+  if(u.x>1.5) {
+    vec2 span=fwidth(u)*2048.;
+    float m=log2(max(1.,max(span.x,span.y)));
+    rhCutAt=mix(.48,.29,smoothstep(1.,5.,m));
+    return a<rhCutAt;
+  }
+   vec2 dx = dFdx(u) * 4096.0, dy = dFdy(u) * 4096.0; float l = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-6), 0.0, 6.999); int k = (int(clamp(u.y * 4.0, 0.0, 3.0)) * 4 + int(clamp(u.x * 4.0, 0.0, 3.0))) * 8 + int(l); rhCutAt = mix(uCut[k], uCut[k + 1], fract(l)); return a < rhCutAt; }`;
 // Wind in three sizes: the whole plant leans, its branches nod, the leaves at their ends tremble.
 // Bark charts repeat every 1.25 m. Offset both colour and normal charts
 // together, by the same amount on both detail levels of a standing tree.
 const BARK_ORIGIN = `
 #if defined(RH_TRAIL_BARK) && defined(USE_INSTANCING)
-  if (luv.x < -1.5 && luv.y < .5) {
+  if (luv.x > -5.0 && luv.x < -1.5 && luv.y < .5) {
     vec2 root = instanceMatrix[3].xz;
     vLp.xz += fract(root * vec2(.38197, .61803));
     vLp.y += fract(dot(root, vec2(.151, .273))) * 3.7;
@@ -175,7 +187,7 @@ const WIND = `
 export function highPlantMaterial(amp, nod, time, snowfall) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, alphaToCoverage: true });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uTime: time, uAmp: { value: amp }, uNod: { value: nod }, uLeaf: LEAVES, uLeafN: LEAVES_N, uBark: BARK, uBarkN: BARK_N, uCut: CUT, uSnowfall: snowfall }); shadeUniforms(sh.uniforms);
+    Object.assign(sh.uniforms, { uTime: time, uAmp: { value: amp }, uNod: { value: nod }, uExtra: EXTRA, uLeaf: LEAVES, uLeafN: LEAVES_N, uBark: BARK, uBarkN: BARK_N, uCut: CUT, uSnowfall: snowfall }); shadeUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime, uAmp, uNod;\nattribute vec2 luv;\nattribute float flex;\nvarying vec2 vLuv;\nvarying vec3 vLp, vLn;\nvarying float vShade;\n" + SHADE_GLSL)
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position; vLn = normal; vLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif" + BARK_ORIGIN + WIND);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
@@ -189,9 +201,22 @@ float rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       .replace("#include <color_fragment>", `#include <color_fragment>
 diffuseColor.rgb *= vShade;
 if (vLuv.x >= 0.0) {
-  vec4 t = texture2D(uLeaf, vLuv); rhGone(t.a, vLuv); rhCover = clamp((t.a - rhCutAt) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); if (rhCover < 0.05) discard;
-  diffuseColor.rgb *= t.rgb / ${MEAN.toFixed(2)}; rhThin = 1.0; rhBump = texture2D(uLeafN, vLuv).xyz * 2.0 - 1.0; rhBu = vec2(vLuv.x, -vLuv.y);
+  bool extra=vLuv.x>1.5;
+  vec4 t = extra ? texture2D(uExtra,vLuv-vec2(2.,0.)) : texture2D(uLeaf, vLuv); rhGone(t.a, vLuv); rhCover = clamp((t.a - rhCutAt) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); if (rhCover < 0.05) discard;
+  diffuseColor.rgb *= t.rgb / ${MEAN.toFixed(2)}; rhThin = 1.0; rhBump = extra ? vec3(.0,.0,1.) : texture2D(uLeafN, vLuv).xyz * 2.0 - 1.0; rhBu = vec2(vLuv.x, -vLuv.y);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.12, 0.4, t.g * (0.5 + 0.5 * vLn.y)) * 0.85);
+} else if (vLuv.x < -5.) {
+  vec2 a=vec2(vLp.x*.65,-vLp.y*.62), b=vec2(vLp.z*.65+.37,a.y);
+  float blend=smoothstep(.33,.67,abs(vLn.x));
+  vec2 uvA=vec2(.003,.753)+fract(a)*vec2(.494,.244);
+  vec2 uvB=vec2(.003,.753)+fract(b)*vec2(.494,.244);
+  vec3 paper=mix(textureGrad(uExtra,uvA,dFdx(a)*vec2(.494,.244),dFdy(a)*vec2(.494,.244)).rgb,
+                 textureGrad(uExtra,uvB,dFdx(b)*vec2(.494,.244),dFdy(b)*vec2(.494,.244)).rgb,blend);
+  float foot=1.-smoothstep(.16,1.12,vLp.y+.51*rhN(vLp*vec3(14.,2.,14.))-.22);
+  rhBu=mix(a,b,blend);
+  vec3 rough=texture(uBark,vec3(rhBu,0.)).rgb;
+  rhBump=mix(rhBump,texture(uBarkN,vec3(rhBu,0.)).rgb*2.-1.,foot);
+  diffuseColor.rgb*=mix(paper,rough*vec3(.43,.36,.29),foot);
 } else if (vLuv.x < -1.5) {
   float pale = smoothstep(0.3, 0.5, dot(diffuseColor.rgb, vec3(0.333)) / max(vShade, 0.05)), layer = floor(-vLuv.x - 1.5);
   // wrapped round the trunk from two sides
@@ -229,9 +254,9 @@ if (rhThin > 0.5) { float into = max(dot(-geometryViewDir, directLight.direction
 export function highPlantDepth() {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uLeaf = LEAVES; sh.uniforms.uCut = CUT;
+    sh.uniforms.uExtra = EXTRA; sh.uniforms.uLeaf = LEAVES; sh.uniforms.uCut = CUT;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 luv;\nvarying vec2 vLuv;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLuv = luv;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\nvarying vec2 vLuv;" + OUTLINE).replace("#include <map_fragment>", "if (vLuv.x >= 0.0 && rhGone(texture2D(uLeaf, vLuv).a, vLuv)) discard;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\nvarying vec2 vLuv;" + OUTLINE).replace("#include <map_fragment>", "if (vLuv.x >= 0.0 && rhGone(vLuv.x>1.5 ? texture2D(uExtra,vLuv-vec2(2.,0.)).a : texture2D(uLeaf, vLuv).a, vLuv)) discard;");
   };
   m.customProgramCacheKey = () => "plants-high-depth";
   return m;

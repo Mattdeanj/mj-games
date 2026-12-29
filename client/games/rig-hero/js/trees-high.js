@@ -1,0 +1,176 @@
+// High only. Paint twig sprays once, sharing the same alpha in colour and shadow passes.
+import * as THREE from "../vendor/three.module.min.js";
+const V = THREE.Vector3;
+const random = seed => () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+const pause = () => new Promise(resolve => setTimeout(resolve, 0));
+
+function spray(ctx, id) {
+  const r = random(700 + id), autumn = id < 4;
+  const leaves = [], paths=[];
+  function shoot(x,y,angle,len,width,level) {
+    const bend = (r()-.5)*.46;
+    const path = new Path2D(); path.moveTo(x,y);
+    for (let j=1;j<=7;j++) {
+      angle += bend/7;
+      x += Math.sin(angle)*len/7;
+      y -= Math.cos(angle)*len/7;
+      path.lineTo(x,y);
+      if (!level && j>1) leaves.push([x,y,angle+(j%2?1:-1)*(.48+r()),r()]);
+    }
+    paths.push([path,width]);
+    if (level) for (let j=-1;j<=1;j++)
+      shoot(x,y,angle+j*(.56+r()*.43),len*(.52+r()*.23),width*.57,level-1);
+  }
+  // Several fans off a single rachis. Keep the gaps between the fans open.
+  for (let i=-3;i<=3;i++) {
+    const a = i*.32+(r()-.5)*.22;
+    shoot(256,492,a, (147+32*r())*(1-.14*Math.abs(i)),3,3);
+  }
+  // Fit the outermost tips inside the gutter.
+  const sx = 221/Math.max(221,...leaves.map(l=>Math.abs(l[0]-256)));
+  const sy = 452/Math.max(452,...leaves.map(l=>492-l[1]));
+  ctx.save(); ctx.translate(256,492); ctx.scale(sx,sy); ctx.translate(-256,-492);
+  ctx.strokeStyle="#674934";
+  for(const [path,width] of paths) { ctx.lineWidth=width; ctx.stroke(path); }
+  ctx.restore();
+  for (const [x,y,a,t] of leaves) {
+    const size = (autumn ? 8 : 11)*(1+t*.85);
+    ctx.save(); ctx.translate(256+(x-256)*sx,492+(y-492)*sy);
+    ctx.rotate(a); ctx.scale(size*(.32+r()*.58),size);
+    const v = Math.round(116+r()*70);
+    ctx.fillStyle = autumn ? 'rgb('+ (v+16)+','+v+','+(v-28)+')' : 'rgb('+(v-7)+','+(v+5)+','+(v-9)+')';
+    ctx.beginPath(); ctx.moveTo(0,0);
+    ctx.bezierCurveTo(-.76,-.12,-.46,-.67,0,-1);
+    ctx.bezierCurveTo(.25,-.69,.79,-.06,0,0); ctx.fill();
+    ctx.fillStyle="rgba(255,245,165,.23)";
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-1);
+    ctx.bezierCurveTo(.25,-.69,.79,-.06,0,0); ctx.fill(); ctx.restore();
+  }
+}
+
+function bark(c) {
+  const r = random(911);
+  c.fillStyle="#d8d6bd"; c.fillRect(0,0,1024,512);
+  for(let i=0;i<19000;i++) {
+    const x=r()*1024,y=r()*512;
+    c.fillStyle = i%3 ? "rgba(85,103,82,.058)" : "rgba(255,253,233,.16)";
+    c.fillRect(x,y,r()*23,r()**5*16+1);
+    if(i%11===0) {
+      c.fillStyle="rgba(56,48,39,"+(.12+r()*.47)+")";
+      c.fillRect(x,y,2+26*r()**3,.4+r());
+    }
+  }
+  for(let i=0;i<19;i++) {
+    c.save(); c.translate(50+r()*924,25+r()*460); c.rotate((r()-.5)*.25);
+    const w=10+26*r(); c.scale(w,w*(.32+r()*.45));
+    for(let j=0;j<6;j++) {
+      c.fillStyle=j===5?"#211e1a":"rgba(61,55,44,.27)";
+      c.beginPath(); c.moveTo(-1.45,.41); c.quadraticCurveTo(-.1,-1.4+r()*.46,1.36,.35);
+      c.quadraticCurveTo(0,-.21+r()*.86,-1.45,.41); c.fill();
+    }
+    c.fillStyle="#39332c"; c.beginPath(); c.ellipse(0,.06,.42,.57,0,0,7); c.fill();
+    c.restore();
+  }
+}
+
+export async function treeSheet(aniso) {
+  const canvas=document.createElement("canvas"); canvas.width=canvas.height=2048;
+  const c=canvas.getContext("2d");
+  for(let i=0;i<4;i++) {
+    c.save(); c.translate(i%4*512,(i>>2)*512);
+    spray(c,i); c.restore(); await pause();
+  }
+  c.save(); c.translate(0,1536); bark(c); c.restore();
+  const t=new THREE.CanvasTexture(canvas);
+  t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=aniso;
+  return t;
+}
+
+// Append indexed geometry without changing the attribute formats used by withThin.
+function builder(g) {
+  const extra={position:[],normal:[],color:[],luv:[],flex:[]}, indices=[];
+  const start=g.attributes.position.count;
+  function point(p,n,c,u=-1,v=0,f=0) {
+    extra.position.push(p.x,p.y,p.z); extra.normal.push(n.x,n.y,n.z);
+    extra.color.push(...c); extra.luv.push(u,v); extra.flex.push(f);
+    return start+extra.flex.length-1;
+  }
+  function rod(a,b,w,end,color,sides=3) {
+    const axis=b.clone().sub(a).normalize();
+    const u=new V(0,0,1).cross(axis).normalize(), v=axis.clone().cross(u);
+    const base=start+extra.flex.length;
+    for(let i=0;i<sides;i++) {
+      const t=i*2*Math.PI/sides, n=u.clone().multiplyScalar(Math.cos(t)).addScaledVector(v,Math.sin(t));
+      point(a.clone().addScaledVector(n,w),n,color);
+      point(b.clone().addScaledVector(n,end),n,color);
+      const j=base+i*2,k=base+(i+1)%sides*2;
+      indices.push(j,k,j+1,k,k+1,j+1);
+    }
+  }
+  function fan(a,b,side,color,id) {
+    const n=b.clone().sub(a).normalize(); n.y+=.38; n.normalize();
+    const start=point(a.clone().sub(side),n,color,2+(id%4+.006)/4,((id>>2)+.994)/4,.03);
+    point(a.clone().add(side),n,color,2+(id%4+.994)/4,((id>>2)+.994)/4,.03);
+    point(b.clone().add(side),n,color,2+(id%4+.994)/4,((id>>2)+.006)/4,.88);
+    point(b.clone().sub(side),n,color,2+(id%4+.006)/4,((id>>2)+.006)/4,.88);
+    indices.push(start,start+1,start+2,start,start+2,start+3);
+  }
+  function finish(keep) {
+    for(const [key,data] of Object.entries(extra)) {
+      const attr=g.attributes[key], arr=new attr.array.constructor(attr.array.length+data.length);
+      arr.set(attr.array);
+      const scale=attr.normalized?(arr instanceof Int8Array?127:255):1;
+      for(let i=0;i<data.length;i++) arr[attr.array.length+i]=attr.normalized ? Math.round(data[i]*scale) : data[i];
+      g.setAttribute(key,new THREE.BufferAttribute(arr,attr.itemSize,attr.normalized));
+    }
+    g.setIndex(keep.concat(indices)); g.computeBoundingBox(); g.boundingSphere=null;
+    return g;
+  }
+  return {point,rod,fan,finish};
+}
+
+export function refine(g,type,v,low) {
+  if(type!=="aspen" && type!=="birch") return g;
+  g.computeBoundingBox();
+  const H=g.boundingBox.max.y, r=random(101+v), b=builder(g);
+  const {position:p,luv:u,color:c}=g.attributes, keep=[];
+  // Keep the actual stem down to its foot. Discard only the old leaf faces.
+  for(let j=0;j<g.index.count;j+=3) {
+    const i=g.index.array[j];
+    if(u.getX(i)<0) keep.push(i,g.index.array[j+1],g.index.array[j+2]);
+  }
+  for(let j=0;j<p.count;j++) {
+    if(u.getX(j)>=0) continue;
+    const y=p.getY(j);
+    if(u.getX(j)<-1.5 || Math.hypot(p.getX(j),p.getZ(j))<.27) {
+      u.setXY(j,-6,0);
+      c.setXYZ(j,.84,.86,.79);
+    }
+  }
+  const gold=[[.85,.52,.047],[.62,.61,.065],[.91,.39,.036],[.82,.64,.075],[.51,.56,.062],[.92,.55,.04]][v%6];
+  const twig=[.19,.127,.07];
+  for(let i=0;i<22;i++) {
+    const t=i/22, angle=i*2.4+r()*.48, dir=new V(Math.cos(angle),0,Math.sin(angle));
+    const side=new V(-dir.z,0,dir.x);
+    const y=H*(.32+.56*t), reach=H*(.115+.062*r())*(1-.72*t*t);
+    const root=new V(0,y,0), elbow=root.clone().addScaledVector(dir,reach*.56);
+    elbow.y+=H*(.035+.048*r());
+    const tip=elbow.clone().addScaledVector(dir,.44*reach);
+    tip.y=Math.min(H*.94,elbow.y+H*(.07+.057*r()));
+    if(!low) { b.rod(root,elbow,.041-.021*t,.021,twig); b.rod(elbow,tip,.022,.005,twig); }
+    for(let j=-1;j<=1;j++) {
+      const fork=elbow.clone().lerp(tip,.72+.23*r()).addScaledVector(side,j*reach*.34);
+      const a=fork.clone().lerp(elbow,.34);
+      if(!low && j) b.rod(elbow,fork,.014,.004,twig);
+      const d=H*(.125+.048*r())*(1-.3*t);
+      const end=a.clone().addScaledVector(dir,d*(.25+.43*r())).addScaledVector(side,d*j*.43);
+      end.y=Math.min(H,a.y+d*(.65+r()*.38));
+      if(i===21 && !j) end.y=H;
+      const across=side.clone().multiplyScalar(.55*d).addScaledVector(dir,-j*.29*d);
+      across.y=(r()-.5)*Math.min(.44*d,2*(H-end.y));
+      const color=gold.map(x=>x*(.76+.24*t+.09*j));
+      if(!low || j || i===21) b.fan(a,end,across.multiplyScalar(low?1.19:1),color,(i+j+5)%4);
+    }
+  }
+  return b.finish(keep);
+}
