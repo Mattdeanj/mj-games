@@ -13,7 +13,7 @@ import { trailAhead } from "./game.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
-const miles = m => (m / 1609.34).toFixed(1) + " mi", KEPT = "rig-hero-home", LOOK = 3;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
+const miles = m => (m / 1609.34).toFixed(1) + " mi", KEPT = "rig-hero-home", LOOK = 4;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
 const ICON = {
   trails: "M2 20 9 7l4 7 3-4 6 10z M9 7v0",
   tracks: "M5 21V3 M5 4h13l-3 4 3 4H5",
@@ -104,7 +104,7 @@ export function openHome(app, warm) {
   keepCopy();
 
   // ---- the picture
-  const mud = S.mud && S.mud[rig.id], ids = app.build(), light = lightNow(), scene = [rig.id, ids.join("+"), next && next.id, light, mud ? Math.round(mud.m * 9) + "." + Math.round(mud.d * 9) : "", S.convoy || ""], keyOf = () => [...scene, low ? "low" : "", shape(), LOOK].join("|").replace(/["<>&]/g, "");
+  const mud = S.mud && S.mud[rig.id], ids = app.build(), light = lightNow(), scene = [rig.id, ids.join("+"), next && next.id, light, mud ? Math.round(mud.m * 9) + "." + Math.round(mud.d * 9) : ""], keyOf = () => [...scene, low ? "low" : "", shape(), LOOK].join("|").replace(/["<>&]/g, "");
   const here = () => pic.isConnected && app.menu.classList.contains("camp"); let run = 0;
   const keepStill = async v => { const key = keyOf(), src = await v.still(); if (!src || !here()) return false; app._still = { key, rig: rig.id, src }; const n = el("img", "camp-still"); n.alt = ""; n.src = src; n.dataset.key = key; n.dataset.rig = rig.id; try { await n.decode(); } catch (e) { /* shown all the same */ } if (!here()) return false; pic.querySelector(".camp-still").replaceWith(n); keepCopy(); return true; };
   const wait = (test, ms) => new Promise(done => { const t0 = performance.now(), look = () => { if (test()) return done(true); if (!here() || performance.now() - t0 > ms) return done(false); setTimeout(look, 60); }; look(); });
@@ -118,7 +118,7 @@ export function openHome(app, warm) {
     await warm; const biome = next ? await loadLand(next.id).then(d => d.biome, () => "forest") : "forest"; if (!here() || mineRun !== run || app.campView) return;
     let v = app._take("camp"), rigged; if (v) { mine2(v); rigged = v.wake(pic, { ...calls, set: { biome, light }, mud, rig, ids }); }
     else try { v = new CampView(pic, { quality: app.settings.quality, set: { biome, light }, mud, ...calls }); mine2(v); rigged = v.setRig(rig, ids); } catch (e) { console.error(e); return; }      // no second picture to be had: the print stays
-    const pal = navigator.connection?.saveData ? Promise.resolve() : rigged.then(() => v.friend(S.convoy, rig.id));
+    const pal = navigator.connection?.saveData ? Promise.resolve() : rigged.then(() => v.friend());
     if (!await wait(() => v.dead || v.settled(), 60000) || v.dead || view !== v) return;
     if (!low || opening && window.RH_OPENING) { v.canvas.classList.add("up"); shown(); }      // (Low, at the first opening: seen while it is drawn, until its still takes its place)
     await Promise.race([pal, new Promise(r => setTimeout(r, 8000))]);
@@ -130,7 +130,7 @@ export function openHome(app, warm) {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { room = sizes = null; if (view) view.dirty = true; });
   const kept0 = low ? null : app._take("camp");
   if (kept0 && kept0.shows === scene.join("|") && kept0.camp && kept0.stood) {      // the camp as it was left: here at once
-    mine2(kept0); if (kept0.wake(pic, { ...calls, same: true })) app.menu.classList.add("back"); if (!kept0.pal && !navigator.connection?.saveData) kept0.friend(S.convoy, rig.id); later(kept0);
+    mine2(kept0); if (kept0.wake(pic, { ...calls, same: true })) app.menu.classList.add("back"); if (!kept0.pal && !navigator.connection?.saveData) kept0.friend(); later(kept0);
   } else { app.kept.camp = kept0; requestAnimationFrame(() => setTimeout(() => start().finally(shown), 30)); }      // the keys first, then the picture
   if (opening) opening.home();
   if (document.body.classList.contains("pad")) { const f = sheet.querySelector(".home-drive"); if (f) f.focus({ preventScroll: true }); }

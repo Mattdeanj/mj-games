@@ -24,7 +24,7 @@ const FLOOR = { waters: [], boards: [], meta: {}, height() { return 0; }, normal
 const YAW = 0.62, FOV = 38;      // how far round from dead ahead the camera stands
 const FIRE = [3.0, -3.3], SHOP = [-13.5, 33], PARK = [-5.3, 2.7], TENT = [2.6, 7.6];
 const LEAN = 0.75, BACK = 0.65, RIDE = 1.5, PULL = 2.8;      // seconds: in to the map, back out of it, up the road to the garage, the friend's drive in
-const PALS = ["ford-bronco", "jeep-wrangler-jl", "lexus-gx", "suzuki-jimny", "mercedes-g-class"];      // the rigs with a light model made for seeing from here (models/*-far.glb)
+const PAL = "jeep-wrangler-jl", PAL_GEAR = ["40s-with-a-lift"];      // who drives up: the Wrangler of the start screen, always, on its big tires and with its light bar on (owner, 2026-12-28: "the thing that starts it is always in the next scene")
 
 // Shapes with a colour each, gathered into one mesh.
 class Bits {
@@ -1174,23 +1174,30 @@ export class CampView extends TripView {
     })));
     moon.frustumCulled=false;moon.renderOrder=-9;G.add(moon);
   }
-  // ---- a friend pulls in: a rig other than yours, in the light model made for a distance
-  async friend(want, mine) {
-    const id = PALS.includes(want) && want !== mine ? want : PALS.find(p => p !== mine), rig = RIG[id]; if (!rig) return;
+  // ---- a friend pulls in: the start screen's Wrangler, in the light model made for a distance (models/*-far.glb)
+  async friend() {
+    const id = PAL, rig = RIG[id], stock = rig.tire * 0.0127;
     try {
       const [{ MeshoptDecoder }, res] = await Promise.all([import("../vendor/meshopt_decoder.module.js"), fetch(new URL("../models/" + id + "-far.glb", import.meta.url))]); if (!res.ok) throw Error(String(res.status));
       const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await res.arrayBuffer(), ""); const drop = () => scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
       if (this.dead || !this.camp || this.pal || this.at !== "camp") return drop(); const G = this.camp;
-      const v = new Vehicle(rig, new Set(), FLOOR), root = new THREE.Group(), wheel = scene.getObjectByName("FL"), body = scene.getObjectByName("Body"); body.position.set(0, 0, 0); root.add(body); wheel.position.set(0, 0, 0); this.palWheels = [];
+      const v = new Vehicle(rig, new Set(PAL_GEAR), FLOOR), up = v.clr - rig.clr + v.r - stock, root = new THREE.Group(), wheel = scene.getObjectByName("FL"), body = scene.getObjectByName("Body"); body.position.set(0, up, 0); root.add(body); wheel.position.set(0, 0, 0); wheel.scale.setScalar(v.r / stock); this.palWheels = [];
       for (const [x, z] of [[-1, -v.a], [1, -v.a], [-1, v.b], [1, v.b]]) { const g = new THREE.Group(), w = wheel.clone(); g.add(w); if (x > 0) g.rotation.y = PI; g.position.set(x * rig.track / 2, v.r, z); root.add(g); this.palWheels.push([w, x]); } this.palR = v.r;
-      root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.material.envMapIntensity = 0.9; } }); await shaders(this.renderer, root, this.cam, this.scene, () => this.dead || this.camp !== G); if (this.dead || this.camp !== G || this.pal) return drop(); this.pal = root; this.camp.add(root); this.palContact(root);
-      if (this.dark) this._headlights(root, body, rig.track, v.r); this.pull = still() || this.lite ? 1 : 0; this._drive(this.pull); this.dirty = true;
+      this._lightBar(root, up); root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.material.envMapIntensity = 0.9; } }); await shaders(this.renderer, root, this.cam, this.scene, () => this.dead || this.camp !== G); if (this.dead || this.camp !== G || this.pal) return drop(); this.pal = root; this.camp.add(root); this.palContact(root);
+      if (this.dark) this._headlights(root, body, rig.track, stock * 2.22 + up); this.pull = still() || this.lite ? 1 : 0; this._drive(this.pull); this.dirty = true;
     } catch (e) { console.warn("The friend's rig stayed away", e); }
   }
-  _headlights(root, body, track, radius) {
+  // Its light bar, lit: a black housing over the windshield, the lens, and at night the glow round it.
+  _lightBar(root, up) {
+    const at = (m, y, z) => { m.position.set(0, y + up, z); root.add(m); return m; }, y = 2.03, z = -0.34;
+    at(new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.085, 0.07), new THREE.MeshStandardMaterial({ color: "#121315", roughness: 0.5 })), y, z); at(new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.055).rotateY(PI), new THREE.MeshBasicMaterial({ color: "#f4f8ff", toneMapped: false })), y, z - 0.037);
+    if (!this.dark) return; const c = document.createElement("canvas"), g = c.getContext("2d"), f = (c.width = c.height = 64, g.createRadialGradient(32, 32, 0, 32, 32, 32)); for (const [t, k] of [[0, 0.75], [0.3, 0.28], [0.65, 0.06], [1, 0]]) f.addColorStop(t, `rgba(214,228,255,${k})`); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
+    const halo = at(new THREE.Sprite(new THREE.SpriteMaterial({ map: this._t(new THREE.CanvasTexture(c)), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })), y, z - 0.1); halo.scale.set(2.3, 0.7, 1);
+  }
+  _headlights(root, body, track, y) {
     const mat = m => { this.own.push(m); return m; };
     const nose = new THREE.Box3().setFromObject(body).min.z - .035;
-    const y = radius*2.22, p=[], uv=[];
+    const p=[], uv=[];
     for (const s of [-1,1]) {
       const x=s*track*.39;
       for (const floor of [false,true]) for (const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]) {
@@ -1289,6 +1296,6 @@ export class CampView extends TripView {
     if (this.dead || this.lost || !this.w) return ""; this.renderer.render(this.scene, this.cam); const k = Math.min(1, 1100 / Math.max(this.canvas.width, this.canvas.height)), c = document.createElement("canvas"); c.width = Math.round(this.canvas.width * k); c.height = Math.round(this.canvas.height * k); c.getContext("2d").drawImage(this.canvas, 0, 0, c.width, c.height);
     const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.74)); if (!b) return ""; return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(""); f.readAsDataURL(b); });
   }
-  info() { const i = super.info(); return Object.assign(i, { at: this.move && !this.move.garage ? this.move.back ? "back" : "lean" : i.at, light: this.light, friend: !!this.pal && this.pull === 1, busy: i.busy || !!this.move }); }
+  info() { const i = super.info(); return Object.assign(i, { at: this.move && !this.move.garage ? this.move.back ? "back" : "lean" : i.at, light: this.light, friend: this.pal && this.pull === 1 ? PAL : "", busy: i.busy || !!this.move }); }
   dispose() { clearTimeout(this._rt); if (!this.dead) { this.camp && this._strike(); if (this.move && this.move.done) this.move.done(); } super.dispose(); }
 }
