@@ -59,9 +59,9 @@ export class Blade {
   guard(at, dir, kind) { if (kind === "smash" || kind === "crush") return 0.6; if (!(dir[2] > 0.5)) return 1; return kind === "ram" ? 0.4 : kind === "wall" ? 0.5 : this.lift > this.up * 0.45 ? 0.1 : 0.45; }
   // what it adds to a rig it runs into
   get hits() { return 2; }
-  // For a friend's game: how high it is, how it is tilted, how full.
-  tell() { return [this.at, this.tilt, this.load, 0, 0, 0, 0]; }
-  hear(L) { this.at = L(0); this.tilt = L(1); this.load = L(2); }
+  // For a friend's game: how high it is, how it is tilted, how full. hear: between two reports, f of the way.
+  tell() { return [this.at, this.tilt, this.load]; }
+  hear(a, b, f) { this.far = true; this.at = a[0] + (b[0] - a[0]) * f; this.tilt = a[1] + (b[1] - a[1]) * f; this.load = b[2]; }
 }
 
 // ---------------------------------------------------------------- the arm
@@ -72,7 +72,7 @@ export const GRABS = 26000;      // the heaviest rig it can lift, kg
 const OPEN = -1.45, HELD = -3.45, SPILL = -1.1;      // which way the bucket's teeth look, from straight ahead (0) round under to the cab (-pi)
 export class Arm {
   constructor(veh) { this.v = veh; this.kind = "arm"; this.cap = veh.rig.arm.cap; this.dig = false; this.z = veh.rig.arm.z || 0; this.reset(); }
-  reset() { this.yaw = 0; this.x = 5.2; this.y = 3.4; this.curl = HELD; this.load = 0; this.mode = "rest"; this.t = 0; this.aim = null; this.prey = null; this.held = 0; this.events = []; this.cutting = 0; this.shed = 0; this.wait = 0; this.who = 0; }
+  reset() { this.yaw = 0; this.x = 5.2; this.y = 3.4; this.curl = HELD; this.load = 0; this.mode = "rest"; this.t = 0; this.aim = null; this.prey = null; this.held = 0; this.events = []; this.cutting = 0; this.shed = 0; this.wait = 0; this.tossed = 0; this.threw = 0; }
   get busy() { return this.mode !== "rest"; }
   // Where the bucket's hinge is, in the rig's own axes; and the same in the world.
   hinge(x = this.x, y = this.y) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); return [s * x, y - this.v.cgH, this.z - c * x]; }
@@ -107,7 +107,7 @@ export class Arm {
   _prey(r = 3.4) { let best = null, top = r; const T = this.near ? this.near() : [], q = this.aim ? this.aim : this.world(6.2, 1); for (const o of T) { if (o === this.v) continue; const L = this._from(o); if (L > ARM.far + 1.4) continue; const d = this.aim && this.aim[3] === o ? 0 : Math.hypot(o.p[0] - q[0], o.p[2] - q[2]); if (d < top) { top = d; best = o; } } return best; }
   _from(o) { const c = spot(this.v, 0, 0, this.z); return Math.hypot(o.p[0] - c[0], o.p[2] - c[2]); }
   step(dt) {
-    const v = this.v; if (!v.m || !isFinite(v.p[0])) return; if (this.far) return; this.t += dt; this.cutting = Math.max(0, this.cutting - dt * 4); this.shed = Math.max(0, this.shed - dt * 3); if (this.wait > 0) this.wait -= dt;
+    const v = this.v; if (!v.m || !isFinite(v.p[0])) return; if (this.far) return; this.t += dt; this.cutting = Math.max(0, this.cutting - dt * 4); this.shed = Math.max(0, this.shed - dt * 3); if (this.wait > 0) this.wait -= dt; if (this.tossed > 0) this.tossed -= dt;
     const A = this._aim(), M = this.mode, slew = (yaw, k = 1) => { const d = wrap(yaw - this.yaw), s = SLEW * k * dt; this.yaw = wrap(this.yaw + clamp(d, -s, s)); return Math.abs(d); }; this.off = A.far;
     if (M === "rest") {
       slew(A.yaw); const full = this.load > 0.05, over = Math.max(A.y, 0), r = clamp(A.r - (full ? 0.2 : 0.3), 4.2, 8); this._go(r, over + (full ? 3.1 : 2.55), full ? HELD : OPEN, dt, 0.8);
@@ -141,15 +141,21 @@ export class Arm {
     }
     if (M === "hold") { slew(A.yaw); this._go(6.4, 5.2, -2.5, dt, 0.8); if (this.t > HOLDS) { this._say("slip"); this.prey = null; this._to("rest"); } return; }
     // thrown: a swing out and up, and it lets go
-    this._go(8.2, 6.6, -0.9, dt, 2.2); if (this.t > 0.22) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw), k = THROW * Math.min(1, Math.sqrt(3200 / P.mass) + 0.25), u = [s * k, k * 0.42, -c * k]; const d = [0, 1, 2].map(i => m[i] * u[0] + m[3 + i] * u[1] + m[6 + i] * u[2]); this._say("throw", { veh: P, v: d }); this.prey = null; this.wait = 1.2; this._to("back"); }
+    this._go(8.2, 6.6, -0.9, dt, 2.2); if (this.t > 0.22) { this._say("throw", { veh: P, v: this.fling(P) }); this.threw = P.no || 0; this.tossed = 0.7; this.prey = null; this.wait = 1.2; this._to("back"); }
   }
+  // How a rig leaves the bucket, m/s in the world
+  fling(P) { const m = this.v.m, s = Math.sin(this.yaw), c = Math.cos(this.yaw), k = THROW * Math.min(1, Math.sqrt(3200 / P.mass) + 0.25), u = [s * k, k * 0.42, -c * k]; return [0, 1, 2].map(i => m[i] * u[0] + m[3 + i] * u[1] + m[6 + i] * u[2]); }
   // Where a rig hangs from the bucket: its centre, in the world.
   hang(o) { const q = this.world(this.x, this.y); q[1] -= (o.rig.roof - o.cgH) * 0.8 + 0.35; return q; }
   sub() {}
   guard(at, dir, kind) { if (kind === "ram" || kind === "wall") return 1; const s = Math.sin(this.yaw), c = Math.cos(this.yaw); return -(dir[0] * s - dir[2] * c) > 0.7 ? 0.4 : 1; }      // (what comes from where the arm points meets the bucket first)
   get hits() { return 1; }
-  tell() { return [this.yaw, this.x, this.y, this.curl, this.load, this.prey && this.prey.no || 0, this.mode === "hold" ? 1 : 0]; }
-  hear(L, near) { this.far = true; this.yaw = near ? near(0) : L(0); this.x = L(1); this.y = L(2); this.curl = L(3); this.load = L(4); }
+  // Three numbers for a friend's game: which way the house looks; the bucket's place and turn, whom it has hold of (1) or has just thrown (2), and that one's number, in one; how full it is.
+  tell() { const st = this.mode === "hold" || this.mode === "throw" ? 1 : this.tossed > 0 ? 2 : 0, q = (x, n) => Math.max(0, Math.min(n, Math.round(x))); return [this.yaw, q(this.x * 10, 127) + 128 * (q((this.y + 6) * 10, 255) + 256 * (q((this.curl + 5) * 25, 255) + 256 * (st + 4 * (st ? st === 1 && this.prey ? this.prey.no || 0 : this.threw || 0 : 0)))), this.load]; }
+  _read(n) { const take = k => { const r = n % k; n = Math.floor(n / k); return r; }; return [take(128) / 10, take(256) / 10 - 6, take(256) / 25 - 5, take(4), n]; }
+  hear(a, b, f) {
+    this.far = true; const p = this._read(a[1]), q = this._read(b[1]), L = i => p[i] + (q[i] - p[i]) * f; this.yaw = wrap(a[0] + wrap(b[0] - a[0]) * f); this.x = L(0); this.y = L(1); this.curl = L(2); this.load = b[2]; if (this.state === 1 && q[3] === 2) this._say("tossed", { no: q[4] }); this.state = q[3]; this.no = q[4];
+  }
 }
 // A rig that hangs from a bucket is carried to where that is: pulled there, not set there, so it swings and its weight is felt.
 export function carried(o, P, dt) { const k = 7, most = 9; for (let i = 0; i < 3; i++) { const want = clamp((P[i] - o.p[i]) * k, -most, most); o.v[i] += (want - o.v[i]) * Math.min(1, dt * 9); o.w[i] *= Math.exp(-dt * 2.5); } o.bumped = Math.max(o.bumped || 0, 0.1); }

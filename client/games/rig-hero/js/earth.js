@@ -115,11 +115,12 @@ export class Earth {
   }
   // All there is, the same way, for somebody who has just come.
   whole() { const o = []; for (const s of this.sq.values()) { const l = [s.si, s.sj]; for (let i = 0; i < s.d.length; i++) { const cm = Math.round(s.d[i] * 100); if (cm) l.push(i, cm); } if (l.length > 2) o.push(l); } return o; }
-  take(list) {
-    for (const l of list) { const s = this._open(l[0], l[1]); if (!s) { (this.late || (this.late = [])).push(l); continue; } for (let i = 2; i < l.length; i += 2) { const o = l[i]; if (!(o >= 0 && o < N * N) || !isFinite(l[i + 1])) continue; s.d[o] = Math.max(-6, Math.min(HIGH + 1, s.d[o] + l[i + 1] / 100)); } this.touched.add(s.k); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.touched.add(KEY(l[0] + a, l[1] + b)); }
+  // whole: how it is there now, not by how much it has changed. (A square that has never been here: only out where there is ground for it.)
+  take(list, whole = false) {
+    for (const l of list) { const s = this._open(l[0], l[1]); if (!s) { l.whole = whole; (this.late || (this.late = [])).push(l); continue; } for (let i = 2; i < l.length; i += 2) { const o = l[i]; if (!(o >= 0 && o < N * N) || !isFinite(l[i + 1])) continue; s.d[o] = Math.max(-6, Math.min(HIGH + 1, (whole ? 0 : s.d[o]) + l[i + 1] / 100)); } this.touched.add(s.k); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.touched.add(KEY(l[0] + a, l[1] + b)); }
   }
   // News of a place whose ground had not come in yet: tried again now and then.
-  retry() { if (this.late && this.late.length) { const l = this.late; this.late = null; this.take(l); } }
+  retry() { if (this.late && this.late.length) { const l = this.late; this.late = null; for (const q of l) this.take([q], q.whole); } }
   // The ground as it was.
   clear() { for (const k of this.sq.keys()) this.touched.add(k); this.sq.clear(); this.hot.clear(); this.out.clear(); this.late = null; this._k = NaN; this._s = null; this.version++; this.moved = 0; }
 }

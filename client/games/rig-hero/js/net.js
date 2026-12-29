@@ -56,7 +56,7 @@ function library() { return lib || (lib = import("../vendor/socket.io.esm.min.js
 export class Net {
   constructor(base) {
     this.drivers = []; this.base = base; this.sock = null; this.code = ""; this.you = ""; this.info = null; this.up = false; this.ms = 0; this._trips = [];      // ms: the round trip to the server, 0 while it is not known
-    this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = this.onPit = null;
+    this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = this.onPit = this.onDig = null;
     // the host picks the next trail and everyone goes there in the seat they have. onTrail: the room has moved (leg counts the moves)
     this.trail = ""; this.leg = 0; this.host = this.key = ""; this.onTrail = this.onHost = null;
     this._q = []; this.lag = 0;      // messages waiting their turn; seconds a message takes to the server, measured on their answers
@@ -75,7 +75,7 @@ export class Net {
     sock.on("rig:left", d => { this.drivers = this.drivers.filter(x => x.id !== d.id); if (this.onLeft) this.onLeft(d.id); if (this.onGone) this.onGone(d.id); });
     sock.on("rig:state", (id, a) => this.onState && this.onState(id, a));
     sock.on("rig:event", e => this.onEvent && this.onEvent(e));
-    sock.on("rig:pit", (id, a) => this.onPit && this.onPit(id, a));
+    sock.on("rig:pit", (id, a) => { const on = a[0] === -8 ? this.onDig : this.onPit; if (on) on(id, a); });      // (-8: ground that has been dug, js/earth-link.js)
     sock.on("rig:voice", d => this.onVoice && this.onVoice(d));
     sock.on("rig:signal", (id, d) => this.onSignal && this.onSignal(id, d));
     sock.on("rig:talk", (id, a) => this.onTalk && this.onTalk(id, a));

@@ -6,7 +6,8 @@
 //    is full, Grab with a rig in reach, and Throw. Smash brings the bucket down. On a controller the right trigger digs and the left one dumps.
 // It also does what a bucket does to the other rigs, whoever works it, and the dust, the sound and the plants where the ground was opened.
 import { Crosshair } from "./crosshair.js";
-import { carried, blow, struck, ARM } from "./diggers.js";
+import { carried, thrown, blow, struck, ARM } from "./diggers.js";
+import { EarthLink } from "./earth-link.js";
 import { DIRT, SAND, SNOW } from "./surfaces.js";
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => x < a ? a : x > b ? b : x, R = Math.random;
@@ -15,7 +16,7 @@ const SPIN = 0.75;                                // rad off its way at which it
 
 export class Digs {
   constructor(game) {
-    this.g = game; this.sight = null; this.seen = 0; this.look = 0; this.pull = [false, false]; this.said = {}; this.t = 0; const T = game.veh.tool; if (!T) return;
+    this.g = game; this.sight = null; this.seen = 0; this.look = 0; this.pull = [false, false]; this.said = {}; this.t = 0; this.link = game.net && game.net.pit && !game.world.meta.arena ? new EarthLink(game) : null; const T = game.veh.tool; if (!T) return;
     this.sight = new Crosshair(game, T.kind === "blade" ? [
       { id: "raise", name: "Raise", code: "KeyR", title: "Raise the blade: tap for the next height, hold to move it", press: () => this._tap(0), state: () => ({ text: this.T.name, fill: clamp((this.T.lift + 0.4) / (this.T.up + 0.4), 0, 1) }) },
       { id: "lower", name: "Lower", code: "KeyF", title: "Lower the blade to cut: tap for the next height, hold to move it", press: () => this._tap(1), state: () => { const f = this.T.load / this.T.cap; return { text: f > 0.97 ? "full" : f > 0.02 ? Math.round(f * 100) + "%" : "empty", fill: f }; } },
@@ -56,9 +57,14 @@ export class Digs {
   _others(v) { const g = this.g; return g.cannon ? g.cannon.targets(v) : g.guns().targets(v); }
   // Every step of the physics: a rig in a bucket goes where the bucket goes.
   step(dt) {
-    for (const v of this._all()) { const T = v.tool; if (T.kind !== "arm") continue; if (!T.near && !T.far) T.near = () => this._others(v);
+    const g = this.g; if (g.net) g.veh.no = +String(g.net.you).replace(/\D/g, "") || 0;
+    for (const v of this._all()) { const T = v.tool; if (T.kind !== "arm") continue;
+      if (T.far) { const o = T.state && this._mine(T.no); if (o && T.state === 1) { carried(o, T.hang(o), dt); if (o === g.veh) this._say("held", "Caught in the bucket!"); } while (T.events.length) { const E = T.events.shift(), q = E.e === "tossed" && this._mine(E.no); if (q) { thrown(q, T.fling(q)); g.sound.thump(6); } } continue; }
+      if (!T.near && !T.far) T.near = () => this._others(v);
       if (T.mode === "hold" && T.prey && this._ours(T.prey)) carried(T.prey, T.hang(T.prey), dt); while (T.events.length) this._happened(v, T.events.shift()); }
   }
+  // The rig with that number, if this game is the one that moves it.
+  _mine(no) { const g = this.g; if (!no) return null; if (g.veh.no === no) return g.veh; const c = g.derby && (g.derby.cars || []).find(c => c.veh.no === no && !c.far); return c ? c.veh : null; }
   _all() { const g = this.g, l = []; for (const v of g._rigs()) if (v.tool) l.push(v); return l; }
   // Online each game moves its own rig (and a derby's host the ones nobody drives).
   _ours(o) { const g = this.g; return !g.net || o === g.veh || !!g.derby && !(g.derby.cars || []).some(c => c.veh === o && c.far); }
@@ -92,7 +98,7 @@ export class Digs {
       const T = v.tool, near = 1 / (1 + Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]) / 25), act = Math.max(T.cutting * (T.kind === "blade" ? Math.min(1, 0.35 + Math.abs(v.fwdSpeed) * 0.35) : 1), T.shed * 0.6); roar = Math.max(roar, act * near); if (act < 0.05 || near < 0.2) continue;
       const m = v.m, n = act * dt * 60; if (T.kind === "blade") { if (R() < n * 0.8) { const a = (R() - 0.5) * T.w, y = T.at - v.cgH + 0.25 + T.load * 0.08, z = T.z - 0.6; this._burst([v.p[0] + m[0] * a + m[3] * y + m[6] * z, v.p[1] + m[1] * a + m[4] * y + m[7] * z, v.p[2] + m[2] * a + m[5] * y + m[8] * z], 2, 1.6, v.v[0], v.v[2]); } } else if (R() < n * 0.8) this._burst(T.teeth, 3, T.shed > T.cutting ? 0.8 : 2.2);
     }
-    this._sound(roar, dt); if (!W) return; W.settle();
+    this._sound(roar, dt); if (this.link) this.link.tick(dt); if (!W) return; W.settle();
     // grass, loose rocks and small plants where the ground was opened, a few times a second
     this.look -= dt; if (this.look > 0 || W.version === this.seen && W.moved === this.was) return; this.look = 0.35; this.seen = W.version; this.was = W.moved; const p = g.veh.p; if (g.grass) g.grass.cx = Infinity; if (g.forest.cleared) g.forest.cleared(W, p[0], p[2], 24); this._rocks(p);
   }
@@ -114,5 +120,5 @@ export class Digs {
     return P ? "Left stick drives any way you push it, right stick aims the arm. " + L("gas") + " digs or grabs, " + L("brake") + " dumps, " + L("down") + " smashes." : keys ? "W A S D drives, any direction. The arrow keys or a drag aim the arm. F digs, dumps and grabs, R smashes." : "Left stick drives any way you push it. The right one aims the arm, or drag the screen. Dig scoops, then dumps.";
   }
   // A place it was set down at, or a new start: nothing in the bucket.
-  dispose() { if (this.n) { try { this.n.o.stop(); } catch (e) { /* never started */ } this.n.a.disconnect(); this.n = null; } if (this.sight) this.sight.dispose(); this.sight = null; }
+  dispose() { if (this.link) this.link.dispose(); if (this.n) { try { this.n.o.stop(); } catch (e) { /* never started */ } this.n.a.disconnect(); this.n = null; } if (this.sight) this.sight.dispose(); this.sight = null; }
 }
