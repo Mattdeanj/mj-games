@@ -69,7 +69,7 @@ class App {
     if (!Array.isArray(this.save.gear)) this.save.gear = [];
     if (!this.save.gearMine) { if (this.save.gear.join() === DEFAULT_GEAR.join()) this.save.gear = []; this.save.gearMine = 1; }      // once: a save still holding the six cards the game used to hand out, untouched, starts empty too
     if (s.settings && !this.seat) settle(s.settings, highOpen(this.params), isTablet(coarse, Math.min(screen.width, screen.height)));      // a save from when High was what Medium is now
-    this.settings = Object.assign({ units: "mi", quality: firstQuality(coarse, Math.min(screen.width, screen.height)), look: 2, sound: true, music: "on", vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, coDriver: "voice", score: false, damage: false, tips: true, news: true, voice: false, kid: false, kidSteer: "sides", time: "trail", weather: "clear" }, s.settings || {});
+    this.settings = Object.assign({ units: "mi", quality: firstQuality(coarse, Math.min(screen.width, screen.height)), look: 2, sound: true, music: "on", ambience: "on", vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, coDriver: "voice", score: false, damage: false, tips: true, news: true, voice: false, kid: false, kidSteer: "sides", time: "trail", weather: "clear" }, s.settings || {});
     if (!RIG[this.save.rig] || RIG[this.save.rig].off) this.save.rig = "jeep-wrangler-jl";
     if (this.save.convoy && (!RIG[this.save.convoy] || RIG[this.save.convoy].off)) this.save.convoy = "";
     if (!RIG[this.save.convoy]) this.save.convoy = "";
@@ -766,6 +766,7 @@ class App {
     opt("Announcements", "news", [[true, "On"], [false, "Off"]]);
     { const note = el("p", "sub kid-note"); note.textContent = "Tips say how to drive an obstacle and what to try when you are stuck. Announcements are place and obstacle names, what you conquered and what other drivers are doing. Answers to a key you press, start signals, your times and connection problems always show."; rows.push(note); }
     opt("Sound", "sound", [[true, "On"], [false, "Off"]]);
+    if (!this.seat) opt("Nature and city", "ambience", [["on", "On"], ["quiet", "Quiet"], ["off", "Off"]]);      // birds, wind, traffic: js/ambience.js
     if (!this.seat) opt("Menu music", "music", [["on", "On"], ["quiet", "Quiet"], ["off", "Off"]]);
     if (Feel.can() && matchMedia("(pointer: coarse)").matches) opt("Vibration", "vibrate", [[true, "On"], [false, "Off"]]);
     { const r = el("div", "row"), p = this.padUI.pads; r.append(el("span", "lab", "Controller"), btn(p.connected ? "Feel and buttons" : "Set up", "key-small", () => this.padUI.sheet())); rows.push(r); }

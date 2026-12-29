@@ -22,8 +22,33 @@ By Jordan Irwin (AntumDeluge), CC0:
 The hits come by way of Stunt Rally 2.6 (data/sounds/crash), which made its cuts from the eight recordings listed without saying which
 cut is from which. "Scrapes" comes by way of Stendhal 1.49.2.
 
-Halleck's licence is share-alike, so the sound files in this folder are themselves under CC BY-SA 3.0.
-That covers these sound files only, not the game, and not opening.m4a and trail.m4a, which have nothing of theirs in them.
+Halleck's licence is share-alike, so the contact sounds (hit, plate, scrape, scratch) are themselves under CC BY-SA 3.0.
+That covers these sound files only, not the game, and not the other files here, which have nothing of theirs in them.
+
+WHERE THE SOUNDS OF THE MAPS COME FROM (map-*.m4a)
+
+Cut, filtered and levelled from the recordings below (tools/rig-hero/map-sounds.py).
+
+By dobroide, under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), changed:
+  https://freesound.org/people/dobroide/sounds/34580/ and /7292/      in map-birds-1
+  By way of Red Eclipse (data/sounds/ambience/forest1, forest3).
+
+From MegaGlest, (c) 2001-2011 The Glest Team and 2010-2011 The MegaGlest Team, tilesets by Titus and Philipp Tscharntke, under CC BY-SA 3.0, changed:
+  tilesets evergreen (map-birds-2), spring (map-birds-3), jungle (map-jungle, map-jungle-night), desert4 (map-hawk)
+
+From Lugaru, (c) 2003, 2010 Wolfire Games, under CC BY-SA 3.0, changed:
+  Wind      in map-wind-2
+
+From Flare, (c) 2012-2021 Clint Bellanger and others, under CC BY-SA 3.0, changed:
+  raven_loop      in map-raven
+
+By way of Moodist (https://github.com/remvze/moodist), as packed in the npm package sounds-for-focus 0.1.0. Moodist says its sounds are under
+the Pixabay Content License (https://pixabay.com/service/license-summary/) or CC0, not which is which:
+  wind, river, waves, light-rain, crickets, owl, seagulls, highway, busy-street
+  in map-wind-1, map-river, map-waves, map-rain, map-crickets, map-owl, map-gulls, map-city-1, map-city-2
+These nine are part of the game and are not offered here as sounds to take: get them from Pixabay instead.
+
+map-birds-2, map-birds-3, map-jungle, map-jungle-night, map-hawk, map-wind-2 and map-raven are themselves under CC BY-SA 3.0.
 
 opening.m4a and trail.m4a were written for this game (tools/rig-hero/menu-sound). The instruments in them are from the
 FluidR3 GM soundfont by Frank Wen, under the MIT licence:
