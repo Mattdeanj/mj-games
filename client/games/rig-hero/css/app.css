@@ -967,7 +967,7 @@ button.t-room:focus-visible { outline: 2px solid var(--amber); outline-offset: 1
 /* before a derby with friends: who is here */
 .derby-in { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .derby-in li { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; }
 /* a demolition right here: computers, teams and the key that starts it */
-.spot { display: grid; gap: 12px; } .spot > .sub { margin: 0; } .readycard li .t1 { color: #ff7a66; } .readycard li .t2 { color: #7db8ff; }
+div.spot { display: grid; gap: 12px; } div.spot > .sub { margin: 0; } .readycard li .t1 { color: #ff7a66; } .readycard li .t2 { color: #7db8ff; }
 /* two sides (js/teams.js): who is on each, where a tap moves somebody over; the same red and blue on the count, the plates and the results */
 .sides { --red: #ff7a66; --blue: #7db8ff; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; } .sides > .sub { grid-column: 1 / -1; margin: 0; }
 .side { min-width: 0; padding: 6px; border-radius: 10px; border: 1px solid var(--c); background: #14110d; } .side.t1 { --c: var(--red); } .side.t2 { --c: var(--blue); }

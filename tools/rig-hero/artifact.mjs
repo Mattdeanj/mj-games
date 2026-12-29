@@ -20,12 +20,13 @@ if (fs.existsSync(path.join(OUT, "sounds"))) {
   for (const f of ["metal-sound.js", "music.js", "ambience.js"]) { const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"), now = was.replace('.m4a"', '.mp3"'); if (now === was) throw new Error("js/" + f + " no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now); }      // (index.html loads one too: further down)
 }
 // An artifact holds at most 256 MiB, and the big models are not packed inside: those go in gzipped (54 MB becomes about 20),
-// under the same name, behind eight letters that say so. The two scripts that read them open them again.
+// under the same name, behind eight letters that say so. The scripts that read them open them again. So do the plants of High.
 {
   const open = `(b => new TextDecoder().decode(new Uint8Array(b, 0, Math.min(8, b.byteLength))) === "RHPACKED" ? new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : b)`;
-  for (const [f, read, now] of [["rig-model.js", "return r.arrayBuffer(); });", `return r.arrayBuffer(); }).then${open};`], ["wrangler.js", "parseAsync(await res.arrayBuffer(), ", `parseAsync(await ${open}(await res.arrayBuffer()), `]]) {
+  for (const [f, read, now] of [["rig-model.js", "return r.arrayBuffer(); });", `return r.arrayBuffer(); }).then${open};`], ["wrangler.js", "parseAsync(await res.arrayBuffer(), ", `parseAsync(await ${open}(await res.arrayBuffer()), `], ["plants-high.js", 'fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })', `fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then${open}`]]) {
     const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"); if (was.split(read).length !== 2) throw new Error("js/" + f + " no longer reads a model as it did: look at how the packed ones are opened"); fs.writeFileSync(js, was.replace(read, () => now));
   }
+  { const f = path.join(OUT, "textures/high/plants.bin"); fs.writeFileSync(f, Buffer.concat([Buffer.from("RHPACKED"), gzipSync(fs.readFileSync(f), { level: 9 })])); }
   const { RIG } = await import(new URL("../../client/games/rig-hero/js/rigs.js", import.meta.url)), models = path.join(OUT, "models");
   for (const f of fs.readdirSync(models)) if (/-(close|distant)\.glb$/.test(f) || RIG[f.slice(0, -4)] && f.endsWith(".glb")) { const b = fs.readFileSync(path.join(models, f)), z = gzipSync(b, { level: 9 }); if (z.length < b.length * 0.9) fs.writeFileSync(path.join(models, f), Buffer.concat([Buffer.from("RHPACKED"), z])); }
 }
@@ -68,11 +69,11 @@ const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<scr
 fs.writeFileSync(path.join(OUT, "index.html"), html);
 if (HIGH) fs.writeFileSync(path.join(OUT, "index.html"), html.replace(/<title>[^<]*<\/title>/, "<title>Rig Hero High graphics test</title>"));
 const files = [];
-{      // the opening's picture goes in the page itself, and the libraries' licences in one file: the copy has no room for more
+{      // the opening's picture goes along, its clip in the page itself, and the libraries' licences in one file
   const V = path.join(OUT, "vendor"), L = fs.readdirSync(V).filter(f => f.endsWith(".LICENSE")).sort(); fs.writeFileSync(path.join(V, "LICENSES.txt"), L.map(f => "==== " + f.replace(".LICENSE", "") + "\n\n" + fs.readFileSync(path.join(V, f), "utf8")).join("\n\n")); for (const f of L) fs.rmSync(path.join(V, f));
-  const page = path.join(OUT, "index.html"), sound = "sounds/opening.m4a", html = fs.readFileSync(page, "utf8"), was = html.replace(/sounds\/opening\.m4a(\?v=\w+)?/, sound.replace("m4a", "mp3")), now = was.replace('"art/opening.webp"', '"data:image/webp;base64,' + fs.readFileSync(path.join(SRC, "art/opening.webp")).toString("base64") + '"');
-  if (now === was || was === html) throw new Error("index.html no longer asks for art/opening.webp and " + sound); const clip = '"art/exhaust.mp4"', film = now.replace(clip, () => 'URL.createObjectURL(new Blob([Uint8Array.from(atob("' + fs.readFileSync(path.join(SRC, "art/exhaust.mp4")).toString("base64") + '"), c => c.charCodeAt(0))], { type: "video/mp4" }))');      // (the exhaust clip too, as a blob: iPhones do not play a video out of a data: address)
-  if (film === now) throw new Error("index.html no longer asks for art/exhaust.mp4: look at how the opening's clip is packed"); fs.writeFileSync(page, film);
+  const page = path.join(OUT, "index.html"), sound = "sounds/opening.m4a", html = fs.readFileSync(page, "utf8"), was = html.replace(/sounds\/opening\.m4a(\?v=\w+)?/, sound.replace("m4a", "mp3"));
+  if (was === html || !html.includes('"art/opening.webp"')) throw new Error("index.html no longer asks for art/opening.webp and " + sound); fs.copyFileSync(path.join(SRC, "art/opening.webp"), path.join(OUT, "art/opening.webp")); const clip = '"art/exhaust.mp4"', film = was.replace(clip, () => 'URL.createObjectURL(new Blob([Uint8Array.from(atob("' + fs.readFileSync(path.join(SRC, "art/exhaust.mp4")).toString("base64") + '"), c => c.charCodeAt(0))], { type: "video/mp4" }))');      // (the exhaust clip too, as a blob: iPhones do not play a video out of a data: address)
+  if (film === was) throw new Error("index.html no longer asks for art/exhaust.mp4: look at how the opening's clip is packed"); fs.writeFileSync(page, film);
 }
 (function walk(d) { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else files.push({ as: path.relative(OUT, p).split(path.sep).join("/"), path: p, size: fs.statSync(p).size }); } })(OUT);
 // index.html and the code go first, so the first publish is already a working page
