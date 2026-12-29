@@ -566,3 +566,23 @@ Known and left:
   `together`, `race-online` and `camp`.
 - The Tumbler, the tank and the walker as derby rivals were not measured level by level, only ordinary rigs.
 - Who wins a demolition with the helicopter, the bulldozer or the excavator in it was not measured level by level either.
+
+## 2026-12-28, 19:20 to 20:15 Denver: map sounds, the memory each drive left behind, and team battles (PRs 153 to 156)
+
+PR 154 (`eeb6d13e`, background sounds on the maps) needed nothing and went live on its own. PR 153 (`b9e348ec`, the friend at camp
+drives the start screen's Wrangler) needed nothing either. PRs 155 (`5173353d`) and 156 (`950568a8`) are joined here.
+Fixed:
+- **The sides of a team battle stayed with whoever sat it out** (`js/brawl.js`). The sides and the computers are sent ahead of the
+  places and kept until the demolition opens. For a driver who was not in it nothing ever opened, so the next ordinary
+  demolition had red and blue on that driver's screen only. `tests/brawl-online.mjs` looks for it.
+
+Where 155 and 156 meet, in `Derby.field`, 156's line stands: it has the side of each rig and shares the reflection picture too.
+
+Checked: every part of `teams`, the brawl, derby and harm checks alone, on a split screen and online, `memory` on Medium and High,
+and pictures of the new sheets on a phone, upright and on its side.
+
+Known and left:
+- On High the first city keeps 18 MB of pictures, once: three visits in a row added 0, 1 and 1 MB.
+- The derby crash itself was never seen here, only the memory that was not given back. A real phone has not tried it.
+- When the driver whose game runs the computers loses the connection, they stand still for up to 12 seconds, until
+  another game takes over.

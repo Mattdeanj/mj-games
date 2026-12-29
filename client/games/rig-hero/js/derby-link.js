@@ -15,7 +15,7 @@
 // A message is a row of plain numbers: which visit to the pit (net.leg), then records, each [what, how many numbers, ...numbers].
 import { DerbyDriver, DERBY_LEVELS, PARTS, WAIT_OF, rammed } from "./derby-core.js";
 
-const HI = 1, RIVAL = 2, SETUP = 3, READY = 4, GO = 5, LOG = 6, STATUS = 7, RAM = 8, STRIKE = 9, ARM = 10, BOOM = 11, SHELL = 12, OVER = 13, WHERE = 14, KILL = 15, LEAD = 16, START = 17, BIKE = 18;
+const HI = 1, RIVAL = 2, SETUP = 3, READY = 4, GO = 5, LOG = 6, STATUS = 7, RAM = 8, STRIKE = 9, ARM = 10, BOOM = 11, SHELL = 12, OVER = 13, WHERE = 14, KILL = 15, LEAD = 16, START = 17, BIKE = 18, SIDES_ARE = 19;
 const CRUSH = 0, PART = 1, TIRE = 2, WHEEL = 3, TRACK = 4, FAIL = 5, DEAD = 6;
 const KINDS = ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire", "smash", "crush", "thrown", "chin", "hydra"], SIDES = ["front", "rear", "left", "right", "top"], FAILS = ["radiator", "steering", "weapons", "heat"], ARMS = Object.keys(WAIT_OF);
 export const LEFT = "Left the derby", AWAY = "Lost connection";
@@ -74,13 +74,14 @@ export class DerbyLink {
     const d = this.d, H = d.heat, c = what >= LOG && what <= SHELL ? this.car(r[0]) : null;
     switch (what) {
       case HI: {
-        const known = this.here.has(from); this.here.add(from); if (r[0]) this.rec(HI, 0);
+        const known = this.here.has(from); this.here.add(from); if (r[0]) this.rec(HI, 0); this.sidesTold = "";
         if (r[0] && this.phase !== "wait") { if (known) this.left(from); this.here.add(from); if (this.leads) this.setup(); if (this.built) for (const q of d.cars) if (!q.far) { if (q.pod) this.pod(q); this.status(q); } }      // somebody new, in the middle of it: they watch
         break;
       }
       case START: if (this.boss === this.you && this.phase === "wait") this.start(); break;
       case RIVAL: { const cut = r.indexOf(0, 1); this.rivals[r[0]] = { rig: words(r.slice(1, cut)), gear: words(r.slice(cut + 1)).split(",").filter(Boolean) }; break; }
-      case SETUP: if (this.S) break; { const [seed, level, weapons, t, men, ...ids] = r; this.lead = from; this.field({ seed, level: Object.keys(DERBY_LEVELS)[level] || "medium", weapons: !!weapons, t: t < 0 ? -1 : t / 10, men: ids.slice(0, men), rivals: this.rivals.slice(0, ids[men]) }); } break;
+      case SETUP: if (this.S) break; { const [seed, level, weapons, t, men, ...ids] = r; this.lead = from; this.field({ seed, level: Object.keys(DERBY_LEVELS)[level] || "medium", weapons: !!weapons, t: t < 0 ? -1 : t / 10, men: ids.slice(0, men), rivals: this.rivals.slice(0, ids[men]), teams: Array.from({ length: men + ids[men] }, (_, k) => ids[men + 1 + k] || 0) }); } break;
+      case SIDES_ARE: if (from === this.boss) { this.sides = new Map(); for (let i = 1; i + 1 < r.length; i += 2) this.sides.set(r[i], r[i + 1]); this.bots = r[0]; } break;
       case READY: this.ready.add(no(from)); break;
       case GO: if (this.built) this.go(); else this.goes = this.t; break;
       case LOG: if (c && c.far) this.logged(c, r); break;
@@ -102,10 +103,12 @@ export class DerbyLink {
   // The host has pressed Start (either half of a pair may).
   press() { if (this.boss === this.you) this.start(); else { this.rec(START); this.flush(); } }
   start() {
-    if (this.phase !== "wait") return; const men = [no(this.you), ...[...this.here].filter(id => this.ids.includes(id)).map(no)].sort((a, b) => a - b), S = this.g.app.main.derbySetup(men.length);
-    this.lead = this.you; const all = { seed: S.seed, level: S.level, weapons: S.weapons, t: -1, men, rivals: S.cars.slice(0, SEATS - men.length) }; this.say(all); this.field(all);
+    if (this.phase !== "wait") return; const men = [no(this.you), ...[...this.here].filter(id => this.ids.includes(id)).map(no)].sort((a, b) => a - b), S = this.g.app.main.derbySetup(men);
+    this.lead = this.you; const all = { seed: S.seed, level: S.level, weapons: S.weapons, t: -1, men, rivals: S.cars.slice(0, SEATS - men.length), teams: S.teams }; this.say(all); this.field(all);
   }
-  say(S) { S.rivals.forEach((c, k) => { const gear = [...(c.gear || [])].join(",").slice(0, 300); this.rec(RIVAL, k, ...codes(c.rig), 0, ...codes(gear)); }); this.rec(SETUP, S.seed, Math.max(0, Object.keys(DERBY_LEVELS).indexOf(S.level)), S.weapons ? 1 : 0, S.t < 0 ? -1 : Math.round(S.t * 10), S.men.length, ...S.men, S.rivals.length); }
+  say(S) { S.rivals.forEach((c, k) => { const gear = [...(c.gear || [])].join(",").slice(0, 300); this.rec(RIVAL, k, ...codes(c.rig), 0, ...codes(gear)); }); this.rec(SETUP, S.seed, Math.max(0, Object.keys(DERBY_LEVELS).indexOf(S.level)), S.weapons ? 1 : 0, S.t < 0 ? -1 : Math.round(S.t * 10), S.men.length, ...S.men, S.rivals.length, ...(S.teams || [])); }
+  // Before the start: the sides as the host has them, for the others to see. who: the people's seats; teams: theirs, then the computers'.
+  tell(who, teams) { const n = [teams.length - who.length, ...teams.flatMap((t, i) => [i < who.length ? who[i] : -1 - (i - who.length), t])], k = n.join(); if (k !== this.sidesTold) { this.sidesTold = k; this.rec(SIDES_ARE, ...n); } }
   setup() { const H = this.d.heat; this.say(Object.assign({}, this.S, { t: this.phase === "run" && this.d.state === "run" ? H.t : -1 })); if (this.phase === "run") this.rec(GO); }
   async field(S) {
     this.S = S; this.phase = "set"; this.setAt = this.t; this.g.app.derbyWait(null);

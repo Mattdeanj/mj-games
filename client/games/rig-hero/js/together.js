@@ -6,6 +6,7 @@
 //    drag strip, asks everyone; each answers Ready or Sit out; when nobody is left to answer the lights start for all.
 // Both use only the room's short messages (net.js, `event`): the server passes them on and knows nothing about them.
 // The third part, the host's pick of the next trail, is in app.js (pickNext, moved) and net.js (move).
+import { TEAMS } from "./derby-core.js";
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const GAP = 11, NEAR = 35, CLEAR = 8;      // metres: between two rigs set down in line, how close to the lead counts as with it, and the least between a new place and a rig that stays
 const num = id => +String(id).replace(/\D/g, "") || 0;      // a driver's id as a number, for messages that carry numbers only
@@ -101,14 +102,15 @@ export class Regroup {
 const BEAT = 2, QUIET = 8, LATE = 12;      // LATE: after this long the caller may start with those who are set
 const SET = 1, OUT = 2, RACING = 3;
 export class ReadyCheck {
-  // o: { what(data) what is called, in a few words · go(data, ids) everyone is set: start · can() may it be called now · busy() this driver is in the middle of one }
+  // o: { what(data) what is called, in a few words · more(numbers) the rest of it, in a line of its own · go(data, ids) everyone is set: start · can() may it be called now · busy() this driver is in the middle of one }
   constructor(g, o) { this.g = g; this.o = o; this.c = null; this._t = 0; }
   get open() { return !!this.c; }
   // Race, or Start: calls it, or says Ready to somebody else's call.
-  press(data) {
+  // more: up to nine more numbers that go with the call, for the card and for go().
+  press(data, more = []) {
     const g = this.g; if (this.c) { if (!this.c.mine) this.answer(SET); return; }
     if (![...g.remotes.values()].some(r => r && r.seen)) return this._say(g.net.local ? "The other driver is not here yet." : "Nobody else is on the trail yet. Give a friend the code " + g.net.code + ".");
-    this.c = { by: g.net.you, mine: true, data, me: SET, said: new Map(), at: this._now(), since: this._now(), sent: -9 }; this.beat();
+    this.c = { by: g.net.you, mine: true, data, more, me: SET, said: new Map(), at: this._now(), since: this._now(), sent: -9 }; this.beat();
   }
   answer(a) { const c = this.c; if (!c || c.mine) return; c.me = a; this.g.net.event("ready", { n: [a] }); this.draw(); this.g.sound.click(); }
   callOff() { const c = this.c; if (!c) return; if (c.mine) this.g.net.event("call", { n: [0] }); this.close(); }
@@ -127,8 +129,8 @@ export class ReadyCheck {
       if (!n[0]) { if (c && c.by === r.id) this.close(r.name + " called it off."); return true; }
       if (this.o.busy()) { g.net.event("ready", { n: [RACING] }); return true; }
       if (c && c.by !== r.id && num(c.by) < num(r.id)) return true;      // two calls at once: the lower seat's stands, on every screen
-      if (!c || c.by !== r.id) { this.c = { by: r.id, name: r.name, data: n[1] || 0, me: c && (c.mine || c.me === SET) ? SET : g.kid ? (n[1] < 0 ? OUT : SET) : 0, said: new Map(), at: 0, since: this._now() }; g.sound.clunk(); }
-      this.c.at = this._now(); this.c.data = n[1] || 0; if (this.c.me) g.net.event("ready", { n: [this.c.me] }); this.draw(); return true;
+      if (!c || c.by !== r.id) { this.c = { by: r.id, name: r.name, data: n[1] || 0, more: n.slice(2), me: c && (c.mine || c.me === SET) ? SET : g.kid ? (n[1] < 0 ? OUT : SET) : 0, said: new Map(), at: 0, since: this._now() }; g.sound.clunk(); }
+      this.c.at = this._now(); this.c.data = n[1] || 0; this.c.more = n.slice(2); if (this.c.me) g.net.event("ready", { n: [this.c.me] }); this.draw(); return true;
     }
     if (e.kind === "ready") { if (c) { c.said.set(r.id, n[0]); this.beat(); } return true; }
     return false;
@@ -138,25 +140,27 @@ export class ReadyCheck {
     const c = this.c, g = this.g, now = this._now(); if (!c) return;
     if (!c.mine) { if (now - c.at > QUIET || !g.remotes.has(c.by)) this.close("The call is off."); else this.draw(); return; }
     if (!g.net.up) { this.draw(); return; }
-    if (now - c.sent >= BEAT) { c.sent = now; g.net.event("call", { n: [1, c.data] }); }
+    if (now - c.sent >= BEAT) { c.sent = now; g.net.event("call", { n: [1, c.data, ...c.more].slice(0, 12) }); }
     const all = this.others(), set = all.filter(q => q.said === SET); if (!all.length) return this.close("Everyone else has left.");
-    if (all.every(q => q.said === SET || q.said === OUT)) { if (set.length) return this.start(); return this.callOff(), this._say("Nobody else is in for this one."); }
+    if (all.every(q => q.said === SET || q.said === OUT)) { if (set.length || this._cpu(c)) return this.start(); return this.callOff(), this._say("Nobody else is in for this one."); }
     this.draw();
   }
-  start() { const c = this.c; if (!c || !c.mine) return; const ids = [this.g.net.you, ...this.others().filter(q => q.said === SET).map(q => q.id)]; this.close(); if (ids.length > 1) this.o.go(c.data, ids.map(num).sort((a, b) => a - b)); }
+  start() { const c = this.c; if (!c || !c.mine) return; const ids = [this.g.net.you, ...this.others().filter(q => q.said === SET).map(q => q.id)]; this.close(); if (ids.length > 1 || this._cpu(c)) this.o.go(c.data, ids.map(num).sort((a, b) => a - b), c.more); }
+  _cpu(c) { return c.data < 0 && c.more[0] > 0; }      // (a demolition with computers in it goes ahead whoever sits out)
 
   // ---------------------------------------------------------------- the card
   // On the driving screen it stands among the messages; with a menu open it moves to the top of that, so nobody misses it.
   draw() {
     const g = this.g, c = this.c, a = g.app; if (!c || (g.kid && a.sheet.hidden)) { if (this.box) { this.box.remove(); this.box = null; this._sig = ""; g.hud.msg.classList.remove("asking"); g.hud.fit(true); } this._keys(); return; }
     const home = !a.sheet.hidden ? a.sheet.querySelector(".sheet-box") : !a.menu.hidden ? a.menu.firstElementChild : g.hud.msg; if (!home) return;
-    const all = this.others(), late = c.mine && this._now() - c.since > LATE && all.some(q => q.said === SET), sig = JSON.stringify([c.by, c.data, c.me, late, all.map(q => [q.id, q.name, q.said])]);
+    const all = this.others(), late = c.mine && this._now() - c.since > LATE && (all.some(q => q.said === SET) || this._cpu(c)), T = {}, sig = JSON.stringify([c.by, c.data, c.more, c.me, late, all.map(q => [q.id, q.name, q.said])]);
     if (this.box && this.box.parentNode === home && sig === this._sig) return;
     const had = this.box && this.box.contains(document.activeElement) ? document.activeElement.textContent : ""; if (this.box) this.box.remove(); this._sig = sig;
     const box = this.box = el("div", "readycard panel"), key = (t, cls, tip, fn) => { const b = el("button", "key key-small " + cls); b.type = "button"; b.title = tip; b.append(el("span", null, t)); b.onclick = fn; return b; }, P = a.padUI;
-    box.setAttribute("role", "status"); box.append(el("b", null, (c.mine ? "You call " : c.name + " calls ") + this.o.what(c.data)));
-    const list = el("ul"), row = (name, said) => { const s = { [SET]: ["Ready", "yes"], [OUT]: ["Sitting out", "no"], [RACING]: [c.data < 0 ? "Busy" : "Still racing", ""], load: ["Loading", ""], away: ["Away", ""] }[said] || ["Not yet", ""], li = el("li", s[1]); li.append(el("span", null, name), el("i", null, s[0])); list.append(li); };
-    row("You", c.me); for (const q of all) row(q.name, q.said); box.append(list);
+    box.setAttribute("role", "status"); box.append(el("b", null, (c.mine ? "You call " : c.name + " calls ") + this.o.what(c.data, c.more))); if (c.data < 0) for (let i = 1; i + 1 < c.more.length; i += 2) T[c.more[i]] = c.more[i + 1];
+    { const m = c.data < 0 && this.o.more ? this.o.more(c.more) : ""; if (m) box.append(el("p", "rc-more", m + ".")); }
+    const list = el("ul"), row = (name, said, id) => { const s = { [SET]: ["Ready", "yes"], [OUT]: ["Sitting out", "no"], [RACING]: [c.data < 0 ? "Busy" : "Still racing", ""], load: ["Loading", ""], away: ["Away", ""] }[said] || ["Not yet", ""], li = el("li", s[1]); const t = T[num(id)]; li.append(el("span", t ? "t" + t : null, name + (t ? ", " + TEAMS[t].name : "")), el("i", null, s[0])); list.append(li); };
+    row("You", c.me, g.net.you); for (const q of all) row(q.name, q.said, q.id); box.append(list);
     { const wait = [...(c.me ? [] : ["you"]), ...all.filter(q => q.said !== SET && q.said !== OUT).map(q => q.name)], yes = all.filter(q => q.said === SET).length + (c.me === SET ? 1 : 0); box.append(el("p", "rc-sum", yes + " of " + (all.length + 1) + " ready" + (wait.length ? " · waiting for " + (wait.length > 1 ? wait.slice(0, -1).join(", ") + " and " + wait[wait.length - 1] : wait[0]) : ""))); }      // the same in one line, for a small screen (css)
     const keys = el("div", "rc-keys");
     if (c.mine) { if (late) keys.append(key("Start without them", "key-amber", "Start with everyone who is ready", () => this.start())); keys.append(key("Call it off", "", "Take the call back", () => this.callOff())); }

@@ -328,6 +328,25 @@ device. A phone's browser pays for every draw call, so a change that saves trian
 Still to do, largest first: the rig model is about 110 draw calls and is drawn twice (once for shadows); near ground is
 up to a million triangles mid-trail; trail data is never let go of, so a 45 km trail ends up holding about 100 MB.
 
+### Memory (owner, 2026-12-28: "when it first rendered the first time, it crashed. Brought me back to the intro")
+
+A phone closes and reopens a page that holds too much, and it comes back at the start screen. The biggest derby (five armed rivals) was
+the last straw, not the cause: every drive on every map left the sun's shadow picture behind, so three or four drives without a reload
+filled the phone. Counted on Medium at a phone's size, in a headless browser (what is asked for, not what a real chip rounds it up to):
+
+| Graphics memory, MB | Before | Now |
+| --- | --- | --- |
+| The biggest pit, first thing | 276 | 214 |
+| The same pit straight after | 417 | 218 |
+| Left behind by each drive, any map | 137 | 0 to 1 |
+
+- `sky.dispose` lets go of the sun and its shadow, and of the sky's reflection whole (disposing a render target's texture frees nothing).
+- **The rigs of one drive share the studio probe** (`shareKit` in `js/rig-model.js`, `game.kit`): one, not one a rig. Every `loadRig` for a drive passes `kit`.
+- On Medium the shadow picture sorts by a 16-bit depth: 32 MB less, and at most 2 of 255 steps of colour different anywhere.
+- RULE: `node tests/memory.mjs` after adding anything that makes a picture, a light with a shadow or a render target. `LIST=1` names what is held.
+- High is for computers: its pit holds 700 MB, and its rock and ground pictures (145 MB) are kept from drive to drive on purpose. They do not add up.
+- Not seen on a real phone. If a page is still closed, next: the shadow picture itself (96 MB), and the ground's two photo sets (21 MB).
+
 ### Loading a trail (owner, 2026-12-26: "it takes a long time for maps to load")
 - A trail's files are asked for together (`read.ahead` in `js/game.js`): far ground, mid sheets, the ground round the
   start, the picture and the city, where each step of the load used to fetch its own and wait.
@@ -373,9 +392,11 @@ up to a million triangles mid-trail; trail data is never let go of, so a 45 km t
 - Checks: `tests/opening.mjs`, `tests/menu-music.mjs`. Not seen or heard on a real phone.
 
 ### Menu music (`js/music.js`; owner, 2026-12-28: "some just nice trail music playing in the main menu too. Some Outwood type instrumental music")
-- `sounds/trail.m4a`, written for the game by `tools/rig-hero/menu-sound/tune.py`, which holds two more tunes to change it for. If the length
-  changes, so must `LOOP` in `js/music.js`.
-- It plays in every menu, fades out for a drive and gives its memory back (17 MB, decoded at 24 kHz), and goes on where it was after it.
+- `sounds/trail.m4a`, written for the game by `tools/rig-hero/menu-sound/theme.py`: two minutes, six parts of eight bars (guitar asks, guitar
+  answers, banjo, a lone whistler, whistle and guitar, everybody). Owner, 2026-12-28, of the first version (`outlaw` in `tune.py`): "I like
+  the tune, just make it sound better, and maybe add a banjo portion and then a whistling portion". The melody is that one, note for note.
+  `theme.py` prints `LOOP` for `js/music.js`; if the loudness changes, so must `LOUD`. `tune.py` holds two more tunes.
+- It plays in every menu, fades out for a drive and gives its memory back (24 MB, decoded at 24 kHz), and goes on where it was after it.
   Settings, Menu music: On, Quiet, Off. Not in a split screen, nor while voice chat is on. It goes through `Sound.gate`, so leaving the game stops it.
 
 ### Low graphics is the bare minimum (owner, 2026-12-26)
@@ -1507,6 +1528,14 @@ it is a switch (next section). `game.derby` is not there in any other mode.
 - **Not done.** Heats last 2 to 5 minutes. The balance was set by computer drivers against each other,
   not by a person. The cuts leave a faint seam on flat dark bodies (Tumbler, Cybertruck). Nothing was timed on a real phone, iPad or laptop, or played over a real network.
 
+### Teams (`js/teams.js`; owner, 2026-12-28: "the option of team battles, split however you'd like to, for demolition and whatever, whether it's with friends or with computers in the demolition derby or impromptu")
+- Two sides, Red and Blue: `team` 1 or 2 on each car, 0 for all when there are none. `mates` in `js/derby-core.js` is the only place that says who is on whose side. Mates shove each other but take no damage from each other, by bumper or weapon; their mines let them by; a computer never goes for one; a touch does not count against the idle rule. Your own mine still hurts you.
+- A heat ends when only one side has a rig running (`Heat.settled`). Everybody on that side has won, wrecked or not (`Heat.won`), and is placed before the others. The idle rule holds until then. Team heats do not count for the best result kept per level.
+- Picking them is the same four keys everywhere: Off (to begin with), Even, Together (the people against the computers; only with two or more people), Custom. A tap on a name moves it over, and turns whatever was picked into Custom. Each side keeps at least one rig, and with fewer than three rigs there are no teams. What was tapped is kept by seat (p1, c1); if somebody leaves and a side is empty, it is shared out again (`sides`).
+- Where: the derby's own screen, the split screen's set-up, the room's sheet before an online derby (the host picks, the others see it: record `SIDES_ARE`; the sides themselves go at the end of `SETUP`, so the room server knows nothing), and the sheet for a demolition on the spot.
+- On screen: `2 v 3` in the sides' colours instead of `5 left`, names and plates in the side's colour, a green dashed ring and "Teammate" when you aim at one, no hit marks on them, results by team.
+- Checks: `tests/teams.mjs` (`ONLY=rules|derby|split|online|spot`). My choices, not the owner's: two teams and no more, no damage between mates, Off to begin with.
+
 ### The Batpod in the derby (`js/batpod.js`; owner, 2026-12-28: "even to the point where if like the Batmobile or the tumbler breaks, then it automatically launches ... he has the weaker gun, and he's going to have a whole lot less health, and then once it breaks, he'll just fall off the bike")
 - A Tumbler that would be out for its engine, gearbox, wheels or heat has `Damage.spare`: `kill` sets `bail` instead of `dead`, and whoever steps the rig calls `launch`. Eject Batpod does the same at any time after the start. Being counted out, or leaving, ends it as it is.
 - The vehicle object stays the same and is made into the Batpod (`remake`); `Damage.become` starts it whole with the score so far, and nothing hurts it for 1.4 s. It has the light guns only. Five hits of 20 finish it, against 143 for the Tumbler and 9 for an old Toyota (`tests/derby.mjs`).
@@ -1516,13 +1545,16 @@ it is a switch (next section). `game.derby` is not there in any other mode.
 
 ## A demolition on the spot (`js/brawl.js`; owner, 2026-12-28: "you can be on any map and do an impromptu race or an impromptu demolition, and then it will automatically turn on ... the damage and stuff, and the last man standing")
 - With friends in a room or on a split screen: the Demolition key beside Race asks everyone (`ReadyCheck`, data `CALL` = -1). The caller's game works out the places (`pitch`) and sends them; each game sets its own rig down, says when its ground is there, and the lead starts 3, 2, 1. Not in the derby, recovery jobs or a race set up from the menu, and not while a race is on.
+- Since the same evening there can be computer rigs and teams in it, and it can be had alone. The key (alone: **Demolition here** in the pause menu, `game.spot()`, which makes `Harm` and `Brawl` the first time) opens a sheet, `app.spotSheet`: computers 0 to 4 (1 to 4 alone; six rigs at most), how good, teams. It is kept in `save.brawl` and a second time is one tap (Ask everyone, or Start). Again on the result card asks at once with the same setup; Change opens the sheet.
+- The computers are ordinary unarmed rigs from the derby's Mixed list, numbered from 900 (`BOT`). The keeper's game drives them (`Brawl.step`, the derby's `DerbyDriver` with a ring for a pit, `pit.open`), and tells the others where they are (`WHERE`, 12 a second), what they have been through (`LOG`, `STATUS`) and whom they met (`RAM`), all in the derby's own records. A hit between one of them and any rig is the derby's `clash`; between two people it is still `js/contact.js` and `Hurt.met`. One that is outside the ring for 4 s, or has not moved for 8, is set back on a free starting place at no cost. Terrain does not damage them. If the keeper leaves, the next one drives them on (`_adopt`).
+- Alone, the convoy rig is out of sight while it lasts, the menu pauses the game, and Damage goes back to how it was.
 - Where: near the caller. On a trail, the most level stretch within 130 m and between obstacles; places are on the trail itself or on ground that `fits` (level, dry, clear of trees and walls). In the Playground and the arena, open ground.
 - It runs on the Damage switch's code (`js/harm.js`): `harm.brawl` is the one that is on, `harm.still` before the start and after the end. The switch goes on for everyone who is in and back to each driver's own afterwards. No repairs meanwhile. Only rigs that are in hurt each other. `g.heat` is the derby or the demolition: weapons wait as in the derby, nothing flies, held guns do the derby's share (`HELD`).
 - Out: broken, ten seconds outside the ring (45 m), 55 s without a hit, Drop out, or gone from the room. On the roof four seconds: set upright, at a price. Back to trail does that too, or moves a stuck rig to a free starting place.
 - Afterwards rigs are whole, a Tumbler is a Tumbler again, and on a trail everyone is back where they were with the clock as it was. A finished run starts again at the trailhead. In the Playground and the arena you stay where you are.
-- Messages: records 40 to 45 on the Damage switch's link; the room server knows nothing about them. A friend on an older version answers the call as if for a race and is then left out.
+- Messages: records 40 to 47 (46 the computers, 47 the sides, both sent before the places) on the Damage switch's link; the room server knows nothing about them. A friend on an older version answers the call as if for a race and is then left out. One from before teams (28 December) takes part but knows nothing of sides or computers: reload it.
 - Kid controls sit it out.
-- Checks: `tests/brawl-split.mjs [trail]` (run on t34, p1, k20, k4, k6), `tests/brawl-online.mjs [trail]` (three drivers, real room server).
+- Checks: `tests/brawl-split.mjs [trail]` (run on t34, p1, k20, k4, k6), `tests/brawl-online.mjs [trail]` (three drivers, real room server), both with computers and teams at the end; `ONLY=spot tests/teams.mjs` (alone, from the menu).
 - Not covered: four players, a real network, real phones; two people calling at the same moment is only the ready check's own rule. Ring size and times are a guess, not played by a person.
 
 ## Damage anywhere, and trail repair (`js/harm.js`, `js/damage-ui.js`; owner, 2026-12-28: "a selectable option anywhere in the game that is normally off", "when you hold trail repair, let's have me get out of the car and fix whatever's broken")
