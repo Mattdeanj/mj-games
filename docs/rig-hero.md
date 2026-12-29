@@ -5202,7 +5202,7 @@ notch on the main line. The real one is 590 m north of it, on a spur to the over
 - **Files**: `sounds/map-*.m4a`, 24 kHz, one channel, cut by `tools/rig-hero/map-sounds.py`, all at one loudness, so the numbers in `ambience.js` are the mix. A
   drive fetches only what it uses (four or five of them, about 1 MB) and lets go of them at the end. Sources: `sounds/CREDITS.txt`.
 - **Check**: `node client/games/rig-hero/tests/ambience.mjs [folder]` renders three minutes of 14 cases and, given a folder, writes the first minute of each as WAV.
-  Levels sit 2 to 8 dB under an idling V8. Chosen from spectrograms and measured levels: nobody has listened to it yet.
+  Levels sit 6 to 11 dB under an idling V8 or four-cylinder (owner, 2026-12-28, of a sample: "those sound really good ... Just make sure they're not overwhelmingly loud"); `LOUD` in `ambience.js` moves all of it.
 
 ## Scrapes, marks and the trail score (owner, 2026-12-28)
 Three things from one set of contact notes. The physics writes on each body point and axle housing how hard, how fast and how far
