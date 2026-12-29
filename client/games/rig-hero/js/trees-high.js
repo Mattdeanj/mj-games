@@ -159,7 +159,62 @@ function broadleaf(g,v,bush) {
   return g;
 }
 
+// Look only below the first live whorl. The median radius in a band
+// around the centreline distinguishes the trunk wall from projecting fins.
+function deadwood(g,v,low) {
+  const {position:p,luv:u}=g.attributes, idx=g.index.array;
+  g.computeBoundingBox();
+  const H=g.boundingBox.max.y;
+  let limit=H*.46;
+  const radii=[];
+  for(let i=0;i<p.count;i++) {
+    const y=p.getY(i), d=Math.hypot(p.getX(i),p.getZ(i));
+    if(u.getX(i)>=0) limit=Math.min(limit,y);
+    else if(u.getX(i)<-1.5 && y>.28 && y<H*.27 && d<.48) radii.push(d);
+  }
+  if(!radii.length || limit<.85) return g;
+  radii.sort((a,b)=>a-b);
+  const radius=Math.max(.07,radii[radii.length>>1]);
+  const bins=new Map(), keep=[], b=builder(g);
+  for(let j=0;j<idx.length;j+=3) {
+    let tip=-1, reach=0;
+    for(let k=j;k<j+3;k++) {
+      const i=idx[k], y=p.getY(i);
+      if(u.getX(i)>=0 || y>limit || y<.64) { tip=-1; break; }
+      const d=Math.hypot(p.getX(i),p.getZ(i));
+      if(d>reach) { reach=d; tip=i; }
+    }
+    if(tip<0 || reach<radius*1.65+.045) {
+      keep.push(idx[j],idx[j+1],idx[j+2]); continue;
+    }
+    const a=Math.atan2(p.getZ(tip),p.getX(tip)), y=p.getY(tip);
+    const key=Math.round(y*2)*16+Math.round(a*1.6);
+    if(!bins.has(key) || bins.get(key).reach<reach) bins.set(key,{a,y,reach});
+  }
+  if(!bins.size) return g;
+  const r=random(314+v), wood=[.135,.081,.042];
+  if(!low) for(const {a,y,reach} of [...bins.values()].sort((a,b)=>b.reach-a.reach).slice(0,12)) {
+    const dir=new V(Math.cos(a),0,Math.sin(a)), side=new V(-dir.z,0,dir.x);
+    const base=new V(0,y+.04,0), broken=r()<.43;
+    const length=broken ? radius+.08+r()*.17 : Math.min(reach,1.15);
+    const bend=base.clone().addScaledVector(dir,length*.62);
+    bend.y+=.035-r()*.08;
+    const end=base.clone().addScaledVector(dir,length).addScaledVector(side,.08*r()-.04);
+    end.y-=length*(.07+r()*.18);
+    if(broken) b.rod(base,end,.047,.018,wood,4);
+    else {
+      b.rod(base,bend,.044,.021,wood);
+      b.rod(bend,end,.022,.003,wood);
+      const spur=bend.clone().lerp(end,.48).addScaledVector(side,.17);
+      spur.y-=.083;
+      b.rod(bend,spur,.013,.003,wood);
+    }
+  }
+  return b.finish(keep);
+}
+
 export function refine(g,type,v,low) {
+  if(type==="fir" || type==="spruce" || type==="pine") return deadwood(g,v,low);
   if(type==="oak" || type==="bush") return broadleaf(g,v,type==="bush");
   if(type!=="aspen" && type!=="birch") return g;
   g.computeBoundingBox();
