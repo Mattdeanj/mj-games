@@ -987,7 +987,7 @@ function scotsCrown(b,base,H,v,low) {
       const k=b.point(last.clone().sub(side),n,copper);
       b.point(last.clone().add(side),n,copper); b.point(end,n,copper); b.face(k,k+1,k+2);
       for(let j=0;j<2;j++) b.fan(move(end,a,-.63,-.29),move(end,a,.66,.84),
-        radial(a+1.57+j*1.23,1.07,j*.45),col,27);
+        radial(a+1.57+j*1.23,.64,j*.4),dye(col,1.07),27);
     } else {
       const bend=knee.clone().lerp(end,.56); bend.y+=.21;
       b.rod(last,knee,.051,.036,copper,4);
