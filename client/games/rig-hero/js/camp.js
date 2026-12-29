@@ -23,6 +23,7 @@ const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const FLOOR = { waters: [], boards: [], meta: {}, height() { return 0; }, normal(x, z, out) { out[0] = 0; out[1] = 1; out[2] = 0; return out; }, surface() { return 1; }, waterDepth() { return 0; }, board() { return null; } };
 const YAW = 0.62, FOV = 38;      // how far round from dead ahead the camera stands
 const FIRE = [3.0, -3.3], SHOP = [-13.5, 33], PARK = [-5.3, 2.7], TENT = [2.6, 7.6];
+const ASIDE = { apache: [-9.6, 0.4, -9.6, -3], bulldozer: [-9, 4, -11.5, 2], excavator: [-9.6, 2.2, -9.6, -3], "grave-digger": [-8.2, 6, -12.5, 5], unimog: [-7, 4.6, -13, 6.5], "m1-abrams": [...PARK, -11.5, 2.5], "ibex-walker": [...PARK, -8, 1] }, ANY = [...PARK, -8, 3.5];      // where the friend parks, so that your rig does not hide the Wrangler: x, z in a tall window, x, z in a wide one, whose camera is lower
 const LEAN = 0.75, BACK = 0.65, RIDE = 1.5, PULL = 2.8;      // seconds: in to the map, back out of it, up the road to the garage, the friend's drive in
 const PAL = "jeep-wrangler-jl", PAL_GEAR = ["40s-with-a-lift"];      // who drives up: the Wrangler of the start screen, always, on its big tires and with its light bar on (owner, 2026-12-28: "the thing that starts it is always in the next scene")
 
@@ -118,6 +119,7 @@ export class CampView extends TripView {
   }
   // ---- the camp: one mesh for the things, one for the garage's lit parts, the fire, the stars
   _pitch3(rig,images) {
+    this._parked();
     const G = this.camp = new THREE.Group(), K = new Bits(), r = seeded(77), tail = rig.max.z, side = rig.max.x, dry = /slickrock|desert/.test(this.sets.biome); this.scene.add(G); this.own = [];
     const mat = m => { this.own.push(m); return m; };
     // the table by its tail, with the logbook and the radio on it
@@ -639,7 +641,7 @@ export class CampView extends TripView {
     this._vista(G,mat,images,dry);
     if (this.light !== "trail") this._fire(G, mat, lampAt); if (this.dark) this._stars(G, mat);
     this.reading = new THREE.PointLight("#ffe2b0", 0, 5, 1.4); G.add(this.reading); if (this.dark) this.reading.intensity = 1.6;
-    this.marks.friends.set(PARK[0], 2.35, PARK[1]);
+    this.marks.friends.set(this.park[0], 2.35, this.park[1]);
   }
   _groundFinish(mat,soil,dry){
     // Reuse the trailhead's surface so shadows, wheels and the grade all line up.
@@ -1022,7 +1024,7 @@ export class CampView extends TripView {
   _t(t) { this.own.push(t); return t; }
   // Nothing grows on the road, in the tent, on the side the camera stands (however far back a big rig sends it), or between the camera and the garage, whatever js/trailhead.js has planted.
   _clearing(line) {
-    const spots = [[SHOP[0], SHOP[1], 9], [TENT[0], TENT[1], 2.6], [PARK[0], PARK[1], 4.2], [FIRE[0], FIRE[1], 2.6]], way = line.getSpacedPoints(24), M = new THREE.Matrix4(), p = V(0, 0, 0), eye = V(Math.sin(YAW) * 9, 0, -Math.cos(YAW) * 9), to = V(SHOP[0], 0, SHOP[1]), d = to.clone().sub(eye), L = d.length(); d.normalize(); for (const q of way) spots.push([q.x, q.z, 3]);
+    const spots = [[SHOP[0], SHOP[1], 9], [TENT[0], TENT[1], 2.6], [PARK[0], PARK[1], 4.2], [...this.aside.slice(0, 2), 4.2], [...this.aside.slice(2), 4.2], [FIRE[0], FIRE[1], 2.6]], way = line.getSpacedPoints(24), M = new THREE.Matrix4(), p = V(0, 0, 0), eye = V(Math.sin(YAW) * 9, 0, -Math.cos(YAW) * 9), to = V(SHOP[0], 0, SHOP[1]), d = to.clone().sub(eye), L = d.length(); d.normalize(); for (const q of way) spots.push([q.x, q.z, 3]);
     this.place.group.traverse(o => { if (!o.isInstancedMesh) return; let hit = false; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); p.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld); const a = clamp((p.x - eye.x) * d.x + (p.z - eye.z) * d.z, 0, L), off = Math.hypot(p.x - eye.x - d.x * a, p.z - eye.z - d.z * a); if (off < 1.5 + a * 0.08 || (Math.hypot(p.x, p.z) < 34 && Math.abs(Math.atan2(p.x, -p.z) - YAW) < 1.05) || spots.some(s => Math.hypot(p.x - s[0], p.z - s[1]) < s[2])) { M.makeScale(0, 0, 0); o.setMatrixAt(i, M); hit = true; } } if (hit) o.instanceMatrix.needsUpdate = true; });
   }
   _fire(G, mat, lampAt) {
@@ -1228,8 +1230,17 @@ export class CampView extends TripView {
   }
   // The friend's rig k of the way in, from up the road to its spot. Its nose ends turned toward the camp.
   _drive(k) {
-    const e = 1 - (1 - k) * (1 - k), from = 0.3, to = this._parkAt || (this._parkAt = (() => { let b = 0, d = 1e9; for (let i = 0; i <= 200; i++) { const p = this.road.getPointAt(i / 200), q = Math.hypot(p.x - PARK[0], p.z - PARK[1]); if (q < d) { d = q; b = i / 200; } } return b; })()), u = from + (to - from) * e, p = this.road.getPointAt(u), t = this.road.getTangentAt(u);
-    this.pal.position.set(p.x, this.ground(p.x, p.z) + 0.03, p.z); this.pal.rotation.set(0.012 * Math.sin(k * PI), Math.atan2(-t.x, -t.z) - 0.35 * smooth(clamp((k - 0.55) / 0.45, 0, 1)), 0); const far = this.road.getLength() * (to - from) * e; for (const [w, s] of this.palWheels) w.rotation.x = s * far / this.palR; if (k === 1) this.marks.friends.set(p.x, this.pal.position.y + 2.2, p.z);      // (the label waits where they park: moving with them, it slid away from a thumb)
+    const L = this.road.getLength(), S = this._spot || (this._spot = this._parking()), from = 0.3, e = 1 - (1 - k) * (1 - k);
+    const at = e => { const p = this.road.getPointAt(from + (S.at - from) * e), w = smooth(e); p.x += S.dx * w; p.z += S.dz * w; return p; }, p = at(e), a = at(Math.max(0, e - 0.02)), b = at(Math.min(1, e + 0.02));
+    this.pal.position.set(p.x, this.ground(p.x, p.z) + 0.03, p.z); this.pal.rotation.set(0.012 * Math.sin(k * PI), Math.atan2(a.x - b.x, a.z - b.z) - 0.35 * smooth(clamp((k - 0.55) / 0.45, 0, 1)), 0); const far = L * (S.at - from) * e; for (const [w, s] of this.palWheels) w.rotation.x = s * far / this.palR; if (k === 1) this.marks.friends.set(p.x, this.pal.position.y + 2.2, p.z);      // (the label waits where they park: moving with them, it slid away from a thumb)
+  }
+  // Where the friend parks: beside the road's nearest point, or on it.
+  _parked() {
+    const A = this.aside = ASIDE[(this.rigKey || "").split("|")[0]] || ANY, wide = this.host.clientWidth > this.host.clientHeight; this.park = A.slice(wide ? 2 : 0, wide ? 4 : 2); this._spot = null;
+  }
+  _parking() {
+    const P = this.park; let at = 0, d = 1e9; for (let i = 0; i <= 200; i++) { const p = this.road.getPointAt(i / 200), q = Math.hypot(p.x - P[0], p.z - P[1]); if (q < d) { d = q; at = i / 200; } }
+    const p = this.road.getPointAt(at), off = P[0] !== PARK[0]; return { at, dx: off ? P[0] - p.x : 0, dz: off ? P[1] - p.z : 0 };
   }
   _strike() { const G = this.camp; if (!G) return; this.stood = false; if(this.campFloor){this.campFloor.floor.material=this.campFloor.original;this.campFloor=null;} for(const [o,v] of this.oldTrees||[])o.visible=v; this.oldTrees=[];this.palContact = this.camp = this.pal = null; this.flame = this.blaze = null; G.removeFromParent(); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.dispose) o.dispose(); if (o.material && !this.own.includes(o.material)) o.material.dispose(); }); for (const m of this.own) m.dispose(); this.own = []; }
 
@@ -1268,7 +1279,7 @@ export class CampView extends TripView {
   _frame(now) {
     if (this.at !== "camp" && !this.move) return this.away ? undefined : super._frame(now); if (this.dead || this.away) return; if (!this.canvas.isConnected) return this.dispose(); this.raf = requestAnimationFrame(this._frame);
     const dt = clamp((now - this.last) / 1000, 0, 0.1), quiet = still(); this.last = now; this.idle += dt; if (document.hidden || this.lost) return; const w = this.host.clientWidth | 0, h = this.host.clientHeight | 0; if (!w || !h) return;
-    if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(this.cap, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); this.dirty = true; } const free = this.clear(), [fx, fy, fw, fh] = free, fk = free.join(); if (fk !== this._free) { this._free = fk; this.dirty = true; }
+    if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(this.cap, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); this.dirty = true; if (this.camp) { this._parked(); if (this.pal && this.pull === 1) this._drive(1); } } const free = this.clear(), [fx, fy, fw, fh] = free, fk = free.join(); if (fk !== this._free) { this._free = fk; this.dirty = true; }
     if (!this.stood && !this.move) return;      // nothing to look at until the rig stands there
     const M = this.move, alive = !quiet && !this.lite && !(this.held && this.held()), busy = !!(this.pal && this.pull < 1) && !(this.hold && this.hold()); if (alive) { this.t += dt; if (this.idle > 0.8) this.sway += dt * clamp((this.idle - 0.8) / 2, 0, 1); }
     if (!M && !this.dirty && (!alive || now - (this.drawn || 0) < 30)) return; this.drawn = now; this.dirty = false; const step = Math.min(0.1, (now - (this._was || now)) / 1000); this._was = now;

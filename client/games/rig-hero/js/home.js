@@ -13,7 +13,7 @@ import { trailAhead } from "./game.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
-const miles = m => (m / 1609.34).toFixed(1) + " mi", KEPT = "rig-hero-home", LOOK = 4;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
+const miles = m => (m / 1609.34).toFixed(1) + " mi", KEPT = "rig-hero-home", LOOK = 5;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
 const ICON = {
   trails: "M2 20 9 7l4 7 3-4 6 10z M9 7v0",
   tracks: "M5 21V3 M5 4h13l-3 4 3 4H5",
