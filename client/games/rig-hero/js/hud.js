@@ -87,6 +87,7 @@ export class Hud {
     const pw = this.pow = $("div", "pow"); pw.title = "Horsepower and torque the engine is making right now"; pw.setAttribute("role", "img"); pw.setAttribute("aria-label", "Engine output");
     pw.innerHTML = "<b>0</b><small>hp</small><b>0</b><small>lb-ft</small>"; this.powHp = pw.children[0]; this.powTq = pw.children[2]; this._out = [0, 0]; this._pw = [0, 0]; this._pwT = 0;
     tele.append(pw, sp, this.range, this.tires, this.tilt, this.ground);
+    if (game.rig.tracks && game.rig.tracks.rotor) this.tires.style.display = "none";      // nothing drives its wheels
     if (touch) top.insertBefore(tele, stats); else feet.append(tele);      // a phone or tablet has it in the top row; a desktop at the bottom right
     // --- the rig's controls, always on screen above the steering pad
     this.dash = buildDash(game); left.append(this.dash.el);
