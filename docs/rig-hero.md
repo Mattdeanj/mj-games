@@ -86,6 +86,7 @@ node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one tr
 node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made-up pads: feel, buttons, rig wheel, menus
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
+node client/games/rig-hero/tests/back.mjs             # after adding a screen or a sheet, or touching a way back: the key, B, Esc and the phone's back go the same way from each menu ("Back check passed."); LIVE=1 adds the trail map
 node client/games/rig-hero/tests/touch.mjs            # after touching a held control or the page's touch rules: pedals and pad come on and let go, the browser keeps out ("Touch check passed.")
 node client/games/rig-hero/tests/ambience.mjs        # after touching the maps' background sounds: each kind of place has them, soft, varied, by day, night and rain ("Map sounds check passed.")
 node client/games/rig-hero/tests/sound-start.mjs     # after touching how sound starts: heard from the first moment of a trail, a race and a derby, by an iPhone's rules ("Sound start check passed.")
@@ -139,6 +140,18 @@ node client/games/rig-hero/tests/trip.mjs            # the trail menu: every tra
   there Settings says how to add the game to the home screen, where `manifest.webmanifest` (`display: fullscreen`) and the
   `apple-mobile-web-app-capable` tag open it with no browser bars.
 - Not checked on a real iPhone or iPad: the checks run in headless Chrome with a touch screen emulated.
+
+## Back (`js/back.js`; owner, 2026-12-29: "The back button doesn't work very well or very consistently while navigating through the menus")
+
+- The Back key on the screen, B (and Menu) on a controller, Esc, and the phone's or browser's own back all call `app.back.press()`, which presses
+  the way back that is on the screen: a key marked with `wayBack(...)`, else one that says Back, else Cancel, Close, Done, Resume and so on.
+  **A new screen or sheet needs one of those**, and a screen more than one step in from home sets `app.menu.dataset.depth`.
+- Before: the phone's back left the game from any menu, Esc did nothing in them, a tap that slid 16 px did nothing, and B on
+  a result closed it with nothing behind it.
+- The phone's back: one history entry for each step in (`level`), taken out again when the player goes back another way. None on the home screen, so
+  there it leaves the game. While driving it pauses. Off inside a frame (the phone copy, half a split screen).
+- Trails opened from the garage go back to the garage. A room called off while the server is being reached stays called off (`_called`).
+- A result ignores Back for 0.7 s, as B is also nitrous. Among friends it stays up: leaving the room is its own key.
 
 ## Tips and announcements (owner, 2026-12-28: "you should be able to turn it off if you want")
 Two switches in Settings, both on to begin with: Tips (`settings.tips`) and Announcements (`settings.news`). A new message picks its call in `js/hud.js`:
