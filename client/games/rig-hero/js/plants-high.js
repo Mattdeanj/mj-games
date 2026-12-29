@@ -189,11 +189,11 @@ export function highPlantMaterial(amp, nod, time, snowfall) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, alphaToCoverage: true });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uTime: time, uAmp: { value: amp }, uNod: { value: nod }, uExtra: EXTRA, uLeaf: LEAVES, uLeafN: LEAVES_N, uBark: BARK, uBarkN: BARK_N, uCut: CUT, uSnowfall: snowfall }); shadeUniforms(sh.uniforms);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime, uAmp, uNod;\nattribute vec2 luv;\nattribute float flex;\nvarying vec2 vLuv;\nvarying vec3 vLp, vLn;\nvarying float vShade;\n" + SHADE_GLSL)
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position; vLn = normal; vLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif" + BARK_ORIGIN + WIND);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime, uAmp, uNod;\nattribute vec2 luv;\nattribute float flex;\nvarying float vExposure;\nvarying vec2 vLuv;\nvarying vec3 vLp, vLn;\nvarying float vShade;\n" + SHADE_GLSL)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvExposure = smoothstep(.12, .56, length(position.xz) / max(1., position.y) + .28 * normal.y + .019 * position.y); vLp = position; vLn = normal; vLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif" + BARK_ORIGIN + WIND);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
 uniform sampler2D uLeaf, uLeafN; uniform sampler2DArray uBark, uBarkN; uniform float uSnowfall;
-varying vec2 vLuv; varying vec3 vLp, vLn; varying float vShade;
+varying float vExposure; varying vec2 vLuv; varying vec3 vLp, vLn; varying float vShade;
 float rhCover = 1.0;     // how much of this pixel the leaf's edge covers: the picture's four samples a pixel share it out
 float rhThin = 0.0;      // how much light a leaf lets through
 vec3 rhBump = vec3(0.0, 0.0, 1.0); vec2 rhBu = vec2(0.0);
@@ -204,6 +204,7 @@ diffuseColor.rgb *= vShade;
 if (vLuv.x >= 0.0) {
   bool extra=vLuv.x>1.5;
   vec4 t = extra ? texture2D(uExtra,vLuv-vec2(2.,0.)) : texture2D(uLeaf, vLuv); rhGone(t.a, vLuv); rhCover = clamp((t.a - rhCutAt) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); if (rhCover < 0.05) discard;
+  diffuseColor.rgb *= 1. + .115*(1.-vExposure);
   if(extra) t.rgb /= max(.36,t.a);
   diffuseColor.rgb *= t.rgb / ${MEAN.toFixed(2)}; rhThin = 1.0; rhBump = extra ? vec3(.0,.0,1.) : texture2D(uLeafN, vLuv).xyz * 2.0 - 1.0; rhBu = vec2(vLuv.x, -vLuv.y);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.12, 0.4, t.g * (0.5 + 0.5 * vLn.y)) * 0.85);
@@ -248,7 +249,17 @@ if (vLuv.x >= 0.0 || vLuv.x < -1.5) {
       .replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.a = rhCover;")
       // sunlight comes through the leaves: warmer and greener from behind, brightest looking into the sun
       .replace("#include <lights_lambert_pars_fragment>", THREE.ShaderChunk.lights_lambert_pars_fragment.replace("vec3 irradiance = dotNL * directLight.color;", `vec3 irradiance = dotNL * directLight.color;
-if (rhThin > 0.5) { float into = max(dot(-geometryViewDir, directLight.direction), 0.0); irradiance += directLight.color * vec3(1.05, 1.0, 0.45) * (0.3 * saturate(0.35 - dot(geometryNormal, directLight.direction)) + 0.75 * into * into * into); }`));
+if (rhThin > 0.5) {
+  // directLight.color already includes the cascade shadow. Suppress
+  // transmission in indirect light, terrain shadow and dim overcast.
+  float sun = smoothstep(.78,.995,vShade) * smoothstep(.85,1.65,directLight.color.g);
+  float into = max(dot(-geometryViewDir,directLight.direction),0.);
+  float forward = into*into*into;
+  float through = saturate(.46-dot(geometryNormal,directLight.direction));
+  float rim = mix(.32,1.,vExposure*vExposure);
+  irradiance += directLight.color * vec3(1.48,1.12,.48) * sun * rim *
+                (.34*through+forward*(.8+1.55*forward));
+}`));
   };
   m.customProgramCacheKey = () => "plants-high";
   return m;
