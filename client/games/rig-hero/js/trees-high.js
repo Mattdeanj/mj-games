@@ -4,6 +4,13 @@ const V = THREE.Vector3;
 const random = seed => () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
 const pause = () => new Promise(resolve => requestAnimationFrame(resolve));
 
+// In the spray tiles green carries brightness. Red and blue encode
+// the two slopes of each leaf, linearized on upload by the sRGB texture.
+const encode = Array.from({length:257},(_,i)=>Math.round(255*(1.055*(i/256)**(1/2.4)-.055)));
+function pigment(x,z,light) {
+  const channel=s=>encode[Math.max(1,Math.min(256,Math.round(128+112*s)))];
+  return 'rgb('+channel(x)+','+light+','+channel(z)+')';
+}
 function spray(ctx, id) {
   const r = random(700 + id), autumn = id < 4;
   const leaves = [], paths=[];
@@ -30,15 +37,20 @@ function spray(ctx, id) {
   const sx = 221/Math.max(221,...leaves.map(l=>Math.abs(l[0]-256)));
   const sy = 452/Math.max(452,...leaves.map(l=>492-l[1]));
   ctx.save(); ctx.translate(256,492); ctx.scale(sx,sy); ctx.translate(-256,-492);
-  ctx.strokeStyle="#674934";
+  ctx.strokeStyle=pigment(0,0,76);
   for(const [path,width] of paths) { ctx.lineWidth=width; ctx.stroke(path); }
   ctx.restore();
   for (const [x,y,a,t] of leaves) {
-    const size = (autumn ? 8 : id<8 ? 10 : 8)*(1+t*.85);
+    const size = (autumn ? 8.6 : id<8 ? 10.8 : 8.8)*(1+t*.79);
     ctx.save(); ctx.translate(256+(x-256)*sx,492+(y-492)*sy);
     ctx.rotate(a); ctx.scale(size*(.32+r()*.58),size);
-    const v = Math.round(116+r()*70);
-    ctx.fillStyle = autumn ? 'rgb('+ (v+16)+','+v+','+(v-28)+')' : 'rgb('+(v-7)+','+(v+5)+','+(v-9)+')';
+    const v = Math.round(117+r()*62);
+    // Opposite halves of the blade catch light at different angles.
+    const tilt=(t-.5)*1.13, twist=(r()-.5)*.82;
+    const dx=Math.sin(a)*tilt+Math.cos(a)*twist;
+    const dz=Math.cos(a)*tilt-Math.sin(a)*twist;
+    const fold=.19+r()*.14;
+    ctx.fillStyle=pigment(dx-fold*Math.cos(a),dz+fold*Math.sin(a),v);
     ctx.beginPath(); ctx.moveTo(0,0);
     if (autumn) ctx.bezierCurveTo(-.76,-.12,-.46,-.67,0,-1);
     else {
@@ -47,7 +59,7 @@ function spray(ctx, id) {
       ctx.quadraticCurveTo(-.42,-.83,0,-1);
     }
     ctx.bezierCurveTo(.25,-.69,.79,-.06,0,0); ctx.fill();
-    ctx.fillStyle="rgba(255,245,165,.23)";
+    ctx.fillStyle=pigment(dx+fold*Math.cos(a),dz-fold*Math.sin(a),v+11);
     ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-1);
     ctx.bezierCurveTo(.25,-.69,.79,-.06,0,0); ctx.fill(); ctx.restore();
   }
@@ -78,17 +90,44 @@ function bark(c) {
   }
 }
 
-export async function treeSheet(aniso) {
+// Downsample the actual painted alpha. At each mip choose the quantile
+// giving the same area as the full-size cutout, leaving open sky open.
+// Work on one tile each frame alongside its painting.
+function coverage(c,id,cuts) {
+  const rgba=c.getImageData(id%4*512,(id>>2)*512,512,512).data;
+  const alpha=new Uint8Array(512*512);
+  let solid=0;
+  for(let i=0;i<alpha.length;i++) {
+    alpha[i]=rgba[4*i+3];
+    if(alpha[i]>=128) solid++;
+  }
+  const target=solid/alpha.length;
+  cuts[id*8]=.5;
+  for(let m=1,n=512;m<=7;m++,n>>=1) {
+    const hist=new Uint32Array(256);
+    let dst=0;
+    for(let y=0;y<n;y+=2) for(let x=0;x<n;x+=2) {
+      const i=y*n+x;
+      const a=(alpha[i]+alpha[i+1]+alpha[i+n]+alpha[i+n+1]+2)>>2;
+      hist[a]++; alpha[dst++]=a;
+    }
+    let k=255,count=0;
+    while(k>0 && count+hist[k]<target*dst) count+=hist[k--];
+    cuts[id*8+m]=Math.max(.075,Math.min(.57,k/255));
+  }
+}
+
+export async function treeSheet(aniso,cuts) {
   const canvas=document.createElement("canvas"); canvas.width=canvas.height=2048;
-  const c=canvas.getContext("2d");
+  const c=canvas.getContext("2d",{willReadFrequently:true});
   for(let i=0;i<11;i++) {
     c.save(); c.translate(i%4*512,(i>>2)*512);
     c.beginPath(); c.rect(4,4,504,504); c.clip();
-    spray(c,i); c.restore(); await pause();
+    spray(c,i); c.restore(); coverage(c,i,cuts); await pause();
   }
   for (const id of [11,14,15]) {
     c.save(); c.translate(id%4*512,(id>>2)*512);
-    undergrowth(c,id); c.restore(); await pause();
+    undergrowth(c,id); c.restore(); coverage(c,id,cuts); await pause();
   }
   c.save(); c.translate(0,1536); bark(c); c.restore();
   const t=new THREE.CanvasTexture(canvas);

@@ -9,12 +9,12 @@ const LEAVES = { value: null }, LEAVES_N = { value: null }, BARK = { value: null
 const at = f => new URL("../textures/high/" + f, import.meta.url);
 const picture = async f => { const r = await fetch(at(f)); if (!r.ok) throw new Error(f + " " + r.status); return createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" }); };
 
-const EXTRA = { value: null };
+const EXTRA = { value: null }, SPRAY_CUT = { value: new Float32Array(128).fill(.5) };
 let trees;
 let loading = null;
 // Resolves to `{ geo(type, v, low) }`, or to null with no connection.
 export function highPlants(aniso = 8) {
-  return loading || (loading = Promise.all([fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), sheet("leaves.webp", true, aniso), sheet("leaves-n.webp", false, aniso), stack("bark-", true, aniso), stack("bark-n-", false, aniso), import("./trees-high.js").then(async mod => { trees = mod; EXTRA.value = await mod.treeSheet(aniso); })])
+  return loading || (loading = Promise.all([fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), sheet("leaves.webp", true, aniso), sheet("leaves-n.webp", false, aniso), stack("bark-", true, aniso), stack("bark-n-", false, aniso), import("./trees-high.js").then(async mod => { trees = mod; EXTRA.value = await mod.treeSheet(aniso,SPRAY_CUT.value); })])
     .then(([bin, a, b, c, d]) => { LEAVES.value = a; LEAVES_N.value = b; BARK.value = c; BARK_N.value = d; return new Plants(bin); })
     .catch(() => (loading = null)));
 }
@@ -157,13 +157,16 @@ class Plants {
 const CUT = { value: new Float32Array(128).fill(0.5) };
 const OUTLINE = `
 uniform sampler2D uExtra;
+uniform vec4 uSprayCut[32];
+float sprayLimit(int i) { return uSprayCut[i/4][i%4]; }
 uniform float uCut[128]; float rhCutAt = 0.5;
 bool rhGone(float a, vec2 u) {
   if(u.x>1.5) {
-    vec2 span=fwidth(u)*2048.;
-    float m=log2(max(1.,max(span.x,span.y)));
-    float cutoff=u.y<.25 ? .28 : u.y<.5 ? .38 : u.y>.75 ? .14 : .32;
-    rhCutAt=mix(.48,cutoff,smoothstep(1.,5.,m));
+    vec2 dx=dFdx(u)*2048., dy=dFdy(u)*2048.;
+    float m=clamp(.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6),0.,6.999);
+    int tile=int(clamp((u.x-2.)*4.,0.,3.))+4*int(clamp(u.y*4.,0.,3.));
+    int base=tile*8+int(m);
+    rhCutAt=mix(sprayLimit(base),sprayLimit(base+1),fract(m));
     return a<rhCutAt;
   }
    vec2 dx = dFdx(u) * 4096.0, dy = dFdy(u) * 4096.0; float l = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-6), 0.0, 6.999); int k = (int(clamp(u.y * 4.0, 0.0, 3.0)) * 4 + int(clamp(u.x * 4.0, 0.0, 3.0))) * 8 + int(l); rhCutAt = mix(uCut[k], uCut[k + 1], fract(l)); return a < rhCutAt; }`;
@@ -206,7 +209,7 @@ const WIND = `
 export function highPlantMaterial(amp, nod, time, snowfall) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, alphaToCoverage: true });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uTime: time, uAmp: { value: amp }, uNod: { value: nod }, uExtra: EXTRA, uLeaf: LEAVES, uLeafN: LEAVES_N, uBark: BARK, uBarkN: BARK_N, uCut: CUT, uSnowfall: snowfall }); shadeUniforms(sh.uniforms);
+    Object.assign(sh.uniforms, { uTime: time, uAmp: { value: amp }, uNod: { value: nod }, uExtra: EXTRA, uSprayCut: SPRAY_CUT, uLeaf: LEAVES, uLeafN: LEAVES_N, uBark: BARK, uBarkN: BARK_N, uCut: CUT, uSnowfall: snowfall }); shadeUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime, uAmp, uNod;\nattribute vec2 luv;\nattribute float flex;\nvarying float vExposure;\nvarying vec2 vLuv;\nvarying vec3 vLp, vLn;\nvarying float vShade;\n" + SHADE_GLSL)
       .replace("#include <color_vertex>", "#include <color_vertex>\n" + FALL_COLOR)
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvExposure = smoothstep(.12, .56, length(position.xz) / max(1., position.y) + .28 * normal.y + .019 * position.y); vLp = position; vLn = normal; vLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif" + BARK_ORIGIN + WIND);
@@ -224,8 +227,17 @@ if (vLuv.x >= 0.0) {
   bool extra=vLuv.x>1.5;
   vec4 t = extra ? texture2D(uExtra,vLuv-vec2(2.,0.)) : texture2D(uLeaf, vLuv); rhGone(t.a, vLuv); rhCover = clamp((t.a - rhCutAt) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); if (rhCover < 0.05) discard;
   diffuseColor.rgb *= 1. + .115*(1.-vExposure);
-  if(extra) t.rgb /= max(.36,t.a);
-  diffuseColor.rgb *= t.rgb / ${MEAN.toFixed(2)}; rhThin = extra && vLuv.y>.75 ? 0. : 1.0; rhBump = extra ? vec3(.0,.0,1.) : texture2D(uLeafN, vLuv).xyz * 2.0 - 1.0; rhBu = vec2(vLuv.x, -vLuv.y);
+  rhThin = extra && vLuv.y>.75 ? 0. : 1.;
+  if(extra) {
+    t.rgb/=max(.08,t.a);
+    if(vLuv.y<.5 || (vLuv.y<.75 && vLuv.x<2.75)) {
+      vec2 slope=clamp((t.rb-.5)*2.28,vec2(-.85),vec2(.85));
+      rhBump=normalize(vec3(slope,1.));
+      t.rgb=t.g*(vLuv.y<.25 ? vec3(1.1,1.,.72) : vec3(.94,1.,.89));
+    }
+  } else rhBump=texture2D(uLeafN,vLuv).xyz*2.-1.;
+  diffuseColor.rgb *= t.rgb / ${MEAN.toFixed(2)};
+  rhBu=vec2(vLuv.x,-vLuv.y);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.12, 0.4, t.g * (0.5 + 0.5 * vLn.y)) * 0.85);
 } else if (vLuv.x < -5.) {
   vec2 a=vec2(vLp.x*.65,-vLp.y*.62), b=vec2(vLp.z*.65+.37,a.y);
@@ -287,7 +299,7 @@ if (rhThin > 0.5) {
 export function highPlantDepth() {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uExtra = EXTRA; sh.uniforms.uLeaf = LEAVES; sh.uniforms.uCut = CUT;
+    sh.uniforms.uExtra = EXTRA; sh.uniforms.uSprayCut = SPRAY_CUT; sh.uniforms.uLeaf = LEAVES; sh.uniforms.uCut = CUT;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 luv;\nvarying vec2 vLuv;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLuv = luv;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\nvarying vec2 vLuv;" + OUTLINE).replace("#include <map_fragment>", "if (vLuv.x >= 0.0 && rhGone(vLuv.x>1.5 ? texture2D(uExtra,vLuv-vec2(2.,0.)).a : texture2D(uLeaf, vLuv).a, vLuv)) discard;");
   };
