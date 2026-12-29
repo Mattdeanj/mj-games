@@ -16,6 +16,7 @@ import { plainDrivers } from "./driver.js";
 import { mend } from "./mechanic.js";
 import { Cannon, SWING } from "./cannon.js";
 import { Swipe } from "./crosshair.js";
+import { Digs } from "./digger-ui.js";
 import { footfalls } from "./walker.js";
 import { POD } from "./rigs.js";
 import { Coach, crawlName, hairpins, beforeBend } from "./coach.js";
@@ -242,6 +243,7 @@ export class Game {
     if (meta.free) { this.play = meta.dunes ? new Dunes(this) : meta.play.town ? new Town(this) : new Playground(this); if (this.view.full) for (const m of [this.play.road, this.play.road2]) if (m) roadLook(m); rubberOn(this.play.road, this.tracks); if (this.play.road2) rubberOn(this.play.road2, this.tracks); }      // a place to roam: no trail end, its own keys (js/playground.js)
     if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time || this.gear.has("thrusters")) this.gadgets = new Gadgets(this);
     if (this.rig.cannon || this.convoyRig && this.convoyRig.cannon) this.guns();      // the tank's gun (js/cannon.js)
+    this.digs = new Digs(this);      // the bulldozer's blade and the excavator's bucket, this rig's and everyone's (js/digger-ui.js)
     if (this.rig.alive) this.alive = new Alive(this.model, veh, this.rig);        // the living race car's eyes and mouth
     if (this.rig.wrecker) this.wrecker = new Wrecker(this.model, veh, this.rig);  // the tow truck's hook, winch drum and beacons
     if (this.harm) this.harm.ui();
@@ -333,7 +335,7 @@ export class Game {
     else if (this.jobs) this.hud.flash(this.net ? "Recovery jobs together" : "Recovery jobs", m.name + " · " + this.jobs.list.length + (this.jobs.list.length > 1 ? " rigs to pull out" : " rig to pull out"));
     else if (this.derby) { if (!this.net) this.hud.flash("Demolition derby", "Last rig running wins"); }
     else this.hud.flash(m.name, m.arena ? "Ramps, crush cars and a freestyle clock" : this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
-    const P = this.app.seat && this.input.pads; this.hud.tip(P && P.connected ? this.walks ? this._walkTip(P) : P.label("gas") + " is gas, " + P.label("brake") + " brakes and reverses. Hold " + P.label("rig") + " for the rest of the rig's controls." : matchMedia("(pointer: coarse)").matches ? this.walks ? this._walkTip() : this.rig.cannon ? "Steer left, pedals right. Hold the brake to reverse. Drag the view to aim, then tap Cannon or Guns." : "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : this.walks ? this._walkTip(null, true) : "W A S D or the arrow keys to drive. Hold S to reverse. " + (this.rig.cannon ? "Drag the view to aim, F to fire." : "The rig's controls are bottom left."), 8);
+    const P = this.app.seat && this.input.pads; this.hud.tip(this.veh.tool ? this.digs.tip(P && P.connected ? P : null, !matchMedia("(pointer: coarse)").matches) : P && P.connected ? this.walks ? this._walkTip(P) : P.label("gas") + " is gas, " + P.label("brake") + " brakes and reverses. Hold " + P.label("rig") + " for the rest of the rig's controls." : matchMedia("(pointer: coarse)").matches ? this.walks ? this._walkTip() : this.rig.cannon ? "Steer left, pedals right. Hold the brake to reverse. Drag the view to aim, then tap Cannon or Guns." : "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : this.walks ? this._walkTip(null, true) : "W A S D or the arrow keys to drive. Hold S to reverse. " + (this.rig.cannon ? "Drag the view to aim, F to fire." : "The rig's controls are bottom left."), 8);
     if (this.rally) this.rally.greet();
     requestAnimationFrame(this._frame);
   }
@@ -360,7 +362,7 @@ export class Game {
     if (!this.paused) for (const code of this.input.take()) this._key(code);
     const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying); this.input.paved = !!(this.arena || this.drag) || v.wheels.some(k => k.contact && k.surf === ASPHALT); this.input.bends = v.aidMode === 0 && !this.arena && !this.drag; this.input.sticks = this.sticks;
     let inp = this.input.read(dt, v.fwdSpeed, this.kid || v.crawl || v.man || v.winch || v.strap || v.strap2 || v.airborne > 0.1 || v.upY < 0.5); const own = inp;
-    if (inp.way) { if (this.walks) this._walk(dt, inp); this.hud.aimBy(dt); }
+    if (inp.way) { if (this.roams) { this._walk(dt, inp); if (this.rig.arm) this.digs.drive(inp, this.way.to, this.way.m); } this.hud.aimBy(dt); } this.digs.before(dt);
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
     const sail = !!w.cross && w.cross.holding;      // on the ferry: the rig is held until it is across
     if (sail) inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; else if (this.kid) inp = this.kid.step(dt, inp);      // Kid controls (kid-ui.js): the rig drives itself along and is kept on the trail
@@ -389,6 +391,7 @@ export class Game {
       v.step(1 / 60, inp);
       if (this.net) { for (const r of this.rigs()) { const note = r.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } } }
       else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { if (/strap/.test(note)) this.hud.say(note, 3); else this.hud.news(note, 3); this.hud.sync(); } }
+      this.digs.step(1 / 60);
       if (this.derby) this.derby.step(1 / 60);
       if (this.race) { const note = this.race.step(1 / 60); if (note) this.hud.news(note, 3); }
       // What stands still is looked at every step, not once a drawn frame: at 20 frames a second a rig at 80 mph moves 1.8 m between frames, and went through a tree.
@@ -467,7 +470,7 @@ export class Game {
     if (w.boards.length) { let near = false; for (const b of w.boards) if (Math.hypot(b.x - v.p[0], b.z - v.p[2]) < 6) near = true; if (!near) { w.boards.length = 0; this.hud.say("Boards back on the rack.", 2.5); } }
     const held = v.winch && v.winch.tie ? allIn(v.winch, inp) : null; if (held) { this.hud.say(held, 5); this.hud.sync(); }      // a line to another rig holds once it is in
     if (v.winch && held === null && (v.winch.tie || v.winch.dist < 3.2 || v.winch.len <= 1.6)) { const rig = v.winch.rig; v.winch = null; this.hud.say(rig ? "The line is all the way in. Make some room and hook up again." : "Winch line in.", 2.5); this.hud.sync(); }
-    this._coach(dt, inp, off);
+    this._coach(dt, inp, off); this.digs.after(dt);
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.clouds ? this.q * 2 : this.q); footfalls(this, v, dt); for (const r of this.rigs()) if (r.veh.tracks) footfalls(this, r.veh, dt, Math.hypot(r.veh.p[0] - v.p[0], r.veh.p[2] - v.p[2])); if (this.race) for (const r of this.race.cars) if (r.veh.tracks) footfalls(this, r.veh, dt, Math.hypot(r.veh.p[0] - v.p[0], r.veh.p[2] - v.p[2]));
     if (w.moved && w.moved.length) this.rocks.sync();
@@ -1069,6 +1072,10 @@ export class Game {
   // A rig on legs, in its own driver's hands: one stick for the way it goes, and one that aims.
   _walkTip(P, keys) { return P ? "Left stick walks any way you push it, right stick aims. " + P.label("down") + " green lasers, " + P.label("up") + " heavy laser, " + P.label("gas") + " grenades." : keys ? "W A S D walks, any direction. The arrow keys or a drag aim. F heavy laser, R green lasers, B grenades." : "Left stick walks any way you push it. The right one aims, or drag the screen."; }
   get walks() { return !!(this.rig.tracks && this.rig.tracks.legs) && !this.kid; }
+  // The view stays where its driver points it, and the rig goes its own way under it: the walker, the excavator.
+  get roams() { return this.walks || !!this.rig.arm && !this.kid; }
+  // Which way the view looks, on the map
+  sightLine() { const V = VIEWS[this.cam]; return (V.orbit ? this.camYaw + V.yaw : this.veh.heading()) + this.orbit; }
   // Two sticks and no pedals: the walker, and any rig with `sticks: true` in its row, which gets the stick as `way` on its input and does with it what it likes.
   get sticks() { return this.walks || !!this.rig.sticks && !this.kid; }
   // The stick as the view has it -> a way on the map, and a way to face: where it is going, as far as its weapons still reach what the view is on, or backwards
@@ -1079,7 +1086,7 @@ export class Game {
     if (V.orbit && !V.yaw) { this.camYaw += this.orbit; this.orbit = 0; }      // (its view belongs to the world and not to its nose: set down anew, both start together again)
     const sight = V.orbit ? this.camYaw + this.orbit : hd, eye = sight + (V.orbit ? V.yaw : 0); let face; W.m = m;
     if (m > 0.02) {
-      const rel = W.rel = Math.atan2(x, y); W.astern = Math.abs(rel) > (W.astern ? 1.65 : 2.05); W.turning = false; const way = eye + rel, a = W.astern ? way + Math.PI : way, off = wrap(a - sight);
+      const rel = W.rel = Math.atan2(x, y); W.astern = Math.abs(rel) > (W.astern ? 1.65 : 2.05); W.turning = false; const way = W.to = eye + rel, a = W.astern ? way + Math.PI : way, off = wrap(a - sight);
       face = V.orbit && !V.yaw ? sight + Math.max(-FACING, Math.min(FACING, off)) : a; inp.go = { x: Math.sin(way) * m, z: -Math.cos(way) * m, face }; inp.drive = m * (Math.cos(way - hd) < -0.2 ? -1 : 1);
     } else { const off = Math.abs(wrap(sight - hd)); if (off > FACING + 0.15) W.turning = true; else if (off < 0.25) W.turning = false; W.astern = false; inp.go = { x: 0, z: 0, face: W.turning && !v.winch ? sight : undefined }; }
   }
@@ -1129,15 +1136,17 @@ export class Game {
   }
   nextCamera() { this.setCamera(VIEW_ORDER[(VIEW_ORDER.indexOf(this.cam) + 1) % VIEW_ORDER.length]); }
   setCamera(n) { this.cam = n; this.orbit = 0; this.camPitch = 0; this.hud.say(VIEWS[n].name + " view", 2); }
-  centreCamera() { if (this.walks) this.camYaw = this.veh.heading(); else if (!this.orbit && !this.camPitch) return; this.orbit = 0; this.camPitch = 0; this.hud.say("View centred", 2); }
+  centreCamera() { if (this.roams) this.camYaw = this.veh.heading(); else if (!this.orbit && !this.camPitch) return; this.orbit = 0; this.camPitch = 0; this.hud.say("View centred", 2); }
   get canTurn() { const V = VIEWS[this.cam]; return !!(V.orbit || V.look); }
+  // How far down a view that circles the rig looks: more for a rig whose own body would hide what it is working on (`high` on its row).
+  _tilt(V) { return V.pitch + (V.pitch < 0.6 ? this.rig.high || 0 : 0); }
   // Turn and tilt the view: yaw + to the right, pitch + down. A view that circles the rig cannot tilt below the ground line or past straight down.
   _look_by(yaw, pitch) {
     if (this.aim) return this.aimer.stick(yaw, pitch);
     const V = VIEWS[this.cam]; if (!V.orbit && !V.look) return;
     const was = this.camPitch; this._swung = (this._swung || 0) + yaw;
     this.orbit += yaw; while (this.orbit > Math.PI) this.orbit -= 2 * Math.PI; while (this.orbit < -Math.PI) this.orbit += 2 * Math.PI;
-    const base = V.orbit ? V.pitch : 0; this.camPitch = Math.max(Math.max(PITCH_LO, -0.04 - base), Math.min(Math.min(PITCH_HI, 1.42 - base), this.camPitch + pitch));
+    const base = V.orbit ? this._tilt(V) : 0; this.camPitch = Math.max(Math.max(PITCH_LO, -0.04 - base), Math.min(Math.min(PITCH_HI, 1.42 - base), this.camPitch + pitch));
     this._tipped = (this._tipped || 0) + this.camPitch - was;
   }
 
@@ -1216,7 +1225,7 @@ export class Game {
     const hd = v.heading();
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
     if (this.arena && v.airborne > 0.12 && !snap) dy = 0;      // in the arena the camera holds its line through a flip instead of swinging round with the nose
-    dy = this.walks && !snap && V.orbit && !V.yaw && !aiming ? this._follow(dt) : dy * (snap ? 1 : Math.min(1, dt * 3.2)); this.camYaw += dy;
+    dy = this.roams && !snap && V.orbit && !V.yaw && !aiming ? this._follow(dt) : dy * (snap ? 1 : Math.min(1, dt * 3.2)); this.camYaw += dy;
     // While the driver is aiming, the aim stays where it is put as the rig turns under it: a turret's all the way round, a car's
     // as far as its weapons turn (past that the view comes along with the nose again).
     const S = this.sight, hold = S && S.aiming && !snap && !aiming;
@@ -1254,7 +1263,7 @@ export class Game {
     } else {
       // a recovery job: with the stuck rig hooked on behind, the view eases back and up until both rigs are in it
       const want = this.jobs && this.jobs.behind() ? 1 : 0, tow = this.tow = snap ? want : (this.tow || 0) + (want - (this.tow || 0)) * Math.min(1, dt * 2);
-      const far = this.cam !== 0, dist = (V.dist + v.L * 0.35 + (this.rig.back || 0) + (portrait ? 1.8 : 0)) * z + tow * (far ? 4 : 8), pitch = V.pitch + (far ? 0 : tow * 0.2) + this.camPitch;
+      const far = this.cam !== 0, dist = (V.dist + v.L * 0.35 + (this.rig.back || 0) + (portrait ? 1.8 : 0)) * z + tow * (far ? 4 : 8), pitch = this._tilt(V) + (far ? 0 : tow * 0.2) + this.camPitch;
       tx = p[0] - Math.sin(yaw) * dist * Math.cos(pitch); tz = p[2] + Math.cos(yaw) * dist * Math.cos(pitch); ty = p[1] + 0.9 + dist * Math.sin(pitch);
       // in the derby's small pit the camera stays inside the wall: it comes in and keeps its height, never into the seats. (Before the ground is
       // looked at: that goes up past the wall, and with a rig backed up to it the view was thrown 10 m up, looking down at the bonnet.)
@@ -1302,7 +1311,7 @@ export class Game {
     mend(this, dt);
     for (const c of this.rigs()) { c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
     this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt); if (this.derby) this.derby.sync(dt); if (this.harm) this.harm.draw(dt); if (this.brawl) this.brawl.draw(dt);
-    this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw(); if (this.gadgets && this.gadgets.draw) this.gadgets.draw();
+    this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw(); this.digs.draw(); if (this.gadgets && this.gadgets.draw) this.gadgets.draw();
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);
     this.view.light.time.value = performance.now() / 1000;
@@ -1358,7 +1367,7 @@ export class Game {
     if (this.raceday) this.raceday.dispose(); if (this.polar) this.polar.dispose();
     if (this.farWoods) this.farWoods.dispose();
     if (this.rally) this.rally.dispose();
-    this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.cannon) this.cannon.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
+    this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.cannon) this.cannon.dispose(); if (this.digs) this.digs.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
     for (const k of ["cascade", "check", "regroup", "jungle", "night", "hill", "reflect", "clouds", "surround", "post", "jobs", "race", "convoy", "mechanic", "model", "view", "grass", "stones", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "line3", "sky", "hud"]) if (this[k]) this[k].dispose();

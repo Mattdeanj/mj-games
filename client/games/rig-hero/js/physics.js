@@ -33,6 +33,7 @@ import { PRESSURES } from "./rigs.js";
 import { kitOf, rearDrive, ownDrive } from "./stock.js";
 import { gearingOf, redlineSpeed, setupOf } from "./tuning.js";
 import { Tracks } from "./tracks.js";
+import { toolOf } from "./diggers.js";
 import { Legs } from "./legs.js";
 import { roadOf, shareOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
@@ -232,6 +233,7 @@ export class Vehicle {
     this.pitch = 0; this.roll = 0; this.upY = 1; this.engineWater = 0; this.stalled = 0; this.zip = 0;
     this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.landT = 0; this.wade = 0;
     this._basis();
+    this.tool = rig.blade || rig.arm ? toolOf(this) : null;      // a bulldozer's blade, an excavator's arm: js/diggers.js
     if (rig.tracks) this.tracks = rig.tracks.legs ? new Legs(this, rubbed) : new Tracks(this, rubbed);      // a tank or a walker: a driving model of its own, js/tracks.js and js/legs.js
   }
 
@@ -258,7 +260,7 @@ export class Vehicle {
     this.p = [x, y + this.cgH + 0.06, z];
     this.v = [0, 0, 0]; this.w = [0, 0, 0];
     for (const wh of this.wheels) { wh.c = wh.cPrev = wh.cf = wh.ce = wh.cePrev = this.cs; wh.zd = wh.zs = 0; wh.lift = 0; wh.bPrev = undefined; wh.spin = 0; wh.sink = 0; wh.sinkG = 0; wh.dLat = 0; wh.dLong = 0; wh.wet = 0; wh.clog = 0; }
-    if (this.tracks) this.tracks.reset();
+    if (this.tracks) this.tracks.reset(); if (this.tool) this.tool.reset();
     this._basis();
   }
 
@@ -356,6 +358,7 @@ export class Vehicle {
       const want = -Math.max(-1, Math.min(1, input.steer)) * this.rearLockAt(Math.abs(this.fwdSpeed));
       this.rearSteer += Math.max(-1.6 * dt, Math.min(1.6 * dt, want - this.rearSteer));
     }
+    if (this.tool) this.tool.step(dt);
     for (let i = 0; i < n; i++) this._sub(h, input);
     this.time += dt;
     if (this.zip > 0) this.zip -= dt;

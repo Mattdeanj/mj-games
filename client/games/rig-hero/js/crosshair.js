@@ -9,7 +9,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { hold, forget } from "./touch.js";
 
 const LAST = [0, 260, 480, 900];      // ms a hit's sign stays, by how much of a hit it was
-const CODES = ["KeyF", "KeyR", "KeyB"], LETTERS = ["F", "R", "B"];      // the lockers' and the sway bar's keys: none of these rigs has either
+const CODES = ["KeyF", "KeyR", "KeyB"];      // the lockers' and the sway bar's keys: none of these rigs has either
 // Controller buttons. "Let's have them be the weapons, with the lighter of the two weapons on the left bumper, the heavier of the two
 // weapons on the right bumper" (the owner, 2026-12-28): the right thumb stays on the stick that aims. With manual shifting on the bumpers
 // change gear, so the heavier one goes to the special button and the lighter to the first that has nothing to do on this rig.
@@ -36,10 +36,10 @@ export class Swipe {
 const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h) e.innerHTML = h; return e; };
 
 export class Crosshair {
-  constructor(game, list) {
-    this.g = game; this.list = list; this.v = new THREE.Vector3(); const hud = game.hud, row = this.row = el("div", "fires"); this.recs = []; this.mark = { t: -1e9, k: 0 }; this.prey = null; this.gone = new Set(); this.swipes = new Set(); this.stick = false; this.shown = this.locked = false;
+  constructor(game, list, { plain = false, work = false } = {}) {      // plain: keys only, nothing is aimed (a bulldozer's blade); work: these are no weapons
+    this.g = game; this.list = list; this.plain = plain; this.codes = list.map((w, i) => w.code || CODES[i]); this.v = new THREE.Vector3(); const hud = game.hud, row = this.row = el("div", "fires" + (work ? " work" : "")); this.recs = []; this.mark = { t: -1e9, k: 0 }; this.prey = null; this.gone = new Set(); this.swipes = new Set(); this.stick = false; this.shown = this.locked = false;
     list.forEach((w, i) => {
-      const b = w.key = el("button", "nosb fireb" + (i ? " lesser" : ""), "<b></b><i>ready</i>" + (w.mag ? "<em></em>" : "") + "<kbd>" + LETTERS[i] + "</kbd>"); b.type = "button"; b.firstChild.textContent = w.name; b.title = w.title + " (" + LETTERS[i] + ")"; b.dataset.id = w.id; w.down = false; w.touch = false;
+      const b = w.key = el("button", "nosb fireb" + (i ? " lesser" : ""), "<b></b><i>ready</i>" + (w.mag ? "<em></em>" : "") + "<kbd>" + this.codes[i].slice(3) + "</kbd>"); b.type = "button"; b.firstChild.textContent = w.name; b.title = w.title + " (" + this.codes[i].slice(3) + ")"; b.dataset.id = w.id; w.down = false; w.touch = false;
       const s = new Swipe(game, STILL);      // the finger that fires can slide to aim
       this.recs.push(hold(b, { down: e => { w.touch = true; s.down(e); this.press(i); }, move: e => { if (this.armed) s.move(e); }, up: () => { w.touch = false; s.up(); } }));
       b.onclick = e => { if (!e.detail) this.press(i); };      // (the Enter key on it, or a click with no finger behind it)
@@ -52,7 +52,7 @@ export class Crosshair {
   }
   get live() { const g = this.g; return !(g.paused || g.done || g.busy > 0 || g.race && g.race.holding); }
   // The view is for aiming now (not with Kid controls, nor when watching), and somebody is at it.
-  get armed() { return this.shown && !this.g.kid; }
+  get armed() { return this.shown && !this.plain && !this.g.kid; }
   get aiming() { return this.armed && (this.stick || this.swipes.size > 0); }
   // A round of the driver's own has landed on a rig (js/cannon.js; the owner, 2026-12-29: "a really subtle way to tell you if it's hitting or not ... it just
   // would stay whatever it is when it's a miss"): four short strokes on the diagonals, in the middle of the ring. The shape says it, not the colour, and nothing
@@ -70,7 +70,7 @@ export class Crosshair {
   }
   press(i) { const w = this.list[i]; if (w && this.live) w.press(); }
   // A key of the keyboard. True if it is one of these.
-  code(c) { const i = CODES.indexOf(c); if (i < 0 || i >= this.list.length) return false; this.press(i); return true; }
+  code(c) { const i = this.codes.indexOf(c); if (i < 0) return false; this.press(i); return true; }
   // Which controller button works what: { action: a weapon's number, "nos" for Nitrous, or what the bumpers do on other rigs: "psi"
   // (tire pressure) and "low" (4 Low), where this rig has a button to spare. What finds none is on the rig wheel.
   buttons() {
@@ -82,16 +82,16 @@ export class Crosshair {
   // Once a frame, before the weapons are worked: which are being held.
   update() {
     const g = this.g, I = g.input, P = I && I.pads, on = this.live && !g.kid, B = on && P && P.connected && !P.wheelOpen ? this.buttons() : null;
-    this.list.forEach((w, i) => { w.down = on && (w.touch || !!(I && I.keys && I.keys.has(CODES[i]))); }); if (B) for (const a in B) if (typeof B[a] === "number" && P.held[a]) this.list[B[a]].down = true;
+    this.list.forEach((w, i) => { w.down = on && (w.touch || !!(I && I.keys && I.keys.has(this.codes[i]))); }); if (B) for (const a in B) if (typeof B[a] === "number" && P.held[a]) this.list[B[a]].down = true;
   }
   // After the camera has moved. aim: the point the view is on ([x, y, z, the rig there or null]), lay: where a round would go; wait: not loaded, off: it cannot turn that far
   draw(aim, lay, { on = true, wait = false, off = false } = {}) {
     const g = this.g; this.row.hidden = !on; this.shown = on; this.locked = !!(on && aim && aim[3]); const busy = this.aiming; if (busy !== this._busy) { this._busy = busy; this.want.classList.toggle("busy", busy); }
     for (const w of this.list) { const b = w.key, s = w.state(), t = s.text || "ready", of = s.of || "", pc = Math.round((s.fill == null ? 1 : s.fill) * 100) + "%";
-      if (b._t !== t) { b._t = t; b.children[1].textContent = t; b.classList.toggle("wait", !!s.wait); b.setAttribute("aria-label", w.title + (s.wait ? ", " + t : w.mag ? ", " + t + " rounds left" : "")); } if (w.mag && b._of !== of) { b._of = of; b.children[2].textContent = of; } if (b._pc !== pc) { b._pc = pc; b.style.setProperty("--fill", pc); } if (b._d !== w.down) { b._d = w.down; b.classList.toggle("down", w.down); } }
+      if (s.name && b._n !== s.name) { b._n = s.name; b.firstChild.textContent = s.name; } if (b._t !== t) { b._t = t; b.children[1].textContent = t; b.classList.toggle("wait", !!s.wait); b.setAttribute("aria-label", w.title + (s.wait ? ", " + t : w.mag ? ", " + t + " rounds left" : "")); } if (w.mag && b._of !== of) { b._of = of; b.children[2].textContent = of; } if (b._pc !== pc) { b._pc = pc; b.style.setProperty("--fill", pc); } if (b._d !== w.down) { b._d = w.down; b.classList.toggle("down", w.down); } }
     this._marks(); if (!on || !aim || g.paused || g.lookBack) { this.want.hidden = this.lay.hidden = true; return; }
     const W = g.hud.root.clientWidth, H = g.hud.root.clientHeight, put = (e, p) => { const q = this.v.set(p[0], p[1], p[2]).project(g.camera), ok = q.z < 1 && Math.abs(q.x) < 0.97 && Math.abs(q.y) < 0.97; e.hidden = !ok; if (ok) e.style.transform = "translate(" + ((q.x + 1) / 2 * W).toFixed(1) + "px," + ((1 - q.y) / 2 * H).toFixed(1) + "px)"; };
-    put(this.want, aim); this.want.classList.toggle("on", !!aim[3]); put(this.lay, lay); this.lay.classList.toggle("wait", !!wait); this.want.classList.toggle("off", !!off);
+    put(this.want, aim); this.want.classList.toggle("on", !!aim[3]); if (lay) put(this.lay, lay); else this.lay.hidden = true; this.lay.classList.toggle("wait", !!wait); this.want.classList.toggle("off", !!off);
   }
   dispose() { for (const r of this.recs) forget(r); if (this.g.hud.nos && this.g.hud.nos.parentNode === this.row) this.g.hud.feet.prepend(this.g.hud.nos); this.row.remove(); this.want.remove(); this.lay.remove(); if (this.g.sight === this) this.g.sight = null; }
 }

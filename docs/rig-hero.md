@@ -5734,3 +5734,42 @@ gross ratings and losses together. Consequences of real gearing: the Grave Digge
 Checks: `tests/acceleration.mjs` holds every rig to the table (5% or 0.2 s) and checks that no gear is taken back, revs do not sag and changes come near the redline.
 `tests/engine-output.mjs` allows for `PULL`; `tests/loose-gears.mjs` expects the G-Class in third at about 58 mph on pavement (its real second); `tests/tuning.mjs` times
 deeper gears to 15 mph, since by 30 the FJ40 on 5.29s has had to change twice.
+
+## The bulldozer and the excavator, and ground that moves
+
+The owner, 2026-12-28: "I'd like a helicopter, an excavator, and a bulldozer. Also, see what you can do by having the excavator and the
+bulldozer actually move terrain around." Both are this game's own designs, sized like large real machines (61 and 57 tonnes) and much
+quicker than any real one (about 22 and 19 mph) so a trail can be driven. They are under More.
+
+**The ground.** `js/earth.js` is a sheet of height changes over the detailed ground: 0.5 m cells in 8 m squares that exist only where
+something was moved. `World.height`, `ground` and `surface` add it in, so everything that stands on the ground stands on it, and
+`js/earth-view.js` draws the same numbers. Nothing is lost: what is cut is in a blade, a bucket or a heap. Loose earth slides to its
+slope (`settle`, once a frame). Limits: about 3 m down in soft ground (far less on slickrock), 5 m up, not in rock, pavement, ice or
+concrete, not beside trees, buildings or props, only where the detailed ground is loaded, no overhangs. It lasts until the trail is left.
+Grass, small plants and loose rocks where the ground was opened are refreshed by `js/digger-ui.js`.
+
+**The machines.** `js/diggers.js` is the physics of the blade (`Blade`) and the arm (`Arm`), as `veh.tool`, for any row in `js/rigs.js` with
+`blade` or `arm`. `tool.dig` is off until the game allows it: the driver's own rig, and never in the arena, a derby or on the drag strip.
+The blade is held to a grade that follows the ground slowly, so it cuts flat. `js/digger-model.js` draws them; the models come from
+`tools/rig-hero/rigs/bulldozer.mjs` and `excavator.mjs`. `high` on a row tips the chase views down so the machine does not hide its own work.
+
+**The controls** (`js/digger-ui.js`; the keys are `js/crosshair.js` without its weapons):
+
+| | phone | controller | keyboard |
+|---|---|---|---|
+| Bulldozer | steering and pedals; Raise and Lower | the same as other rigs; right bumper raises, left lowers | R, F |
+| Excavator | left stick drives any way, right stick (or a drag) aims the arm; Dig, Smash | sticks the same; right trigger digs, left dumps; bumpers Dig and Smash | W A S D, arrows; F, R |
+
+A tap on Raise or Lower is the next height (up, level, 8 in, 16 in down), a hold moves it. Dig becomes Dump with a load, Grab with a rig in
+reach and Throw with one in the bucket. The house follows the view, and tilting the view down brings the bucket nearer. Kid controls: the
+horn key works the blade or the bucket.
+
+**In a demolition.** `tool.guard` is the share of a hit that gets past the steel: the blade stops nearly all of a shell from the front.
+The bucket's hits (`smash`, `crush`, `thrown` in `WEAPONS`) count with weapons off, as a bumper does. Rigs over 26 t are crushed, not
+lifted. By computer drivers on Hard: the tank and the bulldozer 7 to 5, the tank and the excavator 9 to 7, the excavator beats the bulldozer.
+
+**Friends.** `js/earth-link.js` sends what each spot changed by, four times a second, over the derby's relay (`rig:pit`, number -8). A newcomer asks
+and whoever has been there longest sends all of it. A friend's report carries the pose of the blade or the arm in places 41 to 43, with the
+number of the rig it holds, and that rig's own game does the lifting. Outside a derby a smash does not move a friend's rig.
+
+Checks: `tests/earth.mjs`, `digger-ui.mjs`, `digger-derby.mjs`, `digger-online.mjs`, and rows in `models.mjs` and `bodies.mjs`.

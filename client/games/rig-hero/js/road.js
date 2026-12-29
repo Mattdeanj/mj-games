@@ -42,7 +42,7 @@ const PULL = {
   "mercedes-g-class": [1.08, 0.97], "defender-new": [1.02, 1.17], "rivian-r1t": [0.93, 1.1], "gmc-hummer-ev": [1, 1.06], cybertruck: [1.02, 1.42],
   "ineos-grenadier": [0.77, 0.95], "ford-ranger-raptor": [0.88, 1.1], "ford-f150-raptor-r": [1, 1.03], "aston-db5": [0.72, 0.8], delorean: [0.74, 1],
   "porsche-gt3-rs": [1.01, 1.3], "corvette-zr1x": [0.92, 1], "audi-quattro-s1": [1, 0.93], "lancia-delta-s4": [1, 0.94], "red-bull-rb1": [1, 1.07],
-  "grave-digger": [1, 1.08], "toyota-supra-mk4": [1, 1.15], "cherry-bomb": [1, 1.1], hitch: [0.85, 1], unimog: [0.9, 1], "m1-abrams": [0.77, 1]
+  "grave-digger": [1, 1.08], "toyota-supra-mk4": [1, 1.15], "cherry-bomb": [1, 1.1], hitch: [0.85, 1], unimog: [0.9, 1], "m1-abrams": [0.77, 1], bulldozer: [0.7, 1], excavator: [0.7, 1]
 };
 export function roadOf(rig) {
   const b = BRAKE[rig.id] || BRAKE_TYPE[rig.type] || BRAKE_TYPE.suv;

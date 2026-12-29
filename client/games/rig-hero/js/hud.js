@@ -239,7 +239,7 @@ export class Hud {
       this.holds.push(hold(e, { down: ev => { e.classList.add("down"); to(ev, true); }, move: ev => to(ev), up: () => { e.classList.remove("down"); knob.style.transform = ""; on(0, 0, false); } })); return e;
     }, bent = (x, y, dead, exp) => { const m = Math.hypot(x, y); if (m < dead) return [0, 0]; const k = Math.pow(Math.min(1, (m - dead) / (0.94 - dead)), exp) / m; return [x * k, y * k]; };
     const arrows = "<b class='n'>\u25B2</b><b class='e'>\u25B6</b><b class='s'>\u25BC</b><b class='w'>\u25C0</b>";
-    this.aimAt = [0, 0]; return [make("go", arrows, "Walk", (x, y) => { [T.wayX, T.wayY] = bent(x, y, 0.1, 1.35); }),
+    this.aimAt = [0, 0]; return [make("go", arrows, g.walks ? "Walk" : "Drive", (x, y) => { [T.wayX, T.wayY] = bent(x, y, 0.1, 1.35); }),
       make("sights", "<svg viewBox='0 0 100 100' aria-hidden='true'><circle cx='50' cy='50' r='33'/><path d='M50 4v20M50 76v20M4 50h20M76 50h20'/></svg>", "Aim", (x, y, on) => { this.aimAt = bent(x, y, 0.06, 1.7); const S = g.sight; if (S && S.swipes) if (on) S.swipes.add(this); else S.swipes.delete(this); })];
   }
   // The aiming stick, once a frame: the view turns as far as it is pushed, slower with the ring on a rig, so that it stays on it.
