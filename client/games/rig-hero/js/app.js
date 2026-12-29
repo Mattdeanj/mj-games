@@ -31,7 +31,7 @@ import { DERBY_LEVELS, armorOf, armsOf, TEAMS } from "./derby-core.js";
 import { sides, seatKeys, setMode, move as moveSide, modes, noteFor, roster, tidy as tidyTeams, MODES, LEAST } from "./teams.js";
 import { guard, releaseAll, full, taps } from "./touch.js";
 import { Split, mySeat } from "./split.js";
-import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE } from "./quality.js";
+import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, POCKET, Trial, CALMED } from "./quality.js";
 import { openTrip } from "./trip.js";
 import { openHome } from "./home.js";
 
@@ -82,6 +82,7 @@ class App {
     if (this.save.gear.includes("v8-swap")) this.save.fit[this.save.rig] = Object.assign({ ind: "sc" }, this.save.fit[this.save.rig]);      // the old Supercharger card, now on the induction row
     for (const k in this.save.fit) { const f = this.save.fit[k]; if (f && f.tune >= 4) { f.tune = 3; if (!f.ind) f.ind = "sc"; } }      // the blower was briefly a fourth stage
     this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS);
+    if (POCKET && !this.seat && Trial.closed() && this.settings.quality === "high") { this.settings.quality = "medium"; this.calmed = true; this.persist(); }
     this._raceSave();
     guard();      // the browser keeps its hands off: no page drag, zoom, text selection or long-press menu (touch.js)
     this.input = new Input(); this.input.feel = this.settings.touchSteer; this.back = new Back(this); this.padUI = new PadUI(this); taps(this.menu, ".bar .key"); this.sound = new Sound(); this.sound.on = this.settings.sound;
@@ -781,6 +782,7 @@ class App {
     pick("Launch control", "launch", [[true, "On"], [false, "Off"]], !this.settings.launchOff, v => { this.settings.launchOff = !v; aids(); });
     opt("Speed", "units", [["mi", "mph"], ["km", "km/h"]]);
     opt("Graphics", "quality", GRAPHICS); { const r = rows[rows.length - 1]; if (!this.seat && !highOpen(this.params)) { r.lastChild.disabled = true; r.append(el("span", "sub", HIGH_NOTE)); }
+      if (this.calmed && this.settings.quality === "medium") rows.push(el("p", "sub kid-note", CALMED));
       if (this.game && !this.game.done && !this.seat) rows.push(el("p", "sub kid-note", this.game.canRedraw ? "A change loads the trail again, with you right where you are." : "A change shows on your next drive: this one can't stop to load it."));
       const chip = !this.seat && !matchMedia("(pointer: coarse)").matches && this.renderer ? chipOf(this.renderer.getContext()) : null;
       if (chip) { const c = el("div", "row"); c.append(el("span", "lab", "Graphics chip"), el("span", null, chip.name)); if (chip.weak) c.append(el("span", "sub", WEAK_NOTE)); rows.push(c); }
@@ -1023,7 +1025,7 @@ class App {
     document.getElementById("load-title").textContent = this.mode === "derby" && trailId === "k4" ? "Demolition derby" : t.name;
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
     if (this.mode !== "jobs" && this.mode !== "derby" && trailId !== PIT) this.save.last = trailId; this.persist();
-    this.fit(); this._loading = true;
+    this.fit(); this._loading = true; const trial = POCKET && !this.seat && this.settings.quality === "high"; if (trial) Trial.begin();
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
       g.joinAt = !!(net && net.joined && !together); g.inLine = !!together; g.kept = kept || null; if (net) net.joined = !!net.pair;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
@@ -1032,12 +1034,12 @@ class App {
       if (this.seat && !gone()) await this.seat.together(() => { text.textContent = "Waiting for " + this.seat.other; });
       if (this._shut) return;
       this._loading = false; if (gone()) { g.dispose(); return this.moved(net); }
-      this.game = g; this.loading.hidden = true;
+      this.game = g; this.loading.hidden = true; if (trial) Trial.running();
       this.sound.start(engineOf(g.rig, g.gear));
       if (kept) { g.paused = true; g.start(true); g.resume(kept); g.kept = null; kept.at = null; this.state = "drive"; this.sound.update(g.veh, true); this.paused(true); const b = this.sheet.querySelector('[data-set="quality"] [aria-pressed="true"]'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "center" }); } return; }
-      g.start(); this.state = "drive"; if (this.trip && this.trip.id === trailId && this.trip.night) g.setNight(true);      // night, chosen on the trailhead's board
+      g.start(); this.state = "drive"; if (this.calmed && !this._toldCalm) { this._toldCalm = true; setTimeout(() => { if (this.game === g) g.hud.say(CALMED, 8); }, 6000); } if (this.trip && this.trip.id === trailId && this.trip.night) g.setNight(true);      // night, chosen on the trailhead's board
     } catch (e) {
-      console.error(e);
+      if (trial) Trial.end(); console.error(e);
       this._loading = false; this.loading.hidden = true; this.hudEl.hidden = true;
       if (this.net) { this.net.close(); this.net = null; }
       if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else this.pickTrail(t.state);

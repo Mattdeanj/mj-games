@@ -360,6 +360,13 @@ filled the phone. Counted on Medium at a phone's size, in a headless browser (wh
 - On Medium the shadow picture sorts by a 16-bit depth: 32 MB less, and at most 2 of 255 steps of colour different anywhere.
 - RULE: `node tests/memory.mjs` after adding anything that makes a picture, a light with a shadow or a render target. `LIST=1` names what is held.
 - High is for computers: its pit holds 700 MB, and its rock and ground pictures (145 MB) are kept from drive to drive on purpose. They do not add up.
+- High on a phone or tablet (owner, 2026-12-29: "High keeps crashing the website at least on my phone", as soon as a trail had
+  loaded, or on switching to High mid-drive). It held 1,518 MB on the Amazon road against 514 on Medium. `POCKET` in
+  `js/quality.js` (a touch screen; `?pocket=1` or `0` tries either) halves the width of the shadow, ground, leaf, cloud and
+  city wall pictures and lets go of the page's own copy once the chip has a picture (`letGo`): 718 MB there, Salt Lake City
+  812. A computer's High is as it was. RULE: anything new on High needs a `POCKET` size if it is over 1024 px, and `letGo`.
+  A drive on High there leaves a note until it has run 25 seconds; if the game opens and finds the note, the page was
+  closed, so Graphics goes back to Medium and says so (`Trial`). Never tried on a real phone. Check: `tests/phone-high.mjs`.
 - Not seen on a real phone. If a page is still closed, next: the shadow picture itself (96 MB), and the ground's two photo sets (21 MB).
 
 ### Loading a trail (owner, 2026-12-26: "it takes a long time for maps to load")

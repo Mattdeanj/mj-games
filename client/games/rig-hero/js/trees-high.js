@@ -1,5 +1,6 @@
 // High only. Paint twig sprays once, sharing the same alpha in colour and shadow passes.
 import * as THREE from "../vendor/three.module.min.js";
+import { letGo } from "./quality.js";
 const V = THREE.Vector3;
 const random = seed => () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
 const pause = () => new Promise(resolve => requestAnimationFrame(resolve));
@@ -131,7 +132,7 @@ export async function treeSheet(aniso,cuts) {
     undergrowth(c,id); c.restore(); coverage(c,id,cuts); await pause();
   }
   c.save(); c.translate(0,1536); bark(c); c.restore();
-  const t=new THREE.CanvasTexture(canvas);
+  const t=letGo(new THREE.CanvasTexture(canvas));
   t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=aniso;
   return t;
 }
@@ -623,7 +624,7 @@ export async function wildSheet(aniso,cuts) {
     coverage(c,id,cuts);
     await pause();
   }
-  const tex=new THREE.CanvasTexture(canvas);
+  const tex=letGo(new THREE.CanvasTexture(canvas));
   tex.flipY=false; tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=aniso;
   return tex;
 }

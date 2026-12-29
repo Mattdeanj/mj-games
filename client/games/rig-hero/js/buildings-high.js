@@ -2,6 +2,7 @@
 // The wall, the revealed openings and the hardware share the same metre grid.
 import * as T from "../vendor/three.module.min.js";
 import { SHINE } from "./shine.js";
+import { POCKET, fetchSmall } from "./quality.js";
 
 const widths = [1.7, 3.2, 2.9, 8, 3.6, 4.4, 11],
   floors = [3.9, 3.7, 3.8, 3.1, 2.9, 5.6, 6.5];
@@ -211,7 +212,8 @@ export class Streets {
     this.cells = new Map();
     this.spots = [];
     const load = (name) => {
-      const t = new T.TextureLoader().load(new URL("../textures/high/" + name + ".webp", import.meta.url).href);
+      const url = new URL("../textures/high/" + name + ".webp", import.meta.url).href;
+      const t = POCKET ? fetchSmall(new T.Texture(), url, 1024) : new T.TextureLoader().load(url);
       t.wrapS = t.wrapT = T.RepeatWrapping;
       t.anisotropy = 4;
       t.colorSpace = T.SRGBColorSpace;

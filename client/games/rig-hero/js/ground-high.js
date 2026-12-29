@@ -3,6 +3,7 @@
 // soil, hide what is behind them and throw small shadows. The traced surface lies at and below the drawn ground, never
 // above it, so the tyres still stand on what the physics drives on.
 import * as THREE from "../vendor/three.module.min.js";
+import { POCKET, letGo, fetchSmall } from "./quality.js";
 import { UNDER_GLSL, underUniforms } from "./shine.js";
 
 const HIGH_GROUND = ["rock", "slickrock", "dirt", "gravel", "grass", "sand", "mud", "snow", "sandstone cliff", "granite cliff"];
@@ -11,7 +12,7 @@ export const HIGH_LAYERS = HIGH_GROUND.length;
 // Ten pictures stacked into one array texture. They are read one at a time, with a breath between, so the game keeps
 // running while they come in; until all are here the ground wears the photos Medium uses.
 export function highTexture(size, name, aniso, start) {
-  const t = start;
+  const t = start; if (POCKET) size >>= 1;
   (async () => {
     const all = new Uint8Array(size * size * 4 * HIGH_LAYERS), c = document.createElement("canvas"); c.width = c.height = size;
     const g = c.getContext("2d", { willReadFrequently: true });
@@ -24,8 +25,8 @@ export function highTexture(size, name, aniso, start) {
       all.set(g.getImageData(0, 0, size, size).data, i * size * size * 4);
       await new Promise(r => setTimeout(r));
     }
-    if (t.gone) return;
-    const full = new THREE.DataArrayTexture(all, size, size, HIGH_LAYERS);
+    c.width = c.height = 0; if (t.gone) return;
+    const full = letGo(new THREE.DataArrayTexture(all, size, size, HIGH_LAYERS));
     full.format = THREE.RGBAFormat; full.wrapS = full.wrapT = THREE.RepeatWrapping; full.generateMipmaps = true;
     full.minFilter = THREE.LinearMipmapLinearFilter; full.magFilter = THREE.LinearFilter; full.anisotropy = aniso; full.needsUpdate = true;
     t.swap && t.swap(full);
@@ -184,10 +185,10 @@ if (cliffK > 0.02) {
 // A paved road (js/track.js, js/town.js, js/playground.js): the grain of real asphalt, and thirty metres at a time of its
 // stains, cracks and old skid marks, laid by place over the drawn surface and its lines. Standard material only.
 export function roadLook(material) {
-  const load = (f, aniso) => { const t = new THREE.TextureLoader().load(new URL("../textures/high/" + f, import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t; };
+  const load = (f, aniso) => { const url = new URL("../textures/high/" + f, import.meta.url).href, t = POCKET && f === "road-wear.webp" ? fetchSmall(new THREE.Texture(), url, 1024) : new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t; };
   const pics = [load("road.webp", 16), load("road-shape.jpg", 8), load("road-wear.webp", 16)], prev = material.onBeforeCompile;
   material.addEventListener("dispose", () => { for (const t of pics) t.dispose(); });
-  const on = { value: 0 }, wait = setInterval(() => { if (pics.every(t => t.image && t.image.complete)) { on.value = 1; clearInterval(wait); } }, 200); setTimeout(() => clearInterval(wait), 60000);
+  const on = { value: 0 }, wait = setInterval(() => { if (pics.every(t => t.image && (t.image.complete || t.image.close))) { on.value = 1; clearInterval(wait); } }, 200); setTimeout(() => clearInterval(wait), 60000);
   material.onBeforeCompile = (sh, r) => { if (prev) prev.call(material, sh, r);
     sh.uniforms.uRoad = { value: pics[0] }; sh.uniforms.uRoadN = { value: pics[1] }; sh.uniforms.uWear = { value: pics[2] }; sh.uniforms.uRoadOn = on; underUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vRoadW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRoadW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
