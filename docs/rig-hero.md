@@ -87,6 +87,7 @@ node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 node client/games/rig-hero/tests/touch.mjs            # after touching a held control or the page's touch rules: pedals and pad come on and let go, the browser keeps out ("Touch check passed.")
+node client/games/rig-hero/tests/ambience.mjs        # after touching the maps' background sounds: each kind of place has them, soft, varied, by day, night and rain ("Map sounds check passed.")
 node client/games/rig-hero/tests/sound-start.mjs     # after touching how sound starts: heard from the first moment of a trail, a race and a derby, by an iPhone's rules ("Sound start check passed.")
 node client/games/rig-hero/tests/leave.mjs            # after touching sound, voice or pausing: leaving the game silences and pauses it, coming back works ("Leave check passed.")
 node client/games/rig-hero/tests/tips.mjs             # Settings, Tips and Announcements: each takes its own lines off, key answers stay ("Tips check passed.")
@@ -5186,6 +5187,21 @@ notch on the main line. The real one is 590 m north of it, on a spur to the over
   taller, Mickey's Hot Tub's wall 1.30 to 1.36 m, Rubble Trouble 1% lower, all to keep the rating they had.
 - **After a re-bake**: hot-tubs.mjs, escalator.mjs, add-ground.py, hells-gate.mjs, then the grades, `index.json`, `catalog.mjs`.
 - Check: `tests/hells-gate.mjs`. Not checked: a real phone, and the look against photos (none could be opened from here).
+
+## The sound of a place (`js/ambience.js`; owner, 2026-12-28: "soft bird noises in the forest or a soft city sound ... Desert ... easy wind ... I don't want anything to be really annoying ... enough variation to make it tolerable for long periods of times, but it shouldn't just be silent")
+
+- **What is heard**: `SCENES` by the trail's biome, `PLACES` for a few by id. Woods and mountains: two bird recordings, wind, now and then a raven. Desert and
+  slickrock: wind, a bird or a hawk rarely. Dunes and Antarctica: wind only. Cities: far traffic, one nearer street, a few birds; waves and gulls by Boston's and
+  Monaco's harbour (`SEA`). Race tracks: birds and wind. The arena and the derby have their crowd and get nothing. A new place gets its biome's sounds with no work.
+- **What changes it** (`_want`): night swaps birds for crickets and an owl; rain brings rain and quiets the birds; running water within about 45 m; above the tree
+  line (`TREES`) and up in the air fewer birds, more wind; at speed it drops to 40%.
+- **Why it does not repeat**: nothing is a loop. Each layer plays 10 to 24 seconds from anywhere in its recording, at a slightly different speed, loudness and side,
+  crossfaded into the next, never starting where the last two did. Birds take rests of 6 to 26 seconds; single calls come minutes apart.
+- **Settings, Nature and city**: On, Quiet, Off. It goes through `Sound.master`, and it is silent in the pause menu.
+- **Files**: `sounds/map-*.m4a`, 24 kHz, one channel, cut by `tools/rig-hero/map-sounds.py`, all at one loudness, so the numbers in `ambience.js` are the mix. A
+  drive fetches only what it uses (four or five of them, about 1 MB) and lets go of them at the end. Sources: `sounds/CREDITS.txt`.
+- **Check**: `node client/games/rig-hero/tests/ambience.mjs [folder]` renders three minutes of 14 cases and, given a folder, writes the first minute of each as WAV.
+  Levels sit 2 to 8 dB under an idling V8. Chosen from spectrograms and measured levels: nobody has listened to it yet.
 
 ## Scrapes, marks and the trail score (owner, 2026-12-28)
 Three things from one set of contact notes. The physics writes on each body point and axle housing how hard, how fast and how far
