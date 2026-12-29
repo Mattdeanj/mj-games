@@ -188,6 +188,21 @@ function builder(g) {
       previous=a;
     }
   }
+  // A lifted sheet of bark with a lighter inner edge.
+  function peel(origin,axis,rim,w,len) {
+    const side=axis.clone().cross(rim).multiplyScalar(w);
+    const base=start+extra.flex.length;
+    for(let j=0;j<3;j++) {
+      const t=j*.5, at=origin.clone().addScaledVector(axis,t*len)
+        .addScaledVector(rim,t*t*.069);
+      const n=rim.clone().addScaledVector(axis,-t*.62).normalize();
+      const tint=j===2?[.34,.204,.102]:[.137,.078,.043];
+      point(at.clone().addScaledVector(side,-1+t*.67),n,tint);
+      point(at.clone().addScaledVector(side,.86-t*.19).addScaledVector(axis,-.029*t),n,tint);
+      const k=base+j*2;
+      if(j) indices.push(k-2,k-1,k,k,k-1,k+1);
+    }
+  }
   function finish(keep) {
     for(const [key,data] of Object.entries(extra)) {
       const attr=g.attributes[key], arr=new attr.array.constructor(attr.array.length+data.length);
@@ -199,7 +214,7 @@ function builder(g) {
     g.setIndex(keep.concat(indices)); g.computeBoundingBox(); g.boundingSphere=null;
     return g;
   }
-  return {point,rod,fan,frond,finish};
+  return {point,rod,fan,frond,peel,finish};
 }
 
 // Keep every attachment to the scanned scaffold, including street-tree cuts.
@@ -226,7 +241,8 @@ function broadleaf(g,v,bush) {
     u.setXY(i,2+(id%4+.006+.988*x)/4,((id>>2)+.006+.988*y)/4);
     const wing=x*2-1, roll=wing*(1-y);
     const dx=p.getX(i), dy=p.getY(i), dz=p.getZ(i);
-    const curl=H*.026*roll;
+    // Pin the apex and attachment, even on cards whose normals lean down.
+    const curl=Math.min(H*.026,Math.max(0,H-dy))*roll;
     p.setXYZ(i,dx+curl*n.getX(i),Math.min(H,dy+curl*n.getY(i)),dz+curl*n.getZ(i));
     q.set(n.getX(i)+roll*.42,n.getY(i)+.27,n.getZ(i)-roll*.31).normalize();
     n.setXYZ(i,q.x,q.y,q.z);
@@ -254,6 +270,7 @@ function deadwood(g,v,low) {
   radii.sort((a,b)=>a-b);
   const radius=Math.max(.07,radii[radii.length>>1]);
   const bins=new Map(), keep=[], b=builder(g);
+  const fold=new Set(), protect=new Uint8Array(p.count);
   for(let j=0;j<idx.length;j+=3) {
     let tip=-1, reach=0;
     for(let k=j;k<j+3;k++) {
@@ -262,14 +279,31 @@ function deadwood(g,v,low) {
       const d=Math.hypot(p.getX(i),p.getZ(i));
       if(d>reach) { reach=d; tip=i; }
     }
+    if(tip<0) {
+      // Keep every vertex touching the foot or the live crown in place.
+      for(let k=j;k<j+3;k++) protect[idx[k]]=1;
+    }
     if(tip<0 || reach<radius*1.65+.045) {
       keep.push(idx[j],idx[j+1],idx[j+2]); continue;
     }
+    // Preserve the collar triangles where a fin is part of the trunk
+    // mesh. Fold them onto the stem instead of cutting holes through it.
+    let attached=false;
+    for(let k=j;k<j+3;k++) {
+      const i=idx[k];
+      if(Math.hypot(p.getX(i),p.getZ(i))<=radius*1.3+.02) attached=true;
+      else fold.add(i);
+    }
+    if(attached) keep.push(idx[j],idx[j+1],idx[j+2]);
     const a=Math.atan2(p.getZ(tip),p.getX(tip)), y=p.getY(tip);
     const key=Math.round(y*2)*16+Math.round(a*1.6);
     if(!bins.has(key) || bins.get(key).reach<reach) bins.set(key,{a,y,reach});
   }
   if(!bins.size) return g;
+  for(const i of fold) if(!protect[i]) {
+    const x=p.getX(i),z=p.getZ(i), f=radius/Math.hypot(x,z);
+    p.setXYZ(i,x*f,p.getY(i),z*f);
+  }
   const r=random(314+v), wood=[.135,.081,.042];
   if(!low) for(const {a,y,reach} of [...bins.values()].sort((a,b)=>b.reach-a.reach).slice(0,12)) {
     const dir=new V(Math.cos(a),0,Math.sin(a)), side=new V(-dir.z,0,dir.x);
@@ -422,15 +456,30 @@ export function weather(g,type,v,low) {
   end[axis]=box.max[axis]; foot[axis]=box.min[axis];
   const radius=lying ? Math.min(.19,(box.max.y-box.min.y)*.37) : .095;
   let best=Infinity;
+  const tipCenter=new V();
+  let tipCount=0;
   for(let i=0;i<p.count;i++) {
     const q=new V().fromBufferAttribute(p,i), dist=box.max[axis]-q[axis];
     if(dist<best) { best=dist; end.copy(q); }
+    if(!lying && dist<.065) { tipCenter.add(q); tipCount++; }
     const patch=Math.sin(q[axis]*5+q.z*14)+.45*Math.sin(q[axis]*17);
     const moss=THREE.MathUtils.smoothstep(patch,.06,1.18)*
       (lying ? Math.max(0,n.getY(i)) : Math.max(0,1-q.y*.53));
     c.setXYZ(i,c.getX(i)*(1-.44*moss)+.042*moss,c.getY(i)+.082*moss,c.getZ(i)*(1-.46*moss));
   }
   if(low) return g;
+  if(tipCount) {
+    end.copy(tipCenter).multiplyScalar(1/tipCount);
+    end.y=box.max.y;
+    // Recess the end grain unevenly so pale shards actually break the
+    // outline. Leave one high point and keep everything below it.
+    let high=false;
+    for(let i=0;i<p.count;i++) if(p.getY(i)>Math.max(4.25,box.max.y-.065)) {
+      if(!high && p.getY(i)===box.max.y) { high=true; continue; }
+      const a=Math.atan2(p.getZ(i)-end.z,p.getX(i)-end.x);
+      p.setY(i,p.getY(i)-.075-.045*Math.cos(a*5));
+    }
+  }
   const along=lying?new V(1,0,0):new V(0,1,0);
   if(lying) {
     end.y=foot.y=center.y; end.z=foot.z=center.z;
@@ -438,7 +487,7 @@ export function weather(g,type,v,low) {
   for(let j=0;j<9;j++) {
     const a=j*2.4, rim=new V(lying?0:Math.cos(a),lying?Math.cos(a):0,Math.sin(a));
     const split=end.clone().addScaledVector(rim,radius*r()*.74).addScaledVector(along,-.14);
-    const splinter=split.clone().addScaledVector(along,.15+r()*.24).addScaledVector(rim,.036);
+    const splinter=split.clone().addScaledVector(along,lying ? .15+r()*.24 : .055+r()*.092).addScaledVector(rim,.036);
     if(!lying) splinter.y=Math.min(box.max.y,splinter.y);
     b.rod(split,splinter,radius*.33,.003,[.43,.27,.12]);
     if(lying) {
@@ -447,8 +496,10 @@ export function weather(g,type,v,low) {
       torn.x-=r()*.22;
       b.rod(foot,torn,.056,.013,[.103,.063,.033]);
     }
-    const peel=end.clone().addScaledVector(along,-.18-r()*.54).addScaledVector(rim,.76*radius);
-    b.rod(peel,peel.clone().addScaledVector(along,.15).addScaledVector(rim,.075),.037,.009,[.215,.121,.059]);
+    if(j%2===0) {
+      const edge=end.clone().addScaledVector(along,-.29-r()*.54).addScaledVector(rim,.86*radius);
+      b.peel(edge,along,rim,.019+.027*r(),.12+.115*r());
+    }
   }
   return b.finish(g.index?Array.from(g.index.array):Array.from({length:p.count},(_,i)=>i));
 }
