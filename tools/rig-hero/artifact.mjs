@@ -53,7 +53,11 @@ for (const t of fs.readdirSync(path.join(OUT, "data"))) {
     for (const f of groups[g]) { const b = fs.readFileSync(path.join(d, f)); map[f] = [g + ".bin", off, b.length]; off += b.length; parts.push(b); fs.rmSync(path.join(d, f)); }
     fs.writeFileSync(path.join(d, g + ".bin"), Buffer.concat(parts));
   }
-  meta.bundles = map; fs.writeFileSync(path.join(d, "meta.json"), JSON.stringify(meta));
+  meta.bundles = map; fs.rmSync(path.join(d, "meta.json")); fs.writeFileSync(path.join(d, "meta.bin"), Buffer.concat([Buffer.from("RHPACKED"), gzipSync(JSON.stringify(meta), { level: 9 })]));      // (gzipped too, for the room: 6 MB becomes 2)
+}
+{
+  const js = path.join(OUT, "js/game.js"), was = fs.readFileSync(js, "utf8"), read = '(await fetch(dir + "meta.json")).json()'; if (was.split(read).length !== 3 || was.split("meta.json").length !== 3) throw new Error("js/game.js no longer reads meta.json as it did: look at how the packed ones are opened");
+  fs.writeFileSync(js, was.replaceAll(read, () => 'fetch(dir + "meta.bin").then(r => { if (!r.ok) throw new Error("meta " + r.status); return r.arrayBuffer(); }).then(b => new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).json())'));
 }
 // The little landscapes under the menu's places (js/land.js) go eight to a file, for the same reason.
 {
