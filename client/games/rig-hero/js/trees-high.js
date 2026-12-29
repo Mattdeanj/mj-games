@@ -596,7 +596,7 @@ export async function wildSheet(aniso,cuts) {
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=2048;
   const c=canvas.getContext("2d",{willReadFrequently:true});
-  for(const id of [0,1,2,3,4,5,6,7]) {
+  for(const id of [0,1,2,3,4,5,6,7,8,9]) {
     c.save(); c.translate(id%4*512,(id>>2)*512);
     c.beginPath(); c.rect(5,5,502,502); c.clip();
     wildPaint(c,id); c.restore();
@@ -631,7 +631,29 @@ function wildPaint(c,id) {
     }
     c.restore();
   }
-  if(id===4) { // cecropia, deeply divided with a silvery star of veins
+  if(id===8 || id===9) {
+    // A banana tears from the margin to the rib, along a lateral vein.
+    for(const s of [-1,1]) {
+      c.save(); c.translate(256,0); c.scale(s,1);
+      const edge=t=>Math.pow(Math.max(0,Math.sin(Math.PI*t)),.48)*(209+14*Math.sin(t*12));
+      for(let i=0;i<68;i++) {
+        const t=i/68, y=481-445*t, w=edge(t), next=edge(t+1/68);
+        const split=r()<(id===8?.085:.19);
+        const shade=Math.round(126+17*r()+s*9);
+        const grad=c.createLinearGradient(0,0,218,0);
+        grad.addColorStop(0,pigment(.31*s,0,shade-24));
+        grad.addColorStop(.47,pigment(.14*s,-.12,shade+12));
+        grad.addColorStop(1,pigment(-.39*s,.17,shade-8));
+        c.fillStyle=grad; c.beginPath(); c.moveTo(0,y+1);
+        c.quadraticCurveTo(w*.64,y-17,w,y-w*.28+2);
+        if(split) c.lineTo(w*(.07+.46*r()),y-7);
+        c.lineTo(next,y-next*.28-7);
+        c.quadraticCurveTo(next*.64,y-25,0,y-7); c.fill();
+      }
+      c.restore();
+    }
+    line(256,508,256,43,8,169); line(254,505,254,126,3,189);
+  } else if(id===4) { // cecropia, deeply divided with a silvery star of veins
     line(256,507,256,284,8,165);
     for(let i=-4;i<=4;i++) blade(256,284,i*.605,259-26*Math.abs(i)+r()*12,42+r()*10,129+22*r());
   } else if(id===5) {
@@ -687,6 +709,22 @@ export function rainTree(g,type,v,low) {
   const palm=type==="acai", giant=type==="kapok", hand=type==="cecropia";
   g.computeBoundingBox();
   const H=g.boundingBox.max.y, p=g.attributes.position, idx=g.index?.array;
+  if(type==="banana") {
+    keepOnly(g,()=>false);
+    const b=builder(g), r=random(712+v);
+    const hub=new V(0,H*.34,0);
+    b.rod(new V(0,-.06,0),hub,.067,.046,[.104,.122,.031],low?3:6);
+    for(let i=0;i<7;i++) {
+      const a=i*2.4+.42*r(), t=i/6, len=H*(.59-.43*t*t)*(.84+.2*r());
+      const root=move(hub,a,.09,H*(t*.13-.06));
+      const tint=dye([.062,.13,.023],.67+.39*t+.13*r());
+      if(!low) b.rod(hub,root,.024,.014,[.128,.163,.044]);
+      plume(b,low?hub:root,a,len,H*(.58+.17*t),H*(.72-.54*t),H*.136,tint,i<3?9:8,low?2:4,low?0:H*.038);
+    }
+    b.finish([]);
+    g.scale(1,H/g.boundingBox.max.y,1);
+    return g;
+  }
   // Keep the actual lower stem faces, including the leaning palm clump.
   const Y=i=>p.getY(idx?idx[i]:i);
   const keep=keepOnly(g,(u,j)=>u<0 && Math.min(Y(j),Y(j+1),Y(j+2))<=2.51);
@@ -793,6 +831,23 @@ export function rainTree(g,type,v,low) {
         b.rod(last,at,.017,.014,[.06,.056,.019]);
         b.fan(last,move(at,a,.21,.19),radial(a+1.57,.24),green,23);
         last=at;
+      }
+    }
+  }
+  // Soft saplings and climbing shoots share the tree batch. Keep the
+  // outer leaves tucked against the bole and below the driver's eye.
+  if(!low && !palm && v%4!==2) {
+    const shoots=random(529+v*319);
+    for(let j=0;j<(giant?3:2);j++) {
+      const a=v+j*2.76+shoots(), d=giant?.43:hand?.14:.26;
+      let root=radial(a,d,.015);
+      const height=.42+shoots()*.81;
+      for(let i=1;i<=4;i++) {
+        const joint=radial(a+.19*Math.sin(i),d+.065*i*.25,height*i/4);
+        b.rod(root,joint,.009,.005,[.045,.074,.015]);
+        const yaw=a+(i%2?1:-1)*(.75+shoots()*.7);
+        plume(b,joint,yaw,.23+.134*shoots(),.37,.28,.105,dye(green,.83+.32*shoots()),6,2,.034);
+        root=joint;
       }
     }
   }

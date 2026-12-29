@@ -107,7 +107,7 @@ class Plants {
   constructor(bin) {
     const n = new DataView(bin).getUint32(0, true); this.head = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, n))); this.bin = bin; this.start = 4 + n; CUT.value.set(this.head.cut);
   }
-  custom(type) { return ["canopy","kapok","cecropia","acai"].includes(type); }
+  custom(type) { return ["canopy","kapok","cecropia","acai","banana"].includes(type); }
   has(type) { return this.custom(type) || type === "birch" || type !== "cut" && type in this.head; }
   far(type) { return this.custom(type) || type === "birch" || this.head[type][1].length > 0; }
   // `old`: the plant this one stands in for, whose height it keeps (a trunk is hit, and flown over, where the old one was)
