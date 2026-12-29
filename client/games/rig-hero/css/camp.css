@@ -40,40 +40,26 @@
 .op-rig { position: absolute; left: 50%; top: var(--mid); width: var(--w); height: var(--w); margin: calc(var(--w) * -.5) 0 0 calc(var(--w) * -.5); transform-origin: 50% 62%; }
 .op-rig > i { position: absolute; inset: 0; opacity: 0; background: var(--op) 0 0 / 100% 500% no-repeat; will-change: opacity; } .op-rig > i:first-child { transition: opacity .7s ease; } .op-rig .op-fire { background-position: 0 25%; } .op-rig .op-heads { background-position: 0 50%; } .op-rig .op-tubes { background-position: 0 75%; } .op-rig .op-all { background-position: 0 100%; }
 #opening.seen .op-rig > i:first-child { opacity: 1; }
-/* exhaust: it rolls out along the floor from behind, both sides, and hangs in the light; .op-burn is what lights it from behind */
+/* exhaust: it rolls out along the floor from behind, both sides, and hangs in the light */
 .op-puffs { position: absolute; left: 50%; top: 80%; width: 0; height: 0; } .op-puffs + .op-puffs { transform: scaleX(-1); } .op-puffs b { position: absolute; width: calc(var(--w) * .34); height: calc(var(--w) * .34); margin: calc(var(--w) * -.17); background: var(--smoke) center / 100% 100% no-repeat; opacity: 0; }
-.op-burn { position: absolute; left: 50%; top: 83%; width: calc(var(--w) * .92); height: calc(var(--w) * .26); margin: calc(var(--w) * -.13) 0 0 calc(var(--w) * -.46); opacity: 0; background: radial-gradient(50% 50% at 50% 50%, rgba(255, 132, 40, .5), rgba(255, 96, 18, .26) 45%, rgba(255, 80, 10, 0) 100%); }
 .op-title { position: absolute; left: 0; right: 0; top: calc(var(--safe-t) + 9vh); display: flex; justify-content: center; gap: .2em; font: 700 min(27vw, 17vh)/.88 var(--display); text-transform: uppercase; letter-spacing: .01em; color: var(--bone); text-shadow: 0 2px 16px rgba(0, 0, 0, .8); pointer-events: none; }
 .op-title b { font-weight: 700; opacity: 0; transform-origin: 0 0; will-change: transform, opacity; } .op-title .op-b { color: var(--amber); }
 .op-foot { position: absolute; left: 16px; right: 16px; bottom: calc(var(--safe-b) + 5vh); text-align: center; pointer-events: none; } .op-foot p { margin: 0 0 14px; font: 600 clamp(17px, 2.6vh, 26px)/1.1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--bone); opacity: 0; text-shadow: 0 1px 6px #000; }
 .op-wait { opacity: 0; } .op-wait span { display: block; font-size: 14px; color: #d8ccb4; text-shadow: 0 1px 4px #000; } .op-wait i { display: block; position: relative; overflow: hidden; width: 168px; height: 3px; margin: 8px auto 0; border-radius: 3px; background: rgba(241, 232, 214, .2); } .op-wait i::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: 3px; background: var(--amber); transform: translateX(-100%); }
 .op-dust { opacity: 0; inset: -20% 0; background-image: radial-gradient(circle, rgba(255, 226, 178, .5) 0 1px, transparent 2px), radial-gradient(circle, rgba(255, 226, 178, .32) 0 1.4px, transparent 3px), radial-gradient(circle, rgba(200, 216, 255, .3) 0 1px, transparent 2px); background-size: 137px 171px, 211px 263px, 97px 229px; background-position: 20px 30px, 90px 110px, 60px 10px; -webkit-mask-image: radial-gradient(60% 34% at 50% 55%, #000, transparent); mask-image: radial-gradient(60% 34% at 50% 55%, #000, transparent); } .op-dust.two { transform: scale(-1.5, 1.5); }
-/* Two offset exhaust plumes. Keep their cores in the gap under the axle.
-   The parent supplies the reflected light on the floor. */
-.op-burn::before, .op-burn::after {
-  content: ""; position: absolute; top: 18%; left: 36%; width: 11%; height: 32%;
-  opacity: 0; transform-origin: 76% 52%;
-  background:
-    radial-gradient(ellipse 24% 15% at 83% 53%, #eafaff, #fffbbc 58%, transparent),
-    radial-gradient(ellipse 56% 23% at 62% 53%, #fff8a5, #ff9e19 54%, #ff3d00c9 79%, transparent),
-    radial-gradient(ellipse 70% 43% at 65% 49%, #ff8300, #ff4700c7 56%, #ff310000);
-  clip-path: polygon(100% 43%,95% 61%,80% 64%,65% 81%,68% 67%,36% 78%,48% 61%,0 65%,29% 51%,10% 26%,42% 39%,33% 12%,67% 37%,61% 19%,83% 42%);
-  filter: blur(1.65px) drop-shadow(0 0 4px #ff6300);
+/* Rear insert is framed independently of the front camera push. */
+.op-rear {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; object-fit: cover; object-position: 55% 61%;
+  background: #0a0908; opacity: 0;
 }
-.op-burn::after { left: auto; right: 41.72%; transform-origin: 76% 52%; --flip: -1; }
-#opening.go .op-burn::before, #opening.go .op-burn::after { animation: op-jet 1.3s linear .96s both; }
-#opening.go .op-burn::after { animation-delay: .975s; }
-@keyframes op-jet {
-  0%, 17%, 24%, 43%, 67%, 100% { opacity: 0; transform: scaleX(var(--flip, 1)) scale(.12); }
-  2%, 27%, 69% { opacity: 1; transform: scaleX(var(--flip, 1)) rotate(4deg) scale(.85,.76); }
-  6%, 31%, 73% { opacity: 1; transform: scaleX(var(--flip, 1)) rotate(-6deg) scale(1.15,1); }
-  9%, 35%, 77% { opacity: .67; transform: scaleX(var(--flip, 1)) rotate(7deg) scale(.79,.68); }
-  81% { opacity: 1; transform: scaleX(var(--flip, 1)) rotate(-3deg) scale(1.21,.95); }
-}
+.op-rear.on { opacity: 1; animation: op-rear-push 1.32s ease-out both; }
+@keyframes op-rear-push { from { transform: scale(1); } to { transform: scale(1.065); } }
+@media (prefers-reduced-motion: reduce) { .op-rear { display: none; } }
 #opening.go .op-puffs + .op-puffs b { animation-duration: 3.96s; }
 #opening.go .op-puffs + .op-puffs b:nth-child(2) { animation-delay: 1.31s; }
 #opening.go .op-puffs + .op-puffs b:nth-child(4) { animation-delay: 2.43s; }
-@media (prefers-reduced-motion: reduce) { .op-burn { display: none; } }
+
 /* the start button: machined rim, a ring lit from behind, a black face */
 .op-start { --d: clamp(112px, min(35vw, 19vh), 190px); position: absolute; left: 50%; bottom: calc(var(--safe-b) + 6.5vh); width: var(--d); height: var(--d); margin: 0 0 0 calc(var(--d) * -.5); padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: var(--bone); -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   background: repeating-conic-gradient(#fff2 0 .35deg, #0002 .5deg 1deg, transparent 1.25deg 2deg), conic-gradient(from 210deg, #17181a, #8d9196 9%, #2a2c2f 20%, #d7dade 31%, #3a3d41 42%, #101112 52%, #7a7e83 63%, #25272a 74%, #b9bdc2 86%, #17181a); box-shadow: 0 calc(var(--d) * .06) calc(var(--d) * .16) rgba(0, 0, 0, .85), inset 0 1px 1px rgba(255, 255, 255, .5), 0 0 0 1px #000; transition: transform .08s ease-out; }
@@ -93,15 +79,14 @@
   .op-start { --d: clamp(112px, 26vh, 200px); left: calc(75vw + 21vh); bottom: calc(50% - var(--d) * .5); }
 }
 #opening.go .op-rig { animation: op-near 11s cubic-bezier(.1, .6, .3, 1) both, op-shake .5s linear .85s; } #opening.go .op-fire { animation: op-fire 1.3s linear .96s both; } #opening.go .op-heads { animation: op-lamp .34s linear 2.06s both; } #opening.go .op-tubes { animation: op-tubes .62s linear 2.75s both; } #opening.go .op-all { animation: op-in .1s linear 3.4s both, op-breathe 3.4s ease-in-out 4.6s infinite alternate; }
-#opening.go .op-burn { animation: op-burn 2.1s linear .96s both; } #opening.go .op-puffs b { animation: op-puff 3.4s ease-out .92s infinite; } #opening.go .op-puffs b:nth-child(2) { animation: op-puff2 3.4s ease-out 1.5s infinite; } #opening.go .op-puffs b:nth-child(3) { animation: op-puff 3.4s ease-out 1.88s infinite; } #opening.go .op-puffs b:nth-child(4) { animation: op-puff2 3.4s ease-out 2.7s infinite; }
+#opening.go .op-puffs b { animation: op-puff 3.4s ease-out .92s infinite; } #opening.go .op-puffs b:nth-child(2) { animation: op-puff2 3.4s ease-out 1.5s infinite; } #opening.go .op-puffs b:nth-child(3) { animation: op-puff 3.4s ease-out 1.88s infinite; } #opening.go .op-puffs b:nth-child(4) { animation: op-puff2 3.4s ease-out 2.7s infinite; }
 #opening.go .op-flash { animation: op-pop .5s ease-out 3.4s; } #opening.go .op-title b { animation: op-word .38s cubic-bezier(.12, .8, .25, 1) 3.42s both; } #opening.go .op-title .op-b { animation-delay: 3.57s; } #opening.go .op-foot p { animation: op-in .45s ease 3.95s both; } #opening.go .op-wait { animation: op-in .5s ease 5.3s both; } #opening.go .op-wait i::after { animation: op-sweep 1.3s ease-in-out infinite; }
 #opening.go .op-dust { animation: op-drift 16s linear infinite, op-in 1.2s ease 3.4s both; } #opening.go .op-dust.two { animation: op-drift2 23s linear infinite, op-in 1.2s ease 3.4s both; }
 @keyframes op-in { from { opacity: 0; } to { opacity: 1; } } @keyframes op-beat { from { opacity: .45; } to { opacity: 1; } } @keyframes op-lamp { 0% { opacity: 0; } 22% { opacity: .9; } 48% { opacity: .4; } 100% { opacity: 1; } } @keyframes op-tubes { 0% { opacity: 0; } 4% { opacity: .75; } 17% { opacity: .68; } 20% { opacity: .22; } 34% { opacity: .25; } 38% { opacity: .92; } 100% { opacity: 1; } } @keyframes op-breathe { to { opacity: .82; } } @keyframes op-pop { from { opacity: .3; } to { opacity: 0; } } @keyframes op-near { from { transform: none; } to { transform: scale(1.06); } }
 @keyframes op-shake { 0%, 100% { translate: 0 0; } 20% { translate: 0 -2px; } 45% { translate: 1px 1px; } 70% { translate: -1px 0; } }
 /* three backfires, each gone before the next: never more than three flashes in a second */
 @keyframes op-fire { 0%, 1% { opacity: 0; } 3% { opacity: .75; } 10% { opacity: .22; } 21%, 26% { opacity: 0; } 28.5% { opacity: .85; } 36% { opacity: .26; } 50%, 69% { opacity: 0; } 71.5% { opacity: 1; } 78% { opacity: .62; } 100% { opacity: 0; } }
-@keyframes op-burn { 0%, .6% { opacity: 0; } 2%, 5% { opacity: 1; } 13%, 16% { opacity: 0; } 17.6%, 21% { opacity: 1; } 31%, 42.6% { opacity: 0; } 44.4%, 50% { opacity: 1; } 56% { opacity: .3; } 66% { opacity: .16; } 74% { opacity: .22; } 100% { opacity: 0; } }
 @keyframes op-puff { 0% { opacity: 0; transform: translate(calc(var(--w) * .1), 0) scale(.35); } 12% { opacity: .48; transform: translate(calc(var(--w) * .16), 0) rotate(9deg) scale(.76,.33); } 55% { opacity: .24; } 100% { opacity: 0; transform: translate(calc(var(--w) * .36), calc(var(--w) * -.13)) rotate(38deg) scale(1.7); } } @keyframes op-puff2 { 0% { opacity: 0; transform: translate(calc(var(--w) * .13), calc(var(--w) * -.02)) rotate(120deg) scale(.3); } 16% { opacity: .44; transform: translate(calc(var(--w) * .13), 0) rotate(160deg) scale(.81,.41); } 55% { opacity: .21; } 100% { opacity: 0; transform: translate(calc(var(--w) * .24), calc(var(--w) * -.2)) rotate(82deg) scale(1.55); } }
 @keyframes op-word { from { opacity: 0; transform: scale(1.45); } to { opacity: 1; transform: none; } } @keyframes op-sweep { to { transform: translateX(250%); } } @keyframes op-drift { to { transform: translate(26px, -60px); } } @keyframes op-drift2 { from { transform: scale(-1.5, 1.5); } to { transform: scale(-1.5, 1.5) translate(34px, -44px); } }
 #menu.behind .camp-live { transition: none; } #menu.behind .camp-top { visibility: hidden; } #menu.opened .camp-dock, #menu.opened .camp-marks { animation: rode .45s ease .45s both; }
-@media (prefers-reduced-motion: reduce) { .op-puffs { display: none; } #opening.go .op-rig, #opening.go .op-fire, #opening.go .op-heads, #opening.go .op-tubes, #opening.go .op-burn, #opening.go .op-flash, #opening.go .op-dust, #opening.go .op-dust.two, #opening.seen .op-start > i { animation: none; } #opening.go .op-all, #opening.go .op-title b, #opening.go .op-foot p { animation: op-in .6s ease .85s both; } #opening.go .op-wait { animation-delay: 2.4s; } #opening.go .op-wait i::after { animation: none; width: 100%; transform: none; opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .op-puffs { display: none; } #opening.go .op-rig, #opening.go .op-fire, #opening.go .op-heads, #opening.go .op-tubes, #opening.go .op-flash, #opening.go .op-dust, #opening.go .op-dust.two, #opening.seen .op-start > i { animation: none; } #opening.go .op-all, #opening.go .op-title b, #opening.go .op-foot p { animation: op-in .6s ease .85s both; } #opening.go .op-wait { animation-delay: 2.4s; } #opening.go .op-wait i::after { animation: none; width: 100%; transform: none; opacity: .5; } }

@@ -1,7 +1,6 @@
 # The sound of the opening (client/games/rig-hero/index.html): the starter, the V8 with its backfires, the lights, an idle that goes
 # round for as long as it takes, and the roar of driving off. Made here from nothing but sums and one twang of the soundfont.
 import numpy as np, subprocess, wave, sys
-from tune import Song
 SR=44100; rng=np.random.default_rng(4)
 def bp(x,lo,hi):      # a soft band, by FFT; round the ends, so what repeats goes on repeating
     X=np.fft.rfft(x); f=np.fft.rfftfreq(len(x),1/SR); X*=1/(1+(lo/np.maximum(f,1e-3))**4)*1/(1+(f/hi)**4); return np.fft.irfft(X,len(x))
@@ -32,11 +31,12 @@ def bang(g,low=52,secs=.7):      # a backfire: a crack, the thump under it, and 
 def crackle(o,at,secs,many,g):      # the popping of an engine let off the gas
     for t in np.sort(rng.uniform(at,at+secs,many)):
         m=int(.12*SR); s=np.arange(m)/SR; k=g*rng.uniform(.3,1)*(1-.6*(t-at)/secs); put(o,st(np.tanh((bp(rng.standard_normal(m)*np.exp(-s/rng.uniform(.004,.011)),250,6000)*2.6+np.sin(2*np.pi*rng.uniform(80,150)*s)*np.exp(-s/.022))*1.6)*k,rng.uniform(-.5,.5)),t)
-def opening():
+def opening(effects_only=False):
     n=int((L1+.2)*SR); o=np.zeros((2,n)); t=np.arange(n)/SR
     o+=st(bp(rng.standard_normal(n),120,700)*.05*np.minimum(1,t/.05)*np.interp(t,[0,SLAM,4,5],[1,1,.4,0]))      # the air in the room
     # the starter, and it catches
     m=int(.8*SR); s=np.arange(m)/SR; whir=(np.sign(np.sin(2*np.pi*np.cumsum(150+40*np.minimum(1,s/.12)+14*np.sin(2*np.pi*8.5*s))/SR))*.3+rng.standard_normal(m)*.25)*(.5+.5*np.sin(2*np.pi*8.5*s)); put(o,st(bp(whir,180,2400)*np.minimum(1,s/.02)*np.minimum(1,(.8-s)/.05)),.08,.85)
+    if effects_only: starter=o.copy()
     per=int(round(LOOP*SR)); one=np.tile(rng.standard_normal(per),4); steady=engine(np.full(per*4,IDLE),np.full(per*4,.35),one)[:,per*2:per*3]      # exactly periodic
     a=int((CATCH-.02)*SR); b=int(L0*SR); x=t[a:b]-CATCH+.02
     rpm=np.interp(x,[0,.12,.28,.45,.6,.74,1.0,1.12,1.6,2.3,3.2,9],[380,2100,1700,1250,1150,1300,4200,3900,1900,900,IDLE,IDLE]); load=np.interp(x,[0,.1,.25,.45,.7,.85,1.0,1.07,1.6,3,9],[1,1.1,.6,.4,.4,1.3,1.4,.25,.25,.35,.35])
@@ -51,6 +51,12 @@ def opening():
     g=np.zeros((2,n)); k=np.zeros((2,n))
     def slam(secs,f0,q): m=int(secs*SR); s=np.arange(m)/SR; f=f0*.6+f0*.58*np.exp(-s/.07); return st(np.tanh(np.sin(2*np.pi*np.cumsum(f)/SR)*env(m,.002,secs*.3)*2)*q)
     put(k,slam(1.6,118,.95),SLAM); put(k,slam(1.1,92,.6),SLAM+.17); m=int(.5*SR); put(k,st(bp(rng.standard_normal(m)*env(m,.001,.05),300,5000)*1.6),SLAM); put(k,st(bp(rng.standard_normal(m)*env(m,.001,.035),500,6000)*1.),SLAM+.17); put(k,click(900,.7),SLAM)
+    if effects_only:
+        # Keep the random sequence and room impulse identical to the original.
+        lights = room(h*1.3+k*.55,1.4,.3)
+        pops = room(f*1.15,1.7,.42)
+        return starter, lights, pops
+    from tune import Song
     # over it, one low twang for each word
     q=Song(120); q.inst(0,25,120,56,40); q.inst(1,27,108,72,50); q.inst(2,32,110,64,10)
     for p in (28,40,47,52): q.n(0,0,4,p,118,0)

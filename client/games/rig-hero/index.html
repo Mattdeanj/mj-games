@@ -26,7 +26,7 @@
     <div id="hud" hidden></div>
     <main id="menu" class="camp"><header class="camp-top"><h1>Rig <span>Hero</span></h1></header><section class="screen camp-dock"><p class="opening" role="status">Getting the game ready…</p></section></main>
     <div id="opening" hidden>
-      <div class="op-stage"><div class="op-rig"><i></i><i class="op-fire"></i><i class="op-heads"></i><i class="op-tubes"></i><i class="op-all"></i><div class="op-puffs"><b></b><b></b><b></b><b></b></div><div class="op-puffs"><b></b><b></b><b></b><b></b></div><div class="op-burn"></div></div><div class="op-dust"></div><div class="op-dust two"></div></div>
+      <div class="op-stage"><div class="op-rig"><i></i><i class="op-fire"></i><i class="op-heads"></i><i class="op-tubes"></i><i class="op-all"></i><div class="op-puffs"><b></b><b></b><b></b><b></b></div><div class="op-puffs"><b></b><b></b><b></b><b></b></div></div><div class="op-dust"></div><div class="op-dust two"></div></div>
       <div class="op-flash"></div>
       <div class="op-title" aria-hidden="true"><b class="op-a">Rig</b><b class="op-b">Hero</b></div>
       <div class="op-foot"><p>Your warranty ends here.</p><div class="op-wait" role="status"><span>Setting up camp</span><i></i></div></div>
@@ -43,11 +43,11 @@
         if (["seat", "room", "trail"].some(k => q.has(k)) || q.has("hook") && !q.has("opening")) return box.remove();
         const LEAST = calm ? 2000 : 5000, MOST = 14000; let t0 = 0, home = false, ready = false, skip = false, over = false;      // from the press
         const pic = new Image(), seen = () => box.classList.add("seen"); pic.src = "art/opening.webp"; box.style.setProperty("--op", 'url("' + pic.src + '")'); box.hidden = false; menu.classList.add("behind"); menu.inert = true; pic.decode().then(seen, seen);
-        // ---- the sound of it, in one file (tools/rig-hero/menu-sound/opening.py): the start, an idle that goes round, the roar
+        // ---- the sound of it, in one file (tools/rig-hero/menu-sound/v8.py): the start, an idle that goes round, the roar
         const LOOP = [5.3, 7.38696], ROAR = 7.63696, HUSH = .12; let sound = true, file = null, card = null, out = null, idle = null;
         try { sound = (JSON.parse(localStorage.getItem("rig-hero-v1") || "{}").settings || {}).sound !== false; } catch (e) { /* private mode */ }
         const AC = window.AudioContext || window.webkitAudioContext, OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-        const load = sound && AC && OC ? fetch("sounds/opening.m4a").then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => new Promise((yes, no) => new OC(2, 1, 44100).decodeAudioData(b, yes, no))).then(b => { file = b; }).catch(e => console.warn("The opening goes without its sound", e)) : Promise.resolve();
+        const load = sound && AC && OC ? fetch("sounds/opening.m4a?v=460").then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => new Promise((yes, no) => new OC(2, 1, 44100).decodeAudioData(b, yes, no))).then(b => { file = b; }).catch(e => console.warn("The opening goes without its sound", e)) : Promise.resolve();
         const voice = (at, loop, secs) => { const n = card.createBufferSource(), g = card.createGain(); n.buffer = file; if (loop) { n.loop = true; [n.loopStart, n.loopEnd] = LOOP; } n.connect(g); g.connect(out); n.start(0, at); n.stop(card.currentTime + secs); return { n, g }; };      // (told at once when to stop, so it ends even if this page never runs again)
         const hush = v => { if (!v) return; const t = card.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, HUSH / 3); try { v.n.stop(t + HUSH * 3); } catch (e) { /* it has ended */ } };
         const late = () => (performance.now() - t0) / 1000, start = () => { if (!over && !idle && file && t0 && card && card.state === "running" && !document.hidden && late() < LOOP[0]) idle = voice(late() < .2 ? 0 : late(), true, MOST / 1000 + 4); };
@@ -57,12 +57,46 @@
             if (!card) return Promise.resolve(); if (navigator.audioSession) navigator.audioSession.type = "playback"; card.onstatechange = start; const p = card.resume(); load.then(start); return p.catch(() => {});
           } catch (e) { card = null; return Promise.resolve(); }
         };
-        const press = () => { if (t0 || over) return; const w = wake(), go = () => { if (t0 || over) return; t0 = performance.now(); seen(); box.classList.add("go"); start(); setTimeout(look, LEAST); setTimeout(look, MOST); }; w.then(go); setTimeout(go, 150); };
+        // Silent rear camera insert. The engine remains on the original Web Audio
+        // clock. Never wait for video or cut to a decoder that has fallen behind.
+        const rear = calm ? null : document.createElement("video");
+        if (rear) {
+          rear.className = "op-rear";
+          rear.muted = rear.defaultMuted = rear.playsInline = true;
+          rear.disablePictureInPicture = true;
+          rear.setAttribute("aria-hidden", "true");
+          rear.preload = "auto";
+          rear.src = "art/exhaust.mp4";
+          box.querySelector(".op-stage").append(rear);
+        }
+        function cut() {
+          if (!rear || over || late() > 1.02) return;
+          if (rear.readyState < 2 || rear.paused || Math.abs(rear.currentTime - late()) > .12) return;
+          rear.classList.add("on");
+        }
+        function front() {
+          if (!rear) return;
+          rear.classList.remove("on");
+          rear.pause();
+        }
+        const press = () => { if (t0 || over) return;
+          if (rear) rear.play().catch(() => {});
+          const w = wake(), go = () => { if (t0 || over) return; t0 = performance.now(); seen(); box.classList.add("go"); start();
+            if (rear) {
+              // Correct initial decoder or AudioContext startup skew before the switch.
+              setTimeout(() => {
+                if (!over && !rear.paused && rear.readyState >= 2 && late() < .72 &&
+                    Math.abs(rear.currentTime - late()) > .045) rear.currentTime = late();
+              }, 490);
+              setTimeout(cut, 805);
+              setTimeout(front, 2050);
+            }
+            setTimeout(look, LEAST); setTimeout(look, MOST); }; w.then(go); setTimeout(go, 150); };
         const away = () => { if (!document.hidden) return; hush(idle); if (!api.sound && card) card.suspend().catch(() => {}); };      // (the game's own guards see to it once they are there: js/leave.js)
         document.addEventListener("visibilitychange", away); addEventListener("pagehide", away);
         const gone = () => { if (!box.isConnected) return; box.remove(); menu.classList.remove("behind", "opened"); };
         function look() { const now = performance.now(); if (!over && home && t0 && (skip || ready && now - t0 >= LEAST - 20 || now - t0 >= MOST - 20)) leave(); }
-        function done() { over = true; api.left = performance.now(); window.RH_OPENING = null; if (idle) hush(idle); removeEventListener("keydown", key, true); document.removeEventListener("visibilitychange", away); menu.inert = false; const f = document.body.classList.contains("pad") && menu.querySelector(".home-drive"); if (f) f.focus({ preventScroll: true }); }
+        function done() { over = true; front(); api.left = performance.now(); window.RH_OPENING = null; if (idle) hush(idle); removeEventListener("keydown", key, true); document.removeEventListener("visibilitychange", away); menu.inert = false; const f = document.body.classList.contains("pad") && menu.querySelector(".home-drive"); if (f) f.focus({ preventScroll: true }); }
         // over to the camp: the rig comes at you, and the title goes to its place on the home screen
         function leave() {
           done(); if (idle && card.state === "running") voice(ROAR, false, 2.35); setTimeout(gone, 1400); const E = "cubic-bezier(.5, 0, .2, 1)", play = (s, frames, ms, easing) => box.querySelector(s).animate(frames, { duration: ms, easing: easing || "linear", fill: "forwards" });
