@@ -516,19 +516,31 @@ function undergrowth(c,id) {
   }
   // Small groups in the lee of the roots, broken up by bare ground.
   const drift=Array.from({length:7},(_,i)=>{
-    const a=i*2.4+r()*.53, d=72+93*r();
+    const a=i*2.4+r()*.53, d=39+124*r();
     return [Math.cos(a)*d,Math.sin(a)*d];
   });
-  for(let i=0;i<(id===14?230:620);i++) {
-    const angle=r()*Math.PI*2, clump=i%4!==0, d=(clump?67:221)*Math.sqrt(r());
+  for(let i=0;i<(id===15?1250:id===16?445:690);i++) {
+    const angle=r()*Math.PI*2, clump=i%3!==0, d=clump?88*Math.sqrt(r()):228*Math.pow(r(),.69);
     const [x,y]=clump?drift[i%7]:[0,0];
-    c.save(); c.translate(256+x+Math.cos(angle)*d,256+y+Math.sin(angle)*d);
+    const X=x+Math.cos(angle)*d, Y=y+Math.sin(angle)*d;
+    const rim=Math.hypot(X,Y*1.12)+13*Math.sin(X*.047+Y*.03);
+    if(rim>237) continue;
+    c.save(); c.translate(256+X,256+Y);
+    c.globalAlpha=Math.min(1,(237-rim)/63);
     c.rotate(r()*6.28);
     const v=Math.floor(84+118*r());
     c.fillStyle='rgb('+v+','+(v-10)+','+(v-25)+')';
     if(id===15) c.fillRect(-11,0,23+r()*9,1.8);
     else {
-      c.scale(.63+.48*r(),.38+.67*r());
+      const wet=id===16, age=r();
+      c.scale((wet?1.72:1)*(.72+.68*r()),(wet?1.24:1)*(.5+.71*r()));
+      c.fillStyle=age<.18?(wet?"#758644":"#936643"):age<.33?"#c88846":age<.6?"#705441":c.fillStyle;
+      if(wet) {
+        const shine=c.createLinearGradient(0,-7,0,5);
+        shine.addColorStop(0,c.fillStyle); shine.addColorStop(.35,age<.2?"#a5ab67":"#bc9876");
+        shine.addColorStop(.55,c.fillStyle); shine.addColorStop(1,"#45362a");
+        c.fillStyle=shine;
+      }
       c.beginPath(); c.moveTo(-10,0);
       c.bezierCurveTo(-14,-9,2,-10,13,0);
       c.bezierCurveTo(1,6,-8,11,-10,0); c.fill();
@@ -538,6 +550,13 @@ function undergrowth(c,id) {
       c.fillStyle="#967358"; c.fillRect(-15,0,24,1.1);
     }
     c.restore();
+  }
+  for(let i=0;i<13;i++) {
+    c.save(); c.translate(128+256*r(),128+256*r()); c.rotate(6.28*r());
+    c.beginPath(); c.moveTo(-29,-5); c.lineTo(0,0); c.lineTo(37,-8);
+    c.moveTo(2,0); c.lineTo(18,11);
+    c.lineWidth=4; c.strokeStyle="#4d392b"; c.stroke();
+    c.translate(0,-1); c.lineWidth=1.45; c.strokeStyle="#bf9975"; c.stroke(); c.restore();
   }
   // Overlapping woody cone scales, with a narrow contact shadow.
   if(id===15) for(const [x,y] of [[122,205],[310,384],[389,147]]) {
@@ -571,7 +590,7 @@ export function groundShape(type,v) {
     return b.finish([]);
   }
   const color=[1,1,1], wood=[.61,.71,.69];
-  b.fan(new V(0,.055,-.85),new V(0,.055,.85),new V(-.85,0,0),color,14);
+  b.fan(new V(0,.055,-.85),new V(0,.055,.85),new V(-.8,0,0),color,v===2?28:14);
   if(!v) for(let i=0;i<3;i++) {
     const a=2.1*i+r(), dir=new V(Math.cos(a),0,Math.sin(a));
     const knee=dir.clone().multiplyScalar(.29); knee.y=.026;
@@ -579,11 +598,13 @@ export function groundShape(type,v) {
     b.rod(new V(0,.014,0),knee,.052,.031,wood);
     b.rod(knee,tip,.03,.004,wood);
   }
+  if(v!==2) {
   const fork=new V(.39,.025,.33);
   b.rod(new V(.14,.022,.58),fork,.016,.01,wood);
   b.rod(fork,new V(.63,.02,.24),.01,.004,wood);
   b.rod(fork,new V(.47,.018,.19),.009,.002,wood);
 
+  }
   b.finish([]);
   g.attributes.flex.array.fill(0);
   for(let i=0;i<4;i++) g.attributes.normal.setXYZ(i,0,1,0);
@@ -596,7 +617,7 @@ export async function wildSheet(aniso,cuts) {
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=2048;
   const c=canvas.getContext("2d",{willReadFrequently:true});
-  for(const id of [0,1,2,3,4,5,6,7,8,9]) {
+  for(const id of [0,1,2,3,4,5,6,7,8,9,12]) {
     c.save(); c.translate(id%4*512,(id>>2)*512);
     c.beginPath(); c.rect(5,5,502,502); c.clip();
     wildPaint(c,id); c.restore();
@@ -631,6 +652,7 @@ function wildPaint(c,id) {
     }
     c.restore();
   }
+  if(id===12) return undergrowth(c,16);
   if(id===8 || id===9) {
     // A banana tears from the margin to the rib, along a lateral vein.
     for(const s of [-1,1]) {

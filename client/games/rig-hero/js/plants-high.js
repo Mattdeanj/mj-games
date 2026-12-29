@@ -252,10 +252,10 @@ if (vLuv.x >= 0.0) {
   if (extra) { vec2 q = max(abs(dFdx(vLuv)), abs(dFdy(vLuv))) * 1024.0; rhCover = mix(rhCover, clamp(t.a * 1.25 - 0.06, 0.0, 1.0), 0.75 * smoothstep(0.8, 4.0, max(q.x, q.y))); }
   if (rhCover < 0.05) discard;
   diffuseColor.rgb *= 1. + .115*(1.-vExposure);
-  rhThin = !extra || vLuv.y>=1. ? 1. : vLuv.y>.75 ? 0. : vLuv.y<.25 ? .55 : 1.;      // (gold leaves are pale already: all of it burnt them out)
+  rhThin = !extra || (vLuv.y>=1. && vLuv.y<1.75) ? 1. : vLuv.y>.75 ? 0. : vLuv.y<.25 ? .55 : 1.;      // (gold leaves are pale already: all of it burnt them out)
   if(extra) {
     t.rgb/=max(.08,t.a);
-    if(vLuv.y>=1. || vLuv.y<.5 || (vLuv.y<.75 && vLuv.x<2.75)) {
+    if((vLuv.y>=1. && vLuv.y<1.75) || vLuv.y<.5 || (vLuv.y<.75 && vLuv.x<2.75)) {
       vec2 slope=clamp((t.rb-.5)*2.28,vec2(-.85),vec2(.85));
       rhBump=normalize(vec3(slope,1.));
       t.rgb=t.g*(vLuv.y<.25 ? vec3(1.1,1.,.72) : vec3(.94,1.,.89));
