@@ -8,6 +8,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { hold, forget } from "./touch.js";
 
+const LAST = [0, 260, 480, 900];      // ms a hit's sign stays, by how much of a hit it was
 const CODES = ["KeyF", "KeyR", "KeyB"], LETTERS = ["F", "R", "B"];      // the lockers' and the sway bar's keys: none of these rigs has either
 // Controller buttons. "Let's have them be the weapons, with the lighter of the two weapons on the left bumper, the heavier of the two
 // weapons on the right bumper" (the owner, 2026-12-28): the right thumb stays on the stick that aims. With manual shifting on the bumpers
@@ -36,7 +37,7 @@ const el = (t, c, h) => { const e = document.createElement(t); if (c) e.classNam
 
 export class Crosshair {
   constructor(game, list) {
-    this.g = game; this.list = list; this.v = new THREE.Vector3(); const hud = game.hud, row = this.row = el("div", "fires"); this.recs = []; this.swipes = new Set(); this.stick = false; this.shown = this.locked = false;
+    this.g = game; this.list = list; this.v = new THREE.Vector3(); const hud = game.hud, row = this.row = el("div", "fires"); this.recs = []; this.mark = { t: -1e9, k: 0 }; this.prey = null; this.gone = new Set(); this.swipes = new Set(); this.stick = false; this.shown = this.locked = false;
     list.forEach((w, i) => {
       const b = w.key = el("button", "nosb fireb" + (i ? " lesser" : ""), "<b></b><i>ready</i>" + (w.mag ? "<em></em>" : "") + "<kbd>" + LETTERS[i] + "</kbd>"); b.type = "button"; b.firstChild.textContent = w.name; b.title = w.title + " (" + LETTERS[i] + ")"; b.dataset.id = w.id; w.down = false; w.touch = false;
       const s = new Swipe(game, STILL);      // the finger that fires can slide to aim
@@ -46,12 +47,27 @@ export class Crosshair {
     });
     if (hud.nos) row.prepend(hud.nos); hud.feet.prepend(row);
     this.want = el("div", "gun-want"); this.lay = el("div", "gun-lay"); for (const e of [this.want, this.lay]) { e.setAttribute("aria-hidden", "true"); e.hidden = true; hud.root.append(e); }
+    this.tick = el("i", "gun-hit", '<svg viewBox="-14 -14 28 28"><path d="M4 4 8 8M-4 4-8 8M4-4 8-8M-4-4-8-8"/></svg>'); this.want.append(this.tick);
     game.sight = this;
   }
   get live() { const g = this.g; return !(g.paused || g.done || g.busy > 0 || g.race && g.race.holding); }
   // The view is for aiming now (not with Kid controls, nor when watching), and somebody is at it.
   get armed() { return this.shown && !this.g.kid; }
   get aiming() { return this.armed && (this.stick || this.swipes.size > 0); }
+  // A round of the driver's own has landed on a rig (js/cannon.js; the owner, 2026-12-29: "a really subtle way to tell you if it's hitting or not ... it just
+  // would stay whatever it is when it's a miss"): four short strokes on the diagonals, in the middle of the ring. The shape says it, not the colour, and nothing
+  // else ever draws there. k: 1 a round, or a blast close by; 2 a heavy weapon's direct hit; 3 (from _marks) that finished it. While a gun keeps hitting they stay lit and still: no blinking.
+  hit(k, veh = null) {
+    const m = this.mark, now = performance.now(); if (k >= m.k || now - m.t > LAST[m.k]) { m.k = k; m.t = now; }
+    if (veh && k < 3) { const c = this._car(veh); this.prey = { veh, t: now, dead: !c || this.gone.has(c.dmg) }; }      // (the round that finishes it is told of after its damage is done: "dead" is what was already a wreck the picture before)
+  }
+  _car(veh) { const D = this.g.derby || this.g.harm; return D && D.cars ? D.cars.find(c => c.veh === veh && c.dmg) : null; }
+  _marks() {
+    const m = this.mark, now = performance.now(), q = this.prey, D = this.g.derby;
+    if (q && !q.dead) { if (now - q.t > 3000) this.prey = null; else { const c = this._car(q.veh); if (c && c.dmg.dead) { this.prey = null; if (!D || !c.dmg.last || c.dmg.last === D.me.dmg) this.hit(3); } } }
+    const all = D || this.g.harm; if (all && all.cars) for (const c of all.cars) if (c.dmg) { if (c.dmg.dead) this.gone.add(c.dmg); else this.gone.delete(c.dmg); }
+    const u = (now - m.t) / LAST[m.k], a = m.k && u < 1 ? Math.min(1, (1 - u) * 1.8) : 0, s = this.tick, o = a.toFixed(2); if (s._o !== o) { s._o = o; s.style.opacity = o; } if (s._k !== m.k) { s._k = m.k; s.dataset.k = m.k; }
+  }
   press(i) { const w = this.list[i]; if (w && this.live) w.press(); }
   // A key of the keyboard. True if it is one of these.
   code(c) { const i = CODES.indexOf(c); if (i < 0 || i >= this.list.length) return false; this.press(i); return true; }
@@ -73,7 +89,7 @@ export class Crosshair {
     const g = this.g; this.row.hidden = !on; this.shown = on; this.locked = !!(on && aim && aim[3]); const busy = this.aiming; if (busy !== this._busy) { this._busy = busy; this.want.classList.toggle("busy", busy); }
     for (const w of this.list) { const b = w.key, s = w.state(), t = s.text || "ready", of = s.of || "", pc = Math.round((s.fill == null ? 1 : s.fill) * 100) + "%";
       if (b._t !== t) { b._t = t; b.children[1].textContent = t; b.classList.toggle("wait", !!s.wait); b.setAttribute("aria-label", w.title + (s.wait ? ", " + t : w.mag ? ", " + t + " rounds left" : "")); } if (w.mag && b._of !== of) { b._of = of; b.children[2].textContent = of; } if (b._pc !== pc) { b._pc = pc; b.style.setProperty("--fill", pc); } if (b._d !== w.down) { b._d = w.down; b.classList.toggle("down", w.down); } }
-    if (!on || !aim || g.paused || g.lookBack) { this.want.hidden = this.lay.hidden = true; return; }
+    this._marks(); if (!on || !aim || g.paused || g.lookBack) { this.want.hidden = this.lay.hidden = true; return; }
     const W = g.hud.root.clientWidth, H = g.hud.root.clientHeight, put = (e, p) => { const q = this.v.set(p[0], p[1], p[2]).project(g.camera), ok = q.z < 1 && Math.abs(q.x) < 0.97 && Math.abs(q.y) < 0.97; e.hidden = !ok; if (ok) e.style.transform = "translate(" + ((q.x + 1) / 2 * W).toFixed(1) + "px," + ((1 - q.y) / 2 * H).toFixed(1) + "px)"; };
     put(this.want, aim); this.want.classList.toggle("on", !!aim[3]); put(this.lay, lay); this.lay.classList.toggle("wait", !!wait); this.want.classList.toggle("off", !!off);
   }

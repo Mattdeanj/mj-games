@@ -43,9 +43,9 @@ try {
   check(hit && far[1] === 1, "the shell lands on the friend's screen, once, and throws their Jeep", far[0].toFixed(1) + " m, " + far[1] + " blast, " + JSON.stringify(await B.evaluate(() => window.__at)));
   check(await A.evaluate(() => Math.abs(window.__rh.game.veh.gun.n) === 1), "one round fired");
   // its machine gun: streaks and dust on the friend's screen for as long as it is held
-  await B.evaluate(() => { const c = window.__rh.game.cannon, r = c._round.bind(c); window.__mg = 0; c._round = (...a) => { window.__mg++; return r(...a); }; });
+  await B.evaluate(() => { const c = window.__rh.game.cannon, r = c._round.bind(c); window.__mg = 0; c._round = (...a) => { window.__mg++; const h = r(...a); window.__lit = Math.max(window.__lit || 0, c.sparks.filter(f => f.t > 0 && f.m.visible).length); return h; }; });
   await A.evaluate(() => { const S = window.__rh.game.sight; S.list[1].touch = true; S.press(1); });
-  check(await wait(B, () => window.__mg > 5, null, 15000), "the friend sees the machine gun firing"); await A.evaluate(() => { window.__rh.game.sight.list[1].touch = false; }); await B.waitForTimeout(1500);
+  check(await wait(B, () => window.__mg > 5, null, 15000), "the friend sees the machine gun firing"); check(await B.evaluate(() => window.__lit > 0), "and its muzzle flash"); await A.evaluate(() => { window.__rh.game.sight.list[1].touch = false; }); await B.waitForTimeout(1500);
   const n1 = await B.evaluate(() => window.__mg); await B.waitForTimeout(1200); check(await B.evaluate(() => window.__mg) === n1, "and stopping", n1 + " rounds seen");
   // the walker's third weapon: one press, one grenade on both screens, and it bursts near the same place on both
   if (ARMED === "ibex-walker") {
