@@ -171,6 +171,7 @@ export class Sound {
     this.qf2.frequency.setTargetAtTime(sqf * 1.1, t, 0.04); this.qq.gain.setTargetAtTime(q * Math.min(0.05, Math.max(0, this.squeal - 0.08) * 0.06), t, 0.05);
     // back on the ground after a jump: the tyres slap down
     const up = veh.airborne || 0; if (this.air0 > 0.3 && up === 0 && !paused) this.land(Math.min(1, this.air0 / 1.2)); this.air0 = up;
+    if (this.amb) this.amb.frame(this, paused);      // the place itself: birds, wind, a town (ambience.js)
     if (this.metal) this.metal.update(veh.rub, paused); if (veh.rub) veh.rub.hits.length = 0;
     this.ag.gain.setTargetAtTime(paused ? 0 : Math.min(0.16, sp * sp / 2600), t, 0.2); this.af.frequency.setTargetAtTime(300 + sp * 22, t, 0.2);
     const low = veh.tc === "4L";

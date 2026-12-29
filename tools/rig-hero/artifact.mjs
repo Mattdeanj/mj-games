@@ -14,9 +14,10 @@ fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive:
 for (const d of ["css", "js", "vendor", "models", "textures", "sounds", "data"]) if (fs.existsSync(path.join(SRC, d))) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });
 // An artifact takes no .m4a, so the sounds go in as .mp3 (needs ffmpeg) and the script that loads them asks for that.
 // The loops carry 0.1 s of themselves at both ends, which covers the silence an mp3 decoder may add in front.
+const RATE = f => f === "trail.m4a" ? "96k" : !f.startsWith("map-") ? "112k" : /birds|jungle/.test(f) ? "32k" : "24k";      // the maps' soft sounds are 24 kHz, one channel and dull: little is lost, and there is little room (256 MiB)
 if (fs.existsSync(path.join(OUT, "sounds"))) {
-  for (const f of fs.readdirSync(path.join(OUT, "sounds"))) if (f.endsWith(".m4a")) { const p = path.join(OUT, "sounds", f); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", p, "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", f === "trail.m4a" ? "112k" : "160k", p.replace(/m4a$/, "mp3")]); fs.rmSync(p); }
-  for (const f of ["metal-sound.js", "music.js"]) { const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"), now = was.replace('.m4a"', '.mp3"'); if (now === was) throw new Error("js/" + f + " no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now); }      // (index.html loads one too: further down)
+  for (const f of fs.readdirSync(path.join(OUT, "sounds"))) if (f.endsWith(".m4a")) { const p = path.join(OUT, "sounds", f); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", p, "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", RATE(f), p.replace(/m4a$/, "mp3")]); fs.rmSync(p); }
+  for (const f of ["metal-sound.js", "music.js", "ambience.js"]) { const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"), now = was.replace('.m4a"', '.mp3"'); if (now === was) throw new Error("js/" + f + " no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now); }      // (index.html loads one too: further down)
 }
 // An artifact holds at most 256 MiB, and the big models are not packed inside: those go in gzipped (54 MB becomes about 20),
 // under the same name, behind eight letters that say so. The two scripts that read them open them again.
