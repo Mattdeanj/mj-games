@@ -42,6 +42,7 @@ for (const id of TRAILS) { await p.evaluate(id => { const a = window.__rh; a.mod
 console.table(rows); console.log("left behind by each drive, MB (graphics, arrays):", JSON.stringify(grew), errs.slice(0, 5)); await b.close(); s.close();
 // before 2026-12-28 every drive left 137 MB of graphics memory behind, and the second pit in a row held 417
 // High keeps some pictures from the first visit to a place on purpose, so there only a place driven a second time is judged.
+// Among them are the two painted leaf sheets of js/trees-high.js, 2048 px and 21 MB each: with the second one (jungle and rally pines) the pit leaves 194 MB, so High may keep 205.
 const pits = rows.filter(r => /^pit \d+$/.test(r.at)), bad = []; if (errs.length) bad.push("errors on the page"); if (grew.some((g, i) => (quality !== "high" || grew.slice(0, i).some(q => q[0] === g[0])) && (g[1] > 6 || g[2] > 8))) bad.push("a drive did not give its memory back");
-if (quality !== "high" && pits.some(r => r["graphics MB"] > 260)) bad.push("the pit holds more than 260 MB of graphics memory"); if (base["graphics MB"] > (quality === "high" ? 180 : 60)) bad.push("leaving the pit left " + base["graphics MB"] + " MB behind");
+if (quality !== "high" && pits.some(r => r["graphics MB"] > 260)) bad.push("the pit holds more than 260 MB of graphics memory"); if (base["graphics MB"] > (quality === "high" ? 205 : 60)) bad.push("leaving the pit left " + base["graphics MB"] + " MB behind");
 if (bad.length) { console.error(bad.join("; ")); process.exit(1); } console.log("Memory check passed.");

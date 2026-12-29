@@ -600,3 +600,31 @@ Checked: back (with the trail map), gamepad, garage-return, workshop, trip, touc
 together, derby-online.
 
 Known and left: not tried on a real phone. Inside a frame (the phone copy) the phone's own back is not handled.
+
+## 2026-12-29, 00:50 to 01:45 Denver: the new High trees (PR 162)
+
+Read and compared side by side with main: Black Bear Pass, the jungle, Salt Lake City and Boston, plus the hardwood trail's oaks on
+their own. Clear at `5ca02b34`, with no fix of ours. The first head, `1d35e6d4`, drew a High frame on t38 about three times slower than
+main in software drawing. Its own thread found and mended that (the shadow pictures read the leaf sheet the dear way); the review had
+not timed frames. **Time a frame against main, not only its calls and triangles, when a shader changes.**
+
+Checked on the first head: high on t9, t38, k10 and k20, trees, trail-trees, offline-update, types, syntax. Again on the last one: high on t9
+and k20, types, syntax, pictures of the aspens. Its thread ran high on t38 and k10 and trees on it, and measured the frame times.
+
+Known and left: never drawn on a real graphics chip. `memory.mjs high` kept 17 MB after Salt Lake City in the full run (on main too), but
+not in four shorter runs; cause not found.
+
+## 2026-12-29, 01:50 to 03:30 Denver: the High jungle, forest floor and rally pines (PR 164)
+
+Read and compared side by side with main: the jungle road and its crowns, the rally stage's pines and birches, the floor under the oaks.
+
+Mended:
+- **The rally pines turned wide and dark at 85 m**, where a tree changes to its far shape: 20% more cover and 18% darker than the near one.
+  Its thread narrowed the far fans; now 8% less cover and 9% darker (measured by drawing both shapes at 85 m, five variants each).
+- **Some drives left a picture of 18 MB on the graphics chip** (`js/signs.js`; on the website before this too). Three's shared shadow
+  material keeps the last picture it was given and hands it over again in the next place, after it was freed. The signs now have their
+  own shadow material, thrown away with them. Salt Lake City leaves 0 to 1 MB; it left 17 to 18.
+
+Checked on the two together: high on k10, memory high, signs, trees, offline-update, types, syntax. Before joining: high on k50, trail-trees, leave.
+
+Known and left: never drawn on a real graphics chip. High keeps two painted leaf sheets, 21 MB each, for as long as the page is open.
