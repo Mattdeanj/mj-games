@@ -373,9 +373,11 @@ up to a million triangles mid-trail; trail data is never let go of, so a 45 km t
 - Checks: `tests/opening.mjs`, `tests/menu-music.mjs`. Not seen or heard on a real phone.
 
 ### Menu music (`js/music.js`; owner, 2026-12-28: "some just nice trail music playing in the main menu too. Some Outwood type instrumental music")
-- `sounds/trail.m4a`, written for the game by `tools/rig-hero/menu-sound/tune.py`, which holds two more tunes to change it for. If the length
-  changes, so must `LOOP` in `js/music.js`.
-- It plays in every menu, fades out for a drive and gives its memory back (17 MB, decoded at 24 kHz), and goes on where it was after it.
+- `sounds/trail.m4a`, written for the game by `tools/rig-hero/menu-sound/theme.py`: two minutes, six parts of eight bars (guitar asks, guitar
+  answers, banjo, a lone whistler, whistle and guitar, everybody). Owner, 2026-12-28, of the first version (`outlaw` in `tune.py`): "I like
+  the tune, just make it sound better, and maybe add a banjo portion and then a whistling portion". The melody is that one, note for note.
+  `theme.py` prints `LOOP` for `js/music.js`; if the loudness changes, so must `LOUD`. `tune.py` holds two more tunes.
+- It plays in every menu, fades out for a drive and gives its memory back (24 MB, decoded at 24 kHz), and goes on where it was after it.
   Settings, Menu music: On, Quiet, Off. Not in a split screen, nor while voice chat is on. It goes through `Sound.gate`, so leaving the game stops it.
 
 ### Low graphics is the bare minimum (owner, 2026-12-26)
