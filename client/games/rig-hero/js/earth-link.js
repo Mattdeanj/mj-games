@@ -21,7 +21,8 @@ export class EarthLink {
     if (what === ASK) {      // the one here longest answers; not whoever asked
       const here = this.net.drivers.map(d => d.id).filter(id => id !== from && id !== this.net.you); if (here.some(id => no(id) < no(this.net.you) && this._here(id)) || !w.works) return; const W = w.works; W.news(1e9); this.out = this.out.filter(o => o[0] === NEWS); for (const l of W.whole()) this._pack(ALL, l); return;
     }
-    if (what === ALL && this.asked < 0) return; if (what === ALL) this.asked = 0; const list = []; for (let i = 3; i + 2 < a.length;) { const n = a[i + 2], l = [a[i], a[i + 1]]; for (let q = 0; q < n; q++) { const x = a[i + 3 + q]; l.push(x & 255, (x >> 8) - UP); } i += 3 + n; list.push(l); } works(w).take(list, what === ALL);
+    if (what === ALL && this.asked < 0) return; if (what === ALL) this.asked = 0; const list = []; for (let i = 3; i + 2 < a.length;) { const n = a[i + 2], l = [a[i], a[i + 1]]; if (!(n > 0 && n <= MOST && Number.isInteger(n) && i + 3 + n <= a.length)) break;      // (a broken message: what is left of it is no use, and must not hold the game up)
+      for (let q = 0; q < n; q++) { const x = a[i + 3 + q]; l.push(x & 255, (x >> 8) - UP); } i += 3 + n; list.push(l); } works(w).take(list, what === ALL);
   }
   _here(id) { const r = this.g.remotes.get(id); return !!r && r.seen; }
   dispose() { if (this.net.onDig === this._on) this.net.onDig = null; }

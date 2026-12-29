@@ -27,8 +27,12 @@ try {
   const A = await driver("Ann", "excavator", "?trail=" + trail + "&host=1"), code = await A.evaluate(() => window.__rh.net.code), B = await driver("Bo", "jeep-wrangler-jl", "?room=" + code.toLowerCase());
   const seen = () => { const o = [...window.__rh.game.remotes.values()].filter(Boolean)[0]; return !!(o && o.seen); }, other = () => [...window.__rh.game.remotes.values()].filter(Boolean)[0];
   check(await wait(A, seen) && await wait(B, seen), "they see each other");
-  // on soft ground beside the trail, with room to dig
-  await A.evaluate(() => { const g = window.__rh.game, v = g.veh; v.place(v.p[0] + 14 * v.m[0], v.p[2] + 14 * v.m[2], v.heading()); g._sit = 1; }); await A.waitForTimeout(1500);
+  // on soft ground near the start, with room to dig: the nearest place where all that lies ahead of the rig can be dug (this trail is half bare rock, which cannot)
+  const soft = await A.evaluate(() => {
+    const g = window.__rh.game, v = g.veh, w = g.world, h = v.heading(), s = Math.sin(h), c = Math.cos(h), ok = (x, z) => ![1, 8, 9].includes(w.surface(x, z)); let best = [0];
+    for (let r = 6; r <= 30; r += 2) for (let a = 0; a < 16; a++) { const x = v.p[0] + Math.sin(a * Math.PI / 8) * r, z = v.p[2] + Math.cos(a * Math.PI / 8) * r; let n = 0; for (let i = -4; i <= 4; i++) for (let q = 2; q <= 9; q++) n += ok(x + s * q + i * c, z - c * q + i * s) ? 1 : 0; if (n > best[0]) best = [n, x, z]; }
+    v.place(best[1], best[2], h); g._sit = 1; return best[0] / 72;
+  }); check(soft > 0.9, "there is soft ground to dig", (soft * 100).toFixed(0) + "% of it"); await A.waitForTimeout(1500);
   const dig = () => A.evaluate(async () => { const g = window.__rh.game, T = g.veh.tool, until = f => new Promise(r => { const t0 = performance.now(), k = setInterval(() => { if (f() || performance.now() - t0 > 12000) { clearInterval(k); r(); } }, 30); }); T.scoop(); await until(() => !T.busy); const took = T.load; g.camYaw += 1.1; await new Promise(r => setTimeout(r, 1500)); T.scoop(); await until(() => !T.busy); g.camYaw -= 1.1; await new Promise(r => setTimeout(r, 1200)); return took; });
   const took = await dig(); check(took > 0.5, "Ann digs", took.toFixed(2) + " m³"); await A.waitForTimeout(1500);
   const sheet = () => { const W = window.__rh.game.world.works, o = {}; if (W) for (const s of W.sq.values()) s.d.forEach((d, i) => { if (Math.abs(d) > 0.02) o[s.si + "," + s.sj + "," + i] = d; }); return o; }, same = (a, b) => { const k = new Set([...Object.keys(a), ...Object.keys(b)]); let top = 0; for (const q of k) top = Math.max(top, Math.abs((a[q] || 0) - (b[q] || 0))); return [k.size, top]; };
@@ -41,7 +45,7 @@ try {
   const grab = await A.evaluate(async () => { const g = window.__rh.game, T = g.veh.tool; const what = T.scoop(); for (let i = 0; i < 120 && T.mode !== "hold" && T.busy; i++) await new Promise(r => setTimeout(r, 30)); return [what, T.mode]; }); await wait(B, () => window.__hi > 1.5, null, 4000); const up = await B.evaluate(() => window.__hi); check(grab[0] === "grab" && up > 1.5, "the bucket lifts Bo's rig in Bo's own game", grab + ", " + up.toFixed(1) + " m"); if (shot) await B.screenshot({ path: shot });
   await A.evaluate(() => window.__rh.game.veh.tool.scoop()); await A.waitForTimeout(3000); const far = await B.evaluate(() => window.__far); check(far > 6, "and throws it", far.toFixed(0) + " m");
   // the blade of Cy's bulldozer, as Ann sees it
-  await C.evaluate(() => { window.__rh.game.veh.tool.want = 0.4; }); await C.waitForTimeout(1800); const blade = await A.evaluate(() => [...window.__rh.game.remotes.values()].filter(r => r && r.rig.blade)[0].veh.tool.at); check(Math.abs(blade - 0.4) < 0.05, "a friend sees the blade where it is", blade.toFixed(2) + " m");
+  await C.evaluate(() => { window.__rh.game.veh.tool.want = 0.4; }); await C.waitForTimeout(1800); const blade = await A.evaluate(() => [...window.__rh.game.remotes.values()].filter(r => r && r.rig.blade)[0].veh.tool.at), own = await C.evaluate(() => window.__rh.game.veh.tool.at); check(Math.abs(blade - own) < 0.05 && own < 0.9, "a friend sees the blade where it is", blade.toFixed(2) + " and " + own.toFixed(2) + " m");      // (it is held over the ground ahead, so how high it is over its own tracks depends on the place)
 } catch (e) { check(false, "stopped: " + e.message.split("\n")[0]); }
 check(!errs.length, "no page errors", errs.join("\n"));
 await b.close(); io.close(); hs.close(); web.close(); console.log(fails.length ? fails.length + " failed" : "Digger online check passed."); process.exit(fails.length ? 1 : 0);
