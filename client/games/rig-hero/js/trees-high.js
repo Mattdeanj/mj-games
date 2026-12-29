@@ -519,7 +519,7 @@ function undergrowth(c,id) {
     const a=i*2.4+r()*.53, d=39+124*r();
     return [Math.cos(a)*d,Math.sin(a)*d];
   });
-  for(let i=0;i<(id===15?1250:id===16?445:690);i++) {
+  for(let i=0;i<(id===15?1250:id===16?620:1250);i++) {
     const angle=r()*Math.PI*2, clump=i%3!==0, d=clump?88*Math.sqrt(r()):228*Math.pow(r(),.69);
     const [x,y]=clump?drift[i%7]:[0,0];
     const X=x+Math.cos(angle)*d, Y=y+Math.sin(angle)*d;
@@ -533,8 +533,8 @@ function undergrowth(c,id) {
     if(id===15) c.fillRect(-11,0,23+r()*9,1.8);
     else {
       const wet=id===16, age=r();
-      c.scale((wet?1.72:1)*(.72+.68*r()),(wet?1.24:1)*(.5+.71*r()));
-      c.fillStyle=age<.18?(wet?"#758644":"#936643"):age<.33?"#c88846":age<.6?"#705441":c.fillStyle;
+      c.scale((wet?1.3:.62)*(.72+.68*r()),(wet?.95:.62)*(.5+.71*r()));
+      c.fillStyle=age<.18?(wet?"#758644":"#8a7358"):age<.33?(wet?"#a87f52":"#a8927a"):age<.6?"#6d5d50":c.fillStyle;
       if(wet) {
         const shine=c.createLinearGradient(0,-7,0,5);
         shine.addColorStop(0,c.fillStyle); shine.addColorStop(.35,age<.2?"#a5ab67":"#bc9876");
@@ -902,7 +902,7 @@ export function rainTree(g,type,v,low) {
             const end=move(fork,angle,l,l*(lift+detail()*.54-.67));
             const young=detail()<.035;
             b.fan(fork,end,radial(angle+1.57,l*.64,(detail()-.5)*l),
-              young?[.19,.079,.032]:dye(tint,.82+.4*detail()),16+j%2,k===1?.12:0);
+              young?[.19,.079,.032]:dye(tint,.82+.4*detail()),(k===1?16:18)+j%2,k===1?.12:0);
           }
         }
       }

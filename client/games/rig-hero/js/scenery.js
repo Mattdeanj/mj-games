@@ -885,7 +885,7 @@ export class Forest {
         canopy.get(key).push([X,Z,radius]);
         // what it has dropped: a patch round the foot with a few roots, and leaves or needles lying about under the crown.
         // The needles' tint also picks their picture (js/plants-high.js): its red stays under .19 for evergreens only.
-        const seed=rnd((tile.tx*65537) ^ (tile.tz*31469) ^ (i*131+j*977)), fall=wetFloor?[.223,.161,.103]:gold?[.62,.36,.05]:broad||light?[.5,.31,.12]:[.18,.105,.05];
+        const seed=rnd((tile.tx*65537) ^ (tile.tz*31469) ^ (i*131+j*977)), fall=wetFloor?[.223,.161,.103]:gold?[.62,.36,.05]:broad||light?[.29,.235,.14]:[.18,.105,.05];
         if(cls!==SNOW && cls!==ICE && sl<.43) for(let k=0;k<(wetFloor?10:light?5:broad?12:9);k++) {
           const a=seed()*6.283, d=k?radius*(.09+.95*Math.sqrt(seed())):0, lx=X+Math.cos(a)*d, lz=Z+Math.sin(a)*d, size=k?.58+.76*seed():.95+.25*seed(), t=.75+.5*seed();
           if(this._onLine(lx,lz,1.32+size*1.18)) continue;
