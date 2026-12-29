@@ -2,7 +2,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 const V = THREE.Vector3;
 const random = seed => () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
-const pause = () => new Promise(resolve => setTimeout(resolve, 0));
+const pause = () => new Promise(resolve => requestAnimationFrame(resolve));
 
 function spray(ctx, id) {
   const r = random(700 + id), autumn = id < 4;
@@ -83,6 +83,7 @@ export async function treeSheet(aniso) {
   const c=canvas.getContext("2d");
   for(let i=0;i<11;i++) {
     c.save(); c.translate(i%4*512,(i>>2)*512);
+    c.beginPath(); c.rect(4,4,504,504); c.clip();
     spray(c,i); c.restore(); await pause();
   }
   for (const id of [11,14,15]) {
@@ -157,11 +158,21 @@ function broadleaf(g,v,bush) {
   const {position:p,normal:n,luv:u,color:c}=g.attributes;
   g.computeBoundingBox();
   const H=g.boundingBox.max.y, q=new V();
+  // Quantized UVs at a tile edge may round into its neighbour. Resolve
+  // each triangle from its centre before replacing any corner coordinates.
+  const idx=g.index.array, cells=new Uint8Array(p.count);
+  for(let j=0;j<idx.length;j+=3) {
+    const a=idx[j],b=idx[j+1],d=idx[j+2];
+    if(u.getX(a)<0) continue;
+    const x=Math.min(3,Math.floor((u.getX(a)+u.getX(b)+u.getX(d))*4/3));
+    const y=Math.min(3,Math.floor((u.getY(a)+u.getY(b)+u.getY(d))*4/3));
+    cells[a]=cells[b]=cells[d]=x+4*y;
+  }
   for(let i=0;i<p.count;i++) {
     if(u.getX(i)<0) continue;
-    const a=Math.min(3.99999,u.getX(i)*4), b=Math.min(3.99999,u.getY(i)*4);
-    const x=a%1,y=b%1;
-    const id=((Math.floor(a)+Math.floor(b)*3+v)%(bush?3:4))+(bush?8:4);
+    const a=cells[i]%4, b=cells[i]>>2;
+    const x=THREE.MathUtils.clamp(u.getX(i)*4-a,0,1),y=THREE.MathUtils.clamp(u.getY(i)*4-b,0,1);
+    const id=((a+b*3+v)%(bush?3:4))+(bush?8:4);
     u.setXY(i,2+(id%4+.006+.988*x)/4,((id>>2)+.006+.988*y)/4);
     const wing=x*2-1, roll=wing*(1-y);
     const dx=p.getX(i), dy=p.getY(i), dz=p.getZ(i);
@@ -245,7 +256,6 @@ function crown(g,type,v,low) {
   }
   for(let j=0;j<p.count;j++) {
     if(u.getX(j)>=0) continue;
-    const y=p.getY(j);
     if(u.getX(j)<-1.5 || Math.hypot(p.getX(j),p.getZ(j))<.27) {
       u.setXY(j,-6,0);
       c.setXYZ(j,.84,.86,.79);
@@ -256,9 +266,9 @@ function crown(g,type,v,low) {
   for(let i=0;i<22;i++) {
     const t=i/22, angle=i*2.4+r()*.48, dir=new V(Math.cos(angle),0,Math.sin(angle));
     const side=new V(-dir.z,0,dir.x);
-    const y=H*(.32+.56*t), reach=H*(.115+.062*r())*(1-.72*t*t);
+    const y=H*(.35+.51*t), reach=H*(.115+.062*r())*(1-.72*t*t);
     const root=new V(0,y,0), elbow=root.clone().addScaledVector(dir,reach*.56);
-    elbow.y+=H*(.035+.048*r());
+    elbow.y+=H*(.035+.034*r());
     const tip=elbow.clone().addScaledVector(dir,.44*reach);
     tip.y=Math.min(H*.94,elbow.y+H*(.07+.057*r()));
     if(!low) { b.rod(root,elbow,.041-.021*t,.021,twig); b.rod(elbow,tip,.022,.005,twig); }

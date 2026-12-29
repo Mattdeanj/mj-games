@@ -171,6 +171,9 @@ bool rhGone(float a, vec2 u) {
 // Bark charts repeat every 1.25 m. Offset both colour and normal charts
 // together, by the same amount on both detail levels of a standing tree.
 const BARK_ORIGIN = `
+#ifdef USE_INSTANCING
+  if (luv.x < -5.) vLp.xz += fract(instanceMatrix[3].xz * vec2(.213,.573));
+#endif
 #if defined(RH_TRAIL_BARK) && defined(USE_INSTANCING)
   if (luv.x > -5.0 && luv.x < -1.5 && luv.y < .5) {
     vec2 root = instanceMatrix[3].xz;
@@ -221,6 +224,7 @@ if (vLuv.x >= 0.0) {
   rhBu=mix(a,b,blend);
   vec3 rough=texture(uBark,vec3(rhBu,0.)).rgb;
   rhBump=mix(rhBump,texture(uBarkN,vec3(rhBu,0.)).rgb*2.-1.,foot);
+  paper*=mix(vec3(.78,.88,.79),vec3(1.08,1.01,.96),rhN(vLp*vec3(1.6,.75,1.6)));
   diffuseColor.rgb*=mix(paper,rough*vec3(.43,.36,.29),foot);
 } else if (vLuv.x < -1.5) {
   float pale = smoothstep(0.3, 0.5, dot(diffuseColor.rgb, vec3(0.333)) / max(vShade, 0.05)), layer = floor(-vLuv.x - 1.5);
