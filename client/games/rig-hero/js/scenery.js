@@ -876,21 +876,37 @@ export class Forest {
       const offset = Math.abs(tile.tx * 31 + tile.tz * 17);
       const shape = SMALL[m[0]] ? (dry ? offset : v % 2 + offset) % 3 : ((m[0] === "snag" ? 0 : v) + offset) % TREE_VARIANTS;
       put(m[0], shape, x0 + px, h - 0.08, z0 + pz, sc * m[3], rot, tint * warm, tint, tint * (2 - warm) * 0.96);
-      if (canopy && ["oak","aspen","birch","fir","pine","spruce"].includes(m[0])) {
+      const wetFloor=canopy && ["canopy","kapok","cecropia","acai"].includes(m[0]);
+      if (canopy && (wetFloor || ["oak","aspen","birch","fir","pine","spruce","scots"].includes(m[0]))) {
         const X=x0+px, Z=z0+pz, broad=m[0]==="oak", light=m[0]==="birch", gold=m[0]==="aspen";
-        const radius=Math.min(3.7,(broad?2.75:gold||light?1.27:1.93)*sc);
+        const radius=Math.min(3.7,(wetFloor?3.12:broad?2.75:gold||light?1.27:1.93)*sc);
         const key=CELL(X,Z);
         if(!canopy.has(key)) canopy.set(key,[]);
         canopy.get(key).push([X,Z,radius]);
         // what it has dropped: a patch round the foot with a few roots, and leaves or needles lying about under the crown.
         // The needles' tint also picks their picture (js/plants-high.js): its red stays under .19 for evergreens only.
-        const seed=rnd((tile.tx*65537) ^ (tile.tz*31469) ^ (i*131+j*977)), fall=gold?[.62,.36,.05]:broad||light?[.5,.31,.12]:[.18,.105,.05];
-        if(cls!==SNOW && cls!==ICE && sl<.43) for(let k=0;k<(light?3:broad?9:7);k++) {
-          const a=seed()*6.283, d=k?radius*(.3+.8*Math.sqrt(seed())):0, lx=X+Math.cos(a)*d, lz=Z+Math.sin(a)*d, size=k?.45+.35*seed():.77+.23*seed(), t=.75+.5*seed();
-          if(this._onLine(lx,lz,1.32+size)) continue;
-          const y=w.ground(lx,lz), slope=grade(lx,lz); let off=0;
-          for(let q=0;q<4;q++) { const dx=Math.cos(q*1.571)*size*.8, dz=Math.sin(q*1.571)*size*.8; off=Math.max(off,Math.abs(w.ground(lx+dx,lz+dz)-y-dx*slope[0]-dz*slope[1])); }
-          if(off<(k?.08:.05)) put("litter",k?1:0,lx,y,lz,size,seed()*6.283,Math.min(fall[0]*t,gold||broad||light?9:.185),fall[1]*t,fall[2]*t);
+        const seed=rnd((tile.tx*65537) ^ (tile.tz*31469) ^ (i*131+j*977)), fall=wetFloor?[.223,.161,.103]:gold?[.62,.36,.05]:broad||light?[.29,.235,.14]:[.18,.105,.05];
+        if(cls!==SNOW && cls!==ICE && sl<.43) for(let k=0;k<(wetFloor?10:light?5:broad?12:9);k++) {
+          const a=seed()*6.283, d=k?radius*(.09+.95*Math.sqrt(seed())):0, lx=X+Math.cos(a)*d, lz=Z+Math.sin(a)*d, size=k?.58+.76*seed():.95+.25*seed(), t=.75+.5*seed();
+          if(this._onLine(lx,lz,1.32+size*1.18)) continue;
+          const y=w.ground(lx,lz), slope=grade(lx,lz), yaw=seed()*6.283;
+          // Check the actual rotated patch. On a hummock shrink the drift
+          // instead of letting the far edge float or losing the whole patch.
+          const ux=Math.cos(yaw), uz=-Math.sin(yaw);
+          let span=size;
+          for(let attempt=0;attempt<2;attempt++,span*=.62) {
+            let off=0;
+            for(let q=0;q<8;q++) {
+              const u=.8*span*Math.cos(q*Math.PI/4), v=.85*span*Math.sin(q*Math.PI/4);
+              const dx=ux*u-uz*v, dz=uz*u+ux*v;
+              off=Math.max(off,Math.abs(w.ground(lx+dx,lz+dz)-y-dx*slope[0]-dz*slope[1]));
+              if(off>.045) break;
+            }
+            if(off>.045) continue;
+            put("litter",wetFloor?2:k?1:0,lx,y+.055*(1-span),lz,span,yaw,
+              Math.min(fall[0]*t,wetFloor||gold||broad||light?9:.185),fall[1]*t,fall[2]*t);
+            break;
+          }
         }
       }
       if (m[2]) trunks.push(x0 + px, z0 + pz, m[2] * sc, h + ((HABIT[m[0]] || TALL)[0] * 1.1 + 0.4) * sc * m[3]);      // where it stands, how thick, and how high its top is: a rig flying over it goes over it

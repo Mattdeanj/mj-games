@@ -328,7 +328,7 @@ function keepOnly(g,wanted) {
   const count=g.index?g.index.count:p.count;
   for(let j=0;j<count;j+=3) {
     const first=g.index?g.index.array[j]:j;
-    if(!wanted(u.getX(first))) continue;
+    if(!wanted(u.getX(first),j)) continue;
     for(let k=j;k<j+3;k++) {
       const i=g.index?g.index.array[k]:k;
       if(remap[i]<0) { remap[i]=source.length; source.push(i); }
@@ -516,19 +516,31 @@ function undergrowth(c,id) {
   }
   // Small groups in the lee of the roots, broken up by bare ground.
   const drift=Array.from({length:7},(_,i)=>{
-    const a=i*2.4+r()*.53, d=72+93*r();
+    const a=i*2.4+r()*.53, d=39+124*r();
     return [Math.cos(a)*d,Math.sin(a)*d];
   });
-  for(let i=0;i<(id===14?230:620);i++) {
-    const angle=r()*Math.PI*2, clump=i%4!==0, d=(clump?67:221)*Math.sqrt(r());
+  for(let i=0;i<(id===15?1250:id===16?620:1250);i++) {
+    const angle=r()*Math.PI*2, clump=i%3!==0, d=clump?88*Math.sqrt(r()):228*Math.pow(r(),.69);
     const [x,y]=clump?drift[i%7]:[0,0];
-    c.save(); c.translate(256+x+Math.cos(angle)*d,256+y+Math.sin(angle)*d);
+    const X=x+Math.cos(angle)*d, Y=y+Math.sin(angle)*d;
+    const rim=Math.hypot(X,Y*1.12)+13*Math.sin(X*.047+Y*.03);
+    if(rim>237) continue;
+    c.save(); c.translate(256+X,256+Y);
+    c.globalAlpha=Math.min(1,(237-rim)/63);
     c.rotate(r()*6.28);
     const v=Math.floor(84+118*r());
     c.fillStyle='rgb('+v+','+(v-10)+','+(v-25)+')';
     if(id===15) c.fillRect(-11,0,23+r()*9,1.8);
     else {
-      c.scale(.63+.48*r(),.38+.67*r());
+      const wet=id===16, age=r();
+      c.scale((wet?1.3:.62)*(.72+.68*r()),(wet?.95:.62)*(.5+.71*r()));
+      c.fillStyle=age<.18?(wet?"#758644":"#8a7358"):age<.33?(wet?"#a87f52":"#a8927a"):age<.6?"#6d5d50":c.fillStyle;
+      if(wet) {
+        const shine=c.createLinearGradient(0,-7,0,5);
+        shine.addColorStop(0,c.fillStyle); shine.addColorStop(.35,age<.2?"#a5ab67":"#bc9876");
+        shine.addColorStop(.55,c.fillStyle); shine.addColorStop(1,"#45362a");
+        c.fillStyle=shine;
+      }
       c.beginPath(); c.moveTo(-10,0);
       c.bezierCurveTo(-14,-9,2,-10,13,0);
       c.bezierCurveTo(1,6,-8,11,-10,0); c.fill();
@@ -538,6 +550,13 @@ function undergrowth(c,id) {
       c.fillStyle="#967358"; c.fillRect(-15,0,24,1.1);
     }
     c.restore();
+  }
+  for(let i=0;i<13;i++) {
+    c.save(); c.translate(128+256*r(),128+256*r()); c.rotate(6.28*r());
+    c.beginPath(); c.moveTo(-29,-5); c.lineTo(0,0); c.lineTo(37,-8);
+    c.moveTo(2,0); c.lineTo(18,11);
+    c.lineWidth=4; c.strokeStyle="#4d392b"; c.stroke();
+    c.translate(0,-1); c.lineWidth=1.45; c.strokeStyle="#bf9975"; c.stroke(); c.restore();
   }
   // Overlapping woody cone scales, with a narrow contact shadow.
   if(id===15) for(const [x,y] of [[122,205],[310,384],[389,147]]) {
@@ -571,7 +590,7 @@ export function groundShape(type,v) {
     return b.finish([]);
   }
   const color=[1,1,1], wood=[.61,.71,.69];
-  b.fan(new V(0,.055,-.85),new V(0,.055,.85),new V(-.85,0,0),color,14);
+  b.fan(new V(0,.055,-.85),new V(0,.055,.85),new V(-.8,0,0),color,v===2?28:14);
   if(!v) for(let i=0;i<3;i++) {
     const a=2.1*i+r(), dir=new V(Math.cos(a),0,Math.sin(a));
     const knee=dir.clone().multiplyScalar(.29); knee.y=.026;
@@ -579,13 +598,412 @@ export function groundShape(type,v) {
     b.rod(new V(0,.014,0),knee,.052,.031,wood);
     b.rod(knee,tip,.03,.004,wood);
   }
-  const fork=new V(.39,.025,.33);
-  b.rod(new V(.14,.022,.58),fork,.016,.01,wood);
-  b.rod(fork,new V(.63,.02,.24),.01,.004,wood);
-  b.rod(fork,new V(.47,.018,.19),.009,.002,wood);
-
+  if(v!==2) {
+    const fork=new V(.39,.053,.33);
+    b.rod(new V(.14,.049,.58),fork,.016,.01,wood);
+    b.rod(fork,new V(.63,.051,.24),.01,.004,wood);
+    b.rod(fork,new V(.47,.048,.19),.009,.002,wood);
+  }
   b.finish([]);
   g.attributes.flex.array.fill(0);
   for(let i=0;i<4;i++) g.attributes.normal.setXYZ(i,0,1,0);
   return g;
+}
+
+// The second sheet occupies luv.y 1..2. Its red and blue carry the slope
+// on each side of the vein, as on the original broadleaf sprays.
+export async function wildSheet(aniso,cuts) {
+  const canvas=document.createElement("canvas");
+  canvas.width=canvas.height=2048;
+  const c=canvas.getContext("2d",{willReadFrequently:true});
+  for(const id of [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]) {
+    c.save(); c.translate(id%4*512,(id>>2)*512);
+    c.beginPath(); c.rect(5,5,502,502); c.clip();
+    wildPaint(c,id); c.restore();
+    coverage(c,id,cuts);
+    await pause();
+  }
+  const tex=new THREE.CanvasTexture(canvas);
+  tex.flipY=false; tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=aniso;
+  return tex;
+}
+function wildPaint(c,id) {
+  const r=random(1837+id*751);
+  function line(x,y,X,Y,w,l=104) {
+    c.strokeStyle=pigment(0,0,l); c.lineWidth=w;
+    c.beginPath(); c.moveTo(x,y); c.lineTo(X,Y); c.stroke();
+  }
+  function blade(x,y,a,L,w,light) {
+    c.save(); c.translate(x,y); c.rotate(a);
+    const tip=(r()-.5)*w;
+    for(const s of [-1,1]) {
+      const g=c.createLinearGradient(0,0,w*s,0);
+      for(const [t,d,k] of [[0,.13,.85],[.34,.38,1.09],[1,.64,.81]])
+        g.addColorStop(t,pigment(s*d*Math.cos(a),s*d*Math.sin(a),Math.round(light*k+s*6)));
+      c.fillStyle=g; c.beginPath(); c.moveTo(0,0);
+      c.bezierCurveTo(s*w*1.33,-L*.2,s*w*1.16,-L*.58,tip*.8+s*w*.23,-L*.83);
+      c.lineTo(tip,-L); c.closePath(); c.fill();
+    }
+    line(0,0,tip*.87,-L*.87,Math.max(1,w*.063),174);
+    if(w>13) for(let j=1;j<=6;j++) for(const s of [-1,1]) {
+      const t=j*.112;
+      line(tip*t,-L*t,tip*t+s*w*.76*Math.sin(3.6*t+.36),-L*(t+.13),.8,150);
+    }
+    c.restore();
+  }
+  if(id===13 || id===14) {
+    // Broken courses with common corners and inset plates. The upper
+    // copper scales run across the grain, the older grey plates along it.
+    const red=id===14, dx=red?83:43, dy=red?28:94;
+    c.fillStyle=red?"#70391f":"#362e29"; c.fillRect(0,0,512,512);
+    const rows=[];
+    for(let j=-1;j<=512/dy+1;j++) {
+      const row=[];
+      for(let k=-1;k<=512/dx+1;k++) row.push([(k+r()*.64)*dx,(j+r()*.53)*dy]);
+      rows.push(row);
+      if(rows.length===1) continue;
+      const prev=rows[rows.length-2];
+      for(let i=1;i<row.length;i++) {
+        const pts=[prev[i-1],prev[i],row[i],row[i-1]];
+        const l=92+Math.floor(r()*63);
+        c.fillStyle=red?"rgb("+(l+55)+","+Math.round(l*.84)+","+Math.round(l*.49)+")":
+          "rgb("+(l+6)+","+l+","+(l-13)+")";
+        c.beginPath();
+        for(let k=0;k<4;k++) {
+          const [x,y]=pts[k], [u,v]=pts[(k+1)%4];
+          c.lineTo(x,y); c.lineTo((x+u)*.5+4*r(),(y+v)*.5+4*r());
+        }
+        c.closePath(); c.fill();
+        c.strokeStyle=red?"#713e28":"#3d322d"; c.lineWidth=red?1.9:4; c.stroke();
+        const [x,y]=prev[i-1], [u,v]=prev[i];
+        c.strokeStyle=red?"#f3bf86":"#b7af99"; c.lineWidth=1.6;
+        c.beginPath(); c.moveTo(x+4,y+4); c.lineTo(u-6,v+4); c.stroke();
+        for(let k=0;k<7;k++) {
+          const X=x+r()*dx,Y=y+r()*dy;
+          c.strokeStyle=k%2?"#251a154f":"#ffebba44"; c.lineWidth=.8+r();
+          c.beginPath(); c.moveTo(X,Y); c.lineTo(X+dx*r()*.19,Y+dy*r()*.48); c.stroke();
+        }
+      }
+    }
+    return;
+  }
+  if(id===10 || id===11) {
+    // Short pairs of needles radiating from the last growth on each twig.
+    line(256,505,252,99,9,91);
+    for(let j=0;j<(id===10?9:14);j++) {
+      const y=450-j*(id===10?40:26), s=j%2?1:-1;
+      const x=256+s*(89+79*r()), Y=y-64-54*r();
+      line(256,y,x,Y,5,105);
+      for(let i=0;i<49;i++) {
+        const t=.45+.55*r(), X=256+(x-256)*t,h=y+(Y-y)*t;
+        const a=s*(.52+3.6*(r()-.5)), L=24+54*r();
+        for(const f of [a,a+.14]) line(X,h,X+Math.sin(f)*L,h-Math.cos(f)*L,2.3+r()*1.6,97+Math.floor(69*r()));
+      }
+    }
+    return;
+  }
+  if(id===12) return undergrowth(c,16);
+  if(id===8 || id===9) {
+    // A banana tears from the margin to the rib, along a lateral vein.
+    for(const s of [-1,1]) {
+      c.save(); c.translate(256,0); c.scale(s,1);
+      const edge=t=>Math.pow(Math.max(0,Math.sin(Math.PI*t)),.48)*(209+14*Math.sin(t*12));
+      for(let i=0;i<68;i++) {
+        const t=i/68, y=481-445*t, w=edge(t), next=edge(t+1/68);
+        const split=r()<(id===8?.085:.19);
+        const shade=Math.round(126+17*r()+s*9);
+        const grad=c.createLinearGradient(0,0,218,0);
+        grad.addColorStop(0,pigment(.31*s,0,shade-24));
+        grad.addColorStop(.47,pigment(.14*s,-.12,shade+12));
+        grad.addColorStop(1,pigment(-.39*s,.17,shade-8));
+        c.fillStyle=grad; c.beginPath(); c.moveTo(0,y+1);
+        c.quadraticCurveTo(w*.64,y-17,w,y-w*.28+2);
+        if(split) c.lineTo(w*(.07+.46*r()),y-7);
+        c.lineTo(next,y-next*.28-7);
+        c.quadraticCurveTo(next*.64,y-25,0,y-7); c.fill();
+      }
+      c.restore();
+    }
+    line(256,508,256,43,8,169); line(254,505,254,126,3,189);
+  } else if(id===4) { // cecropia, deeply divided with a silvery star of veins
+    line(256,507,256,284,8,165);
+    for(let i=-4;i<=4;i++) blade(256,284,i*.605,259-26*Math.abs(i)+r()*12,42+r()*10,129+22*r());
+  } else if(id===5) {
+    line(256,508,256,20,7,143);
+    for(let j=0;j<23;j++) for(const s of [-1,1]) {
+      if(r()<.07) continue;
+      const t=j/23, L=(147+82*Math.sin(t*4))*(.89+.14*r());
+      blade(256,458-t*399,s*(1.31-.5*t+r()*.13),L,5+r()*3,117+r()*43);
+    }
+    blade(256,114,0,100,9,151);
+  } else if(id===6) blade(256,506,.01,495,193,148);
+  else if(id===7) {
+    // Tiny overlapping leaves of a runner
+    for(let j=0;j<9;j++) blade(256,485-j*44,(j%2?1:-1)*1.01,105+110*r(),43,104+39*r());
+  } else {
+    const dense=id>=2;
+    line(256,505,249,87,dense?7:10);
+    for(let j=0;j<(dense?11:6);j++) {
+      const s=j%2?1:-1, t=j/(dense?11:6);
+      const x=256-7*t,y=471-324*t,X=x+s*(137-68*t+42*r()),Y=y-62-r()*40;
+      line(x,y,X,Y,4);
+      for(let i=0;i<(dense?9:5);i++) {
+        const f=(i+1)/(dense?9:5), a=s*(.66+(i%2?.81:-.64)+r()*.42);
+        blade(x+(X-x)*f,y+(Y-y)*f,a,(dense?53:94)*(1.24-.46*r()),dense?12:21,107+r()*56);
+      }
+    }
+    blade(249,128,0,112,21,152);
+  }
+}
+
+const radial=(a,d,y=0)=>new V(Math.cos(a)*d,y,Math.sin(a)*d);
+const move=(p,a,d,y)=>p.clone().add(radial(a,d,y));
+const dye=(rgb,k)=>rgb.map(x=>x*k);
+
+// At distance use a narrow base and retain the high point of the arch.
+// A single straight card from hub to tip loses most of a palm's height.
+function palmArc(b,hub,a,len,rise,drop,width,color) {
+  const side=radial(a+1.57,width), middle=move(hub,a,len*.5,rise*.5-drop*.25);
+  const tip=move(hub,a,len,rise-drop);
+  const n=radial(a,(drop-rise)/len,1).normalize();
+  const k=b.point(hub,n,color,2.375,1.498);
+  b.point(middle.clone().sub(side),n,color,2.252,1.375,.39);
+  b.point(middle.clone().add(side),n,color,2.498,1.375,.39);
+  const down=radial(a,(2*drop-rise)/len,1).normalize();
+  b.point(tip.clone().sub(side),down,color,2.252,1.252,.78);
+  b.point(tip.clone().add(side),down,color,2.498,1.252,.78);
+  b.face(k,k+2,k+1); b.face(k+1,k+2,k+3); b.face(k+3,k+2,k+4);
+}
+
+// A curved central rib with two independently shaded, drooping halves.
+function plume(b,base,a,len,rise,drop,width,col,id,steps,fold) {
+  const across=radial(a+Math.PI/2,1);
+  let last;
+  for(let j=0;j<=steps;j++) {
+    const t=j/steps, p=move(base,a,len*t,rise*t-drop*t*t);
+    const n=radial(a,(2*drop*t-rise)/len,1).normalize();
+    const first=b.point(p.clone().addScaledVector(across,-width).addScaledVector(n,-fold),n.clone().addScaledVector(across,-.45).normalize(),col,2+(id%4+.006)/4,1+((id>>2)+.994-.988*t)/4,t*.78);
+    if(fold) b.point(p,n,col,2+(id%4+.5)/4,1+((id>>2)+.994-.988*t)/4,t*.78);
+    b.point(p.clone().addScaledVector(across,width).addScaledVector(n,-fold),n.clone().addScaledVector(across,.45).normalize(),col,2+(id%4+.994)/4,1+((id>>2)+.994-.988*t)/4,t*.78);
+    if(j) for(let i=0;i<(fold?2:1);i++) {
+      b.face(last+i,last+i+1,first+i); b.face(first+i,last+i+1,first+i+1);
+    }
+    last=first;
+  }
+}
+
+export function rainTree(g,type,v,low) {
+  const palm=type==="acai", giant=type==="kapok", hand=type==="cecropia";
+  g.computeBoundingBox();
+  const H=g.boundingBox.max.y, p=g.attributes.position, idx=g.index?.array;
+  if(type==="banana") {
+    keepOnly(g,()=>false);
+    const b=builder(g), r=random(712+v);
+    const hub=new V(0,H*.34,0);
+    b.rod(new V(0,-.06,0),hub,.067,.046,[.104,.122,.031],low?3:6);
+    for(let i=0;i<7;i++) {
+      const a=i*2.4+.42*r(), t=i/6, len=H*(.59-.43*t*t)*(.84+.2*r());
+      const root=move(hub,a,.09,H*(t*.13-.06));
+      const tint=dye([.062,.13,.023],.67+.39*t+.13*r());
+      if(!low) b.rod(hub,root,.024,.014,[.128,.163,.044]);
+      plume(b,low?hub:root,a,len,H*(.58+.17*t),H*(.72-.54*t),H*.136,tint,i<3?9:8,low?2:4,low?0:H*.038);
+    }
+    b.finish([]);
+    g.scale(1,H/g.boundingBox.max.y,1);
+    return g;
+  }
+  // Keep the actual lower stem faces, including the leaning palm clump.
+  const Y=i=>p.getY(idx?idx[i]:i);
+  const keep=keepOnly(g,(u,j)=>u<0 && Math.min(Y(j),Y(j+1),Y(j+2))<=2.51);
+  const b=builder(g), {position:P,luv:uv,color:C}=g.attributes;
+  const r=random(7743+v*53), detail=random(319+v);
+  const wood=giant?[.35,.32,.255]:hand?[.42,.4,.31]:palm?[.24,.21,.15]:[.16,.12,.077];
+  const green=giant?[.077,.139,.035]:hand?[.1,.166,.047]:palm?[.061,.132,.034]:[.054,.119,.028];
+  const tops=[];
+  for(let i=0;i<P.count;i++) {
+    const y=P.getY(i);
+    if(y>2.51) {
+      const q=new V().fromBufferAttribute(P,i);
+      let ring=tops.find(box=>box.distanceToPoint(q)<(palm?.24:1.3));
+      if(!ring) tops.push(ring=new THREE.Box3());
+      ring.expandByPoint(q);
+    }
+    if(type==="scots") {
+      uv.setXY(i,-11,0); C.setXYZ(i,.87,.84,.8);
+      continue;
+    }
+    uv.setXY(i,palm||hand?-8:giant?-9:-10,0);
+    C.setXYZ(i,...wood);
+  }
+  const ends=tops.map(box=>box.getCenter(new V())).sort((a,b)=>b.y-a.y);
+  const base=ends[0]||new V(0,2.5,0);
+  if(type==="scots") {
+    scotsCrown(b,base,H,v,low);
+  } else if(palm) {
+    const stems=ends.slice(0,3);
+    const fronds=low ? Math.min(9,Math.floor((150-keep.length/3-6*stems.length)/(3*stems.length))) : 9;
+    for(const end of stems) {
+      const hub=end.clone(); hub.y+=.55;
+      b.rod(end,hub,.072,.044,[.126,.16,.031]);
+      for(let j=0;j<9;j++) {
+        const a=j*2.4+.32*r(), l=1.86+.7*r(), rise=2.25+1.18*r();
+        const drop=rise+1.27-.21*j, width=.43+.12*r(), tint=dye(green,.72+j*.063);
+        if(!low) plume(b,hub,a,l,rise,drop,width,tint,5,4,.24);
+        else if(Math.floor((j+1)*fronds/9)>Math.floor(j*fronds/9))
+          palmArc(b,hub,a,l,rise,drop,width,tint);
+      }
+    }
+  } else {
+    const radius=giant?.46:hand?.12:.25;
+    const center=move(base,v*2.4,.21,H*(giant?.78:hand?.81:.79)-base.y);
+    b.rod(base,center,radius*.77,radius*.23,wood,low?3:7);
+    const count=hand?5:8;
+    for(let i=0;i<count;i++) {
+      const t=i/(count-1), a=i*2.4+r()*.62;
+      const start=base.clone().lerp(center,t);
+      const reach=(giant?5.1:hand?1.46:3.13)*(.82+.27*r())*(1-.91*t*t*t);
+      const size=(giant?2.28:hand?.92:1.63)*(.86+.24*r());
+      const y=H*(giant?.84+.088*t:hand?.87+.077*t:.6+.29*t)+size*(r()-.5)*.26;
+      const elbow=move(start,a+(r()-.5)*.8,reach*.49,(y-start.y)*(hand?.22:.56));
+      const tip=move(start,a,reach,y-start.y), w=radius*(hand?.43:.49)*(1-.55*t);
+      const tint=dye(green,(.76+.37*t)*(.91+.17*r()));
+      if(low) {
+        const side=radial(a+1.57,w);
+        const n=radial(a,1,.26).normalize();
+        const k=b.point(start.clone().sub(side),n,wood);
+        b.point(start.clone().add(side),n,wood); b.point(tip,n,wood); b.face(k,k+1,k+2);
+      } else {
+        b.rod(start,elbow,w,w*.72,wood,5);
+        b.rod(elbow,tip,w*.75,w*.27,wood,4);
+      }
+      // Give every limb its own stream. Adding a stalk or skipping a
+      // liana must never rotate the next limb's far silhouette.
+      const crownSeed=random(49217+v*977+i*7919);
+      if(hand) {
+        for(let j=0;j<(low?5:9);j++) {
+          const yaw=a+2.4*j, rise=.22+.63*crownSeed();
+          const stalk=move(tip,yaw,.33,rise*.53);
+          if(!low) b.rod(tip,stalk,.014,.008,[.19,.17,.068]);
+          plume(b,low?tip:stalk,yaw,low?1.27:.94,low?rise*1.53:rise,.54,low?.56:.46,tint,4,low?1:2,low?0:.102);
+        }
+      } else {
+        for(let j=0;j<3;j++) {
+          const yaw=a+j*2.1+.36*crownSeed();
+          const fork=move(tip,yaw,size*.48,size*(crownSeed()-.31)*.47);
+          if(!low) b.rod(tip,fork,w*.33,.011,wood);
+          // The same outer sprays define both silhouettes. Nest smaller
+          // sprays below them up close instead of rescaling the entire tree.
+          const lift=(giant?.39:.64)+crownSeed()*.32;
+          const outer=move(fork,yaw,size*(.85+.28*crownSeed()),size*lift);
+          const side=radial(yaw+1.57,size*(.78+.21*crownSeed()),size*(crownSeed()-.5)*.72);
+          b.fan(move(tip,yaw,-size*.11,-size*.19),outer,side,tint,18+j%2);
+          if(!low) for(let k=0;k<3;k++) {
+            const angle=yaw+(k-1)*1.91+(detail()-.5)*.74, l=size*(.52+.36*detail());
+            const end=move(fork,angle,l,l*(lift+detail()*.54-.67));
+            const young=detail()<.035;
+            b.fan(fork,end,radial(angle+1.57,l*.64,(detail()-.5)*l),
+              young?[.19,.079,.032]:dye(tint,.82+.4*detail()),(k===1?16:18)+j%2,k===1?.12:0);
+          }
+        }
+      }
+      if(giant && !low && i%3===0) {
+        let q=elbow;
+        const length=2.4+detail()*3.2;
+        for(let j=1;j<=6;j++) {
+          const next=move(elbow,a+j*.89,.17,-length*j/6);
+          b.rod(q,next,.022,.018,[.064,.058,.018]);
+          if(j<5) b.fan(next,q,radial(a+j,.19),green,23);
+          q=next;
+        }
+      }
+    }
+    if(giant && !low) for(let j=0;j<6;j++) {
+      const a=j*1.047+detail()*.32, foot=radial(a,.65,-.065);
+      const ridge=radial(a,.39,.35);
+      for(const s of [-1,1]) {
+        const n=radial(a+s*1.1,1,.26).normalize();
+        const k=b.point(ridge,n,wood);
+        b.point(foot,n,dye(wood,.49)); b.point(radial(a+s*.37,.38,-.09),n,dye(wood,.66));
+        b.face(k,k+1,k+2);
+      }
+    }
+    if(!low && v%3!==1) {
+      let last=radial(v,radius,.06);
+      for(let j=1;j<=14;j++) {
+        const a=v+j*.27, at=radial(a,radius*(1.03-.19*j/14),j*.28);
+        b.rod(last,at,.017,.014,[.06,.056,.019]);
+        b.fan(last,move(at,a,.21,.19),radial(a+1.57,.24),green,23);
+        last=at;
+      }
+    }
+  }
+  // Soft saplings and climbing shoots share the tree batch. Keep the
+  // outer leaves tucked against the bole and below the driver's eye.
+  if(!low && !palm && type!=="scots" && v%4!==2) {
+    const shoots=random(529+v*319);
+    for(let j=0;j<(giant?3:2);j++) {
+      const a=v+j*2.76+shoots(), d=giant?.43:hand?.14:.26;
+      let root=radial(a,d,.015);
+      const height=.42+shoots()*.81;
+      for(let i=1;i<=4;i++) {
+        const joint=radial(a+.19*Math.sin(i),d+.065*i*.25,height*i/4);
+        b.rod(root,joint,.009,.005,[.045,.074,.015]);
+        const yaw=a+(i%2?1:-1)*(.75+shoots()*.7);
+        plume(b,joint,yaw,.23+.134*shoots(),.37,.28,.105,dye(green,.83+.32*shoots()),6,2,.034);
+        root=joint;
+      }
+    }
+  }
+  b.finish(keep);
+  // Match the original crown height without stretching the collision zone.
+  const pos=g.attributes.position, anchor=Math.max(2.51,base.y);
+  const scale=(H-anchor)/Math.max(.001,g.boundingBox.max.y-anchor);
+  for(let i=P.count;i<pos.count;i++) if(pos.getY(i)>anchor)
+    pos.setY(i,anchor+(pos.getY(i)-anchor)*scale);
+  g.computeBoundingBox();
+  return g;
+}
+
+// Both distances follow the same bent leader and branch tips. The twig
+// stream is separate so omitting the finer wood cannot move the outline.
+function scotsCrown(b,base,H,v,low) {
+  const r=random(319*v+289), twig=random(131*v+159);
+  const copper=[.318,.133,.054], dark=[.114,.073,.046];
+  let last=base, collar=base;
+  for(let i=0;i<9;i++) {
+    const t=i/8, a=i*2.4+.72*r(), w=.112-.093*t;
+    const next=move(base,v+.72*i,.37*t,(H*.949-base.y)*(i+1)/9);
+    if(!low) b.rod(last,next,w,w-.009,copper,5);
+    else if(i%3===2) {
+      b.rod(collar,next,w+.024,w-.009,copper);
+      collar=next;
+    }
+    const reach=(1.45+.55*r())*(1-.87*t*t);
+    const knee=move(last,a+.71*(i%2?1:-1),reach*.45,-.21+.22*r());
+    const end=move(last,a,reach,.26+.52*r());
+    const col=dye([.055,.112,.055],.73+.39*t+.17*r());
+    if(low) {
+      const n=radial(a,1,.24).normalize(), side=radial(a+1.57,.048);
+      const k=b.point(last.clone().sub(side),n,copper);
+      b.point(last.clone().add(side),n,copper); b.point(end,n,copper); b.face(k,k+1,k+2);
+      for(let j=0;j<2;j++) b.fan(move(end,a,-.63,-.29),move(end,a,.66,.84),
+        radial(a+1.57+j*1.23,.64,j*.4),dye(col,1.07),27);
+    } else {
+      const bend=knee.clone().lerp(end,.56); bend.y+=.21;
+      b.rod(last,knee,.051,.036,copper,4);
+      b.rod(knee,bend,.036,.025,dark);
+      b.rod(bend,end,.026,.013,dark);
+      for(let j=0;j<6;j++) {
+        const yaw=a+j*2.4, origin=j===0?knee:j===1?bend:end;
+        const shoot=move(origin,yaw,.23+.35*twig(),.09+.32*twig());
+        b.rod(origin,shoot,.015,.005,dark);
+        for(let k=0;k<3;k++) {
+          const dir=yaw+k*2.1+.3*twig();
+          b.fan(shoot,move(shoot,dir,.28+.21*twig(),.22+.4*twig()),
+            radial(dir+1.57,.34,.25*(twig()-.5)),dye(col,.84+.3*twig()),26+k%2,.069);
+        }
+      }
+    }
+    last=next;
+  }
 }

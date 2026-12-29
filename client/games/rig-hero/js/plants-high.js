@@ -9,12 +9,13 @@ const LEAVES = { value: null }, LEAVES_N = { value: null }, BARK = { value: null
 const at = f => new URL("../textures/high/" + f, import.meta.url);
 const picture = async f => { const r = await fetch(at(f)); if (!r.ok) throw new Error(f + " " + r.status); return createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" }); };
 
+const WILD = { value: null }, WILD_CUT = { value: new Float32Array(128).fill(.5) };
 const EXTRA = { value: null }, SPRAY_CUT = { value: new Float32Array(128).fill(.5) };
 let trees;
 let loading = null;
 // Resolves to `{ geo(type, v, low) }`, or to null with no connection.
 export function highPlants(aniso = 8) {
-  return loading || (loading = Promise.all([fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), sheet("leaves.webp", true, aniso), sheet("leaves-n.webp", false, aniso), stack("bark-", true, aniso), stack("bark-n-", false, aniso), import("./trees-high.js").then(async mod => { trees = mod; EXTRA.value = await mod.treeSheet(aniso,SPRAY_CUT.value); })])
+  return loading || (loading = Promise.all([fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), sheet("leaves.webp", true, aniso), sheet("leaves-n.webp", false, aniso), stack("bark-", true, aniso), stack("bark-n-", false, aniso), import("./trees-high.js").then(async mod => { trees = mod; [EXTRA.value,WILD.value] = await Promise.all([mod.treeSheet(aniso,SPRAY_CUT.value),mod.wildSheet(aniso,WILD_CUT.value)]); })])
     .then(([bin, a, b, c, d]) => { LEAVES.value = a; LEAVES_N.value = b; BARK.value = c; BARK_N.value = d; return new Plants(bin); })
     .catch(() => (loading = null)));
 }
@@ -106,10 +107,12 @@ class Plants {
   constructor(bin) {
     const n = new DataView(bin).getUint32(0, true); this.head = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, n))); this.bin = bin; this.start = 4 + n; CUT.value.set(this.head.cut);
   }
-  has(type) { return type === "birch" || type !== "cut" && type in this.head; }
-  far(type) { return type === "birch" || this.head[type][1].length > 0; }
+  custom(type) { return ["canopy","kapok","cecropia","acai","banana","scots"].includes(type); }
+  has(type) { return this.custom(type) || type === "birch" || type !== "cut" && type in this.head; }
+  far(type) { return this.custom(type) || type === "birch" || this.head[type][1].length > 0; }
   // `old`: the plant this one stands in for, whose height it keeps (a trunk is hit, and flown over, where the old one was)
   geo(type, v, low, old, trail = false) {
+    if (this.custom(type)) return trees.rainTree(this.dress(old.clone()),type,v,low);
     if (type === "birch") return trees.refine(this.dress(old.clone()), type, v, low);
     const list = this.head[type][low ? 1 : 0], k = v % list.length, [nv, ni, size] = list[k]; let o = this.start + list[k][3];
     const take = (T, n) => { const a = new T(this.bin, o, n); o += (n * T.BYTES_PER_ELEMENT + 3) & ~3; return a; };
@@ -156,36 +159,46 @@ class Plants {
 // a list, by picture and by how small it is drawn, that keeps as much of the picture as there was (made with the pictures).
 const CUT = { value: new Float32Array(128).fill(0.5) };
 const OUTLINE = `
+uniform sampler2D uWild;
+uniform vec4 uWildCut[32];
+vec3 rhPlate(vec2 st,float column) {
+  vec2 uv=vec2(column,.755)+fract(st)*.24;
+  // Keep wide footprints inside the bark cell, away from wet leaves.
+  vec2 dx=dFdx(st)*.24, dy=dFdy(st)*.24;
+  float k=min(1.,.0039*inversesqrt(max(1e-12,max(dot(dx,dx),dot(dy,dy)))));
+  return textureGrad(uWild,uv,dx*k,dy*k).rgb;
+}
 uniform sampler2D uExtra;
 uniform vec4 uSprayCut[32];
 // Limit the footprint on edge-on cards. At very coarse mips a single
 // sample otherwise mixes the crown with its neighbour or the bark row.
 // Both colour and shadow draws use this exact footprint and border.
 vec4 rhSpray(vec2 uv) {
-  vec2 st=uv-vec2(2.,0.);
+  vec2 st=uv-vec2(2.,step(1.,uv.y));
   vec2 dx=dFdx(st),dy=dFdy(st);
   float width2=max(dot(dx,dx),dot(dy,dy));
   // read one size sharper than usual: the leaves' own size is what keeps a crown from melting into sheets
   float scale=min(.5,.03125*inversesqrt(max(width2,1e-14)));
 #ifdef RH_CAST
   // a shadow picture needs the outline only: one plain read at that size, a small part of the cost
-  vec4 sampleRGBA=textureLod(uExtra,st,log2(max(1.,2048.*scale*sqrt(width2))));
+  float size=log2(max(1.,2048.*scale*sqrt(width2)));
+  vec4 sampleRGBA=uv.y>=1. ? textureLod(uWild,st,size) : textureLod(uExtra,st,size);
 #else
-  vec4 sampleRGBA=textureGrad(uExtra,st,dx*scale,dy*scale);
+  vec4 sampleRGBA=uv.y>=1. ? textureGrad(uWild,st,dx*scale,dy*scale) : textureGrad(uExtra,st,dx*scale,dy*scale);
 #endif
   vec2 edge=.5-abs(fract(st*4.)-.5);
   float fade=smoothstep(.0,min(.102,.004+3.*sqrt(width2)),min(edge.x,edge.y));
   return sampleRGBA*fade;
 }
-float sprayLimit(int i) { return uSprayCut[i/4][i%4]; }
+float sprayLimit(int i,bool wild) { return wild ? uWildCut[i/4][i%4] : uSprayCut[i/4][i%4]; }
 uniform float uCut[128]; float rhCutAt = 0.5;
 bool rhGone(float a, vec2 u) {
   if(u.x>1.5) {
     vec2 dx=dFdx(u)*1024., dy=dFdy(u)*1024.;
     float m=clamp(.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6),0.,6.);
-    int tile=int(clamp((u.x-2.)*4.,0.,3.))+4*int(clamp(u.y*4.,0.,3.));
+    int tile=int(clamp((u.x-2.)*4.,0.,3.))+4*int(clamp((u.y-step(1.,u.y))*4.,0.,3.));
     int base=tile*8+int(m);
-    rhCutAt=mix(sprayLimit(base),sprayLimit(base+1),fract(m));
+    rhCutAt=mix(sprayLimit(base,u.y>=1.),sprayLimit(base+1,u.y>=1.),fract(m));
     return a<rhCutAt;
   }
    vec2 dx = dFdx(u) * 4096.0, dy = dFdy(u) * 4096.0; float l = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-6), 0.0, 6.999); int k = (int(clamp(u.y * 4.0, 0.0, 3.0)) * 4 + int(clamp(u.x * 4.0, 0.0, 3.0))) * 8 + int(l); rhCutAt = mix(uCut[k], uCut[k + 1], fract(l)); return a < rhCutAt; }`;
@@ -194,7 +207,7 @@ bool rhGone(float a, vec2 u) {
 // together, by the same amount on both detail levels of a standing tree.
 const BARK_ORIGIN = `
 #ifdef USE_INSTANCING_COLOR
-  if(luv.x>2.49 && luv.y>.75 && instanceColor.r<.19) vLuv.x+=.25;
+  if(luv.x>2.49 && luv.y>.75 && luv.y<1. && instanceColor.r<.19) vLuv.x+=.25;
 #endif
 #ifdef USE_INSTANCING
   if (luv.x < -5.) vLp.xz += fract(instanceMatrix[3].xz * vec2(.213,.573));
@@ -231,7 +244,7 @@ const WIND = `
 export function highPlantMaterial(amp, nod, time, snowfall) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, alphaToCoverage: true });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uTime: time, uAmp: { value: amp }, uNod: { value: nod }, uExtra: EXTRA, uSprayCut: SPRAY_CUT, uLeaf: LEAVES, uLeafN: LEAVES_N, uBark: BARK, uBarkN: BARK_N, uCut: CUT, uSnowfall: snowfall }); shadeUniforms(sh.uniforms);
+    Object.assign(sh.uniforms, { uTime: time, uAmp: { value: amp }, uNod: { value: nod }, uWild: WILD, uWildCut: WILD_CUT, uExtra: EXTRA, uSprayCut: SPRAY_CUT, uLeaf: LEAVES, uLeafN: LEAVES_N, uBark: BARK, uBarkN: BARK_N, uCut: CUT, uSnowfall: snowfall }); shadeUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime, uAmp, uNod;\nattribute vec2 luv;\nattribute float flex;\nvarying float vExposure;\nvarying vec2 vLuv;\nvarying vec3 vLp, vLn;\nvarying float vShade;\n" + SHADE_GLSL)
       .replace("#include <color_vertex>", "#include <color_vertex>\n" + FALL_COLOR)
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvExposure = smoothstep(.12, .56, length(position.xz) / max(1., position.y) + .28 * normal.y + .019 * position.y); vLp = position; vLn = normal; vLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif" + BARK_ORIGIN + WIND);
@@ -252,10 +265,10 @@ if (vLuv.x >= 0.0) {
   if (extra) { vec2 q = max(abs(dFdx(vLuv)), abs(dFdy(vLuv))) * 1024.0; rhCover = mix(rhCover, clamp(t.a * 1.25 - 0.06, 0.0, 1.0), 0.75 * smoothstep(0.8, 4.0, max(q.x, q.y))); }
   if (rhCover < 0.05) discard;
   diffuseColor.rgb *= 1. + .115*(1.-vExposure);
-  rhThin = !extra ? 1. : vLuv.y>.75 ? 0. : vLuv.y<.25 ? .55 : 1.;      // (gold leaves are pale already: all of it burnt them out)
+  rhThin = !extra || (vLuv.y>=1. && vLuv.y<1.75) ? 1. : vLuv.y>.75 ? 0. : vLuv.y<.25 ? .55 : 1.;      // (gold leaves are pale already: all of it burnt them out)
   if(extra) {
     t.rgb/=max(.08,t.a);
-    if(vLuv.y<.5 || (vLuv.y<.75 && vLuv.x<2.75)) {
+    if((vLuv.y>=1. && vLuv.y<1.75) || vLuv.y<.5 || (vLuv.y<.75 && vLuv.x<2.75)) {
       vec2 slope=clamp((t.rb-.5)*2.28,vec2(-.85),vec2(.85));
       rhBump=normalize(vec3(slope,1.));
       t.rgb=t.g*(vLuv.y<.25 ? vec3(1.1,1.,.72) : vec3(.94,1.,.89));
@@ -264,6 +277,33 @@ if (vLuv.x >= 0.0) {
   diffuseColor.rgb *= t.rgb / ${MEAN.toFixed(2)};
   rhBu=vec2(vLuv.x,-vLuv.y);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.12, 0.4, t.g * (0.5 + 0.5 * vLn.y)) * 0.85);
+} else if (vLuv.x < -10.5) {
+  float blend=smoothstep(.32,.74,abs(normalize(vLn).x));
+  // Project onto each face before blending. Interpolating the two UVs
+  // pinched the scales into streaks along the diagonal of the trunk.
+  float warp=.018*rhN(vLp*8.);
+  vec2 front=vLp.xy+warp, side=vLp.zy+warp;
+  vec2 a=front*vec2(1.16,.69), b=side*vec2(1.16,.69);
+  vec2 c=front*vec2(1.34,.94), d=side*vec2(1.34,.94);
+  vec3 old=mix(rhPlate(a,.255),rhPlate(b,.255),blend);
+  vec3 young=mix(rhPlate(c,.505),rhPlate(d,.505),blend);
+  float peel=smoothstep(2.65,5.6,vLp.y+1.36*(rhN(vLp*3.)-.5));
+  rhBu=blend>.5?side:front;
+  rhBump=texture(uBarkN,vec3(rhBu,0.)).rgb*2.-1.;
+  diffuseColor.rgb*=mix(old,young,peel)*(.72+.48*rhN(vLp*43.));
+} else if (vLuv.x < -7.) {
+  vec2 st=vec2(dot(vLp.xz,vec2(.79,.61)),vLp.y);
+  rhBu=st;
+  vec3 grain=texture(uBark,vec3(st*.78,0.)).rgb;
+  rhBump=mix(rhBump,texture(uBarkN,vec3(st*.78,0.)).rgb*2.-1.,.48);
+  diffuseColor.rgb*=mix(vec3(.67),grain/.3,.56);
+  if(vLuv.x > -8.5) {
+    float ring=fract(vLp.y*5.7+.18*rhN(vLp*5.));
+    diffuseColor.rgb*=.61+.54*smoothstep(.0,.11,ring)-.21*smoothstep(.12,.23,ring);
+  } else {
+    float damp=rhN(vLp*vec3(4.,1.6,4.))+.19*rhN(vLp*18.)-.09*vLp.y;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.074,.017)*vShade,smoothstep(.52,.84,damp));
+  }
 } else if (vLuv.x < -5.) {
   vec2 a=vec2(vLp.x*.65,-vLp.y*.62), b=vec2(vLp.z*.65+.37,a.y);
   float blend=smoothstep(.33,.67,abs(vLn.x));
@@ -324,7 +364,7 @@ if (rhThin > 0.5) {
 export function highPlantDepth() {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uExtra = EXTRA; sh.uniforms.uSprayCut = SPRAY_CUT; sh.uniforms.uLeaf = LEAVES; sh.uniforms.uCut = CUT;
+    sh.uniforms.uWild = WILD; sh.uniforms.uWildCut = WILD_CUT; sh.uniforms.uExtra = EXTRA; sh.uniforms.uSprayCut = SPRAY_CUT; sh.uniforms.uLeaf = LEAVES; sh.uniforms.uCut = CUT;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 luv;\nvarying vec2 vLuv;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLuv = luv;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#define RH_CAST\nuniform sampler2D uLeaf;\nvarying vec2 vLuv;" + OUTLINE).replace("#include <map_fragment>", "if (vLuv.x >= 0.0 && rhGone(vLuv.x>1.5 ? rhSpray(vLuv).a : texture2D(uLeaf, vLuv).a, vLuv)) discard;");
   };
