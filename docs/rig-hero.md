@@ -87,6 +87,7 @@ node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 node client/games/rig-hero/tests/touch.mjs            # after touching a held control or the page's touch rules: pedals and pad come on and let go, the browser keeps out ("Touch check passed.")
+node client/games/rig-hero/tests/sound-start.mjs     # after touching how sound starts: heard from the first moment of a trail, a race and a derby, by an iPhone's rules ("Sound start check passed.")
 node client/games/rig-hero/tests/leave.mjs            # after touching sound, voice or pausing: leaving the game silences and pauses it, coming back works ("Leave check passed.")
 node client/games/rig-hero/tests/tips.mjs             # Settings, Tips and Announcements: each takes its own lines off, key answers stay ("Tips check passed.")
 node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, kerb or pavement mesh: rigs stand on what is drawn, not in it ("Stands-on check passed.")
@@ -346,19 +347,34 @@ up to a million triangles mid-trail; trail data is never let go of, so a 45 km t
   1.8 s), the home screen usable the first time after 1.1 s (was 1.6 to 1.8 s) and shown at 0.23 s on later openings.
 - Check: `node client/games/rig-hero/tests/open.mjs`. Not measured on a real phone.
 
-### The opening (`index.html`, `css/camp.css`; owner, 2026-12-28: "all the buttons are loaded, but not the actual rendering ... opening sequence ... look really cool for a couple seconds while you load the main menu")
-- A Wrangler nose on in the dark: headlights, light bar, the name, then it comes at you and its glare opens on the camp, the name
-  flying to its place on the home screen. It is there before any script and lasts 2.7 s, longer only while the camp is being built.
-- **It leaves when the camp is there** (`RH_OPENING.ready`, called in `js/home.js`; Low shows its camp live until the still is made), or after 12 s without
-  one. A tap, a key or a controller button ends it once there is a home screen, and presses nothing behind it (the menu is `inert`).
-- The friend's rig waits for it (`hold` in `js/camp.js`) and drives up as the view opens (owner: "I like to see it drive up"). On Low
-  and with reduced motion it stands there already, as before.
-- **Only opacity and transform move**, so the browser can go on drawing it while the page builds the camp. Keep it so.
+### The opening (`index.html`, `css/camp.css`; owner, 2026-12-28)
+- He wanted something to look at "while you load the main menu", then: "a dark garage with the silhouette of the Wrangler 392 with a really
+  cool looking start button, and you push the start button and then you hear the V8 crackle to life with some backfires or whatever, and the
+  garage lights come on, and the headlights ... Maybe get some exhaust, lit up". The line is his too: "Your warranty ends here."
+- **The button is there before any script and waits for ever.** The press is also what lets an iPhone make sound, so it is always asked
+  for, also where a browser would not need it. A press anywhere, a key or a controller button counts (a controller cannot open the sound).
+- From the press, in seconds: starter .08, catch .85, backfires .98 1.3 1.86, headlights 2.06, tubes 2.75, light bar and name 3.4, off to the
+  camp at 5. **The times are in three places** and must agree: `css/camp.css`, `tools/rig-hero/menu-sound/opening.py`, `LOOP`/`ROAR` in `index.html`.
+- It leaves when the camp is there (`RH_OPENING.ready`, called in `js/home.js`), idling on until then, or after 14 s without one. A tap
+  or key while it runs ends it once there is a home screen, and presses nothing behind it (the menu is `inert`).
+- **What is got ready behind the button**, in this order (`js/home.js`, `start`): the camp and the friend's rig, the garage with the player's
+  rig in it (`_shopReady`; not on Low or under 4 GB, for the memory), the files of the trail on the Drive button (`trailAhead`: into the
+  browser's cache only). First garage visit in software drawing: 5.9 s before, 2.9 s with it ready; the longest freeze 2.3 s before, 0.6 s now.
+  The camp stands still meanwhile (`held`), and the friend drives up as the view opens (`hold`; owner: "I like to see it drive up").
+- **Only opacity and transform move**, so the browser can go on drawing it while the page builds the camp. Keep it so. Never more than
+  three full flashes in a second. Reduced motion: no flashes or smoke, the lit picture and a fade.
 - Not for a link to a room or a trail, nor a split screen's halves. The checks (`?hook=1`) go without it unless they add `&opening=1`.
-- Reduced motion: the lit picture and a fade. It is silent, because a browser plays nothing before the first touch.
-- The picture is `art/opening.webp` (98 KB: dark, headlights, everything), made by `node tools/rig-hero/opening-shot.mjs` from the
-  game's own model. In the phone copy it goes inside `index.html`, which has no room for one more file.
-- Check: `node client/games/rig-hero/tests/opening.mjs`. Not seen on a real phone.
+- The picture is `art/opening.webp` (285 KB, five lights one above the other), made by `node tools/rig-hero/opening-shot.mjs` from the
+  game's own Wrangler standing in the Garage's own workshop. In the phone copy it goes inside `index.html`.
+- Its sound is `sounds/opening.m4a`, made by `menu-sound/opening.py`: the start, an idle that loops, the roar of leaving, one after the other in
+  one file. Pressed before the game has loaded, the page makes the sound card and leaves it in `window.RH_CARD` for `Sound.open`.
+- Checks: `tests/opening.mjs`, `tests/menu-music.mjs`. Not seen or heard on a real phone.
+
+### Menu music (`js/music.js`; owner, 2026-12-28: "some just nice trail music playing in the main menu too. Some Outwood type instrumental music")
+- `sounds/trail.m4a`, written for the game by `tools/rig-hero/menu-sound/tune.py`, which holds two more tunes to change it for. If the length
+  changes, so must `LOOP` in `js/music.js`.
+- It plays in every menu, fades out for a drive and gives its memory back (17 MB, decoded at 24 kHz), and goes on where it was after it.
+  Settings, Menu music: On, Quiet, Off. Not in a split screen, nor while voice chat is on. It goes through `Sound.gate`, so leaving the game stops it.
 
 ### Low graphics is the bare minimum (owner, 2026-12-26)
 The owner's iPad lagged on every setting, Low included: "if we change the graphics to low, I'm okay with you giving
@@ -904,9 +920,10 @@ The owner wants no breaks or damage, so no card may depend on something failing.
 - iPhone sound: the ring/silent switch mutes Web Audio. `Sound.unlock()` (every touch) sets `navigator.audioSession.type = "playback"` and keeps a silent looping `<audio>` playing so the game is heard on silent. Not yet confirmed on a real iPhone.
 - Leaving the game (`js/leave.js`; owner, 2026-12-28: "once you leave the game, the audio and everything stops", "even if you just go to a different tab ... ideally I guess the game would pause"). Before this only the silent `<audio>` was paused, and the Web Audio graph played its last notes on under the "playback" session.
   - Hidden, `pagehide` or `freeze`: the drive pauses (they come back to the pause menu), the audio context is suspended, the audio session goes back to "auto", the co-driver stops, and voice chat closes the microphone and shows as muted. Coming back, or a touch, undoes all but the pause.
-  - Told nothing (a copy inside another app): four seconds of timers without a frame silence it too, without the pause.
+  - Told nothing (a copy inside another app): four seconds of timers without a frame shut the gate only (a busy phone does that too, and a suspended card may need a tap to come back); after twenty it counts as gone.
   - Last guard: `Sound.gate`, the way out, closes by the audio clock three seconds after the last frame, with no script needed. Any new sound must go through `Sound.master`, or it escapes this.
   - Not tried on a real iPhone.
+- Sound that came on partway through a drive (owner, 2026-12-28: "the audio starts off and then I'll be in the demolition, and partway through it will turn on"). An iPhone starts sound only from a tap that holds still, not from a finger that slid (WebKit bugs 212117, 248265), and the audio context was first made when the trail had loaded, so it waited for a key to be tapped. Now `Sound.open()` makes it on the first tap in the menu (`Sound.card`), and `Sound.start()` builds the engine into it.
 - Sound pass (2026-12-24, Matt: "Engine and tire sound pass", each car sounding like itself, especially the V10 and the Group B cars). Still no sound files, and still nobody has listened to it: the checks measure levels and spectra only.
   - Engine (`js/engine-sound.js`): two tables. `LAY` is the voice a cylinder layout gives; `TUNE` is each rig's own engine by rig id (pipe notes, rasp, cam lope, fixed resonances, induction howl, gear whine, limiter, shift cut, pops, anti-lag, blow-off kind, loudness). A new vehicle needs no entry (it gets its layout's voice); add one to `TUNE` to make it its own. The sound code keys on the rig id so `ENGINES` in `js/rigs.js` did not change.
   - The loops: up to five per engine, spread from idle to redline (`points`), each baked for its revs and cross-faded, so no loop is played far from the speed it was made for (before: two loops, one stretched up to five times for the V10). Each exhaust pulse is a puff plus a ringing pipe; the puff takes over as revs rise, which is what gives the firing note its harmonics (the V10's scream, the flat six's wail). Fixed resonances (`fm`) sit after the drive stage and do not move with revs.

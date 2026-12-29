@@ -96,6 +96,10 @@ export function reader(dir, meta) {
   read.ahead = files => { for (const f of files) if (f && !early.has(f)) { const p = get(f); p.catch(() => {}); early.set(f, p); } };
   return read;
 }
+// What a trail needs before it can be driven: its far ground, its picture and the ground round the start.
+const firstFiles = meta => [meta.far.file, ...meta.mid.packs.map(p => p.h), meta.color && meta.color.file, meta.city && meta.city.file, ...meta.near.packs.filter(p => p.s0 < 700).flatMap(p => [p.h, p.s])];
+// The trail on the Drive button, brought down while the start screen stands (js/home.js): into the browser's cache, not kept in memory.
+export async function trailAhead(id) { const dir = DATA + groundOf(id) + "/", meta = await (await fetch(dir + "meta.json")).json(), read = reader(dir, meta), files = firstFiles(meta).filter(Boolean); for (const f of files) await read(f); }
 export async function picture(data, type = "image/jpeg") {
   const blob = new Blob([await data], { type });
   const bmp = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
@@ -153,7 +157,7 @@ export class Game {
     const rigP = loadRig(this.rig, { low: this.settings.quality === "low" }), rig2P = this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low" }).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
     const meta = await (await fetch(dir + "meta.json")).json(); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; } if (this.derbySetup) meta.clay = true;
     const read = reader(dir, meta), world = this.world = new World(meta, read);
-    read.ahead([meta.far.file, ...meta.mid.packs.map(p => p.h), meta.color && meta.color.file, meta.city && meta.city.file, ...meta.near.packs.filter(p => p.s0 < 700).flatMap(p => [p.h, p.s])]); if (this.app.logStart && !this.derbySetup) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
+    read.ahead(firstFiles(meta)); if (this.app.logStart && !this.derbySetup) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
     await world.init();
     if (meta.drag || meta.free || meta.paved) this.jobsMode = false;      // jobs are for trails
     const canRace = !(meta.drag || meta.free || meta.arena || meta.paved && meta.paved.rally || world.cross && world.cross.ferry); if (!canRace) this.raceSetup = null;      // a race needs a line from a start to a finish (and nobody races for a ferry)

@@ -33,7 +33,7 @@ await page.evaluate(() => window.dispatchEvent(new Event("pagehide"))); await si
 // told it was closed, never told it was opened again: a touch is enough
 await page.evaluate(() => window.dispatchEvent(new Event("pagehide"))); await silent("closed again"); await page.touchscreen.tap(200, 5); assert.ok(await on(), "a touch brings the sound back"); if ((await now()).paused) await resume(); console.log("ok   a touch");
 // a copy inside another app, told nothing: only the frames stop
-await page.evaluate(() => window.__frames(false)); await page.waitForTimeout(5500); await silent("no more frames", false); await page.evaluate(() => window.__frames(true)); assert.ok(await on(), "frames again, sound again"); console.log("ok   no frames");
+await page.evaluate(() => window.__frames(false)); await page.waitForTimeout(5500); { const r = await now(); assert.ok(r.gate < 0.01 && r.ctx === "running" && !r.paused, "no more frames: silent, the sound card kept " + JSON.stringify(r)); } await page.waitForTimeout(16000); await silent("no frames for twenty seconds: gone"); await page.evaluate(() => window.__frames(true)); assert.ok(await on(), "frames again, sound again"); await resume(); console.log("ok   no frames");
 // stopped so dead that no script runs: the way out closes by the sound card's clock
 const dead = await page.evaluate(() => { const t = performance.now(); while (performance.now() - t < 5000); return new Promise(r => setTimeout(() => r(0), 0)).then(() => window.__rh.sound.gate.gain.value); }), dip = await page.evaluate(() => window.__rh.sound.ctx.state);
 assert.ok(dead < 0.5, "no script for five seconds: closed " + dead); assert.equal(dip, "running"); assert.ok(await on(), "and open again"); console.log("ok   stopped dead");
