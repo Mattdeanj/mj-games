@@ -12,7 +12,7 @@ import { RockMarks } from "./rock-marks.js";
 import { RIG, PRESSURES, engineOf } from "./rigs.js";
 import { MODES, MUD, ASPHALT } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
-import { buildRig, loadRig } from "./rig-model.js";
+import { buildRig, loadRig, shareKit } from "./rig-model.js";
 import { plainDrivers } from "./driver.js";
 import { mend } from "./mechanic.js";
 import { Cannon, SWING } from "./cannon.js";
@@ -151,7 +151,7 @@ export class Game {
     this.s = 0; this.backM = 0; this.pi = 0; this.stage = -1; this.checkS = 0; this.cam = 0; this.camYaw = 0; this.camPitch = 0; this.drag = null; this.orbit = 0;
     this.uses = { "traction-boards": 3, shovel: 3, "spare-tire": 1, "zip-ties": 1, "rooftop-tent": 1, "tow-strap": this.gear.has("tow-strap") ? 1 : 0 };
     this.coach = new Coach(); this.mateFor = null; this.pullS = null; this._ha = [0, 0, 0]; this._hb = [0, 0, 0]; this.bends = null; this.bendN = 0; this.bendTold = 0; this.hintCool = 0; this.busy = 0; this.busyWhat = ""; this.drone = 0; this.acc = 0; this.offT = 0; this.stageResets = 0; this.stageLog = [];
-    this._frame = this._frame.bind(this);
+    this._frame = this._frame.bind(this); this.kit = shareKit();      // what every rig in this drive has in common (js/rig-model.js)
   }
 
   async load(progress) {
@@ -159,7 +159,7 @@ export class Game {
     progress(0.05, "Reading the map");
     plainDrivers(this.settings.quality === "low");
     // the rigs do not wait for the map: their models come down while it is read
-    const rigP = loadRig(this.rig, { low: this.settings.quality === "low" }), rig2P = this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low" }).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
+    const rigP = loadRig(this.rig, { low: this.settings.quality === "low", kit: this.kit }), rig2P = this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low", kit: this.kit }).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
     const meta = await (await fetch(dir + "meta.json")).json(); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; } if (this.derbySetup) meta.clay = true;
     const read = reader(dir, meta), world = this.world = new World(meta, read);
     read.ahead(firstFiles(meta)); if (this.app.logStart && !this.derbySetup) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
@@ -170,7 +170,7 @@ export class Game {
     progress(0.3, "Laying out the trail");
     const total = Math.max(1, meta.near.packs.filter(p => p.s0 < 700).length); let got = 0;
     const jobs = meta.near.packs.map((p, i) => p.s0 < 700 ? world.loadPack(i).then(() => progress(0.3 + 0.45 * (++got / total), "Laying out the trail")) : null);
-    const [asset, img, asset2] = await Promise.all([rigP, meta.color ? picture(read(meta.color.file)).catch(() => null) : null, rig2P || (this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low" }).catch(e => (console.error(e), null)) : null), ...jobs, world.want(0)]);
+    const [asset, img, asset2] = await Promise.all([rigP, meta.color ? picture(read(meta.color.file)).catch(() => null) : null, rig2P || (this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low", kit: this.kit }).catch(e => (console.error(e), null)) : null), ...jobs, world.want(0)]);
     progress(0.8, "Building the scene");
     const q = this.q = this.settings.quality === "low" ? 0.6 : 1.25;
     const canvas = this.app.canvas;
@@ -185,6 +185,7 @@ export class Game {
     if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.biome, CALM, +this.app.params.get("clouds") || 2048);
     this.rain = !!this.sky.weather.rain; if (this.sky.weather.rain || this.sky.weather.snow) this.fall = new Weather(scene, this.sky.weather.snow ? "snow" : "rain", this.settings.quality === "low" ? 400 : 900);
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(4096); { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
+    if (this.settings.quality === "medium") { const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(4096, 4096, Object.assign(near, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm): 96 MB, not 128, and the shadows it draws are the same
     NATURAL.value = this.settings.quality === "high" ? 1 : 0; r.toneMappingExposure = this.settings.quality === "high" ? 1.0 : 0.82;
     if (this.settings.quality === "high") { this.cascade = new SunCascade(scene, this.sky); const h = scene.children.find(o => o.isHemisphereLight); const pale = DRY_LIGHT.includes(meta.biome) || meta.city || (meta.paved && meta.paved.street); this.sky.sun.intensity *= pale ? 1.2 : 1.5; if (h) h.intensity *= pale ? 0.9 : 1.1; }      // more sun and less sky than the other settings: the shade under things is drawn here, so it need not be faked
     this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0", this.settings.quality === "low", this.settings.quality === "high");
@@ -840,11 +841,11 @@ export class Game {
   // Eject: the Tumbler is finished and its driver rides on with the two front wheels, as the Batpod (js/batpod.js).
   async ejectPod() {
     if (this.pod || !this.rig.jet || this.done || this._ejecting) return; if (this.derby) return void this.derby.launch(); if (this.brawl && this.brawl.on) return void this.brawl.launch(); this._ejecting = true;
-    let asset; try { asset = this.stock.has(POD) ? this.stock.take(POD) : await loadRig(POD, { low: this.settings.quality === "low" }); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Batpod would not release.", 3); return; }
+    let asset; try { asset = this.stock.has(POD) ? this.stock.take(POD) : await loadRig(POD, { low: this.settings.quality === "low", kit: this.kit }); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Batpod would not release.", 3); return; }
     this._ejecting = false; if (this.heat || this.gone || this.pod) return; this.podOut(asset, leave(this.veh)); this.hud.say("Batpod away. The Tumbler is gone.", 4);
   }
   // Models a Tumbler may need at any moment, for as many of them as there are here (js/batpod.js).
-  get stock() { return this._stock || (this._stock = new Stock(this.settings.quality === "low")); }
+  get stock() { return this._stock || (this._stock = new Stock(this.settings.quality === "low", this.kit)); }
   // go: what sets it on its way (leave, js/batpod.js), worked out while it was still the Tumbler.
   podOut(asset, go) {
     const v = this.veh, at = v.p.slice(); if (this.convoy && this.convoy.strap) this.convoy.unstrap(); v.winch = null; this.recovery && this.recovery.clear && this.recovery.clear();
@@ -862,7 +863,7 @@ export class Game {
   // Reset Tumbler: the Batpod is traded back for a whole Tumbler, where the Batpod stands.
   async resetTumbler(own) {
     if (!this.pod || this.done && !own || this._ejecting || this.heat && !own) return; this._ejecting = true;
-    let asset; try { asset = this.stock.has(this.rig) ? this.stock.take(this.rig) : await loadRig(this.rig, { low: this.settings.quality === "low" }); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Tumbler would not come back.", 3); return; }
+    let asset; try { asset = this.stock.has(this.rig) ? this.stock.take(this.rig) : await loadRig(this.rig, { low: this.settings.quality === "low", kit: this.kit }); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Tumbler would not come back.", 3); return; }
     const v = this.veh, m = v.m, fx = -m[6], fz = -m[8], heading = Math.atan2(fx, -fz), at = [v.p[0], v.p[2]];
     this.scene.remove(this.model.root); if (this.wreck) { this.wreck.clear(); this.wreck = null; }
     v.winch = null;
@@ -1007,7 +1008,7 @@ export class Game {
   async _driver(d) {
     const rig = RIG[d.rig] || this.rig; if (this.remotes.has(d.id) || !this.net) return;
     this.remotes.set(d.id, null);                       // the seat is taken while the model loads
-    let asset = null; try { asset = await loadRig(rig, { low: this.settings.quality === "low" }); } catch (e) { console.error(e); }
+    let asset = null; try { asset = await loadRig(rig, { low: this.settings.quality === "low", kit: this.kit }); } catch (e) { console.error(e); }
     if (this.gone || !this.remotes.has(d.id) || this.remotes.get(d.id)) return;
     if (!asset) { this.remotes.delete(d.id); return; }
     if (rig.jet) this.stock.fill(POD, [...this.remotes.values()].filter(q => q && q.rig.jet).length + 1 + (this.rig.jet ? 1 : 0));      // (before it is wanted: a Tumbler can turn into the Batpod at any moment)
@@ -1395,7 +1396,7 @@ export class Game {
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
     for (const k of ["cascade", "check", "regroup", "jungle", "night", "hill", "reflect", "clouds", "surround", "post", "jobs", "race", "convoy", "mechanic", "model", "view", "grass", "stones", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "line3", "sky", "hud"]) if (this[k]) this[k].dispose();
-    if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.kit.dispose();
     if (this.amb) { this.amb.dispose(); if (this.sound.amb === this.amb) this.sound.amb = null; }
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

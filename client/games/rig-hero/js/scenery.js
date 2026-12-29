@@ -101,13 +101,13 @@ export function buildSky(scene, renderer, biome, time, weather, plain = false) {
   // reflections for paint and glass, from the same sky
   const envScene = new THREE.Scene(); envScene.add(dome.clone());
   const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(S.horizon).multiplyScalar(0.45) })); ground.position.y = -30; envScene.add(ground);
-  const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromScene(envScene, 0.02).texture; pm.dispose(); ground.geometry.dispose(); ground.material.dispose();
+  const pm = new THREE.PMREMGenerator(renderer); const envRT = pm.fromScene(envScene, 0.02), env = envRT.texture; pm.dispose(); ground.geometry.dispose(); ground.material.dispose();
   scene.environment = env;
   return {
     S, sunK, weather: W, sunDir, dome, sun, follow(p, cam) {
       dome.position.copy(cam); if (!still) mat.uniforms.uT.value = performance.now() / 1000;
       sun.target.position.set(p[0], p[1], p[2]); sun.position.set(p[0] + sunDir.x * 160, p[1] + sunDir.y * 160, p[2] + sunDir.z * 160);
-    }, dispose() { env.dispose(); mat.dispose(); }
+    }, dispose() { envRT.dispose(); mat.dispose(); sun.dispose(); }      // (the sun's shadow picture is the biggest thing a drive holds, 128 MB: left behind, a few drives in a row fill a phone)
   };
 }
 

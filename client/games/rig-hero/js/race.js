@@ -54,11 +54,11 @@ export class Race {
   }
   // the computer's rigs: built before the first frame, like the player's own
   async load() {
-    if (!this.lead) { this.assets = new Map(); for (const c of this.setup.cars) if (RIG[c.rig]) try { this.assets.set(c.rig, await loadRig(RIG[c.rig], { low: this.g.settings.quality === "low" })); } catch (e) { console.error(e); } return; }
+    if (!this.lead) { this.assets = new Map(); for (const c of this.setup.cars) if (RIG[c.rig]) try { this.assets.set(c.rig, await loadRig(RIG[c.rig], { low: this.g.settings.quality === "low", kit: this.g.kit })); } catch (e) { console.error(e); } return; }
     const g = this.g, names = new Map(), all = [], others = () => { const T = g.city && g.city.traffic; if (!T) return this.field; all.length = 0; all.push(...this.field, ...T.along(this.w)); return all; };      // in a city its cars are in the way like any rig
     for (let k = 0; k < this.setup.cars.length; k++) {
       const c = this.setup.cars[k], rig = RIG[c.rig]; if (!rig) continue;
-      let asset; try { asset = await loadRig(rig, { low: this.g.settings.quality === "low" }); } catch (e) { console.error(e); continue; }
+      let asset; try { asset = await loadRig(rig, { low: this.g.settings.quality === "low", kit: this.g.kit }); } catch (e) { console.error(e); continue; }
       const n = (names.get(rig.name) || 0) + 1; names.set(rig.name, n);
       const r = new Racer(this.w, rig, c.gear, this.setup.level, { finish: this.fin, others, line: g.city ? g.city.raceLine() : null, seed: k + 1, name: n > 1 ? rig.name + " " + n : rig.name });
       r.veh.rain = g.rain; r.color = COLORS[k % COLORS.length];
