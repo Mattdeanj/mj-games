@@ -49,7 +49,7 @@ export class Derby extends Arena {
     add({ rig: g.rig, veh: g.veh, model: g.model, name: "You", you: true, man: true }, 0);
     const names = new Map([[g.rig.name, 1]]), seats = this.link ? [] : this.setup.cars;      // (with other people in the pit, who else there is comes later: field)
     for (let k = 0; k < seats.length; k++) {
-      const rig = RIG[seats[k].rig]; if (!rig) continue; let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); continue; }
+      const rig = RIG[seats[k].rig]; if (!rig) continue; let asset; try { asset = await loadRig(rig, { kit: g.kit }); } catch (e) { console.error(e); continue; }
       const gear = new Set([...(seats[k].gear || []), ...(rig.comes || [])]), veh = new Vehicle(rig, gear, this.w, {}), n = (names.get(rig.name) || 0) + 1; names.set(rig.name, n); veh.rain = g.rain;
       const model = buildRig(rig, veh, gear, asset), c = { rig, veh, model, name: n > 1 ? rig.name + " (" + n + ")" : rig.name }; g.scene.add(model.root);
       add(c, k + 1); c.drv = new DerbyDriver(this.setup.level, (this.setup.seed || 1) + k * 13); if (c.rig.cannon && this.setup.weapons) aimGun(c.veh); else if (c.arms.length && this.setup.weapons) { c.armed = true; } c.tag = plate(c); g.scene.add(c.tag);
@@ -83,7 +83,7 @@ export class Derby extends Arena {
       const c = { rig: r.rig, veh: r.veh, model: r.model, name: r.name, far: true, man: true, id: r.id, no: n, r }; r.delay = 0.07; this._add(c, k + 1); c.k = k; cars.push(c);
     }
     for (let j = 0; j < S.rivals.length; j++) {
-      const rig = RIG[S.rivals[j].rig]; if (!rig) continue; let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); continue; } if (g.gone) return;
+      const rig = RIG[S.rivals[j].rig]; if (!rig) continue; let asset; try { asset = await loadRig(rig, { kit: g.kit }); } catch (e) { console.error(e); continue; } if (g.gone) return;
       const k = S.men.length + j, m = (names.get(rig.name) || 0) + 1; names.set(rig.name, m); const name = m > 1 ? rig.name + " (" + m + ")" : rig.name, r = new RemoteRig(g, { id: "c" + k, name, rig: rig.id, gear: [...(S.rivals[j].gear || []), ...(rig.comes || [])] }, rig, asset), c = { rig, veh: r.veh, model: r.model, name, far: !link.leads, id: r.id, r }; r.veh.rain = g.rain; r.delay = 0.09; r.model.root.visible = true; r.near = g.net.local;
       this._add(c, k + 1); c.k = k; if (!c.far) { c.drv = new DerbyDriver(S.level, S.seed + k * 13); if (S.weapons && rig.cannon) this.aim(c); } cars.push(c);
     }

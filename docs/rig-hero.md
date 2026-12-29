@@ -328,6 +328,25 @@ device. A phone's browser pays for every draw call, so a change that saves trian
 Still to do, largest first: the rig model is about 110 draw calls and is drawn twice (once for shadows); near ground is
 up to a million triangles mid-trail; trail data is never let go of, so a 45 km trail ends up holding about 100 MB.
 
+### Memory (owner, 2026-12-28: "when it first rendered the first time, it crashed. Brought me back to the intro")
+
+A phone closes and reopens a page that holds too much, and it comes back at the start screen. The biggest derby (five armed rivals) was
+the last straw, not the cause: every drive on every map left the sun's shadow picture behind, so three or four drives without a reload
+filled the phone. Counted on Medium at a phone's size, in a headless browser (what is asked for, not what a real chip rounds it up to):
+
+| Graphics memory, MB | Before | Now |
+| --- | --- | --- |
+| The biggest pit, first thing | 276 | 214 |
+| The same pit straight after | 417 | 218 |
+| Left behind by each drive, any map | 137 | 0 to 1 |
+
+- `sky.dispose` lets go of the sun and its shadow, and of the sky's reflection whole (disposing a render target's texture frees nothing).
+- **The rigs of one drive share the studio probe** (`shareKit` in `js/rig-model.js`, `game.kit`): one, not one a rig. Every `loadRig` for a drive passes `kit`.
+- On Medium the shadow picture sorts by a 16-bit depth: 32 MB less, and at most 2 of 255 steps of colour different anywhere.
+- RULE: `node tests/memory.mjs` after adding anything that makes a picture, a light with a shadow or a render target. `LIST=1` names what is held.
+- High is for computers: its pit holds 700 MB, and its rock and ground pictures (145 MB) are kept from drive to drive on purpose. They do not add up.
+- Not seen on a real phone. If a page is still closed, next: the shadow picture itself (96 MB), and the ground's two photo sets (21 MB).
+
 ### Loading a trail (owner, 2026-12-26: "it takes a long time for maps to load")
 - A trail's files are asked for together (`read.ahead` in `js/game.js`): far ground, mid sheets, the ground round the
   start, the picture and the city, where each step of the load used to fetch its own and wait.
