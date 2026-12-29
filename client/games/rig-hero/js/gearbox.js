@@ -57,6 +57,8 @@ const BOX = {
   "toyota-supra-mk4": ["manual", 6, [3.827, 2.36, 1.685, 1.312, 1, 0.793]],        // Getrag V160
   "grave-digger": ["auto", 2, [1.8, 1]],                                           // two-speed, as monster trucks run
   "m1-abrams": ["auto", 4, [5.877, 3.021, 1.891, 1.278], 4],                      // Allison X1100-3B
+  bulldozer: ["auto", 3, [3.2, 1.8, 1]], excavator: ["auto", 1, [1]],                // three speeds through a torque converter; hydraulic motors
+  "apache": ["auto", 1, [1]],                                                      // the rotor turns at one speed
   "ibex-walker": ["auto", 1, [1]],                                                 // no gears: pumps and rams
   "batpod": ["seq", 6, [2.6, 1.9, 1.5, 1.25, 1.1, 1], 6]                           // estimated: a motorcycle box
 };

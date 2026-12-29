@@ -56,8 +56,9 @@ export class Tracks {
     const pt = (x, h, z, kind) => { if (x) P.push([-x, h, z, kind]); P.push([x, h, z, kind]); };
     for (const z of [-veh.a, -veh.a * 0.33, veh.b * 0.33, veh.b]) pt(in_, veh.clr, z, "belly");
     pt(0, veh.clr, F + 1.1, "belly"); pt(in_, veh.hApp, F + 0.45, "bumper"); pt(in_, veh.hApp + 0.35, F, "bumper"); pt(in_, veh.hDep, Z - 0.3, "bumper"); pt(in_, veh.hDep + 0.4, Z, "bumper");
-    for (const z of [F + 0.5, (F + Z) / 2, Z - 0.1]) pt(w - 0.05, 1.32, z, "body");
-    pt(1.35, veh.rig.roof, -1.3, "roof"); pt(1.35, veh.rig.roof, 1.9, "roof");
+    const [sill, rx, rf, rb] = T.hull || [1.32, 1.35, -1.3, 1.9];      // how high its sides are, and the corners of its roof: to the side, ahead, behind
+    for (const z of [F + 0.5, (F + Z) / 2, Z - 0.1]) pt(w - 0.05, sill, z, "body");
+    pt(rx, veh.rig.roof, rf, "roof"); pt(rx, veh.rig.roof, rb, "roof");
     veh.points = P.map(p => ({ x: p[0], y: y(p[1]), z: p[2], kind: p[3], touching: false }));
     veh.bumperY = y(0.95);
   }
@@ -192,7 +193,7 @@ export class Tracks {
     V.afloat = V.wetVol * 1000 / mass; const F = [0, 0, 0];
     if (wade > (V.snorkel ? 2.2 : FORD) && V.stalled <= 0) { V.engineWater += h; if (V.engineWater > 1.6) { V.stalled = 6; V.engineWater = 0; V._hit(18, "water"); V.events.push({ type: "stall" }); } } else V.engineWater = Math.max(0, V.engineWater - h * 0.5);
     if (V.stalled > 0) V.stalled -= h; if (V.nitro > 0) V.nitro -= h;
-    lines(V, F, at, h, dAbs);
+    lines(V, F, at, h, dAbs); if (V.tool) V.tool.sub(at, input);
 
     // ---- 5. move
     F[0] += Fx; F[1] += Fy; F[2] += Fz; carry(V, F, [Tx, Ty, Tz], h);

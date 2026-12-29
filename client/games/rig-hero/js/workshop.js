@@ -19,6 +19,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 
 export const ROOM = { x: 6.4, z: 7.6, h: 4.7 };      // half width, half length, height of the ceiling
+export const YARD = { z: -ROOM.z - 12.5, r: 9 };      // the work yard: how far out its middle is, and how much ground round that is clear, m
 export const DOOR = { x: 2.35, h: 3.85 };      // the open door in the front wall (-Z): half width, height
 const NIGHT = new THREE.Color("#4d5478"), TAU = Math.PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -57,6 +58,7 @@ const ring = (R, r, n = 20, m = 8) => new THREE.TorusGeometry(R, r, m, n);
 function bar(a, b, r, n = 8) { const d = b.clone().sub(a), g = cyl(r, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize())); return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); }
 const hose = (pts, r, n = 16, m = 7) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p))), n, r, m);
 
+const indexed = g => { const n = g.attributes.position.count; return g.setIndex(Array.from({ length: n }, (_, i) => i)); };
 // Shapes gathered by finish, then merged: one mesh for each finish.
 class Kit {
   constructor(mats) { this.detail = !!mats.alloy; this.mats = mats; this.lists = {}; this.at = new THREE.Matrix4(); }
@@ -235,6 +237,17 @@ function lotArt(x, w, h) {
   }
   const g=x.createLinearGradient(0,0,0,h);
   g.addColorStop(0,"#39271f"); g.addColorStop(.76,"#1a101200"); x.fillStyle=g; x.fillRect(0,0,w,h);
+}
+// The work yard's dirt, 148 m across: pale where it is dry, dark where it is damp, and crossed by the prints of tracks a hand wide.
+function yardArt(x, w, h) {
+  const R = rnd(58), k = w / 148, C = w / 2; x.fillStyle = "#6d4a35"; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) pool(x, R() * w, R() * h, k * (1.5 + R() * 8), k * (1 + R() * 4), i % 2 ? "#a5765244" : "#2d1c1444");
+  for (let i = 0; i < 9000; i++) { x.fillStyle = i % 2 ? "#e2b68a2e" : "#1a100c3c"; const d = 0.6 + R() ** 3 * 2.4; x.fillRect(R() * w, R() * h, d, d); }
+  for (let i = 0; i < 13; i++) {      // a machine has been across: two bands of cleat marks, bending
+    const a = i ? R() * TAU : Math.PI / 2, off = i ? (R() - 0.5) * 26 : 0, bend = i ? (R() - 0.5) * 0.02 : 0.002;
+    x.save(); x.translate(C, C); x.rotate(a); x.translate(0, off * k); for (const s of [-1.25, 1.25]) for (let d = i ? -34 : 2; d < 34; d += 0.55) { x.save(); x.translate(d * k, (s + bend * d * d) * k); x.rotate(Math.atan(2 * bend * d)); x.fillStyle = "#20130d55"; x.fillRect(-0.12 * k, -0.33 * k, 0.24 * k, 0.66 * k); x.fillStyle = "#d9a87c24"; x.fillRect(0.12 * k, -0.33 * k, 0.12 * k, 0.66 * k); x.restore(); } x.restore();
+  }
+  pool(x, C, C, 5 * k, 7 * k, "#2a1a1230");
 }
 function skyArt(x, w, h, night) {
   const g = x.createLinearGradient(0, 0, 0, h); (night ? [[0, "#070a14"], [0.5, "#121a30"], [0.86, "#2c2b48"], [1, "#3c3350"]] : [[0, "#2b3a55"], [0.45, "#6d6a80"], [0.72, "#d08a5e"], [0.9, "#f2b765"], [1, "#f6cf8c"]]).forEach(([a, c]) => g.addColorStop(a, c)); x.fillStyle = g; x.fillRect(0, 0, w, h); const R = rnd(17);
@@ -489,15 +502,15 @@ function escarpment(Z) {
   }
   g.setAttribute("color",tint); g.computeVertexNormals(); return g;
 }
-function desert(k,Z) {
+function desert(k,rail,Z) {
   const R=rnd(891);
   k.add("mesa","#ffffff",escarpment(Z));
   for(const s of [-1,1]) {
     for(let i=0;i<8;i++){
       const z=Z-.6-i*2.4;
-      k.add("matte","#866342",box(.15,.045,.151),s*8.2,1.15,z);
-      for(const y of [.48,.95]) k.add("matte","#242222",rodX(.021,.027,6),s*8.13,y,z);
-      if(i%3===0) k.add("matte","#674629",bar(V(s*8.19,.41,z),V(s*8.19,1,z-2.38),.049,5));
+      rail.add("matte","#866342",box(.15,.045,.151),s*8.2,1.15,z);
+      for(const y of [.48,.95]) rail.add("matte","#242222",rodX(.021,.027,6),s*8.13,y,z);
+      if(i%3===0) rail.add("matte","#674629",bar(V(s*8.19,.41,z),V(s*8.19,1,z-2.38),.049,5));
     }
   }
   // Low fans of sage and split rocks. One buffer for the entire verge.
@@ -526,7 +539,7 @@ function desert(k,Z) {
   const verge=new THREE.BufferGeometry().setIndex(indices);
   verge.setAttribute("position",new THREE.Float32BufferAttribute(points,3));
   verge.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
-  verge.computeVertexNormals(); k.add("matte","#ffffff",verge);
+  verge.computeVertexNormals(); rail.add("matte","#ffffff",verge);
 }
 function nightShift(k,Z) {
   k.in(-10.8,0,Z+.2,.36,()=>{
@@ -880,13 +893,56 @@ export class Workshop {
     this.skies = [false, true].map(n => tex(this.lite ? 1024 : 2048, this.lite ? 256 : 512, (c, w, h) => { c.scale(w / 1024, h / 256); skyArt(c, 1024, 256, n); })); this.sky = new THREE.Mesh(new THREE.CylinderGeometry(39, 39, 19.5, 48, 1, true), mat(new THREE.MeshBasicMaterial({ map: this.skies[0], side: THREE.BackSide, fog: false }))); this.sky.position.set(0, 8.7, -ROOM.z); lot.add(this.sky);
     this.zenith = new THREE.Mesh(new THREE.CircleGeometry(39.4, 40).rotateX(Math.PI / 2), mat(new THREE.MeshBasicMaterial({ color: "#2b3a55" }))); this.zenith.position.set(0, 18.4, -ROOM.z); lot.add(this.zenith);
     // a rail fence down each side, and a lamp post
-    const k = new Kit(this.mats), Z = -ROOM.z; for (const s of [-1, 1]) { for (let i = 0; i < 8; i++) k.add("matte", "#5b4027", box(0.13, 1.15, 0.13), s * 8.2, 0.57, Z - 0.6 - i * 2.4); for (const y of [0.48, 0.95]) k.add("matte", "#6b4c2e", box(0.05, 0.13, 17), s * 8.2, y, Z - 9); }
-    if(!this.lite) desert(k,Z);
-    lot.add(k.bake(false));
+    const k = new Kit(this.mats), rail = new Kit(this.mats), Z = -ROOM.z; for (const s of [-1, 1]) { for (let i = 0; i < 8; i++) rail.add("matte", "#5b4027", box(0.13, 1.15, 0.13), s * 8.2, 0.57, Z - 0.6 - i * 2.4); for (const y of [0.48, 0.95]) rail.add("matte", "#6b4c2e", box(0.05, 0.13, 17), s * 8.2, y, Z - 9); }
+    if(!this.lite) desert(k,rail,Z);
+    const land = k.bake(false); this.mesa = land.children.find(m => m.material === this.mats.mesa); lot.add(land, this.rail = rail.bake(false)); this.ground = [ground, outer];
     // the back lot's strings of bulbs, from the building out to two poles
     const b = new Kit(this.mats), C = ["#ffcf7a", "#ff8a5c", "#ffe9b8", "#7fd0c8"]; for (const s of [-1, 1]) { b.add("paint", DARK, cyl(0.05, 4.6, 10), s * 8.1, 2.3, Z - 8.5); for (const [x0, y0, x1, y1] of [[s * 3.1, 5.2, s * 8.1, 4.5], [s * 6.2, 5.2, s * 8.1, 4.5]]) { const at = t => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - 1.25 * Math.sin(Math.PI * t), Z - 0.4 - 8.1 * t]; b.add("matte", "#0f0f0f", hose([0, 0.2, 0.4, 0.6, 0.8, 1].map(at), 0.012, 24, 5)); for (let i = 1; i < 16; i++) { const p = at(i / 16); b.add("glow", C[i % 4], new THREE.SphereGeometry(0.055, 8, 6), p[0], p[1] - 0.07, p[2]); } } }
     if(!this.lite) nightShift(b,Z);
     this.bulbs = b.bake(false); this.bulbs.add(this.stars = this._stars(mat)); this.bulbs.visible = false; lot.add(this.bulbs); this.group.add(lot);
+  }
+  // The work yard in front of the garage, for a rig that is too big to go in (`yard: true` on its row in js/rigs.js; the owner,
+  // 2026-12-28: "Think about how you're going to display those in the garage too"). The lot's fence goes, the hills and the sky stand
+  // further back, and there is dirt that machines have worked: YARD.r metres round YARD.z are clear of anything. Made the first time it is wanted.
+  // pad: the rig flies, and stands on a landing pad in the middle of it
+  yard(on, pad = false) {
+    if (on && pad && !this.pad) { if (!this.site) this._yard(); this._pad(); } if (this.pad) this.pad.visible = !!(on && pad);
+    if (!!on === !!this.inYard) return; this.inYard = !!on; if (on && !this.site) this._yard();
+    if (this.site) this.site.visible = this.inYard; this.rail.visible = !on; for (const g of this.ground) g.visible = !on;
+    const far = on ? 2.1 : 1; for (const m of [this.mesa, this.sky, this.zenith, this.stars]) if (m) { const y0 = m === this.sky ? 8.7 : m === this.zenith ? 18.4 : 0, own = m === this.mesa || m === this.stars, h = m === this.mesa && on ? 1.7 : far; m.scale.set(far, own || m === this.sky ? h : 1, far); m.position.y = y0 * far; if (own) m.position.z = -ROOM.z * (1 - far); if (m === this.sky) m.rotation.y = on ? Math.PI : 0; m.updateMatrix(); }
+  }
+  _yard() {
+    const g = this.site = new THREE.Group(), k = new Kit(this.mats), Z = YARD.z, R = rnd(77), t = sheet(this.lite ? 512 : 1024, this.lite ? 512 : 1024, yardArt), m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.96, metalness: 0 }); this.tex.push(t); this.flatMats.push(m);
+    if (!this.lite) { m.normalMap = this.gravel.normalMap.clone(); m.normalMap.repeat.set(46, 46); m.normalScale.set(2, 2); this.tex.push(m.normalMap); }
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(74, 48).rotateX(-Math.PI / 2), m); floor.position.set(0, -0.015, Z); floor.receiveShadow = true; g.add(floor);
+    // heaps of dug earth round the edge, lumpy and at the slope loose earth lies at
+    const heap = (x, z, r, h, c) => { const n = 26, rows = 7, P = [], C = [], I = [], base = new THREE.Color(c), s = R() * 9; for (let j = 0; j <= rows; j++) for (let i = 0; i < n; i++) { const a = i / n * TAU, q = j / rows, w = 1 + 0.12 * Math.sin(a * 3 + s) + 0.07 * Math.sin(a * 7 + s * 2), d = r * q * w, y = h * Math.pow(1 - q, 1.05) * (1 - 0.35 * Math.exp(-q * 9)) + (j && j < rows ? (R() - 0.5) * 0.13 * h : 0), f = 0.75 + R() * 0.45; P.push(x + Math.cos(a) * d, j === rows ? -0.05 : y, z + Math.sin(a) * d); C.push(base.r * f, base.g * f, base.b * f); if (j < rows) { const b = (i + 1) % n; I.push(j * n + i, j * n + b, (j + 1) * n + i, j * n + b, (j + 1) * n + b, (j + 1) * n + i); } } const q = new THREE.BufferGeometry().setIndex(I); q.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); q.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); q.computeVertexNormals(); k.add("matte", "#ffffff", q); };
+    for (const [x, z, r, h] of [[-15, 5, 4.6, 2.5], [-18.5, -1, 5.2, 3.1], [16.5, 3, 5, 2.7], [21, -5, 6, 3.4], [-23, -10, 6, 2.9], [14, 12, 3.4, 1.7], [-30, 6, 8, 4], [31, 4, 8, 4.2]]) heap(x, Z + z, r, h, "#6b4630");
+    // clods and stones, thicker toward the heaps
+    for (let i = 0; i < (this.lite ? 40 : 150); i++) { const a = R() * TAU, d = YARD.r + 0.6 + R() * 17, r = 0.05 + R() ** 3 * 0.42; k.add("matte", ["#50372a", "#6a4a38", "#7a5c48"][i % 3], new THREE.IcosahedronGeometry(r, 0).index ? new THREE.IcosahedronGeometry(r, 0) : indexed(new THREE.IcosahedronGeometry(r, 0)), Math.cos(a) * d, r * 0.35, Z + Math.sin(a) * d, R() * 3, R() * 3, R() * 3); }
+    // a site office in a container, a stack of pipe, concrete barriers and cones
+    k.in(-12.6, 0, Z + 11.4, 0.5, () => { k.add("paint", "#2f5a6b", box(6, 2.55, 2.44), 0, 1.4, 0); for (let i = -14; i <= 14; i++) k.add("paint", "#376a7e", box(0.1, 2.3, 0.05), i * 0.2, 1.4, -1.23); k.add("paint", "#1d2325", box(1.1, 0.95, 0.06), 1.5, 1.7, -1.25).add("glow", "#ffd894", box(0.98, 0.83, 0.03), 1.5, 1.7, -1.285).add("paint", "#e6ddca", box(0.9, 2.0, 0.07), -1.3, 1.15, -1.26); for (const x of [-2.6, 2.6]) k.add("matte", "#4d4a45", box(0.4, 0.14, 2.3), x, 0.06, 0); });
+    k.in(12.4, 0, Z + 9.4, -0.35, () => { for (const [n, y] of [[4, 0], [3, 1], [2, 2]]) for (let i = 0; i < n; i++) { k.add("matte", "#8d8a83", rodX(0.4, 4.4, 18), 0, 0.4 + y * 0.7, (i - (n - 1) / 2) * 0.82); for (const s of [-1, 1]) k.add("matte", "#1b1917", rodX(0.31, 0.02, 16), s * 2.2, 0.4 + y * 0.7, (i - (n - 1) / 2) * 0.82); } });
+    for (const [x, z, a] of [[-10.8, -4.5, 1.35], [-10.5, -1.2, 1.55], [11, -5.4, 1.75], [10.8, -2, 1.5]]) k.in(x, 0, Z + z, a, () => { k.add("matte", "#a29d93", box(2.9, 0.25, 0.62), 0, 0.12, 0).add("matte", "#aca79c", box(2.9, 0.62, 0.24), 0, 0.5, 0); for (const s of [-0.9, 0, 0.9]) k.add("paint", s ? AMBER : DARK, box(0.45, 0.2, 0.255), s, 0.6, 0); });
+    for (const [x, z] of [[-9.6, 3.6], [9.7, 2.2], [-9.4, -7.8], [9.3, -8.6]]) k.add("paint", "#d2551c", cyl(0.17, 0.62, 14, 0.03), x, 0.34, Z + z).add("paint", "#f0ece2", cyl(0.125, 0.12, 14, 0.1), x, 0.4, Z + z).add("matte", "#2a211c", box(0.42, 0.04, 0.42), x, 0.02, Z + z);
+    // work lights on masts
+    for (const s of [-1, 1]) k.in(s * 10.6, 0, Z + 6.6, s * -0.7, () => { k.add("paint", "#3a3d3e", cyl(0.06, 6.4, 10), 0, 3.2, 0).add("paint", "#3a3d3e", box(1.5, 0.08, 0.08), 0, 6.35, 0).add("paint", AMBER, box(0.9, 0.7, 0.6), 0, 0.42, 0); for (const x of [-0.5, 0, 0.5]) k.add("paint", DARK, box(0.42, 0.34, 0.14), x, 6.15, -0.08, 0.35).add("glow", "#fff2d0", box(0.34, 0.26, 0.02), x, 6.12, -0.165, 0.35); });
+    g.add(k.bake()); this.group.add(g);
+  }
+  // A landing pad for the helicopter: a round slab with the H and a ring on it, lamps let into its edge, and a windsock.
+  _pad() {
+    const g = this.pad = new THREE.Group(), k = new Kit(this.mats), Z = YARD.z, r = YARD.r - 0.2, n = this.lite ? 512 : 1024;
+    const t = sheet(n, n, (c, w) => {
+      const q = w / 2, R = rnd(5); c.fillStyle = "#4b4a47"; c.fillRect(0, 0, w, w); for (let i = 0; i < 2600; i++) { c.fillStyle = R() < 0.5 ? "rgba(40,38,34,.10)" : "rgba(190,186,174,.07)"; c.beginPath(); c.arc(R() * w, R() * w, w * (0.001 + R() * 0.012), 0, 7); c.fill(); }
+      c.strokeStyle = "rgba(30,28,25,.55)"; c.lineWidth = w * 0.0025; for (const s of [0.25, 0.5, 0.75]) { c.beginPath(); c.moveTo(w * s, 0); c.lineTo(w * s, w); c.moveTo(0, w * s); c.lineTo(w, w * s); c.stroke(); }
+      c.strokeStyle = "#a87d1c"; c.lineWidth = w * 0.022; c.beginPath(); c.arc(q, q, w * 0.462, 0, 7); c.stroke(); c.strokeStyle = "#b3afa3"; c.lineWidth = w * 0.016; c.beginPath(); c.arc(q, q, w * 0.3, 0, 7); c.stroke();
+      c.fillStyle = "#b3afa3"; const u = w * 0.036; c.fillRect(q - u * 3.2, q - u * 4, u * 1.5, u * 8); c.fillRect(q + u * 1.7, q - u * 4, u * 1.5, u * 8); c.fillRect(q - u * 2, q - u * 0.75, u * 4, u * 1.5);
+      for (let i = 0; i < 260; i++) { const a = R() * 6.283, d = R() * q; c.fillStyle = "rgba(70,66,60,.16)"; c.beginPath(); c.ellipse(q + Math.cos(a) * d, q + Math.sin(a) * d, w * (0.004 + R() * 0.02), w * (0.002 + R() * 0.006), a, 0, 7); c.fill(); }      // worn paint
+    }); this.tex.push(t); const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, metalness: 0 }); this.flatMats.push(m);
+    const top = new THREE.Mesh(new THREE.CircleGeometry(r, 64).rotateX(-Math.PI / 2), m); top.position.set(0, 0, Z); top.receiveShadow = true; g.add(top);
+    for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU, x = Math.cos(a) * (r + 0.02), z = Z + Math.sin(a) * (r + 0.02); k.add("paint", DARK, cyl(0.09, 0.09, 12), x, 0.045, z).add("glow", i % 4 ? "#6dffb0" : "#ffd27a", new THREE.SphereGeometry(0.062, 10, 6), x, 0.1, z); }
+    k.in(-11.6, 0, Z - 6.8, 0, () => { k.add("paint", "#c9c6bd", cyl(0.05, 5.4, 10), 0, 2.7, 0); for (let i = 0; i < 5; i++) k.add("paint", i & 1 ? "#efe9dc" : "#e0571c", cyl(0.3 - i * 0.032, 0.42, 14, 0.268 - i * 0.032).rotateZ(-Math.PI / 2 - 0.16 - i * 0.05), 0.35 + i * 0.41, 5.2 - i * 0.09 - i * i * 0.012, 0); });
+    g.add(k.bake()); this.group.add(g);
   }
   // Stars, as points: painted on the sky they came out as dashes, because it is stretched a long way round.
   _stars(mat) {

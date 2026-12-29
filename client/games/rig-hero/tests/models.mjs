@@ -33,7 +33,7 @@ const equipped = [
   "shovel",
   "roll-cage",
 ];
-assert.equal(RIGS.length, 36);
+assert.equal(RIGS.length, 39);
 for (const rig of RIGS) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -48,7 +48,11 @@ for (const rig of RIGS) {
       m.geometry.computeBoundingSphere();
       assert.ok(Number.isFinite(m.geometry.boundingSphere.radius));
     });
-    for (const f of ["Paint", "Glass", "Tail", "Daylight", "Rubber", "Rim"]) assert.ok(finish.has(f), rig.id + " " + f);
+    for (const f of rig.blade || rig.arm ? ["Paint", "Pane", "Tail", "Daylight", "Work", "Link"] : ["Paint", "Glass", "Tail", "Daylight", "Rubber", "Rim"]) assert.ok(finish.has(f), rig.id + " " + f);
+    if (rig.tracks && rig.tracks.rotor) {      // the helicopter: one blade of the four, a tail rotor, a gun that turns under the nose (js/chopper-model.js)
+      for (const n of ["Body", "Rotor", "Blade0", "TailRotor", "Turret", "Gun"]) assert.ok(scene.getObjectByName(n), "apache has " + n);
+      let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < 60000 && bytes.length < 600000, "helicopter budget " + total); continue;
+    }
     if (rig.tracks && rig.tracks.legs) {      // the walker: two legs, a cab that turns, a weapon on each shoulder (js/walker-model.js)
       for (const name of ["Body", "Cab", "GunL", "GunR", "Thigh", "Shin", "Hoof"]) assert.ok(scene.getObjectByName(name), rig.id + " " + name);
       let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < 60000 && bytes.length < 600000, "walker budget " + total);
@@ -56,6 +60,15 @@ for (const rig of RIGS) {
       const veh = new Vehicle(rig, gear), model = buildRig(rig, veh, gear, scene); veh.p[1] = veh.cgH; model.sync({}); model.root.updateMatrixWorld(true);
       const all = new T.Box3().setFromObject(model.root); assert.ok(Math.abs(all.min.y) < 0.05, "it stands on the floor " + all.min.y); close(all.max.x + all.min.x, 0, 0.35);
       continue;
+    }
+    if (rig.tracks && (rig.blade || rig.arm)) {      // the bulldozer and the excavator: tracks, and what they work with (js/digger-model.js)
+      for (const name of ["Body", "Roller", "Idler", "Sprocket", "Link", ...(rig.blade ? ["Blade", "RamB", "RamR"] : ["House", "Boom", "Stick", "Bucket", "LiftB", "LiftR", "CrowdB", "CrowdR", "CurlB", "CurlR"])]) assert.ok(scene.getObjectByName(name), rig.id + " " + name);
+      let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < 60000 && bytes.length < 400000, rig.id + " budget " + total);
+      const veh = new Vehicle(rig, gear), model = buildRig(rig, veh, gear, scene), at = (name) => { model.sync({}); model.root.updateMatrixWorld(true); return new T.Box3().setFromObject(model.root.getObjectByName(name)); }; veh.p[1] = veh.cgH; veh._basis();
+      if (rig.blade) { veh.tool.at = 0; const down = at("Blade"); close(down.min.y, 0, 0.12); close(down.max.x - down.min.x, rig.blade.w, 0.25); veh.tool.at = rig.blade.up; close(at("Blade").max.y - down.max.y, rig.blade.up, 0.15); }
+      else { const tip = () => { const b = at("Bucket"), q = veh.tool.teeth; return b.expandByScalar(0.25).containsPoint(new T.Vector3(...q)); }; for (const [yaw, x, y, curl] of [[0, 6, 3, -1.45], [1.2, 5, 0.5, -2.4], [-2, 8, 4, -3.4]]) { Object.assign(veh.tool, { yaw, x, y, curl }); assert.ok(tip(), "the bucket is drawn where it digs " + [yaw, x, y, curl]); } }
+      const links = []; model.root.traverse((o) => { if (o.isInstancedMesh && o.name === "Link") links.push(o); }); const m = new T.Matrix4(), p = new T.Vector3(); let low = 9; for (let i = 0; i < links[0].count; i++) { links[0].getMatrixAt(i, m); p.setFromMatrixPosition(m); low = Math.min(low, p.y + veh.cgH); assert.ok(Number.isFinite(p.x + p.y + p.z)); } assert.ok(low > 0.02 && low < 0.1, "the links lie on the ground " + low);
+      model.dispose(); continue;
     }
     if (rig.tracks) {      // the tank: no wheels to bind, its own parts and its own builder (js/tank-model.js)
       for (const name of ["Body", "Turret", "Gun", "Barrel", "Roller", "Idler", "Sprocket", "Link"]) assert.ok(scene.getObjectByName(name), rig.id + " " + name);

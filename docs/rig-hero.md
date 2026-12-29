@@ -98,6 +98,7 @@ node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the brows
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
 node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
 node client/games/rig-hero/tests/split-online.mjs    # two computers, a split screen each, in one room: four drivers ("Split screen online check passed."; START=1 with a place's id for a quick look there)
+node client/games/rig-hero/tests/levels.mjs drag     # how each level does against an ordinary person; also derby, race ("Levels check passed.", 1 to 4 minutes)
 node client/games/rig-hero/tests/drag.mjs            # drag strip: Line up is the next run, lanes, two friends ("Drag strip check passed."; PART=solo or friends)
 node client/games/rig-hero/tests/together.mjs        # Regroup, the host's next trail, the ready check: two friends in a room ("Together check passed."; PART=rules, race or move for one part)
 node client/games/rig-hero/tests/split-modes.mjs     # split screen: the keyboard, jobs together, computer rivals ("Split screen modes check passed."; keys, jobs or race for one part)
@@ -1386,8 +1387,9 @@ flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels
 - Timing is a real strip's: reaction is green to the nose rolling 0.3 m past the line, elapsed time is from there to the
   finish line, trap speed is the speed across it. Crossing times are interpolated inside the physics step. Leaving before
   the green is a red light and loses.
-- The other lane is the convoy rig (the same rig as the player's when none is picked), driven by `Drag._cpu`: brakes until
-  its own reaction (0.16 to 0.46 s), then flat out, holding its lane. Winner is the lower reaction plus elapsed time.
+- The other lane is the convoy rig (the same rig as the player's when none is picked), kept in its lane by `Drag._cpu`
+  and driven by `DragDriver` (`js/race-driver.js`) at Easy, Medium or Hard, the key beside the distances (`save.dragLevel`; see
+  "How hard the levels are"). It is always the same rig, only driven worse. Winner is the lower reaction plus elapsed time.
 - Online, Start asks the others first ("Keeping friends together"); then the one who pressed it sends `drag` (distance, wait) and every browser runs the same tree; each rig is timed in
   its own browser and sends `dragdone` (the server's `EVENTS` list in `server/rigRooms.ts` allows both). Lanes are by id order.
 - **Line up is the next run** (owner, 2026-12-27: "it doesn't start the drag race over again"): it puts the rigs on the line
@@ -2596,46 +2598,6 @@ engine and gearbox state (`veh.box.x`, revs as a share of redline): `EB_MIN + EB
 rolling resistance). Dropping a gear in the manual mode now slows the rig, and the revs heard are the revs doing it.
 Low range is unchanged.
 
-## Stock capability (owner's ask, 2026-12-24)
-
-By default every rig has the full off-road kit. The Garage has one switch at the head of the Gear section, **Stock
-capability** (`save.stock`). On, the build carries the gear id `stock` (it takes no slot, and rides with `tire-N`,
-`lift-N` and the rest through `App.build`, Change rig and the online room), and the rig keeps only the drivetrain
-controls the real one left the factory with.
-
-- The table is `js/stock.js` (`STOCK`, one entry per rig id): the transfer-case positions it has, front and rear
-  lockers, sway bar disconnect, turn assist, trail or crawl control, terrain modes, traction control, factory
-  limited-slip differentials, and a motor per wheel. Each entry carries `has` (the Garage's line), `src` (the page it
-  was read from, fetched 2026-12-24) and `unsure` (what could not be confirmed and is from memory or a judgement).
-  A rig with no entry keeps the full kit, so a new rig never breaks. The Ranger Raptor and F-150 Raptor R are in the
-  table ahead of their models.
-- `Vehicle.kit` (`kitOf(rig, gear)`) is what the build can switch. `setTC` and `canLock` refuse what is missing, and
-  the top of `step` clears anything the rig lacks, whoever set it (a key, the convoy driver, a friend's rig).
-  A rear-wheel-drive car sits in `2H`, an all-wheel-drive one with no low range in `4H`; the speed readout says RWD or
-  AWD. With no traction control an open axle pulls only as hard as its lighter tyre (`tbr = 1`); a motor per wheel
-  shares torque as if locked.
-- The dashboard (`js/dash.js`) does not build a control the rig lacks: the lever loses its 2H leg on a full-time rig
-  and goes altogether with one range, hero keys and the crawl dial drop out, the terrain row goes, and the plate
-  closes up round what is left (`.dash.stock` in the stylesheet). Keyboard keys for a missing control say so.
-- The Crawl Index of a stock build drops for each missing control (`stockCost` in `js/stats.js`; the weights are a
-  judgement), low range no longer counts in pulling force where there is none, and articulation is measured with the
-  sway bar connected where it cannot be freed.
-- Roll bars that free themselves (owner, 2026-12-24: "let's have it free by itself ... leave the button there and just
-  says auto ... it'll light up when it's doing it"): `sway: "auto"` on the G 63, Defender OCTA and Rivian. The key
-  reads AUTO, cannot be pressed, and its lamp is lit while the bars are free: off the pavement below 20 mph, held to
-  25 mph (`SWAY_FREE_MS`, `SWAY_BACK_MS` in `js/physics.js`; the speeds are a judgement). The GX 550 keeps a key the
-  driver switches, as the owner asked.
-- The same for a differential that locks itself (owner: "if it locks by itself, let's give it the auto treatment"):
-  `rl: "auto"` on the Defender OCTA. It locks when a rear tyre spins or hangs in the air below 25 mph and stays
-  locked two seconds after (the rule is a judgement).
-- The Air Lockers card is a fitted mod (owner: "if you add air lockers, then you should get lockers on something that
-  doesn't normally have lockers"): on a stock rig it adds a rear locker, a front one where the front axle is driven,
-  and turns a self-locking one into a key.
-- Trail control in high range (owner: "let's have trail control work in high range ... the Cybertruck has instant
-  torque"): `crawl: "high"` on a rig with no low range, today the Cybertruck (its Trail Assist). `Vehicle.crawlOK()`.
-- The owner confirmed keeping optional factory lockers (Land Cruiser 80, Grenadier). Not modelled: four-wheel
-  steering (Hummer EV, Cybertruck).
-- Check: `node client/games/rig-hero/tests/stock.mjs` ("Stock capability check passed.").
 ## Combined build check, 12-24 (curves, gears, steering, tyres together)
 
 Quarter mile on the drag strip with the torque curves and gearbox driving the rig (`/tmp` script, flat out from the
@@ -2782,11 +2744,24 @@ the embedded texture, wheel parts, underside, and the 120,000 triangle and 1,200
 
 ## Stock capability (owner's ask, 2026-12-24)
 
-By default every rig has the full off-road kit. The Garage has one switch at the head of the Gear section, **Stock
-capability** (`save.stock`). On, the build carries the gear id `stock` (it takes no slot, and rides with `tire-N`,
-`lift-N` and the rest through `App.build`, Change rig and the online room), and the rig keeps only the drivetrain
-controls the real one left the factory with.
+Every rig drives with **Stock capability** unless the player picks **Full off-road kit** (owner, 2026-12-28: "I'd like
+stock capability to be the default"; the other choice's name is his, "Say full off-road kit"). The pick is two keys at the
+head of the Garage's Gear section; both names are constants in `js/stock.js` (`STOCK_NAME`, `KIT_NAME`). On stock the build
+carries the gear id `stock` (it takes no slot, and rides with `tire-N`, `lift-N` and the rest through `App.build`, Change
+rig and the online room), and the rig keeps only the drivetrain controls the real one left the factory with. A gear list
+without that id is still the full kit (tests, a `?gear=` link, a friend on an older version).
 
+- `save.stock` is only in a save once the player has pressed one of the keys: missing means stock, `false` the full kit.
+  Always ask `isStock(build)`, never `save.stock`. A player who had switched stock on and off again before 2026-12-28 has
+  `false` and keeps the full kit.
+- Rivals, derby rivals and the convoy rig start on stock too, each with its own pick in its Garage setup. Their old
+  `false` was written whenever a setup was opened, so it is dropped once (`save.kitMine`).
+- Kid controls, race rivals and the convoy driver read `Vehicle.kit` and use what the rig has. When a stock rig without
+  lockers is stuck, the hints end by naming the Air Lockers card (`fit` in `js/coach.js`).
+- Kid controls roaming a place with no trail (`KidHelp._roam`) air the tyres down and feed the gas in on sand, mud and snow:
+  flat out, the stock dune buggy (no traction control, no sand mode) dug itself in at Glamis and sat there.
+- What it costs, measured with the test driver on 47 obstacles of eight trails, 45 s each, full kit then stock: Jimny 16
+  then 13, 4Runner 17 then 16, Cybertruck 18 then 12. No rating was changed; Skip and Tow to trail are there for the rest.
 - The table is `js/stock.js` (`STOCK`, one entry per rig id): the transfer-case positions it has, front and rear
   lockers, sway bar disconnect, turn assist, trail or crawl control, terrain modes, traction control, factory
   limited-slip differentials, and a motor per wheel. Each entry carries `has` (the Garage's line), `src` (the page it
@@ -3751,6 +3726,29 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
 - Not confirmed by the owner: the three lengths, the hold times, no rig swap in a race, humans only online, and how
   hard each level feels to a person (tuned against the computer's own times only).
 
+### How hard the levels are (owner, 2026-12-28: "medium is brutal ... they're not just all super optimized to do everything perfect")
+
+What was found: the drag strip had no levels, its driver left 0.16 to 0.46 s after the green and then drove without a fault; in the derby an
+ordinary person came 3.6th, 3.4th and 3.1st of five on Easy, Medium and Hard, so the three were one level. Now the levels differ in the
+mistakes the driver makes, and the rig is the same:
+
+- **Drag strip** (`DRAG_LEVELS`): reaction, how fast the foot goes down, changing up early or on the limiter, a breath off the gas for each
+  change, now and then too much wheelspin. Only Hard uses launch control, and not every time.
+- **Derby** (`DERBY_LEVELS`): how old what it sees is, whether it leads its target, goes for the engine end, uses its tail once the nose is
+  gone, sees the wall coming, loses its nerve, sits dazed after a hit, how it aims a turret, and how much it is after you.
+- **Races** (`LEVELS`): bends misread (`judge`, the same bend the same way for one driver), late back on the gas, slow gear changes, a slow start,
+  drifting about on a road, coming to an obstacle without having set the rig up. Never an easing off along a straight. Kid controls
+  borrow this driver with a level of their own that has none of these numbers, so nothing changes there.
+
+`tests/levels.mjs` measures them against `tests/person.mjs`, an ordinary person made up from guesses (a thumb 0.28 s behind, 0.42 s at
+the lights, straight at the nearest rig). If the owner's own times say otherwise, change that first and the levels after it.
+
+| the person | Easy | Medium | Hard |
+|---|---|---|---|
+| wins the quarter mile, same rig | 100% | 64% | 7% |
+| derby, four rivals: average place, first or second | 2.1, 75% | 2.4, 50% | 3.8, 13% |
+| short races: the rival's time against theirs | 34 to 46% slower | 1 to 4% slower | 10 to 23% quicker |
+
 ### Passing on a road (hourly run 33, 2026-12-25)
 
 A Hard rival starting behind slower rigs lost a third of its time on paved roads. Four causes, all in `js/race-driver.js`, all on paved roads only:
@@ -4491,7 +4489,7 @@ recovery-jobs, skip, race on k7 and k5, arena, gears, syntax, types.
 ## One side on something slippery (`ownDrive` in `js/stock.js`, `share` in `Vehicle.step`; hourly run 59, 2026-12-26)
 
 An open axle pulls only as hard as its slipping wheel allows. The 911, Supra, F1 car, Corvette and Delta S4 left the factory with limited-slip
-differentials, and the Roadster with a motor for each wheel, but the game fitted those only with Stock capability on: with the full kit, the default, they had
+differentials, and the Roadster with a motor for each wheel, but the game fitted those only with Stock capability on: with the full kit, then the default, they had
 less than the real car. And no road car braked a spinning wheel hard enough to send the drive across, as traction control does.
 
 Both now work, with any kit, where one side has at least 1.25 times the grip of the other (in full from 1.5: `SPLIT_MU`). A differential gives the gripping
@@ -5431,6 +5429,18 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
   right bumper is the heavier weapon and the left the lighter (owner: "the lighter of the two weapons on the left bumper, the heavier of the two weapons on the right bumper"). Tire
   pressure and 4 Low, which the bumpers do on other rigs, take a button this rig has no use for, else they are on the rig wheel (`Crosshair.buttons`). With manual shifting on the
   bumpers still change gear: the heavier weapon is on the special button, the lighter on a spare one or the rig wheel. Nitrous stays on special.
+  - Aiming with a finger (owner, 2026-12-28: "trying to drag and move it is a little tricky ... It doesn't always register and it's not very intuitive"): `Swipe` in
+    `js/crosshair.js`, one a finger. The aim goes the way the finger goes (it used to go the other way sideways); a slow finger places it finely, a quick one swings it, and it slows on a rig.
+    The finger holding a fire key can slide to aim as well. While someone is aiming (`sight.aiming`: a finger, the right stick, or anything in `sight.swipes`) the aim holds its
+    direction as the rig turns (a car's within its weapons' reach) and the drag is not eased. A second finger is a pinch only once both have moved; one that lifts leaves the other
+    going; with a wall behind the rig (the derby's start) the camera comes in over the roof and looks the same way as ever; only two still, quick taps centre the view. Rigs without weapons keep the old direction and speed. Check: `tests/aim-touch.mjs`.
+  - The muzzle flash (owner, 2026-12-29: "a little bit more machine gun fire from ones that don't already show it ... Like some muzzle flash"): `_spark` in `js/cannon.js`, called for every
+    round of every stream in `STREAM`, whoever fires it, so rivals and friends online show it too and a new gun gets it by itself. Two sprites a barrel: a small star at the muzzle, and a
+    soft light as wide as the rig (`HALO`, `WIDE`), because from behind the tank and the DB5 hide their own muzzles. Green for lasers. With reduced motion it is dimmer and does not turn.
+  - The hit sign (same day: "a really subtle way to tell you if it's hitting or not ... it just would stay whatever it is when it's a miss"): `Crosshair.hit`. Four short white strokes inside
+    the ring when a round of the driver's own lands on a rig; larger for a direct hit of a shell, rocket or heavy laser; larger still and red when that finishes the rig. A miss shows nothing.
+    Shells and grenades show it when they land. A gun that keeps hitting keeps it lit, without blinking. The shape and size say it, not the colour. A weapon that goes through `_round` or
+    `_land` has it; any other calls `game.sight.hit(1 or 2, rig)`. Check of both: `tests/hits.mjs`.
   - A gun fires for as long as its key is held and its magazine lasts (`js/mags.js`): the key shows rounds left out of the size, and it reloads only when it is empty, in a derby too, for
     rivals too. The tank's machine gun has 250 (21 s), the DB5's miniguns 3,000 (22 s), the Batpod's .50s 400 (22 s), the Tumbler's and Batpod's cannons 100 (20 s). The sizes
     of the cars' machine guns come from what such guns carry on vehicles: 400 for an M2 on a CROWS station (Wikipedia, "CROWS"), 3,000 for an M134 (Dillon Aero catalog); the tank's is the owner's (1,000 was "too many", "maybe more like 250"), and so are the cannons' 20 to 22 s; the
@@ -5456,22 +5466,54 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
 ## The walker (`js/legs.js`, `js/walker-model.js`, `js/walker.js`; owner, 2026-12-28: "let's build a walker that will crush crawling ... walk up steep inclines and have good traction and slippery surfaces ... rival the tank in the demolition")
 The Imperial AT-ST appears under More. Its grey armour, hinged shutters, cheek weapons, chin barrels, cooling fans and circular feet follow the supplied Star Wars references. The chin barrels are decorative. The existing side weapons fire as before. The internal ID stays `ibex-walker` for saves and multiplayer. Game dimensions and performance are unchanged. Its row has `tracks: { legs: true, ... }`: all that asks `rig.tracks` ("no wheels") holds for it too.
 
+- **Controls** (owner, 2026-12-28: "I don't think he needs a throttle or a brake ... steering controls go in all directions ... the other spot be to control his targeting system"). `sticks: true` in a rig's row
+  gives it two sticks in place of steering and pedals (`Hud._sticks`, `.wstick`): the left walks it, any way and as fast as it is pushed, the right one aims; dragging the view aims too. Letting go is the brake.
+  Controller: left stick and right stick, no pedals. Keyboard: WASD walks, Shift slowly, Space stands still, arrows aim. `Input.walk` returns `way: { x, y }`, `Game._walk` turns that from the view into
+  `inp.go = { x, z, face }` (which way on the map, 0 to 1, and the heading to turn to), and `Legs` walks it: ahead at full speed, `ASTERN` and `ABEAM` of it back and sideways. The view is its own and does not
+  turn with the hull; walking aslant it comes round gently (`FOLLOW`). Computers, friends, kid mode and the older tests still drive with `drive` and `steer`.
+  Checks: `tests/walker-ui.mjs` (real touches, keys and a controller; `ONLY=phone`, "short phone", "phone on its side", tablet), `ONLY=ibex-walker` on `tests/aim.mjs` and `tests/aim-touch.mjs`.
 - **Walking.** `Vehicle` hands every step to `Legs.sub`. A hoof that is down stays where it is; when the hull has gone half a stride past, the leg swings to a new foothold, the flattest it can find
-  round the spot where it would land, lifted over whatever is between. All the push comes out of a friction cone under each hoof (`GRIP`), so it can slide. Gyros hold it level; a hard enough hit
+  round the spot where it would land, lifted over whatever is between. All the push comes out of a friction cone under each hoof (`GRIP`), so it can slide. The feet take turns at every speed (`STRIDE`, `SWING`, `APART`; owner: "he does some weird hops"), one always down, with a little `BOB` and `SWAY`. Gyros hold it level; a hard enough hit
   knocks it over and it gets up by itself after about a second. `tests/walker.mjs`: 26 mph flat out, 50 degrees of rock, 38 of sand, 36 of mud, 30 of ice, a 51 in ledge, a 6 ft ditch; a 13 ft wall stops it.
   It wades 8.5 ft. Standing, the wheel turns it on the spot. The test driver took it along the first 25 minutes of Hell's Revenge, Pritchett, the Rubicon, Black Bear, Holy Cross, Black Gap and Glamis and never got stuck or fell over (`tests/walker.mjs` does not run these).
 - **The model.** `node tools/rig-hero/rigs/ibex-walker.mjs` builds `models/ibex-walker.glb` (Body, Cab > GunL, GunR, and one right leg: Thigh, Shin, Hoof). `buildWalker` bends the legs so each hoof is where the
   physics has it, knees to the front. Where the front is rock (a steep climb) the knee swings round the outside to the back, and home again once there is room (`choose`); hooves settle on what is under
   their toes and heel (`Legs._rest`). `tests/walker-legs.mjs` walks the real model over slopes, ledges and gullies and feels every piece for ground above it (owner: "it's legs are sticking through the rock").
   Taking a picture somewhere far along a trail: load the ground first (`world.loadAll()`, then `view.update` until it returns 0), or the rough far ground is drawn there and swallows the legs. `tracks.falls` lists hooves set down; `footfalls` makes the thud (`sound.step`) and dust of them.
+- **Three weapons**, his exception to two on a rig: green lasers on its left (left bumper, R), the big red laser from the middle gun under the cab (right bumper, F), and a grenade launcher on its right
+  ("I want it to be on its right"; right trigger, B). Which button is which is my choice. The launcher is built in code by `fit()` in `js/walker-model.js`, in place of the right gun of whatever model is loaded, and the Ibex
+  gets a gun under its chin there too. `js/grenade.js` works out the arc (`lob`) and draws the round; `Cannon.toss`/`lob`/`_nades` fire, fly and burst it, as "rocket" to the derby and the Damage switch: same blast, same wait.
 - **Lasers** (`beams: true`; his words: light "green lasers ... pretty comparable to the cannons on the Batmobile", heavy "a heavy, thicker red laser ... comparable to like the tank's cannon"). The same keys, aim and
   counter as the tank (above), in `js/cannon.js`: `BEAMS` has the muzzles and how far the guns swing. Light: STREAM `lasers`, the Tumbler's cannons' rate (five a second, one barrel and then the other), damage and magazine (100, `MAGS.cannons`), without the burst on each round.
   Heavy: `Cannon._beam`, there at once and flat, then the blast, damage and wait of a tank's round.
 - **In a derby.** Armor 0.95. A bumper meets its legs: `LOW` of a crash reaches the machinery in the cab, and a leg that is beaten enough goes out (it limps; with both out it is finished, "Legs gone"). What it runs into
-  is kicked, `KICK` times its weight. Computer walkers use both lasers. Practice heats (`tests/derby-sim.mjs`, medium, computer drivers): 55 to 45 against the tank one on one.
+  is kicked, `KICK` times its weight. Computer walkers use all three weapons. Practice heats (`tests/derby-sim.mjs`, medium, computer drivers): 43 to 29 against the tank one on one (55 to 45 before the grenades).
   Before the leg and kick rules it lost all 9. Armor, legs and kick are my choice. The Damage switch uses the same rules.
-- **Online.** Sent as the tank is; firing bit 32 is the green pair. A friend's walker walks by itself under the hull they report (`Legs.follow`). `RIG=ibex-walker node tests/tank-online.mjs`; `tests/brawl-walker.mjs` puts it in a demolition on the spot with a friend.
+- **In the menus** (owner: "it's like floating in the air with its feet in the garage and it's sticking out"). It is 15 to 16 ft tall and the garage door is 12.6 (`DOOR` in `js/workshop.js`), so
+  `js/garage-view.js` has it duck (`UNDER`), walk its feet along with it (`_walk`), and stand clear of the building out front; under the lift it stays crouched and the lift is not used. Any rig taller than
+  the door stands clear. The camp (`_contacts` in `js/camp.js`) draws hoof shadows and footprints for it. `VIEW=walker node tests/workshop.mjs`.
+- **Online.** Sent as the tank is; firing bit 32 is the green pair, and numbers 41-43 are where its last grenade was thrown at, so it bursts in the same place on both screens. A friend's walker walks by itself under the hull they report (`Legs.follow`). `RIG=ibex-walker node tests/tank-online.mjs`; `tests/brawl-walker.mjs` puts it in a demolition on the spot with a friend.
 - **Not done.** Trees stop it as they stop any rig. Nobody has listened to it, and it has not been driven by a person.
+
+## The helicopter (`js/chopper.js`, `js/chopper-model.js`, `js/cannon.js`; owner, 2026-12-28: "I think I'd like a helicopter", "Think about how you're going to display those in the garage too", and of its controls, "Give good options both for the phone and for remotes")
+An AH-64D Apache, `apache`, under More: chin gun and rockets, thin skin, a rival to the tank. Size, weight, power and top speed are the real one's (sources in its row in `js/rigs.js`).
+- **Flight** (`Chopper`, a driving model of its own beside `Tracks` and `Legs`; `tracks.rotor` in the row). The stick asks for a speed over the ground, whichever way it is pushed; the rotor leans to get
+  it and leans back to stop, so it hovers when let go. `fly.up` climbs and sinks. Below `HIGH` it keeps its height over the ground by itself, looking `LOOK` seconds ahead; above, it keeps its altitude. No
+  ceiling. Up lifts it off; Down at the bottom lands it and the rotor idles. With the engine dead it comes down turning. Only its hull and wheels meet
+  things. The rotor itself does not: blades pass through trees and buildings (known, not done). About 181 mph flat out. Pedal drivers (computers on a trail, Kid controls) steer it like a car at `FLY_AT` m.
+- **Controls.** `sticks: true` gives it the walker's two sticks (`Hud._sticks`, `Input.walk`), and `Game._pilot` turns them into flight. Phone: left stick flies, right stick (or a drag anywhere) turns and
+  aims, Up and Down between them. Controller: left stick flies, right stick aims, right trigger up, left trigger down, left bumper chin gun, right bumper rockets. Keys: W A S D, E up, Q down, arrows aim, R
+  chin gun, F rockets, Space stops it. The nose follows the view. Height under the wheels is where 4H is on other rigs. Checks: `tests/chopper-ui.mjs` (`ONLY=phone`, "short phone", "phone on its side",
+  tablet; Switch, Xbox and PlayStation button layouts), `tests/chopper.mjs` (flight with no browser), `RIG=apache node tests/tank-online.mjs`.
+- **Weapons** (`CHIN`, `PODS`, `STREAM` in `js/cannon.js`, `MAGS` in `js/mags.js`). The chin gun turns to the ring: 300 rounds, 625 a minute, 9 s to reload. Rockets: 76, two at a time out of four pods, 10 s
+  to reload; they leave where the nose points, up to `POD_SWING` off it. Hold either key to keep firing. Online: bits 16 and 256.
+- **In a derby** (`ceiling`, `CEILING`, `LOWERED`, `FLAT_OUT` in `js/derby-core.js`; the same in a demolition on the spot). It may fly 6 m up while both magazines hold something; while either reloads, or its
+  weapons are out or switched off, it sinks to 0.3 m, where every bumper reaches it. 15 m/s at most. Every gun on the ground can look up at 6 m, computers aim at it, and those with no guns wait for it to
+  come down (`DerbyDriver._pick`). Armor is nearly none (`ROTOR`, 0.12). Practice heats, computers only, against the tank alone: it wins 14 of 24 on Easy, 19 of 24 on Medium, 7 of 24 on Hard. It beats the
+  Tumbler (14 of 14, Hard) and loses to the walker (0 of 14, Hard). Five ways with tank, walker, Tumbler and a Bronco on Hard it is out early every time: everybody can hit it.
+- **In the garage** it has its own pad in the yard (`Workshop._pad`, `yard(on, pad)`): picked, it comes down onto the H with its rotor at full speed, then stands with it turning slowly. The rotor stands
+  still for reduced motion. Its picture: `node tools/rig-hero/cards.mjs apache`; its model: `node tools/rig-hero/rigs/apache.mjs`.
+- **Dust.** Low over the ground the rotor blows up dust, snow or spray in a ring (`wash`).
 
 ## Glamis, Imperial Sand Dunes (`k8`; owner, 2026-12-28: "I like the idea of having sand dunes. Pick the most famous sand dunes")
 
@@ -5712,3 +5754,42 @@ gross ratings and losses together. Consequences of real gearing: the Grave Digge
 Checks: `tests/acceleration.mjs` holds every rig to the table (5% or 0.2 s) and checks that no gear is taken back, revs do not sag and changes come near the redline.
 `tests/engine-output.mjs` allows for `PULL`; `tests/loose-gears.mjs` expects the G-Class in third at about 58 mph on pavement (its real second); `tests/tuning.mjs` times
 deeper gears to 15 mph, since by 30 the FJ40 on 5.29s has had to change twice.
+
+## The bulldozer and the excavator, and ground that moves
+
+The owner, 2026-12-28: "I'd like a helicopter, an excavator, and a bulldozer. Also, see what you can do by having the excavator and the
+bulldozer actually move terrain around." Both are this game's own designs, sized like large real machines (61 and 57 tonnes) and much
+quicker than any real one (about 22 and 19 mph) so a trail can be driven. They are under More.
+
+**The ground.** `js/earth.js` is a sheet of height changes over the detailed ground: 0.5 m cells in 8 m squares that exist only where
+something was moved. `World.height`, `ground` and `surface` add it in, so everything that stands on the ground stands on it, and
+`js/earth-view.js` draws the same numbers. Nothing is lost: what is cut is in a blade, a bucket or a heap. Loose earth slides to its
+slope (`settle`, once a frame). Limits: about 3 m down in soft ground (far less on slickrock), 5 m up, not in rock, pavement, ice or
+concrete, not beside trees, buildings or props, only where the detailed ground is loaded, no overhangs. It lasts until the trail is left.
+Grass, small plants and loose rocks where the ground was opened are refreshed by `js/digger-ui.js`.
+
+**The machines.** `js/diggers.js` is the physics of the blade (`Blade`) and the arm (`Arm`), as `veh.tool`, for any row in `js/rigs.js` with
+`blade` or `arm`. `tool.dig` is off until the game allows it: the driver's own rig, and never in the arena, a derby or on the drag strip.
+The blade is held to a grade that follows the ground slowly, so it cuts flat. `js/digger-model.js` draws them; the models come from
+`tools/rig-hero/rigs/bulldozer.mjs` and `excavator.mjs`. `high` on a row tips the chase views down so the machine does not hide its own work.
+
+**The controls** (`js/digger-ui.js`; the keys are `js/crosshair.js` without its weapons):
+
+| | phone | controller | keyboard |
+|---|---|---|---|
+| Bulldozer | steering and pedals; Raise and Lower | the same as other rigs; right bumper raises, left lowers | R, F |
+| Excavator | left stick drives any way, right stick (or a drag) aims the arm; Dig, Smash | sticks the same; right trigger digs, left dumps; bumpers Dig and Smash | W A S D, arrows; F, R |
+
+A tap on Raise or Lower is the next height (up, level, 8 in, 16 in down), a hold moves it. Dig becomes Dump with a load, Grab with a rig in
+reach and Throw with one in the bucket. The house follows the view, and tilting the view down brings the bucket nearer. Kid controls: the
+horn key works the blade or the bucket.
+
+**In a demolition.** `tool.guard` is the share of a hit that gets past the steel: the blade stops nearly all of a shell from the front.
+The bucket's hits (`smash`, `crush`, `thrown` in `WEAPONS`) count with weapons off, as a bumper does. Rigs over 26 t are crushed, not
+lifted. By computer drivers on Hard: the tank and the bulldozer 7 to 5, the tank and the excavator 9 to 7, the excavator beats the bulldozer.
+
+**Friends.** `js/earth-link.js` sends what each spot changed by, four times a second, over the derby's relay (`rig:pit`, number -8). A newcomer asks
+and whoever has been there longest sends all of it. A friend's report carries the pose of the blade or the arm in places 41 to 43, with the
+number of the rig it holds, and that rig's own game does the lifting. Outside a derby a smash does not move a friend's rig.
+
+Checks: `tests/earth.mjs`, `digger-ui.mjs`, `digger-derby.mjs`, `digger-online.mjs`, and rows in `models.mjs` and `bodies.mjs`.

@@ -10,9 +10,11 @@
 //   cannons  the Tumbler's and the Batpod's: 100, 20 s, one at a time and five a second (he asked for 20 to 22 s, a round number, and "Cannons should fire slower than the
 //            machine gun because they hit harder"). "It's going to be smaller than
 //            the machine gun, like less rounds, but more than it is right now": a burst was 38.
+//   chin     the helicopter's 30 mm chain gun: 300, the magazine the real one carries when it has its extra fuel tank in the same box (1,200 without), 29 s
+//   hydra    its rockets: 76, four pods of nineteen, two at a time, 21 s
 // load: seconds to put in a new one (mine).
 // What a round does is in WEAPONS (js/derby-core.js).
-export const MAGS = { coax: { size: 250, load: 9 }, minis: { size: 3000, load: 8 }, guns: { size: 400, load: 8 }, cannons: { size: 100, load: 6 } };
+export const MAGS = { coax: { size: 250, load: 9 }, minis: { size: 3000, load: 8 }, guns: { size: 400, load: 8 }, cannons: { size: 100, load: 6 }, chin: { size: 300, load: 9 }, hydra: { size: 76, load: 10 } };
 export function mag(veh, id) { const M = veh.mags || (veh.mags = {}); return M[id] || (M[id] = { n: MAGS[id].size, t: 0 }); }
 export const loaded = (veh, id) => !MAGS[id] || mag(veh, id).n > 0;
 // Rounds leave it. True if that was the last of them: the new one is on its way.

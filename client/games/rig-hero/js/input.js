@@ -35,9 +35,11 @@ const GAS_FROM = 0.2, GAS_RISE = [0.5, 0.8], KEY_AT_G = [3, 8];
 // share a second, and BEND_GAS[3] once the wheel comes straight. A key held on into the bend is not taken back. Only with the aids On (`bends`).
 const BEND_GAS = [0.35, 8, 1, 3];
 const HOLD_MS = 1.2;
+const WAY_FROM = 0.3, WAY_RISE = 0.8, WAY_SLOW = 0.3;      // the walker on keys: where a key starts, how fast it builds (a share a second), and Shift's walk
 export class Input {
   constructor() {
-    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false, climb: 0 }; this.canFly = false; this.flying = false; this.pressed = []; this.steer = 0; this.gasK = 0; this.paved = false; this.bends = false;      // canFly and flying are set by the game: a rig that can fly, and one in the air
+    this.keys = new Set(); this.touch = { wayX: 0, wayY: 0, steer: 0, gas: 0, brake: 0, hand: false, climb: 0 }; this.canFly = false; this.flying = false; this.pressed = []; this.steer = 0; this.gasK = 0; this.paved = false; this.bends = false;      // canFly and flying are set by the game: a rig that can fly, and one in the air
+    this.sticks = this.rotor = false; this.wayK = 0;      // sticks: a rig worked by two sticks and no pedals (set by the game: `sticks` in js/game.js)
     this.reverse = false; this.holdBrake = 0; this.held = 0; this.tilt = false; this.feel = "normal";      // `feel` is set by the app from the settings
     addEventListener("keydown", e => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
@@ -47,7 +49,7 @@ export class Input {
     });
     addEventListener("keyup", e => this.keys.delete(e.code));
     // focus lost, the page hidden, a sheet opened: no key stays down and no finger stays counted (touch.js lets the pedals and pad go)
-    onRelease(() => { this.keys.clear(); const t = this.touch; t.steer = t.gas = t.brake = t.climb = 0; t.hand = false; });
+    onRelease(() => { this.keys.clear(); const t = this.touch; t.steer = t.gas = t.brake = t.climb = t.wayX = t.wayY = 0; t.hand = false; });
   }
   // One-shot key presses since the last call.
   take() { const p = this.pressed; this.pressed = []; return p; }
@@ -79,9 +81,20 @@ export class Input {
     const q = Math.max(0, Math.min(1, (sp - KEY_AT_G[0]) / (KEY_AT_G[1] - KEY_AT_G[0])));
     return this.gasK = this.gasK ? Math.min(1, this.gasK + (GAS_RISE[0] + (GAS_RISE[1] - GAS_RISE[0]) * q) * dt) : GAS_FROM;
   }
+  // Up and down for a helicopter: the pair of keys on the glass, E and Q (or Page Up and Page Down), a controller's triggers.
+  rise() { const k = this.keys, P = this.pads, on = (...c) => c.some(q => k.has(q)) ? 1 : 0, key = on("KeyE", "PageUp", "Equal") - on("KeyQ", "PageDown", "Minus"); return this.touch.climb || key || (P && P.connected ? (P.squeezeR || 0) - (P.squeezeL || 0) : 0); }
+  // Two sticks: the walker, and any rig that asks for them. One stick (the pad on the glass, W A S D, a controller's left stick) says which way it goes and how fast. `way`: x to the right, y ahead, as the
+  // view has it, 0 to 1 long. The game turns that into a way on the map (`_walk` in js/game.js). A key held builds from a walk to a run; Shift keeps it at a walk.
+  walk(dt) {
+    const k = this.keys, T = this.touch, P = this.pads, on = (...c) => c.some(q => k.has(q)) ? 1 : 0; let x = on("KeyD") - on("KeyA"), y = on("KeyW") - on("KeyS"), m = Math.hypot(x, y);
+    if (m) { this.wayK = Math.min(on("ShiftLeft", "ShiftRight") ? WAY_SLOW : 1, this.wayK ? this.wayK + dt * WAY_RISE : WAY_FROM); x *= this.wayK / m; y *= this.wayK / m; } else this.wayK = 0;
+    if (P && P.connected && (P.wayX || P.wayY)) { x = P.wayX; y = P.wayY; } if (T.wayX || T.wayY) { x = T.wayX; y = T.wayY; }
+    m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } if (m > 0.93 && m < 1) { x /= m; y /= m; } this.reverse = false; this.held = 0; this.steer = 0; return { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: k.has("Space"), climb: this.rotor ? this.rise() : 0, way: { x, y } };
+  }
   // dt seconds, forward speed m/s, free: nothing may hold the rig (it flies, is being pulled, or drives itself)
   // -> { drive, brake, steer, reverse, handbrake }
   read(dt, fwdSpeed, free) {
+    if (this.pads) this.pads.twin = this.sticks; if (this.sticks) return this.walk(dt);
     const k = this.keys;
     const up = k.has("KeyW") || k.has("ArrowUp"), dn = k.has("KeyS") || k.has("ArrowDown"), slow = k.has("ShiftLeft") || k.has("ShiftRight"), backs = this.reverse && !(this.stick && this.stick.manual);
     const full = this._keyGas(dt, backs ? dn && !up : up && !slow, Math.abs(fwdSpeed || 0), k.has("Space"));

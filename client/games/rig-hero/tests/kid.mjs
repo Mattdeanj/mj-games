@@ -2,6 +2,7 @@
 // Kid controls (js/kid.js) with five children at the wheel: one who touches nothing, one who holds the wheel hard over one
 // way and then the other, one who pulls it about at random, one who holds Go and swerves, and one who only holds Go. Every one of them has to get
 // along the trail without help from anybody, and never be left stuck or on its side. FAR=metres to drive (600), LONG=1 all of it.
+// Stock capability, as the game starts a rig; KIT=full for the full off-road kit.
 // ONLY=none,sides,random,go,hold picks children. V=1 says where and why the rig was set down again.
 import { loadWorld } from "./harness.mjs";
 import { RIG } from "../js/rigs.js";
@@ -13,7 +14,7 @@ const DT = 1 / 60, ids = (process.argv[2] || "t34,t10,t9,t17,t38,k5,k6").split("
 let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const KIDS = { none: () => [0, 0], sides: t => [Math.floor(t / 6) % 2 ? 1 : -1, 0], random: (t, m) => { if (t >= (m.t || 0)) { m.t = t + 0.3 + rnd() * 2; m.a = rnd() < 0.3 ? 0 : rnd() < 0.5 ? -1 : 1; m.g = rnd() < 0.3 ? 1 : 0; } return [m.a, m.g]; }, go: t => [Math.sin(t * 0.9) > 0.3 ? 1 : Math.sin(t * 0.9) < -0.3 ? -1 : 0, 1], hold: () => [0, 1] };
 export function ride(w, kid, start = 0, far = FAR, rigId = rig) {
-  w.restore(); seed = 7; const v = new Vehicle(RIG[rigId], new Set(), w, { rockMu: w.meta.biome === "slickrock" ? 1.16 : 1 }), k = new KidHelp(w, v), m = {}, sets = []; let s = setDown(w, v, start, 1); k.moved(s); s = Math.max(s, start);
+  w.restore(); seed = 7; const v = new Vehicle(RIG[rigId], new Set(process.env.KIT === "full" ? [] : ["stock"]), w, { rockMu: w.meta.biome === "slickrock" ? 1.16 : 1 }), k = new KidHelp(w, v), m = {}, sets = []; let s = setDown(w, v, start, 1); k.moved(s); s = Math.max(s, start);
   let t = 0, gone = 0, worst = 0, top = 0, wide = 0; const end = Math.min(w.finishS, start + far);
   for (; t < far * 0.6 + 200 && t < 9000 && k.s < end; t += DT) {
     const [st, go] = KIDS[kid](t, m), inp = k.step(DT, { drive: go, brake: 0, steer: st, reverse: false, handbrake: false }, false);

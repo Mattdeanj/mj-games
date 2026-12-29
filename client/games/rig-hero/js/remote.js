@@ -27,6 +27,8 @@ const TC = ["2H", "4H", "4L"];
 // A rig with a gun (js/cannon.js) then adds 27 where its turret points, 28 how high the gun is, 29 how many rounds it has fired, 30-32 where the last one went.
 // The Tumbler, the Batpod and the DB5 (js/gadgets.js) use the same six for their blasts: 27 how big the last was, 28 nothing, 29 how many, 30-32 where
 // A rig with weapons that are aimed ends with 38 which guns are firing (the bits in STREAM, js/cannon.js) and how many rockets have gone (LAUNCH), and where a car's weapons point: 39 to the side, 40 up (33-37 are 0 until it has hit another).
+// A walker's launcher (js/grenade.js) adds 41-43, where its last grenade was thrown at.
+// A bulldozer's blade and an excavator's arm (js/diggers.js) use the same three.
 // Once this rig has hit another: 33 which driver's, 34-36 all it has pushed that one so far (kN s along x and z, and turn, rad/s), 37 a number for that count (a new one starts from nothing). See RemoteRig.step.
 const num = id => +String(id).replace(/\D/g, "") || 0;      // a driver's id as a number
 const YIELD = 0.3, BACK = 0.5, GIVE = 3, MOST = 20;      // s a push of ours lasts on a friend's rig before their own reports show it, s it takes to ease back onto them, m it may be moved; m/s the most one report may push us
@@ -38,6 +40,7 @@ export function pack(veh, s, inp, t, ms = 0) {
   let slip = 0; for (let i = 0; i < 4; i++) slip = slip * 10 + Math.min(9, Math.round((W[i].slip || 0) * 9));
   const G = veh.gun, h = G && G.hit, R = veh.rammed, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : veh.blasts ? [veh.blasts.size, 0, veh.blasts.n, ...veh.blasts.p.map(r3)] : R ? [0, 0, 0, 0, 0, 0] : []; if (R) gun.push(R.id, r3(R.x), r3(R.z), r3(R.turn), R.key);
   const S = veh.sight; if (G || veh.blasts) { if (!R) gun.push(0, 0, 0, 0, 0); gun.push((veh.firing || 0) + LAUNCH * (veh.launched || 0), S ? r3(S.yaw) : 0, S ? r3(S.el) : 0); }
+  if (G && G.thrown) gun.push(...G.thrown.map(r3)); if (veh.tool) { while (gun.length < 14) gun.push(0); const K = veh.tool.tell(); gun.push(r3(K[0]), K[1] % 1 ? r3(K[1]) : K[1], r3(K[2])); }
   const line = veh.winch && veh.winch.to ? [r3(veh.winch.len), veh.winch.double ? 2 : 1] : gun.length ? [0, 0] : [];
   return [r3(t), r3(p[0]), r3(p[1]), r3(p[2]), r4(q[0]), r4(q[1]), r4(q[2]), r4(q[3]), r3(v[0]), r3(v[1]), r3(v[2]), r3(veh.steer),
     r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.place || veh.world.meta.id), ms || 0, ...line, ...gun];
@@ -62,7 +65,7 @@ export class RemoteRig {
   constructor(game, who, rig, asset) {
     this.pod = false;
     this.remote = true; this.near = !!who.near; this.g = game; this.w = game.world; this.id = who.id; this.name = who.name; this.rig = rig; this.gear = new Set(who.gear || []);
-    this.veh = new Vehicle(rig, this.gear, this.w, { rockMu: this.w.meta.biome === "slickrock" ? 1.16 : 1 });
+    this.veh = new Vehicle(rig, this.gear, this.w, { rockMu: this.w.meta.biome === "slickrock" ? 1.16 : 1 }); this.veh.no = num(this.id) + (/^c/.test(this.id) ? 1e5 : 0);      // no: the number a bucket that has hold of it goes by (js/diggers.js)
     this.model = buildRig(rig, this.veh, this.gear, asset); this.model.root.visible = false; game.scene.add(this.model.root);
     this.tag = nameTag(this.name); this.tag.visible = false; game.scene.add(this.tag);
     this.mode = "player"; this.i = 0; this.s = 0; this.strap = false; this.pulling = false; this.seen = false; this.quiet = 0;
@@ -144,7 +147,8 @@ export class RemoteRig {
       if (on) { wh.surf = this.w.surface(wh.px, wh.pz); wh.water = this.w.waters.length || this.w.sea != null ? this.w.waterDepth(wh.px, wh.pz, wh.py) : 0; if (wh.water > 0.02) wet = true; } else wh.water = 0;
     }
     v.wade = wet ? 0.3 : 0; if (v.tracks) v.tracks.follow(W);
-    if (v.gun && A.length > 32 && B.length > 32) { let d = B[27] - A[27]; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; v.gun.yaw = A[27] + d * f; v.gun.el = L(28); }
+    if (v.gun && A.length > 32 && B.length > 32) { let d = B[27] - A[27]; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; v.gun.yaw = A[27] + d * f; v.gun.el = L(28); if (B.length > 43) v.gun.thrown = [B[41], B[42], B[43]]; }
+    if (v.tool && A.length > 43 && B.length > 43) v.tool.hear([A[41], A[42], A[43]], [B[41], B[42], B[43]], f);
     this.firing = B[38] || 0; if (!v.gun && A.length > 40 && B.length > 40) { const S = v.sight || (v.sight = { yaw: 0, el: 0, far: 90, aim: null, off: false }); S.yaw = L(39); S.el = L(40); }
   }
   // Their Tumbler has become the Batpod, or the Batpod a Tumbler again. told: by a message of its own (a derby), which can be here before

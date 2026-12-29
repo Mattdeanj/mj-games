@@ -6,7 +6,7 @@ const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() 
 const { chromium } = pw.default || pw, dir = process.argv[2] || "", s = await serve(), fails = [];
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const check = (ok, what, detail) => { console.log((ok ? "  ok   " : "  FAIL ") + what + (detail ? "  (" + detail + ")" : "")); if (!ok) fails.push(what); };
-const CASES = { "m1-abrams": [["coax", "KeyR"]], "ibex-walker": [["lasers", "KeyR"], ["shell", "KeyF"]], tumbler: [["cannons", "KeyR"], ["rocket", "KeyF"], ["guns", "KeyR", true]], "aston-db5": [["minis", "KeyR"]] }, IDS = { "m1-abrams": "shell,coax", "ibex-walker": "shell,lasers", tumbler: "rocket,cannons", "aston-db5": "mine,minis" };
+const CASES = { "m1-abrams": [["coax", "KeyR"]], "ibex-walker": [["lasers", "KeyR"], ["shell", "KeyF"]], tumbler: [["cannons", "KeyR"], ["rocket", "KeyF"], ["guns", "KeyR", true]], "aston-db5": [["minis", "KeyR"]] }, IDS = { "m1-abrams": "shell,coax", "ibex-walker": "shell,lasers,rocket", tumbler: "rocket,cannons", "aston-db5": "mine,minis" };
 await Promise.all(Object.entries(CASES).filter(([r]) => !process.env.ONLY || process.env.ONLY === r).map(async ([rig, list]) => {
   const page = await (await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true })).newPage(); page.on("pageerror", e => check(false, rig + " page error: " + e.message + " " + (e.stack || "").split("\n").slice(1, 3).join("|")));
   await page.addInitScript(rig => localStorage.setItem("rig-hero-v1", JSON.stringify({ rig, gear: [], gearMine: 1, settings: { quality: "low", sound: false, weather: "clear", time: "trail" } })), rig);
@@ -18,7 +18,7 @@ await Promise.all(Object.entries(CASES).filter(([r]) => !process.env.ONLY || pro
     window.lay = (side, far) => {
       const v = g.veh, w = g.world, c = g.convoy.veh;
       if (!window.flat) for (let i = 0; i < 4000 && !window.flat; i++) { const a = i * 2.399, q = Math.sqrt(i) * 1.6, x = v.p[0] + Math.cos(a) * q, z = v.p[2] + Math.sin(a) * q, y = w.height(x, z); let ok = true; for (let r = 4; r <= 34 && ok; r += 3) for (let k = 0; k < 8; k++) { const X = x + Math.sin(k * 0.3 - 0.6) * r, Z = z - Math.cos(k * 0.3 - 0.6) * r; if (Math.abs(w.height(X, Z) - y) > 0.5 || w.waterDepth(X, Z, w.height(X, Z)) > 0) { ok = false; break; } } if (ok) window.flat = [x, z]; }
-      const [x, z] = window.flat || [v.p[0], v.p[2]]; v.place(x, z, -side); c.place(x, z - far, 1.4); go(1); c.v.fill(0); g.orbit = side; g.camPitch = 0; go(2);
+      const [x, z] = window.flat || [v.p[0], v.p[2]]; v.place(x, z, -side); c.place(x, z - far, 1.4); go(1); c.v.fill(0); if (g.walks) g.camYaw = v.heading(); g.orbit = side; g.camPitch = 0; go(2);
       for (let i = 0; i < 150; i++) { go(1 / 60); const p = g.camera.position.clone().set(...c.p).project(g.camera); if (p.z < 1) g._look_by(p.x * 0.1, -(p.y - 0.24) * 0.1); }
       go(1.6); return !!window.flat;
     };

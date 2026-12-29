@@ -24,9 +24,9 @@ export function flight(L, sp = OUT) { let t = 0, s = 0; for (let v = sp; s < L &
 export const leaves = along => OUT + Math.max(0, along);
 export class Rocket {
   // a: where it leaves from, d: the way it goes (unit), sp: m/s
-  constructor(scene, parts, a, d, sp = OUT) {
-    this.scene = scene; this.P = parts; this.p = [...a]; this.d = d; this.sp = sp; this.t = 0; this.gap = 0; this.m = make(); this.m.position.set(...a); this._turn(); scene.add(this.m);
-    for (let i = 0; i < 16; i++) { const c = 0.62 + R() * 0.2, s = 2 + R() * 6; parts.emit(a[0], a[1], a[2], -d[0] * s + (R() - 0.5) * 4, 0.4 + R() * 1.6, -d[2] * s + (R() - 0.5) * 4, c, c, c, 0.6, 0.4 + R() * 0.4, 1 + R() * 0.8, -0.3, 2.2); }
+  constructor(scene, parts, a, d, sp = OUT, light = false) {      // light: a helicopter's, half the size and a thinner trail, for there are many
+    this.light = light; this.scene = scene; this.P = parts; this.p = [...a]; this.d = d; this.sp = sp; this.t = 0; this.gap = 0; this.m = make(); if (light) this.m.scale.setScalar(0.62); this.m.position.set(...a); this._turn(); scene.add(this.m);
+    for (let i = 0; i < (light ? 5 : 16); i++) { const c = 0.62 + R() * 0.2, s = 2 + R() * 6; parts.emit(a[0], a[1], a[2], -d[0] * s + (R() - 0.5) * 4, 0.4 + R() * 1.6, -d[2] * s + (R() - 0.5) * 4, c, c, c, 0.6, 0.4 + R() * 0.4, 1 + R() * 0.8, -0.3, 2.2); }
   }
   get v() { return this.d.map(q => q * this.sp); }
   _turn() { const p = this.p, d = this.d; this.m.lookAt(p[0] - d[0], p[1] - d[1], p[2] - d[2]); this.m.rotateZ(this.t * 5); }      // (a group looks along +z, and its nose is at -z)
@@ -36,7 +36,7 @@ export class Rocket {
     if (lit) {
       const L = 1.5 + R() * 0.8; f.children[0].scale.set(1.15, 1.15, L); f.children[1].scale.set(0.55, 0.55, L * 0.55); ball.scale.setScalar(0.85 + R() * 0.4); h.scale.setScalar((1.7 + Math.min(4, this.gone * 0.045)) * (0.85 + R() * 0.3));      // (a little larger as it goes, or it would be lost far off)
       // smoke every half a metre of the way, whatever the frame rate, so the trail has no holes in it
-      for (this.gap += far; this.gap > 0.5; this.gap -= 0.5) { const u = 1 - this.gap / far, c = 0.72 + R() * 0.16; P.emit(a[0] + d[0] * (far * u - 1.1), a[1] + d[1] * (far * u - 1.1), a[2] + d[2] * (far * u - 1.1), -d[0] * 2 + (R() - 0.5) * 0.8, 0.15 + R() * 0.5, -d[2] * 2 + (R() - 0.5) * 0.8, c, c, c * 0.98, 0.46, 0.34 + R() * 0.16, 1.6 + R() * 0.9, -0.12, 1); }
+      const every = this.light ? 1.5 : 0.5; for (this.gap += far; this.gap > every; this.gap -= every) { const u = 1 - this.gap / far, c = 0.72 + R() * 0.16; P.emit(a[0] + d[0] * (far * u - 1.1), a[1] + d[1] * (far * u - 1.1), a[2] + d[2] * (far * u - 1.1), -d[0] * 2 + (R() - 0.5) * 0.8, 0.15 + R() * 0.5, -d[2] * 2 + (R() - 0.5) * 0.8, c, c, c * 0.98, 0.46, 0.34 + R() * 0.16, 1.6 + R() * 0.9, -0.12, 1); }
       P.emit(this.p[0] - d[0] * 1.4, this.p[1] - d[1] * 1.4, this.p[2] - d[2] * 1.4, 0, 0, 0, 1, 0.62, 0.22, 0.9, 0.42, 0.08, 0, 0);
     }
   }

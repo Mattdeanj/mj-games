@@ -1,8 +1,9 @@
 // Stock capability (the owner, 2026-12-24): "if something usually doesn't have a front locker, it doesn't have it ...
 // if it's just a rear wheel drive car, then that's all it gets ... if it doesn't have a transfer case, it doesn't have
 // it. If it doesn't have trail control or crawl control, then that disappears."
-// By default every rig has the full off-road kit. With "Stock capability" switched on in the Garage (carried with the
-// gear as the id "stock"), a rig keeps only what the real one left the factory with, from this table.
+// This is how every rig drives unless the player picks "Full off-road kit" in the Garage (the owner, 2026-12-28: "I'd like
+// stock capability to be the default"). It is carried with the gear as the id "stock": a list without that id is the full kit,
+// so whoever puts a build together asks isStock().
 //
 //   ranges  the transfer-case positions it has, in the game's terms:
 //             ["2H","4H","4L"]  part-time four-wheel drive with a low range (or one with a 2H position)
@@ -23,6 +24,9 @@
 //   has     one line for the Garage: what it really has, in the maker's own names
 //   src     where it was read (fetched 2026-12-24)
 //   unsure  what could NOT be confirmed from a fetched page and is from memory or a judgement
+export const STOCK_NAME = "Stock capability", KIT_NAME = "Full off-road kit";      // the two choices, as the player reads them (names: the owner)
+// A build, yours or a computer rig's: stock until somebody picked the full kit for it (`stock` is then false; never picked, it is not there).
+export const isStock = b => !b || b.stock !== false;
 const PT = ["2H", "4H", "4L"], FT = ["4H", "4L"], AWD = ["4H"], RWD = ["2H"];
 export const STOCK = {
   "willys-mb": { ranges: PT, has: "Part-time four-wheel drive, two-speed transfer case. Open differentials, nothing else.",
@@ -95,10 +99,13 @@ STOCK["cherry-bomb"] = { ranges: RWD, lsd: true, has: "Front engine, rear-wheel 
 STOCK["m1-abrams"] = { ranges: AWD, has: "Two tracks, both always driven, and steering that runs one faster than the other. Nothing to lock and no tires.",
   src: "afvdatabase.com, M1 Abrams: Allison X1100-3B, torsion bars, seven road wheels a side, turns on the spot" };
 STOCK["ibex-walker"] = { ranges: AWD, has: "Two driven legs. Nothing to lock, no tires, and it turns on the spot.", src: "Star Wars AT-ST, game estimates", unsure: "everything" };
+STOCK.bulldozer = { ranges: AWD, has: "Two tracks, both always driven, and a blade that cuts, carries and spreads earth. Nothing to lock and no tires.", src: "none: this game's own machine", unsure: "everything" };
+STOCK.excavator = { ranges: AWD, has: "Two tracks, both always driven, and a house that turns all the way round with a boom, a stick and a bucket. Nothing to lock and no tires.", src: "none: this game's own machine", unsure: "everything" };
+STOCK.apache = { ranges: AWD, has: "Two turboshafts and one rotor. Nothing on it drives a wheel.", src: "Wikipedia, AH-64 Apache; army.mil", unsure: "" };
 // The Batpod drives its one rear tyre.
 STOCK.batpod = { ranges: RWD, has: "One driven rear tyre.", src: "none", unsure: "everything" };
 
-// Everything, as every rig has had it until now.
+// Every control on every rig.
 export const FULL_KIT = Object.freeze({ stock: false, ranges: PT, fl: true, rl: true, sway: true, turn: true, crawl: true, modes: true, tcs: true, lsd: false, tv: false, swayAuto: false, rlAuto: false, crawlHigh: false });
 const hasId = (gearIds, id) => !!gearIds && (gearIds.has ? gearIds.has(id) : gearIds.indexOf(id) >= 0);
 // What a build can do: the full kit, or with "stock" among its gear ids only what the rig really has. A rig that is
