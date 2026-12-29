@@ -51,19 +51,24 @@
 /* Two offset exhaust plumes. Keep their cores in the gap under the axle.
    The parent supplies the reflected light on the floor. */
 .op-burn::before, .op-burn::after {
-  content: ""; position: absolute; top: 19%; left: 35%; width: 12%; height: 20%;
-  transform-origin: 50% 50%; opacity: 0;
-  background: radial-gradient(ellipse at 83% 52%, #fffef1 0 5%, #ffdf77 17%, #ff8215 38%, #ef3900aa 60%, transparent 75%);
-  clip-path: polygon(100% 44%, 91% 63%, 77% 65%, 53% 85%, 62% 65%, 16% 81%, 42% 55%, 0 37%, 36% 40%, 16% 12%, 64% 36%, 54% 15%, 81% 42%);
+  content: ""; position: absolute; top: 18%; left: 36%; width: 11%; height: 32%;
+  opacity: 0; transform-origin: 76% 52%;
+  background:
+    radial-gradient(ellipse 24% 15% at 83% 53%, #eafaff, #fffbbc 58%, transparent),
+    radial-gradient(ellipse 56% 23% at 62% 53%, #fff8a5, #ff9e19 54%, #ff3d00c9 79%, transparent),
+    radial-gradient(ellipse 70% 43% at 65% 49%, #ff8300, #ff4700c7 56%, #ff310000);
+  clip-path: polygon(100% 43%,95% 61%,80% 64%,65% 81%,68% 67%,36% 78%,48% 61%,0 65%,29% 51%,10% 26%,42% 39%,33% 12%,67% 37%,61% 19%,83% 42%);
+  filter: blur(1.65px) drop-shadow(0 0 4px #ff6300);
 }
-.op-burn::after { left: auto; right: 35%; transform-origin: 50% 50%; --flip: -1; }
+.op-burn::after { left: auto; right: 41.72%; transform-origin: 76% 52%; --flip: -1; }
 #opening.go .op-burn::before, #opening.go .op-burn::after { animation: op-jet 1.3s linear .96s both; }
-#opening.go .op-burn::after { animation-delay: .978s; }
+#opening.go .op-burn::after { animation-delay: .975s; }
 @keyframes op-jet {
-  0%, 14%, 25%, 39%, 68%, 100% { opacity: 0; transform: scaleX(var(--flip, 1)) scale(.18); }
-  3%, 29%, 71% { opacity: .92; transform: scaleX(var(--flip, 1)) rotate(5deg) scale(.86); }
-  7%, 32%, 76% { opacity: .52; transform: scaleX(var(--flip, 1)) rotate(-5deg) scale(1.12,.65); }
-  80% { opacity: .75; transform: scaleX(var(--flip, 1)) scale(.65,.91); }
+  0%, 17%, 24%, 43%, 67%, 100% { opacity: 0; transform: scaleX(var(--flip, 1)) scale(.12); }
+  2%, 27%, 69% { opacity: 1; transform: scaleX(var(--flip, 1)) rotate(4deg) scale(.85,.76); }
+  6%, 31%, 73% { opacity: 1; transform: scaleX(var(--flip, 1)) rotate(-6deg) scale(1.15,1); }
+  9%, 35%, 77% { opacity: .67; transform: scaleX(var(--flip, 1)) rotate(7deg) scale(.79,.68); }
+  81% { opacity: 1; transform: scaleX(var(--flip, 1)) rotate(-3deg) scale(1.21,.95); }
 }
 #opening.go .op-puffs + .op-puffs b { animation-duration: 3.96s; }
 #opening.go .op-puffs + .op-puffs b:nth-child(2) { animation-delay: 1.31s; }
@@ -95,7 +100,7 @@
 @keyframes op-shake { 0%, 100% { translate: 0 0; } 20% { translate: 0 -2px; } 45% { translate: 1px 1px; } 70% { translate: -1px 0; } }
 /* three backfires, each gone before the next: never more than three flashes in a second */
 @keyframes op-fire { 0%, 1% { opacity: 0; } 3% { opacity: .75; } 10% { opacity: .22; } 21%, 26% { opacity: 0; } 28.5% { opacity: .85; } 36% { opacity: .26; } 50%, 69% { opacity: 0; } 71.5% { opacity: 1; } 78% { opacity: .62; } 100% { opacity: 0; } }
-@keyframes op-burn { 0%, .6% { opacity: 0; } 2% { opacity: .8; } 13%, 16% { opacity: 0; } 17.6% { opacity: .9; } 31%, 42.6% { opacity: 0; } 44.4% { opacity: 1; } 56% { opacity: .3; } 66% { opacity: .16; } 74% { opacity: .22; } 100% { opacity: 0; } }
+@keyframes op-burn { 0%, .6% { opacity: 0; } 2%, 5% { opacity: 1; } 13%, 16% { opacity: 0; } 17.6%, 21% { opacity: 1; } 31%, 42.6% { opacity: 0; } 44.4%, 50% { opacity: 1; } 56% { opacity: .3; } 66% { opacity: .16; } 74% { opacity: .22; } 100% { opacity: 0; } }
 @keyframes op-puff { 0% { opacity: 0; transform: translate(calc(var(--w) * .1), 0) scale(.35); } 12% { opacity: .48; transform: translate(calc(var(--w) * .16), 0) rotate(9deg) scale(.76,.33); } 55% { opacity: .24; } 100% { opacity: 0; transform: translate(calc(var(--w) * .36), calc(var(--w) * -.13)) rotate(38deg) scale(1.7); } } @keyframes op-puff2 { 0% { opacity: 0; transform: translate(calc(var(--w) * .13), calc(var(--w) * -.02)) rotate(120deg) scale(.3); } 16% { opacity: .44; transform: translate(calc(var(--w) * .13), 0) rotate(160deg) scale(.81,.41); } 55% { opacity: .21; } 100% { opacity: 0; transform: translate(calc(var(--w) * .24), calc(var(--w) * -.2)) rotate(82deg) scale(1.55); } }
 @keyframes op-word { from { opacity: 0; transform: scale(1.45); } to { opacity: 1; transform: none; } } @keyframes op-sweep { to { transform: translateX(250%); } } @keyframes op-drift { to { transform: translate(26px, -60px); } } @keyframes op-drift2 { from { transform: scale(-1.5, 1.5); } to { transform: scale(-1.5, 1.5) translate(34px, -44px); } }
 #menu.behind .camp-live { transition: none; } #menu.behind .camp-top { visibility: hidden; } #menu.opened .camp-dock, #menu.opened .camp-marks { animation: rode .45s ease .45s both; }

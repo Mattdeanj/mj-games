@@ -1207,37 +1207,69 @@ function model(rig, closeup = false) {
   }
   const scoop = hoodStart + (j ? 0.194 : 0.304),
     scoopLen = hoodZ - scoop - 0.092;
-  const crown = (u, t) => {
-    const x = (u * 2 - 1) * (j ? 0.298 : 0.467) * (0.91 + 0.15 * t);
-    const z = scoop + scoopLen * t;
-    if (j) {
-      const q = abs(2 * u - 1);
-      const f = 1 - T.MathUtils.smoothstep(q, 0.58, 0.997);
-      const y = hoodY(x, z) + (0.075 - 0.008 * q * q) * (1 - T.MathUtils.smoothstep(t, 0.22, 1)) * f + 0.002;
-      return [x, y, z];
-    }
-    return [x, hoodY(x, z) + (j ? 0.098 : 0.05) * (1 - t * t) * (1 - pow(abs(2 * u - 1), 7)) + 0.003, z];
-  };
-  sheet(j ? paint : trim, j ? (detail ? 78 : 36) : 24, detail ? 38 : 14, crown, true);
   if (j) {
-    front(
-      paint,
-      fillet(
-        [
-          [-0.212, H + 0.029], [0.212, H + 0.029],
-          [0.242, H + 0.096], [-0.242, H + 0.096],
-        ], 0.024),
-      scoop, 0.024, 0.006,
-    );
-    front(gasket, fillet([[-0.196, H + 0.042], [0.196, H + 0.042],
-      [0.218, H + 0.085], [-0.218, H + 0.085]], 0.017), scoop - 0.018, 0.018, 0.004);
-    for (const d of sides) box(trim, d * 0.096, H + 0.064, scoop - 0.032, 0.009, 0.043, 0.012);
+    // 392 ram-air inlet. Each station runs from the centre of the crown,
+    // around one cheek and back along the floor. The paint rolls through
+    // the leading edge into a separate recessed rubber duct.
+    const stations = detail ? 52 : 24;
+    const profile = (w, topY, bottomY, depth) => {
+      const h = topY - bottomY;
+      return new T.CatmullRomCurve3([
+        [0, topY], [w * 0.54, topY], [w - 0.049, topY - 0.002],
+        [w - 0.021, topY - 0.005], [w - 0.006, topY - 0.012],
+        [w, topY - h * 0.36], [w - 0.009, bottomY + h * 0.25],
+        [w - 0.022, bottomY + 0.005], [w - 0.05, bottomY + 0.001],
+        [w * 0.51, bottomY], [0, bottomY],
+      ].map(([x, y]) => vec(x, H + y, scoop + depth + 0.014 * (x / w) ** 2)));
+    };
+    const rimRows = [
+      profile(0.254, 0.1133, 0.016, 0.036),
+      profile(0.251, 0.112, 0.016, 0.015),
+      profile(0.248, 0.111, 0.018, 0.002),
+      profile(0.241, 0.108, 0.022, -0.008),
+      profile(0.233, 0.103, 0.028, -0.012),
+      profile(0.226, 0.098, 0.033, -0.011),
+      profile(0.222, 0.095, 0.036, -0.006),
+      profile(0.22, 0.093, 0.038, 0.003),
+    ];
+    const throat = [rimRows.at(-1), profile(0.217, 0.091, 0.04, 0.008),
+      profile(0.216, 0.09, 0.041, 0.016), profile(0.207, 0.087, 0.045, 0.133)];
     for (const s of sides) {
-      const z = scoop + 0.143;
-
-      lettering(gold, "392", 0.125, 0.033, 0.0042, (u, y) => [s * (0.225 - y * 0.76 - s * u * 0.042), H + 0.072 + y, z - s * u]);
+      const sweep = (material, rows) => sheet(material, stations, rows.length - 1, (u, t, i, k) => {
+        const p = rows[k].getPoint(u);
+        return [s * p.x, p.y, p.z];
+      }, s < 0);
+      sweep(paint, rimRows);
+      sweep(gasket, throat);
+      // Fan the shoulders into the hood, with a tangent runout at the cowl.
+      const bonnet = (u, t) => {
+        const p = rimRows[0].getPoint(u * 0.71);
+        const flare = T.MathUtils.smoothstep(u, 0.54, 1);
+        const x = p.x + 0.03 * u * t + 0.064 * flare * (1 - Math.exp(-t * 10));
+        const z = mix(p.z, scoop + scoopLen, t);
+        const lift = p.y - hoodY(p.x, p.z);
+        const settle = T.MathUtils.smoothstep(t, 0.09, 1);
+        return [s * x, hoodY(x, z) + mix(lift, -0.003, settle), z];
+      };
+      sheet(paint, detail ? 48 : 24, detail ? 42 : 18, bonnet, s > 0);
+      lettering(gold, "392", 0.112, 0.03, 0.0032, (u, y) => {
+        const [x, h, z] = bonnet(0.685 - (y + 0.015) * 5.5, 0.185 - s * u / scoopLen);
+        return [x + s * 0.002, h + 0.002, z];
+      });
+      // Two narrow, round-nosed vanes divide the opening into three passages.
+      box(trim, s * 0.094, H + 0.066, scoop + 0.066, 0.009, 0.053, 0.105, 0.004);
+      box(satin, s * 0.094, H + 0.066, scoop + 0.013, 0.003, 0.046, 0.002);
     }
+    box(black, 0, H + 0.065, scoop + 0.146, 0.426, 0.068, 0.018);
+    for (let i = 0; i < 4; i++)
+      box(gasket, 0, H + 0.049 + i * 0.011, scoop + 0.113, 0.396, 0.002, 0.012, 0, -0.14);
   } else {
+    const crown = (u, t) => {
+      const x = (u * 2 - 1) * 0.467 * (0.91 + 0.15 * t);
+      const z = scoop + scoopLen * t;
+      return [x, hoodY(x, z) + 0.05 * (1 - t * t) * (1 - pow(abs(2 * u - 1), 7)) + 0.003, z];
+    };
+    sheet(trim, 24, detail ? 38 : 14, crown, true);
     front(gasket, rr(0, H + 0.058, 0.714, 0.043, 0.018), scoop, 0.024, 0.004);
     for (const s of sides)
       for (let k = 0; k < 12; k++) {
