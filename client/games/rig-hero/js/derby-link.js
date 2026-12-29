@@ -17,7 +17,7 @@ import { DerbyDriver, DERBY_LEVELS, PARTS, WAIT_OF, rammed } from "./derby-core.
 
 const HI = 1, RIVAL = 2, SETUP = 3, READY = 4, GO = 5, LOG = 6, STATUS = 7, RAM = 8, STRIKE = 9, ARM = 10, BOOM = 11, SHELL = 12, OVER = 13, WHERE = 14, KILL = 15, LEAD = 16, START = 17, BIKE = 18;
 const CRUSH = 0, PART = 1, TIRE = 2, WHEEL = 3, TRACK = 4, FAIL = 5, DEAD = 6;
-const KINDS = ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire"], SIDES = ["front", "rear", "left", "right", "top"], FAILS = ["radiator", "steering", "weapons", "heat"], ARMS = Object.keys(WAIT_OF);
+const KINDS = ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire", "smash", "crush", "thrown"], SIDES = ["front", "rear", "left", "right", "top"], FAILS = ["radiator", "steering", "weapons", "heat"], ARMS = Object.keys(WAIT_OF);
 export const LEFT = "Left the derby", AWAY = "Lost connection";
 const ENDS = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated", "Counted out: no hits", LEFT, AWAY, "Legs gone", "Left the ring", "Dropped out"], credit = i => i < 4 || i === 7;      // (the first four and the last are somebody's doing, if anybody hurt it)
 const MOST = 380, GAP = 0.055, WHERE_HZ = 12, SEATS = 6;      // numbers in a message (the server takes 400), seconds between two, the computer's rigs a second, rigs in the pit

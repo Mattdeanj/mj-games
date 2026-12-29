@@ -4,6 +4,7 @@ import { loadWorld } from "./harness.mjs";
 import { Vehicle } from "../js/physics.js";
 import { RIG } from "../js/rigs.js";
 import { CLAY, Damage, DerbyDriver, Heat, Pit, grid, armsOf, WAIT_OF, ROUND_OF, HELD, ray, strike } from "../js/derby-core.js";
+import { carried, blow, struck } from "../js/diggers.js";
 import { MAGS, loaded, spend, reload } from "../js/mags.js";
 
 export const REST = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
@@ -23,6 +24,7 @@ export function heat(w, pit, cars, max = 480) {
       // (the game's own guns are in js/gadgets.js: here each fires straight ahead at its real rate)
       if (c.shoot && (c.shoot.t -= 1 / 60) > 0) { const k = ROUND_OF[c.shoot.id], rate = { cannon: 1 / 0.2, gun: 2 / 0.11, mini: 4 / 0.03 }[k], one = k === "rocket" || k === "shell", d = aim(c), h = (rate || one) && ray(cars, c.veh, c.veh.p, d); if (h) strike(cars, { kind: k, by: c.veh, veh: h.car.veh, power: one ? 1 : rate / 60 * HELD[k], at: h.at, dir: d }, t); if (one) c.shoot = null; else if (rate && spend(c.veh, c.shoot.id, rate / 60)) c.shoot = null; }
     }
+    for (const c of cars) { const v = c.veh, T = v.tool; if (!T) continue; if (T.kind === "arm" && !T.near) T.near = () => cars.filter(q => q !== c && !q.gone).map(q => q.veh); c.drv.work(1 / 60, c, cars); if (T.mode === "hold" && T.prey) carried(T.prey, T.hang(T.prey), 1 / 60); while (T.events && T.events.length) { const E = T.events.shift(), B = blow(v, E); c.did = c.did || {}; c.did[E.e] = (c.did[E.e] || 0) + 1; if (B) strike(cars, B, t); struck(v, E); } }
     H.step(1 / 60);
   }
   return { t: H.t, out: H.out, hits, ms: ms / n, H };

@@ -148,7 +148,7 @@ export const RIGS = [
     tracks: { n: 7, w: 0.62, sag: 0.06, pitch: 0.225, front: [0.66, 0.6, 0.53], rear: [0.7, 0.62, 0.53], top: [[-0.75, 1.1, 0.12], [0.75, 1.1, 0.12]], hull: [1.3, 0.95, 0.1, 1.9] }, high: 0.16, back: 1.5, blade: { w: 4.35, h: 1.75, out: 2.05, up: 1.15, cap: 7.5 }, armor: 0.95 }),
   R("excavator", "Excavator", "Digs, grabs and smashes", { mass: 57000, wb: 4.0, track: 2.75, tire: 25, tq: 190000, kw: 520, low: 1, travel: 0.2, clr: 0.55, steer: 46,
     type: "tank", vmax: 8.5, cg: 1.35, cd: 1.1, sharp: 0.7, hNose: 0.75, hTail: 0.75, color: "#d8951c", fo: 1.0, ro: 1.0, w: 3.4, hood: 2.5, belt: 2.3, roof: 3.5, ws: 2, rake: 0.2, tail: 0.3, ev: false, art: true, yard: true, back: 2.5, high: 0.36,
-    tracks: { n: 8, w: 0.65, sag: 0.06, pitch: 0.21, front: [0.6, 0.55, 0.49], rear: [0.62, 0.56, 0.49], top: [[-0.8, 1.0, 0.1], [0.8, 1.0, 0.1]], hull: [1.3, 1.4, -1.2, 2.2] }, arm: { cap: 2.6, z: 0 }, sticks: true, armor: 0.9 })
+    tracks: { n: 8, w: 0.65, sag: 0.06, pitch: 0.21, front: [0.6, 0.55, 0.49], rear: [0.62, 0.56, 0.49], top: [[-0.8, 1.0, 0.1], [0.8, 1.0, 0.1]], hull: [1.3, 1.4, -1.2, 2.2] }, arm: { cap: 2.6, z: 0 }, sticks: true, armor: 0.75 })
 ];
 // Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
 //   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]

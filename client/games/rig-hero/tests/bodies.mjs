@@ -10,7 +10,7 @@ let bad = 0;
 for (const rig of RIGS) {
   if (rig.tracks && rig.tracks.legs) continue;      // (a walker has only its moving legs at this height)
   const f = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url)), { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength), "");
-  const v = new Vehicle(rig, []), m = buildRig(rig, v, [], scene); v.p[1] = v.cgH; m.sync({ drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false }); m.root.updateMatrixWorld(true);
+  const v = new Vehicle(rig, []), m = buildRig(rig, v, [], scene); v.p[1] = v.cgH; if (rig.blade) v.tool.at = 0.5; m.sync({ drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false }); m.root.updateMatrixWorld(true);
   const P = new T.Vector3(), X = [], Z = [], top = v.r > 0.7 ? 1.6 : 1, shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   // between bumper and door height, a few stray points left out
   m.root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !shown(o)) return; const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) { P.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); if (P.y >= 0.25 && P.y <= top && isFinite(P.x + P.z)) { X.push(Math.abs(P.x)); Z.push(P.z); } } });

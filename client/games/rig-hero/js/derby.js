@@ -112,9 +112,9 @@ export class Derby extends Arena {
     if (this.state === "grid") { for (const c of this.cars) if (!c.you && !c.far) c.veh.step(dt, HOLD); return; }
     const H = this.heat, t = H.t; if (this.watch) this._follow(); for (const c of this.cars) if (c.dmg.bail && !c.far && !c.dmg.dead) { const why = c.dmg.bail; if (!this.launch(c)) { c.dmg.bail = ""; c.dmg.kill(why); } else if (c.you) this._call("Batpod away", true); }
     for (const c of this.cars) {
-      if (c.far) { if (c.burst > 0) this.g.guns().stream(c, dt); continue; } const v = c.veh, D = c.dmg; if (c.you) { D.step(dt, this.g.inp ? this.g.inp.drive : 0); if (D.dead) v.stalled = 1; continue; }
+      if (c.far) { if (c.burst > 0) this.g.guns().stream(c, dt); continue; } const v = c.veh, D = c.dmg; if (c.you) { D.step(dt, this.g.inp ? this.g.inp.drive : 0); if (D.dead) { v.stalled = 1; if (v.tool && v.tool.drop) v.tool.drop(); } continue; }
       if (D.dead && Math.hypot(v.v[0], v.v[1], v.v[2]) < 0.12 && t - c.outT > 2) { v.v[0] = v.v[1] = v.v[2] = 0; continue; }      // a dead rig at rest costs nothing until it is hit
-      c.inp = D.drive(c.drv.input(dt, c, this.cars, this)); D.step(dt, c.inp.drive); v.step(dt, c.inp); v.events.length = 0;
+      c.inp = D.drive(c.drv.input(dt, c, this.cars, this)); D.step(dt, c.inp.drive); v.step(dt, c.inp); v.events.length = 0; if (v.tool && !H.done) c.drv.work(dt, c, this.cars);
       if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { const q = grid(this, c.k, this.cars.length); v.place(q.x, q.z, q.hd); }
       if (c.arm && !H.done) { const id = c.drv.trigger(dt, c, c.arms, a => a !== "oil" && !c.arm.on[a] && loaded(v, a) && !(c.ready[a] > t)); if (id) c.arm.use(id); if (c.arm.on.slash && c.drv.trig <= 0) c.arm.use("slash"); }
       else if (c.rig.cannon && this.setup.weapons && !D.dead) {      // a computer's tank: the turret follows whoever it is after, and fires once it is on them
@@ -159,7 +159,7 @@ export class Derby extends Arena {
   }
   // What js/cannon.js calls too: { kind, by, veh, power, at: in the rig's axes, dir: in the world }
   strike(s) {
-    if (this.state === "grid" || !this.setup.weapons && s.kind !== "fire") return 0; const c = this.cars.find(q => q.veh === s.veh), by = this.cars.find(q => q.veh === s.by); if (by && by.far && !s.told) return 0;      // (somebody else's shot, seen here: their game says what it hit)
+    if (this.state === "grid" || !this.setup.weapons && s.kind !== "fire" && !WEAPONS[s.kind].steel) return 0; const c = this.cars.find(q => q.veh === s.veh), by = this.cars.find(q => q.veh === s.by); if (by && by.far && !s.told) return 0;      // (somebody else's shot, seen here: their game says what it hit)
     if (by && by !== c) by.idle = 0; let d; if (c && c.far) { if (this.state !== "run" || !by) return 0; this.link.strike(by, c, s); d = WEAPONS[s.kind].dmg * (s.power == null ? 1 : s.power) / c.dmg.shrug; } else d = strike(this.cars, s, this.heat.t);
     if (d > 8) { this.hot = Math.min(1, this.hot + d * 0.02); if (this.crowd) this.crowd.cheer(Math.min(1, 0.2 + d / 50)); } return d;
   }

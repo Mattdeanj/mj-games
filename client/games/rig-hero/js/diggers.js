@@ -56,9 +56,9 @@ export class Blade {
   // Each small step of the physics: what the ground does to the blade. at(ox, oy, oz, X, Y, Z) puts a force on the rig.
   sub(at, input) { this.pushing = input.drive > 0.4; if (!(this.F > 50)) return; const v = this.v, m = v.m, sp = v.fwdSpeed, F = -this.F * Math.tanh(Math.max(0, sp) / 0.25), l = Math.hypot(m[6], m[8]) || 1, x = m[3] * (0.5 - v.cgH) + m[6] * this.z, y = m[4] * (0.5 - v.cgH) + m[7] * this.z, z = m[5] * (0.5 - v.cgH) + m[8] * this.z; at(x, y, z, -m[6] / l * F, 0, -m[8] / l * F); }
   // The share of a hit that gets past the steel: at, dir in the rig's own axes (it looks down -z).
-  guard(at, dir, kind) { if (!(dir[2] > 0.5)) return 1; return kind === "ram" ? 0.4 : kind === "wall" ? 0.5 : this.lift > this.up * 0.45 ? 0.1 : 0.45; }
+  guard(at, dir, kind) { if (kind === "smash" || kind === "crush") return 0.6; if (!(dir[2] > 0.5)) return 1; return kind === "ram" ? 0.4 : kind === "wall" ? 0.5 : this.lift > this.up * 0.45 ? 0.1 : 0.45; }
   // what it adds to a rig it runs into
-  get hits() { return 1.25; }
+  get hits() { return 2; }
   // For a friend's game: how high it is, how it is tilted, how full.
   tell() { return [this.at, this.tilt, this.load, 0, 0, 0, 0]; }
   hear(L) { this.at = L(0); this.tilt = L(1); this.load = L(2); }
@@ -67,7 +67,8 @@ export class Blade {
 // ---------------------------------------------------------------- the arm
 // Lengths and places in metres: the house turns about `z` (from the rig's centre of gravity); the boom's foot is `foot` = [ahead of that, up].
 export const ARM = { foot: [0.75, 1.95], boom: 5.7, stick: 2.95, tip: 1.55, wide: 1.7, near: 3.7, far: 9.1 };
-const SLEW = 1.15, REACH_V = 5.5, CURL = 4.2, GRABS = 26000, HOLDS = 4.5, THROW = 13;      // rad/s, m/s, rad/s; the heaviest rig it can lift, kg; s it holds one; m/s it throws it
+const SLEW = 1.15, REACH_V = 5.5, CURL = 4.2, HOLDS = 4.5, THROW = 13;      // rad/s, m/s, rad/s; s it holds one; m/s it throws it
+export const GRABS = 26000;      // the heaviest rig it can lift, kg
 const OPEN = -1.45, HELD = -3.45, SPILL = -1.1;      // which way the bucket's teeth look, from straight ahead (0) round under to the cab (-pi)
 export class Arm {
   constructor(veh) { this.v = veh; this.kind = "arm"; this.cap = veh.rig.arm.cap; this.dig = false; this.z = veh.rig.arm.z || 0; this.reset(); }
@@ -126,7 +127,7 @@ export class Arm {
     } else if (M === "raise") { slew(this.from.yaw, 1.5); if (this._go(this.from.r - 0.4, Math.max(A.y, 0) + 5, -2.1, dt, 1.7) || this.t > 0.7) this._to("slam"); }
     else if (M === "slam") {      // straight down with the back of the bucket
       const g = this._ground(this.yaw, this.x), q = this.world(this.x, this.y - 0.7); this.y -= (6 + 34 * this.t) * dt; const T = this.near ? this.near() : []; let on = null; for (const o of T) if (o !== v && !on) { const m = o.m, dx = q[0] - o.p[0], dy = q[1] - o.p[1], dz = q[2] - o.p[2], X = dx * m[0] + dy * m[1] + dz * m[2], Y = dx * m[3] + dy * m[4] + dz * m[5], Z = dx * m[6] + dy * m[7] + dz * m[8]; if (Math.abs(X) < o.rig.w / 2 + 0.7 && Math.abs(Z) < o.L / 2 + 0.7 && Y < o.rig.roof - o.cgH + 0.1 && Y > -o.cgH - 1) on = [o, [clamp(X, -o.rig.w / 2, o.rig.w / 2), Math.min(Y, o.rig.roof - o.cgH), clamp(Z, -o.L / 2, o.L / 2)]]; }
-      if (on || this.y < g + 0.75) { this._say("slam", { p: q, veh: on && on[0], at: on && on[1] }); this._to("back"); this.wait = 0.5; }
+      if (on || this.y < g + 0.75) { this._say("slam", { p: q, veh: on && on[0], at: on && on[1] }); this._to("back"); this.wait = 1.6; }
     } else if (M === "back") { if (this.t > 0.35 && (this._go(5.6, Math.max(A.y, 0) + 3, OPEN, dt) || this.t > 1.6)) this._to("rest"); }
     else if (M === "grab" || M === "hold" || M === "throw") this._seize(M, dt, slew, A);
   }
@@ -135,7 +136,7 @@ export class Arm {
     const m = v.m, dx = P.p[0] - v.p[0], dy = P.p[1] - v.p[1], dz = P.p[2] - v.p[2], x = dx * m[0] + dy * m[1] + dz * m[2], z = dx * m[6] + dy * m[7] + dz * m[8] - this.z, y = dx * m[3] + dy * m[4] + dz * m[5] + v.cgH, r = Math.hypot(x, z), top = P.rig.roof - P.cgH;
     if (M === "grab") {
       const off = slew(Math.atan2(x, -z), 1.7), there = this._go(clamp(r, ARM.near, ARM.far - 0.4), y + top + 0.35, -1.9, dt, 1.6);
-      if (there && off < 0.12) { if (P.mass > GRABS) { this._say("crush", { veh: P, at: [0, top, 0] }); this.prey = null; this._to("back"); this.wait = 0.8; } else { this._say("grab", { veh: P, at: [0, top, 0] }); this._to("hold"); } } else if (this.t > 1.8) { this._say("missed"); this.prey = null; this._to("rest"); }
+      if (there && off < 0.12) { if (P.mass > GRABS) { this._say("crush", { veh: P, at: [0, top, 0] }); this.prey = null; this._to("back"); this.wait = 2.2; } else { this._say("grab", { veh: P, at: [0, top, 0] }); this._to("hold"); } } else if (this.t > 1.8) { this._say("missed"); this.prey = null; this._to("rest"); }
       return;
     }
     if (M === "hold") { slew(A.yaw); this._go(6.4, 5.2, -2.5, dt, 0.8); if (this.t > HOLDS) { this._say("slip"); this.prey = null; this._to("rest"); } return; }
@@ -145,7 +146,7 @@ export class Arm {
   // Where a rig hangs from the bucket: its centre, in the world.
   hang(o) { const q = this.world(this.x, this.y); q[1] -= (o.rig.roof - o.cgH) * 0.8 + 0.35; return q; }
   sub() {}
-  guard(at, dir, kind) { if (kind === "ram" || kind === "wall") return 1; const s = Math.sin(this.yaw), c = Math.cos(this.yaw); return -(dir[0] * s - dir[2] * c) > 0.75 ? 0.6 : 1; }      // (what comes from where the arm points meets the bucket first)
+  guard(at, dir, kind) { if (kind === "ram" || kind === "wall") return 1; const s = Math.sin(this.yaw), c = Math.cos(this.yaw); return -(dir[0] * s - dir[2] * c) > 0.7 ? 0.4 : 1; }      // (what comes from where the arm points meets the bucket first)
   get hits() { return 1; }
   tell() { return [this.yaw, this.x, this.y, this.curl, this.load, this.prey && this.prey.no || 0, this.mode === "hold" ? 1 : 0]; }
   hear(L, near) { this.far = true; this.yaw = near ? near(0) : L(0); this.x = L(1); this.y = L(2); this.curl = L(3); this.load = L(4); }
@@ -153,3 +154,11 @@ export class Arm {
 // A rig that hangs from a bucket is carried to where that is: pulled there, not set there, so it swings and its weight is felt.
 export function carried(o, P, dt) { const k = 7, most = 9; for (let i = 0; i < 3; i++) { const want = clamp((P[i] - o.p[i]) * k, -most, most); o.v[i] += (want - o.v[i]) * Math.min(1, dt * 9); o.w[i] *= Math.exp(-dt * 2.5); } o.bumped = Math.max(o.bumped || 0, 0.1); }
 export const thrown = (o, u) => { for (let i = 0; i < 3; i++) o.v[i] = u[i]; o.w[0] += u[2] * 0.18; o.w[2] -= u[0] * 0.18; };
+
+// What a bucket does to the other rig when one of its `events` says so. blow: the hit as a derby counts it (js/derby-core.js strike), or null; struck: how it is thrown about.
+const BLOWS = { slam: ["smash", 1, [0, -1, 0]], crush: ["crush", 1, [0, -1, 0]], grab: ["crush", 0.4, [0, -1, 0]], throw: ["thrown", 1, [0, 1, 0]] };
+export const blow = (v, E) => { const B = E.veh && BLOWS[E.e]; return B ? { kind: B[0], by: v, veh: E.veh, direct: true, power: B[1], p: E.p || v.tool.teeth, at: E.at || [0, 0.2, 0], dir: B[2], speed: 12 } : null; };
+export function struck(v, E) {
+  const o = E.veh; if (!o) return; if (E.e === "throw") return thrown(o, E.v); if (E.e !== "slam") return;
+  const ux = o.p[0] - v.p[0], uz = o.p[2] - v.p[2], L = Math.hypot(ux, uz) || 1, k = 4.5 * Math.min(1.3, Math.sqrt(2200 / o.mass)); o.v[0] += ux / L * k; o.v[2] += uz / L * k; o.v[1] -= 1.5; o.w[0] += uz / L * 0.5; o.w[2] -= ux / L * 0.5; if (o._hit) o._hit(3, "blast");
+}

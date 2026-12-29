@@ -6,7 +6,7 @@
 //    is full, Grab with a rig in reach, and Throw. Smash brings the bucket down. On a controller the right trigger digs and the left one dumps.
 // It also does what a bucket does to the other rigs, whoever works it, and the dust, the sound and the plants where the ground was opened.
 import { Crosshair } from "./crosshair.js";
-import { works, carried, thrown, ARM } from "./diggers.js";
+import { carried, blow, struck, ARM } from "./diggers.js";
 import { DIRT, SAND, SNOW } from "./surfaces.js";
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => x < a ? a : x > b ? b : x, R = Math.random;
@@ -30,7 +30,7 @@ export class Digs {
   get may() { const g = this.g; return !(g.arena || g.derby || g.drag || g.brawl && g.brawl.on || g.world.meta.arena); }
   _tap(i) { const w = this.sight.list[i]; w.tapped = !w.down; }
   _does() {
-    const T = this.T, M = T.mode, f = T.load / T.cap; return M === "hold" ? { name: "Throw", text: "holding", fill: Math.max(0, 1 - T.t / 4.5) } : f > 0.02 && M !== "dig" ? { name: "Dump", text: f > 0.97 ? "full" : Math.round(f * 100) + "%", fill: f } : this.prey && !T.busy ? { name: "Grab", text: "in reach", fill: 1 } : { name: "Dig", text: T.busy ? "working" : "ready", wait: T.busy, fill: T.busy ? f : 1 };
+    const T = this.T, M = T.mode, f = T.load / T.cap; return M === "hold" ? { name: "Throw", text: "holding", fill: Math.max(0, 1 - T.t / 4.5) } : f > 0.02 && M !== "dig" ? { name: "Dump", text: f > 0.97 ? "full" : Math.round(f * 100) + "%", fill: f } : this.prey && !T.busy ? { name: "Grab", text: "in reach", fill: 1 } : !T.dig && !T.busy ? { name: "Grab", text: "no one", wait: true, fill: 0 } : { name: "Dig", text: T.busy ? "working" : "ready", wait: T.busy, fill: T.busy ? f : 1 };
   }
   scoop() { const T = this.T; if (!T) return; if (T.kind === "blade") { T.want = T.want > 0.5 ? -0.2 : T.up; return; } T.scoop(); }
   // The stick as a way on the map -> tracks: it turns while it drives, on the spot when the way is far off its nose, and backs up when that is behind it.
@@ -65,17 +65,17 @@ export class Digs {
   _say(k, text) { const g = this.g; if (this.t - (this.said[k] || -99) < 6) return; this.said[k] = this.t; g.hud.say(text, 3); }
   _happened(v, E) {
     const g = this.g, me = v === g.veh, s = g.sound, o = E.veh, q = E.p || v.tool.teeth, d = Math.hypot(q[0] - g.veh.p[0], q[2] - g.veh.p[2]), near = 1 / (1 + d / 25), shake = k => { if (me || o === g.veh) { g.feel.tap(k, true); if (g.input.pads) g.input.pads.pulse(k, 200); } };
-    const hit = (kind, power, dir) => { if (g.strike) g.strike({ kind, by: v, veh: o, direct: true, power, p: q, at: E.at || [0, 0.5, 0], dir, speed: 12 }); };
+    const B = blow(v, E); if (B && g.strike) g.strike(B); if (o && this._ours(o)) struck(v, E);
     switch (E.e) {
       case "nodig": if (me) this._say("nodig", g.derby || g.arena ? "No digging in the arena. Grab or smash instead." : "The ground can't be dug here."); break;
       case "rock": s.clunk(); shake(0.4); break;
       case "full": if (me && E.v < 0.15) this._say("rock", "Too hard to dig here."); break;
-      case "slam": { s.thump(9 * near); s.knock && s.knock(near); shake(1); this._burst(q, 26, 5); if (!o) break; hit("smash", 1, [0, -1, 0]); if (!this._ours(o)) break; const u = [o.p[0] - v.p[0], o.p[2] - v.p[2]], L = Math.hypot(...u) || 1, k = 4.5 * Math.min(1.3, Math.sqrt(2200 / o.mass)); o.v[0] += u[0] / L * k; o.v[2] += u[1] / L * k; o.v[1] -= 1.5; o.w[0] += u[1] / L * 0.5; o.w[2] -= u[0] / L * 0.5; if (o._hit) o._hit(3, "blast"); break; }
-      case "crush": s.clunk(); s.thump(7 * near); shake(0.9); hit("crush", 1, [0, -1, 0]); break;
-      case "grab": s.clunk(); shake(0.6); hit("crush", 0.4, [0, -1, 0]); if (o === g.veh) this._say("held", "Caught in the bucket!"); break;
+      case "slam": { s.thump(9 * near); s.knock && s.knock(near); shake(1); this._burst(q, 26, 5); break; }
+      case "crush": s.clunk(); s.thump(7 * near); shake(0.9); break;
+      case "grab": s.clunk(); shake(0.6); if (o === g.veh) this._say("held", "Caught in the bucket!"); break;
       case "missed": if (me) this._say("miss", "It got away."); break;
       case "slip": if (me) this._say("slip", "It slipped out of the bucket."); break;
-      case "throw": s.thump(6 * near); shake(0.8); if (this._ours(o)) thrown(o, E.v); if (g.strike) g.strike({ kind: "thrown", by: v, veh: o, direct: true, power: 1, p: q, at: [0, 0, 0], dir: [0, 1, 0], speed: 10 }); break;
+      case "throw": s.thump(6 * near); shake(0.8); break;
     }
   }
   // Loose earth in the air at a spot: n lumps, thrown up at `up` m/s
