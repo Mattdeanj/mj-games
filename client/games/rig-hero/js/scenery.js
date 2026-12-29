@@ -830,7 +830,7 @@ export class Forest {
     const key = type + v + (low ? "L" : "");
     if (this.geo[key]) return this.geo[key];
     if (this.plants && type !== "stone") {
-      if (type === "litter" || type === "duff" || type === "fern") return this.geo[key] = this.plants.groundShape(type,v);
+      if (type === "litter" || type === "fern") return this.geo[key] = this.plants.groundShape(type,v);
       const stand = buildPlant(type, v * 17 + 3, low && !this.plants.has(type));
       if (!this.plants.has(type)) { this.plants.dress(stand, type === "log"); this.plants.weather(stand,type,v,low); if (low && !SMALL[type]) matchCrown(stand, this._geo(type, v, false)); return this.geo[key] = stand; }
       const geo = this.plants.geo(type, v, low, type === "fern" ? null : stand, this.trailDetail); stand.dispose();
@@ -893,7 +893,9 @@ export class Forest {
           }
           if(fits) {
             const tint=gold?[.49,.291,.045]:broad?[.21,.105,.041]:[.17,.099,.046];
-            put(gold||broad?"litter":"duff",0,X,y,Z,size,seed()*6.283,...tint);
+            // One ground batch. The needle tint selects the cone tile in
+            // the High shader. Keep red below .19 only for evergreens.
+            put("litter",0,X,y,Z,size,seed()*6.283,...tint);
           }
         }
       }
@@ -943,7 +945,7 @@ export class Forest {
     }
     const meshes = [], pairs = [], cover = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     for (const [key, arr] of per) {
-      const [type, v] = key.split("|"), floorPatch = type === "litter" || type === "duff", low = floorPatch || type === "tuft" || type === "reed" || type === "stone" || type === "fern" || type === "clump" || type === "log";
+      const [type, v] = key.split("|"), floorPatch = type === "litter", low = floorPatch || type === "tuft" || type === "reed" || type === "stone" || type === "fern" || type === "clump" || type === "log";
       // two versions of everything that stands up: full shape near the rig, a cheap one far off
       const pair = low ? null : { n: arr.length / 8, xz: new Float32Array(arr.length / 4) };
       if (pair) { for (let i = 0; i < arr.length; i += 8) { pair.xz[i / 4] = arr[i]; pair.xz[i / 4 + 1] = arr[i + 2]; } pairs.push(pair); }
@@ -952,7 +954,7 @@ export class Forest {
         for (let i = 0; i < arr.length; i += 8) {
           p.set(arr[i], arr[i + 1], arr[i + 2]); q.setFromAxisAngle(Y, arr[i + 4]); s.set(arr[i + 3], arr[i + 3] * (low ? 1 : 0.85 + ((i * 0.37) % 1) * 0.3), arr[i + 3]);
           m4.compose(p, q, s);
-          if (floorPatch || this.trailDetail && type === "stone") {
+          if (floorPatch || (this.trailDetail && type === "stone")) {
             const gx = w.ground(p.x+.5,p.z)-w.ground(p.x-.5,p.z), gz = w.ground(p.x,p.z+.5)-w.ground(p.x,p.z-.5);
             const e = m4.elements;
             e[1] = gx*e[0]+gz*e[2]; e[9] = gx*e[8]+gz*e[10];

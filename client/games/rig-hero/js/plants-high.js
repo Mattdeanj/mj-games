@@ -174,6 +174,9 @@ bool rhGone(float a, vec2 u) {
 // Bark charts repeat every 1.25 m. Offset both colour and normal charts
 // together, by the same amount on both detail levels of a standing tree.
 const BARK_ORIGIN = `
+#ifdef USE_INSTANCING_COLOR
+  if(luv.x>2.49 && luv.y>.75 && instanceColor.r<.19) vLuv.x+=.25;
+#endif
 #ifdef USE_INSTANCING
   if (luv.x < -5.) vLp.xz += fract(instanceMatrix[3].xz * vec2(.213,.573));
 #endif

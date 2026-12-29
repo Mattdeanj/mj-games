@@ -127,6 +127,7 @@ export async function treeSheet(aniso,cuts) {
   }
   for (const id of [11,14,15]) {
     c.save(); c.translate(id%4*512,(id>>2)*512);
+    c.beginPath(); c.rect(5,5,502,502); c.clip();
     undergrowth(c,id); c.restore(); coverage(c,id,cuts); await pause();
   }
   c.save(); c.translate(0,1536); bark(c); c.restore();
@@ -469,16 +470,42 @@ function undergrowth(c,id) {
     }
     return;
   }
-  for(let i=0;i<(id===14?128:510);i++) {
-    const angle=r()*Math.PI*2, d=225*Math.sqrt(r());
-    c.save(); c.translate(256+Math.cos(angle)*d,256+Math.sin(angle)*d);
+  // Small groups in the lee of the roots, broken up by bare ground.
+  const drift=Array.from({length:7},(_,i)=>{
+    const a=i*2.4+r()*.53, d=72+93*r();
+    return [Math.cos(a)*d,Math.sin(a)*d];
+  });
+  for(let i=0;i<(id===14?122:544);i++) {
+    const angle=r()*Math.PI*2, clump=i%4!==0, d=(clump?67:221)*Math.sqrt(r());
+    const [x,y]=clump?drift[i%7]:[0,0];
+    c.save(); c.translate(256+x+Math.cos(angle)*d,256+y+Math.sin(angle)*d);
     c.rotate(r()*6.28);
     const v=Math.floor(102+95*r());
     c.fillStyle='rgb('+v+','+(v-10)+','+(v-25)+')';
     if(id===15) c.fillRect(-11,0,23+r()*9,1.8);
     else {
-      c.beginPath(); c.ellipse(0,0,7+5*r(),5+r()*3,0,0,7); c.fill();
-      c.fillStyle="#805433"; c.fillRect(-13,0,21,1.3);
+      c.scale(.63+.48*r(),.38+.67*r());
+      c.beginPath(); c.moveTo(-10,0);
+      c.bezierCurveTo(-14,-9,2,-10,13,0);
+      c.bezierCurveTo(1,6,-8,11,-10,0); c.fill();
+      c.fillStyle="rgba(71,42,19,.44)";
+      c.beginPath(); c.moveTo(-10,0); c.lineTo(10,0);
+      c.bezierCurveTo(1,6,-8,11,-10,0); c.fill();
+      c.fillStyle="#967358"; c.fillRect(-15,0,24,1.1);
+    }
+    c.restore();
+  }
+  // Overlapping woody cone scales, with a narrow contact shadow.
+  if(id===15) for(const [x,y] of [[122,205],[310,384],[389,147]]) {
+    c.save(); c.translate(x,y); c.rotate(6.28*r());
+    c.fillStyle="#473529"; c.beginPath(); c.ellipse(1,2,17,8,0,0,7); c.fill();
+    for(let j=0;j<7;j++) {
+      const w=6*Math.sin((j+1)*Math.PI/8)**.5;
+      for(let k=-1;k<=1;k++) {
+        c.fillStyle=k===0?"#cfac82":"#997353";
+        c.beginPath(); c.ellipse(13-j*4,k*w*.82,4.1,2.2,k*.48,0,7); c.fill();
+        c.fillStyle="#58391e"; c.fillRect(10-j*4,k*w*.82+1,4,1);
+      }
     }
     c.restore();
   }
@@ -489,7 +516,7 @@ export function groundShape(type,v) {
   const g=new THREE.BufferGeometry();
   for(const [k,n] of Object.entries({position:3,normal:3,color:3,luv:2,flex:1}))
     g.setAttribute(k,new THREE.Float32BufferAttribute([],n));
-  const b=builder(g), r=random(442+v), fern=type==="fern", pine=type==="duff";
+  const b=builder(g), r=random(442+v), fern=type==="fern";
   if(fern) {
     for(let i=0;i<10;i++) {
       const a=i*2.4+r()*.42, length=.27+r()*.31;
@@ -499,8 +526,8 @@ export function groundShape(type,v) {
     }
     return b.finish([]);
   }
-  const color=[1,1,1], wood=[.46,.55,.65];
-  b.fan(new V(0,.012,-.85),new V(0,.014,.85),new V(.85,0,0),color,pine?15:14);
+  const color=[1,1,1], wood=[.61,.71,.69];
+  b.fan(new V(0,.012,-.85),new V(0,.014,.85),new V(-.85,0,0),color,14);
   for(let i=0;i<3;i++) {
     const a=2.1*i+r(), dir=new V(Math.cos(a),0,Math.sin(a));
     const knee=dir.clone().multiplyScalar(.29); knee.y=.026;
@@ -512,10 +539,7 @@ export function groundShape(type,v) {
   b.rod(new V(.14,.022,.58),fork,.016,.01,wood);
   b.rod(fork,new V(.63,.02,.24),.01,.004,wood);
   b.rod(fork,new V(.47,.018,.19),.009,.002,wood);
-  if(pine) for(let i=0;i<2;i++) {
-    const x=-.36+i*.13, z=-.28-i*.16;
-    b.rod(new V(x,.031,z),new V(x+.082,.035,z+.053),.037,.01,[1.4,1.1,.83],5);
-  }
+
   b.finish([]);
   g.attributes.flex.array.fill(0);
   for(let i=0;i<4;i++) g.attributes.normal.setXYZ(i,0,1,0);
