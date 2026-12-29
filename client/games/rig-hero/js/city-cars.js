@@ -82,12 +82,13 @@ function finish(P, C, F) {
 }
 // Paint takes the car's own colour; glass, tyres and lamps keep theirs, and the lamps glow a little after dark.
 export function carPaint(night) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.25 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.25 }); m.userData.night = { value: night };
   m.onBeforeCompile = sh => {
+    sh.uniforms.uNight = m.userData.night;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float own;\nvarying float vOwn;").replace("#include <color_vertex>", "#include <color_vertex>\nvOwn = own;\nif (own > 0.5) vColor.xyz = color.xyz;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vOwn;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vOwn;\nuniform float uNight;")
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nif (vOwn > 1.5) roughnessFactor = 0.12; else if (vOwn > 0.5) roughnessFactor = 0.8;")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nif (vOwn > 2.5) totalEmissiveRadiance += vColor.rgb * " + (0.12 + 1.6 * night).toFixed(2) + ";");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nif (vOwn > 2.5) totalEmissiveRadiance += vColor.rgb * (0.12 + 1.6 * uNight);");
   };
   return m;
 }

@@ -52,9 +52,12 @@ export class SunCascade {
       c.left = c.bottom = -P.half; c.right = c.top = P.half; c.near = 5; c.far = P.reach * 2; c.updateProjectionMatrix();
       S.autoUpdate = false; S.needsUpdate = true; if (i) scene.add(L, L.target); return L;
     });
+    this._p = new THREE.Vector3(); this.turn(sky.sunDir);
+  }
+  // The sun stands somewhere else (at the start, and when another time of day is picked): the next frames draw all three pictures again.
+  turn(dir) {
     // the shadow camera's own right and up, to move it by whole dots of its picture: otherwise edges crawl as the rig drives
-    const z = this.z = sky.sunDir.clone().normalize(), r = this.r = new THREE.Vector3(0, 1, 0).cross(z); if (r.lengthSq() < 1e-6) r.set(1, 0, 0); r.normalize(); this.u = z.clone().cross(r);
-    this._p = new THREE.Vector3();
+    this.n = 0; const z = this.z = dir.clone().normalize(), r = this.r = new THREE.Vector3(0, 1, 0).cross(z); if (r.lengthSq() < 1e-6) r.set(1, 0, 0); r.normalize(); this.u = z.clone().cross(r);
   }
   // Once a frame, after the sky has followed the rig.
   update(p) {

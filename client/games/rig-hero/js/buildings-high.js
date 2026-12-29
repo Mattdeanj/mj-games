@@ -232,9 +232,8 @@ export class Streets {
     };
     this.paving = load("concrete_pavement");
     const m = (this.wall = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }));
-    const sun = sky.sun.intensity;
     m.onBeforeRender = () => {
-      U.dark.value = sky.sun.intensity < sun * 0.3 ? 1 : city.night;
+      U.dark.value = sky.sun.intensity < sky.sunFull * 0.3 ? 1 : city.night;
     };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);

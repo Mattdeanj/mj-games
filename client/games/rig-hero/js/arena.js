@@ -128,13 +128,16 @@ export class Arena {
   surf(x, z) { const h = this.add(x, z); return h < 0.03 ? -1 : this.top ? this.top.surf : ASPHALT; }
 
   // ------------------------------------------------------------ what is drawn
+  // The night show under floodlights, or a day: at the start, and when another time of day is picked.
+  hour(night) { this.night = night; for (const f of this._hours) f(night); }
   _build() {
     const SHOW = this.show, BANK = SHOW.bank;      // BANK: how much of the bank at the edge is drawn before the stands start, m
     const g = this.group = new THREE.Group(); this.g.scene.add(g); this.mats = []; this.texs = [];
     let seed = 5; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const tex = (w, h, draw, rep) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping; this.texs.push(t); return t; };
     const mat = (p, T = THREE.MeshStandardMaterial) => { const m = new T(T === THREE.MeshStandardMaterial ? Object.assign({ roughness: 0.9, metalness: 0 }, p) : p); this.mats.push(m); return m; };
-    const y0 = this.y0, Q = this.g.settings.quality, low = Q === "low", night = this.night = !!this.g.stadiumNight;
+    const y0 = this.y0, Q = this.g.settings.quality, low = Q === "low", night = !!this.g.stadiumNight, H = this._hours = [];      // H: what its lamps do when the time of day changes (hour)
+    const lit = (m, n, d) => (H.push(on => { m.emissiveIntensity = on ? n : d; }), m);
     const geoOf = (P, C, U, I) => { const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); if (C) o.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); if (U) o.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); if (I) o.setIndex(I); o.computeVertexNormals(); return o; };
 
     // --- the floor: damp patches, ruts and tyre marks laid over the ground, which keeps its own fresh tracks underneath
@@ -264,7 +267,7 @@ export class Arena {
       }
     });
     // The bank strip winds outwards. Only the inside carries ink and stadium wash.
-    const print = mat(Object.assign({ map: banner, roughness: 0.8, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: night ? 0.55 : 0.2 }, side));
+    const print = lit(mat(Object.assign({ map: banner, roughness: 0.8, emissive: 0xffffff, emissiveMap: banner }, side)), 0.55, 0.2);
     print.onBeforeCompile = sh => {
       sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
         if (gl_FrontFacing) {
@@ -283,12 +286,12 @@ export class Arena {
     const W0 = d, WH = h; plain(d, h, d + 2.6, h, 0x7d7f82); d += 2.6;
     const door = tex(512, 128, (x, w, hh) => { x.fillStyle = "#3b4149"; x.fillRect(0, 0, w, hh); for (let i = 0; i < 800; i++) { x.fillStyle = "rgba(0,0,0,.12)"; x.fillRect(R() * w, R() * hh, 2, 2); }
       x.fillStyle = "#07080a"; x.fillRect(w * 0.42, hh * 0.18, w * 0.16, hh * 0.82); x.fillStyle = "#3dff7a"; x.fillRect(w * 0.47, hh * 0.05, w * 0.06, hh * 0.1); x.fillStyle = "#e0a33a"; x.fillRect(0, hh - 8, w, 8); x.fillStyle = "#c9ccd0"; x.font = "700 30px system-ui, sans-serif"; x.textAlign = "center"; x.fillText("SECTION " + (101 + ((R() * 30) | 0)), w * 0.2, hh * 0.5); x.fillText("EXIT", w * 0.8, hh * 0.5); });
-    strip(d, h, d, h + 2.3, mat(Object.assign({ map: door, roughness: 0.8, emissive: 0xffffff, emissiveMap: door, emissiveIntensity: night ? 0.3 : 0.08 }, side)), 22);
+    strip(d, h, d, h + 2.3, lit(mat(Object.assign({ map: door, roughness: 0.8, emissive: 0xffffff, emissiveMap: door }, side)), 0.3, 0.08), 22);
     // a ribbon of lights along the front of the top tier
     const led = tex(1024, 64, (x, w, hh) => { x.fillStyle = "#050506"; x.fillRect(0, 0, w, hh); x.font = "700 44px 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif"; x.textBaseline = "middle";
       const words = [[SHOW.led, "#ffb21a"], ["★", "#ff3a2a"], ["MAKE SOME NOISE", "#f4f4f0"], ["★", "#ff3a2a"], ["BIG AIR", "#35d0ff"], ["★", "#ff3a2a"]]; let xx = 14; for (const [t, c] of words) { x.fillStyle = c; x.fillText(t, xx, hh / 2 + 2); xx += x.measureText(t).width + 30; }
       x.fillStyle = "rgba(0,0,0,.35)"; for (let i = 0; i < w; i += 4) x.fillRect(i, 0, 1, hh); for (let j = 0; j < hh; j += 4) x.fillRect(0, j, w, 1); });
-    strip(d - 0.05, h + 2.3, d - 0.05, h + 3.5, mat({ map: led, color: 0x000000, emissive: 0xffffff, emissiveMap: led, emissiveIntensity: night ? 2.2 : 1.1, roughness: 0.4, side: THREE.DoubleSide }), 44);
+    strip(d - 0.05, h + 2.3, d - 0.05, h + 3.5, lit(mat({ map: led, color: 0x000000, emissive: 0xffffff, emissiveMap: led, roughness: 0.4, side: THREE.DoubleSide }), 2.2, 1.1), 44);
     h += 3.5; plain(d - 0.05, h, d + 0.5, h, 0x55595f); d += 0.5;
     tier(13, 0.8, 0.58);
     const D1 = d + 0.8, H1 = h, ROOF = H1 + 7.5;
@@ -296,7 +299,7 @@ export class Arena {
     // the roof: a dark deck reaching out over the top tier, a white edge beam, and a line of lamps under its lip
     const R0 = W0 + 3.4; plain(D1, ROOF + 0.5, R0, ROOF - 1.4, 0x22262c); plain(D1, ROOF + 0.9, R0, ROOF - 1.1, 0xc9ccd0); plain(R0, ROOF - 1.4, R0, ROOF - 0.6, 0xe8eaec);
     { const m = new THREE.Mesh(geoOf(sP, sC, null, sI), mat({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); m.receiveShadow = true; g.add(m); }
-    strip(R0 + 0.5, ROOF - 1.38, R0 + 1.6, ROOF - 1.26, mat({ color: 0x000000, emissive: 0xfff1d0, emissiveIntensity: night ? 3 : 1.4, side: THREE.DoubleSide }), 1000);
+    strip(R0 + 0.5, ROOF - 1.38, R0 + 1.6, ROOF - 1.26, lit(mat({ color: 0x000000, emissive: 0xfff1d0, side: THREE.DoubleSide }), 3, 1.4), 1000);
     // rafters under the roof, one at every point round the ring
     { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.7, 1), mat({ color: 0x8d9299, roughness: 0.6, metalness: 0.4 }), ring.length - 1), M = new THREE.Matrix4(), q = new THREE.Quaternion(), a = new THREE.Vector3(), b = new THREE.Vector3(), X = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0);
       for (let i = 0; i < ring.length - 1; i++) { const p = ring[i]; a.set(p.x + p.nx * D1, y0 + ROOF + 0.1, p.z + p.nz * D1); b.set(p.x + p.nx * R0, y0 + ROOF - 1.8, p.z + p.nz * R0); X.lookAt(a, b, up); q.setFromRotationMatrix(X); M.compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, a.distanceTo(b))); im.setMatrixAt(i, M); }
@@ -320,19 +323,19 @@ export class Arena {
     // camera flashes going off in the stands
     if (!low && !matchMedia("(prefers-reduced-motion: reduce)").matches && this.seats.length) {
       const n = 40, geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(-9999), 3));
-      this.flash = new THREE.Points(geo, mat({ color: 0xffffff, size: night ? 1.5 : 1.0, sizeAttenuation: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }, THREE.PointsMaterial)); this.flash.frustumCulled = false; this.flashT = new Float32Array(n); g.add(this.flash); }
+      this.flash = new THREE.Points(geo, mat({ color: 0xffffff, size: 1.0, sizeAttenuation: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }, THREE.PointsMaterial)); this.flash.frustumCulled = false; { const m = this.flash.material; H.push(on => { m.size = on ? 1.5 : 1; }); } this.flashT = new Float32Array(n); g.add(this.flash); }
 
     // --- light towers behind the roof, each with a bank of lamps, and a glow
-    const pole = mat({ color: 0x7b8189, roughness: 0.5, metalness: 0.6 }), lamp = mat({ color: 0x000000, emissive: 0xfff4dc, emissiveIntensity: night ? 6 : 2.6 }), dark = mat({ color: 0x16181b, roughness: 0.6 });
+    const pole = mat({ color: 0x7b8189, roughness: 0.5, metalness: 0.6 }), lamp = lit(mat({ color: 0x000000, emissive: 0xfff4dc }), 6, 2.6), dark = mat({ color: 0x16181b, roughness: 0.6 });
     const glowT = tex(128, 128, (x, w, hh) => { const gr = x.createRadialGradient(w / 2, hh / 2, 0, w / 2, hh / 2, w / 2); gr.addColorStop(0, "rgba(255,246,224,1)"); gr.addColorStop(0.18, "rgba(255,240,205,.55)"); gr.addColorStop(0.5, "rgba(255,232,190,.12)"); gr.addColorStop(1, "rgba(255,232,190,0)"); x.fillStyle = gr; x.fillRect(0, 0, w, hh); }, false);
-    const glowM = mat({ map: glowT, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: night ? 0.9 : 0.5 }, THREE.SpriteMaterial);
+    const glowM = mat({ map: glowT, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }, THREE.SpriteMaterial); H.push(on => { glowM.opacity = on ? 0.9 : 0.5; });
     const TH = ROOF + 15;
     for (let k = 0; k < 8; k++) {
       const p = ring[Math.round((k + 0.5) / 8 * (ring.length - 1))], x = p.x + p.nx * (D1 + 4), z = p.z + p.nz * (D1 + 4), t = new THREE.Group(); t.position.set(x, y0, z); t.rotation.y = Math.atan2(-p.nx, -p.nz);
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.75, TH, 8), pole); c.position.y = TH / 2 - 2; t.add(c);
       const back = new THREE.Mesh(new THREE.BoxGeometry(9.4, 5.2, 0.5), dark); back.position.set(0, TH, 0); back.rotation.x = 0.4; t.add(back);
       for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { const b = new THREE.Mesh(new THREE.CircleGeometry(0.58, 12), lamp); b.position.set((i - 2.5) * 1.5, TH + (j - 1) * 1.55, 0.3 + (j - 1) * -0.64); b.rotation.x = 0.4; t.add(b); }
-      const gl = new THREE.Sprite(glowM); gl.position.set(0, TH, 1.2); gl.scale.setScalar(night ? 34 : 22); t.add(gl);
+      const gl = new THREE.Sprite(glowM); gl.position.set(0, TH, 1.2); H.push(on => gl.scale.setScalar(on ? 34 : 22)); t.add(gl);
       g.add(t);
     }
     // flags along the roof's back edge
@@ -342,12 +345,13 @@ export class Arena {
     // the scoreboard hangs from the roof over the far side
     { const c = this.boardC = document.createElement("canvas"); c.width = 512; c.height = 192; this.boardX = c.getContext("2d");
       const t = this.boardT = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.texs.push(t);
-      const m = mat({ map: t, color: 0x000000, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: night ? 1.5 : 1.0, roughness: 0.5 }), zz = -(this.b + R0 - 0.6), yy = y0 + ROOF - 5.4;
+      const m = lit(mat({ map: t, color: 0x000000, emissive: 0xffffff, emissiveMap: t, roughness: 0.5 }), 1.5, 1), zz = -(this.b + R0 - 0.6), yy = y0 + ROOF - 5.4;
       const b = new THREE.Mesh(new THREE.PlaneGeometry(26, 9.75), m); b.position.set(0, yy, zz); g.add(b);
       const fr = new THREE.Mesh(new THREE.BoxGeometry(27.2, 10.9, 0.8), dark); fr.position.set(0, yy, zz - 0.45); g.add(fr);
       for (const sx of [-10, 10]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.4, 0.3), pole); leg.position.set(sx, yy + 6.6, zz - 0.4); g.add(leg); } }
     // under lights the whole floor is lit from above as well as from the one "sun": a soft fill with no shadows
-    if (night) { const fill = this.fill = new THREE.DirectionalLight(0xdfe8ff, 1.3); fill.position.set(-40, y0 + 90, 60); fill.target.position.set(0, y0, 0); g.add(fill, fill.target); }
+    { const fill = this.fill = new THREE.DirectionalLight(0xdfe8ff, 1.3); fill.position.set(-40, y0 + 90, 60); fill.target.position.set(0, y0, 0); g.add(fill, fill.target); H.push(on => { fill.visible = on; }); }
+    this.hour(night);
     this._board(true);
   }
   _carAt(p) {

@@ -77,7 +77,7 @@ vec2 rhSky(vec3 d, vec2 go) { d = normalize(vec3(d.x - go.x * d.y, max(d.y, 0.00
 export class Clouds {
   // `sky`: what buildSky made; `size`: how many pixels across the picture is. The dome keeps its own clouds until the first picture is whole.
   constructor(renderer, sky, biome, still, size = 2048) {
-    this.r = renderer; this.size = size; this.still = still; this.t = 0; this.tile = 0; this.shown = -1; this.wait = 0; this.age = [0, 0]; this.mix = 0;
+    this.r = renderer; this.size = size; this.still = still; this.biome = biome; this.t = 0; this.tile = 0; this.shown = -1; this.wait = 0; this.age = [0, 0]; this.mix = 0;
     const full = f => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false, uniforms: {} });
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.quad);
     this.noise = new THREE.WebGL3DRenderTarget(NOISE, NOISE, NOISE, { depthBuffer: false }); const N = this.noise.texture; N.wrapS = N.wrapT = N.wrapR = THREE.RepeatWrapping; N.minFilter = N.magFilter = THREE.LinearFilter; N.generateMipmaps = false;
@@ -89,6 +89,8 @@ export class Clouds {
     Object.assign(U, { uSkyA: { value: this.pics[0].texture }, uSkyB: { value: this.pics[1].texture }, uGoA: { value: new THREE.Vector2() }, uGoB: { value: new THREE.Vector2() }, uSkyMix: { value: 0 }, uSkyOn: { value: 0 } });
     m.fragmentShader = m.fragmentShader.replace("void main()", LOOK_HEAD + "void main()").replace("c = mix(c, cc, dn * fade", "c = mix(c, cc, (1.0 - uSkyOn) * dn * fade").replace("c = mix(uH * 0.9, c, smoothstep(-0.08", LOOK + "\n        c = mix(uH * 0.9, c, smoothstep(-0.08"); m.needsUpdate = true;
   }
+  // Another time of day or weather: the picture is worked out afresh, and the dome shows its own clouds until it is whole.
+  again(sky) { const grey = sky.S.cloud || 0, u = this.mm.uniforms; u.uGrey.value = grey; u.uCover.value = grey ? 1.12 : HEAPS[this.biome] ?? 0.42; this.tile = 0; this.shown = -1; this.wait = 0; this.U.uSkyOn.value = 0; }
   _draw(mat, to, layer) { this.quad.material = mat; this.r.setRenderTarget(to, layer); this.r.render(this.scene, this.cam); }
   // `n`: squares to work out in this call (the first picture is hurried along)
   update(dt, n = this.shown < 0 ? 6 : 1) {

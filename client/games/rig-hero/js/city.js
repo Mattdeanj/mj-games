@@ -183,12 +183,17 @@ export class Line {
 export class City {
   static async read(read, meta) { return JSON.parse(new TextDecoder().decode(await read(meta.city.file))); }
 
+  // How far into the evening it is (windows and lamps come on as the sun gets low): at the start, and when another time of day is picked.
+  hour(sky) {
+    const el = sky && sky.S ? sky.S.sunEl : 30, n = this.night = Math.max(0, Math.min(1, (9 - el) / 6));
+    for (const m of this.mats || []) if (m.userData.night) m.userData.night.value = n; if (this.globe) this.globe.color.set(n > 0.5 ? 0xfff2cc : 0xe9e6da);
+  }
   constructor(scene, world, data, quality, sky) {
     this.world = world; this.data = data; this.t = 0; this.seek = 0; this.seen = new Set(); this.told = false;
     const g = this.group = new THREE.Group(); scene.add(g);
     this.low = quality === "low"; this.high = quality === "high"; this.mats = []; this.texs = [];
     this.grid = new Map();            // cell -> { seg: [ax, az, bx, bz, nx, nz, top, ...], dot: [x, z, r, top, ...] }
-    const el = sky && sky.S ? sky.S.sunEl : 30; this.night = Math.max(0, Math.min(1, (9 - el) / 6));
+    this.hour(sky);
     const Y = this.Y = (x, z) => world.coarse(x, z);
     // a walked route hugs the kerb: note where it runs, 3 m squares, so nothing is parked on it
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
@@ -592,7 +597,7 @@ export class City {
     const dark = new THREE.MeshStandardMaterial({ color: 0x16201c, roughness: 0.6, metalness: 0.4 }); this.mats.push(dark);
     const inst = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; this.group.add(m); this.geos.push(geo); return m; };
     { const n = D.lamps.length / 2, pole = new THREE.CylinderGeometry(0.06, 0.1, 4.3, 6); pole.translate(0, 2.15, 0);
-      const globe = new THREE.MeshBasicMaterial({ color: this.night > 0.5 ? 0xfff2cc : 0xe9e6da }); this.mats.push(globe);
+      const globe = this.globe = new THREE.MeshBasicMaterial({ color: this.night > 0.5 ? 0xfff2cc : 0xe9e6da }); this.mats.push(globe);
       // in 320 m cells, each with its own bounds, so only the lamps in view are drawn
       const ball = new THREE.SphereGeometry(0.27, 8, 5), cells = new Map(); this.geos.push(pole, ball);
       for (let i = 0; i < n; i++) { const x = D.lamps[i * 2] / 10, z = D.lamps[i * 2 + 1] / 10, k = KEY(Math.floor(x / 320), Math.floor(z / 320)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, !D.soft || i < D.soft.lamps ? 1 : 0); }

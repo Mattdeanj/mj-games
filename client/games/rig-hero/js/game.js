@@ -60,6 +60,7 @@ import { Playground } from "./playground.js";
 import { Town } from "./town.js";
 import { HillShade } from "./hill-shade.js";
 import { Reflection } from "./reflect.js";
+import { copyState, copyGround, still } from "./same-spot.js";
 import { buildSky, SKIES, SNOWFALL, Forest, Grass, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
 import { LooseStones } from "./loose-stones.js";
 import { Between } from "./between.js";
@@ -157,13 +158,14 @@ export class Game {
   async load(progress) {
     const dir = DATA + groundOf(this.trailId) + "/";
     progress(0.05, "Reading the map");
+    this.drawn = this.settings.quality; const kept = this.kept, at = kept && kept.at;      // kept: a drive to put back as it was, in another Graphics setting (js/same-spot.js)
     plainDrivers(this.settings.quality === "low");
     // the rigs do not wait for the map: their models come down while it is read
     const rigP = loadRig(this.rig, { low: this.settings.quality === "low", kit: this.kit }), rig2P = this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low", kit: this.kit }).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
     const meta = await (await fetch(dir + "meta.json")).json(); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; } if (this.derbySetup) meta.clay = true;
     const read = reader(dir, meta), world = this.world = new World(meta, read);
-    read.ahead(firstFiles(meta)); if (this.app.logStart && !this.derbySetup) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
-    await world.init();
+    read.ahead(firstFiles(meta)); if (this.app.logStart && !this.derbySetup && !kept) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
+    await world.init(); if (at) copyGround(at.world, world);
     if (meta.drag || meta.free || meta.paved) this.jobsMode = false;      // jobs are for trails
     const canRace = !(meta.drag || meta.free || meta.arena || meta.paved && meta.paved.rally || world.cross && world.cross.ferry); if (!canRace) this.raceSetup = null;      // a race needs a line from a start to a finish (and nobody races for a ferry)
     if (meta.drag && !this.net && !this.convoyRig) this.convoyRig = this.rig;      // the drag strip always has a rig in the other lane
@@ -171,6 +173,7 @@ export class Game {
     const total = Math.max(1, meta.near.packs.filter(p => p.s0 < 700).length); let got = 0;
     const jobs = meta.near.packs.map((p, i) => p.s0 < 700 ? world.loadPack(i).then(() => progress(0.3 + 0.45 * (++got / total), "Laying out the trail")) : null);
     const [asset, img, asset2] = await Promise.all([rigP, meta.color ? picture(read(meta.color.file)).catch(() => null) : null, rig2P || (this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low", kit: this.kit }).catch(e => (console.error(e), null)) : null), ...jobs, world.want(0)]);
+    if (at) await (meta.roam ? world.wantAt(at.veh.p[0], at.veh.p[2]) : world.want(at.s));
     progress(0.8, "Building the scene");
     const q = this.q = this.settings.quality === "low" ? 0.6 : 1.25;
     const canvas = this.app.canvas;
@@ -179,19 +182,19 @@ export class Game {
     const scene = this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 90000);
     // the arena is a night show under its lights unless a time of day has been chosen in Settings
-    const tod = this.app.params.get("time") || this.settings.time; this.stadiumNight = !!meta.arena && (!tod || tod === "trail");
-    this.sky = buildSky(scene, r, meta.biome, this.stadiumNight ? "stadium" : tod, this.app.params.get("weather") || this.settings.weather, this.settings.quality === "low");
+    const [tod, weather] = this._hour();
+    this.sky = buildSky(scene, r, meta.biome, tod, weather, this.settings.quality === "low");
     if (this.settings.quality === "high") this.between = new Between();
     if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.biome, CALM, +this.app.params.get("clouds") || 2048);
-    this.rain = !!this.sky.weather.rain; if (this.sky.weather.rain || this.sky.weather.snow) this.fall = new Weather(scene, this.sky.weather.snow ? "snow" : "rain", this.settings.quality === "low" ? 400 : 900);
+    this._fall();
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(4096); { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
     if (this.settings.quality === "medium") { const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(4096, 4096, Object.assign(near, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm): 96 MB, not 128, and the shadows it draws are the same
     NATURAL.value = this.settings.quality === "high" ? 1 : 0; r.toneMappingExposure = this.settings.quality === "high" ? 1.0 : 0.82;
-    if (this.settings.quality === "high") { this.cascade = new SunCascade(scene, this.sky); const h = scene.children.find(o => o.isHemisphereLight); const pale = DRY_LIGHT.includes(meta.biome) || meta.city || (meta.paved && meta.paved.street); this.sky.sun.intensity *= pale ? 1.2 : 1.5; if (h) h.intensity *= pale ? 0.9 : 1.1; }      // more sun and less sky than the other settings: the shade under things is drawn here, so it need not be faked
+    if (this.settings.quality === "high") { this.cascade = new SunCascade(scene, this.sky); this._bright(); }      // more sun and less sky than the other settings: the shade under things is drawn here, so it need not be faked
     this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0", this.settings.quality === "low", this.settings.quality === "high");
-    if (this.settings.quality !== "low" && this.app.params.get("post") !== "0") this.post = new Post(r, this.settings.quality, this.sky.sunDir, new THREE.Color(this.sky.S.sun).multiplyScalar(Math.min(1, this.sky.sunK)), new THREE.Color(this.sky.S.horizon));
+    if (this.settings.quality !== "low" && this.app.params.get("post") !== "0") this.post = new Post(r, this.settings.quality, this.sky.sunDir, ...this._airLight());
     this.pace = new Pace(this.app, this.settings.quality);      // holds the frame rate by drawing fewer pixels when it must
-    { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.snow.value = SNOWFALL.value = this.sky.weather.snow ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
+    this._groundLight();
     this.forest = new Forest(scene, world, q, this.settings.quality === "low", this.settings.quality === "high");
     if (this.settings.quality !== "low" && this.app.params.get("reflect") !== "0") this.reflect = new Reflection(r);      // true reflections on water and wet ground: not on Low
     SHINE.on = this.settings.quality === "high" && this.app.params.get("reflect") !== "0"; if (SHINE.on) this.surround = new Surround(r);
@@ -212,7 +215,7 @@ export class Game {
     if (meta.drag) this.drag = new Drag(this);
     if (meta.arena) this.arena = this.derbySetup ? new Derby(this) : new Arena(this);      // the freestyle arena: its ramps and cars are in the world before the rig is set down
     this.parts = this.settings.quality === "high" ? new HighParticles(scene, world, this.sky.sunDir) : new Particles(scene, this.settings.quality === "low" ? 200 : 800, this.settings.quality === "low");
-    { const S = this.sky.S, k = Math.min(1, this.sky.sunK), t = this.parts.mat.uniforms.uTint.value; t.set(S.sun).multiplyScalar(0.62 * k * Math.min(1, 0.35 + Math.sin(S.sunEl * Math.PI / 180) * 1.6)).add(new THREE.Color(S.zenith).lerp(new THREE.Color(S.horizon), 0.6).multiplyScalar(0.42 * Math.min(1.4, S.amb))); }      // dust is seen by the day's light: dim and warm at dusk, grey under cloud
+    this._dustLight();
     this.recovery = new Recovery(scene);
     if (this.gear.has("spotter")) this.spotter = new Spotter(scene, world);
     if (this.gear.has("drone-survey")) this.droneModel = new Drone(scene);
@@ -232,7 +235,7 @@ export class Game {
     if (this.raceSetup) { this.race = new Race(this, this.raceSetup); await this.race.load(); }
     else if (this.net && canRace && !this.jobs) this.race = new Race(this, null);      // in a room anyone can call a race
     { const at = world.startS ? world.startS - 4 : 0, k = this.net && (this.net.pair || this.inLine) ? this.net.slot : 0;      // split screen: player 2 a rig's length clear of player 1, and friends on another computer clear of both
-      this._spawn(at >= 11 ? at - 10.5 * k : at + 11 * k); }      // a hill climb is set down on its start line, the pits behind it
+      this._spawn(at >= 11 ? at - 10.5 * k : at + 11 * k); if (kept) this._stand(kept); }      // a hill climb is set down on its start line, the pits behind it
     this.sky.sunFull = this.sky.sun.intensity; this.hill = new HillShade(world, this.sky.sunDir);
     this.amb = this.sound.amb = new Ambience(this);      // birds, wind, a town: what is heard when the engine idles
     this.night = new Night(this);                          // night is the driver's choice (Night in the menu, or 0): js/night.js
@@ -254,6 +257,7 @@ export class Game {
     if (this.net) this._online();
     if (this.brawl) this.brawl.ui();
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
+    if (kept) this._stand(kept);      // (again: what was built since may have moved a switch)
     // bring the ground in round the trailhead before the first frame
     for (let i = 0; i < 40; i++) if (!this.view.update(veh.p[0], veh.p[2], 6, q)) break;
     if (this.raceday) this.raceday.settle(veh.p[0], veh.p[2]);
@@ -308,6 +312,37 @@ export class Game {
     return this;
   }
 
+  // ---------------------------------------------------------------- time of day and weather
+  // What Settings (or a link) asks for. The arena is a night show under its lights unless a time of day has been chosen.
+  _hour() { const P = this.app.params, tod = P.get("time") || this.settings.time; this.stadiumNight = !!this.world.meta.arena && (!tod || tod === "trail"); return [this.stadiumNight ? "stadium" : tod, P.get("weather") || this.settings.weather]; }
+  _fall() { const W = this.sky.weather; if (this.fall) { this.fall.dispose(); this.fall = null; } this.rain = !!W.rain; if (W.rain || W.snow) this.fall = new Weather(this.scene, W.snow ? "snow" : "rain", this.settings.quality === "low" ? 400 : 900); }
+  _bright() { const m = this.world.meta, h = this.scene.children.find(o => o.isHemisphereLight), pale = DRY_LIGHT.includes(m.biome) || m.city || (m.paved && m.paved.street); this.sky.sun.intensity *= pale ? 1.2 : 1.5; if (h) h.intensity *= pale ? 0.9 : 1.1; }
+  _airLight() { const S = this.sky.S; return [new THREE.Color(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)), new THREE.Color(S.horizon)]; }
+  _groundLight() { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.snow.value = SNOWFALL.value = this.sky.weather.snow ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
+  // dust is seen by the day's light: dim and warm at dusk, grey under cloud
+  _dustLight() { const S = this.sky.S, k = Math.min(1, this.sky.sunK), t = this.parts.mat.uniforms.uTint.value; t.set(S.sun).multiplyScalar(0.62 * k * Math.min(1, 0.35 + Math.sin(S.sunEl * Math.PI / 180) * 1.6)).add(new THREE.Color(S.zenith).lerp(new THREE.Color(S.horizon), 0.6).multiplyScalar(0.42 * Math.min(1.4, S.amb))); }
+  // Another time of day or weather, picked in the pause menu: at once, with nothing loaded again.
+  setHour() {
+    const wet = this.rain, white = !!this.sky.weather.snow, sky = this.sky;
+    this.night.over(() => {
+      sky.set(...this._hour()); this._fall(); if (this.cascade) { this._bright(); this.cascade.turn(sky.sunDir); } sky.sunFull = sky.sun.intensity;
+      if (this.clouds) this.clouds.again(sky); if (this.post) this.post.hour(sky.sunDir, ...this._airLight());
+      this._groundLight(); this._dustLight(); this.hill.dispose(); this.hill = new HillShade(this.world, sky.sunDir);
+      if (this.city) this.city.hour(sky); if (this.arena) this.arena.hour(this.stadiumNight);
+    });
+    for (const v of [...this._rigs(), ...(this.jobs && this.jobs.c ? [this.jobs.c.veh] : [])]) v.rain = this.rain;
+    const signs = this.markers.signs; if (signs && (wet !== this.rain || white !== !!sky.weather.snow)) { signs.configure(this); signs.dirty = true; }
+  }
+  // ---------------------------------------------------------------- another Graphics setting, on the same spot (js/same-spot.js; App.redraw)
+  // Not in the middle of something that cannot stop and be put back: a race, a derby, a rally stage, a run at the strip or in the arena.
+  get canRedraw() { const A = this.arena; return !(this.app.seat || this.done || this.busy > 0 || this.derby || this.rally || this.pod || this._ejecting || this.race && (this.race.setup || this.race.on) || this.brawl && this.brawl.on || this.drag && this.drag.racing() || A && (A.state === "ready" || A.state === "run" || A.state === "over") || this.world.cross && this.world.cross.holding); }
+  _stand(k) {
+    const o = k.at; if (!o) return; const c = this.convoy, q = o.convoy;
+    copyState(o.veh, this.veh); this._aids(this.veh); this.pi = o.pi; this.s = o.s;
+    if (c && q && !c.remote && !c.isJob) { copyState(q.veh, c.veh); c.i = q.i; c.s = q.s; c.mode = q.mode; c._fresh(); }
+    Object.assign(this.grime, o.grime); Object.assign(this, o.view);
+  }
+
   // Where the rules of a demolition count: the derby's pit, or a demolition on the spot (js/brawl.js). Weapons have a wait and nothing flies.
   get heat() { return this.derby || (this.brawl && this.brawl.on ? this.brawl : null); }
 
@@ -332,9 +367,10 @@ export class Game {
     if (this.kid) this.kid.help.moved(this.s);
   }
 
-  start() {
+  // quiet: a drive carried on (App.redraw), with nothing to announce
+  start(quiet) {
     this.running = true; this.last = performance.now();
-    const m = this.world.meta; this.setKid(!!this.settings.kid);
+    const m = this.world.meta; this.setKid(!!this.settings.kid); if (quiet) return void requestAnimationFrame(this._frame);
     if (this.race && this.race.setup) { this.race.begin(); this.hud.flash("Race · " + m.name, "Lights, then go. First to the finish " + (this.race.fin >= (this.world.finishS || this.world.length) - 9 ? "at the end of the trail" : "gate, " + ((this.race.fin - (this.world.startS || 0)) / 1609.34).toFixed(1) + " miles on")); }
     else if (this.jobs) this.hud.flash(this.net ? "Recovery jobs together" : "Recovery jobs", m.name + " · " + this.jobs.list.length + (this.jobs.list.length > 1 ? " rigs to pull out" : " rig to pull out"));
     else if (this.derby) { if (!this.net) this.hud.flash("Demolition derby", this.derby.me && this.derby.me.team ? "Last team running wins" : "Last rig running wins"); }
@@ -1205,7 +1241,10 @@ export class Game {
   }
   // Changing rig or gear mid-trail: what the run has done so far, and where the new rig is set down (the start of the
   // obstacle you are in or just failed, else right where you are).
-  snapshot() {
+  // here: to be put back exactly as it is (js/same-spot.js), not at the start of the obstacle it is in. The strip and the arena line their rigs up themselves.
+  snapshot(here) {
+    if (here) { const c = this.convoy, G = this.grime, line = this.drag || this.arena, view = {}; for (const k of ["cam", "zoom", "camYaw", "camPitch", "orbit", "backM", "bendN", "secNext", "splits", "splitT", "stage", "stageLog", "stageResets", "obTold", "retries"]) if (this[k] !== undefined) view[k] = this[k];
+      return Object.assign(this.snapshot(), { s: line ? 0 : this.s, back: false, again: false, at: line ? null : { world: this.world, veh: still(this.veh), s: this.s, pi: this.pi, view, grime: { mud: G.mud, dust: G.dust, wet: G.wet }, convoy: c && !c.remote && !c.isJob ? { veh: still(c.veh), i: c.i, s: c.s, mode: c.mode } : null } }); }
     const ob = this.retryOb(), inOb = ob && ob === this.obNow();
     return { s: this.drag ? 0 : ob ? Math.max(0, ob.s0 - 9) : this.s, back: ob && !inOb, clock: this.clock, penalty: this.penalty, points: this.points, resets: this.resets, started: this.started,
       again: !!ob, jobs: this.jobs ? this.jobs.snapshot() : null, obNext: this.obNext, obState: this.obState.slice(), card: this.card.save(), checkS: this.checkS, uses: Object.assign({}, this.uses), gear: [...this.gear], rig: this.rig.id, skipped: !!this.skipped, kidRun: !!this.kidRun, night: this.night.on, harm: this.harm ? this.harm.keep() : null };
@@ -1220,7 +1259,7 @@ export class Game {
     for (const id in this.uses) if (k.uses[id] !== undefined && (id !== "tow-strap" || k.gear.includes(id))) this.uses[id] = Math.min(this.uses[id], k.uses[id]);
     this.kidRun = this.kidRun || !!k.kidRun; this.skipped = this.kidRun || k.skipped || k.rig !== this.rig.id || k.gear.join() !== [...this.gear].join();      // two builds in one run: not a time for either
     if (this.jobs) this.jobs.resume(k.jobs);
-    if (!this.drag) this._spawn(k.s);
+    if (k.at) this._stand(k); else if (!this.drag) this._spawn(k.s);
     if (this.harm) this.harm.give(k.harm);
     this._camera(1, true); this.hud.sync();
   }
