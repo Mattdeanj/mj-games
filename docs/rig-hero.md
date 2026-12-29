@@ -2164,7 +2164,8 @@ where you tap.
 - **What is there.** Your rig with its tires, lift, gear and the mud of its last drive (`save.mud`), in the last trail's kind of
   country. The light is the clock's (`js/hour.js`: the sun over 39 degrees north; night has stars, a lantern and the fire). A
   friend pulls in, always in the start screen's green Wrangler 392 with its 40s, lift and light bar (`friend` in `js/camp.js`;
-  owner, 2026-12-28: "always be the wrangler ... the thing that starts it is always in the next scene"), whatever you or the convoy drive. Trails is the map on the hood, or on a folding table for
+  owner, 2026-12-28: "always be the wrangler ... the thing that starts it is always in the next scene"), whatever you or the convoy drive. It parks where your rig
+  does not hide it (`ASIDE`, `ANY`: one spot for a tall window, one for a wide one); `tools/rig-hero/camp-seen.mjs` measures that, run it for a new big rig. Trails is the map on the hood, or on a folding table for
   a rig with no hood to lay it on; Garage is up the road; the logbook and the radio (Settings) lie on a camp table by the rig's
   tail, since most rigs here have no tailgate that opens.
 - **Few keys.** Drive (the last trail in one tap), five labels, and Ways to play: race, recovery jobs, split screen, tracks and
