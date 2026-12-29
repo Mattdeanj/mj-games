@@ -784,16 +784,17 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .readycard li { display: flex; gap: 5px; } .readycard li i { font-style: normal; font-weight: 700; color: #c9bda6; } .readycard li.yes i { color: #7fdc8a; } .readycard li.no i { color: #ff9a7d; }
 .readycard .rc-keys { display: flex; flex-wrap: wrap; gap: 6px; } .readycard small { font-size: 12px; color: #c9bda6; }
 .sheet-box > .readycard, .screen > .readycard { margin-bottom: 12px; border-color: var(--amber); }
+.readycard .rc-more { margin: 0; font-size: 13px; line-height: 1.25; color: var(--bone); }
 .readycard .rc-sum { display: none; margin: 0; font-size: 12px; line-height: 1.25; color: var(--bone); }
 /* where there is little room the card stands alone (no headline, no passing message) and says it in three lines: who calls, how many are set, the keys */
 .hud-msg.asking .banner { display: none; }
 #hud[data-tight] .hud-msg.asking .hint { display: none; }
 #hud[data-tight] .readycard { padding: 4px 7px; gap: 2px; } #hud[data-tight] .readycard :is(ul, small) { display: none; } #hud[data-tight] .readycard .rc-sum { display: block; }
-#hud[data-tight] .readycard :is(b, .rc-sum) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #hud[data-tight] .readycard > b { font-size: 14px; } #hud[data-tight] .readycard .key { min-height: 28px; padding: 2px 8px; font-size: 13px; }
+#hud[data-tight] .readycard :is(b, .rc-sum, .rc-more) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #hud[data-tight] .readycard > b { font-size: 14px; } #hud[data-tight] .readycard .key { min-height: 28px; padding: 2px 8px; font-size: 13px; }
 @media (orientation: landscape) and (max-height: 520px) {
   .hud-msg.asking .hint, #hud .readycard ul { display: none; } #hud .readycard .rc-sum { display: block; } #hud .readycard { padding: 4px 8px; gap: 2px; } #hud .readycard > b { font-size: 14px; }
   #hud[data-tight] .readycard { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; } #hud[data-tight] .readycard .rc-keys { grid-column: 2; grid-row: 1 / span 2; flex-wrap: nowrap; }
-  #hud .readycard :is(b, .rc-sum) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #hud .readycard .key { min-height: 30px; padding: 3px 8px; }
+  #hud .readycard :is(b, .rc-sum, .rc-more) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #hud .readycard .key { min-height: 30px; padding: 3px 8px; }
 }
 .next-row { align-items: center; } .next-row .sub { margin: 0; }
 .t-bar .rv { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; border: 1.5px solid #14110d; z-index: 4; pointer-events: none; }
@@ -965,6 +966,18 @@ button.t-room:focus-visible { outline: 2px solid var(--amber); outline-offset: 1
 .gadgets .key[data-wait]:not([data-wait=""]) { opacity: .62; } .gadgets .key[data-wait]:not([data-wait=""])::after { content: " " attr(data-wait); font-variant-numeric: tabular-nums; }
 /* before a derby with friends: who is here */
 .derby-in { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .derby-in li { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; }
+/* a demolition right here: computers, teams and the key that starts it */
+.spot { display: grid; gap: 12px; } .spot > .sub { margin: 0; } .readycard li .t1 { color: #ff7a66; } .readycard li .t2 { color: #7db8ff; }
+/* two sides (js/teams.js): who is on each, where a tap moves somebody over; the same red and blue on the count, the plates and the results */
+.sides { --red: #ff7a66; --blue: #7db8ff; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; } .sides > .sub { grid-column: 1 / -1; margin: 0; }
+.side { min-width: 0; padding: 6px; border-radius: 10px; border: 1px solid var(--c); background: #14110d; } .side.t1 { --c: var(--red); } .side.t2 { --c: var(--blue); }
+.side h4 { margin: 0 0 5px 3px; font: 700 15px/1.1 var(--display); letter-spacing: .04em; color: var(--c); } .side ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.side-key { display: block; width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--line); background: #241e16; color: var(--bone); font: 600 15px/1.2 var(--display); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fit-key:disabled { opacity: .45; cursor: default; }
+button.side-key { appearance: none; min-height: 44px; cursor: pointer; touch-action: manipulation; } button.side-key:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.d-left i { font-style: normal; } .d-left .t1 { color: #ff7a66; } .d-left .t2 { color: #7db8ff; }
+.result .side-head { font: 700 18px/1.2 var(--display); padding-top: 6px; } .result .side-head.t1 { color: #ff7a66; } .result .side-head.t2 { color: #7db8ff; }
+.gun-want.pal::before { border: 2px dashed #7fdc8a; } .gun-want.pal::after { content: "Teammate"; position: absolute; left: 0; top: 22px; transform: translateX(-50%); font: 700 13px/1 var(--display); color: #a8f0b0; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 @media (prefers-reduced-motion: reduce) { .derbybar .d-rig *, .derbybar .d-health u { transition: none; } }
 /* the helicopter's Up and Down keys, beside the stick that aims */
 .chop { display: none; } .touch .chop { display: flex; align-items: center; gap: 8px; }

@@ -133,7 +133,7 @@ export class Gadgets {
   }
   // A point on the rig, in the world: x right, y up from the ground under the rig, z back, in metres.
   at(x, y, z, out = []) { const v = this.g.veh, m = v.m, p = v.p; y -= v.cgH; out[0] = p[0] + m[0] * x + m[3] * y + m[6] * z; out[1] = p[1] + m[1] * x + m[4] * y + m[7] * z; out[2] = p[2] + m[2] * x + m[5] * y + m[8] * z; return out; }
-  others() { const g = this.g, o = []; if (g.derby) return g.derby.targets(g.veh); if (g.net) { for (const r of g.remotes.values()) if (r && r.veh) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); return o; }
+  others() { const g = this.g, o = []; if (g.derby) return g.derby.targets(g.veh); if (g.net) { for (const r of g.remotes.values()) if (r && r.veh) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); if (g.brawl && g.brawl.on) { o.push(...g.brawl.vehs); return o.filter(v => !g.pal(v)); } return o; }
   set(id, on) { this.on[id] = on; const b = this.keys[id]; if (b) b.setAttribute("aria-pressed", String(!!on)); }
   // Can this rig fly (its own thrusters or hover conversion, or the Thrusters card)?
   get canFly() { return !!this.keys.fly && !this.g.heat; }
