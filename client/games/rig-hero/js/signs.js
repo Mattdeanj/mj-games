@@ -266,13 +266,13 @@ class Cell extends T.LOD {
     for(let j=0;j<(g.index?.count??uv.count);j++) this.i.push(base+(g.index?g.index.getX(j):j));
     g.dispose();
   }
-  build(mat) {
+  build(mat,shade) {
     const g=this.geo=new T.BufferGeometry();
     for(const [name,data,d] of [["position",this.p,3],["uv",this.uv,2],["color",this.col,3],["coating",this.coat,1]])
       g.setAttribute(name,new T.Float32BufferAttribute(data,d));
     g.setIndex(this.i);g.computeVertexNormals();g.computeBoundingSphere();
     this.indices=g.index.array.slice();this.p=this.uv=this.col=this.coat=this.i=null;
-    const mesh=new T.Mesh(g,mat);mesh.castShadow=mesh.receiveShadow=true;this.add(mesh);
+    const mesh=new T.Mesh(g,mat);mesh.customDepthMaterial=shade;mesh.castShadow=mesh.receiveShadow=true;this.add(mesh);
     this.autoUpdate=true;
   }
   // Distant signs initially stand on the coarse DEM. When the surveyed tile
@@ -531,6 +531,9 @@ export class Signs {
     this.map=texture(sheet(n,tall));this.map.colorSpace=T.SRGBColorSpace;
     this.bump=this.low?null:texture(sheet(n,tall,.5));      // relief at half the size: a quarter of the memory, and the letters stay cut
     this.material=finish(this);
+    // Their own shadow material, thrown away with them. Three's shared one keeps the last picture it was given, and hands a
+    // sheet freed with the last place to the graphics chip again in the next one, where nothing frees it (18 MB a drive).
+    this.shade=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
     const draw=()=>{
       for(const t of tiles)print(this.map.image.getContext("2d"),this.bump?.image.getContext("2d"),t,this);
       this.map.needsUpdate=true;if(this.bump)this.bump.needsUpdate=true;
@@ -547,12 +550,12 @@ export class Signs {
       }
       c.parts.push(a);
     }
-    for(const c of cells.values()){c.build(this.material);this.root.add(c);c.updateMatrixWorld(true);}
+    for(const c of cells.values()){c.build(this.material,this.shade);this.root.add(c);c.updateMatrixWorld(true);}
   }
   release(){
     for(const c of this.root.children)c.geo.dispose();
     this.root.clear();this.tiles=null;
-    for(const k of ["map","bump","material"]){this[k]?.dispose();this[k]=null;}
+    for(const k of ["map","bump","material","shade"]){this[k]?.dispose();this[k]=null;}
   }
   dispose(){
     this.scene.onBeforeRender=this.previous;this.root.removeFromParent();this.release();kits.delete(this.world);
