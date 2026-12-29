@@ -25,7 +25,45 @@
     <canvas id="view" aria-label="Driving view"></canvas>
     <div id="hud" hidden></div>
     <main id="menu" class="camp"><header class="camp-top"><h1>Rig <span>Hero</span></h1></header><section class="screen camp-dock"><p class="opening" role="status">Getting the game ready…</p></section></main>
+    <div id="opening" hidden>
+      <div class="op-stage"><div class="op-rig"><i></i><i class="op-heads"></i><i class="op-all"></i></div><div class="op-dust"></div><div class="op-dust two"></div></div>
+      <div class="op-flash"></div>
+      <div class="op-title" aria-hidden="true"><b class="op-a">Rig</b><b class="op-b">Hero</b></div>
+      <div class="op-foot"><p>Your warranty ends here.</p><div class="op-wait" role="status"><span>Setting up camp</span><i></i></div></div>
+    </div>
     <script>
+      // The opening: a rig in the dark puts its lights on while the camp behind the home screen is built, and hands over to it
+      // when that is there (js/home.js says so). It moves by itself (css/camp.css), so work on the page does not make it stutter.
+      // A tap or any key ends it as soon as there are keys to press. Not for a link straight to a room or a trail, nor for the
+      // checks (?hook=1), unless they ask for it (&opening=1). docs/rig-hero.md, "The opening".
+      (() => {
+        const q = new URLSearchParams(location.search), box = document.getElementById("opening"), menu = document.getElementById("menu"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (["seat", "room", "trail"].some(k => q.has(k)) || q.has("hook") && !q.has("opening")) return box.remove();
+        const LEAST = calm ? 1200 : 2700, MOST = 12000, born = performance.now(); let t0 = 0, home = false, ready = false, skip = false, over = false;
+        const pic = new Image(), go = () => { if (t0) return; t0 = performance.now(); box.classList.add("go"); setTimeout(look, LEAST); };
+        pic.src = "art/opening.webp"; box.style.setProperty("--op", 'url("' + pic.src + '")'); box.hidden = false; menu.classList.add("behind"); menu.inert = true;
+        pic.decode().then(go, go); setTimeout(go, 900); setTimeout(look, MOST);
+        const gone = () => { if (!box.isConnected) return; box.remove(); menu.classList.remove("behind", "opened"); };
+        function look() { const now = performance.now(); if (!over && home && (skip || ready && t0 && now - t0 >= LEAST - 20 || now - born >= MOST - 20)) leave(); }
+        function done() { over = true; api.left = performance.now(); window.RH_OPENING = null; removeEventListener("keydown", key, true); menu.inert = false; const f = document.body.classList.contains("pad") && menu.querySelector(".home-drive"); if (f) f.focus({ preventScroll: true }); }
+        // over to the camp: the rig comes at you, and the title goes to its place on the home screen
+        function leave() {
+          done(); setTimeout(gone, 1400); const E = "cubic-bezier(.5, 0, .2, 1)", play = (s, frames, ms, easing) => box.querySelector(s).animate(frames, { duration: ms, easing: easing || "linear", fill: "forwards" });
+          if (calm) { box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: "forwards" }).finished.then(gone, gone); return; }
+          box.classList.add("leave"); menu.classList.add("opened");
+          play(".op-rig", [{ transform: "scale(1)" }, { transform: "scale(2.3)" }], 560, "cubic-bezier(.6, 0, .9, .5)");
+          play(".op-stage", [{ opacity: 1 }, { opacity: 1, offset: .55 }, { opacity: 0 }], 620);
+          play(".op-flash", [{ opacity: 0 }, { opacity: .85, offset: .42 }, { opacity: 0 }], 950);
+          play(".op-foot", [{ opacity: 1 }, { opacity: 0 }], 160);
+          const h1 = menu.querySelector(".camp-top h1"), to = h1 && [h1.firstChild, h1.querySelector("span")].map(n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); });
+          [".op-a", ".op-b"].forEach((s, i) => { const b = box.querySelector(s), o = +getComputedStyle(b).opacity; b.style.animation = "none"; b.style.opacity = 1; const a = b.getBoundingClientRect(), z = to && to[i]; if (!z || !z.height) return play(s, [{ opacity: o }, { opacity: 0 }], 300);
+            const k = parseFloat(getComputedStyle(h1).fontSize) / parseFloat(getComputedStyle(b).fontSize); play(s, [{ opacity: o, transform: "none" }, { opacity: 1, transform: "translate(" + (z.left - a.left) + "px," + (z.top + z.height / 2 - a.top - a.height * k / 2) + "px) scale(" + k + ")" }], 760, E); });
+          setTimeout(gone, 960);
+        }
+        const key = e => { if (e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) api.skip(); };
+        const api = window.RH_OPENING = { left: 0, home() { home = true; look(); }, ready() { ready = true; look(); }, skip() { skip = true; look(); }, end() { if (!over) done(); gone(); } };
+        box.addEventListener("pointerdown", api.skip); addEventListener("keydown", key, true);
+      })();
       // Something to see at once: the home screen as it was left last time (App.home keeps it), while the game behind it comes
       // down. A key tapped meanwhile is remembered, and pressed when the game can answer (App.home again).
       (() => {
@@ -36,7 +74,7 @@
         const first = menu.firstElementChild;      // still there: the game has not put up its own screen (an older saved copy of it would not say so)
         const tap = e => { if (!first.isConnected) return early.done(); const b = e.target.closest("button"); if (!b) return; early.tap = early.key(b); document.getElementById("load-title").textContent = "Getting ready"; document.getElementById("loading").hidden = false; };
         menu.addEventListener("click", tap); early.done = () => { menu.removeEventListener("click", tap); window.RH_EARLY = null; };
-        early.failed = () => { document.getElementById("loading").hidden = true; menu.className = ""; menu.innerHTML = ""; const p = document.createElement("p"); p.className = "lede"; p.textContent = "The game didn't load. Check your connection and reload."; menu.append(p); };
+        early.failed = () => { if (window.RH_OPENING) RH_OPENING.end(); document.getElementById("loading").hidden = true; menu.className = ""; menu.innerHTML = ""; const p = document.createElement("p"); p.className = "lede"; p.textContent = "The game didn't load. Check your connection and reload."; menu.append(p); };
       })();
     </script>
     <div id="loading" hidden role="status"><div class="load-box"><b id="load-title">Loading</b><div class="meter"><i id="load-bar"></i></div><span id="load-text"></span></div></div>

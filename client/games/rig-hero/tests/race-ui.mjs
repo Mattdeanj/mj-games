@@ -27,7 +27,7 @@ for (const [view, W, H] of process.env.ONLY === "race" ? [] : [["phone", 393, 85
   // the three pickers
   await page.locator('[aria-label="Rivals"] button').nth(1).tap(); await page.locator('[aria-label="Difficulty"] button').nth(0).tap(); await page.locator('[aria-label="Length"] button').nth(1).tap();
   let a = await save(page); assert.deepEqual([a.race.n, a.race.level, a.race.end], [2, "easy", "medium"], view + ": rivals, difficulty and length are kept");
-  assert.equal(await page.locator(".race-car").count(), 2, view + ": one card for each rival");
+  assert.equal(await page.locator(".race-car").count(), 3, view + ": one card for you and one for each rival");
   // a rival's own rig and gear, through the Garage
   await page.getByText("Change rig and setup", { exact: true }).first().tap(); await page.waitForSelector(".card-pick"); await fits(page, view + " rival's garage"); await shot(page, "rival-" + view);
   const pick = await page.evaluate(() => { const was = window.__rh.save.race.cars[0]; const rig = [...document.querySelectorAll(".card-pick:not(.gear-pick)")].find(c => c.dataset.id !== was.rig && !c.disabled).dataset.id; return { rig, had: was.gear.slice() }; });
