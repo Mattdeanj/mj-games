@@ -139,6 +139,7 @@ class Plants {
     near.setIndex(new THREE.BufferAttribute(i, 1)); near.setDrawRange(0, a.count); near.userData.thin = [a.count, b.count]; return near;
   }
   // a plant with no scanned twin: its own shape, in the new pictures
+  groundShape(type,v) { return trees.groundShape(type,v); }
   weather(g,type,v,low) { return trees.weather(g,type,v,low); }
   dress(g, lying = false) {
     const u = g.attributes.luv, c = g.attributes.color, n = u.count, flex = new Float32Array(n);
@@ -161,7 +162,7 @@ bool rhGone(float a, vec2 u) {
   if(u.x>1.5) {
     vec2 span=fwidth(u)*2048.;
     float m=log2(max(1.,max(span.x,span.y)));
-    float cutoff=u.y<.25 ? .28 : u.y<.5 ? .38 : .32;
+    float cutoff=u.y<.25 ? .28 : u.y<.5 ? .38 : u.y>.75 ? .14 : .32;
     rhCutAt=mix(.48,cutoff,smoothstep(1.,5.,m));
     return a<rhCutAt;
   }
@@ -207,7 +208,7 @@ if (vLuv.x >= 0.0) {
   vec4 t = extra ? texture2D(uExtra,vLuv-vec2(2.,0.)) : texture2D(uLeaf, vLuv); rhGone(t.a, vLuv); rhCover = clamp((t.a - rhCutAt) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); if (rhCover < 0.05) discard;
   diffuseColor.rgb *= 1. + .115*(1.-vExposure);
   if(extra) t.rgb /= max(.36,t.a);
-  diffuseColor.rgb *= t.rgb / ${MEAN.toFixed(2)}; rhThin = 1.0; rhBump = extra ? vec3(.0,.0,1.) : texture2D(uLeafN, vLuv).xyz * 2.0 - 1.0; rhBu = vec2(vLuv.x, -vLuv.y);
+  diffuseColor.rgb *= t.rgb / ${MEAN.toFixed(2)}; rhThin = extra && vLuv.y>.75 ? 0. : 1.0; rhBump = extra ? vec3(.0,.0,1.) : texture2D(uLeafN, vLuv).xyz * 2.0 - 1.0; rhBu = vec2(vLuv.x, -vLuv.y);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.12, 0.4, t.g * (0.5 + 0.5 * vLn.y)) * 0.85);
 } else if (vLuv.x < -5.) {
   vec2 a=vec2(vLp.x*.65,-vLp.y*.62), b=vec2(vLp.z*.65+.37,a.y);

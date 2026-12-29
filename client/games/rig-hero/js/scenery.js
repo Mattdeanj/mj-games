@@ -830,6 +830,7 @@ export class Forest {
     const key = type + v + (low ? "L" : "");
     if (this.geo[key]) return this.geo[key];
     if (this.plants && type !== "stone") {
+      if (type === "litter" || type === "duff" || type === "fern") return this.geo[key] = this.plants.groundShape(type,v);
       const stand = buildPlant(type, v * 17 + 3, low && !this.plants.has(type));
       if (!this.plants.has(type)) { this.plants.dress(stand, type === "log"); this.plants.weather(stand,type,v,low); if (low && !SMALL[type]) matchCrown(stand, this._geo(type, v, false)); return this.geo[key] = stand; }
       const geo = this.plants.geo(type, v, low, type === "fern" ? null : stand, this.trailDetail); stand.dispose();
@@ -852,6 +853,10 @@ export class Forest {
   }
   add(tile) {
     const w = this.world, NS = w.NS, N = w.NN, x0 = tile.tx * NS, z0 = tile.tz * NS, R = rnd((tile.tx * 7919) ^ (tile.tz * 104729) ^ 5);
+    function grade(x,z) {
+      return [w.ground(x+.5,z)-w.ground(x-.5,z), w.ground(x,z+.5)-w.ground(x,z-.5)];
+    }
+    const canopy = this.plants && !w.meta.city && !w.meta.paved?.street ? new Map() : null;
     const sp = this.spacing / Math.sqrt(this.q), per = new Map(), trunks = [], dry = DRY[w.meta.biome];
     const put = (type, v, x, y, z, sc, rot, r, g, b) => { const key = type + "|" + v; let a = per.get(key); if (!a) per.set(key, a = []); a.push(x, y, z, sc, rot, r, g, b); };
     for (let z = sp / 2; z < NS; z += sp) for (let x = sp / 2; x < NS; x += sp) {
@@ -871,6 +876,27 @@ export class Forest {
       const offset = Math.abs(tile.tx * 31 + tile.tz * 17);
       const shape = SMALL[m[0]] ? (dry ? offset : v % 2 + offset) % 3 : ((m[0] === "snag" ? 0 : v) + offset) % TREE_VARIANTS;
       put(m[0], shape, x0 + px, h - 0.08, z0 + pz, sc * m[3], rot, tint * warm, tint, tint * (2 - warm) * 0.96);
+      if (canopy && ["oak","aspen","birch","fir","pine","spruce"].includes(m[0])) {
+        const X=x0+px, Z=z0+pz, broad=m[0]==="oak", gold=m[0]==="aspen" || m[0]==="birch";
+        const radius=Math.min(3.7,(broad?2.75:gold?1.27:1.93)*sc);
+        const key=CELL(X,Z);
+        if(!canopy.has(key)) canopy.set(key,[]);
+        canopy.get(key).push([X,Z,radius]);
+        const seed=rnd((tile.tx*65537) ^ (tile.tz*31469) ^ (i*131+j*977));
+        const size=.77+.23*seed(), reach=1.22*size;
+        if(cls!==SNOW && cls!==ICE && sl<.43 && !this._onLine(X,Z,1.32+reach)) {
+          const y=w.ground(X,Z), slope=grade(X,Z);
+          let fits=true;
+          for(let k=0;k<8;k++) {
+            const dx=Math.cos(k*.785398)*size*.81,dz=Math.sin(k*.785398)*size*.81;
+            if(Math.abs(w.ground(X+dx,Z+dz)-y-dx*slope[0]-dz*slope[1])>.038) { fits=false; break; }
+          }
+          if(fits) {
+            const tint=gold?[.49,.291,.045]:broad?[.21,.105,.041]:[.17,.099,.046];
+            put(gold||broad?"litter":"duff",0,X,y,Z,size,seed()*6.283,...tint);
+          }
+        }
+      }
       if (m[2]) trunks.push(x0 + px, z0 + pz, m[2] * sc, h + ((HABIT[m[0]] || TALL)[0] * 1.1 + 0.4) * sc * m[3]);      // where it stands, how thick, and how high its top is: a rig flying over it goes over it
     }
     if (this.bare) return this._addBare(tile, per, trunks, x0 + NS / 2, z0 + NS / 2);
@@ -900,6 +926,16 @@ export class Forest {
       if (a > cv[0] * (w.meta.dunes ? tile.s[o + 2] / 255 * 2 : 1) || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
       if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.14) continue;      // grass stops where the bare rock starts
       const type = cv[3] && b > 0.965 ? cv[3] : cv[b < 0.7 ? 1 : 2], h = tile.h[j * N + i];
+      if(canopy && (type==="tuft" || type==="clump")) {
+        const X=x0+px, Z=z0+pz;
+        let shade=0;
+        for(let dx=-4;dx<=4;dx+=4) for(let dz=-4;dz<=4;dz+=4) {
+          const group=canopy.get(CELL(X+dx,Z+dz));
+          if(group) for(const [tx,tz,radius] of group)
+            shade=Math.max(shade,1-Math.hypot(tx-X,tz-Z)/radius);
+        }
+        if(shade>0 && b<Math.min(.97,shade*1.65)) continue;
+      }
       if (type === "log") { const t = 0.7 + a * 0.6; put("log", 0, x0 + px, h - 0.03, z0 + pz, 0.8 + sc * 0.4, rot, t, t * 0.97, t * 0.92); }
       else if (type === "fern") { const t = 0.7 + b * 0.5; put("fern", i % 2, x0 + px, h - 0.02, z0 + pz, 0.6 + sc * 0.4, rot, 0.085 * t, 0.19 * t, 0.055 * t); }
       else if (type === "stone") { const t = 0.75 + b * 0.5; put("stone", this.trailDetail ? stoneVariant(i) : i%3, x0 + px, this.trailDetail ? w.ground(x0+px,z0+pz)-.015 : h - 0.02, z0 + pz, (0.1 + sc * sc * 0.14), rot, K[0] * t, K[1] * t, K[2] * t); }
@@ -907,23 +943,23 @@ export class Forest {
     }
     const meshes = [], pairs = [], cover = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     for (const [key, arr] of per) {
-      const [type, v] = key.split("|"), low = type === "tuft" || type === "reed" || type === "stone" || type === "fern" || type === "clump" || type === "log";
+      const [type, v] = key.split("|"), floorPatch = type === "litter" || type === "duff", low = floorPatch || type === "tuft" || type === "reed" || type === "stone" || type === "fern" || type === "clump" || type === "log";
       // two versions of everything that stands up: full shape near the rig, a cheap one far off
       const pair = low ? null : { n: arr.length / 8, xz: new Float32Array(arr.length / 4) };
       if (pair) { for (let i = 0; i < arr.length; i += 8) { pair.xz[i / 4] = arr[i]; pair.xz[i / 4 + 1] = arr[i + 2]; } pairs.push(pair); }
       for (const lod of low ? [0] : [0, 1]) {
-        const im = new THREE.InstancedMesh(this._geo(type, +v, lod), low && !FLAT[type] ? this.matLow : this.mat, arr.length / 8);
+        const im = new THREE.InstancedMesh(this._geo(type, +v, lod), low && !floorPatch && !FLAT[type] ? this.matLow : this.mat, arr.length / 8);
         for (let i = 0; i < arr.length; i += 8) {
           p.set(arr[i], arr[i + 1], arr[i + 2]); q.setFromAxisAngle(Y, arr[i + 4]); s.set(arr[i + 3], arr[i + 3] * (low ? 1 : 0.85 + ((i * 0.37) % 1) * 0.3), arr[i + 3]);
           m4.compose(p, q, s);
-          if (this.trailDetail && type === "stone") {
+          if (floorPatch || this.trailDetail && type === "stone") {
             const gx = w.ground(p.x+.5,p.z)-w.ground(p.x-.5,p.z), gz = w.ground(p.x,p.z+.5)-w.ground(p.x,p.z-.5);
             const e = m4.elements;
             e[1] = gx*e[0]+gz*e[2]; e[9] = gx*e[8]+gz*e[10];
           }
           im.setMatrixAt(i / 8, m4); c.setRGB(arr[i + 5], arr[i + 6], arr[i + 7]); im.setColorAt(i / 8, c);
         }
-        if (!low && !lod) im.customDepthMaterial = this.depth; im.castShadow = !SMALL[type] && (!lod || this.all); im.receiveShadow = this.all; if (this.all && lod && !low) { im.customDepthMaterial = this.depth; im.onBeforeShadow = shadowNone; im.onAfterShadow = shadowAll; } im.userData.kind = low ? 2 : lod; im.visible = false;
+        if (!low && !lod) im.customDepthMaterial = this.depth; im.castShadow = !floorPatch && !SMALL[type] && (!lod || this.all); im.receiveShadow = this.all; if (this.all && lod && !low) { im.customDepthMaterial = this.depth; im.onBeforeShadow = shadowNone; im.onAfterShadow = shadowAll; } im.userData.kind = low ? 2 : lod; im.visible = false;
         // only drawn when some of it is in view (and only into the shadow picture when it is near enough to cast there): the ball round all of its plants, with room for the wind
         im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;
         im.userData.type = type; if (pair) { if (lod) pair.far = im; else { pair.full = im; pair.m = im.instanceMatrix.array.slice(); pair.c = im.instanceColor.array.slice(); im.onBeforeShadow = this.all ? shadowFewNear : shadowFew; im.onAfterShadow = shadowAll; } } else cover.push(im);

@@ -81,9 +81,13 @@ function bark(c) {
 export async function treeSheet(aniso) {
   const canvas=document.createElement("canvas"); canvas.width=canvas.height=2048;
   const c=canvas.getContext("2d");
-  for(let i=0;i<12;i++) {
+  for(let i=0;i<11;i++) {
     c.save(); c.translate(i%4*512,(i>>2)*512);
     spray(c,i); c.restore(); await pause();
+  }
+  for (const id of [11,14,15]) {
+    c.save(); c.translate(id%4*512,(id>>2)*512);
+    undergrowth(c,id); c.restore(); await pause();
   }
   c.save(); c.translate(0,1536); bark(c); c.restore();
   const t=new THREE.CanvasTexture(canvas);
@@ -120,6 +124,19 @@ function builder(g) {
     point(b.clone().sub(side),n,color,2+(id%4+.006)/4,((id>>2)+.006)/4,.88);
     indices.push(start,start+1,start+2,start,start+2,start+3);
   }
+  function frond(dir,side,end) {
+    let previous;
+    for(let j=0;j<=3;j++) {
+      const t=j/3, mid=end.clone().multiplyScalar(t);
+      mid.y+=.12*Math.sin(t*Math.PI);
+      const normal=dir.clone().multiplyScalar(.85*t-.21); normal.y=.79; normal.normalize();
+      const tint=[.72+.27*t,.79+.28*t,.62+.15*t];
+      const a=point(mid.clone().sub(side),normal,tint,2.752,.748-.246*t,t*.53);
+      point(mid.clone().add(side),normal,tint,2.998,.748-.246*t,t*.53);
+      if(j) indices.push(previous,previous+1,a,a,previous+1,a+1);
+      previous=a;
+    }
+  }
   function finish(keep) {
     for(const [key,data] of Object.entries(extra)) {
       const attr=g.attributes[key], arr=new attr.array.constructor(attr.array.length+data.length);
@@ -131,7 +148,7 @@ function builder(g) {
     g.setIndex(keep.concat(indices)); g.computeBoundingBox(); g.boundingSphere=null;
     return g;
   }
-  return {point,rod,fan,finish};
+  return {point,rod,fan,frond,finish};
 }
 
 // Keep every attachment to the scanned scaffold, including street-tree cuts.
@@ -144,7 +161,7 @@ function broadleaf(g,v,bush) {
     if(u.getX(i)<0) continue;
     const a=Math.min(3.99999,u.getX(i)*4), b=Math.min(3.99999,u.getY(i)*4);
     const x=a%1,y=b%1;
-    const id=((Math.floor(a)+Math.floor(b)*3+v)%4)+(bush?8:4);
+    const id=((Math.floor(a)+Math.floor(b)*3+v)%(bush?3:4))+(bush?8:4);
     u.setXY(i,2+(id%4+.006+.988*x)/4,((id>>2)+.006+.988*y)/4);
     const wing=x*2-1, roll=wing*(1-y);
     const dx=p.getX(i), dy=p.getY(i), dz=p.getZ(i);
@@ -330,4 +347,74 @@ export function weather(g,type,v,low) {
     b.rod(peel,peel.clone().addScaledVector(along,.15).addScaledVector(rim,.075),.037,.009,[.215,.121,.059]);
   }
   return b.finish(g.index?Array.from(g.index.array):Array.from({length:p.count},(_,i)=>i));
+}
+
+function undergrowth(c,id) {
+  const r=random(id*161);
+  if(id===11) {
+    c.strokeStyle="#bfca77"; c.lineWidth=3;
+    c.beginPath(); c.moveTo(256,500); c.lineTo(256,14); c.stroke();
+    for(let j=0;j<31;j++) for(const side of [-1,1]) {
+      const t=j/31, y=480-t*454, len=(.81+.18*r())*215*Math.sin((.13+.87*t)*Math.PI)**.8;
+      c.save(); c.translate(256,y); c.scale(side,1); c.rotate(-.15-t*.52);
+      c.lineWidth=1.6; c.beginPath(); c.moveTo(0,0); c.lineTo(len,0); c.stroke();
+      for(let k=0;k<len;k+=5) for(const sign of [-1,1]) {
+        c.fillStyle=sign>0?"#a0b489":"#c4cc95";
+        c.beginPath(); c.ellipse(k+3,sign*4,7,2.8,sign*.87,0,7); c.fill();
+      }
+      c.restore();
+    }
+    return;
+  }
+  for(let i=0;i<(id===14?128:510);i++) {
+    const angle=r()*Math.PI*2, d=225*Math.sqrt(r());
+    c.save(); c.translate(256+Math.cos(angle)*d,256+Math.sin(angle)*d);
+    c.rotate(r()*6.28);
+    const v=Math.floor(102+95*r());
+    c.fillStyle='rgb('+v+','+(v-10)+','+(v-25)+')';
+    if(id===15) c.fillRect(-11,0,23+r()*9,1.8);
+    else {
+      c.beginPath(); c.ellipse(0,0,7+5*r(),5+r()*3,0,0,7); c.fill();
+      c.fillStyle="#805433"; c.fillRect(-13,0,21,1.3);
+    }
+    c.restore();
+  }
+}
+
+// Shared low relief patches, tilted to the local grade by Forest.add.
+export function groundShape(type,v) {
+  const g=new THREE.BufferGeometry();
+  for(const [k,n] of Object.entries({position:3,normal:3,color:3,luv:2,flex:1}))
+    g.setAttribute(k,new THREE.Float32BufferAttribute([],n));
+  const b=builder(g), r=random(442+v), fern=type==="fern", pine=type==="duff";
+  if(fern) {
+    for(let i=0;i<10;i++) {
+      const a=i*2.4+r()*.42, length=.27+r()*.31;
+      const dir=new V(Math.cos(a),0,Math.sin(a)), side=new V(-dir.z,0,dir.x);
+      const end=dir.clone().multiplyScalar(length); end.y=.62-length*.84;
+      b.frond(dir,side.multiplyScalar(.075+.066*r()),end);
+    }
+    return b.finish([]);
+  }
+  const color=[1,1,1], wood=[.46,.55,.65];
+  b.fan(new V(0,.012,-.85),new V(0,.014,.85),new V(.85,0,0),color,pine?15:14);
+  for(let i=0;i<3;i++) {
+    const a=2.1*i+r(), dir=new V(Math.cos(a),0,Math.sin(a));
+    const knee=dir.clone().multiplyScalar(.29); knee.y=.026;
+    const tip=dir.multiplyScalar(.47+.23*r()); tip.z+=.068;
+    b.rod(new V(0,.014,0),knee,.052,.031,wood);
+    b.rod(knee,tip,.03,.004,wood);
+  }
+  const fork=new V(.39,.025,.33);
+  b.rod(new V(.14,.022,.58),fork,.016,.01,wood);
+  b.rod(fork,new V(.63,.02,.24),.01,.004,wood);
+  b.rod(fork,new V(.47,.018,.19),.009,.002,wood);
+  if(pine) for(let i=0;i<2;i++) {
+    const x=-.36+i*.13, z=-.28-i*.16;
+    b.rod(new V(x,.031,z),new V(x+.082,.035,z+.053),.037,.01,[1.4,1.1,.83],5);
+  }
+  b.finish([]);
+  g.attributes.flex.array.fill(0);
+  for(let i=0;i<4;i++) g.attributes.normal.setXYZ(i,0,1,0);
+  return g;
 }
