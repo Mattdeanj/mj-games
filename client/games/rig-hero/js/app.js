@@ -177,7 +177,7 @@ class App {
   }
   stateName(id) { return this.catalog.states[id] || id; }
 
-  _bare() { if (window.RH_EARLY) window.RH_EARLY.done(); this.menu.classList.remove("camp"); this.loading.hidden = true; this.menu.innerHTML = ""; }      // clear away the picture of the home screen shown while opening
+  _bare() { if (window.RH_OPENING) window.RH_OPENING.end(); if (window.RH_EARLY) window.RH_EARLY.done(); this.menu.classList.remove("camp"); this.loading.hidden = true; this.menu.innerHTML = ""; }      // clear away the picture of the home screen shown while opening
   async boot() {
     try { this.catalog = await (await fetch(new URL("../data/catalog.json", import.meta.url))).json(); }
     catch (e) { this._bare(); this.menu.append(el("p", "lede", "Couldn't load the trail list. Check your connection and reload.")); return; }
@@ -234,6 +234,10 @@ class App {
     const early = window.RH_EARLY; if (early) { early.done(); this.loading.hidden = true; const b = early.tap && [...this.menu.querySelectorAll("button")].find(b => early.key(b) === early.tap); if (b) b.click(); }
   }
 
+  // An event's screen sends you to the Garage for your own rig, or a rival's, and has you back as you left it.
+  _backTo(show) { const y = this.menu.scrollTop, w = scrollY; return () => { show(); scrollTo(0, w); this.menu.scrollTop = y; }; }
+  _myRig(name, show) { this.garage(false, null, null, { name, back: this._backTo(show) }); }
+
   // ---------------------------------------------------------------- racing: who you are up against
   // split: opened from the split screen's join screen, for the rivals the two drivers race against together.
   raceScreen(split) {
@@ -250,14 +254,19 @@ class App {
       pick("Difficulty", LV[R.level], Object.values(LEVELS).map(l => [l.id, l.name, "all rivals"]), R.level, v => { R.level = v; }),
       pick("Length", "Ends " + ENDS[R.end][1] + ". A trail too short for this runs to its end.", Object.keys(ENDS).map(k => [k, ENDS[k][0], k === "full" ? "all of it" : "race"]), R.end, v => { R.end = v; })];
     const list = el("div", "race-cars");
+    if (!split) {
+      const r = RIG[this.save.rig], card = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy";
+      const body = el("div", "body"); body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(this.save)), el("div", "sub", "Crawl Index " + rigStats(r, this.build()).score + (this.save.stock ? " · stock capability" : "")), btn("Change your rig", "key-small", () => this._myRig("race", () => this.raceScreen())));
+      card.append(img, body); list.append(card);
+    }
     R.cars.slice(0, R.n).forEach((c, k) => {
       const r = RIG[c.rig], card = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy";
       const body = el("div", "body"); body.append(el("p", "kicker", "Rival " + (k + 1)), el("h3", null, r.name), el("div", "sub", this.setupLine(c)), el("div", "sub", "Crawl Index " + rigStats(r, this.buildOf(c)).score + (c.stock ? " · stock capability" : "")));
-      body.append(btn("Change rig and setup", "key-small", () => this.garage(false, { build: c, title: "Rival " + (k + 1), note: "What this rival drives: pick the rig, then its tires, lift, engine and gear cards. The computer uses lockers, low range, tire pressure and nitrous by itself; it does not use the winch, boards or shovel.", back: () => this.raceScreen(split) })));
+      body.append(btn("Change rig and setup", "key-small", () => this.garage(false, { build: c, title: "Rival " + (k + 1), note: "What this rival drives: pick the rig, then its tires, lift, engine and gear cards. The computer uses lockers, low range, tire pressure and nitrous by itself; it does not use the winch, boards or shovel.", back: this._backTo(() => this.raceScreen(split)) })));
       card.append(img, body); list.append(card);
     });
     const foot = el("div", "garage-foot"); foot.append(...(split ? [btn("Done", "key-amber", back)] : [btn("Pick a trail", "key-amber", () => this.pickTrail(this.pickedState)), btn("Race friends online", "", () => this.onlineSheet())]));
-    nodes.push(el("h3", null, R.n > 1 ? "The rivals" : "The rival"), list, ...(split ? [] : [el("p", "sub", "You drive your own rig from the Garage: " + RIG[this.save.rig].name + ", Crawl Index " + rigStats(RIG[this.save.rig], this.build()).score + ". With friends, host or join a room and press the Race key on the trail.")]), foot);
+    nodes.push(el("h3", null, split ? R.n > 1 ? "The rivals" : "The rival" : "On the grid"), list, ...(split ? [] : [el("p", "sub", "With friends, host or join a room and press the Race key on the trail.")]), foot);
     this.show(...nodes);
   }
 
@@ -277,8 +286,8 @@ class App {
       pick("Weapons", D.weapons ? "Rigs that carry guns, cannons, rockets, mines or tire slashers can use them, yours and theirs." : "Bumpers only.", [[true, "On", "for all"], [false, "Off", "for all"]], D.weapons, v => { D.weapons = v; }),
       pick("Who you face", DERBY_WHO[D.who].note, Object.keys(DERBY_WHO).map(k => [k, DERBY_WHO[k].name, DERBY_WHO[k].small]), D.who, v => { D.who = v; })];
     const list = el("div", "race-cars"), card = (kick, r, line, go, label) => { const c = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy"; const b = el("div", "body"); b.append(el("p", "kicker", kick), el("h3", null, r.name), el("div", "sub", line), btn(label, "key-small", go)); c.append(img, b); list.append(c); };
-    if (!split) card("You", me, this._derbyLine(me, D.weapons), () => this.garage(), "Change your rig");
-    if (D.who === "pick") D.cars.slice(0, split ? D.mates : D.n).forEach((c, k) => card("Rival " + (k + 1), RIG[c.rig], this._derbyLine(RIG[c.rig], D.weapons), () => this.garage(false, { build: c, title: "Rival " + (k + 1), note: "What this rival drives in the derby.", back: () => this.derbyScreen(split) }), "Change rig and setup"));
+    if (!split) card("You", me, this._derbyLine(me, D.weapons), () => this._myRig("derby", () => this.derbyScreen()), "Change your rig");
+    if (D.who === "pick") D.cars.slice(0, split ? D.mates : D.n).forEach((c, k) => card("Rival " + (k + 1), RIG[c.rig], this._derbyLine(RIG[c.rig], D.weapons), () => this.garage(false, { build: c, title: "Rival " + (k + 1), note: "What this rival drives in the derby.", back: this._backTo(() => this.derbyScreen(split)) }), "Change rig and setup"));
     const foot = el("div", "garage-foot"); foot.append(...(split ? [btn("Done", "key-amber", back)] : [btn("Into the pit", "key-amber", () => { this.mode = "derby"; this.drive("k4"); }), btn("With friends online", "", () => { this.hostPick = PIT; this.onlineSheet(); })])); nodes.push(list, foot); this.show(...nodes);
   }
   // Before a derby with friends in a room: who is here, what the host has set up, and the key that starts it. link: js/derby-link.js,
@@ -374,15 +383,16 @@ class App {
   // ---------------------------------------------------------------- garage
   // onTrail: opened from the rig controls in the middle of a trail. "Drive on" sets the chosen build down where the old one stood.
   // edit: { build, title, note, back } points it at a rig the computer drives (see _editOn); Done goes back to where it was opened from.
-  garage(onTrail, edit, from) {      // from: the end of the camp's ride to the door (CampView.ride), which this picture carries on from
+  // event: { name, back }: opened from an event's own screen (the derby, a race). Every way out goes back there, not on to the trails.
+  garage(onTrail, edit, from, event) {      // from: the end of the camp's ride to the door (CampView.ride), which this picture carries on from
     const seat = !onTrail && this.seat, go = seat && (() => this.seatReady());      // split screen: Ready in the place of the way back and the way on
     if (edit) this._editOn(edit.build); else if (!onTrail) this._editOff();
     const done = edit && (() => { this._editOff(); edit.back(); });
     // Two places on one screen: the lot out front, where a rig is picked, and the shop behind it, where it is fitted. Mods
     // takes the rig in; Back brings it out again.
-    const onward = () => edit ? btn("Done", "key-amber", done) : onTrail ? btn("Drive on", "key-amber", () => this.swapDone()) : seat ? btn("Ready", "key-amber", go) : btn("Continue to trails", "key-amber", () => this.pickTrail());
+    const onward = () => edit ? btn("Done", "key-amber", done) : onTrail ? btn("Drive on", "key-amber", () => this.swapDone()) : seat ? btn("Ready", "key-amber", go) : event ? btn("Back to the " + event.name, "key-amber", event.back) : btn("Continue to trails", "key-amber", () => this.pickTrail());
     const bar = el("div", "bar"), title = el("h2"), titleText = edit ? edit.title : onTrail ? "Change rig or gear" : seat ? seat.name + ": pick your rig" : "Garage", inBack = btn("Back", "key-small in-shop", () => place("lot"));
-    if (!edit && !onTrail && !seat) bar.append(btn("Back", "key-small in-lot", () => this.home())); bar.append(inBack, title);
+    if (!edit && !onTrail && !seat) bar.append(btn("Back", "key-small in-lot", event ? event.back : () => this.home())); bar.append(inBack, title);
     const notes = []; bar.classList.add("shop-bar"); if (!edit && !onTrail && !seat) bar.classList.add("signed");      // the sign over the door is the title
     if (seat) notes.push(...this._roomLine());
     if (edit) notes.push(Object.assign(el("p", "sub", edit.note), { style: "margin:0" }));
@@ -564,7 +574,7 @@ class App {
     // its own gear cards and mods: the same Garage, pointed at the convoy rig
     const setUp = btn("Gear and mods", "key-small", () => {
       const b = this.save.convoyBuild || (this.save.convoyBuild = { rig: this.save.convoy, gear: this.save.gear.slice(), fit: {}, stock: false }); b.rig = this.save.convoy;
-      this.garage(false, { build: b, title: "Convoy rig", note: "The rig the computer drives with you. Pick it, its gear cards, tires, lift and engine, then Done.", back: () => { this.save.convoy = b.rig; this.persist(); this.garage(onTrail); this.garagePlace("shop"); cr2(); } });
+      this.garage(false, { build: b, title: "Convoy rig", note: "The rig the computer drives with you. Pick it, its gear cards, tires, lift and engine, then Done.", back: () => { this.save.convoy = b.rig; this.persist(); this.garage(onTrail, null, null, event); this.garagePlace("shop"); cr2(); } });
     });
     const cr2 = () => { const e = document.querySelector(".convoy-pick"); if (e) e.scrollIntoView({ block: "center" }); };      // back at the line it was set up from
     const cnote = el("small"), drawConvoy = () => { const b = this.save.convoyBuild, on = !!this.save.convoy; setUp.hidden = !on; cnote.textContent = !on ? "The computer drives it behind you, or ahead when you send it. A tow strap lets either rig pull the other." : b ? "Its setup: " + this.setupLine(Object.assign({}, b, { rig: this.save.convoy })) + "." : "It carries the same gear cards as you until you give it its own."; };
@@ -774,7 +784,7 @@ class App {
     const fight = !!(g.brawl && g.brawl.on);
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
-      (() => { const r = el("div", "row"); r.append(btn(g.derby ? "Flip upright" : fight ? "Back in the ring" : "Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), ...(fight && !g.brawl.out ? [btn("Drop out", "", () => { g.togglePause(); g.brawl.drop(); })] : []), btn(g.rally ? "Restart stage" : g.derby ? "Start over" : "Restart trail", "", () => { if (this.seat && g.raceSetup) return this.seat.again(); if (g.derby && g.net) return this.derbyAgain(); this.closeSheet(); this.drive(g.trailId, g.rally && !this.net ? g.rig.id : undefined); }), ...(g.race && g.race.setup || g.derby || fight ? [] : [rig]), ...(this.seat ? [btn(this.seat.keys || this.seat.mate.keys ? "Swap controls" : "Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : "Quit to trails", "", () => this.leave())); return r; })(),
+      (() => { const r = el("div", "row"); r.append(btn(g.derby ? "Flip upright" : fight ? "Back in the ring" : "Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), ...(fight && !g.brawl.out ? [btn("Drop out", "", () => { g.togglePause(); g.brawl.drop(); })] : []), btn(g.rally ? "Restart stage" : g.derby ? "Start over" : "Restart trail", "", () => { if (this.seat && g.raceSetup) return this.seat.again(); if (g.derby && g.net) return this.derbyAgain(); this.closeSheet(); this.drive(g.trailId, g.rally && !this.net ? g.rig.id : undefined); }), ...(g.race && g.race.setup || g.derby || fight ? [] : [rig]), ...(this.seat ? [btn(this.seat.keys || this.seat.mate.keys ? "Swap controls" : "Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : g.derby ? g.net ? "Leave the room" : "Change the derby" : "Quit to trails", "", () => this.leave())); return r; })(),
       ...(g.net ? [this._nextRow()] : []),
       ...(g.net && !g.net.local ? [btn("Friends and room code", "", () => this.roomSheet({ menu: true })), ...this.voiceRows()] : []), ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; if (k === "damage") g.setDamage(this.settings.damage); }), ...(this._padHelp ? [this._padHelp] : []), help);
   }
@@ -973,7 +983,7 @@ class App {
       console.error(e);
       this._loading = false; this.loading.hidden = true; this.hudEl.hidden = true;
       if (this.net) { this.net.close(); this.net = null; }
-      this.pickTrail(t.state);
+      if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else this.pickTrail(t.state);
       this.openSheet(el("h2", null, "That trail didn't load"), el("p", "sub", String(e.message || e)), btn("OK", "key-amber", () => this.closeSheet()));
     }
   }

@@ -1261,7 +1261,7 @@ export class CampView extends TripView {
     const dt = clamp((now - this.last) / 1000, 0, 0.1), quiet = still(); this.last = now; this.idle += dt; if (document.hidden || this.lost) return; const w = this.host.clientWidth | 0, h = this.host.clientHeight | 0; if (!w || !h) return;
     if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(this.cap, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); this.dirty = true; } const free = this.clear(), [fx, fy, fw, fh] = free, fk = free.join(); if (fk !== this._free) { this._free = fk; this.dirty = true; }
     if (!this.stood && !this.move) return;      // nothing to look at until the rig stands there
-    const M = this.move, alive = !quiet && !this.lite && !(this.held && this.held()), busy = !!(this.pal && this.pull < 1); if (alive) { this.t += dt; if (this.idle > 0.8) this.sway += dt * clamp((this.idle - 0.8) / 2, 0, 1); }
+    const M = this.move, alive = !quiet && !this.lite && !(this.held && this.held()), busy = !!(this.pal && this.pull < 1) && !(this.hold && this.hold()); if (alive) { this.t += dt; if (this.idle > 0.8) this.sway += dt * clamp((this.idle - 0.8) / 2, 0, 1); }
     if (!M && !this.dirty && (!alive || now - (this.drawn || 0) < 30)) return; this.drawn = now; this.dirty = false; const step = Math.min(0.1, (now - (this._was || now)) / 1000); this._was = now;
     if (busy) { this.pull = quiet ? 1 : Math.min(1, this.pull + step / PULL); this._drive(this.pull); }
     const C = this._campPose(fw, fh, this.sway), at = this.pose || (this.pose = C); let P = C;
