@@ -11,7 +11,8 @@
 //    scuffed. tests/harm.mjs drives whole trails to hold that.
 //  - Repair: stop, and hold Repair. The driver gets out and works through what is broken, worst first and body panels last (the
 //    owner: "the longer you hold it, the more it gets fixed"). Let go early and the rest stays broken. Zip Ties make it twice
-//    as fast. Back to trail, Retry, or a visit to the Garage makes the rig like new.
+//    as fast. Nothing else mends your rig (the owner, 2026-12-29: "stay with you until you repair it"): Back to trail, Retry, a skip, a
+//    regroup or other cards from the Garage leave it as broken as it was. Another rig, a new drive, or the switch turned off starts whole.
 //  - Computer rigs are hurt the same way. One that dies is patched up by its own driver after PATCH seconds.
 //  - A demolition called on the spot (js/brawl.js) is this with everybody's switch on, and rules of its own for the time it lasts.
 //  - With friends each game works out what happens to its own rig, by its own switch, and tells the others (HarmLink). The computer rigs of a demolition go the derby's way, by the game that drives them.
@@ -33,6 +34,7 @@ const LAND = [4.6, 5];       // m/s left when the springs run out: what a landin
 const PATCH = 15;            // seconds
 // Repair. Seconds: to get out, to get back in, to walk a metre; and for each job, all of it.
 const OUT = 1.2, IN = 1, WALK = 1 / 3.5, TIME = { engine: 3, radiator: 1.6, gearbox: 2.4, wheel: 2, steering: 1.6, tire: 1.2, weapons: 1.4, panel: 0.8, body: 3.5 };
+const KEPT = ["side", "engine", "gearbox", "rad", "arms", "steer", "heat", "wheels", "parts", "bias", "dead", "armsOut", "taken"];      // of a Damage, all that is not worked out from the rest
 export const RUNS = 45;      // an engine or a gearbox above this drives; below it, it limps
 
 const num = id => +String(id).replace(/\D/g, "") || 0;
@@ -180,7 +182,7 @@ export class Harm {
   hold(on, auto) { if (auto) { this.held.auto = on; } else this.held.btn = on; if (!on && !auto) this.held.auto = false; if (on) this.tried = 0; }
   get asked() { const k = this.g.input && this.g.input.keys; return this.held.btn || this.held.auto || !!(k && k.has && k.has("Digit8") && !this.g.paused); }
   get broken() { const D = this.me && this.me.dmg; return !!D && this.live && !this.brawl && D.taken > 0.4; }
-  _why() { const g = this.g, v = g.veh, D = this.me.dmg; if (!this.live) return " "; if (this.brawl) return "No repairs in a demolition."; if (!this.broken) return "Nothing to fix."; if (g.busy > 0 || g.done) return " "; if (v.upY < 0.5) return "It has to be on its wheels first. " + (g.arena ? "Flip it upright." : "Back to trail does that, and makes it like new."); if (v.man || v.airborne > 0.2) return "Land first."; if (v.speed > (D.dead ? 1.2 : 0.8)) return "Stop first, then hold Repair."; return ""; }
+  _why() { const g = this.g, v = g.veh, D = this.me.dmg; if (!this.live) return " "; if (this.brawl) return "No repairs in a demolition."; if (!this.broken) return "Nothing to fix."; if (g.busy > 0 || g.done) return " "; if (v.upY < 0.5) return "It has to be on its wheels first. " + (g.arena ? "Flip it upright." : "Back to trail does that."); if (v.man || v.airborne > 0.2) return "Land first."; if (v.speed > (D.dead ? 1.2 : 0.8)) return "Stop first, then hold Repair."; return ""; }
   _repair(dt) {
     const g = this.g, c = this.me, D = c.dmg; let f = this.fix;
     if (!f) {
@@ -217,13 +219,27 @@ export class Harm {
     D.taken = 0; D.log.length = 0; c.seen = 0; c.marks = []; c.outT = 0; c.patch = 0; c.epoch = (c.epoch || 0) + 1; if (c.lines) c.lines = []; if (c.hurt) c.hurt.seen.clear(); if (c.veh.stalled > 0 && hurt) c.veh.stalled = 0;
     if (c.fall) { c.fall.dispose(); c.fall = null; } if (c.wreck) { c.wreck.restore(); c.wreck = null; } if (hurt) { c.told({ t: "new" }); } if (c.you && !this.over) { if (this.fix && this.fix.phase !== "in" && !this.fix.jobs[this.fix.i]) return; this.fix = null; this._key(); }
   }
-  // Set down again somewhere (Back to trail, Retry, a skip): your rig, and the convoy rig with it.
-  back() { if (this.brawl) return; for (const c of this.cars) if (c.you || c.cpu && c.cpu === this.g.convoy) this.fresh(c); this.fix = null; this.held.auto = false; if (this.bar) this._bar(); }
+  // Set down again somewhere (Back to trail, Retry, a skip). Your rig stays as broken as it was, until you repair it. The convoy rig, which
+  // nobody can repair for its driver, is put right on the way.
+  back() {
+    if (this.brawl) return; for (const c of this.cars) if (c.cpu && c.cpu === this.g.convoy) this.fresh(c); this._stop(); this.held.auto = false; const c = this.me;
+    if (c && c.hurt) { c.hurt.down = 0; c.hurt.seen.clear(); } this.remind = c && this.live && c.dmg.dead ? 3.5 : 0; if (this.bar) this._bar();
+  }
+  // What is broken on your rig, and the same put on it again: other cards from the Garage are a new game round the same rig.
+  keep() { const c = this.me; if (!c || c.of || !this.live || this.brawl || !(c.dmg.taken > 0)) return null; const D = c.dmg, o = { rig: c.rig.id, marks: c.marks.map(e => Object.assign({}, e, { by: null })), D: {} }; for (const k of KEPT) o.D[k] = structuredClone(D[k]); return o; }
+  give(o) {
+    this.sync(); const c = this.me; if (!o || !c || c.of || !this.live || c.rig.id !== o.rig) return; const D = c.dmg, v = c.veh; Object.assign(D, structuredClone(o.D));
+    if (D.tracks) { if (v.tracks && v.tracks.thrown) for (let i = 0; i < 2; i++) v.tracks.thrown[i] = D.wheels[i] <= 0; }
+    else { for (let i = 0; i < 4; i++) { v.wheels[i].flat = D.wheels[i] <= 50; v.wheels[i].gone = D.wheels[i] <= 0; } if (D.lost && !D.locks) { D.locks = [v.rearLock, v.frontLock]; v.rearLock = true; } }
+    D._apply(); c.marks = o.marks.slice(); this.replay = c.marks.slice(); if (this.link) { this.link.rec(NEW, 0); for (const e of c.marks) this.link.log(c, e); this.link.status(c); } this._bar();
+  }
 
   // ---------------------------------------------------------------- each frame
   tick(dt) {
     const g = this.g; this.t += dt; this.sync(); if (this.link) this.link.tick(dt); const you = this.me; if (!you) return;
     if (this.live) this._repair(dt); else if (this.fix) this._stop();
+    if (this.replay && this.ready) { const l = this.replay; this.replay = null; for (const e of l) if (you.marks.includes(e)) this._show(you, e, true); }      // (the metal, as soon as it can be bent)
+    if (this.remind > 0 && (this.remind -= dt) <= 0 && you.dmg.dead && this.live && !this.fix) this.say(you.dmg.dead + ". Hold Repair to get out and fix it.", 5);
     if (this.fix || you.dmg.dead) g.hintCool = Math.max(g.hintCool || 0, 1);
     if (you.dmg.dead && this.live && g.gadgets && g.gadgets.flying) g.gadgets.use("fly", true);
     for (const c of this.cars) {

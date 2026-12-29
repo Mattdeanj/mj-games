@@ -1584,7 +1584,10 @@ are the derby's own. With it off nothing in the physics changes, so grades, race
   engine, radiator, gearbox, lost wheels, then steering, tires, weapons, body panels, bodywork. Each is fixed as it is worked on, so letting go halfway leaves
   the rest broken. It says what is being fixed, and when the rig can be driven (`drives`). A wreck takes about 25 s, under 10 to be drivable; Zip Ties halve it.
 - **The figure** that gets out is `js/mechanic.js`, which reads `game.harm.fix`. Both walk the same line round the rig (`walk` here, `wayRound` there).
-- **Like new at once:** Back to trail, Retry, a skip, a regroup, a change of rig, the Playground's reset. Flip upright in the arena is not a repair.
+- **It stays until you repair it** (owner, 2026-12-29: "I think the damage should stay with you until ... you repair it"). Back to trail, Retry, a skip, a regroup, the Playground's
+  reset and Flip upright set the rig down as broken as it was (`Harm.back`), and a dead one is reminded of Repair. A change of gear cards on the same rig is a new game, so
+  `keep` and `give` carry the damage over. `setDown` tries its spots with `veh.harm` off, so being set down hurts nothing. Whole again without a repair: another rig, a new drive,
+  the switch turned off, Kid controls turned on, a demolition (before and after). The convoy rig is still put right when you are set down: nobody can repair it.
 - **Computer rigs** (the convoy rig, race rivals) break too, and patch themselves up after `PATCH` = 15 s dead. Kid controls: nothing breaks.
 - **Friends and split screens** (`HarmLink`): each game says what its own rig has been through, with the derby's records under a leg number of their own (-7) in
   `rig:pit`. Whoever arrives later is told everything so far. Each driver's own switch says whether they can be hurt; on a split screen it is one switch. Friends

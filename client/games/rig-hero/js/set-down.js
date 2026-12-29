@@ -23,6 +23,10 @@ function tryAt(world, veh, s, o, stalled, back) {
 // way: -1 only looks back down the trail (before an obstacle), 1 only ahead (past one), 0 back first and then ahead.
 // back: facing down the trail, for a rig that is driving it the other way. Returns where the rig now stands, settled.
 export function setDown(world, veh, s, way = 0, back = false) {
+  const hurt = veh.harm; if (hurt) veh.harm = null;      // trying a spot out breaks nothing (js/harm.js)
+  try { return look(world, veh, s, way, back); } finally { if (hurt) veh.harm = hurt; }
+}
+function look(world, veh, s, way, back) {
   const o = {}, top = world.length - 4, at = []; for (const d of NEAR) { if (way <= 0) at.push(s - d); if (way >= 0 && (d || way > 0)) at.push(s + d); }
   const stalled = veh.stalled; let best = s, least = Infinity;
   for (const a of at) { if (a < 0 || a > top) continue; const bad = tryAt(world, veh, a, o, stalled, back); if (!bad) return a; if (bad < least) { least = bad; best = a; } }

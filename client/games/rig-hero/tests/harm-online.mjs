@@ -31,10 +31,13 @@ try {
   // Bo hits a wall
   await D(B, () => { const g = window.__rh.game, v = g.veh, f = v.forward([0, 0, 0]); for (let i = 0; i < 4; i++) g.harm.strike({ kind: "rocket", by: null, veh: v, power: 1, at: [0.6, 0, -v.L / 2], dir: [-f[0], 0, -f[2]] }); });
   await B.waitForTimeout(800); check((await mine(B)).taken && (await mine(B)).wreck, "Bo's rig is broken", await mine(B)); await same(A, "Bo", B); await shot(A, "broken");
+  // set down again, and then with other gear cards: as broken as before, on both screens
+  const was = await mine(B); await D(B, () => window.__rh.game.reset()); await B.waitForTimeout(900); check((await mine(B)).taken && (await mine(B)).off === was.off && (await mine(B)).flat === was.flat, "Back to trail mends nothing", [was, await mine(B)]); await same(A, "Bo", B);
+  await D(B, () => { const g = window.__rh.game; window.__k = JSON.parse(JSON.stringify(g.snapshot())).harm; g.harm.fresh(); }); check(await wait(A, () => !window.them("Bo").wreck), "  whole for a moment"); await D(B, () => window.__rh.game.harm.give(window.__k)); await B.waitForTimeout(900); await same(A, "Bo", B);
   // Cy comes later, with the switch off
   const C = await driver("Cy", "chevy-k5", "?room=" + code, false); check(await wait(C, () => window.them("Bo") && window.them("Ann")), "a third arrives late"); await same(C, "Bo", B);
   // Ann's guns: at Bo they count, at Cy they do not
-  const by = async p => { await D(p, () => window.__rh.game.harm.back()); }; 
+  const by = async p => { await D(p, () => window.__rh.game.harm.fresh()); }; 
   await by(B); check(await wait(A, () => !window.them("Bo").dmg.taken && !window.them("Bo").wreck), "like new again is seen too");
   const near = async (p, n) => { const at = await D(A, () => { const v = window.__rh.game.veh, f = v.forward([0, 0, 0]); return [v.p[0] + f[0] * 7, v.p[2] + f[2] * 7, v.heading()]; }); await D(p, a => window.__rh.game.veh.place(...a), at); await A.waitForTimeout(900); await D(A, n => { const c = window.them(n); window.__rh.game.guns().look = () => [...c.veh.p, c.veh]; }, n); };
   await near(B, "Bo"); for (let i = 0; i < 6; i++) { await D(A, () => { const G = window.__rh.game.gadgets; if (!G.on.guns && G.keys.guns) G.trigger("guns"); else if (G.keys.minis && !G.on.minis) G.trigger("minis"); for (const k in G.fire) G.fire[k] = 1.5; }); await A.waitForTimeout(1200); }
@@ -42,7 +45,7 @@ try {
   await near(C, "Cy"); for (let i = 0; i < 3; i++) { await D(A, () => { const G = window.__rh.game.gadgets; for (const k of ["guns", "minis"]) if (G.keys[k] && !G.on[k]) { G.trigger(k); break; } for (const k in G.fire) G.fire[k] = 1.5; }); await A.waitForTimeout(1200); }
   check(!(await mine(C)).taken && !(await theirs(A, "Cy")).taken, "and do nothing to a friend who has it off"); await D(C, () => window.__rh.game.veh.place(window.__rh.game.veh.p[0] - 30, window.__rh.game.veh.p[2], 0));
   // Bo gets out and fixes it: seen by Ann, and let go halfway
-  await D(B, () => { const g = window.__rh.game, v = g.veh, f = v.forward([0, 0, 0]); g.harm.back(); v.place(v.p[0], v.p[2], 0); for (let i = 0; i < 4; i++) g.harm.strike({ kind: "rocket", by: null, veh: v, power: 1, at: [0.6, 0, -v.L / 2], dir: [-f[0], 0, -f[2]] }); }); await B.waitForTimeout(1200); await same(A, "Bo", B);
+  await D(B, () => { const g = window.__rh.game, v = g.veh, f = v.forward([0, 0, 0]); g.harm.fresh(); v.place(v.p[0], v.p[2], 0); for (let i = 0; i < 4; i++) g.harm.strike({ kind: "rocket", by: null, veh: v, power: 1, at: [0.6, 0, -v.L / 2], dir: [-f[0], 0, -f[2]] }); }); await B.waitForTimeout(1200); await same(A, "Bo", B);
   await D(B, () => { window.__rh.game.harm.hold(true); }); check(await wait(A, () => { const f = window.them("Bo").fix; return f && f.phase === "work"; }, null, 40000), "Ann sees Bo out of the car and at work", await D(A, () => window.them("Bo").fix)); await shot(A, "repair");
   await wait(B, () => { const f = window.__rh.game.harm.fix; return f && f.did >= 2 || !f; }, null, 60000); await D(B, () => window.__rh.game.harm.hold(false)); check(await wait(A, () => !window.them("Bo").fix, null, 20000), "and back in"); await same(A, "Bo", B); check((await mine(B)).taken, "let go halfway: not all of it is fixed", await mine(B));
   await D(B, () => { window.__in.brake = 0; window.__rh.game.harm.hold(true, true); }); check(await wait(B, () => !window.__rh.game.harm.fix && !window.__rh.game.harm.me.dmg.taken, null, 200000), "held to the end: good as new"); await same(A, "Bo", B); await same(C, "Bo", B); await shot(A, "fixed");
