@@ -47,8 +47,8 @@ export function quiet(el) {
 // on it or within SLOP px of it, is one press. A mouse and the keyboard keep the browser's click, and so
 // does a button in a list that scrolls, except for a second finger, which gets none: there a tap must hold still.
 const SLOP = 24;
-export function taps(root) {
-  const on = new Map(), ours = e => { const b = e.target && e.target.closest && e.target.closest("button"); if (!b || !root.contains(b)) return null; for (const r of held) if (r.el === b) return null; return b; };
+export function taps(root, only = "button") {      // only: which of them
+  const on = new Map(), ours = e => { const b = e.target && e.target.closest && e.target.closest(only); if (!b || !root.contains(b)) return null; for (const r of held) if (r.el === b) return null; return b; };
   const down = e => { if (e.pointerType === "mouse") return; const b = ours(e), list = b && scrolls(b); if (b && !(list && e.isPrimary)) on.set(e.pointerId, { b, r: b.getBoundingClientRect(), list, x: e.clientX, y: e.clientY }); };
   const up = e => {
     const p = on.get(e.pointerId); if (!p) return; on.delete(e.pointerId);

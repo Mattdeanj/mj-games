@@ -74,6 +74,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .next-up h3 { font-size: 24px; }
 .sub { color: var(--dim); font-size: 14px; }
 .bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bar > .key { position: relative; } .bar > .key::after { content: ""; position: absolute; inset: -10px 0 0 -14px; } /* a thumb may land between it and the edge of the screen (only up and left: past the other sides the key would count as overflowing) */
 .bar h2 { font-size: clamp(30px, 6vw, 44px); flex: 1; }
 .states { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 8px; }
 .chipbtn { appearance: none; text-align: left; background: rgba(241, 232, 214, .06); border: 1px solid var(--line); color: var(--bone); border-radius: 8px; padding: 9px 11px; cursor: pointer; font: 600 17px/1.1 var(--display); letter-spacing: .04em; text-transform: uppercase; display: flex; flex-direction: column; gap: 4px; }
