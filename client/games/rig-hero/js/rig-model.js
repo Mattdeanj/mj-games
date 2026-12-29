@@ -14,7 +14,7 @@ import { lighten } from "./lighter.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 // Rigs rebuilt on tools/rig-hero/detail.mjs: compressed like the five above and lit by the same studio probe.
-const kitIds = new Set(["m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch"]);
+const kitIds = new Set(["m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch"]);
 
 // A model's file is kept after its first download (the last few rigs; the studio probe for good), and the menu asks for
 // the chosen rig's ahead of time (`warmRig`), so picking a trail does not wait for 1 to 3 MB that never change.
@@ -84,7 +84,7 @@ export async function loadRig(rig, { empty = false, low = false, kit = null } = 
 
 // Rigs drawn from separate panels (tools/rig-hero/panels.mjs), and how strongly each one's paint mirrors the sky: solid colours on big
 // flat panels bleach with more than this. A rig without a row has 1.44.
-const PANELS = { "defender-classic": 0.85, "defender-new": 0.85, "willys-mb": 0.85, "toyota-fj40": 0.85, "chevy-k5": 0.85, "toyota-older": 0.85, "humvee": 0.85, "ineos-grenadier": 0.85, "unimog": 0.7, "dune-buggy": 1, "aston-db5": 1,
+const PANELS = { "defender-classic": 0.85, "defender-new": 0.85, "willys-mb": 0.85, "toyota-fj40": 0.85, "chevy-k5": 0.85, "chevy-c10": 0.85, "toyota-older": 0.85, "humvee": 0.85, "ineos-grenadier": 0.85, "unimog": 0.7, "dune-buggy": 1, "aston-db5": 1,
   "ford-f150-raptor-r": 0.85, "toyota-trd-pro": 0.85, "rivian-r1t": 0.85, "gmc-hummer-ev": 0.85 };
 // Per-vehicle reflection probe. The game's sky remains the fallback.
 async function loadProbe(id) {

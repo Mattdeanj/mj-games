@@ -6,6 +6,7 @@ export const BODY = {
   "willys-mb": [1.54, 1.85, 0.77],
   "toyota-fj40": [1.75, 2.28, 0.82],
   "chevy-k5": [2.17, 2.54, 1],
+  "chevy-c10": [2.26, 2.77, 1],
   "defender-classic": [1.85, 2.22, 0.89],
   "toyota-older": [2.28, 2.55, 0.96],
   "humvee": [2.26, 2.43, 1.05],

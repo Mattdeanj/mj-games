@@ -12,6 +12,16 @@ const flat = { boards: [], waters: [], wl: 0, meta: {}, height: () => 0, normal(
 const IDLE = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };
 const mk = (id, gear) => { const v = new Vehicle(RIG[id], gear, flat, {}); v.place(0, 0, 0); return v; };
 
+{
+  const stock = mk("chevy-c10", ["stock"]), full = mk("chevy-c10", []);
+  const rear = stock.tc === "2H";
+  stock.setTC("4H"); stock.setTC("4L");
+  check("C10 stock stays in rear-wheel drive", rear && stock.tc === "2H" && !stock.canLock(false));
+  full.setTC("4H");
+  const four = full.tc === "4H";
+  full.setTC("4L");
+  check("C10 full kit allows four-wheel drive and low range", four && full.tc === "4L");
+}
 // 1. the table covers every rig, and each entry is well formed
 const missing = RIGS.filter(r => !STOCK[r.id]).map(r => r.id);
 check("every rig has a stock entry", !missing.length, missing.join(", ") || RIGS.length + " rigs");
