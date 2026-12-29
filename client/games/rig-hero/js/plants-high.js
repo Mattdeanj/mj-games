@@ -179,7 +179,13 @@ vec4 rhSpray(vec2 uv) {
   float width2=max(dot(dx,dx),dot(dy,dy));
   // read one size sharper than usual: the leaves' own size is what keeps a crown from melting into sheets
   float scale=min(.5,.03125*inversesqrt(max(width2,1e-14)));
+#ifdef RH_CAST
+  // a shadow picture needs the outline only: one plain read at that size, a small part of the cost
+  float size=log2(max(1.,2048.*scale*sqrt(width2)));
+  vec4 sampleRGBA=uv.y>=1. ? textureLod(uWild,st,size) : textureLod(uExtra,st,size);
+#else
   vec4 sampleRGBA=uv.y>=1. ? textureGrad(uWild,st,dx*scale,dy*scale) : textureGrad(uExtra,st,dx*scale,dy*scale);
+#endif
   vec2 edge=.5-abs(fract(st*4.)-.5);
   float fade=smoothstep(.0,min(.102,.004+3.*sqrt(width2)),min(edge.x,edge.y));
   return sampleRGBA*fade;
@@ -360,7 +366,7 @@ export function highPlantDepth() {
   m.onBeforeCompile = sh => {
     sh.uniforms.uWild = WILD; sh.uniforms.uWildCut = WILD_CUT; sh.uniforms.uExtra = EXTRA; sh.uniforms.uSprayCut = SPRAY_CUT; sh.uniforms.uLeaf = LEAVES; sh.uniforms.uCut = CUT;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 luv;\nvarying vec2 vLuv;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLuv = luv;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\nvarying vec2 vLuv;" + OUTLINE).replace("#include <map_fragment>", "if (vLuv.x >= 0.0 && rhGone(vLuv.x>1.5 ? rhSpray(vLuv).a : texture2D(uLeaf, vLuv).a, vLuv)) discard;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#define RH_CAST\nuniform sampler2D uLeaf;\nvarying vec2 vLuv;" + OUTLINE).replace("#include <map_fragment>", "if (vLuv.x >= 0.0 && rhGone(vLuv.x>1.5 ? rhSpray(vLuv).a : texture2D(uLeaf, vLuv).a, vLuv)) discard;");
   };
   m.customProgramCacheKey = () => "plants-high-depth";
   return m;
