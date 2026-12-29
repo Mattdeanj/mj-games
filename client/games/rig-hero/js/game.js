@@ -83,6 +83,7 @@ import { rigStats } from "./stats.js";
 import { Kid } from "./kid-ui.js";
 const DRY_LIGHT = ["slickrock", "desert"];      // pale rock and sand (and a city's concrete) throw the light back: the brighter sun of High would bleach them
 import { Regroup, ReadyCheck } from "./together.js";
+import { POCKET } from "./quality.js";
 
 const DATA = new URL("../data/", import.meta.url).href;
 // (in half a split screen the other half wants the same file: it is fetched once, and each takes a copy)
@@ -185,7 +186,7 @@ export class Game {
     const [tod, weather] = this._hour();
     this.sky = buildSky(scene, r, meta.biome, tod, weather, this.settings.quality === "low");
     if (this.settings.quality === "high") this.between = new Between();
-    if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.biome, CALM, +this.app.params.get("clouds") || 2048);
+    if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.biome, CALM, +this.app.params.get("clouds") || (POCKET ? 1024 : 2048));
     this._fall();
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(4096); { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
     if (this.settings.quality === "medium") { const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(4096, 4096, Object.assign(near, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm): 96 MB, not 128, and the shadows it draws are the same
