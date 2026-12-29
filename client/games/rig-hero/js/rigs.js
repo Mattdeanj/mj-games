@@ -71,6 +71,9 @@ export const RIGS = [
     type: "pickup", color: "#1f4a9c", fo: 0.86, ro: 1.225, w: 2.03, hood: 1.24, belt: 1.31, roof: 1.92, ws: 0.97, rake: 0.52, tail: 0.16, cab: 2.02, flares: true, rack: true, ev: false, art: true }),
   R("ford-f150-raptor-r", "Ford F-150", "Raptor R", { mass: 2780, wb: 3.69, track: 1.88, tire: 37, tq: 16700, kw: 537, low: 2.64, travel: 0.34, clr: 0.33, steer: 34,
     type: "pickup", color: "#5c6a5b", fo: 0.965, ro: 1.25, w: 2.21, hood: 1.44, belt: 1.5, roof: 2.045, ws: 1.02, rake: 0.5, tail: 0.14, cab: 2.25, flares: true, rack: true, ev: false, art: true }),
+  // Short-bed Stepside from the owner's photos. Wrangler 392 drivetrain, lowered on street tires.
+  R("chevy-c10", "Chevy C10", "1968 Stepside", { mass: 1690, wb: 2.92, track: 1.62, tire: 28, tq: 13600, kw: 350, low: 2.72, travel: 0.15, clr: 0.15, steer: 34,
+    type: "pickup", color: "#76c7bb", fo: 0.82, ro: 1.27, w: 1.98, hood: 1.02, belt: 1.04, roof: 1.74, ws: 1.02, rake: 0.28, tail: 0.09, cab: 1.19, ev: false, art: true }),
   // Supra A80 targa, using the owner-supplied movie car references.
   R("toyota-supra-mk4", "Toyota Supra", "Mk4 1,000 hp", { mass: 1550, wb: 2.55, track: 1.52, tire: 26, tq: 12950, kw: 239, low: 1, travel: 0.1, clr: 0.12, steer: 33,
     type: "sports", pave: 1.1, aero: 0.4, aeroMax: 0.25, vmax: 105, cg: 0.46, color: "#ff6412", fo: 0.94, ro: 1.02, w: 1.81, hood: 0.8, belt: 0.86, roof: 1.265, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.97, 1.03], comes: ["nitrous"] }),   // comes: gear cards this rig always carries (owner: "come with nitrous equipped")
@@ -163,6 +166,7 @@ export const RIGS = [
 const SPEC = {
   "willys-mb":        [8.75, 45,   28,   35,   60,   105,  2453, "US Army TM 9-803; breakover est"],
   "toyota-fj40":      [8.3,  42,   25,   29,   125,  209,  3430, "Toyota FJ40 brochure figures; breakover est"],
+  "chevy-c10":        [6,    19,   12,   13,   470,  470,  3550, "Estimated lowered Stepside with the game Wrangler 392 drivetrain"],
   "chevy-k5":         [8.0,  33,   21,   22,   165,  255,  4600, "1970s Chevrolet Blazer data book figures; breakover est"],
   "defender-classic": [9.0,  47,   33,   47,   122,  221,  3913, "Land Rover Defender 90 Td5 specification"],
   "toyota-older":     [8.7,  37,   22,   25,   212,  275,  4760, "auto-data.net Land Cruiser J80; breakover est"],
@@ -210,7 +214,7 @@ for (const r of RIGS) {
 // decides how it articulates: a solid axle see-saws, pushing one tyre down as the other comes up; independent wheels each
 // work alone, so a tyre lifts sooner on crossed-up ground. (Wrangler, Jimny and the classics: solid both ends. Bronco,
 // 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
-const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "dune-buggy": "ii", "audi-quattro-s1": "ii", "lancia-delta-s4": "ii", "red-bull-rb1": "ii", "porsche-gt3-rs": "ii", "corvette-zr1x": "ii", "ineos-grenadier": "ss", "cherry-bomb": "is", "hitch": "ss", "toyota-supra-mk4": "ii", "ford-ranger-raptor": "is", "ford-f150-raptor-r": "is", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
+const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-c10": "is", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "dune-buggy": "ii", "audi-quattro-s1": "ii", "lancia-delta-s4": "ii", "red-bull-rb1": "ii", "porsche-gt3-rs": "ii", "corvette-zr1x": "ii", "ineos-grenadier": "ss", "cherry-bomb": "is", "hitch": "ss", "toyota-supra-mk4": "ii", "ford-ranger-raptor": "is", "ford-f150-raptor-r": "is", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
 for (const r of RIGS) r.ax = AXLES[r.id] || "ii";      // (a tank has torsion bars: each roller works alone)
 // Engines, as each rig is really powered (from memory of the makers' specifications, not a fetched sheet). They set the
 // engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
@@ -257,6 +261,7 @@ export const ENGINES = {
   "apache":           { name: "two General Electric T700 turboshafts, 3,780 hp", lay: "turbine", rotor: true, air: "na", fuel: "jet", idle: 1500, red: 3000 },
   "tesla-roadster":   { name: "two rear motors, 1 MW, and ten cold-gas thrusters", lay: "ev", jet: true }
 };
+ENGINES["chevy-c10"] = { ...ENGINES["jeep-wrangler-jl"], voice: "jeep-wrangler-jl" };
 // Engine swaps (the garage's Engine scale, under Tires and Lift). Each is a real engine with its published power and
 // torque (from memory of the makers' figures, not a fetched sheet; the 2JZ is a built one, as the owner asked: 1,000 hp).
 // The rig takes that engine's power, torque, throttle manners and voice. An electric rig given one of these burns fuel
@@ -349,11 +354,11 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
-  "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
+  "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 // The owner's rule: the garage's main list is the off-road rigs. Every other vehicle added since (film cars, track cars)
 // sits under "More", so it is there when looked for and out of the way otherwise. The Grenadier stays in the main list.
-export const MORE = ["cherry-bomb", "hitch", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache"];
+export const MORE = ["chevy-c10", "cherry-bomb", "hitch", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache"];
 for (const r of RIGS) r.more = MORE.indexOf(r.id) >= 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
@@ -407,7 +412,7 @@ export const TREADS = [
 ];
 export const TREAD_BY_ID = Object.fromEntries(TREADS.map(t => [t.id, t]));
 // What each rig leaves the factory on. Most are all-terrains; the rest are named here.
-const STOCK_TREAD = { "grave-digger": "mt", "dune-buggy": "sand", "aston-db5": "street", delorean: "street", "audi-quattro-s1": "street", "lancia-delta-s4": "street",
+const STOCK_TREAD = { "chevy-c10": "street", "grave-digger": "mt", "dune-buggy": "sand", "aston-db5": "street", delorean: "street", "audi-quattro-s1": "street", "lancia-delta-s4": "street",
   "tesla-roadster": "perf", "porsche-gt3-rs": "perf", "corvette-zr1x": "perf", "red-bull-rb1": "slick", cybertruck: "at", "cherry-bomb": "slick", "toyota-supra-mk4": "perf" };
 export function stockTread(rig) { return STOCK_TREAD[rig.id] || "at"; }
 // The tyre type a build carries: "tread-<id>" among its gear ids, else the rig's own. The old Mud Tires and Studded

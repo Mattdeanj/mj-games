@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../client/games/rig-hero"), src = process.env.SRC ? path.resolve(process.env.SRC) : here;
-const OWN = ["ineos-grenadier", "unimog", "dune-buggy", "aston-db5", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1", "ford-f150-raptor-r"];
+const OWN = ["chevy-c10", "ineos-grenadier", "unimog", "dune-buggy", "aston-db5", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1", "ford-f150-raptor-r"];
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : OWN;
 const { serve } = await import(pathToFileURL(path.join(src, "tests/serve.mjs")));
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw;

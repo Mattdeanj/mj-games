@@ -64,6 +64,7 @@ export const AXLE = {
   "corvette-zr1x":      A(5.56, [4.89, 5.17, 5.56, 6.00], true),
   "grave-digger":       A(21.8, [18.7, 21.8, 24.6], true)                  // overall, through the planetary hubs (Edmunds: 21.8:1)
 };
+AXLE["chevy-c10"] = AXLE["jeep-wrangler-jl"];
 // A rig with no row (an electric rig given a petrol engine, a rig added later): the axle that comes with the swap.
 const ANY = A(4.10, [3.73, 4.10, 4.56, 4.88], true);
 

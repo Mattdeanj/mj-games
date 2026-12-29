@@ -62,6 +62,7 @@ const BOX = {
   "ibex-walker": ["auto", 1, [1]],                                                 // no gears: pumps and rams
   "batpod": ["seq", 6, [2.6, 1.9, 1.5, 1.25, 1.1, 1], 6]                           // estimated: a motorcycle box
 };
+BOX["chevy-c10"] = BOX["jeep-wrangler-jl"];
 export function boxOf(rig, eng) {
   if (!eng || eng.lay === "ev") return { kind: "ev", n: 1, step: 1, r: [1], ref: 1, lo: 1 };
   const [kind, n, rr, rf, lo = 1] = eng.box || BOX[rig.id] || ["auto", 8, ZF8];      // a swapped engine brings its own box (SWAPS in rigs.js)

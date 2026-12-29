@@ -33,6 +33,7 @@ export const STOCK = {
     src: "cj3apage.com Spicer 18 page (two-speed case, 1.97:1 low)", unsure: "that the differentials are open is from memory" },
   "toyota-fj40": { ranges: PT, has: "Part-time four-wheel drive, two-speed transfer case (2.31:1 low). No locking differentials.",
     src: "uniquecarsandparts.com.au FJ40: \"high and low range\", \"no locking differentials\"" },
+  "chevy-c10": { ranges: RWD, has: "Rear-wheel drive with an open rear differential and no transfer case.", src: "Owner’s C10 photos and rear-drive specification", unsure: "Open differential assumed" },
   "chevy-k5": { ranges: PT, has: "Part-time four-wheel drive with the NP205 two-speed case. Open differentials.",
     src: "ck5.com K5 specifications 1969-1979 (NP205 1.96:1 with a manual gearbox, NP203 full-time with an automatic; limited slip was an option)", unsure: "automatics had full-time four-wheel drive; the manual's part-time case is used here" },
   "defender-classic": { ranges: FT, has: "Permanent four-wheel drive, two-speed transfer box with a locking centre differential. Open axle differentials.",
