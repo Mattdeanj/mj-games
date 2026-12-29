@@ -877,26 +877,20 @@ export class Forest {
       const shape = SMALL[m[0]] ? (dry ? offset : v % 2 + offset) % 3 : ((m[0] === "snag" ? 0 : v) + offset) % TREE_VARIANTS;
       put(m[0], shape, x0 + px, h - 0.08, z0 + pz, sc * m[3], rot, tint * warm, tint, tint * (2 - warm) * 0.96);
       if (canopy && ["oak","aspen","birch","fir","pine","spruce"].includes(m[0])) {
-        const X=x0+px, Z=z0+pz, broad=m[0]==="oak", gold=m[0]==="aspen" || m[0]==="birch";
-        const radius=Math.min(3.7,(broad?2.75:gold?1.27:1.93)*sc);
+        const X=x0+px, Z=z0+pz, broad=m[0]==="oak", light=m[0]==="birch", gold=m[0]==="aspen";
+        const radius=Math.min(3.7,(broad?2.75:gold||light?1.27:1.93)*sc);
         const key=CELL(X,Z);
         if(!canopy.has(key)) canopy.set(key,[]);
         canopy.get(key).push([X,Z,radius]);
-        const seed=rnd((tile.tx*65537) ^ (tile.tz*31469) ^ (i*131+j*977));
-        const size=.77+.23*seed(), reach=1.22*size;
-        if(cls!==SNOW && cls!==ICE && sl<.43 && !this._onLine(X,Z,1.32+reach)) {
-          const y=w.ground(X,Z), slope=grade(X,Z);
-          let fits=true;
-          for(let k=0;k<8;k++) {
-            const dx=Math.cos(k*.785398)*size*.81,dz=Math.sin(k*.785398)*size*.81;
-            if(Math.abs(w.ground(X+dx,Z+dz)-y-dx*slope[0]-dz*slope[1])>.038) { fits=false; break; }
-          }
-          if(fits) {
-            const tint=gold?[.49,.291,.045]:broad?[.21,.105,.041]:[.17,.099,.046];
-            // One ground batch. The needle tint selects the cone tile in
-            // the High shader. Keep red below .19 only for evergreens.
-            put("litter",0,X,y,Z,size,seed()*6.283,...tint);
-          }
+        // what it has dropped: a patch round the foot with a few roots, and leaves or needles lying about under the crown.
+        // The needles' tint also picks their picture (js/plants-high.js): its red stays under .19 for evergreens only.
+        const seed=rnd((tile.tx*65537) ^ (tile.tz*31469) ^ (i*131+j*977)), fall=gold?[.62,.36,.05]:broad||light?[.5,.31,.12]:[.18,.105,.05];
+        if(cls!==SNOW && cls!==ICE && sl<.43) for(let k=0;k<(light?3:broad?9:7);k++) {
+          const a=seed()*6.283, d=k?radius*(.3+.8*Math.sqrt(seed())):0, lx=X+Math.cos(a)*d, lz=Z+Math.sin(a)*d, size=k?.45+.35*seed():.77+.23*seed(), t=.75+.5*seed();
+          if(this._onLine(lx,lz,1.32+size)) continue;
+          const y=w.ground(lx,lz), slope=grade(lx,lz); let off=0;
+          for(let q=0;q<4;q++) { const dx=Math.cos(q*1.571)*size*.8, dz=Math.sin(q*1.571)*size*.8; off=Math.max(off,Math.abs(w.ground(lx+dx,lz+dz)-y-dx*slope[0]-dz*slope[1])); }
+          if(off<(k?.08:.05)) put("litter",k?1:0,lx,y,lz,size,seed()*6.283,Math.min(fall[0]*t,gold||broad||light?9:.185),fall[1]*t,fall[2]*t);
         }
       }
       if (m[2]) trunks.push(x0 + px, z0 + pz, m[2] * sc, h + ((HABIT[m[0]] || TALL)[0] * 1.1 + 0.4) * sc * m[3]);      // where it stands, how thick, and how high its top is: a rig flying over it goes over it
@@ -1146,7 +1140,7 @@ export class Grass {
     // most of the dry tips for open country, away from the ferns.
     this.dryTips = ({ forest: .20, pine: .36, sierra: .48, alpine: .32 })[this.world.meta.biome] ?? .85;
     Object.assign(this, MEADOW); this.high = true; this.under *= 2; this.meadow = !!(this.view && this.view.pal.direct); this.cx = Infinity; this.job = null;
-    this.kinds = [this._mesh(plants.geo("tuft", 0), 1), this._mesh(plants.geo("clump", 1), 0.8), this._mesh(plants.geo("tuft", 2), 1.1), this._mesh(plants.geo("fern", 0), 0.75), this._mesh(plants.geo("fern", 1), 0.6)];
+    this.kinds = [this._mesh(plants.geo("tuft", 0), 1), this._mesh(plants.geo("clump", 1), 0.8), this._mesh(plants.geo("tuft", 2), 1.1), this._mesh(plants.groundShape("fern", 0), 0.95), this._mesh(plants.groundShape("fern", 1), 0.8)];
     this.grassKinds = 3; for (const k of this.kinds) { k.M = new Float32Array(this.max * 16); k.C = new Float32Array(this.max * 3); }
   }
   update(x, z) {

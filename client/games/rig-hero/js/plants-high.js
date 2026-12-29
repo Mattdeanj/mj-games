@@ -165,7 +165,8 @@ vec4 rhSpray(vec2 uv) {
   vec2 st=uv-vec2(2.,0.);
   vec2 dx=dFdx(st),dy=dFdy(st);
   float width2=max(dot(dx,dx),dot(dy,dy));
-  float scale=min(1.,.03125*inversesqrt(max(width2,1e-14)));
+  // read one size sharper than usual: the leaves' own size is what keeps a crown from melting into sheets
+  float scale=min(.5,.03125*inversesqrt(max(width2,1e-14)));
   vec4 sampleRGBA=textureGrad(uExtra,st,dx*scale,dy*scale);
   vec2 edge=.5-abs(fract(st*4.)-.5);
   float fade=smoothstep(.0,min(.102,.004+3.*sqrt(width2)),min(edge.x,edge.y));
@@ -175,7 +176,7 @@ float sprayLimit(int i) { return uSprayCut[i/4][i%4]; }
 uniform float uCut[128]; float rhCutAt = 0.5;
 bool rhGone(float a, vec2 u) {
   if(u.x>1.5) {
-    vec2 dx=dFdx(u)*2048., dy=dFdy(u)*2048.;
+    vec2 dx=dFdx(u)*1024., dy=dFdy(u)*1024.;
     float m=clamp(.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6),0.,6.);
     int tile=int(clamp((u.x-2.)*4.,0.,3.))+4*int(clamp(u.y*4.,0.,3.));
     int base=tile*8+int(m);
@@ -208,7 +209,7 @@ const FALL_COLOR = `
   if(luv.x>1.5 && luv.y<.25) {
     vec2 root=instanceMatrix[3].xz;
     float season=fract(dot(root,vec2(.37193,.61731)));
-    vec3 gold=mix(vec3(.43,.54,.047),vec3(.89,.587,.043),smoothstep(.0,.48,season));
+    vec3 gold=mix(vec3(.6,.53,.045),vec3(.89,.56,.04),smoothstep(.0,.4,season));
     gold=mix(gold,vec3(.93,.294,.022),smoothstep(.78,1.,season));
     vColor.rgb*=gold;
   }
@@ -241,9 +242,12 @@ float rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 diffuseColor.rgb *= vShade;
 if (vLuv.x >= 0.0) {
   bool extra=vLuv.x>1.5;
-  vec4 t = extra ? rhSpray(vLuv) : texture2D(uLeaf, vLuv); rhGone(t.a, vLuv); rhCover = clamp((t.a - rhCutAt) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); if (rhCover < 0.05) discard;
+  vec4 t = extra ? rhSpray(vLuv) : texture2D(uLeaf, vLuv); rhGone(t.a, vLuv); rhCover = clamp((t.a - rhCutAt) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0);
+  // small in the picture, a spray is as thin as its leaves are: sky shows between them, not a cut-out with a smooth edge
+  if (extra) { vec2 q = max(abs(dFdx(vLuv)), abs(dFdy(vLuv))) * 1024.0; rhCover = mix(rhCover, clamp(t.a * 1.25 - 0.06, 0.0, 1.0), 0.75 * smoothstep(0.8, 4.0, max(q.x, q.y))); }
+  if (rhCover < 0.05) discard;
   diffuseColor.rgb *= 1. + .115*(1.-vExposure);
-  rhThin = extra && vLuv.y>.75 ? 0. : 1.;
+  rhThin = !extra ? 1. : vLuv.y>.75 ? 0. : vLuv.y<.25 ? .55 : 1.;      // (gold leaves are pale already: all of it burnt them out)
   if(extra) {
     t.rgb/=max(.08,t.a);
     if(vLuv.y<.5 || (vLuv.y<.75 && vLuv.x<2.75)) {
@@ -305,7 +309,7 @@ if (rhThin > 0.5) {
   float forward = into*into*into;
   float through = saturate(.46-dot(geometryNormal,directLight.direction));
   float rim = mix(.32,1.,vExposure*vExposure);
-  irradiance += directLight.color * vec3(1.48,1.12,.48) * sun * rim *
+  irradiance += rhThin * directLight.color * vec3(1.48,1.12,.48) * sun * rim *
                 (.34*through+forward*(.8+1.55*forward));
 }`));
   };

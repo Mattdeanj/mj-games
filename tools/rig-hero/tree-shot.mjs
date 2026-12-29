@@ -1,12 +1,12 @@
 // Pictures of the trees on High graphics, to look at: node tools/rig-hero/tree-shot.mjs OUT [names]   (about half a minute each without a graphics chip)
-// Names: aspen, aspen-near, oak, oak-near, fir, fir-near, juniper, snag, sun (looking through leaves into the sun), floor (under the oaks), wood and
+// Names: aspen, aspen-near, oak, oak-near, fir, fir-near, juniper, birch, scots (pine), jungle, canopy (a jungle tree), street (Boston), snag (a dead tree), sun (looking through leaves into the sun), floor (under the oaks), wood and
 // hardwood (the drive's own view). QUALITY=medium or low in front draws that level instead. For wood and hardwood it prints calls and triangles, averaged over ten frames.
 import fs from "node:fs";
 import { serve } from "../../client/games/rig-hero/tests/serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw;
 // [trail, tree, metres from the camera to its trunk, camera height, where on the tree it looks (share of its height)]
 const ALL = { wood: ["t9"], aspen: ["t9", "aspen", 13, 1.7, 0.55], "aspen-near": ["t9", "aspen", 3.5, 1.7, 0.3], fir: ["t9", "fir", 16, 1.7, 0.45], "fir-near": ["t9", "fir", 4, 1.7, 0.2], snag: ["t38", "snag", 9, 1.7, 0.4],
-  hardwood: ["t38"], oak: ["t38", "oak", 14, 1.7, 0.5], "oak-near": ["t38", "oak", 4.5, 1.7, 0.4], sun: ["t38", "oak", 11, 1.5, 0.6, true], floor: ["t38", "oak", 4, 1.6, 0], juniper: ["t34", "juniper", 8, 1.7, 0.45] };
+  hardwood: ["t38"], oak: ["t38", "oak", 14, 1.7, 0.5], "oak-near": ["t38", "oak", 4.5, 1.7, 0.4], sun: ["t38", "oak", 11, 1.5, 0.6, true], floor: ["t38", "oak", 4, 1.6, 0], scots: ["k50", "scots", 13, 1.7, 0.6], jungle: ["k10"], canopy: ["k10", "canopy", 10, 1.7, 0.5], birch: ["k50", "birch", 13, 1.7, 0.55], street: ["k21"], juniper: ["t34", "juniper", 8, 1.7, 0.45] };
 const [out = "/tmp/trees", names = Object.keys(ALL).join(",")] = process.argv.slice(2), quality = process.env.QUALITY || "high", list = names.split(","); fs.mkdirSync(out, { recursive: true });
 const s = await serve(), browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 async function place(id, names) {

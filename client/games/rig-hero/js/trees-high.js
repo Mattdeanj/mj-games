@@ -22,16 +22,16 @@ function spray(ctx, id) {
       x += Math.sin(angle)*len/7;
       y -= Math.cos(angle)*len/7;
       path.lineTo(x,y);
-      if (!level && j>1) leaves.push([x,y,angle+(j%2?1:-1)*(.48+r()),r()]);
+      if ((!level && j>1) || (level===1 && j>4 && r()<(autumn?.45:.8))) leaves.push([x,y,angle+(j%2?1:-1)*(.48+r()),r()]);
     }
     paths.push([path,width]);
     if (level) for (let j=-1;j<=1;j++)
-      shoot(x,y,angle+j*(.56+r()*.43),len*(.52+r()*.23),width*.57,level-1);
+      shoot(x,y,angle+j*(.42+r()*.4),len*(.46+r()*.3),width*.57,level-1);
   }
   // Several fans off a single rachis. Keep the gaps between the fans open.
   for (let i=-3;i<=3;i++) {
-    const a = i*.32+(r()-.5)*.22;
-    shoot(256,492,a, (147+32*r())*(1-.14*Math.abs(i)),3,3);
+    const a = i*.235+(r()-.5)*.2;
+    shoot(256,492,a, (105+74*r())*(1-.1*Math.abs(i)),3,3);
   }
   // Fit the outermost tips inside the gutter.
   const sx = 221/Math.max(221,...leaves.map(l=>Math.abs(l[0]-256)));
@@ -41,7 +41,7 @@ function spray(ctx, id) {
   for(const [path,width] of paths) { ctx.lineWidth=width; ctx.stroke(path); }
   ctx.restore();
   for (const [x,y,a,t] of leaves) {
-    const size = (autumn ? 8.6 : id<8 ? 10.8 : 8.8)*(1+t*.79);
+    const size = (autumn ? 8.8 : id<8 ? 12 : 9.6)*(1+t*.79);
     ctx.save(); ctx.translate(256+(x-256)*sx,492+(y-492)*sy);
     ctx.rotate(a); ctx.scale(size*(.32+r()*.58),size);
     const v = Math.round(117+r()*62);
@@ -181,7 +181,7 @@ function builder(g) {
       const t=j/3, mid=end.clone().multiplyScalar(t);
       mid.y+=.12*Math.sin(t*Math.PI);
       const normal=dir.clone().multiplyScalar(.85*t-.21); normal.y=.79; normal.normalize();
-      const tint=[.72+.27*t,.79+.28*t,.62+.15*t];
+      const tint=[.34+.2*t,.38+.2*t,.3+.1*t];
       const a=point(mid.clone().sub(side),normal,tint,2.752,.748-.246*t,t*.53);
       point(mid.clone().add(side),normal,tint,2.998,.748-.246*t,t*.53);
       if(j) indices.push(previous,previous+1,a,a,previous+1,a+1);
@@ -214,7 +214,8 @@ function builder(g) {
     g.setIndex(keep.concat(indices)); g.computeBoundingBox(); g.boundingSphere=null;
     return g;
   }
-  return {point,rod,fan,frond,peel,finish};
+  const face=(a,b,c)=>indices.push(a,b,c);
+  return {point,face,rod,fan,frond,peel,finish};
 }
 
 // Keep every attachment to the scanned scaffold, including street-tree cuts.
@@ -253,87 +254,81 @@ function broadleaf(g,v,bush) {
   return g;
 }
 
-// Look only below the first live whorl. The median radius in a band
-// around the centreline distinguishes the trunk wall from projecting fins.
+// The trunk's own middle and thickness at a height: branches only ever stick out, so in each direction the nearest wood is the wall.
+function stem(p,idx,y,from) {
+  const cut=[]; for(let j=0;j<idx.length;j+=3) for(let k=0;k<3;k++) {
+    const a=idx[j+k], b=idx[j+(k+1)%3], ay=p.getY(a), by=p.getY(b); if((ay<=y)===(by<=y)) continue;
+    const t=(y-ay)/(by-ay); cut.push([p.getX(a)+(p.getX(b)-p.getX(a))*t,p.getZ(a)+(p.getZ(b)-p.getZ(a))*t]);
+  }
+  let x=from.x, z=from.z, r=0;
+  // high in the crown the scan is a thin stick of three or four sides
+  if(cut.length<14) { const near=cut.filter(q=>Math.hypot(q[0]-x,q[1]-z)<.9); if(near.length<3) return null; x=near.reduce((a,q)=>a+q[0],0)/near.length; z=near.reduce((a,q)=>a+q[1],0)/near.length; return {x,y,z,r:near.map(q=>Math.hypot(q[0]-x,q[1]-z)).sort((a,b)=>a-b)[near.length>>1]}; }
+  for(let pass=0;pass<5;pass++) {
+    const wall=new Array(12).fill(Infinity);
+    for(const [cx,cz] of cut) { const d=Math.hypot(cx-x,cz-z), k=Math.floor((Math.atan2(cz-z,cx-x)/Math.PI+1)*6)%12; if(d>.02) wall[k]=Math.min(wall[k],d); }
+    const seen=wall.filter(d=>d<Infinity).sort((a,b)=>a-b); if(seen.length<6) return null;
+    r=seen[seen.length>>1]; let dx=0,dz=0,n=0;
+    for(let k=0;k<6;k++) if(wall[k]<r*1.6 && wall[k+6]<r*1.6) { const a=((k+.5)/6-1)*Math.PI, d=(wall[k]-wall[k+6])/2; dx+=Math.cos(a)*d; dz+=Math.sin(a)*d; n++; }
+    if(n) { x+=dx/n; z+=dz/n; }
+  }
+  return {x,y,z,r};
+}
+// The scans' bare lower branches were simplified into flat slabs. Such a trunk is built again, round and tapering, along the
+// middle of the scanned one, with thin dead branches where the slabs were. Needles stay. (The far shape has no slabs.)
 function deadwood(g,v,low) {
-  const {position:p,luv:u}=g.attributes, idx=g.index.array;
-  g.computeBoundingBox();
-  const H=g.boundingBox.max.y;
-  let limit=H*.46;
-  const radii=[];
-  for(let i=0;i<p.count;i++) {
-    const y=p.getY(i), d=Math.hypot(p.getX(i),p.getZ(i));
-    if(u.getX(i)>=0) limit=Math.min(limit,y);
-    else if(u.getX(i)<-1.5 && y>.28 && y<H*.27 && d<.48) radii.push(d);
+  if(low) return g;
+  const {position:p,luv:u,color:c}=g.attributes, idx=g.index.array, wood=[];
+  for(let j=0;j<idx.length;j+=3) if(u.getX(idx[j])<-1.5) wood.push(idx[j],idx[j+1],idx[j+2]);
+  g.computeBoundingBox(); const H=g.boundingBox.max.y; let top=0, leaf=H; const tint=[0,0,0]; let tag=null;
+  for(let i=0;i<p.count;i++) { const x=u.getX(i); if(x>=0) leaf=Math.min(leaf,p.getY(i)); else if(x<-1.5) { tag ||= [x,u.getY(i)]; top=Math.max(top,p.getY(i)); } }
+  if(!tag) return g;
+  const line=[]; let at={x:0,z:0};
+  for(let k=0;k<=26;k++) { const s=stem(p,wood,Math.max(.12,top*.985*k/26),at); if(s) line.push(at=s); }
+  if(line.length && line[line.length-1].y<top*.9) return g;
+  if(line.length<8) return g;
+  // never thicker higher up, and no jumps where a slab hid the wall
+  for(let k=1;k<line.length;k++) line[k].r=Math.min(line[k].r,line[k-1].r);
+  for(let k=1;k<line.length-1;k++) { const a=line[k-1],b=line[k],d=line[k+1]; b.x=(a.x+2*b.x+d.x)/4; b.z=(a.z+2*b.z+d.z)/4; b.r=(a.r+2*b.r+d.r)/4; }
+  const spot=y=>{ let k=1; while(k<line.length-1 && line[k].y<y) k++; const a=line[k-1],b=line[k],t=Math.max(0,Math.min(1,(y-a.y)/(b.y-a.y))); return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,r:a.r+(b.r-a.r)*t}; };
+  const bins=new Map(); let slabs=0, n=0;
+  for(let j=0;j<wood.length;j++) {
+    const i=wood[j], y=p.getY(i), s=spot(y), x=p.getX(i)-s.x, z=p.getZ(i)-s.z, reach=Math.hypot(x,z);
+    for(let k=0;k<3;k++) tint[k]+=c.array[i*3+k]; n++;
+    if(y<.9 || y>H*.62 || reach<s.r*1.7+.05) continue;
+    slabs++; const a=Math.atan2(z,x), key=Math.round(y*2.2)*16+Math.round(a*1.6); if(!bins.has(key) || bins.get(key).reach<reach) bins.set(key,{a,y,reach});
   }
-  if(!radii.length || limit<.85) return g;
-  radii.sort((a,b)=>a-b);
-  const radius=Math.max(.07,radii[radii.length>>1]);
-  const bins=new Map(), keep=[], b=builder(g);
-  const fold=new Set(), protect=new Uint8Array(p.count);
-  for(let j=0;j<idx.length;j+=3) {
-    let tip=-1, reach=0;
-    for(let k=j;k<j+3;k++) {
-      const i=idx[k], y=p.getY(i);
-      if(u.getX(i)>=0 || y>limit || y<.64) { tip=-1; break; }
-      const d=Math.hypot(p.getX(i),p.getZ(i));
-      if(d>reach) { reach=d; tip=i; }
-    }
-    if(tip<0) {
-      // Keep every vertex touching the foot or the live crown in place.
-      for(let k=j;k<j+3;k++) protect[idx[k]]=1;
-    }
-    if(tip<0 || reach<radius*1.65+.045) {
-      keep.push(idx[j],idx[j+1],idx[j+2]); continue;
-    }
-    // Preserve the collar triangles where a fin is part of the trunk
-    // mesh. Fold them onto the stem instead of cutting holes through it.
-    let attached=false;
-    for(let k=j;k<j+3;k++) {
-      const i=idx[k];
-      if(Math.hypot(p.getX(i),p.getZ(i))<=radius*1.3+.02) attached=true;
-      else fold.add(i);
-    }
-    if(attached) keep.push(idx[j],idx[j+1],idx[j+2]);
-    const a=Math.atan2(p.getZ(tip),p.getX(tip)), y=p.getY(tip);
-    const key=Math.round(y*2)*16+Math.round(a*1.6);
-    if(!bins.has(key) || bins.get(key).reach<reach) bins.set(key,{a,y,reach});
-  }
-  if(!bins.size) return g;
-  for(const i of fold) if(!protect[i]) {
-    const x=p.getX(i),z=p.getZ(i), f=radius/Math.hypot(x,z);
-    p.setXYZ(i,x*f,p.getY(i),z*f);
-  }
-  const r=random(314+v), wood=[.135,.081,.042];
-  if(!low) for(const {a,y,reach} of [...bins.values()].sort((a,b)=>b.reach-a.reach).slice(0,12)) {
-    const dir=new V(Math.cos(a),0,Math.sin(a)), side=new V(-dir.z,0,dir.x);
-    const base=new V(0,y+.04,0), broken=r()<.43;
-    const length=broken ? radius+.08+r()*.17 : Math.min(reach,1.15);
-    const bend=base.clone().addScaledVector(dir,length*.62);
-    bend.y+=.035-r()*.08;
-    const end=base.clone().addScaledVector(dir,length).addScaledVector(side,.08*r()-.04);
-    end.y-=length*(.07+r()*.18);
-    if(broken) b.rod(base,end,.047,.018,wood,4);
-    else {
-      b.rod(base,bend,.044,.021,wood);
-      b.rod(bend,end,.022,.003,wood);
-      const spur=bend.clone().lerp(end,.48).addScaledVector(side,.17);
-      spur.y-=.083;
-      b.rod(bend,spur,.013,.003,wood);
-    }
+  if(slabs<30) return g;      // (a young tree: nothing to mend)
+  for(let k=0;k<3;k++) tint[k]/=n;
+  const keep=keepOnly(g,x=>x>=0), b=builder(g), r=random(314+v), S=11, normal=new V(), up=new V();
+  const rings=[{...line[0],y:-.25},...line]; let first=0;
+  rings.forEach((s,k)=>{ for(let j=0;j<S;j++) {
+    const a=j/S*6.2832, knob=1+.05*Math.sin(a*3+s.y*1.7+v)+.035*Math.sin(a*5-s.y*2.9), w=s.r*knob; normal.set(Math.cos(a),.04,Math.sin(a)).normalize();
+    const i=b.point(up.set(s.x+Math.cos(a)*w,s.y,s.z+Math.sin(a)*w),normal,tint,tag[0],tag[1]); if(!k && !j) first=i;
+    if(k) { const o=first+(k-1)*S, q=(j+1)%S; b.face(o+j,o+S+j,o+S+q); b.face(o+j,o+S+q,o+q); }
+  } });
+  const dead=[.105,.078,.056];
+  for(const {a,y,reach} of [...bins.values()].sort((a,b)=>b.reach-a.reach).slice(0,26)) {
+    const s=spot(y), dir=new V(Math.cos(a),0,Math.sin(a)), side=new V(-dir.z,0,dir.x), base=new V(s.x,y,s.z).addScaledVector(dir,s.r*.7);
+    const long=r()<.35 ? .1+r()*.2 : Math.min(1.5,reach*(.8+r()*.75)), w=.011+.013*Math.min(1,long)+r()*.006;
+    if(long<.32) { const end=base.clone().addScaledVector(dir,s.r*.3+long); end.y+=long*(r()*.6-.2); b.rod(base,end,w*1.25,w*.7,dead,4); continue; }
+    const mid=base.clone().addScaledVector(dir,long*.55).addScaledVector(side,(r()-.5)*.16*long); mid.y-=long*(.02+r()*.12);
+    const end=mid.clone().addScaledVector(dir,long*.5).addScaledVector(side,(r()-.5)*.34*long); end.y-=long*(.06+r()*.2);
+    b.rod(base,mid,w,w*.62,dead,4); b.rod(mid,end,w*.62,.003,dead);
+    for(let k=0;k<2;k++) { const o=(k?mid.clone().lerp(end,.4):base.clone().lerp(mid,.62+r()*.3)), q=o.clone().addScaledVector(dir,long*(.14+r()*.16)).addScaledVector(side,(k?1:-1)*long*(.13+r()*.18)); q.y-=long*r()*.14; b.rod(o,q,w*.42,.002,dead); }
   }
   return b.finish(keep);
 }
 
 // Drop the obsolete crown vertices too. Three uses every position for
 // bounds, even when the index buffer references only the surviving wood.
-function keepWood(g) {
+const keepWood = g => keepOnly(g,x=>x<0);
+function keepOnly(g,wanted) {
   const {position:p,luv:u}=g.attributes;
   const remap=new Int32Array(p.count).fill(-1), source=[], keep=[];
   const count=g.index?g.index.count:p.count;
   for(let j=0;j<count;j+=3) {
     const first=g.index?g.index.array[j]:j;
-    if(u.getX(first)>=0) continue;
+    if(!wanted(u.getX(first))) continue;
     for(let k=j;k<j+3;k++) {
       const i=g.index?g.index.array[k]:k;
       if(remap[i]<0) { remap[i]=source.length; source.push(i); }
@@ -409,9 +404,9 @@ function crown(g,type,v,low) {
       const across=side.clone().multiplyScalar(.54*d).addScaledVector(dir,-j*.29*d);
       across.y=(r()-.5)*Math.min(.51*d,2*(H-end.y));
       const light=.76+.21*t+.12*r();
-      const color=[light,light,light];
+      const color=type==="birch"?[.085*light,.15*light,.03*light]:[light,light,light];      // (birches are in summer leaf; an aspen's gold is worked out by place, js/plants-high.js)
       const fold=Math.min(d*(.09+.08*r()),H-end.y);
-      b.fan(fork,end,across,color,(i+j+5)%4,low?0:fold);
+      b.fan(fork,end,across,color,(i+j+5)%4+(type==="birch"?4:0),low?0:fold);
     }
   }
   return b.finish(keep);
@@ -507,17 +502,15 @@ export function weather(g,type,v,low) {
 function undergrowth(c,id) {
   const r=random(id*161);
   if(id===11) {
-    c.strokeStyle="#bfca77"; c.lineWidth=3;
-    c.beginPath(); c.moveTo(256,500); c.lineTo(256,14); c.stroke();
-    for(let j=0;j<31;j++) for(const side of [-1,1]) {
-      const t=j/31, y=480-t*454, len=(.81+.18*r())*215*Math.sin((.13+.87*t)*Math.PI)**.8;
-      c.save(); c.translate(256,y); c.scale(side,1); c.rotate(-.15-t*.52);
-      c.lineWidth=1.6; c.beginPath(); c.moveTo(0,0); c.lineTo(len,0); c.stroke();
-      for(let k=0;k<len;k+=5) for(const sign of [-1,1]) {
-        c.fillStyle=sign>0?"#a0b489":"#c4cc95";
-        c.beginPath(); c.ellipse(k+3,sign*4,7,2.8,sign*.87,0,7); c.fill();
-      }
-      c.restore();
+    c.strokeStyle="#8f8f5c"; c.lineWidth=7; c.beginPath(); c.moveTo(256,508); c.lineTo(256,10); c.stroke();
+    for(let j=0;j<21;j++) for(const side of [-1,1]) {
+      const t=j/20, y=452-t*436, len=236*Math.min(1,.42+t*2.6)*Math.pow(1-t,.72)+5, thick=11.5*(1-.55*t);
+      c.save(); c.translate(256,y+side*3); c.scale(side,1); c.rotate(-.2-t*.45);
+      const v=126+r()*44; c.fillStyle='rgb('+Math.round(v*.86)+','+Math.round(v)+','+Math.round(v*.66)+')';
+      c.beginPath(); c.moveTo(0,-thick*.6);
+      for(let k=1;k<=7;k++) c.quadraticCurveTo(len*(k-.35)/7,-thick*(1.15-k*.13),len*k/7,-thick*(.72-k*.1));
+      for(let k=7;k>=1;k--) c.quadraticCurveTo(len*(k-.35)/7,thick*(1.15-k*.13),len*(k-1)/7,thick*(.72-(k-1)*.1));
+      c.fill(); c.strokeStyle="rgba(214,222,160,.5)"; c.lineWidth=1.6; c.beginPath(); c.moveTo(0,0); c.lineTo(len*.9,0); c.stroke(); c.restore();
     }
     return;
   }
@@ -526,12 +519,12 @@ function undergrowth(c,id) {
     const a=i*2.4+r()*.53, d=72+93*r();
     return [Math.cos(a)*d,Math.sin(a)*d];
   });
-  for(let i=0;i<(id===14?122:544);i++) {
+  for(let i=0;i<(id===14?230:620);i++) {
     const angle=r()*Math.PI*2, clump=i%4!==0, d=(clump?67:221)*Math.sqrt(r());
     const [x,y]=clump?drift[i%7]:[0,0];
     c.save(); c.translate(256+x+Math.cos(angle)*d,256+y+Math.sin(angle)*d);
     c.rotate(r()*6.28);
-    const v=Math.floor(102+95*r());
+    const v=Math.floor(84+118*r());
     c.fillStyle='rgb('+v+','+(v-10)+','+(v-25)+')';
     if(id===15) c.fillRect(-11,0,23+r()*9,1.8);
     else {
@@ -569,17 +562,17 @@ export function groundShape(type,v) {
     g.setAttribute(k,new THREE.Float32BufferAttribute([],n));
   const b=builder(g), r=random(442+v), fern=type==="fern";
   if(fern) {
-    for(let i=0;i<10;i++) {
-      const a=i*2.4+r()*.42, length=.27+r()*.31;
+    for(let i=0;i<11;i++) {
+      const a=i*2.4+r()*.42, length=.24+i*.026+r()*.12;
       const dir=new V(Math.cos(a),0,Math.sin(a)), side=new V(-dir.z,0,dir.x);
       const end=dir.clone().multiplyScalar(length); end.y=.62-length*.84;
-      b.frond(dir,side.multiplyScalar(.075+.066*r()),end);
+      b.frond(dir,side.multiplyScalar(.085+.04*r()),end);
     }
     return b.finish([]);
   }
   const color=[1,1,1], wood=[.61,.71,.69];
-  b.fan(new V(0,.012,-.85),new V(0,.014,.85),new V(-.85,0,0),color,14);
-  for(let i=0;i<3;i++) {
+  b.fan(new V(0,.055,-.85),new V(0,.055,.85),new V(-.85,0,0),color,14);
+  if(!v) for(let i=0;i<3;i++) {
     const a=2.1*i+r(), dir=new V(Math.cos(a),0,Math.sin(a));
     const knee=dir.clone().multiplyScalar(.29); knee.y=.026;
     const tip=dir.multiplyScalar(.47+.23*r()); tip.z+=.068;
