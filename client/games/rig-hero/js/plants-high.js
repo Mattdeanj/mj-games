@@ -139,6 +139,7 @@ class Plants {
     near.setIndex(new THREE.BufferAttribute(i, 1)); near.setDrawRange(0, a.count); near.userData.thin = [a.count, b.count]; return near;
   }
   // a plant with no scanned twin: its own shape, in the new pictures
+  weather(g,type,v,low) { return trees.weather(g,type,v,low); }
   dress(g, lying = false) {
     const u = g.attributes.luv, c = g.attributes.color, n = u.count, flex = new Float32Array(n);
     for (let i = 0; i < n; i++) {

@@ -831,7 +831,7 @@ export class Forest {
     if (this.geo[key]) return this.geo[key];
     if (this.plants && type !== "stone") {
       const stand = buildPlant(type, v * 17 + 3, low && !this.plants.has(type));
-      if (!this.plants.has(type)) { this.plants.dress(stand, type === "log"); if (low && !SMALL[type]) matchCrown(stand, this._geo(type, v, false)); return this.geo[key] = stand; }
+      if (!this.plants.has(type)) { this.plants.dress(stand, type === "log"); this.plants.weather(stand,type,v,low); if (low && !SMALL[type]) matchCrown(stand, this._geo(type, v, false)); return this.geo[key] = stand; }
       const geo = this.plants.geo(type, v, low, type === "fern" ? null : stand, this.trailDetail); stand.dispose();
       if (!low && this.plants.far(type) && !SMALL[type]) this.plants.withThin(geo, this._geo(type, v, true));
       return this.geo[key] = geo;

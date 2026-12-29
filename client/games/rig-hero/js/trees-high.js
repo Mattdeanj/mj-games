@@ -213,7 +213,7 @@ function deadwood(g,v,low) {
   return b.finish(keep);
 }
 
-export function refine(g,type,v,low) {
+function crown(g,type,v,low) {
   if(type==="fir" || type==="spruce" || type==="pine") return deadwood(g,v,low);
   if(type==="oak" || type==="bush") return broadleaf(g,v,type==="bush");
   if(type!=="aspen" && type!=="birch") return g;
@@ -260,4 +260,74 @@ export function refine(g,type,v,low) {
     }
   }
   return b.finish(keep);
+}
+
+// Both distance versions get the same habit. Leave extra clearance for
+// the smallest instances and the vertical scale variation within a batch.
+export function refine(g,type,v,low) {
+  crown(g,type,v,low);
+  if(!["oak","aspen","birch","juniper","pine","spruce","fir","pinyon"].includes(type)) return g;
+  const p=g.attributes.position;
+  g.computeBoundingBox();
+  const H=g.boundingBox.max.y, start=4.25;
+  if(H<=start) return g;
+  for(let i=0;i<p.count;i++) {
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    if(y<=start) continue;
+    const t=(y-start)/(H-start), ramp=Math.min(1,t*4);
+    let width=1,bend=0;
+    switch(v%6) {
+      case 0: width-=.21*ramp; break;
+      case 1: width+=.16*ramp; break;
+      case 2: width-=ramp*(.18-.18*Math.tanh(x)); break;
+      case 3: bend=(y-start)*.113; break;
+      case 4: bend=(y-start)*.086*Math.sin(t*4.1); break;
+      case 5: bend=.075*H*Math.max(0,t*2-1)*Math.tanh(x*1.7); break;
+    }
+    p.setXYZ(i,x*width+bend,y,z*width);
+  }
+  g.computeBoundingBox();
+  return g;
+}
+
+// Snags and logs come from buildPlant. Find the broken end on the
+// existing wood instead of assuming all generators use the same length.
+export function weather(g,type,v,low) {
+  if(type!=="snag" && type!=="log") return g;
+  const lying=type==="log", {position:p,color:c,normal:n}=g.attributes;
+  g.computeBoundingBox();
+  const box=g.boundingBox, axis=lying?"x":"y", center=box.getCenter(new V());
+  const r=random(377+v), b=builder(g), end=center.clone(), foot=center.clone();
+  end[axis]=box.max[axis]; foot[axis]=box.min[axis];
+  const radius=lying ? Math.min(.19,(box.max.y-box.min.y)*.37) : .095;
+  let best=Infinity;
+  for(let i=0;i<p.count;i++) {
+    const q=new V().fromBufferAttribute(p,i), dist=box.max[axis]-q[axis];
+    if(dist<best) { best=dist; end.copy(q); }
+    const patch=Math.sin(q[axis]*5+q.z*14)+.45*Math.sin(q[axis]*17);
+    const moss=THREE.MathUtils.smoothstep(patch,.06,1.18)*
+      (lying ? Math.max(0,n.getY(i)) : Math.max(0,1-q.y*.53));
+    c.setXYZ(i,c.getX(i)*(1-.44*moss)+.042*moss,c.getY(i)+.082*moss,c.getZ(i)*(1-.46*moss));
+  }
+  if(low) return g;
+  const along=lying?new V(1,0,0):new V(0,1,0);
+  if(lying) {
+    end.y=foot.y=center.y; end.z=foot.z=center.z;
+  }
+  for(let j=0;j<9;j++) {
+    const a=j*2.4, rim=new V(lying?0:Math.cos(a),lying?Math.cos(a):0,Math.sin(a));
+    const split=end.clone().addScaledVector(rim,radius*r()*.74).addScaledVector(along,-.14);
+    const splinter=split.clone().addScaledVector(along,.15+r()*.24).addScaledVector(rim,.036);
+    if(!lying) splinter.y=Math.min(box.max.y,splinter.y);
+    b.rod(split,splinter,radius*.33,.003,[.43,.27,.12]);
+    if(lying) {
+      const torn=foot.clone().addScaledVector(rim,radius*(1.25+1.24*r()));
+      torn.y=Math.max(box.min.y,torn.y);
+      torn.x-=r()*.22;
+      b.rod(foot,torn,.056,.013,[.103,.063,.033]);
+    }
+    const peel=end.clone().addScaledVector(along,-.18-r()*.54).addScaledVector(rim,.76*radius);
+    b.rod(peel,peel.clone().addScaledVector(along,.15).addScaledVector(rim,.075),.037,.009,[.215,.121,.059]);
+  }
+  return b.finish(g.index?Array.from(g.index.array):Array.from({length:p.count},(_,i)=>i));
 }
