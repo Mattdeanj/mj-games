@@ -161,6 +161,13 @@ const CUT = { value: new Float32Array(128).fill(0.5) };
 const OUTLINE = `
 uniform sampler2D uWild;
 uniform vec4 uWildCut[32];
+vec3 rhPlate(vec2 st,float column) {
+  vec2 uv=vec2(column,.755)+fract(st)*.24;
+  // Keep wide footprints inside the bark cell, away from wet leaves.
+  vec2 dx=dFdx(st)*.24, dy=dFdy(st)*.24;
+  float k=min(1.,.0039*inversesqrt(max(1e-12,max(dot(dx,dx),dot(dy,dy)))));
+  return textureGrad(uWild,uv,dx*k,dy*k).rgb;
+}
 uniform sampler2D uExtra;
 uniform vec4 uSprayCut[32];
 // Limit the footprint on edge-on cards. At very coarse mips a single
@@ -266,16 +273,17 @@ if (vLuv.x >= 0.0) {
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.12, 0.4, t.g * (0.5 + 0.5 * vLn.y)) * 0.85);
 } else if (vLuv.x < -10.5) {
   float blend=smoothstep(.32,.74,abs(normalize(vLn).x));
-  vec2 st=mix(vLp.xy,vLp.zy,blend);
-  st+=.026*rhN(vLp*8.);
-  vec2 a=st*vec2(1.16,.69), b=st*vec2(1.34,.94);
-  vec2 grey=vec2(.255,.755)+fract(a)*.24;
-  vec2 orange=vec2(.505,.755)+fract(b)*.24;
-  vec3 old=textureGrad(uWild,grey,dFdx(a)*.24,dFdy(a)*.24).rgb;
-  vec3 young=textureGrad(uWild,orange,dFdx(b)*.24,dFdy(b)*.24).rgb;
+  // Project onto each face before blending. Interpolating the two UVs
+  // pinched the scales into streaks along the diagonal of the trunk.
+  float warp=.018*rhN(vLp*8.);
+  vec2 front=vLp.xy+warp, side=vLp.zy+warp;
+  vec2 a=front*vec2(1.16,.69), b=side*vec2(1.16,.69);
+  vec2 c=front*vec2(1.34,.94), d=side*vec2(1.34,.94);
+  vec3 old=mix(rhPlate(a,.255),rhPlate(b,.255),blend);
+  vec3 young=mix(rhPlate(c,.505),rhPlate(d,.505),blend);
   float peel=smoothstep(2.65,5.6,vLp.y+1.36*(rhN(vLp*3.)-.5));
-  rhBu=st;
-  rhBump=texture(uBarkN,vec3(st,0.)).rgb*2.-1.;
+  rhBu=blend>.5?side:front;
+  rhBump=texture(uBarkN,vec3(rhBu,0.)).rgb*2.-1.;
   diffuseColor.rgb*=mix(old,young,peel)*(.72+.48*rhN(vLp*43.));
 } else if (vLuv.x < -7.) {
   vec2 st=vec2(dot(vLp.xz,vec2(.79,.61)),vLp.y);

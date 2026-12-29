@@ -599,11 +599,10 @@ export function groundShape(type,v) {
     b.rod(knee,tip,.03,.004,wood);
   }
   if(v!==2) {
-  const fork=new V(.39,.025,.33);
-  b.rod(new V(.14,.022,.58),fork,.016,.01,wood);
-  b.rod(fork,new V(.63,.02,.24),.01,.004,wood);
-  b.rod(fork,new V(.47,.018,.19),.009,.002,wood);
-
+    const fork=new V(.39,.053,.33);
+    b.rod(new V(.14,.049,.58),fork,.016,.01,wood);
+    b.rod(fork,new V(.63,.051,.24),.01,.004,wood);
+    b.rod(fork,new V(.47,.048,.19),.009,.002,wood);
   }
   b.finish([]);
   g.attributes.flex.array.fill(0);
@@ -761,6 +760,21 @@ const radial=(a,d,y=0)=>new V(Math.cos(a)*d,y,Math.sin(a)*d);
 const move=(p,a,d,y)=>p.clone().add(radial(a,d,y));
 const dye=(rgb,k)=>rgb.map(x=>x*k);
 
+// At distance use a narrow base and retain the high point of the arch.
+// A single straight card from hub to tip loses most of a palm's height.
+function palmArc(b,hub,a,len,rise,drop,width,color) {
+  const side=radial(a+1.57,width), middle=move(hub,a,len*.5,rise*.5-drop*.25);
+  const tip=move(hub,a,len,rise-drop);
+  const n=radial(a,(drop-rise)/len,1).normalize();
+  const k=b.point(hub,n,color,2.375,1.498);
+  b.point(middle.clone().sub(side),n,color,2.252,1.375,.39);
+  b.point(middle.clone().add(side),n,color,2.498,1.375,.39);
+  const down=radial(a,(2*drop-rise)/len,1).normalize();
+  b.point(tip.clone().sub(side),down,color,2.252,1.252,.78);
+  b.point(tip.clone().add(side),down,color,2.498,1.252,.78);
+  b.face(k,k+2,k+1); b.face(k+1,k+2,k+3); b.face(k+3,k+2,k+4);
+}
+
 // A curved central rib with two independently shaded, drooping halves.
 function plume(b,base,a,len,rise,drop,width,col,id,steps,fold) {
   const across=radial(a+Math.PI/2,1);
@@ -826,12 +840,17 @@ export function rainTree(g,type,v,low) {
   if(type==="scots") {
     scotsCrown(b,base,H,v,low);
   } else if(palm) {
-    for(const end of ends.slice(0,3)) {
+    const stems=ends.slice(0,3);
+    const fronds=low ? Math.min(9,Math.floor((150-keep.length/3-6*stems.length)/(3*stems.length))) : 9;
+    for(const end of stems) {
       const hub=end.clone(); hub.y+=.55;
       b.rod(end,hub,.072,.044,[.126,.16,.031]);
       for(let j=0;j<9;j++) {
         const a=j*2.4+.32*r(), l=1.86+.7*r(), rise=2.25+1.18*r();
-        plume(b,hub,a,l,rise,rise+1.27-.21*j,.43+.12*r(),dye(green,.72+j*.063),5,low?(end===base && keep.length<=156?2:1):4,low?0:.24);
+        const drop=rise+1.27-.21*j, width=.43+.12*r(), tint=dye(green,.72+j*.063);
+        if(!low) plume(b,hub,a,l,rise,drop,width,tint,5,4,.24);
+        else if(Math.floor((j+1)*fronds/9)>Math.floor(j*fronds/9))
+          palmArc(b,hub,a,l,rise,drop,width,tint);
       }
     }
   } else {
@@ -857,28 +876,33 @@ export function rainTree(g,type,v,low) {
         b.rod(start,elbow,w,w*.72,wood,5);
         b.rod(elbow,tip,w*.75,w*.27,wood,4);
       }
+      // Give every limb its own stream. Adding a stalk or skipping a
+      // liana must never rotate the next limb's far silhouette.
+      const crownSeed=random(49217+v*977+i*7919);
       if(hand) {
         for(let j=0;j<(low?5:9);j++) {
-          const yaw=a+2.4*j, rise=.22+.63*detail();
+          const yaw=a+2.4*j, rise=.22+.63*crownSeed();
           const stalk=move(tip,yaw,.33,rise*.53);
           if(!low) b.rod(tip,stalk,.014,.008,[.19,.17,.068]);
-          plume(b,low?tip:stalk,yaw,low?1.33:.94,rise,.54,low?.63:.46,tint,4,low?1:2,low?0:.102);
+          plume(b,low?tip:stalk,yaw,low?1.27:.94,low?rise*1.53:rise,.54,low?.56:.46,tint,4,low?1:2,low?0:.102);
         }
       } else {
         for(let j=0;j<3;j++) {
-          const yaw=a+j*2.1+.36*detail();
-          const fork=move(tip,yaw,size*.48,size*(detail()-.31)*.47);
+          const yaw=a+j*2.1+.36*crownSeed();
+          const fork=move(tip,yaw,size*.48,size*(crownSeed()-.31)*.47);
           if(!low) b.rod(tip,fork,w*.33,.011,wood);
-          const lift=giant?.48:.72;
-          if(low) {
-            b.fan(move(tip,yaw,-size*.32,-size*.42),move(fork,yaw,size*.86,size*lift),
-              radial(yaw+1.57,size*1.12,.31*size),tint,18+j%2);
-          } else for(let k=0;k<4;k++) {
-            const angle=yaw+k*1.62+detail()*.56, l=size*(.68+.48*detail());
-            const end=move(fork,angle,l,l*(lift+detail()*.76-.52));
+          // The same outer sprays define both silhouettes. Nest smaller
+          // sprays below them up close instead of rescaling the entire tree.
+          const lift=(giant?.39:.64)+crownSeed()*.32;
+          const outer=move(fork,yaw,size*(.85+.28*crownSeed()),size*lift);
+          const side=radial(yaw+1.57,size*(.78+.21*crownSeed()),size*(crownSeed()-.5)*.72);
+          b.fan(move(tip,yaw,-size*.11,-size*.19),outer,side,tint,18+j%2);
+          if(!low) for(let k=0;k<3;k++) {
+            const angle=yaw+(k-1)*1.91+(detail()-.5)*.74, l=size*(.52+.36*detail());
+            const end=move(fork,angle,l,l*(lift+detail()*.54-.67));
             const young=detail()<.035;
-            b.fan(move(fork,angle,-.12,-.12),end,radial(angle+1.57,l*.64,(detail()-.5)*l),
-              young?[.19,.079,.032]:dye(tint,.82+.4*detail()),16+(k<2?2:0)+j%2,k===0?.13:0);
+            b.fan(fork,end,radial(angle+1.57,l*.64,(detail()-.5)*l),
+              young?[.19,.079,.032]:dye(tint,.82+.4*detail()),16+j%2,k===1?.12:0);
           }
         }
       }

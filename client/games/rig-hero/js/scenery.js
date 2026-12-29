@@ -889,9 +889,24 @@ export class Forest {
         if(cls!==SNOW && cls!==ICE && sl<.43) for(let k=0;k<(wetFloor?10:light?5:broad?12:9);k++) {
           const a=seed()*6.283, d=k?radius*(.09+.95*Math.sqrt(seed())):0, lx=X+Math.cos(a)*d, lz=Z+Math.sin(a)*d, size=k?.58+.76*seed():.95+.25*seed(), t=.75+.5*seed();
           if(this._onLine(lx,lz,1.32+size*1.18)) continue;
-          const y=w.ground(lx,lz), slope=grade(lx,lz); let off=0;
-          for(let q=0;q<4;q++) { const dx=Math.cos(q*1.571)*size*.8, dz=Math.sin(q*1.571)*size*.8; off=Math.max(off,Math.abs(w.ground(lx+dx,lz+dz)-y-dx*slope[0]-dz*slope[1])); }
-          if(off<(k?.08:.05)) put("litter",wetFloor?2:k?1:0,lx,y+.055*(1-size),lz,size,seed()*6.283,Math.min(fall[0]*t,wetFloor||gold||broad||light?9:.185),fall[1]*t,fall[2]*t);
+          const y=w.ground(lx,lz), slope=grade(lx,lz), yaw=seed()*6.283;
+          // Check the actual rotated patch. On a hummock shrink the drift
+          // instead of letting the far edge float or losing the whole patch.
+          const ux=Math.cos(yaw), uz=-Math.sin(yaw);
+          let span=size;
+          for(let attempt=0;attempt<2;attempt++,span*=.62) {
+            let off=0;
+            for(let q=0;q<8;q++) {
+              const u=.8*span*Math.cos(q*Math.PI/4), v=.85*span*Math.sin(q*Math.PI/4);
+              const dx=ux*u-uz*v, dz=uz*u+ux*v;
+              off=Math.max(off,Math.abs(w.ground(lx+dx,lz+dz)-y-dx*slope[0]-dz*slope[1]));
+              if(off>.045) break;
+            }
+            if(off>.045) continue;
+            put("litter",wetFloor?2:k?1:0,lx,y+.055*(1-span),lz,span,yaw,
+              Math.min(fall[0]*t,wetFloor||gold||broad||light?9:.185),fall[1]*t,fall[2]*t);
+            break;
+          }
         }
       }
       if (m[2]) trunks.push(x0 + px, z0 + pz, m[2] * sc, h + ((HABIT[m[0]] || TALL)[0] * 1.1 + 0.4) * sc * m[3]);      // where it stands, how thick, and how high its top is: a rig flying over it goes over it
