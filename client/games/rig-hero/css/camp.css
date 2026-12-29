@@ -11,7 +11,7 @@
 .camp-row { display: flex; gap: 9px; } .camp-row .key { flex: 1; min-height: 50px; } .camp-dock .split-two[hidden] { display: none; }
 /* a label stands over its thing, with a stalk down to it. Before the picture is there they wait about where it will put them */
 .camp-marks { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
-.spot.tile { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; min-height: 46px; padding: 5px 11px 6px 8px; gap: 7px; border-radius: 9px; border: 1px solid rgba(255, 198, 90, .5); background: rgba(20, 16, 11, .84); box-shadow: 0 2px 9px rgba(0, 0, 0, .5); white-space: nowrap; max-width: 46vw; }
+.spot.tile { position: absolute; width: max-content; transform: translate(-50%, -50%); pointer-events: auto; min-height: 46px; padding: 5px 11px 6px 8px; gap: 7px; border-radius: 9px; border: 1px solid rgba(255, 198, 90, .5); background: rgba(20, 16, 11, .84); box-shadow: 0 2px 9px rgba(0, 0, 0, .5); white-space: nowrap; max-width: 46vw; }
 .spot.tile svg { width: 23px; height: 23px; } .spot.tile b { font-size: 17px; letter-spacing: .045em; } .spot.tile span { margin-top: 1px; font-size: 12.5px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; } .spot.tile > div { min-width: 0; } .spot.tile:active { transform: translate(-50%, calc(-50% + 1px)); }
 .spot[data-id="garage"] { left: 26%; top: 27%; } .spot[data-id="friends"] { left: 76%; top: 33%; } .spot[data-id="trails"] { left: 70%; top: 47%; } .spot[data-id="logbook"] { left: 25%; top: 42%; } .spot[data-id="settings"] { left: 22%; top: 55%; }
 .spot.tile::before { content: ""; position: absolute; inset: -4px; }
