@@ -114,6 +114,11 @@ export class Sites {
       const score=clearance+ahead*3-error*(aim?5:1.4)+lateral*(car?0:aim?.1:1.25)+min(.5,y/44)-Math.abs(d-31)*.019+momentum*.009+(car?(u.strike?6:3.15)-.035*d-2*Math.abs(lateral):0);
       choices.push({point,obj,mode,car,score});
     };
+    if(aim?.car && !other && targets.includes(aim.car) && !(aim.car.m?.[4]<.65)){
+      const point=roofPoint(aim.car,[]);
+      if(distance(p,point)<90 && this.ray(p,point).t>.996)
+        return {point,obj:aim.car,mode:"board",car:aim.car};
+    }
     if(aim?.hit?.face && !u.strike){
       const {point,face}=aim.hit;
       if(distance(p,point)<90 && distance(p,point)>1 && other?.obj!==face.block && this.ray(p,point).t>.996)

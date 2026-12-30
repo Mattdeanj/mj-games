@@ -210,12 +210,12 @@ export function buildKestrel(v,low=false){
     hip.position.x=ground?mix(shift*(1-brace),(.024-.014*run)*cos(phase-1.18),move):0;
     const walkHeight=.902-.026*cos(phase*2);
     const runHeight=.887-.048*cos(phase*2-1.32);
-    const height=ground?mix(.936+.003*breath,mix(walkHeight,runHeight,run),move)-.29*brace:.96;
+    const height=ground?mix(.936+.003*breath,mix(walkHeight,runHeight,run),move)-.29*brace-.115*slam:.96;
     hip.position.y+= (height-hip.position.y)*(ground?groundBlend:blend);
     hip.rotation.x=S.flip>0?2*PI*S.flip/.52:0;
     const lean=move*(.075+.16*run+.095*sprint);
     const twist=ground?mix(.105,-strideBeat*(.14+.13*run),move):0;
-    pose(spine,wall?-.21:kick?.45:fly?-1.04:riding?-.65-.61*slam:-.05-lean-.59*brace+.012*breath+(S.hurt||0),twist,ground?-.027*(1-move)+.035*move*sin(phase):0);
+    pose(spine,wall?-.21:kick?.45:fly?-1.04:riding?-.65-1.0*slam:-.05-lean-.59*brace+.012*breath+(S.hurt||0),twist,ground?-.027*(1-move)+.035*move*sin(phase):0);
     pose(head,wall?.18:kick?-.32:fly?.72:riding?.39:.05+lean*.84+.32*brace,-twist*.87+.046*sin(t*1.6)*(1-walk));
     for(const [i,l] of sides.entries()){
       const {arm,elbow,hand,leg,knee,foot,s}=l,f=s*sin(phase),w=S.web[i];
@@ -243,9 +243,12 @@ export function buildKestrel(v,low=false){
         pose(elbow,.08);
       }else{
         const shot=i===1 && S.fire>0,throwing=S.throwTime>0;
-        if(riding&&!shot&&!throwing){
-          pose(arm,i?.2+1.12*slam:.78,s*.14,s*.36);
-          pose(elbow,i?1.44-1.32*slam:.53);
+        if(kick){
+          pose(arm,-.93+s*.48,s*.4,s*.75);
+          pose(elbow,.94+s*.24);
+        }else if(riding&&!shot&&!throwing){
+          pose(arm,i?.16+1.43*slam:.78-.58*slam,s*.14,s*(i?.25:.61));
+          pose(elbow,i?1.44-1.4*slam:.53);
         }else if(ground&&!shot&&!throwing){
           const swing=s*strideBeat;
           const elbowBend=.28+move*(.15+run*.92+.12*sprint)-.21*move*swing;
@@ -256,7 +259,7 @@ export function buildKestrel(v,low=false){
           pose(elbow,throwing?(i?.44:.16):shot||fly?.05:.24+.93*min(1,(v.speed||0)/8));
         }
       }
-      pose(hand,w?.13:.05);for(const f of l.fingers)pose(f,0,0,w?0:-s*(ground?.42+.37*move:.83));
+      pose(hand,w?.13:.05);for(const f of l.fingers)pose(f,0,0,w?0:-s*(riding||kick?1.16:ground?.42+.37*move:.83));
     }
     root.updateMatrixWorld(true);
   }

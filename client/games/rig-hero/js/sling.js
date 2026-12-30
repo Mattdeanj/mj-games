@@ -132,7 +132,8 @@ export class Slinger {
     const b=this.veh,{p,v}=b,c=this.ride,q=roofPoint(c,this.roof);
     q[1]+=b.cgH;
     if(!this.targets?.includes(c)||c.m && c.m[4]<.65||distance(p,q)>3){
-      this.ride=null;this.ground=false;return false;
+      this.ride=null;this.ground=false;this.grace=.1;
+      v[1]=max(3,v[1]);return false;
     }
     if(this.buffer>0 || u.dodge || this.web.some(Boolean)){
       this.ride=null;this.ground=false;this.grace=0;this.buffer=0;this.pushOff=0;
@@ -167,11 +168,11 @@ export class Slinger {
       }
     }
     for(let i=0;i<2;i++) {
-      const down=pressure[i]>.08;
+      const down=pressure[i]>.08 || !!this.web[i]?.auto;
       if(down && !this.held[i]){
         const t=S.pick(p,v,u,i,this.web[1-i],paired?EMPTY:this.targets);
         if(t && (!t.car || t.car!==this.ride)) {
-          this.web[i]={...t,len:distance(p,t.point),age:0,tension:0};
+          this.web[i]={...t,auto:!!(t.car && (u.aim?.[i]?.tap || u.strike && i)),len:distance(p,t.point),age:0,tension:0};
           if(this.wall)this.free=.16;
           this.wall=null;this.emit("attach",.35);
           // A brief stance gives near-simultaneous triggers the same ground brace.
@@ -199,9 +200,15 @@ export class Slinger {
         const car=this.web[0].car;
         if(car && car===this.web[1].car && this.targets.includes(car)){
           // Lead once on release. The driver can still dodge after launch.
-          const time=min(.8,distance(p,car.p)/speed);
-          const x=car.p[0]+car.v[0]*time-p[0],z=car.p[2]+car.v[2]*time-p[2];
-          const y=car.p[1]+car.v[1]*time+.45+8.5*time*time-p[1];
+          let time=min(.82,distance(p,car.p)/speed),x,y,z;
+          // Solve flight time as well as lead. A charging truck closes
+          // the distance quickly and needs a much flatter trajectory.
+          for(let n=0;n<5;n++){
+            x=car.p[0]+car.v[0]*time-p[0];
+            z=car.p[2]+car.v[2]*time-p[2];
+            y=car.p[1]+car.v[1]*time+.32+8.5*time*time-p[1];
+            time=.5*(time+min(.82,hypot(x,y,z)/speed));
+          }
           const scale=speed/max(1,hypot(x,y,z));
           v[0]=x*scale;v[1]=y*scale;v[2]=z*scale;
         }
@@ -216,7 +223,7 @@ export class Slinger {
       if(w.car && !this.targets?.includes(w.car)){this.web[i]=null;continue;}
       if(w.car)roofPoint(w.car,w.point,dual?(i?1:-1):0);
       const q=w.point,d=distance(p,q);
-      if(!w.car && d<.55 || d>110 || check && S.ray(p,q).t<.989) {
+      if((!w.car && d<.55) || d>110 || check && S.ray(p,q).t<.989) {
         this.web[i]=null; this.emit("snap",.2);continue;
       }
       w.age+=h;

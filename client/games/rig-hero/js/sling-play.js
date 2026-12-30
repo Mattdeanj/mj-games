@@ -47,8 +47,21 @@ export class SlingPlay {
       const d=ray.ray.direction;
       const origin=ray.ray.origin.toArray(),end=ray.ray.at(98,new T.Vector3()).toArray();
       const hit=s.sites.ray(origin,end);
-      if(hit.t<1) d.fromArray(hit.point).sub(new T.Vector3().fromArray(g.veh.p)).normalize();
-      this.touch.aim[p.side]={yaw:atan2(d.x,-d.z),pitch:Math.asin(d.y),hit};
+      // A car in front of a wall wins the tap. Test in camera space so
+      // nearby cars still line up with the finger despite camera offset.
+      const centre=new T.Vector3();
+      let car=null,nearest=98*hit.t;
+      for(const c of s.targets||[]){
+        if(c===s.ride || c.rig?.slinger)continue;
+        centre.fromArray(c.p);
+        const depth=centre.clone().sub(ray.ray.origin).dot(d);
+        if(depth>0 && depth<nearest && ray.ray.distanceToPoint(centre)<1.25+depth*.024){
+          nearest=depth;car=c;
+        }
+      }
+      if(car)d.fromArray(car.p).sub(new T.Vector3().fromArray(g.veh.p)).normalize();
+      else if(hit.t<1) d.fromArray(hit.point).sub(new T.Vector3().fromArray(g.veh.p)).normalize();
+      this.touch.aim[p.side]={yaw:atan2(d.x,-d.z),pitch:Math.asin(d.y),hit,car};
       this.touch[hand]=p.fired=true;
     };
     canvas.addEventListener("pointerdown",e=>{
@@ -69,7 +82,7 @@ export class SlingPlay {
     const up=e=>{
       const p=pts.get(e.pointerId);if(!p)return;
       e.stopImmediatePropagation();pts.delete(e.pointerId);
-      if(!p.drag && !p.fired && e.type==="pointerup"){shoot(p);this.tap||={};this.tap[p.side]=g.veh.time+.24;return;}
+      if(!p.drag && !p.fired && e.type==="pointerup"){shoot(p);this.touch.aim[p.side].tap=true;this.tap||={};this.tap[p.side]=g.veh.time+.24;return;}
       this.release(p.side);
     };
     for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,up,opts);

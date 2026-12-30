@@ -100,25 +100,36 @@ export class Combat {
         impulse(a,x,y,z);if(b.p)impulse(b,-x,-y,-z);
       }
     }
-    if(this.hit>0)return;
+    if(!s.ride)s.punch=0;
     if(s.ride){
-      if(!u.melee || !s.targets.includes(s.ride))return;
+      if(u.melee && this.hit<=0){s.punch=.41;this.hit=.55;}
+      // Deliver the hit as the fist reaches the roof, even for a quick tap.
+      if(s.punch>.17 || s.punch+dt<=.17 || !s.targets.includes(s.ride))return;
       const c=s.ride;
-      s.punch=.41;this.hit=.55;
       const dir=[0,-1,0],at=[0,(c.rig?.roof??1.55)-(c.cgH??.82),0];
       derby?.strike({kind:"cannon",by:s.veh,veh:c,at,dir,power:4.5});
       impulse(c,0,-1400,0);
       s.emit("impact",.65);
       return;
     }
+    if(this.hit>0)return;
     for(const c of s.targets){
       const launch=s.burst>0;
       if(!launch&&!u.melee)continue;
       const d=distance(p,c.p);
-      if(launch && d<8)s.kick=.24;
-      if(d>min(4.5,1.15+c.L*.5)||d<.01||s.sites.ray(p,c.p).t<.98)continue;
+      if(d>11 || d<.01)continue;
+      // Check boot reach against a facing bumper or flank, not a sphere
+      // as wide as the vehicle is long.
+      const dx=p[0]-c.p[0],dz=p[2]-c.p[2],m=c.m;
+      const side=m?dx*m[0]+dz*m[2]:dx;
+      const along=m?dx*m[6]+dz*m[8]:dz;
+      const gap=hypot(max(0,Math.abs(side)-(c.rig?.w??1.9)*.5),
+        max(0,Math.abs(along)-c.L*.5),max(0,Math.abs(p[1]-c.p[1])-.85));
+      if(!launch && gap>.95)continue;
       const dir=c.p.map((x,i)=>(x-p[i])/d),closing=dir.reduce((a,x,i)=>a+x*(v[i]-c.v[i]),0);
-      if(closing<(launch?5:3) && (launch||!u.melee))continue;
+      if(launch && closing<5)continue;
+      if(launch && d/closing<.25)s.kick=.24;
+      if(gap>1.22 || s.sites.ray(p,c.p).t<.98)continue;
       const power=launch?min(6,1.5+2*s.launchPower+closing*.085):.95;
       if(launch){
         // Drive through the chassis even when the boot strikes from above.
