@@ -39,7 +39,7 @@ export class PadUI {
     const driving = this._driving();
     if (this.learn) { if (edges.length) this._learned(edges[0]); }
     else if (this.wheel) this._wheelFrame(edges, driving);
-    else if (driving) { for (const i of edges) this._drive(p.actionOf(i)); }
+    else if (driving) { for (const i of edges) if(!this.app.game.sling || i===9 || i>=12) this._drive(p.actionOf(i)); }
     else this._menu(edges, dt);
     if (!driving || this.app.game.done) p.quiet();
     if (this.on) this._tags();
