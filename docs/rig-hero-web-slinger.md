@@ -1,6 +1,6 @@
 # Kestrel | Rig Hero development handoff
 
-Kestrel shipped in PR #169. The follow-up in codex/kestrel-stride starts from 39cc4053 and changes ground animation. Stages 1–8 have development implementations. Stage 9 has local integration tests and simulated peers. Hardware and online acceptance remain open.
+Kestrel shipped in PR #169. The ground animation shipped in PR #170. Branch codex/kestrel-landing starts from 9fe0c29 and skips vehicle suspension pitch for Kestrel in game.js. Stages 1–8 have development implementations. Stage 9 has local integration tests and simulated peers. Hardware and online acceptance remain open.
 
 ## Ground animation
 
@@ -23,6 +23,7 @@ Under client/games/rig-hero/js, physics.js dispatches to sling.js at 240 Hz. sli
 
 From the repository root run each with Node 24.
 
+- node tools/rig-hero/sling-landing.mjs — passed at 30 and 60 fps. Includes the post-animation body nod after sprinting, jumping onto a wall, climbing, jumping off, landing, running and stopping. At 60 fps the previous extra body pitch was 3° idle and 10° running. Both now measure zero. A vehicle still pitches under acceleration. Verify on device.
 - node tools/rig-hero/sling-gait.mjs — passed at 30 and 60 fps for both suit meshes. Checks skinned boot heights, ankle drift, leg alternation, opposite arm drive, flight and return to idle on level ground. A separate 30 fps comparison at 1.5 m/s reduced mean planted ankle drift from 5.97 to 0.72 cm per frame. Reviewed the old and new meshes in Blender.
 - node tools/rig-hero/sling-check.mjs — passed synthetic street, jump, occlusion, hand independence, slack, release continuity, ground and air launch, staggered triggers, jump off, wall pull, corner, mantle, moving kick and elastic weapon checks.
 - node tools/rig-hero/sling-city.mjs — passed 9 s scripted routes per model setting in both cities using real World, first near pack, city footprints, Vehicle, three.js skeleton, line buffers and remote pose round trips. Eight successful sampled attachments in each run. K20 reached a roof. Also smoke tested every rig. A separate 30-step check compared positions and velocities for all 40 pre-existing rigs with the starting physics and matched exactly.
@@ -31,6 +32,6 @@ From the repository root run each with Node 24.
 
 ## Next session
 
-Read docs/rig-hero.md and this file first. Run the four checks, then exercise the real Garage → More → Kestrel path on a WebGL browser. Capture the selection screen and all actions with terrain, web effects and HUD. Check iPhone portrait and landscape including gestures around safe areas, controller rumble, audio mix, respawn and damage, two live clients including a host change, Low/Medium/High frame times and shader compilation. Review the captures and tune before seeking Matt’s approval. Never push to main without that approval.
+Read docs/rig-hero.md and this file first. Run the five checks, then exercise the real Garage → More → Kestrel path on a WebGL browser. Capture the selection screen and all actions with terrain, web effects and HUD. Check iPhone portrait and landscape including gestures around safe areas, controller rumble, audio mix, respawn and damage, two live clients including a host change, Low/Medium/High frame times and shader compilation. Review the captures and tune before seeking Matt’s approval. Never push to main without that approval.
 
 Chromium lacked its binary and WebKit lacked a working display here. No real browser gameplay, layout, device, GPU or network sign-off. The poses use procedural blends and IK. Roofs approximate pitched shapes with flat tops, cliff traversal uses terrain slopes, overhangs and ceilings are unsupported, and occlusion breaks a strand instead of wrapping. Test concave corners, short roof lips, tree clearance, long free swings, avatar damage labels inherited from tracked rigs, rapid camera turns and wall-to-web transitions. Medium and High share the denser suit. Split-screen and live server relay of new derby records remain unverified.

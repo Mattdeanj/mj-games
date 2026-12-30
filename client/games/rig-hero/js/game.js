@@ -843,6 +843,9 @@ export class Game {
   // on a sprung, underdamped hinge: it settles into a stop, squats as it pulls away and nods back when the rig halts.
   // Looks only: the wheels, the physics and the camera are untouched. Soft, loose rigs get more than sports cars.
   _nod(dt) {
+    // Kestrel leans at the spine. His body group persists across frames, so
+    // adding suspension pitch here would accumulate through jumps and landings.
+    if (this.veh.rig.slinger) return;
     const v = this.veh, body = this.model && this.model.body; if (!body || !(dt > 0)) return;
     const n = this.nod || (this.nod = { a: 0, w: 0, f: v.fwdSpeed, acc: 0 });
     let on = 0; for (const wh of v.wheels) if (wh.contact) on++;
