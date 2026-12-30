@@ -12,7 +12,7 @@ delete globalThis.Node;
 delete globalThis.Element;
 
 const world={height:()=>0,normal(x,z,n){n[0]=n[2]=0;n[1]=1;}};
-const buildings=[{h:30,p:[100,-600,300,-600,300,100,100,100]}];
+const buildings=[{h:30,p:[100,-600,300,-600,300,600,100,600]}];
 for(const fps of [30,60]){
   const v=new Vehicle(RIG.kestrel,new Set(),world),s=v.tracks;
   s.sites=new Sites(world,{Y:()=>0,data:{buildings}});
@@ -27,6 +27,20 @@ for(const fps of [30,60]){
     }
     return body.rotation.x*180/Math.PI;
   };
+  step(.5);
+  // A long sequence can leave the old body pitched nearly 40° at rest.
+  for(let i=0;i<16;i++){
+    step(2,{x:1},{sprint:true});
+    assert(s.wall);
+    step(1,{y:1});
+    step(.1,{},{jump:true});
+    assert(!s.wall&&!s.ground);
+    step(1.45,{x:-1},{sprint:true});
+    const pitch=step(2);
+    assert(s.ground && v.speed===0);
+    assert(Math.abs(pitch)<1e-6,'residual pitch after landing '+(i+1));
+  }
+  v.place(0,0,0);
   step(.5);
   step(.65,{x:1},{sprint:true});
   step(.6,{x:1},{jump:true,sprint:true});
