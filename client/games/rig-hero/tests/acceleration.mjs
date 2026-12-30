@@ -32,7 +32,7 @@ for (const id in RIG) {
   const r = run(id), a = AS[id] ? run(id, AS[id]) : r, real = REAL[id] || []; let ok = true, said = "";
   for (let i = 0; i < real.length; i += 2) { const k = real[i], got = a.at[k] || 99, want = real[i + 1], off = Math.abs(got - want); if (off > Math.max(0.2, want * 0.05)) ok = false; said += `, ${k === "q" ? "quarter mile" : "0 to " + k} ${got.toFixed(1)} s (real ${want})`; }
   if (!real.length) said = `, 0 to 60 ${r.at[60] ? r.at[60].toFixed(1) : "-"} s (no road test)`; else if (AS[id]) said += `, in the game 0 to 60 ${r.at[60].toFixed(1)} s`;
-  if (!r.v.ev) { const e = r.v.box, one = r.ups[0], low = r.ups.filter(u => u[2] < 0.85).length;
+  if (!r.v.ev) { const e = r.v.box, one = r.ups[0], low = r.ups.filter(u => u[2] < (e.upMost > 0.96 ? 0.93 : 0.85)).length;
     if (r.back || r.sag > 0.06 || low && !r.v.rig.tracks) ok = false; said += `; ${r.back} gears taken back, ${low} early changes, revs sag ${(r.sag * 100).toFixed(0)}%`;
     if (FIRST[id]) { const top = e.vr(1, r.v.redV) / MPH; if (Math.abs(top - FIRST[id]) > 1) ok = false; said += `, first gear to ${top.toFixed(0)} mph (real ${FIRST[id]}), changed at ${one[1].toFixed(0)}`; } }
   if (!ok) bad++; console.log((ok ? "ok   " : "FAIL ") + id.padEnd(19) + said.slice(1));

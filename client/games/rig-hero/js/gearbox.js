@@ -90,6 +90,9 @@ const SPIN_OVER = [1, 0.25], SPIN_ROAD = 0.8, SOFT_UP = [0.6, 0.55];
 // up, and then they climb together. At 1 the revs sagged toward idle first, as they still do in low range, where the obstacles are graded.
 // KICK: floored on pavement it takes the lower gear if that still leaves this much of the revs to use (0.72 otherwise).
 const KICK = 0.84, UP_FOOT = 0.75, LOCKED = 20, STALL = 4;
+// UP_LAST: floored on pavement, an engine that makes its power at the top (from PEAK_LATE of the redline up) is run out to this share of
+// the redline before the change, just short of the limiter. The rest change at 0.96: past their peak more revs only cost speed.
+const UP_LAST = 0.985, PEAK_LATE = 0.88;
 const FOOT_HOLD = 1, FOOT_FALL = 0.35, HOLD_FROM = 5;
 export class Gearbox {
   constructor(rig, eng, curve) {
@@ -109,6 +112,7 @@ export class Gearbox {
     // the revs the engine is held at to pull away: a converter's stall speed, or where a driver slips the clutch (just under peak torque)
     const i0 = this.idle / this.red; this.xL = this.kind === "auto" || !curve || curve.ev ? i0 + 0.3 : Math.max(i0 + 0.2, Math.min(0.6, curve.xT * 0.85));
     this.loose = false; this.split = false; this.road = 0; this.soft = false; this.held = false;      // set by the driving model: off the pavement, the rig's own speed (m/s), a loose-ground mode picked. held: keeping a gear because the tyres are spinning
+    this.upMost = curve && !curve.ev && curve.xP >= PEAK_LATE ? UP_LAST : 0.96;
     this.lc = false; this.xLC = this.kind === "auto" || !curve || curve.ev ? this.xL : Math.max(this.xL, Math.min(0.85, curve.xT));      // launch control's revs: where the torque peaks
   }
   // the ratio of gear g (reverse is about as short as first), and the road speed that puts it on the redline
@@ -134,13 +138,13 @@ export class Gearbox {
     if (this.backing && !own) { this.g = low ? 1 : this.lo; this.shiftT = 0; }      // there is one reverse gear, about as short as the one it pulls away in
     else if (this.shiftT <= 0 && this.hold <= 0 && !own) {
       if (this.g < (low ? 1 : this.lo)) this.g = low ? 1 : this.lo;
-      const x = at(this.g), up0 = Math.max(K.up[0], low ? this.loose ? SOFT_UP[0] : 0.5 : 0, this.loose && this.soft ? SOFT_UP[1] : 0), up = Math.min(0.97, up0 + (0.96 - up0) * (low || this.loose ? this.foot : Math.pow(this.foot, UP_FOOT)));
+      const x = at(this.g), up0 = Math.max(K.up[0], low ? this.loose ? SOFT_UP[0] : 0.5 : 0, this.loose && this.soft ? SOFT_UP[1] : 0), last = low || this.loose ? 0.96 : this.upMost, up = Math.min(Math.max(0.97, last), up0 + (last - up0) * (low || this.loose ? this.foot : Math.pow(this.foot, UP_FOOT)));
       const st = this.g > 1 ? this.rat(this.g - 1) / this.rat(this.g) : 1.5;      // the step to the next gear down
       // down when a lower gear would still sit under the change-up point with room to spare; under braking, sooner
       const down = Math.max(up / st * (!low && !this.loose && thr > 0.9 ? KICK : 0.72), brake > 0.2 && thr < 0.1 ? K.brake : 0);
       let dir = 0;
       // no changing up while braking or just after changing down, unless the engine is about to run out of revs
-      if (this.g < N && !this.held && (x > 0.97 || (x > up && brake < 0.1 && this.noUp <= 0))) dir = 1;
+      if (this.g < N && !this.held && (x > Math.max(0.97, last) || (x > up && brake < 0.1 && this.noUp <= 0))) dir = 1;
       else if (this.g > (low ? 1 : this.lo) && x < down && x * st < 0.95) dir = -1;
       if (dir < 0) this.noUp = 1.6;
       if (dir) { this.hard = dir > 0 && thr > 0.5 && v > 4 ? this.kind : 0; this.from = this.x; this.g += dir; this.dir = dir; this.n++; this.shiftLen = this.shiftT = K.t * (dir > 0 ? 1 : 0.8); this.hold = this.shiftT + (dir > 0 ? 0.3 : 0.16); }
