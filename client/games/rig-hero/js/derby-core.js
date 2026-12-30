@@ -104,6 +104,7 @@ export class Damage {
   reset() {
     this.side = { ...SIDE_HP }; this.engine = 100; this.gearbox = 100; this.rad = 100; this.arms = 100; this.steer = 0; this.heat = 0;
     this.wheels = [100, 100, 100, 100]; this.parts = Object.fromEntries(PARTS.map(p => [p.id, 100])); this.bias = 0; this.brake = 1;
+    this.nextImpact = -Infinity;
     this.dead = this.bail = ""; this.last = null; this.lastAt = -99; this.cut = 1; this.armsOut = false; const v = this.v, was = this.locks;
     v.tq = this.tq0; v.power = this.power0; v.brakeN = this.brake0; for (const w of v.wheels) w.flat = w.gone = false; if (v.tracks && v.tracks.thrown) v.tracks.thrown[0] = v.tracks.thrown[1] = false; if (was) { v.rearLock = was[0]; v.frontLock = was[1]; this.locks = null; }
   }
@@ -114,6 +115,7 @@ export class Damage {
   // The things that no longer work, in a few words each, worst first.
   get faults() {
     const o = []; if (this.dead) return [this.dead];
+    if (this.rig.slinger) return [Math.ceil(this.health) + " HP"];
     if (this.gearbox < 45) o.push("Gearbox slipping"); if (this.rad <= 0) o.push(this.heat > 0.7 ? "Overheating" : "Radiator leaking");
     if (Math.abs(this.bias) > 0.05) o.push("Steering bent"); if (this.engine < 45) o.push("Engine misfiring"); if (this.arms <= 0) o.push("Weapons out");
     if (this.lost) o.push(this.tracks ? this.rotor ? "Tail rotor hit" : this.legs ? "Leg out" : "Track thrown" : this.lost + (this.lost > 1 ? " wheels gone" : " wheel gone")); if (this.flats > this.lost) o.push(this.flats - this.lost + (this.flats - this.lost > 1 ? " flat tires" : " flat tire")); return o;
@@ -127,6 +129,22 @@ export class Damage {
   // Returns what got through the armor.
   take(h, t = 0) {
     const v = this.v, shrug = h.pierce && this.shrug > 1 ? 1 + (this.shrug - 1) * h.pierce : this.shrug, d = h.dmg / shrug * (v.tool ? v.tool.guard(h.at, h.dir, h.kind) : 1); if (!(d > 0) || this.bail || t < this.safe) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
+    if (this.rig.slinger) {
+      // One health pool in the existing network health slot. A bumper and
+      // the subsequent wall bounce count as one hit, even from a heavy rig.
+      if (this.dead || crash && t < this.nextImpact) return 0;
+      const loss = Math.min(this.engine, crash ? Math.min(18, d * .075) : Math.min(22, d * .55));
+      if (crash && loss >= 2) this.nextImpact = t + .65;
+      this.engine -= loss;
+      this.taken += loss;
+      if (h.by && h.by !== this) {
+        this.last = h.by; this.lastAt = t;
+        h.by.given += loss; h.by.best = Math.max(h.by.best, loss);
+      }
+      if (v.tracks) v.tracks.hurt = Math.min(.36, loss * .03);
+      if (this.engine <= 0) this.kill("Knocked out");
+      return loss;
+    }
     if (h.by && h.by !== this) { this.last = h.by; this.lastAt = t; }
     this.taken += d;
     // the side it lands on, and what gets past it: more and more as it is beaten flat

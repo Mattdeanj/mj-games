@@ -1,4 +1,4 @@
-import {distance, inside} from "./sling-sites.js";
+import {distance, inside, roofPoint} from "./sling-sites.js";
 // World coordinates in metres, heading clockwise from -Z. Vehicle supplies 240 Hz steps.
 const { sin, cos, hypot, atan2, min, max } = Math;
 const clamp = (x, a, b) => max(a, min(b, x));
@@ -16,6 +16,7 @@ export class Slinger {
   reset() {
     this.yaw = this.veh.heading(); this.ground = false; this.phase = 0;
     this.jump = this.grace = this.buffer = this.land = this.flip = this.cool = 0;
+    this.ride=this.vault=null;this.roof=[0,0,0];this.punch=this.launchPower=0;
     this.throwTime=this.kick=this.hurt=this.fire=0;
     this.events = []; this.web = [null,null]; this.wall = null; this.charge = 0;
     this.free=0; this.held=[0,0]; this.pressure=[0,0]; this.pushOff=0; this.dodging=false; this.lock=0; this.wait=0; this.burst=0; this.scan=0; this.buffer=0;
@@ -109,6 +110,41 @@ export class Slinger {
     }
     return floor;
   }
+  // Match the moving roof before planting the feet. Keep a small arc above
+  // the hood and brake relative to the vehicle, including lateral motion.
+  board(h,c) {
+    const b=this.veh,{p,v}=b,q=roofPoint(c,this.roof);
+    q[1]+=b.cgH;
+    const r=hypot(p[0]-q[0],p[2]-q[2]);
+    const speed=min(34,Math.sqrt(170*r),r*12);
+    for(let i=0;i<3;i++){
+      const delta=q[i]-p[i];
+      const aim=i===1?clamp((delta+min(.62,r*.18))*8,-25,15)+.08:delta*speed/max(.01,r);
+      v[i]+=clamp(c.v[i]+aim-v[i],-120*h,120*h);
+    }
+    this.vault=c;
+    if(r<.48 && Math.abs(q[1]-p[1])<.32 && hypot(v[0]-c.v[0],v[2]-c.v[2])<8){
+      this.ride=c;this.vault=null;this.web.fill(null);
+      this.land=.21;this.emit("land",.55);
+    }
+  }
+  rideStep(h,u,dx,dz){
+    const b=this.veh,{p,v}=b,c=this.ride,q=roofPoint(c,this.roof);
+    q[1]+=b.cgH;
+    if(!this.targets?.includes(c)||c.m && c.m[4]<.65||distance(p,q)>3){
+      this.ride=null;this.ground=false;this.grace=.1;
+      v[1]=max(3,v[1]);return false;
+    }
+    if(this.buffer>0 || u.dodge || this.web.some(Boolean)){
+      this.ride=null;this.ground=false;this.grace=0;this.buffer=0;this.pushOff=0;
+      v[0]=c.v[0]+dx*6;v[2]=c.v[2]+dz*6;v[1]=max(0,c.v[1])+10;
+      this.emit("jump");return false;
+    }
+    for(let i=0;i<3;i++){p[i]=q[i];v[i]=c.v[i];}
+    this.ground=true;this.face(u.yaw??this.yaw,h);
+    for(const w of b.wheels){w.contact=true;w.roll=this.phase;w.N=w.nStatic;}
+    return true;
+  }
   ropes(h,u) {
     const {p,v}=this.veh,S=this.sites;
     if(!S)return;
@@ -118,17 +154,30 @@ export class Slinger {
     const pressure=this.pressure;
     pressure[0]=u.left||0;pressure[1]=u.right||+!!u.strike;
     const paired=pressure[0]>.08 && pressure[1]>.08 && !u.strike;
+    // Open pits have no high anchors. Grip opposite roof rails on a
+    // targeted car when both hands squeeze, including staggered presses.
+    if(paired && !this.wait && this.lock<=0 && (!this.held[0]||!this.held[1])){
+      const target=S.pick(p,v,{...u,strike:true,aim:null},1,null,this.targets)?.car;
+      if(target && target!==this.ride && distance(p,target.p)>4){
+        for(let i=0;i<2;i++){
+          const point=roofPoint(target,[],i?1:-1);
+          this.web[i]={car:target,obj:target,point,len:distance(p,point),age:0,tension:0,mode:"board"};
+          this.held[i]=true;
+        }
+        this.wall=null;this.emit("attach",.45);
+      }
+    }
     for(let i=0;i<2;i++) {
-      const down=pressure[i]>.08;
+      const down=pressure[i]>.08 || !!this.web[i]?.auto;
       if(down && !this.held[i]){
         const t=S.pick(p,v,u,i,this.web[1-i],paired?EMPTY:this.targets);
-        if(t) {
-          this.web[i]={...t,len:distance(p,t.point),age:0,tension:0};
+        if(t && (!t.car || t.car!==this.ride)) {
+          this.web[i]={...t,auto:!!(t.car && (u.aim?.[i]?.tap || u.strike && i)),len:distance(p,t.point),age:0,tension:0};
           if(this.wall)this.free=.16;
           this.wall=null;this.emit("attach",.35);
           // A brief stance gives near-simultaneous triggers the same ground brace.
           if((this.ground||p[1]-this.veh.cgH-this.veh.world.height(p[0],p[2])<.1 && v[1]<=0)
-              && !this.web[1-i] && t.mode!=="kick")this.pushOff=.067;
+              && !this.web[1-i] && !t.car)this.pushOff=.067;
         }
       }
       if(!down && this.held[i] && this.web[i]) {
@@ -147,6 +196,22 @@ export class Slinger {
         const speed=14+32*this.charge,a=u.yaw,b=clamp(u.pitch||0,.24,.92);
         v[0]=v[0]*.26+sin(a)*cos(b)*speed;v[2]=v[2]*.26-cos(a)*cos(b)*speed;
         v[1]=max(0,v[1]*.25)+sin(b)*speed;
+        this.launchPower=this.charge;
+        const car=this.web[0].car;
+        if(car && car===this.web[1].car && this.targets.includes(car)){
+          // Lead once on release. The driver can still dodge after launch.
+          let time=min(.82,distance(p,car.p)/speed),x,y,z;
+          // Solve flight time as well as lead. A charging truck closes
+          // the distance quickly and needs a much flatter trajectory.
+          for(let n=0;n<5;n++){
+            x=car.p[0]+car.v[0]*time-p[0];
+            z=car.p[2]+car.v[2]*time-p[2];
+            y=car.p[1]+car.v[1]*time+.32+8.5*time*time-p[1];
+            time=.5*(time+min(.82,hypot(x,y,z)/speed));
+          }
+          const scale=speed/max(1,hypot(x,y,z));
+          v[0]=x*scale;v[1]=y*scale;v[2]=z*scale;
+        }
         this.web.fill(null);this.emit("launch",this.charge);this.wait=0;this.lock=1.1;this.burst=.82;this.ground=false;
       }
       if(this.wait<=0){this.wait=0;for(let i=0;i<2;i++)if(!this.held[i])this.web[i]=null;}
@@ -156,12 +221,16 @@ export class Slinger {
     for(let i=0;i<2;i++){
       const w=this.web[i]; if(!w)continue;
       if(w.car && !this.targets?.includes(w.car)){this.web[i]=null;continue;}
-      if(w.car) w.point=w.car.p;
+      if(w.car)roofPoint(w.car,w.point,dual?(i?1:-1):0);
       const q=w.point,d=distance(p,q);
-      if(d<.55 || d>110 || check && S.ray(p,q).t<.989) {
+      if((!w.car && d<.55) || d>110 || check && S.ray(p,q).t<.989) {
         this.web[i]=null; this.emit("snap",.2);continue;
       }
       w.age+=h;
+      if(w.car && !dual){
+        if(w.age>3 || w.car.m && w.car.m[4]<.65){this.web[i]=null;continue;}
+        w.tension=.8;w.len=d;continue;
+      }
       const reel=dual?0:w.mode==="swing"?2+6*pressure[i]:w.car?34:23;
       w.len=max(.5,w.len-h*reel);
       if(dual) w.len=min(d,w.len);
@@ -191,6 +260,8 @@ export class Slinger {
     this.buffer = u.jump && !this.jump ? .12 : this.buffer-h; this.jump = u.jump;
     this.free-=h;
     if(this.buffer>0 && this.web.some(Boolean)){this.web.fill(null);this.charge=this.wait=0;this.emit("snap",.2);}
+    this.vault=null;
+    if(this.ride && this.rideStep(h,u,dx,dz))return;
     if(this.wall){this.ground=false;this.grace=0;for(const w of b.wheels){w.c=0;w.contact=false;w.roll=this.phase;}this.crawl(h,x,y);this.face(this.wall?atan2(-this.wall.nx,this.wall.nz):this.yaw,h);return;}
     if (this.buffer > 0 && this.grace > 0) {
       v[1] = 10; this.buffer = this.grace = 0; this.ground = false; this.emit("jump");
@@ -200,7 +271,11 @@ export class Slinger {
       this.dodging=true;this.cool = .85; this.flip = .52;
       v[0] += 7*sin(a); v[2] -= 7*cos(a); if (this.ground) v[1] = 5;
     }
-    if (this.ground && !this.flip && (!this.web.some(Boolean)||this.charge)) {
+    const single=this.web[0] && this.web[1]?null:this.web[0]||this.web[1];
+    if(single?.car && !this.flip && this.burst<=0){
+      this.board(h,single.car);
+      if(this.ride && this.rideStep(h,u,dx,dz))return;
+    }else if (this.ground && !this.flip && (!this.web.some(Boolean)||this.charge)) {
       const r = min(1,h*48/max(.01,hypot(stride*dx-v[0],stride*dz-v[2])));
       v[0] += (stride*dx-v[0])*r; v[2] += (stride*dz-v[2])*r;
     } else {
