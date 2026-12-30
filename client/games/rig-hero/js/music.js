@@ -1,7 +1,7 @@
-// The main menu's tune (sounds/trail.m4a, written for this game: tools/rig-hero/menu-sound/theme.py). It comes in when the camp is
+// The main menu's tune (sounds/trail.m4a, Outlaw Studio mix based on tools/rig-hero/menu-sound/theme.py). It comes in when the camp is
 // there and the phone allows sound (js/audio.js, `open`), plays through the menus, and fades out when a drive begins. It goes
 // through the sound's own gate, so it stops with the rest when the player leaves the game (js/leave.js), and it is Off with Sound.
-const LOOP = [4.1, 124.1], LOUD = { on: 0.55, quiet: 0.23 }, RATE = 24000, IN = 1.4, OUT = 0.7;      // LOOP: seconds in the file. RATE: half the samples, half the memory (24 MB), and the file holds nothing above 12 kHz
+const LOOP = [4.1, 124.1], LOUD = { on: 0.55, quiet: 0.23 }, RATE = 24000, IN = 1.4, OUT = 0.7;      // LOOP: seconds in the file. RATE: half the samples, half the memory (24 MB), for menu playback
 export class Music {
   constructor(app) { this.app = app; this.buf = null; this.now = null; this.told = ""; setInterval(() => this.look(), 300); }
   // Is there to be music at this moment? In the menus only, and not over a friend's voice or the opening's engine.
@@ -17,7 +17,7 @@ export class Music {
   }
   _load() {
     if (this.buf || this.coming || this.bad > 2 || navigator.connection?.saveData) return;
-    this.coming = fetch(new URL("../sounds/trail.m4a", import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => new Promise((yes, no) => {
+    this.coming = fetch(new URL("../sounds/trail.m4a?v=25c1bc24", import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => new Promise((yes, no) => {
       const O = window.OfflineAudioContext || window.webkitOfflineAudioContext, own = this.app.sound.card; let c = own; try { c = new O(2, 1, RATE); } catch (e) { if (!own) throw e; } c.decodeAudioData(b, yes, no);
     })).then(b => { this.buf = b; }, e => { this.bad = (this.bad || 0) + 1; console.warn("The menu's music did not load", e); }).then(() => { this.coming = null; if (this.app.game || this.app._loading) this.buf = null; });
   }
