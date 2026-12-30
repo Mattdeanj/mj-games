@@ -54,7 +54,7 @@ export class GarageView {
   // as [left, top, width, height]. Throws if the browser gives no WebGL: the caller keeps the still picture. With no host it is
   // got ready out of sight (`ahead`), and `open` puts it on the screen.
   constructor(host, { quality = "medium", clear = null } = {}) {
-    this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear || (() => [0, 0, host.clientWidth, host.clientHeight]);
+    this.high = quality === "high"; this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear || (() => [0, 0, host.clientWidth, host.clientHeight]);
     const c = this.canvas = document.createElement("canvas"); c.className = "rig-live"; c.setAttribute("role", "img"); c.hidden = true;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" });
     r.debug.checkShaderErrors = false;      // asking makes the browser wait for each one
@@ -121,12 +121,13 @@ export class GarageView {
     const key = rig.id + "|" + gearIds.join(","); if (key === this.key) return; this.key = key; const token = ++this.token, fresh = this.rigId !== rig.id;
     if (fresh) { this.rigId = rig.id; this._drop(); this.h = this.arm = 0; this.shop.lift(0, 0); this.moved = this.dirty = true; }
     this.canvas.setAttribute("aria-label", rig.name + " as built");
-    let asset; try { asset = await loadRig(rig, { empty: true }); } catch (e) { console.error(e); return; }
+    let asset; try { asset = await loadRig(rig, { empty: true, showroom: this.high }); } catch (e) { console.error(e); return; }
     if (token !== this.token || this.dead) return;
     const gear = new Set(gearIds), veh = new Vehicle(rig, gear, FLOOR); FLOOR.y = 0; veh.place(0, 0, 0); await letDown(veh, HOLD, this.away); if (token !== this.token || this.dead) return;
     // how it sits on its tyres, and how its wheels hang when the lift takes the weight (dropped for a moment with no floor)
     const pose = () => ({ p: Array.from(veh.p), m: Array.from(veh.m), w: veh.wheels.map(w => ({ x: w.cx, y: w.cy, z: w.cz, on: w.contact })) }), sat = pose();
     FLOOR.y = -20; for (let i = 0; i < 24; i++) veh.step(1 / 60, HOLD); const hung = pose(); FLOOR.y = 0;
+    if(rig.slinger){ veh.tracks.ground=true;veh.speed=0; }
     let model; try { model = buildRig(rig, veh, gear, asset); } catch (e) { console.error(e); return; }
     model.root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
     if (!this.warm) {      // the first picture: the print, or the camp's last picture, stands until its shaders are built

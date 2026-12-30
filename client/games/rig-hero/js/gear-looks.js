@@ -305,7 +305,15 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     const zr = b + (rig.ro || 0.8);
     // a rig whose model has one tailpipe gets one flame, out of that pipe (metres right of centre, metres above its departure height)
     const pipes = PIPES[rig.id];
-    if (!veh.ev && pipes) for (const [x, dy] of pipes) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(x, Y(veh.hDep + dy), zr + 0.06); body.add(o); }
+    if (!veh.ev && rig.id === "corvette-zr1x") {
+      // Four center tips on the body, measured from the rear axle.
+      for (const x of [-.174, -.058, .058, .174]) {
+        const o = new THREE.Object3D();
+        o.name = "NosFlame";
+        o.position.set(x, Y(.288), rig.wb * .51 + rig.ro - .014);
+        body.add(o);
+      }
+    } else if (!veh.ev && pipes) for (const [x, dy] of pipes) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(x, Y(veh.hDep + dy), zr + 0.06); body.add(o); }
     else if (!veh.ev) for (const sx of [-1, 1]) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(sx * w * 0.27, Y(Math.max(0.24, veh.r * 0.8)), zr - 0.04); body.add(o); }
     const zB = -(a - rig.ws) + rig.rake + 1.0, x = Math.max(0.3, w / 2 - 0.34), y0 = top(x, zB, null), y1 = top(x, zB + 0.25, null), y2 = top(x, zB - 0.25, null);
     if (y0 !== null && y1 !== null && y2 !== null && Math.max(y0, y1, y2) - Math.min(y0, y1, y2) < 0.12) {

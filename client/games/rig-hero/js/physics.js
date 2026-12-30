@@ -1,3 +1,4 @@
+import { Slinger } from "./sling.js";
 // Rig Hero driving model. Plain numbers only (no three.js), so it also runs in Node for the tests.
 //
 // One rigid body on four sprung wheels over a height field.
@@ -235,7 +236,7 @@ export class Vehicle {
     this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.landT = 0; this.wade = 0;
     this._basis();
     this.tool = rig.blade || rig.arm ? toolOf(this) : null;      // a bulldozer's blade, an excavator's arm: js/diggers.js
-    if (rig.tracks) this.tracks = rig.tracks.legs ? new Legs(this, rubbed) : rig.tracks.rotor ? new Chopper(this, rubbed) : new Tracks(this, rubbed);      // a tank, a walker or a helicopter: a driving model of its own, js/tracks.js, js/legs.js and js/chopper.js
+    if (rig.tracks) this.tracks = rig.slinger ? new Slinger(this) : rig.tracks.legs ? new Legs(this, rubbed) : rig.tracks.rotor ? new Chopper(this, rubbed) : new Tracks(this, rubbed);      // a tank, a walker or a helicopter: a driving model of its own, js/tracks.js, js/legs.js and js/chopper.js
   }
 
   get air() { return PRESSURES[this.pressure].air; }

@@ -1,3 +1,4 @@
+import { buildKestrel } from "./sling-model.js";
 import { detailedRig } from "./wrangler.js";
 // Bind one self-contained glTF to the simulation. Ground-space Body and four
 // axle-centred wheel nodes use metres, right/up/back, just like Vehicle.
@@ -31,7 +32,7 @@ function file(url, keep = 8) {
 const isHero = (rig) => detailedIds.has(rig.id) || kitIds.has(rig.id);
 const rigUrl = (rig) => new URL("../models/" + rig.id + ".glb", import.meta.url);
 export function warmRig(rig) {
-  if (!rig) return Promise.resolve();
+  if (!rig || rig.slinger) return Promise.resolve();
   const got = file(rigUrl(rig)).catch(() => {});
   if (isHero(rig)) { import("../vendor/meshopt_decoder.module.js").catch(() => {}); import("../vendor/RGBELoader.js").catch(() => {}); file(new URL("../models/gamrig.hdr", import.meta.url)).catch(() => {}); }
   return got;
@@ -42,10 +43,16 @@ export function warmRig(rig) {
 // `kit`: what the rigs of one drive share (`shareKit`). Each used to bring its own copy of the same studio probe, 14 MB of a
 // phone's memory a rig, and six armed rigs in the pit is six of them.
 export const shareKit = () => ({ probe: null, dispose() { if (this.probe) this.probe.then((t) => t && t.dispose()); this.probe = null; } });
-export async function loadRig(rig, { empty = false, low = false, kit = null } = {}) {
+export async function loadRig(rig, { empty = false, showroom = false, low = false, kit = null } = {}) {
+  if (rig.slinger) return {low};
   const hero = isHero(rig);
   // the model, its decoder and the probe are asked for together
-  const dataP = file(rigUrl(rig)).catch((e) => { throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
+  // The parked garage has no distance switch. On High, load the Bronco's
+  // close mesh directly and retain the normal file as a network fallback.
+  const modelFile = showroom && empty && rig.id === "ford-bronco"
+    ? file(new URL("../models/ford-bronco-close.glb", import.meta.url)).catch(() => file(rigUrl(rig)))
+    : file(rigUrl(rig));
+  const dataP = modelFile.catch((e) => { throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
   const probeP = !hero ? null : kit ? (kit.probe ||= loadProbe(rig.id).catch(() => (kit.probe = null))) : loadProbe(rig.id).catch(() => null);
   const driverP = empty ? null : loadDriver(rig);
   const loader = new GLTFLoader();
@@ -84,7 +91,7 @@ export async function loadRig(rig, { empty = false, low = false, kit = null } = 
 
 // Rigs drawn from separate panels (tools/rig-hero/panels.mjs), and how strongly each one's paint mirrors the sky: solid colours on big
 // flat panels bleach with more than this. A rig without a row has 1.44.
-const PANELS = { "defender-classic": 0.85, "defender-new": 0.85, "willys-mb": 0.85, "toyota-fj40": 0.85, "chevy-k5": 0.85, "chevy-c10": 0.85, "toyota-older": 0.85, "humvee": 0.85, "ineos-grenadier": 0.85, "unimog": 0.7, "dune-buggy": 1, "aston-db5": 1,
+const PANELS = { "porsche-gt3-rs": 0.93, "defender-classic": 0.85, "defender-new": 0.85, "willys-mb": 0.85, "toyota-fj40": 0.85, "chevy-k5": 0.85, "chevy-c10": 0.85, "toyota-older": 0.85, "humvee": 0.85, "ineos-grenadier": 0.85, "unimog": 0.7, "dune-buggy": 1, "aston-db5": 1,
   "ford-f150-raptor-r": 0.85, "toyota-trd-pro": 0.85, "rivian-r1t": 0.85, "gmc-hummer-ev": 0.85 };
 // Per-vehicle reflection probe. The game's sky remains the fallback.
 async function loadProbe(id) {
@@ -342,6 +349,7 @@ function liveAxles(shell, wheels, track, independentFront = false) {
 const LIFT_RATE = 8; // how quickly (per second) a wheel settles between the drawn road or pavement and the ground beside it
 const LIFT_RUN = 0.12; // and over how many metres of travel it does so when the rig is moving
 export function buildRig(rig, veh, gear, scene) {
+  if (rig.slinger) return buildKestrel(veh, scene?.low);
   if (rig.tracks) return rig.tracks.legs ? buildWalker(rig, veh, scene) : rig.tracks.rotor ? buildChopper(rig, veh, scene) : buildTank(rig, veh, scene);
   const has = (id) => (gear.has ? gear.has(id) : gear.includes(id));
   const r = veh.r,
@@ -374,6 +382,27 @@ export function buildRig(rig, veh, gear, scene) {
     steel = finishes.get("Gunmetal");
   const tail = finishes.get("Tail"),
     rim = finishes.get("Rim");
+  const rsFlap = rig.id === "porsche-gt3-rs" && shell.getObjectByName("RSFlap");
+  if (rsFlap || rig.id === "corvette-zr1x") {
+    // Local diagonal twill, filtered out once the threads are smaller than a pixel.
+    const carbon = finishes.get("Carbon");
+    carbon.customProgramCacheKey = () => "rs-weave";
+    carbon.onBeforeCompile = (shader) => {
+      const varying = "varying vec2 rsFibre;\n";
+      shader.vertexShader = varying + shader.vertexShader.replace("#include <begin_vertex>", `
+        #include <begin_vertex>
+        rsFibre = vec2(position.x + position.z, position.y + .65 * (position.z - position.x)) * 230.;
+      `);
+      shader.fragmentShader = varying + shader.fragmentShader.replace("#include <color_fragment>", `
+        #include <color_fragment>
+        vec2 cell = floor(rsFibre);
+        float warp = step(2., mod(cell.x + cell.y, 4.));
+        float grain = mix(fract(rsFibre.x), fract(rsFibre.y), warp);
+        float fade = 1. - smoothstep(.22, .85, length(fwidth(rsFibre)));
+        diffuseColor.rgb *= 1. + fade * (.45 * warp - .225 - .2 * cos(6.283 * grain));
+      `);
+    };
+  }
   const ranger = rig.id === "ford-ranger-raptor" && !!shell.getObjectByName("ArmsL");
   const articulated = shell.getObjectByName("AxleF") && shell.getObjectByName("AxleR");
   const coating = finishes.has("Optic") || articulated ? trailTexture() : null;
@@ -531,6 +560,14 @@ export function buildRig(rig, veh, gear, scene) {
   function sync(input) {
     tail.emissiveIntensity = input?.brake > 0.05 || input?.handbrake ? 4 : 0.62;
     const dt = Math.max(0, veh.time - previous);
+    if (rsFlap) {
+      // Pivot on the flap's leading edge. Pose only, never fed back to Vehicle.
+      const braking = veh.fwdSpeed > 12 && input?.brake > 0.65;
+      const drs = veh.fwdSpeed > 28 && input?.drive > 0.7 && !input.handbrake &&
+        !(input.brake > 0.05) && Math.abs(veh.steer) < 0.08;
+      const angle = braking ? -0.56 : drs ? 0.22 : 0;
+      rsFlap.rotation.x += (angle - rsFlap.rotation.x) * (1 - Math.exp(-dt * (braking ? 12 : 7)));
+    }
     const distance = dt * Math.abs(veh.fwdSpeed);
     previous = veh.time;
     let rate = 0;

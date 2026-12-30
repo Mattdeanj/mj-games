@@ -1,3 +1,7 @@
+import { Filaments } from "./sling-fx.js";
+import { distance } from "./sling-sites.js";
+import { mates } from "./derby-core.js";
+const SNARE=20, WEB_KICK=21;
 // The demolition derby with other people: the two halves of a split screen, or friends in a room, or both (the owner,
 // 2026-12-28: "split screen and online derby play"). One way of working serves them all, because LocalNet, RoomNet (split.js)
 // and Net (net.js) carry the same messages; between two halves they arrive at once, from the room server a moment later.
@@ -19,7 +23,7 @@ const HI = 1, RIVAL = 2, SETUP = 3, READY = 4, GO = 5, LOG = 6, STATUS = 7, RAM 
 const CRUSH = 0, PART = 1, TIRE = 2, WHEEL = 3, TRACK = 4, FAIL = 5, DEAD = 6;
 const KINDS = ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire", "smash", "crush", "thrown", "chin", "hydra"], SIDES = ["front", "rear", "left", "right", "top"], FAILS = ["radiator", "steering", "weapons", "heat"], ARMS = Object.keys(WAIT_OF);
 export const LEFT = "Left the derby", AWAY = "Lost connection";
-const ENDS = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated", "Counted out: no hits", LEFT, AWAY, "Legs gone", "Left the ring", "Dropped out"], credit = i => i < 4 || i === 7;      // (the first four and the last are somebody's doing, if anybody hurt it)
+const ENDS = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated", "Counted out: no hits", LEFT, AWAY, "Legs gone", "Left the ring", "Dropped out", "Knocked out"], credit = i => i < 4 || i === 7 || i === 10;      // (the first four and the last are somebody's doing, if anybody hurt it)
 const MOST = 380, GAP = 0.055, WHERE_HZ = 12, SEATS = 6;      // numbers in a message (the server takes 400), seconds between two, the computer's rigs a second, rigs in the pit
 const GATHER = 25, READY_BY = 15, QUIET = 12;      // seconds: for everyone to load after "Again", for their rigs to be built, and without a word before a driver is counted out
 const no = id => +String(id).replace(/\D/g, "") || 0, i2 = x => Math.round(x * 100), codes = s => [...s].map(c => c.charCodeAt(0)), words = a => String.fromCharCode(...a);
@@ -38,6 +42,52 @@ export class DerbyLink {
   // Everyone in the room who is not in the pit yet.
   get missing() { return this.net.drivers.filter(d => !this.here.has(d.id)); }
   rec(what, ...n) { this.out.push([what, n.length, ...n]); }
+  // Each driver integrates only their own vehicles. A tether describes the
+  // two ends and its starting length, never a stream of velocity overrides.
+  snare(v,to,life) {
+    const a=this.d.cars.find(c=>c.veh===v),b=this.d.cars.find(c=>c.veh===to);
+    if(!a)return;
+    const q=b?b.veh.p:to;
+    this.rec(SNARE,a.k,b?b.k:-1,i2(life),i2(distance(v.p,q)+.35),...q.map(i2));
+  }
+  webKick(v,dir,force){
+    const c=this.d.cars.find(c=>c.veh===v);
+    if(c?.far)this.rec(WEB_KICK,c.k,i2(force),...dir.map(i2));
+  }
+  webEvent(from,kind,r){
+    const d=this.d,by=d.cars.find(o=>o.id===from),a=this.car(r[0]);
+    if(!by?.far || !by.rig.slinger || by.gone || by.dmg.dead || !a || a===by ||
+       a.gone || mates(a,by) || !d.setup.weapons || d.state!=="run" || !r.every(Number.isFinite))return;
+    if(kind===WEB_KICK){
+      if(r.length!==5 || !a.veh || a.far || distance(a.veh.p,by.veh.p)>16 || this.t<by.nextKick)return;
+      by.nextKick=this.t+.85;
+      const f=Math.max(0,Math.min(12900,r[1]/100))/Math.max(620,a.veh.mass);
+      const n=Math.max(100,Math.hypot(...r.slice(2)));
+      a.veh.v[0]+=f*r[2]/n;a.veh.v[1]+=f*.16;a.veh.v[2]+=f*r[4]/n;return;
+    }
+    if(r.length!==7 || distance(by.veh.p,a.veh.p)>105)return;
+    const other=this.car(r[1]),q=other?other.veh.p:r.slice(4).map(x=>x/100);
+    if(other && (other===by||other===a||mates(other,by)) || distance(a.veh.p,q)>40)return;
+    const lines=this.snared ||= [];
+    if(lines.length>=32 || lines.filter(l=>l.by===by).length>=12)return;
+    lines.push({by,a,other,car:a.veh,to:other?other.veh:q,life:Math.min(4,r[2]/100),len:Math.max(.35,r[3]/100),load:0});
+  }
+  strands(dt){
+    const lines=this.snared;if(!lines)return;
+    for(let i=lines.length-1;i>=0;i--){
+      const l=lines[i],p=l.car.p,q=l.to.p||l.to,d=distance(p,q),stretch=Math.max(0,d-l.len);
+      l.load=stretch/4;l.life-=dt;
+      if(l.a.gone||l.other?.gone||l.by.gone||l.life<=0||stretch>4){lines.splice(i,1);continue;}
+      const f=dt*Math.min(26000,11000*stretch)/Math.max(.01,d);
+      for(let j=0;j<3;j++){
+        const push=(q[j]-p[j])*f;
+        if(!l.a.far)l.car.v[j]+=push/Math.max(620,l.car.mass);
+        if(l.other&&!l.other.far)l.to.v[j]-=push/Math.max(620,l.to.mass);
+      }
+    }
+    if(!this.netFx&&lines.length)this.netFx=new Filaments(this.g.scene,true);
+    this.netFx?.draw(null,{veh:this.g.veh},{lines});
+  }
   car(k) { return this.d.cars.find(c => c.k === k); }
 
   // ---------------------------------------------------------------- once a frame, paused or not
@@ -73,6 +123,7 @@ export class DerbyLink {
   read(from, what, r) {
     const d = this.d, H = d.heat, c = what >= LOG && what <= SHELL ? this.car(r[0]) : null;
     switch (what) {
+      case SNARE: case WEB_KICK: this.webEvent(from,what,r);break;
       case HI: {
         const known = this.here.has(from); this.here.add(from); if (r[0]) this.rec(HI, 0); this.sidesTold = "";
         if (r[0] && this.phase !== "wait") { if (known) this.left(from); this.here.add(from); if (this.leads) this.setup(); if (this.built) for (const q of d.cars) if (!q.far) { if (q.pod) this.pod(q); this.status(q); } }      // somebody new, in the middle of it: they watch

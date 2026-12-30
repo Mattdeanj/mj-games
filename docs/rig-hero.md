@@ -140,6 +140,12 @@ node client/games/rig-hero/tests/trip.mjs            # the trail menu: every tra
   there Settings says how to add the game to the home screen, where `manifest.webmanifest` (`display: fullscreen`) and the
   `apple-mobile-web-app-capable` tag open it with no browser bars.
 - Not checked on a real iPhone or iPad: the checks run in headless Chrome with a touch screen emulated.
+- **The strip at the bottom** (owner, 2026-12-29): opened from an iPhone's home screen, the page started 59 px (one status bar) short
+  of the bottom, upright or sideways, until the phone was turned. It is an iOS fault that comes with the `black-translucent` status bar (WebKit bugs
+  301994, 313800, 336512). `innerHeight`, `100%` and `100dvh` are all short, so a fixed box cannot reach the strip; a page that is itself
+  `100vh` tall makes iOS give it the whole screen. So in the installed game `html` and `body` are in the flow and `100vh` tall
+  (`css/app.css`). Keep them so, and do not measure the screen once: the height changes just after opening. Check: `tests/home-screen.mjs`
+  (the rule only; Chrome does not have the fault). Taking `black-translucent` out would need the icon added again, which can wipe the saved game.
 
 ## Back (`js/back.js`; owner, 2026-12-29: "The back button doesn't work very well or very consistently while navigating through the menus")
 
@@ -670,15 +676,20 @@ wheel positions. Driving, controls and trail data are unchanged.
 
 | Camera distance from body | GLB | Triangles with spare | Bytes |
 |---|---|---:|---:|
-| Under 6.25 m on medium or high | ford-bronco-close.glb | 541,728 | 2,322,512 |
-| Default through 14 m | ford-bronco.glb | 177,455 | 994,712 |
-| Above 14 m through 32 m | ford-bronco-far.glb | 55,369 | 375,896 |
-| Beyond 32 m | ford-bronco-distant.glb | 17,568 | 119,992 |
+| Under 6.25 m on medium or high | ford-bronco-close.glb | 531,630 | 2,298,064 |
+| Default through 14 m | ford-bronco.glb | 163,885 | 996,592 |
+| Above 14 m through 32 m | ford-bronco-far.glb | 48,980 | 359,084 |
+| Beyond 32 m | ford-bronco-distant.glb | 15,871 | 114,836 |
 
-The shared exporter bakes the wheel and shell separately. Both models use
+High in the garage loads the close mesh directly for the parked Bronco, falling
+back to the driving file if the download fails. The selection photo in
+`art/rigs/ford-bronco.webp` shows the close geometry and assembled suspension.
+The four road wheels carry counter-rotated calipers. The spare omits the brakes.
+
+The shared exporter bakes the wheel and shell separately. All four models use
 the renderer in `js/wrangler.js`. Optional downloads, shaders and reflection
-caches are scoped to the selected vehicle. The close mesh adds cellular grille
-openings, lens detail, tyre shoulder blocks and finer panel curvature.
+caches are scoped to the selected vehicle. The close mesh adds optical fluting,
+raised sidewall lettering, shoulder sipes and finer panel curvature.
 
 Run the dependency install below, then use these commands for the Bronco.
 
@@ -689,9 +700,9 @@ node client/games/rig-hero/tests/mechanics.mjs
 node client/games/rig-hero/tests/all-trails.mjs ford-bronco
 ```
 
-All four Bronco GLBs passed the Khronos validator with zero errors or warnings.
+The earlier orange Bronco GLBs passed the Khronos validator with zero errors or warnings.
 The game decoder checks all four levels, both vehicle configurations and
-the stock clearance planes. The 23 Bronco autopilot results matched the
+the stock clearance planes. The original 23 Bronco autopilot results matched the
 75724e6 baseline byte for byte. Physical phone performance remains unmeasured.
 
 ### Forest green Wrangler Rubicon 392 detail study

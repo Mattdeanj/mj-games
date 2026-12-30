@@ -49,7 +49,14 @@ function rock(v, x, z) {
 export const HIT = { px: 0, pz: 0, nx: 0, nz: 0 };
 // Moves both; `mine`: b is driven by another game, which works out what the hit does to it (the derby online), so only a is moved.
 // Returns how hard they met, m/s, 0 when they do not touch.
+// Only the car being boarded is a platform. All other bumpers remain live.
+function boarding(hero,car){
+  const s=hero.tracks;
+  return s && (s.ride===car || s.vault===car ||
+    car.traffic && (s.ride?.traffic===car.traffic || s.vault?.traffic===car.traffic));
+}
 export function touch(a, b, mine = false) {
+  if (a.rig?.slinger && boarding(a,b) || b.rig?.slinger && boarding(b,a)) return 0;
   const cx = a.p[0] - b.p[0], cz = a.p[2] - b.p[2], far = (a.L + b.L) / 2 + 2; if (Math.abs(cx) > far || Math.abs(cz) > far || Math.abs(a.p[1] - b.p[1]) > 7) return 0;
   box(a, A); box(b, B); const dx = A.x - B.x, dz = A.z - B.z, vx = a.v[0] - b.v[0], vz = a.v[2] - b.v[2];
   // The four ways out, along either box or across it. The one they came in by: least overlap, not counting what they closed in this step.

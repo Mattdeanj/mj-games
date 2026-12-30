@@ -1,0 +1,101 @@
+import * as T from "../vendor/three.module.min.js";
+const {min,max,sin,cos,hypot}=Math;
+const SOUND={attach:[2600,380,.12],snap:[1700,110,.09],grip:[450,130,.09],jump:[150,640,.18],
+  land:[185,46,.23],impact:[240,36,.29],bind:[900,1400,.1],burst:[1200,55,.45],launch:[105,1650,.33],
+  cannon:[970,180,.22],bomb:[420,90,.25],step:[165,72,.085],wind:[550,360,.26],stretch:[240,420,.15]};
+function play(sound,type,level) {
+  const c=sound.card;if(!sound.on||!c||!sound.gate||sound.away)return;
+  const [start,end,dur]=SOUND[type],t=c.currentTime;
+  const gain=c.createGain(),filter=c.createBiquadFilter(),noise=c.createBufferSource();
+  if(!sound.slingNoise){
+    const buf=sound.slingNoise=c.createBuffer(1,c.sampleRate*.55,c.sampleRate),a=buf.getChannelData(0);
+    for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+  }
+  noise.buffer=sound.slingNoise;
+  filter.type="bandpass";filter.frequency.setValueAtTime(start,t);filter.frequency.exponentialRampToValueAtTime(end,t+dur);
+  filter.Q.value=type==="stretch"?8:.8;
+  gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(sound.vol*level*.85,t+(type==="wind"?.11:.006));
+  gain.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  noise.connect(filter).connect(gain).connect(sound.gate);noise.start(t);noise.stop(t+dur);
+  if(["land","impact","launch","burst","stretch"].includes(type)){
+    const tone=c.createOscillator();tone.frequency.setValueAtTime(start*.55,t);
+    tone.frequency.exponentialRampToValueAtTime(max(35,end*.36),t+dur);tone.connect(gain);tone.start(t);tone.stop(t+dur);
+  }
+}
+export function feedback(g,playState){
+  const s=g.veh.tracks,t=g.veh.time,P=g.input.pads;
+  for(const e of s.events){
+    play(g.sound,e.type,e.power);P?.pulse(e.power,e.type==="impact"?170:70);
+    if(e.type==="land"||e.type==="impact"){
+      const [x,y,z]=g.veh.p;
+      for(let i=0;i<10;i++)g.parts?.emit(x,y-.73,z,cos(i*2.4)*2,1+i*.17,sin(i*2.4)*2,.68,.54,.38,.4,.32,.56,.14,1.5);
+    }
+  }
+  s.events.length=0;
+  const foot=Math.floor(s.phase/Math.PI);
+  if(playState.foot!==foot&&(s.wall||s.ground))play(g.sound,s.wall?"grip":"step",.32);
+  playState.foot=foot;
+  if(!(t<playState.soundAt)){
+    playState.soundAt=t+.16;
+    if(g.veh.speed>15)play(g.sound,"wind",min(.4,g.veh.speed*.008));
+    const strain=max(s.charge,...s.web.map(w=>w?.tension||0));
+    if(strain>.1){play(g.sound,"stretch",strain*.16);P?.pulse(strain*.47,95);}
+  }
+}
+// One dynamic draw for the wrist fibres, end splashes and the bomb net. World space.
+export class Filaments {
+  constructor(scene,low) {
+    this.low=low;
+    const geo=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(24576),3);
+    geo.setAttribute("position",pos.setUsage(T.DynamicDrawUsage));geo.setDrawRange(0,0);
+    this.lines=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xceffff,transparent:true,opacity:.89,depthWrite:false}));
+    this.lines.frustumCulled=false;scene.add(this.lines);this.pos=pos;
+    this.wrist=new T.Vector3();this.last=[null,null];this.retract=[null,null];
+  }
+  segment(x,y,z,X,Y,Z){
+    this.pos.setXYZ(this.n++,x,y,z);this.pos.setXYZ(this.n++,X,Y,Z);
+  }
+  rope(p,q,sag,k=1){
+    const n=this.low?8:18;
+    for(let j=0;j<(this.low?1:3);j++){
+      let [x,y,z]=p;
+      for(let i=1;i<=n;i++){
+        const f=i/n,t=f*k,r=j*.009*sin(3.14159*f),a=i*1.7+j;
+        const X=p[0]+(q[0]-p[0])*t+r*cos(a),Y=p[1]+(q[1]-p[1])*t-4*f*(1-f)*sag+r*sin(a),Z=p[2]+(q[2]-p[2])*t+r*sin(a);
+        this.segment(x,y,z,X,Y,Z);x=X;y=Y;z=Z;
+      }
+    }
+    if(k===1)for(let j=0;j<8;j++)this.segment(...q,q[0]+.14*cos(j*2.4),q[1]+.14*sin(j*2.4),q[2]+.11*cos(j*3.4));
+  }
+  draw(model,s,combat){
+    this.n=0;const t=s.veh.time;
+    for(let i=0;model && i<2;i++){
+      const hand=model.hands[i].getWorldPosition(this.wrist).toArray(),w=s.web[i];
+      if(w){
+        const q=w.point,d=hypot(hand[0]-q[0],hand[1]-q[1],hand[2]-q[2]);
+        this.rope(hand,q,s.charge?0:min(2,max(0,(w.len||d)-d-.5)*.32),min(1,(w.age??1)*17));
+        this.last[i]=[...q];this.retract[i]=null;
+      }else{
+        if(this.last[i]){this.retract[i]={q:this.last[i],end:t+.095};this.last[i]=null;}
+        const r=this.retract[i];if(r?.end>t)this.rope(hand,r.q,.13,(r.end-t)/.095);
+      }
+    }
+    if(combat){
+      for(const l of combat.lines)this.rope(l.car.p,l.to.p||l.to,max(0,.38-l.load));
+      if(combat.lock)this.rope(model.hands[1].getWorldPosition(this.wrist).toArray(),combat.lock.p,.2);
+      const effect=combat.ball||combat.flash;
+      if(effect?.life>0){
+        const [x,y,z]=effect.p,r=combat.ball?.21:10*(1-effect.life/.44);
+        for(let i=0;i<20;i++){
+          const a=i*Math.PI/10,b=a+Math.PI/10;
+          this.segment(x,y,z,x+r*cos(a),y+r*.24*sin(3*a),z+r*sin(a));
+          for(let j=1;j<=4;j++){
+            const d=r*j/4;this.segment(x+d*cos(a),y+d*.24*sin(3*a),z+d*sin(a),x+d*cos(b),y+d*.24*sin(3*b),z+d*sin(b));
+          }
+        }
+      }
+    }
+    this.pos.needsUpdate=!!this.n;this.lines.geometry.setDrawRange(0,this.n);
+  }
+  dispose(){this.lines.removeFromParent();this.lines.geometry.dispose();this.lines.material.dispose();}
+}
