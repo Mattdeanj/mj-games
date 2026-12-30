@@ -11,9 +11,9 @@ export class Slinger {
   reset() {
     this.yaw = this.veh.heading(); this.ground = false; this.phase = 0;
     this.jump = this.grace = this.buffer = this.land = this.flip = this.cool = 0;
-    this.kick=this.hurt=this.fire=0;
+    this.throwTime=this.kick=this.hurt=this.fire=0;
     this.events = []; this.web = [null,null]; this.wall = null; this.charge = 0;
-    this.free=0;     this.held=[0,0]; this.lock=0; this.wait=0; this.burst=0; this.scan=0; this.buffer=0;
+    this.free=0; this.held=[0,0]; this.pressure=[0,0]; this.pushOff=0; this.dodging=false; this.lock=0; this.wait=0; this.burst=0; this.scan=0; this.buffer=0;
   }
   stand() {}
   follow(wheels) { this.ground=wheels.some(w=>w.contact);this.phase=wheels[0].roll; }
@@ -110,15 +110,20 @@ export class Slinger {
     this.scan-=h;this.lock-=h;this.burst-=h;
     const check=this.scan<=0;
     if(check){this.scan=.065;S.refresh(p);}
-    const pressure=[u.left||0,u.right||+!!u.strike];
+    const pressure=this.pressure;
+    pressure[0]=u.left||0;pressure[1]=u.right||+!!u.strike;
+    const paired=pressure[0]>.08 && pressure[1]>.08 && !u.strike;
     for(let i=0;i<2;i++) {
       const down=pressure[i]>.08;
       if(down && !this.held[i]){
-        const t=S.pick(p,v,u,i,this.web[1-i],this.targets);
+        const t=S.pick(p,v,u,i,this.web[1-i],paired?EMPTY:this.targets);
         if(t) {
           this.web[i]={...t,len:distance(p,t.point),age:0,tension:0};
+          if(this.wall)this.free=.16;
           this.wall=null;this.emit("attach",.35);
-          if((this.ground||p[1]-this.veh.cgH-this.veh.world.height(p[0],p[2])<.1 && v[1]<=0) && !this.web[1-i] && !pressure[1-i] && t.mode!=="kick"){v[1]=max(11,v[1]);this.ground=false;}
+          // A brief stance gives near-simultaneous triggers the same ground brace.
+          if((this.ground||p[1]-this.veh.cgH-this.veh.world.height(p[0],p[2])<.1 && v[1]<=0)
+              && !this.web[1-i] && t.mode!=="kick")this.pushOff=.067;
         }
       }
       if(!down && this.held[i] && this.web[i]) {
@@ -126,6 +131,10 @@ export class Slinger {
         if(!this.wait){this.web[i]=null;this.emit("snap",.15);}
       }
       this.held[i]=down;
+    }
+    if(this.pushOff>0){
+      if(this.web.every(Boolean)||!this.web.some(Boolean))this.pushOff=0;
+      else if((this.pushOff-=h)<=0 && v[1]<1){v[1]=11;this.ground=false;}
     }
     if(this.wait>0){
       this.wait-=h;
@@ -159,7 +168,7 @@ export class Slinger {
         const away=(rv[0]-v[0])*x+(rv[1]-v[1])*y+(rv[2]-v[2])*z;
         const pull=clamp(740*(d-w.len)+52*(away+reel),0,dual?40:115);
         w.tension=pull/115;
-        if(!(dual && this.ground)) { v[0]+=pull*x*h; v[1]+=pull*y*h; v[2]+=pull*z*h; }
+        if(!(dual && this.ground) && !(this.pushOff>0 && this.ground)) { v[0]+=pull*x*h; v[1]+=pull*y*h; v[2]+=pull*z*h; }
       }
     }
   }
@@ -176,12 +185,14 @@ export class Slinger {
     this.grace = this.ground ? .1 : this.grace-h;
     this.buffer = u.jump && !this.jump ? .12 : this.buffer-h; this.jump = u.jump;
     this.free-=h;
-    if(this.wall){this.ground=false;this.grace=0;this.crawl(h,x,y);this.face(this.wall?atan2(-this.wall.nx,this.wall.nz):this.yaw,h);return;}
+    if(this.buffer>0 && this.web.some(Boolean)){this.web.fill(null);this.charge=this.wait=0;this.emit("snap",.2);}
+    if(this.wall){this.ground=false;this.grace=0;for(const w of b.wheels){w.c=0;w.contact=false;w.roll=this.phase;}this.crawl(h,x,y);this.face(this.wall?atan2(-this.wall.nx,this.wall.nz):this.yaw,h);return;}
     if (this.buffer > 0 && this.grace > 0) {
       v[1] = 10; this.buffer = this.grace = 0; this.ground = false; this.emit("jump");
     }
-    if (u.dodge && this.cool <= 0) {
-      this.cool = .85; this.flip = .52;
+    if (!u.dodge)this.dodging=false;
+    if (u.dodge && !this.dodging && this.cool <= 0) {
+      this.dodging=true;this.cool = .85; this.flip = .52;
       v[0] += 7*sin(a); v[2] -= 7*cos(a); if (this.ground) v[1] = 5;
     }
     if (this.ground && !this.flip && (!this.web.some(Boolean)||this.charge)) {
@@ -206,7 +217,8 @@ export class Slinger {
     this.ground=contact;
     const target = hypot(v[0],v[2])>.4 ? atan2(v[0],-v[2]) : this.yaw;
     this.face(target,h);
-    for(const w of b.wheels) { w.contact=contact; w.c=contact?.04:0; w.roll=this.phase; w.px=p[0];w.py=p[1]-b.cgH;w.pz=p[2];w.N=contact?w.nStatic:0;w.surf=b.world.surface?.(p[0],p[2])||0; w.cx=p[0]+w.lx; w.cy=p[1]-b.cgH+b.r; w.cz=p[2]+w.lz; }
+    const surface=contact?b.world.surface?.(p[0],p[2])||0:0;
+    for(const w of b.wheels) { w.contact=contact; w.c=contact?.04:0; w.roll=this.phase; w.px=p[0];w.py=p[1]-b.cgH;w.pz=p[2];w.N=contact?w.nStatic:0;w.surf=surface; w.cx=p[0]+w.lx; w.cy=p[1]-b.cgH+b.r; w.cz=p[2]+w.lz; }
   }
   face(target,h) {
     const b=this.veh;
@@ -215,4 +227,4 @@ export class Slinger {
     b.q[0]=b.q[2]=0; b.q[1]=-sin(this.yaw/2); b.q[3]=cos(this.yaw/2); b._basis();
   }
 }
-const ZERO=[0,0,0];
+const ZERO=[0,0,0],EMPTY=[];

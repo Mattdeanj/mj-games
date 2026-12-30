@@ -23,6 +23,7 @@ export class Combat {
     const q=to.p||to;
     if(this.lines.length>=12||this.s.sites.ray(car.p,q).t<.98)return;
     this.lines.push({car,to,life,len:distance(car.p,q)+.35,load:0});
+    this.derby?.link?.snare(car,to,life);
     this.s.emit("bind",.5);
   }
   anchor(car,u,aimed) {
@@ -57,8 +58,9 @@ export class Combat {
   }
   step(dt,u,derby){
     const s=this.s,{p,v}=s.veh;
+    this.derby=derby;
     if(this.state!==s.web){this.state=s.web;this.lines.length=0;this.lock=this.ball=null;this.hold=0;}
-    this.cool-=dt;this.reload-=dt;this.hit-=dt;s.kick-=dt;s.fire-=dt;s.hurt=max(0,s.hurt-dt);
+    this.cool-=dt;this.reload-=dt;this.hit-=dt;s.kick-=dt;s.fire-=dt;s.throwTime-=dt;s.hurt=max(0,s.hurt-dt);
     if(this.flash)this.flash.life-=dt;
     if(!u || derby && (!derby.setup.weapons || derby.state!=="run")){
       this.lock=null;this.hold=0;this.ball=null;this.lines.length=0;return;
@@ -77,7 +79,7 @@ export class Combat {
     if(u.bomb && this.reload<=0){
       const t=acquire(),d=t?distance(p,t.p):0;
       const dir=t?t.p.map((n,i)=>(n-p[i])/d):[sin(u.yaw)*cos(u.pitch),sin(u.pitch),-cos(u.yaw)*cos(u.pitch)];
-      this.ball={p:[...p],v:dir.map(a=>a*42),life:1.7};this.reload=9;s.fire=.46;s.emit("bomb");
+      this.ball={p:[...p],v:dir.map(a=>a*42),life:1.7};this.reload=9;s.throwTime=.4;s.emit("bomb");
     }
     const ball=this.ball;
     if(ball){
@@ -110,6 +112,7 @@ export class Combat {
       const power=launch?min(6,closing*.155):kick?min(3.1,closing*.11):.95;
       const force=power*2150;
       impulse(c,dir[0]*force,force*.16,dir[2]*force);
+      derby?.link?.webKick(c,dir,force);
       derby?.strike({kind:"cannon",by:s.veh,veh:c,at:[0,0,0],dir,power});
       this.hit=1.15;s.kick=.22;s.emit("impact");s.burst=0;
       s.web.fill(null);v[0]=-dir[0]*6;v[1]=8;v[2]=-dir[2]*6;

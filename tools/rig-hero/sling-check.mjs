@@ -39,3 +39,15 @@ const pads={connected:true,pad:{buttons:Array.from({length:12},()=>({pressed:tru
 const inp=controls({keys:new Set(),pads},{},0,0);
 assert(inp.left===.56&&inp.right===.83);assert(inp.jump&&inp.dodge&&inp.sprint&&inp.cannon&&inp.bomb&&inp.melee&&inp.strike&&inp.centre);
 console.log('snare, break, burst and simulated buttons OK');
+// A slack rope cannot add or subtract momentum. Check the actual solver,
+// staggered press on the ground, an airborne pair and a jump off a wall.
+reset();b.p=[0,8,0];b.v=[4,-1,-2];s.ground=false;
+s.web[0]={point:[-10,21,-17],len:40,age:0,mode:"swing"};s.held[0]=true;
+step(1,{left:.3});assert.equal(s.web[0].tension,0);assert.equal(b.v[0],4);assert(Math.abs(b.v[1]+1+17/240)<1e-7);
+step(1);step(140,{left:1,right:1});assert(s.charge>.5&&!s.ground);
+step(1);assert(s.burst>.8 && b.v[2]<-22);
+reset();step(8,{left:1});step(160,{left:1,right:1});assert(s.ground&&s.charge>.6);
+reset();step(380,{},{x:1});assert(s.wall);step(40,{},{y:1});step(1,{jump:true});assert(!s.wall&&b.v[0]<-7&&b.v[1]>7);
+reset();step(130,{yaw:Math.PI/2,pitch:0,left:1});assert(s.wall);
+reset();b.p=[0,10,0];s.ground=false;step(1800,{left:1,right:1});assert(s.charge<=1&&b.v.every(Number.isFinite));
+console.log("Slack, airborne launch, staggered squeeze, jump off, web to wall and sustained dual hold passed");

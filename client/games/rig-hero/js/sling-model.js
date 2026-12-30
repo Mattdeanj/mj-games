@@ -79,6 +79,34 @@ export function buildKestrel(v,low=false){
       }
       section(spine,j?dark:gold,rows);
     }
+    // Extra suit details use the same skin and material.
+    // Raised brow rail and swept cheek vents follow the mask's elliptical section.
+    if(!low){
+      for(let j=0;j<3;j++){
+        const rows=[];
+        for(let i=0;i<=12;i++){
+          const t=i/12,y=1.637+j*.011+.031*t,x=.047+.05*t;
+          rows.push([y,.004*sin(t*PI),.004*sin(t*PI),x*s,-.028-.111*Math.sqrt(max(0,1-(x/.098)**2))]);
+        }
+        section(head,j===2?gold:dark,rows,6);
+      }
+      for(let j=0;j<2;j++){
+        const rows=[];
+        for(let i=0;i<=16;i++){
+          const t=i/16;
+          rows.push([1.736+.111*t,.004*sin(PI*t),.005*sin(PI*t),s*(.073-.048*t+j*.01),-.017-.12*Math.sqrt(max(0,1-((.073-.048*t+j*.01)/.105)**2-((.016+.111*t)/.133)**2))]);
+        }
+        section(head,j?dark:gold,rows,6);
+      }
+      // Reinforced seam over the outside of the quadriceps and forearm.
+      for(const face of [-1,1]){
+        section(leg,dark,[[.568,.001,.002,L+s*.065],[.688,.009,.017,L+s*.086,.025*face],[.78,.007,.014,L+s*.097,.036*face],[.85,.002,.005,L+s*.097,.027*face]],8);
+        section(arm,gold,[[1.345,.001,.001,x+.07*s],[1.39,.005,.009,x+.075*s,face*.027],[1.432,.005,.01,x+.08*s,face*.023],[1.48,.002,.004,x+.071*s]],8);
+      }
+      for(let j=0;j<3;j++)oval(elbow,gold,x+s*.061,.918+.015*j,-.014,.005,.004,.005,4);
+      oval(elbow,dark,x,.879,-.042,.025,.015,.008);
+      oval(elbow,white,x,.879,-.049,.013,.008,.005);
+    }
     sides.push({s,arm,elbow,hand,leg,knee,foot,fingers});
   }
   const geo=new T.BufferGeometry();
@@ -133,9 +161,9 @@ export function buildKestrel(v,low=false){
       if(kick){thigh=1.4+s*.19;bend=s>0?-.12:-.87;}
 
       if(wall){
-        const reach=s*cos(phase),lift=.085*max(0,reach);
-        plant(leg,knee,.255*s,-.52+.16*f,-.238+lift,s,false,blend);
-        plant(arm,elbow,.31*s,.78-.148*f,-.30+.085*max(0,-reach),s,true,blend);
+        const mantle=min(1,wall.mantle||0),reach=s*cos(phase),lift=.085*max(0,reach);
+        plant(leg,knee,.255*s,-.52+.16*f+mantle*(s>0?.42:.14),-.238+lift,s,false,blend);
+        plant(arm,elbow,.31*s,.78-.148*f-.66*mantle,-.30+.085*max(0,-reach),s,true,blend);
         pose(foot,.74);pose(hand,-.15);for(const finger of l.fingers)pose(finger,0);continue;
       }
       pose(leg,thigh,0,s*(.08+.22*brace));pose(knee,bend);pose(foot,air?-.45:-(thigh+bend)*.69);
@@ -145,9 +173,9 @@ export function buildKestrel(v,low=false){
         arm.quaternion.slerp(Q.setFromUnitVectors(down,B),blend);
         pose(elbow,.08);
       }else{
-        const shot=i===1 && S.fire>0;
-        pose(arm,shot?1.78:fly?2.63:air?.2+s*.54:-.11-f*run*.89,0,s*(fly?.29:air?1.03:.14));
-        pose(elbow,shot||fly?.05:.24+run*.93);
+        const shot=i===1 && S.fire>0,throwing=S.throwTime>0;
+        pose(arm,throwing?(i?2.56:1.11):shot?1.78:fly?2.63:air?.2+s*.54:-.11-f*run*.89,0,s*(fly?.29:air?1.03:.14));
+        pose(elbow,throwing?(i?.44:.16):shot||fly?.05:.24+run*.93);
       }
       pose(hand,w?.13:.05);for(const f of l.fingers)pose(f,0,0,wall||w?0:-s*.83);
     }

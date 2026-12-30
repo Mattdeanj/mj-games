@@ -54,7 +54,7 @@ export function pack(veh, s, inp, t, ms = 0) {
       for(let j=0;j<3;j++)gun[3*i+j]=r3(web.point[j]);
     });
     gun[11]=bits;gun[12]=r3(k.charge);gun[13]=r3(Math.max(0,k.burst));
-    gun[14]=r3(Math.max(0,k.kick));gun[15]=r3(k.flip);gun[16]=r3(Math.max(0,k.fire));
+    gun[14]=r3(Math.max(0,k.kick));gun[15]=r3(k.flip);gun[16]=r3(k.throwTime>0?-k.throwTime:Math.max(0,k.fire));
   }
   const line = veh.winch && veh.winch.to ? [r3(veh.winch.len), veh.winch.double ? 2 : 1] : gun.length ? [0, 0] : [];
   return [r3(t), r3(p[0]), r3(p[1]), r3(p[2]), r4(q[0]), r4(q[1]), r4(q[2]), r4(q[3]), r3(v[0]), r3(v[1]), r3(v[2]), r3(veh.steer),
@@ -166,7 +166,7 @@ export class RemoteRig {
     if(v.rig.slinger){
       if(B.length>=44){
         const k=v.tracks,bits=B[38];k.ground=!!(bits&8);k.wall=bits&4?{}:null;
-        k.charge=B[39];k.burst=B[40];k.kick=B[41];k.flip=B[42];k.fire=B[43];
+        k.charge=B[39];k.burst=B[40];k.kick=B[41];k.flip=B[42];k.fire=B[43];k.throwTime=-B[43];
         for(let i=0;i<2;i++)k.web[i]=bits&(1<<i)?{point:B.slice(27+i*3,30+i*3)}:null;
       }
       return;

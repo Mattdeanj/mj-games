@@ -32,7 +32,7 @@ function file(url, keep = 8) {
 const isHero = (rig) => detailedIds.has(rig.id) || kitIds.has(rig.id);
 const rigUrl = (rig) => new URL("../models/" + rig.id + ".glb", import.meta.url);
 export function warmRig(rig) {
-  if (!rig) return Promise.resolve();
+  if (!rig || rig.slinger) return Promise.resolve();
   const got = file(rigUrl(rig)).catch(() => {});
   if (isHero(rig)) { import("../vendor/meshopt_decoder.module.js").catch(() => {}); import("../vendor/RGBELoader.js").catch(() => {}); file(new URL("../models/gamrig.hdr", import.meta.url)).catch(() => {}); }
   return got;

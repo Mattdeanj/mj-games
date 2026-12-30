@@ -28,6 +28,11 @@ export class Sites {
       });
       for(let x=cell(x0);x<=cell(x1);x++) for(let z=cell(z0);z<=cell(z1);z++) this.add(x,z,block);
     }
+    // Rendered physical poles and signs. The thinner props are snare posts.
+    if(city?.grid)for(const {dot} of city.grid.values())for(let i=0;i<dot.length;i+=4){
+      const [x,z,r,top]=dot.slice(i,i+4);
+      if(r<.22)this.add(cell(x),cell(z),{point:[x,top-.35,z],post:true});
+    }
     const trees=city?.data.trees||[];
     for(let i=0;i<trees.length;i+=2) {
       const x=trees[i]/10,z=trees[i+1]/10;
@@ -99,9 +104,15 @@ export class Sites {
       const score=clearance+ahead*3-error*(aim?5:1.4)+lateral*(car?0:aim?.1:1.25)+min(.5,y/44)-Math.abs(d-31)*.019+momentum*.009+(car?(u.strike?6:3.15)-.035*d-2*Math.abs(lateral):0);
       choices.push({point,obj,mode,car,score});
     };
+    if(aim?.hit?.face && !u.strike){
+      const {point,face}=aim.hit;
+      if(distance(p,point)<90 && distance(p,point)>1 && other?.obj!==face.block && this.ray(p,point).t>.996)
+        return {point,obj:face.block,mode:point[1]>face.block.top-1?"zip":point[1]>p[1]+6?"swing":"pull"};
+    }
     for(const c of targets) offer(c.p,c,"kick",c);
     if(!u.strike) {
       for(const b of this.cache) {
+        if(b.post)continue;
         if(b.point) {offer(b.point,b,"swing");continue;}
         for(const e of b.edges) {
           const x=p[0]-e.x,z=p[2]-e.z,dist=x*e.nx+z*e.nz;

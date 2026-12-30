@@ -69,7 +69,7 @@ export class Filaments {
   }
   draw(model,s,combat){
     this.n=0;const t=s.veh.time;
-    for(let i=0;i<2;i++){
+    for(let i=0;model && i<2;i++){
       const hand=model.hands[i].getWorldPosition(this.wrist).toArray(),w=s.web[i];
       if(w){
         const q=w.point,d=hypot(hand[0]-q[0],hand[1]-q[1],hand[2]-q[2]);

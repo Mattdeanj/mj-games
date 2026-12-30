@@ -26,22 +26,27 @@ export class SlingPlay {
     box.style.cssText="position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,clamp(54px,15vw,72px));gap:6px;pointer-events:auto;touch-action:none";
     const status=this.status=document.createElement("div");root.append(status);
     status.style.cssText="position:absolute;bottom:5%;left:50%;transform:translateX(-50%);padding:5px 9px;background:#091c2cbf;color:white;border-radius:10px;font:600 11px system-ui;pointer-events:none;white-space:nowrap";
+    this.buttons={};
     for(const [name,title] of Object.entries({cannon:"Snare",bomb:"Burst",jump:"Jump",dodge:"Flip",left:"L",right:"R"})){
-      const b=document.createElement("button");b.textContent=title;box.append(b);
+      const b=document.createElement("button");b.textContent=title;box.append(b);this.buttons[name]=b;
       b.style.cssText="touch-action:none;user-select:none;border:1px solid #baf9ff99;font:bold 14px system-ui;color:white;background:#0c223aba;border-radius:40px;height:clamp(39px,8vh,49px)";
       if(title.length===1)b.style.cssText+=";height:56px;font-size:20px;background:#be381dee";
       b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);this.touch[name]=true;b.style.filter="brightness(1.6)";};
       b.onlostpointercapture=b.onpointerup=b.onpointercancel=()=>{this.touch[name]=false;b.style.filter="";};
     }
     const canvas=g.app.canvas,pts=new Map();
-    const clear=()=>{pts.clear();this.touch={aim:[]};};
-    window.addEventListener("blur",clear,opts);
+    const clear=()=>{pts.clear();this.tap=null;this.touch={aim:[]};};
+    this.cancelTouches=clear;window.addEventListener("blur",clear,opts);
     canvas.addEventListener("contextmenu",e=>e.preventDefault(),opts);
     const shoot=p=>{
       const hand=p.side?"right":"left";
+      if(this.tap)delete this.tap[p.side];
       const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(p.u,p.v),g.camera);
       const d=ray.ray.direction;
-      this.touch.aim[p.side]={yaw:atan2(d.x,-d.z),pitch:Math.asin(d.y)};
+      const origin=ray.ray.origin.toArray(),end=ray.ray.at(98,new T.Vector3()).toArray();
+      const hit=s.sites.ray(origin,end);
+      if(hit.t<1) d.fromArray(hit.point).sub(new T.Vector3().fromArray(g.veh.p)).normalize();
+      this.touch.aim[p.side]={yaw:atan2(d.x,-d.z),pitch:Math.asin(d.y),hit};
       this.touch[hand]=p.fired=true;
     };
     canvas.addEventListener("pointerdown",e=>{
@@ -62,7 +67,7 @@ export class SlingPlay {
     const up=e=>{
       const p=pts.get(e.pointerId);if(!p)return;
       e.stopImmediatePropagation();pts.delete(e.pointerId);
-      if(!p.drag && !p.fired && e.type==="pointerup"){shoot(p);this.tap=p.side;this.until=g.veh.time+.24;return;}
+      if(!p.drag && !p.fired && e.type==="pointerup"){shoot(p);this.tap||={};this.tap[p.side]=g.veh.time+.24;return;}
       this.release(p.side);
     };
     for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,up,opts);
@@ -74,7 +79,7 @@ export class SlingPlay {
   read(dt,inp){
     const g=this.g,v=g.veh,s=this.s,k=g.input.keys,P=g.input.pads;
     this.box.style.display=g.hud.fingers && !P?.connected?"grid":"none";
-    if(this.tap!=null && v.time>this.until){this.release(this.tap);this.tap=null;}
+    if(this.tap)for(const i of [0,1])if(v.time>this.tap[i]){this.release(i);delete this.tap[i];}
     const dx=(P?.lookX||0)+k.has("ArrowRight")-k.has("ArrowLeft");
     const dy=(P?.lookY||0)+k.has("ArrowDown")-k.has("ArrowUp");
     if(dx||dy)this.turn(dx*dt*2.75,-dy*dt*1.7);
@@ -93,14 +98,21 @@ export class SlingPlay {
       this.next=v.time+.125;
       this.hints=[0,1].map(i=>s.sites.pick(v.p,v.v,u,i,s.web[1-i],s.targets));
     }
-    this.status.textContent=this.combat.lock?"LOCKED · RELEASE":s.charge?"LAUNCH  "+Math.round(s.charge*100)+"%":s.wall?"CLIMB":s.web.some(Boolean)?"LINKED":Math.round(v.speed*3.6)+" km/h";
+    for(const [name,label,seconds] of [["cannon","Snare",this.combat.cool],["bomb","Burst",this.combat.reload]]){
+      const button=this.buttons[name],remaining=seconds>0?Math.ceil(seconds)+"s":label;
+      if(button.textContent!==remaining){button.textContent=remaining;button.style.opacity=seconds>0?".61":"1";}
+    }
+    const message=this.combat.lock?"LOCKED · RELEASE":s.charge?"LAUNCH  "+Math.round(s.charge*100)+"%":s.wall?"CLIMB":s.web.some(Boolean)?"LINKED":Math.round(v.speed*3.6)+" km/h";
+    if(this.status.textContent!==message)this.status.textContent=message;
   }
   camera(dt,snap,aspect){
     const g=this.g,s=this.s,v=g.veh,c=g.camera,a=g.camYaw,p=v.p;
+    if(s.hurt>.32 && !this.reduced)this.recoil=.1;
+    this.recoil=max(0,(this.recoil||0)-dt);
     this.fx.draw(g.model,s,this.combat);feedback(g,this);
     const speed=this.reduced?0:min(1,v.speed/42),range=(aspect<.9?5.3:4.4)+speed*1.7+(this.reduced?0:s.charge*1.35);
     const pitch=this.pitch-.28,dx=sin(a)*cos(pitch),dz=-cos(a)*cos(pitch),dy=sin(pitch);
-    const focus=[p[0],p[1]+.42,p[2]],want=[p[0]-dx*range,focus[1]-dy*range,p[2]-dz*range];
+    const focus=[p[0],p[1]+.42+this.recoil,p[2]],want=[p[0]-dx*range,focus[1]-dy*range,p[2]-dz*range];
     s.sites.refresh(p);
     const dest=new T.Vector3().fromArray(want);
     if(!snap)dest.lerp(c.position,Math.exp(-14*dt));
@@ -115,5 +127,5 @@ export class SlingPlay {
       if(!el.hidden){el.style.left=(q.x+1)*50+"%";el.style.top=(1-q.y)*50+"%";}
     });
   }
-  dispose(){this.fx.dispose();this.abort.abort();for(const e of [this.box,this.status,...this.mark])e.remove();}
+  dispose(){this.fx.dispose();this.abort.abort();this.cancelTouches?.();for(const e of [this.box,this.status,...this.mark])e.remove();}
 }

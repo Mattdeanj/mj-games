@@ -710,7 +710,7 @@ export class City {
         v.p[0] += nx * pen; v.p[2] += nz * pen;
         hit = Math.max(hit, v.bump(-v.m[6] * v.L * k * lever, -v.m[8] * v.L * k * lever, nx, nz, WALL_BOUNCE, WALL_RUB));
       };
-      const sg = c.seg;
+      const sg = v.rig?.slinger ? NONE.seg : c.seg;
       for (let i = 0; i < sg.length; i += 7) {
         if (v.p[1] - 1.2 > sg[i + 6]) continue;
         const ax = sg[i], az = sg[i + 1], dx = sg[i + 2] - ax, dz = sg[i + 3] - az, l2 = dx * dx + dz * dz, t = ((cx - ax) * dx + (cz - az) * dz) / l2;
@@ -793,7 +793,7 @@ export class City {
   // Every physics step: keep the rigs out of the walls, the posts and the traffic.
   solid(game) {
     const v = game.veh;
-    if(!game.rig.slinger)this.collide(v, game.rig.w * 0.55); else this.traffic?.meet(v);
+    this.collide(v, game.rig.slinger ? .26 : game.rig.w * .55);
     if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
     if (game.race && game.race.cars && game.race._mine()) for (const r of game.race.cars) if (r.veh !== v) this.collide(r.veh, r.rig.w * 0.55);      // race rivals: the walls and the cars are there for them too
   }
