@@ -2,6 +2,11 @@ import {distance, inside} from "./sling-sites.js";
 // World coordinates in metres, heading clockwise from -Z. Vehicle supplies 240 Hz steps.
 const { sin, cos, hypot, atan2, min, max } = Math;
 const clamp = (x, a, b) => max(a, min(b, x));
+// Metres per full left/right cycle. Short steps at low speed, longer
+// strides above jogging pace. Cap cadence when skidding after a launch.
+export function cycleLength(speed) {
+  return Math.max(.9,speed/Math.min(2.28,.98+.135*speed));
+}
 export class Slinger {
   constructor(veh) {
     this.veh = veh;
@@ -212,7 +217,8 @@ export class Slinger {
         this.land = min(.45,-v[1]*.016); this.emit("land",this.land*2);
       }
       p[1]=floor; v[1]=0;
-      this.phase += hypot(v[0],v[2])*h*1.75;
+      const pace=hypot(v[0],v[2]);
+      this.phase += 2*Math.PI*pace*h/cycleLength(pace);
     }
     this.ground=contact;
     const target = hypot(v[0],v[2])>.4 ? atan2(v[0],-v[2]) : this.yaw;
