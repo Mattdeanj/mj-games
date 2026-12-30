@@ -110,6 +110,7 @@ export class Derby extends Arena {
   hold(inp) { if (this.state === "grid" || this.g.paused) return HOLD; return this.me ? this.me.dmg.drive(inp) : inp; }
   // One physics step for everybody else, then who met whom.
   step(dt) {
+    if(this.link?.snared)this.link.strands(dt);
     if (this.state === "grid") { for (const c of this.cars) if (!c.you && !c.far) c.veh.step(dt, HOLD); return; }
     const H = this.heat, t = H.t; if (this.watch) this._follow(); for (const c of this.cars) if (c.dmg.bail && !c.far && !c.dmg.dead) { const why = c.dmg.bail; if (!this.launch(c)) { c.dmg.bail = ""; c.dmg.kill(why); } else if (c.you) this._call("Batpod away", true); }
     for (const c of this.cars) {
@@ -255,6 +256,6 @@ export class Derby extends Arena {
     const rows = order.map((c, i) => ({ me: !!c.you, name: c.you ? "You" : c.name, rig: c.pod ? "tumbler" : c.rig.id, pos: live && live.includes(c) ? 0 : i + 1, dealt: Math.round(c.dmg.given), wrecks: c.dmg.wrecks, why: c.dmg.dead || "Still running", t: c.outT || H.t, team: c.team || 0, won: H.done && H.won(c), score: score(c.dmg, i + 1, n, H.done && H.won(c)) })), me = rows.find(r => r.me); return { rows, me, of: n, level: this.setup.level, weapons: this.setup.weapons, link: this.link, watched: this.watch, teams: H.teams, winner: H.done ? H.winner.team || 0 : 0, side: this.watch ? 0 : this.me.team || 0, t: H.t, done: H.done, best: Math.round(this.me.dmg.best) };
   }
   _card() { const early = !this.heat.done, again = this.carded; this.carded = early ? "early" : "full"; this.g.app.derbyDone(this.result(), { again: !!again, watch: early ? () => { this.watching = true; } : null }); }
-  dispose() { for (const h of (this.g.husks || []).slice()) h.clear(); for (const c of this.cars) { if (c.gone) continue; if (c.fall) c.fall.dispose(); if (c.arm) c.arm.dispose(); c.wreck.dispose(); if (c.r) { if (!c.man) { this.g.scene.remove(c.model.root); c.r.dispose(); } } else if (!c.you) { this.g.scene.remove(c.model.root); c.model.dispose(); } if (c.tag) { c.tag.material.map.dispose(); c.tag.material.dispose(); } } if (this.scrap) this.scrap.dispose(); if (this.link) { this.link.dispose(); this.g.app.derbyWait(null); } this.g.derby = null; super.dispose(); }
+  dispose() { this.link?.netFx?.dispose(); for (const h of (this.g.husks || []).slice()) h.clear(); for (const c of this.cars) { if (c.gone) continue; if (c.fall) c.fall.dispose(); if (c.arm) c.arm.dispose(); c.wreck.dispose(); if (c.r) { if (!c.man) { this.g.scene.remove(c.model.root); c.r.dispose(); } } else if (!c.you) { this.g.scene.remove(c.model.root); c.model.dispose(); } if (c.tag) { c.tag.material.map.dispose(); c.tag.material.dispose(); } } if (this.scrap) this.scrap.dispose(); if (this.link) { this.link.dispose(); this.g.app.derbyWait(null); } this.g.derby = null; super.dispose(); }
 }
 export { place, turnIn, ROUND_OF };

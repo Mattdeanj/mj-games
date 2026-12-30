@@ -1,3 +1,4 @@
+import {Filaments} from "./sling-fx.js";
 // Another driver's rig in an online convoy. It stands where the convoy rig stands in the game (same strap, same
 // jump-to, same shoving apart), but nobody here drives it: its driver's browser runs its physics and sends where it
 // is about fifteen times a second. Here it is shown a moment behind (DELAY), gliding between the last two reports, so
@@ -41,6 +42,20 @@ export function pack(veh, s, inp, t, ms = 0) {
   const G = veh.gun, h = G && G.hit, R = veh.rammed, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : veh.blasts ? [veh.blasts.size, 0, veh.blasts.n, ...veh.blasts.p.map(r3)] : R ? [0, 0, 0, 0, 0, 0] : []; if (R) gun.push(R.id, r3(R.x), r3(R.z), r3(R.turn), R.key);
   const S = veh.sight; if (G || veh.blasts) { if (!R) gun.push(0, 0, 0, 0, 0); gun.push((veh.firing || 0) + LAUNCH * (veh.launched || 0), S ? r3(S.yaw) : 0, S ? r3(S.el) : 0); }
   if (G && G.thrown) gun.push(...G.thrown.map(r3)); if (veh.tool) { while (gun.length < 14) gun.push(0); const K = veh.tool.tell(); gun.push(r3(K[0]), K[1] % 1 ? r3(K[1]) : K[1], r3(K[2])); }
+  // Kestrel uses the existing 44-number tool packet. Slots 33–37 remain
+  // reserved for rig contact. A pose is visual only, never a damage request.
+  if(veh.rig?.slinger) {
+    const k=veh.tracks;
+    while(gun.length<17)gun.push(0);
+    let bits=(k.wall?4:0)|(k.ground?8:0);
+    k.web.forEach((web,i)=>{
+      if(!web)return;
+      bits|=1<<i;
+      for(let j=0;j<3;j++)gun[3*i+j]=r3(web.point[j]);
+    });
+    gun[11]=bits;gun[12]=r3(k.charge);gun[13]=r3(Math.max(0,k.burst));
+    gun[14]=r3(Math.max(0,k.kick));gun[15]=r3(k.flip);gun[16]=r3(k.throwTime>0?-k.throwTime:Math.max(0,k.fire));
+  }
   const line = veh.winch && veh.winch.to ? [r3(veh.winch.len), veh.winch.double ? 2 : 1] : gun.length ? [0, 0] : [];
   return [r3(t), r3(p[0]), r3(p[1]), r3(p[2]), r4(q[0]), r4(q[1]), r4(q[2]), r4(q[3]), r3(v[0]), r3(v[1]), r3(v[2]), r3(veh.steer),
     r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.place || veh.world.meta.id), ms || 0, ...line, ...gun];
@@ -67,6 +82,7 @@ export class RemoteRig {
     this.remote = true; this.near = !!who.near; this.g = game; this.w = game.world; this.id = who.id; this.name = who.name; this.rig = rig; this.gear = new Set(who.gear || []);
     this.veh = new Vehicle(rig, this.gear, this.w, { rockMu: this.w.meta.biome === "slickrock" ? 1.16 : 1 }); this.veh.no = num(this.id) + (/^c/.test(this.id) ? 1e5 : 0);      // no: the number a bucket that has hold of it goes by (js/diggers.js)
     this.model = buildRig(rig, this.veh, this.gear, asset); this.model.root.visible = false; game.scene.add(this.model.root);
+    if(rig.slinger){this.fibres=new Filaments(game.scene,true);}
     this.tag = nameTag(this.name); this.tag.visible = false; game.scene.add(this.tag);
     this.mode = "player"; this.i = 0; this.s = 0; this.strap = false; this.pulling = false; this.seen = false; this.quiet = 0;
     this.inp = { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false };
@@ -83,7 +99,7 @@ export class RemoteRig {
     // wheel turn is sent wrapped: unwrap it against the last report so the wheels never spin backwards between two
     if (last) for (let k = 16; k < 20; k++) { let d = a[k] - (last[k] % 6283.185); if (d > 3141.59) d -= 6283.185; else if (d < -3141.59) d += 6283.185; a[k] = last[k] + d; }
     if (a.length > 32 && this.veh.gun) { if (last && last.length > 32 && a[29] !== last[29]) this.shot = [a[30], a[31], a[32]]; }      // a round has been fired: the cannon shows it
-    else if (a.length > 32 && last && last.length > 32 && a[29] !== last[29]) { const p = [a[30], a[31], a[32]], d = p.map((q, i) => q - a[1 + i]), L = Math.hypot(...d) || 1; this.blast = { p, dir: d.map(q => q / L), size: Math.max(0.1, Math.min(1, a[27])) }; }
+    else if (!this.rig.slinger && a.length > 32 && last && last.length > 32 && a[29] !== last[29]) { const p = [a[30], a[31], a[32]], d = p.map((q, i) => q - a[1 + i]), L = Math.hypot(...d) || 1; this.blast = { p, dir: d.map(q => q / L), size: Math.max(0.1, Math.min(1, a[27])) }; }
     if (a.length > 37 && a[33] === num(this.g.net.you)) { const G = this.got; if (G[3] !== a[37]) { G[0] = G[1] = G[2] = 0; G[3] = a[37]; } const d = [a[0], a[34] - G[0], a[35] - G[1], a[36] - G[2]]; if (d[1] || d[2]) { this.due.push(d); G[0] = a[34]; G[1] = a[35]; G[2] = a[36]; } }      // they have hit us
     b.push(a); if (b.length > 24) b.shift();
     // their winch line, if it is on this rig: how long it is now. Once it has been in their reports and is gone, it is off
@@ -93,7 +109,7 @@ export class RemoteRig {
     if (!this.seen) { this.seen = true; this._pose(a, a, 0, 0); this.i = this.w.pass(this.w.nearestOnPath(this.veh.p[0], this.veh.p[2]), a[21]); this.model.root.visible = true; this.tag.visible = true; }
   }
   // They are on another trail (the room is moving, and one of us is still loading): out of sight until they are here.
-  lose() { if (!this.seen) return; this.seen = false; this.kick.fill(0); this.off.fill(0); this.due.length = 0; this.over = 0; this.buf.length = 0; this.lead = null; this.model.root.visible = this.tag.visible = false; if (this.strap) this.unstrap(false); this.unwinch(false); this.untie(false); if (this.g.convoy === this) this.g.convoy = null; this.g.hud.sync(); }
+  lose() { if (!this.seen) return; this.seen = false; if(this.fibres)this.fibres.lines.visible=false; this.kick.fill(0); this.off.fill(0); this.due.length = 0; this.over = 0; this.buf.length = 0; this.lead = null; this.model.root.visible = this.tag.visible = false; if (this.strap) this.unstrap(false); this.unwinch(false); this.untie(false); if (this.g.convoy === this) this.g.convoy = null; this.g.hud.sync(); }
   // Voice chat: this driver is talking, or has stopped.
   talk(on) { if (on === !!this.talking) return; this.talking = on; this._plate(); }
   // How good their connection is (0 to 3), on the plate. The other half of a split screen has none.
@@ -147,6 +163,14 @@ export class RemoteRig {
       if (on) { wh.surf = this.w.surface(wh.px, wh.pz); wh.water = this.w.waters.length || this.w.sea != null ? this.w.waterDepth(wh.px, wh.pz, wh.py) : 0; if (wh.water > 0.02) wet = true; } else wh.water = 0;
     }
     v.wade = wet ? 0.3 : 0; if (v.tracks) v.tracks.follow(W);
+    if(v.rig.slinger){
+      if(B.length>=44){
+        const k=v.tracks,bits=B[38];k.ground=!!(bits&8);k.wall=bits&4?{}:null;
+        k.charge=B[39];k.burst=B[40];k.kick=B[41];k.flip=B[42];k.fire=B[43];k.throwTime=-B[43];
+        for(let i=0;i<2;i++)k.web[i]=bits&(1<<i)?{point:B.slice(27+i*3,30+i*3)}:null;
+      }
+      return;
+    }
     if (v.gun && A.length > 32 && B.length > 32) { let d = B[27] - A[27]; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; v.gun.yaw = A[27] + d * f; v.gun.el = L(28); if (B.length > 43) v.gun.thrown = [B[41], B[42], B[43]]; }
     if (v.tool && A.length > 43 && B.length > 43) v.tool.hear([A[41], A[42], A[43]], [B[41], B[42], B[43]], f);
     this.firing = B[38] || 0; if (!v.gun && A.length > 40 && B.length > 40) { const S = v.sight || (v.sight = { yaw: 0, el: 0, far: 90, aim: null, off: false }); S.yaw = L(39); S.el = L(40); }
@@ -239,11 +263,12 @@ export class RemoteRig {
     this.own *= 0.97; const hit = real ? touch(me, real) : this._ram(); if (hit > 1.5) { me._hit((hit - 1.5) * 3, "rig"); if (real) real._hit((hit - 1.5) * 3, "rig"); }
     return note;
   }
-  sync() { if (this.seen) this.model.sync(this.inp); }
+  sync() { if (this.seen) this.model.sync(this.inp); if(this.fibres){this.fibres.lines.visible=this.seen;if(this.seen)this.fibres.draw(this.model,this.veh.tracks);} }
   dispose() {
     for (const h of this.g.husks ? this.g.husks.slice() : []) if (h.of === this) h.clear();
     if (this.strap) this.unstrap(false); this.unwinch(false); this.untie(false);
     this.g.scene.remove(this.tag); for (const t of this._plates ? this._plates.values() : [this.tag.material.map]) t.dispose(); this.tag.material.dispose();
+    this.fibres?.dispose();
     this.model.dispose && this.model.dispose();
   }
 }
