@@ -1,14 +1,31 @@
-# Rig Hero | Kestrel
-Branch codex/web-slinger from 74e770f. Development only.
-Stage 1 | js/physics.js dispatches only flagged rigs to js/sling.js.
-Fixed-step running, jump buffer, coyote time, landing and dodge. No selection yet.
-Next add ropes, surface probes, art, controls, derby and verification. No device tests yet.
+# Kestrel | Rig Hero development handoff
 
-Stages 2–3 | sling-sites.js indexes city footprints, trees and terrain. sling.js handles independent reeling ropes and staggered launch release. node tools/rig-hero/sling-check.mjs passed synthetic street checks for jump, occlusion, each hand, velocity continuity and launch.
-Stage 4 | Surface contact, perimeter corner arcs, cliff sampling and roof mantles in sling.js. Synthetic corner and rooftop checks passed after correcting lateral sign. Sloped roofs use flat top. No ceiling traversal.
-Stage 5 | Kestrel under More. rigs.js, rig-model.js, sling-model.js, art/rigs/kestrel.webp. Blender inspected 12 poses from actual CPU-skinned geometry. Revised brace, optics and pose reset. Needs game integration. Chromium binary missing.
-Stage 6 | sling-play.js, game.js, city.js, pad-ui.js. Existing stick + trigger input, touch/drag arbitration, camera probes and HUD. Salt Lake has 207 footprints at least 25m tall, Boston 567. No extra city required. Pending combat, effects and end-to-end tests.
-Stage 7 | sling-combat.js, sling-sites.js, sling-play.js, sling.js, city.js, game.js. Simulated moving target kick, snare, break, bomb links, analog triggers and buttons passed. Physical devices untested. Derby strike uses existing cannon damage channel. Networked tethers pending.
-Stage 8 | sling-fx.js, sling-play.js, game.js, garage-view.js, app.js. Pooled fibre geometry, audio via Sound.gate, vibration, camera and selection details. Syntax and Node suite passed. Not listened to on device.
-Stage 9 first pass | remote.js sends wall, web and pose state in the existing tool-sized packet. sling-city.mjs runs real World heights, city geometry, Vehicle, model and pack/receive for Salt Lake and Boston. 41-rig finite speed smoke check. Tuned high anchors, ground brace and limb IK. Still need live validation.
-Follow-up | derby.js and derby-link.js replicate tether and strike impulses. sling-input.mjs checks mock multitouch, real Pads.poll on a synthetic Xbox pad, camera math and two in-memory DerbyLink peers. More controls, trail clock, wall transitions, limb animation and damage checks. Needs real device review before merge.
+Only codex/web-slinger, from main 74e770f. No merge, PR or deployment. Stages 1–8 have development implementations. Stage 9 has local integration tests and simulated peers. Browser, hardware and online acceptance remain open. Last gameplay checkpoint 5f1b028.
+
+## Try it
+
+Garage → More → Kestrel. Start in Downtown Salt Lake City (k20) or Boston Freedom Trail (k21). These maps already have 207 and 567 buildings at least 25 m tall, respectively. No separate training map.
+
+- Xbox uses left stick to move or crawl, right to aim, LT and RT to reel independently. Hold both for up to .95 s then release together (140 ms tolerance). A jumps or detaches, B flips, X strikes close, Y web-kicks, LB snares, RB fires a bomb. Stick clicks sprint and recenter.
+- Keyboard uses WASD, Shift, arrows, Q/E or mouse buttons, Space, B, X, Y, F/G and C in the same order. Backspace resets.
+- Touch uses the movement stick and full deflection to sprint, a swipe for camera, a tap or hold for a direct shot, L/R to swing, Jump, Flip, Snare and Burst. Hold Snare to bias the second anchor with the camera.
+- Derby weapons must be enabled. Moving traffic also accepts physical impulses. Tethers last up to 4 s and break at 4 m extension. Kick damage uses the existing cannon strike channel.
+
+## Changed files
+
+Under client/games/rig-hero/js, physics.js dispatches to sling.js at 240 Hz. sling-sites.js indexes city outlines and terrain/tree probes. city.js keeps point obstacles and traffic while the controller handles walls and roofs. sling-model.js and rig-model.js build and pose a procedural skinned suit. rigs.js, garage-view.js, app.js and art/rigs/kestrel.webp cover selection. game.js, pad-ui.js, sling-play.js and sling-fx.js cover input, camera, HUD, particles, gate-routed audio and web draws. sling-combat.js, derby.js, derby-link.js and remote.js handle combat and numeric pose/derby reports. No server changes.
+
+## Verification
+
+From the repository root run each with Node 24.
+
+- node tools/rig-hero/sling-check.mjs — passed synthetic street, jump, occlusion, hand independence, slack, release continuity, ground and air launch, staggered triggers, jump off, wall pull, corner, mantle, moving kick and elastic weapon checks.
+- node tools/rig-hero/sling-city.mjs — passed 9 s scripted routes per model setting in both cities using real World, first near pack, city footprints, Vehicle, three.js skeleton, line buffers and remote pose round trips. Eight successful sampled attachments in each run. K20 reached a roof. Also smoke tested every rig. A separate 30-step check compared positions and velocities for all 40 pre-existing rigs with the starting physics and matched exactly.
+- node tools/rig-hero/sling-input.mjs — passed simulated pointers, blur, two camera aspects, Damage reset, placement, injected Xbox button and axis data through Pads.poll and two in-memory DerbyLink peers.
+- Blender renders inspected from actual deformed mesh in bind and action poses. Refined mask, seam details, stance, hand/foot IK, launch and weapon poses. Motion study used scripted K20 simulation and simplified scenery before final detail and timing tweaks.
+
+## Next session
+
+Continue on this branch. Read docs/rig-hero.md and this file first. Run the three checks, then exercise the real Garage → More → Kestrel path on a WebGL browser. Capture the selection screen and all actions with terrain, web effects and HUD. Check iPhone portrait and landscape including gestures around safe areas, controller rumble, audio mix, respawn and damage, two live clients including a host change, Low/Medium/High frame times and shader compilation. Review the captures and tune before seeking Matt’s approval. Never push to main without that approval.
+
+Chromium lacked its binary and WebKit lacked a working display here. No real browser gameplay, layout, device, GPU or network sign-off. The poses use procedural blends and IK. Roofs approximate pitched shapes with flat tops, cliff traversal uses terrain slopes, overhangs and ceilings are unsupported, and occlusion breaks a strand instead of wrapping. Test concave corners, short roof lips, tree clearance, long free swings, avatar damage labels inherited from tracked rigs, rapid camera turns and wall-to-web transitions. Medium and High share the denser suit. Split-screen and live server relay of new derby records remain unverified.
