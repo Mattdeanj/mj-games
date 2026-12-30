@@ -127,7 +127,7 @@ export const RIGS = [
   R("porsche-gt3-rs", "Porsche 911 GT3 RS", "992", { mass: 1450, wb: 2.457, track: 1.6, tire: 28, tq: 7400, kw: 386, low: 1, travel: 0.09, clr: 0.1, steer: 33,
     rearW: 0.52, type: "sports", pave: 1.2, aero: 1.35, aeroMax: 0.7, vmax: 82, cg: 0.42, color: "#f3f3f1", fo: 1.04, ro: 1.075, w: 1.9, hood: 0.78, belt: 0.86, roof: 1.322, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, diffR: 0.1, wheelScale: [0.94, 1.03] }),
   R("corvette-zr1x", "Chevrolet Corvette", "ZR1X", { mass: 1815, wb: 2.722, track: 1.65, tire: 27, tq: 17000, kw: 932, low: 1, travel: 0.09, clr: 0.1, steer: 33,
-    rearW: 0.52, type: "sports", pave: 1.18, aero: 0.78, aeroMax: 0.35, vmax: 104, cg: 0.44, color: "#d7281f", fo: 0.98, ro: 1.0, w: 2.025, hood: 0.8, belt: 0.86, roof: 1.234, ws: 1.2, rake: 0.8, tail: 0.5, ev: false, art: true, diffR: 0.1, wheelScale: [0.98, 1.03] }),
+    rearW: 0.52, type: "sports", pave: 1.18, aero: 0.78, aeroMax: 0.35, vmax: 104, cg: 0.44, color: "#ff580e", fo: 0.98, ro: 1.0, w: 2.025, hood: 0.8, belt: 0.86, roof: 1.234, ws: 1.2, rake: 0.8, tail: 0.5, ev: false, art: true, diffR: 0.1, wheelScale: [0.98, 1.03] }),
   // The tank (the owner, 2026-12-28: "like an American Army tank"). `tracks`: it runs on them (js/tracks.js). n rollers a side, sag how far their springs are
   // wound at rest, w how wide
   // a track is, and at each end the wheel the track goes round: how far beyond the last roller, how high its middle is, its radius with the

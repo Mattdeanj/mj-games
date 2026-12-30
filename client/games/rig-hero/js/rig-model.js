@@ -383,7 +383,7 @@ export function buildRig(rig, veh, gear, scene) {
   const tail = finishes.get("Tail"),
     rim = finishes.get("Rim");
   const rsFlap = rig.id === "porsche-gt3-rs" && shell.getObjectByName("RSFlap");
-  if (rsFlap) {
+  if (rsFlap || rig.id === "corvette-zr1x") {
     // Local diagonal twill, filtered out once the threads are smaller than a pixel.
     const carbon = finishes.get("Carbon");
     carbon.customProgramCacheKey = () => "rs-weave";
