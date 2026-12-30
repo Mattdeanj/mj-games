@@ -156,7 +156,7 @@ export const RIGS = [
   // An AH-64D: 15.06 m of fuselage, a 14.63 m rotor whose hub is 3.6 m up, 8,006 kg, two T700s of 1,890 hp, 182 mph flat out (Wikipedia, army.mil). `wb` is only a length to hang the four
   // readings on, with the mast over the middle of it. rotor: radius of the rotor; mast: how high it turns; tail: how far back the tail rotor is. `sticks`: two sticks and no pedals.
   // `yard`: too big for the garage, it stands outside.
-  R("kestrel", "Kestrel", "Web slinger · twin filament launchers", { slinger:true, wb:.48,track:.46,tire:12,tq:420,kw:8,low:1,travel:.12,clr:.12,steer:42,type:"web slinger",vmax:54,cg:.96,cd:.6,sharp:.8,hNose:.6,hTail:.6,color:"#f85130",fo:.12,ro:.12,w:.68,hood:1.2,belt:1,roof:1.89,ws:.3,rake:.3,tail:.2,ev:true,art:true,tracks:{slinger:true},armor:.15,sticks:true }), 
+  R("kestrel", "Kestrel", "Web slinger · twin filament launchers", { slinger:true, wb:.48,track:.46,tire:12,tq:420,kw:8,low:1,travel:.12,clr:.12,steer:42,type:"web slinger",vmax:54,cg:.96,cd:.6,sharp:.8,hNose:.6,hTail:.6,color:"#f85130",fo:.12,ro:.12,w:.68,hood:1.2,belt:1,roof:1.89,ws:.3,rake:.3,tail:.2,ev:true,art:true,tracks:{slinger:true},armor:.15,sticks:true }),
   R("apache", "AH-64D Apache", "Attack helicopter", { mass: 8006, wb: 3.0, track: 2.03, tire: 26, tq: 60000, kw: 2818, low: 1, travel: 0.3, clr: 0.85, steer: 46,
     type: "helicopter", vmax: 81, cg: 1.9, cd: 0.5, sharp: 0.8, hNose: 1.05, hTail: 1.5, color: "#4d5140", fo: 4.18, ro: 7.87, w: 2.0, hood: 1.95, belt: 1.95, roof: 3.0, ws: 0.6, rake: 0.6, tail: 0.3, ev: false, art: true, back: 7,
     tracks: { rotor: 7.315, mast: 3.6, tail: 8.95 }, armor: 0.12, cannon: true, sticks: true, yard: true })
@@ -368,7 +368,7 @@ RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), bu
 
 // What cannot go on a tank: anything for tires, axles, wheel springs or another engine. It carries the rest.
 const NOT_ON_TRACKS = /^(tire|lift|tread|axle|susp|eng|tune|ind)-|^(re-gear-kit|portal-axels|traction-boards|air-lockers|beadlock-wheels|coilovers|limited-slip-differential|spare-tire|40s-with-a-lift|roll-cage|v8-swap|thrusters|nitrous|rooftop-tent)$/;
-export const fitsRig = (rig, id) => !(rig && rig.tracks && NOT_ON_TRACKS.test(id));
+export const fitsRig = (rig, id) => !rig?.slinger && !(rig && rig.tracks && NOT_ON_TRACKS.test(id));
 // Gear cards: same ids, names and order as Mud, Steel, and Glory. `drive` says what each does behind the wheel.
 export const GEAR = [
   ["re-gear-kit", "Low Range Kit", "Deeper low range: about a third more pulling force and crawl in 4L, with high range left alone."],      // the Re-Gear Kit card of Mud, Steel, and Glory (same id and picture), renamed here so it is not taken for the Garage's Regear row (the owner, 2026-12-25)

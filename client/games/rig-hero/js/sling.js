@@ -110,7 +110,7 @@ export class Slinger {
     this.scan-=h;this.lock-=h;this.burst-=h;
     const check=this.scan<=0;
     if(check){this.scan=.065;S.refresh(p);}
-    const pressure=[u.left||0,u.right||u.strike||0];
+    const pressure=[u.left||0,u.right||+!!u.strike];
     for(let i=0;i<2;i++) {
       const down=pressure[i]>.08;
       if(down && !this.held[i]){
@@ -118,7 +118,7 @@ export class Slinger {
         if(t) {
           this.web[i]={...t,len:distance(p,t.point),age:0,tension:0};
           this.wall=null;this.emit("attach",.35);
-          if(this.ground && !this.web[1-i] && !pressure[1-i] && t.mode!=="kick"){v[1]=max(7,v[1]);this.ground=false;}
+          if((this.ground||p[1]-this.veh.cgH-this.veh.world.height(p[0],p[2])<.1 && v[1]<=0) && !this.web[1-i] && !pressure[1-i] && t.mode!=="kick"){v[1]=max(11,v[1]);this.ground=false;}
         }
       }
       if(!down && this.held[i] && this.web[i]) {
@@ -170,7 +170,7 @@ export class Slinger {
     const b = this.veh, {p,v} = b, u = input.sling || {}, a = u.yaw ?? this.yaw;
     const x = input.way?.x || 0, y = input.way?.y ?? (input.drive || 0);
     const dx = cos(a)*x + sin(a)*y, dz = sin(a)*x - cos(a)*y;
-    const stride = u.sprint ? 12 : 7;
+    const stride = this.charge && this.ground ? 0 : u.sprint ? 12 : 7;
     this.ropes(h,u);
     this.cool -= h; this.flip = max(0,this.flip-h); this.land = max(0,this.land-h);
     this.grace = this.ground ? .1 : this.grace-h;
@@ -184,7 +184,7 @@ export class Slinger {
       this.cool = .85; this.flip = .52;
       v[0] += 7*sin(a); v[2] -= 7*cos(a); if (this.ground) v[1] = 5;
     }
-    if (this.ground && !this.flip && !this.web.some(Boolean)) {
+    if (this.ground && !this.flip && (!this.web.some(Boolean)||this.charge)) {
       const r = min(1,h*48/max(.01,hypot(stride*dx-v[0],stride*dz-v[2])));
       v[0] += (stride*dx-v[0])*r; v[2] += (stride*dz-v[2])*r;
     } else {

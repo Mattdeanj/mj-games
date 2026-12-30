@@ -67,7 +67,7 @@ export function buildKestrel(v,low=false){
       const rows=[];
       for(let i=0;i<=14;i++){
         const t=i/14, k=sin(PI*t)**.65, X=.009+.089*t;
-        rows.push([1.678+.076*t,(rim?.028:.022)*k,(rim?.015:.012)*k,s*X,-.14+.062*t*t-(rim?0:.009)]);
+        rows.push([1.678+.076*t,(rim?.028:.022)*k,(rim?.015:.012)*k,s*X,-.135+.060*t*t-(rim?0:.006)]);
       }
       section(head,rim?dark:white,rows);
     }
@@ -97,6 +97,24 @@ export function buildKestrel(v,low=false){
   skin.bind(new T.Skeleton(bones));skin.castShadow=skin.receiveShadow=true;skin.frustumCulled=false;
   const Q=new T.Quaternion(),E=new T.Euler(),A=new V(),B=new V();
   let prev=-1;
+  // Analytic two-link solve. Place diagonal pairs on the contact plane,
+  // lifting the travelling hand and foot clear during their recovery stroke.
+  const pole=new V(),jointAim=new V(),tip=new V(),offset=new V();
+  function plant(upper,lower,x,y,z,s,arm,blend){
+    const a=lower.position.length(),b=arm?.269:.428;
+    upper.getWorldPosition(A);root.localToWorld(tip.set(x,y,z));
+    upper.parent.getWorldQuaternion(Q).invert();
+    offset.copy(tip).sub(A).applyQuaternion(Q);
+    const d=max(.01,min(a+b-.001,offset.length()));
+    B.copy(offset).normalize();offset.copy(B).multiplyScalar(d);
+    pole.set(s,arm?-.7:.37,arm?.44:-.4);
+    pole.addScaledVector(B,-pole.dot(B)).normalize();
+    const along=(d*d+a*a-b*b)/(2*d);
+    jointAim.copy(B).multiplyScalar(along).addScaledVector(pole,Math.sqrt(max(0,a*a-along*along)));
+    upper.quaternion.slerp(Q.setFromUnitVectors(down,B.copy(jointAim).normalize()),blend);
+    B.copy(offset).sub(jointAim).normalize().applyQuaternion(Q.copy(upper.quaternion).invert());
+    lower.quaternion.slerp(Q.setFromUnitVectors(down,B),blend);
+  }
   function sync(){
     const t=v.time||0,S=v.tracks,dt=prev<0?1:max(0,t-prev),blend=1-Math.exp(-19*dt);prev=t;
     const pose=(b,x,y=0,z=0)=>b.quaternion.slerp(Q.setFromEuler(E.set(x,y,z)),blend);
@@ -111,10 +129,16 @@ export function buildKestrel(v,low=false){
       const {arm,elbow,hand,leg,knee,foot,s}=l,f=s*sin(phase),w=S.web[i];
       let thigh=.09+run*(.76*f+.24)+brace*1.03,bend=-.14-run*max(0,.88-s*cos(phase))-1.54*brace;
       if(air){thigh=.44+s*.46+.28*sin(t*4);bend=-.74-.31*s;}
-      if(fly){thigh=-.54+.35*s;bend=-.5;}
+      if(fly){thigh=-.98+.29*s;bend=-.39;}
       if(kick){thigh=1.4+s*.19;bend=s>0?-.12:-.87;}
-      if(wall){thigh=1.53+.42*f;bend=-2.07+.18*f;}
-      pose(leg,thigh,wall?-.57*s:0,s*(wall?.32:.08+.22*brace));pose(knee,bend);pose(foot,wall?.62:air?-.45:-(thigh+bend)*.69);
+
+      if(wall){
+        const reach=s*cos(phase),lift=.085*max(0,reach);
+        plant(leg,knee,.255*s,-.52+.16*f,-.238+lift,s,false,blend);
+        plant(arm,elbow,.31*s,.78-.148*f,-.30+.085*max(0,-reach),s,true,blend);
+        pose(foot,.74);pose(hand,-.15);for(const finger of l.fingers)pose(finger,0);continue;
+      }
+      pose(leg,thigh,0,s*(.08+.22*brace));pose(knee,bend);pose(foot,air?-.45:-(thigh+bend)*.69);
       if(w){
         arm.getWorldPosition(A);arm.parent.getWorldQuaternion(Q).invert();
         B.fromArray(w.point).sub(A).normalize().applyQuaternion(Q);
@@ -122,8 +146,8 @@ export function buildKestrel(v,low=false){
         pose(elbow,.08);
       }else{
         const shot=i===1 && S.fire>0;
-        pose(arm,shot?1.78:wall?1.97-.29*f:air?.2+s*.54:-.11-f*run*.89,0,s*(wall?.49:air?1.03:.14));
-        pose(elbow,shot?.05:wall?1.22:.24+run*.93);
+        pose(arm,shot?1.78:fly?2.63:air?.2+s*.54:-.11-f*run*.89,0,s*(fly?.29:air?1.03:.14));
+        pose(elbow,shot||fly?.05:.24+run*.93);
       }
       pose(hand,w?.13:.05);for(const f of l.fingers)pose(f,0,0,wall||w?0:-s*.83);
     }

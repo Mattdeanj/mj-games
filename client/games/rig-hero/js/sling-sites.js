@@ -95,7 +95,8 @@ export class Sites {
       const error=Math.abs(Math.atan2(y,r)-pitch);
       if(ahead<(aim?.87:.23) || (car && ahead<.88) || (other && lateral<.06))return;
       const momentum=(v[0]*x+v[2]*z)/r;
-      const score=ahead*3-error*(aim?5:1.4)+lateral*(car?0:aim?.1:1.25)+min(.5,y/44)-Math.abs(d-31)*.019+momentum*.009+(car?(u.strike?5:1.3)-.035*d-2*Math.abs(lateral):0);
+      const clearance=aim||car?0:min(1.65,y*.094)-max(0,Math.abs(momentum)*.55-r)*.1;
+      const score=clearance+ahead*3-error*(aim?5:1.4)+lateral*(car?0:aim?.1:1.25)+min(.5,y/44)-Math.abs(d-31)*.019+momentum*.009+(car?(u.strike?6:3.15)-.035*d-2*Math.abs(lateral):0);
       choices.push({point,obj,mode,car,score});
     };
     for(const c of targets) offer(c.p,c,"kick",c);
@@ -105,7 +106,7 @@ export class Sites {
         for(const e of b.edges) {
           const x=p[0]-e.x,z=p[2]-e.z,dist=x*e.nx+z*e.nz;
           if(dist<.25 || dist>90) continue;
-          const along=(x*e.dx+z*e.dz+28*(fx*e.dx+fz*e.dz))/(e.L*e.L);
+          const along=(x*e.dx+z*e.dz+min(48,28+hypot(v[0],v[2])*.42)*(fx*e.dx+fz*e.dz))/(e.L*e.L);
           const k=max(.02,min(.98,along)),X=e.x+e.dx*k,Z=e.z+e.dz*k;
           const r=hypot(X-p[0],Z-p[2]), frontal=-(fx*e.nx+fz*e.nz)>.87;
           const h=min(b.top-.15,p[1]+(frontal && pitch<.12?2:max(9,r*.72)));
