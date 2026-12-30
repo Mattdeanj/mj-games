@@ -92,6 +92,9 @@ const SPIN_OVER = [1, 0.25], SPIN_ROAD = 0.8, SOFT_UP = [0.6, 0.55];
 const KICK = 0.84, UP_FOOT = 0.75, LOCKED = 20, STALL = 4;
 // UP_LAST: floored on pavement, an engine that makes its power at the top (from PEAK_LATE of the redline up) is run out to this share of
 // the redline before the change, just short of the limiter. The rest change at 0.96: past their peak more revs only cost speed.
+// CLIMB_*: the power the next gear up must have over what the hill takes, the margin under which it looks for a lower one, the most revs
+// that one may start at, and how long (s) the foot must have been down: what the hill takes is judged over half a second.
+const CLIMB_WAIT = 0.6, CLIMB_UP = 1.12, CLIMB_DOWN = 1.04, CLIMB_X = 0.92;
 const UP_LAST = 0.985, PEAK_LATE = 0.88;
 const FOOT_HOLD = 1, FOOT_FALL = 0.35, HOLD_FROM = 5;
 export class Gearbox {
@@ -113,6 +116,7 @@ export class Gearbox {
     const i0 = this.idle / this.red; this.xL = this.kind === "auto" || !curve || curve.ev ? i0 + 0.3 : Math.max(i0 + 0.2, Math.min(0.6, curve.xT * 0.85));
     this.loose = false; this.split = false; this.road = 0; this.soft = false; this.held = false;      // set by the driving model: off the pavement, the rig's own speed (m/s), a loose-ground mode picked. held: keeping a gear because the tyres are spinning
     this.upMost = curve && !curve.ev && curve.xP >= PEAK_LATE ? UP_LAST : 0.96;
+    this.cv = curve && !curve.ev ? curve : null; this.need = 0;      // need: the share of its peak power that would hold the speed it has (set by the driving model; 0: not known)
     this.lc = false; this.xLC = this.kind === "auto" || !curve || curve.ev ? this.xL : Math.max(this.xL, Math.min(0.85, curve.xT));      // launch control's revs: where the torque peaks
   }
   // the ratio of gear g (reverse is about as short as first), and the road speed that puts it on the redline
@@ -128,6 +132,7 @@ export class Gearbox {
     if (!this.K) { this.x += (Math.min(1, v / top) - this.x) * Math.min(1, 12 * h); return this.x; }      // electric: one gear, revs are road speed
     const K = this.K, N = this.gears, at = g => v / this.vr(g, top);
     this.held = !this.manual && !this.backing && (this.loose || !low && !this.split) && this.g >= 1 && v - this.road > SPIN_OVER[0] + SPIN_OVER[1] * this.road && this.road / this.vr(this.g, top) < SPIN_ROAD * thr;
+    this.floorT = thr > 0.9 ? (this.floorT || 0) + h : 0;
     if (this.hold > 0) this.hold -= h; if (this.noUp > 0) this.noUp -= h;
     this._v = v; this._top = top; this._thr = thr; const own = this.manual;
     // how it is being driven: up with the foot at once, down again only after a while off it
@@ -142,10 +147,13 @@ export class Gearbox {
       const st = this.g > 1 ? this.rat(this.g - 1) / this.rat(this.g) : 1.5;      // the step to the next gear down
       // down when a lower gear would still sit under the change-up point with room to spare; under braking, sooner
       const down = Math.max(up / st * (!low && !this.loose && thr > 0.9 ? KICK : 0.72), brake > 0.2 && thr < 0.1 ? K.brake : 0);
+      // Floored on a climb it uses the gear that pulls: no change up into one that could not hold the speed, and down one that has more to give.
+      const pw = g => this.cv.pn(Math.min(1, at(g))), climb = this.cv && !low && thr > 0.9 && this.need > 0, stay = climb && this.g < N && pw(this.g + 1) < this.need * CLIMB_UP;
+      const drop = climb && this.floorT > CLIMB_WAIT && this.g > this.lo && x * st < CLIMB_X && pw(this.g) < this.need * CLIMB_DOWN && pw(this.g - 1) > pw(this.g) * 1.08;
       let dir = 0;
       // no changing up while braking or just after changing down, unless the engine is about to run out of revs
-      if (this.g < N && !this.held && (x > Math.max(0.97, last) || (x > up && brake < 0.1 && this.noUp <= 0))) dir = 1;
-      else if (this.g > (low ? 1 : this.lo) && x < down && x * st < 0.95) dir = -1;
+      if (this.g < N && !this.held && !stay && (x > Math.max(0.97, last) || (x > up && brake < 0.1 && this.noUp <= 0))) dir = 1;
+      else if (this.g > (low ? 1 : this.lo) && (drop || x < down && x * st < 0.95)) dir = -1;
       if (dir < 0) this.noUp = 1.6;
       if (dir) { this.hard = dir > 0 && thr > 0.5 && v > 4 ? this.kind : 0; this.from = this.x; this.g += dir; this.dir = dir; this.n++; this.shiftLen = this.shiftT = K.t * (dir > 0 ? 1 : 0.8); this.hold = this.shiftT + (dir > 0 ? 0.3 : 0.16); }
     }
