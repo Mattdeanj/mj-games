@@ -5842,6 +5842,10 @@ How it works now, high range only (low range, where obstacles are graded, drives
 | corvette-zr1x | 2.1, (9.2) | 2.1, (9.2) | Car and Driver |
 | m1-abrams | 7.2 | 7.2 | globalsecurity.org (0 to 20) |
 
+Run out to the redline (`UP_LAST`, `PEAK_LATE` in `js/gearbox.js`; owner, 2026-12-30: "I wonder if it was shifting around 6,000 RPM instead of its
+9,000 RPM red line"): it was not, the GT3 RS changed at 8,430 to 8,630, but every rig stopped at 91 to 96% of its redline. Floored on pavement, an engine that
+makes its power at the top now changes at 98.5% (the GT3 RS at 8,630 to 8,860). Engines whose power peaks earlier (4Runner, GX, Cherry Bomb, Grave Digger) still change at 96%.
+
 Estimated, no road test found: K5 with the 350 (12.5, from 11.9 for the 400 V8), Willys, Unimog, Supra at 1,000 hp, Hitch, Cherry Bomb, Tumbler, buggy,
 Batpod, RB1, Delta S4. The Cybertruck's quarter mile and the redline of some rigs are from memory. The DB5's and Grenadier's low `PULL` shares stand for
 gross ratings and losses together. Consequences of real gearing: the Grave Digger is out of revs at 72 mph (it did 156; low range still runs to its old 90), the Unimog at 66, the Humvee at 76.
