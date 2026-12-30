@@ -140,6 +140,12 @@ node client/games/rig-hero/tests/trip.mjs            # the trail menu: every tra
   there Settings says how to add the game to the home screen, where `manifest.webmanifest` (`display: fullscreen`) and the
   `apple-mobile-web-app-capable` tag open it with no browser bars.
 - Not checked on a real iPhone or iPad: the checks run in headless Chrome with a touch screen emulated.
+- **The strip at the bottom** (owner, 2026-12-29): opened from an iPhone's home screen, the page started 59 px (one status bar) short
+  of the bottom, upright or sideways, until the phone was turned. It is an iOS fault that comes with the `black-translucent` status bar (WebKit bugs
+  301994, 313800, 336512). `innerHeight`, `100%` and `100dvh` are all short, so a fixed box cannot reach the strip; a page that is itself
+  `100vh` tall makes iOS give it the whole screen. So in the installed game `html` and `body` are in the flow and `100vh` tall
+  (`css/app.css`). Keep them so, and do not measure the screen once: the height changes just after opening. Check: `tests/home-screen.mjs`
+  (the rule only; Chrome does not have the fault). Taking `black-translucent` out would need the icon added again, which can wipe the saved game.
 
 ## Back (`js/back.js`; owner, 2026-12-29: "The back button doesn't work very well or very consistently while navigating through the menus")
 
