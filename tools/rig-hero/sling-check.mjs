@@ -15,3 +15,8 @@ for(const hand of ['left','right']){
 b.p=[0,1,0];b.v=[0,0,0];s.reset();step(10);step(250,{left:1,right:1});
 assert(s.charge>.99);assert(s.web[0].point[0]<0 && s.web[1].point[0]>0);
 step(20,{right:1});step(1);assert(b.v[2]<-39 && b.v[1]>9);console.log('launch',b.v);
+b.p=[0,1,0];b.v.fill(0);s.reset();step(380,{},{x:1});
+assert(s.wall);step(220,{},{y:1});assert(b.p[1]>4);
+step(780,{},{x:1});console.log('corner',b.p,s.wall?.nx,s.wall?.nz);assert(s.wall && Math.abs(s.wall.nz)>.99);
+step(1500,{},{y:1});assert(s.ground && b.p[1]===31);
+step(400,{},{y:1});assert(b.p[1]===31);

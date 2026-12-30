@@ -12,9 +12,96 @@ export class Slinger {
     this.yaw = this.veh.heading(); this.ground = false; this.phase = 0;
     this.jump = this.grace = this.buffer = this.land = this.flip = this.cool = 0;
     this.events = []; this.web = [null,null]; this.wall = null; this.charge = 0;
-    this.held=[0,0]; this.lock=0; this.wait=0; this.burst=0; this.scan=0; this.buffer=0;
+    this.free=0;     this.held=[0,0]; this.lock=0; this.wait=0; this.burst=0; this.scan=0; this.buffer=0;
   }
   stand() {}
+  // Follow the perimeter by arc length. On convex corners rotate the contact
+  // normal through the gap between the offset planes instead of cutting across.
+  crawl(h,x,y) {
+    const b=this.veh,{p,v}=b,W=this.wall;
+    if(this.buffer>0) {
+      v[0]=W.nx*8;v[1]=9;v[2]=W.nz*8; this.buffer=0;
+      this.wall=null;this.free=.28;this.emit("jump");return;
+    }
+    this.phase+=hypot(x,y)*h*6;
+    if(W.cliff) {
+      const speed=h*3;
+      p[0]+=(W.nz*x-W.nx*y/W.slope)*speed;
+      p[2]+=(-W.nx*x-W.nz*y/W.slope)*speed;
+      p[1]=b.world.height(p[0],p[2])+b.cgH;
+      this.wall=this.cliff();
+      return;
+    }
+    let e=W.e;
+    if(W.mantle) {
+      W.mantle+=h/.42;
+      const t=min(1,W.mantle),r=.34-1.12*t*t*(3-2*t);
+      p[0]=e.x+e.dx*W.k+r*e.nx;p[2]=e.z+e.dz*W.k+r*e.nz;
+      p[1]=e.block.top+b.cgH-.85*(1-t)**2;
+      if(t===1){this.wall=null;this.ground=true;}
+      return;
+    }
+    const dir=Math.sign(e.dz*e.nx-e.dx*e.nz);
+    const step=-x*dir*3.7*h;
+    if(W.turn) {
+      const t=W.turn;
+      t.a+=step*t.sign/.34;
+      if(t.a>=Math.abs(t.angle)){W.e=t.to;W.k=t.sign>0?0:1;W.turn=null;}
+      else if(t.a<0) W.turn=null;
+      else {
+        const a=t.a*Math.sign(t.angle);
+        W.nx=e.nx*cos(a)-e.nz*sin(a); W.nz=e.nz*cos(a)+e.nx*sin(a);
+      }
+    } else {
+      W.k+=step/e.L;
+      if(W.k<0 || W.k>1) {
+        const sign=W.k<0?-1:1,to=sign>0?e.next:e.prev;
+        W.k=sign>0?1:0;
+        W.turn={sign,to,a:0,angle:atan2(e.nx*to.nz-e.nz*to.nx,e.nx*to.nx+e.nz*to.nz)};
+      }
+    }
+    e=W.e;
+    if(!W.turn){W.nx=e.nx;W.nz=e.nz;}
+    p[0]=e.x+e.dx*W.k+.34*W.nx;p[2]=e.z+e.dz*W.k+.34*W.nz;
+    p[1]+=y*h*4.5;
+    if(p[1]>=e.block.top && y>0)W.mantle=.001;
+    else if(p[1]<=b.world.height(p[0],p[2])+b.cgH && y<0){this.wall=null;this.free=.25;}
+  }
+  cliff() {
+    const b=this.veh,[x,,z]=b.p,w=b.world;
+    const nx=(w.height(x-.25,z)-w.height(x+.25,z))*2;
+    const nz=(w.height(x,z-.25)-w.height(x,z+.25))*2;
+    const slope=hypot(nx,nz);
+    if(slope>1.45)return {cliff:true,nx:nx/slope,nz:nz/slope,slope};
+  }
+  surface(floor,dx,dz) {
+    const b=this.veh,{p,v}=b;
+    for(const block of this.sites.blocks||[]) {
+      if(p[1]+.7<block.bottom)continue;
+      if(p[1]-b.cgH>=block.top-.24) {
+        if(inside(block,p[0],p[2]))floor=max(floor,block.top+b.cgH);
+        continue;
+      }
+      for(const e of block.edges) {
+        const x=p[0]-e.x,z=p[2]-e.z,d=x*e.nx+z*e.nz;
+        if(d<-.04 || d>.34)continue;
+        const k=(x*e.dx+z*e.dz)/(e.L*e.L);
+        if(k<0 || k>1)continue;
+        const speed=v[0]*e.nx+v[2]*e.nz;
+        p[0]+=(.34-d)*e.nx;p[2]+=(.34-d)*e.nz;
+        if(this.free<=0 && (speed<-.4 || dx*e.nx+dz*e.nz<-.2 || this.web.some(Boolean))) {
+          this.wall={e,k,nx:e.nx,nz:e.nz}; this.web.fill(null);this.charge=0;v.fill(0);
+          this.emit("grip",.3);return -Infinity;
+        }
+        if(speed<0){v[0]-=speed*e.nx;v[2]-=speed*e.nz;}
+      }
+    }
+    if(!this.wall && this.free<=0 && p[1]<=floor+.02 && hypot(dx,dz)>.3) {
+      const c=this.cliff();
+      if(c && dx*c.nx+dz*c.nz<-.35) {this.wall=c;v.fill(0);this.web.fill(null);}
+    }
+    return floor;
+  }
   ropes(h,u) {
     const {p,v}=this.veh,S=this.sites;
     if(!S)return;
@@ -85,6 +172,8 @@ export class Slinger {
     this.cool -= h; this.flip = max(0,this.flip-h); this.land = max(0,this.land-h);
     this.grace = this.ground ? .1 : this.grace-h;
     this.buffer = u.jump && !this.jump ? .12 : this.buffer-h; this.jump = u.jump;
+    this.free-=h;
+    if(this.wall){this.ground=false;this.grace=0;this.crawl(h,x,y);this.face(this.wall?atan2(-this.wall.nx,this.wall.nz):this.yaw,h);return;}
     if (this.buffer > 0 && this.grace > 0) {
       v[1] = 10; this.buffer = this.grace = 0; this.ground = false; this.emit("jump");
     }
@@ -101,7 +190,8 @@ export class Slinger {
     v[1] -= 17*h;
     const limit = min(1,54/max(1,hypot(...v)));
     for(let i=0;i<3;i++) p[i] += (v[i] *= limit)*h;
-    const floor = b.world.height(p[0],p[2])+b.cgH;
+    let floor = b.world.height(p[0],p[2])+b.cgH;
+    if(this.sites)floor=this.surface(floor,dx,dz);
     const contact = p[1]<=floor+(this.ground?.13:0) && v[1]<=0;
     if(contact) {
       if(!this.ground && v[1]<-3) {
@@ -112,10 +202,14 @@ export class Slinger {
     }
     this.ground=contact;
     const target = hypot(v[0],v[2])>.4 ? atan2(v[0],-v[2]) : this.yaw;
+    this.face(target,h);
+    for(const w of b.wheels) w.contact=contact;
+  }
+  face(target,h) {
+    const b=this.veh;
     const turn = target-this.yaw;
     this.yaw += atan2(sin(turn),cos(turn))*min(1,h*15);
     b.q[0]=b.q[2]=0; b.q[1]=-sin(this.yaw/2); b.q[3]=cos(this.yaw/2); b._basis();
-    for(const w of b.wheels) w.contact=contact;
   }
 }
 const ZERO=[0,0,0];
