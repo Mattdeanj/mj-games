@@ -1,3 +1,4 @@
+import { Filaments,feedback } from "./sling-fx.js";
 import {Combat,trafficTargets} from "./sling-combat.js";
 import * as T from "../vendor/three.module.min.js";
 import {Sites} from "./sling-sites.js";
@@ -17,9 +18,10 @@ export class SlingPlay {
     this.g=g;const s=this.s=g.veh.tracks;
     s.sites=new Sites(g.world,g.city);this.touch={aim:[]};this.pitch=.18;
     this.combat=new Combat(s);
+    this.fx=new Filaments(g.scene,g.settings.quality==="low");
     this.abort=new AbortController();const opts={capture:true,signal:this.abort.signal};
     const hud=g.hud,root=hud.root;
-    for(const el of [hud.dash.el,hud.dashShow,hud.touchEls[1]])el.style.setProperty("display","none","important");
+    for(const el of [hud.tele,hud.dash.el,hud.dashShow,hud.touchEls[1]])el.style.setProperty("display","none","important");
     const box=this.box=document.createElement("div");root.append(box);
     box.style.cssText="position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,clamp(54px,15vw,72px));gap:6px;pointer-events:auto;touch-action:none";
     const status=this.status=document.createElement("div");root.append(status);
@@ -95,6 +97,7 @@ export class SlingPlay {
   }
   camera(dt,snap,aspect){
     const g=this.g,s=this.s,v=g.veh,c=g.camera,a=g.camYaw,p=v.p;
+    this.fx.draw(g.model,s,this.combat);feedback(g,this);
     const speed=this.reduced?0:min(1,v.speed/42),range=(aspect<.9?5.3:4.4)+speed*1.7+(this.reduced?0:s.charge*1.35);
     const pitch=this.pitch-.28,dx=sin(a)*cos(pitch),dz=-cos(a)*cos(pitch),dy=sin(pitch);
     const focus=[p[0],p[1]+.42,p[2]],want=[p[0]-dx*range,focus[1]-dy*range,p[2]-dz*range];
@@ -112,5 +115,5 @@ export class SlingPlay {
       if(!el.hidden){el.style.left=(q.x+1)*50+"%";el.style.top=(1-q.y)*50+"%";}
     });
   }
-  dispose(){this.abort.abort();for(const e of [this.box,this.status,...this.mark])e.remove();}
+  dispose(){this.fx.dispose();this.abort.abort();for(const e of [this.box,this.status,...this.mark])e.remove();}
 }

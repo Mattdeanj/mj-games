@@ -127,6 +127,7 @@ export class GarageView {
     // how it sits on its tyres, and how its wheels hang when the lift takes the weight (dropped for a moment with no floor)
     const pose = () => ({ p: Array.from(veh.p), m: Array.from(veh.m), w: veh.wheels.map(w => ({ x: w.cx, y: w.cy, z: w.cz, on: w.contact })) }), sat = pose();
     FLOOR.y = -20; for (let i = 0; i < 24; i++) veh.step(1 / 60, HOLD); const hung = pose(); FLOOR.y = 0;
+    if(rig.slinger){ veh.tracks.ground=true;veh.speed=0; }
     let model; try { model = buildRig(rig, veh, gear, asset); } catch (e) { console.error(e); return; }
     model.root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
     if (!this.warm) {      // the first picture: the print, or the camp's last picture, stands until its shaders are built
