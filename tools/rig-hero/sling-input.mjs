@@ -26,6 +26,9 @@ for(const aspect of [390/844,844/390]){
   const read=()=>{ctrl.read(.016,inp);return inp.sling;};
   ctrl.camera(.016,true,aspect);assert(g.camera.matrixWorld.elements.every(Number.isFinite));
   const [snare,bomb,jump,dodge,left,right]=ctrl.box.children;
+  veh.tracks.ride={};read();assert.equal(dodge.style.display,"none");
+  ctrl.buttons.melee.onpointerdown({pointerId:9});assert(read().melee);
+  veh.tracks.ride=null;assert(!read().melee);assert.equal(ctrl.buttons.melee.style.display,"none");
   left.onpointerdown({pointerId:1});right.onpointerdown({pointerId:2});jump.onpointerdown({pointerId:3});
   assert(read().left && read().right && read().jump);left.onpointerup();assert(!read().left && read().right);right.onpointerup();jump.onpointerup();
   const event=(type,x,id=4)=>canvas.dispatchEvent(Object.assign(new Event(type),{clientX:x,clientY:250,pointerType:"touch",pointerId:id}));

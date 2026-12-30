@@ -217,7 +217,7 @@ export class Traffic {
     let most = 0;
     for (const c of this.cars) {
       if (!c.on || Math.abs(c.x - v.p[0]) > 9 || Math.abs(c.z - v.p[2]) > 9) continue;
-      const q = c.body || (c.body = { p: [0, 0, 0], v: [0, 0, 0], w: [0, 0, 0], m: [1, 0, 0, 0, 1, 0, 0, 0, 1], body: HALF[c.kind], L: HALF[c.kind][0] * 2, halfTrack: 0.8, cgH: 0.6, a: 9, rig: { roof: 1.5 }, inv: 1 / WEIGHT[c.kind], Iy: WEIGHT[c.kind] * 2 });
+      const q = c.body || (c.body = { traffic:c, p: [0, 0, 0], v: [0, 0, 0], w: [0, 0, 0], m: [1, 0, 0, 0, 1, 0, 0, 0, 1], body: HALF[c.kind], L: HALF[c.kind][0] * 2, halfTrack: 0.8, cgH: 0.6, a: 9, rig: { roof: 1.5 }, inv: 1 / WEIGHT[c.kind], Iy: WEIGHT[c.kind] * 2 });
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), fx = c.tx * k - c.tz * s, fz = c.tz * k + c.tx * s, x = c.x, z = c.z; q.m[0] = -fz; q.m[2] = fx; q.m[6] = -fx; q.m[8] = -fz; q.p[0] = x; q.p[1] = this.city.Y(x, z) + q.cgH; q.p[2] = z;
       q.v[0] = c.tx * c.v + c.kx; q.v[2] = c.tz * c.v + c.kz; q.w[1] = -c.kw; const hit = touch(v, q); if (q.p[0] === x && q.p[2] === z && !hit) continue;
       c.x = q.p[0]; c.z = q.p[2]; c.ox += c.x - x; c.oz += c.z - z; most = Math.max(most, hit);

@@ -7,6 +7,16 @@ export function inside(b,x,z) {
   for(const e of b.edges) if((e.z>z)!=(e.z+e.dz>z) && x<e.x+e.dx*(z-e.z)/e.dz) yes=!yes;
   return yes;
 }
+// Use the rig's actual roof height and local up/right axes. Traffic has a
+// simplified body and reports its position at the middle of the cabin.
+export function roofPoint(c,out,side=0){
+  const h=(c.rig?.roof??c.roof??1.55)-(c.cgH??.82);
+  const x=side*(c.rig?.w??1.8)*.32,m=c.m;
+  out[0]=c.p[0]+(m?m[3]*h+m[0]*x:x);
+  out[1]=c.p[1]+(m?m[4]*h+m[1]*x:h);
+  out[2]=c.p[2]+(m?m[5]*h+m[2]*x:0);
+  return out;
+}
 export class Sites {
   constructor(world, city) {
     this.world=world; this.grid=new Map(); this.cache=[];
@@ -109,7 +119,10 @@ export class Sites {
       if(distance(p,point)<90 && distance(p,point)>1 && other?.obj!==face.block && this.ray(p,point).t>.996)
         return {point,obj:face.block,mode:point[1]>face.block.top-1?"zip":point[1]>p[1]+6?"swing":"pull"};
     }
-    for(const c of targets) offer(c.p,c,"kick",c);
+    for(const c of targets) {
+      if(c.rig?.slinger || c.m && c.m[4]<.65)continue;
+      offer(roofPoint(c,[]),c,"board",c);
+    }
     if(!u.strike) {
       for(const b of this.cache) {
         if(b.post)continue;

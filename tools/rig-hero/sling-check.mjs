@@ -29,7 +29,10 @@ reset();let damage=0;
 const derby={state:"run",setup:{weapons:true},strike:({power})=>damage+=power};
 const tick=(opts={},n=1)=>{while(n--){const u={yaw:0,pitch:0,...opts};step(4,u);combat.step(1/60,u,derby);}};
 for(let i=0;i<80&&!damage;i++){car.p[0]+=1/60;tick({right:1});if(i===10)assert.equal(s.web[1]?.car,car);}
-assert(damage>0 && b.v[1]>0 && car.v[2]<0);console.log('kick',damage);
+assert.equal(s.ride,car);assert.equal(damage,0);
+tick({melee:true});assert(damage>0 && s.ride===car);
+tick({jump:true});assert(b.v[1]>8 && !s.ride);
+console.log("Ride, punch and jump passed");
 reset();tick({cannon:true});tick();assert(combat.lines.length===1);
 const l=combat.lines[0];assert(l.car===car);
 car.p[2]+=2;tick();assert(l.load>0);

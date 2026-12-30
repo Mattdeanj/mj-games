@@ -27,13 +27,15 @@ export class SlingPlay {
     const status=this.status=document.createElement("div");root.append(status);
     status.style.cssText="position:absolute;bottom:5%;left:50%;transform:translateX(-50%);padding:5px 9px;background:#091c2cbf;color:white;border-radius:10px;font:600 11px system-ui;pointer-events:none;white-space:nowrap";
     this.buttons={};
-    for(const [name,title] of Object.entries({cannon:"Snare",bomb:"Burst",jump:"Jump",dodge:"Flip",left:"L",right:"R"})){
+    for(const [name,title] of Object.entries({cannon:"Snare",bomb:"Burst",jump:"Jump",dodge:"Flip",left:"L",right:"R",melee:"Punch"})){
       const b=document.createElement("button");b.textContent=title;box.append(b);this.buttons[name]=b;
       b.style.cssText="touch-action:none;user-select:none;border:1px solid #baf9ff99;font:bold 14px system-ui;color:white;background:#0c223aba;border-radius:40px;height:clamp(39px,8vh,49px)";
       if(title.length===1)b.style.cssText+=";height:56px;font-size:20px;background:#be381dee";
       b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);this.touch[name]=true;b.style.filter="brightness(1.6)";};
       b.onlostpointercapture=b.onpointerup=b.onpointercancel=()=>{this.touch[name]=false;b.style.filter="";};
     }
+    // Reuse the dodge slot while riding, leaving jump and both webs free.
+    Object.assign(this.buttons.melee.style,{display:"none",gridArea:"2 / 2"});
     const canvas=g.app.canvas,pts=new Map();
     const clear=()=>{pts.clear();this.tap=null;this.touch={aim:[]};};
     this.cancelTouches=clear;window.addEventListener("blur",clear,opts);
@@ -87,13 +89,19 @@ export class SlingPlay {
     if(!this.manual && (s.wall || v.speed>5 && !s.web.some(Boolean) && inp.way?.y>.45)){
       const d=s.yaw-g.camYaw;g.camYaw+=atan2(sin(d),cos(d))*min(1,dt*(s.wall?6:1.45));
     }
+    if(!s.ride)this.touch.melee=false;
     const u=inp.sling=controls(g.input,this.touch,g.camYaw,this.pitch);
     if(u.centre){g.camYaw=s.yaw;this.pitch=.18;}
     if(u.sprint && inp.way){const l=hypot(inp.way.x,inp.way.y);if(l && (k.has("ShiftLeft")||k.has("ShiftRight"))){inp.way.x/=l;inp.way.y/=l;}}
     if(g.hud.fingers && inp.way && hypot(inp.way.x,inp.way.y)>.97)u.sprint=true;
     s.targets=g.derby?g.derby.targets(v):g._rigs().filter(q=>q!==v);
     if(!g.derby)trafficTargets(g,s.targets);
-    if(g.derby && !g.derby.setup.weapons)s.targets=[];
+    if(g.derby){
+      if(!g.derby.setup.weapons || g.derby.state!=="run" || g.derby.me?.dmg.dead)s.targets=[];
+      else s.targets=s.targets.filter(q=>!g.derby.cars.find(c=>c.veh===q)?.dmg.dead);
+    }
+    this.buttons.dodge.style.display=s.ride?"none":"";
+    this.buttons.melee.style.display=s.ride?"":"none";
     if(!(this.next>v.time)){
       this.next=v.time+.125;
       this.hints=[0,1].map(i=>s.sites.pick(v.p,v.v,u,i,s.web[1-i],s.targets));
@@ -102,7 +110,7 @@ export class SlingPlay {
       const button=this.buttons[name],remaining=seconds>0?Math.ceil(seconds)+"s":label;
       if(button.textContent!==remaining){button.textContent=remaining;button.style.opacity=seconds>0?".61":"1";}
     }
-    const message=this.combat.lock?"LOCKED · RELEASE":s.charge?"LAUNCH  "+Math.round(s.charge*100)+"%":s.wall?"CLIMB":s.web.some(Boolean)?"LINKED":Math.round(v.speed*3.6)+" km/h";
+    const message=s.ride?(g.hud.fingers&&!P?.connected?"ON ROOF":"ON ROOF · X PUNCH"):this.combat.lock?"LOCKED · RELEASE":s.charge?"LAUNCH  "+Math.round(s.charge*100)+"%":s.wall?"CLIMB":s.web.some(Boolean)?"LINKED":Math.round(v.speed*3.6)+" km/h";
     if(this.status.textContent!==message)this.status.textContent=message;
   }
   camera(dt,snap,aspect){
