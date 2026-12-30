@@ -1,3 +1,4 @@
+import { buildKestrel } from "./sling-model.js";
 import { detailedRig } from "./wrangler.js";
 // Bind one self-contained glTF to the simulation. Ground-space Body and four
 // axle-centred wheel nodes use metres, right/up/back, just like Vehicle.
@@ -43,6 +44,7 @@ export function warmRig(rig) {
 // phone's memory a rig, and six armed rigs in the pit is six of them.
 export const shareKit = () => ({ probe: null, dispose() { if (this.probe) this.probe.then((t) => t && t.dispose()); this.probe = null; } });
 export async function loadRig(rig, { empty = false, showroom = false, low = false, kit = null } = {}) {
+  if (rig.slinger) return {low};
   const hero = isHero(rig);
   // the model, its decoder and the probe are asked for together
   // The parked garage has no distance switch. On High, load the Bronco's
@@ -347,6 +349,7 @@ function liveAxles(shell, wheels, track, independentFront = false) {
 const LIFT_RATE = 8; // how quickly (per second) a wheel settles between the drawn road or pavement and the ground beside it
 const LIFT_RUN = 0.12; // and over how many metres of travel it does so when the rig is moving
 export function buildRig(rig, veh, gear, scene) {
+  if (rig.slinger) return buildKestrel(veh, scene?.low);
   if (rig.tracks) return rig.tracks.legs ? buildWalker(rig, veh, scene) : rig.tracks.rotor ? buildChopper(rig, veh, scene) : buildTank(rig, veh, scene);
   const has = (id) => (gear.has ? gear.has(id) : gear.includes(id));
   const r = veh.r,

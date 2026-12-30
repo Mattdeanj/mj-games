@@ -11,10 +11,12 @@ export class Slinger {
   reset() {
     this.yaw = this.veh.heading(); this.ground = false; this.phase = 0;
     this.jump = this.grace = this.buffer = this.land = this.flip = this.cool = 0;
+    this.kick=this.hurt=this.fire=0;
     this.events = []; this.web = [null,null]; this.wall = null; this.charge = 0;
     this.free=0;     this.held=[0,0]; this.lock=0; this.wait=0; this.burst=0; this.scan=0; this.buffer=0;
   }
   stand() {}
+  follow(wheels) { this.ground=wheels.some(w=>w.contact);this.phase=wheels[0].roll; }
   // Follow the perimeter by arc length. On convex corners rotate the contact
   // normal through the gap between the offset planes instead of cutting across.
   crawl(h,x,y) {
@@ -203,7 +205,7 @@ export class Slinger {
     this.ground=contact;
     const target = hypot(v[0],v[2])>.4 ? atan2(v[0],-v[2]) : this.yaw;
     this.face(target,h);
-    for(const w of b.wheels) w.contact=contact;
+    for(const w of b.wheels) { w.contact=contact; w.c=contact?.04:0; w.roll=this.phase; w.px=p[0];w.py=p[1]-b.cgH;w.pz=p[2];w.N=contact?w.nStatic:0;w.surf=b.world.surface?.(p[0],p[2])||0; w.cx=p[0]+w.lx; w.cy=p[1]-b.cgH+b.r; w.cz=p[2]+w.lz; }
   }
   face(target,h) {
     const b=this.veh;

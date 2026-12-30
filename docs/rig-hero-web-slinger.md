@@ -6,3 +6,4 @@ Next add ropes, surface probes, art, controls, derby and verification. No device
 
 Stages 2–3 | sling-sites.js indexes city footprints, trees and terrain. sling.js handles independent reeling ropes and staggered launch release. node tools/rig-hero/sling-check.mjs passed synthetic street checks for jump, occlusion, each hand, velocity continuity and launch.
 Stage 4 | Surface contact, perimeter corner arcs, cliff sampling and roof mantles in sling.js. Synthetic corner and rooftop checks passed after correcting lateral sign. Sloped roofs use flat top. No ceiling traversal.
+Stage 5 | Kestrel under More. rigs.js, rig-model.js, sling-model.js, art/rigs/kestrel.webp. Blender inspected 12 poses from actual CPU-skinned geometry. Revised brace, optics and pose reset. Needs game integration. Chromium binary missing.
