@@ -95,7 +95,7 @@ export class Sites {
       const error=Math.abs(Math.atan2(y,r)-pitch);
       if(ahead<(aim?.87:.23) || (car && ahead<.88) || (other && lateral<.06))return;
       const momentum=(v[0]*x+v[2]*z)/r;
-      const score=ahead*3-error*(aim?5:1.4)+lateral*(aim?.1:1.25)+min(.5,y/44)-Math.abs(d-31)*.019+momentum*.009+(car?u.strike?5:1.3:0);
+      const score=ahead*3-error*(aim?5:1.4)+lateral*(car?0:aim?.1:1.25)+min(.5,y/44)-Math.abs(d-31)*.019+momentum*.009+(car?(u.strike?5:1.3)-.035*d-2*Math.abs(lateral):0);
       choices.push({point,obj,mode,car,score});
     };
     for(const c of targets) offer(c.p,c,"kick",c);

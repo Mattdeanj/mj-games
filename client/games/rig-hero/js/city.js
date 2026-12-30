@@ -793,7 +793,7 @@ export class City {
   // Every physics step: keep the rigs out of the walls, the posts and the traffic.
   solid(game) {
     const v = game.veh;
-    if(!game.rig.slinger)this.collide(v, game.rig.w * 0.55);
+    if(!game.rig.slinger)this.collide(v, game.rig.w * 0.55); else this.traffic?.meet(v);
     if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
     if (game.race && game.race.cars && game.race._mine()) for (const r of game.race.cars) if (r.veh !== v) this.collide(r.veh, r.rig.w * 0.55);      // race rivals: the walls and the cars are there for them too
   }

@@ -1,3 +1,4 @@
+import {Combat,trafficTargets} from "./sling-combat.js";
 import * as T from "../vendor/three.module.min.js";
 import {Sites} from "./sling-sites.js";
 
@@ -6,7 +7,7 @@ export function controls(input,touch,yaw,pitch) {
   const k=input.keys,P=input.pads?.connected?input.pads:null,b=P?.pad?.buttons;
   const on=(code,index,id)=>!!(k.has(code)||b?.[index]?.pressed||touch[id]);
   return {yaw,pitch,aim:touch.aim,
-    left:max(P?.squeezeL||0,+on("KeyQ",6,"left")),right:max(P?.squeezeR||0,+on("KeyE",7,"right")),
+    left:max(P?.squeezeL||0,+(k.has("KeyQ")||!!touch.left)),right:max(P?.squeezeR||0,+(k.has("KeyE")||!!touch.right)),
     jump:on("Space",0,"jump"),dodge:on("KeyB",1,"dodge"),melee:on("KeyX",2,"melee"),strike:on("KeyY",3,"strike"),
     cannon:on("KeyF",4,"cannon"),bomb:on("KeyG",5,"bomb"),sprint:on("ShiftLeft",10,"sprint")||k.has("ShiftRight"),
     centre:on("KeyC",11,"centre")};
@@ -15,6 +16,7 @@ export class SlingPlay {
   constructor(g) {
     this.g=g;const s=this.s=g.veh.tracks;
     s.sites=new Sites(g.world,g.city);this.touch={aim:[]};this.pitch=.18;
+    this.combat=new Combat(s);
     this.abort=new AbortController();const opts={capture:true,signal:this.abort.signal};
     const hud=g.hud,root=hud.root;
     for(const el of [hud.dash.el,hud.dashShow,hud.touchEls[1]])el.style.setProperty("display","none","important");
@@ -83,11 +85,13 @@ export class SlingPlay {
     if(u.sprint && inp.way){const l=hypot(inp.way.x,inp.way.y);if(l && (k.has("ShiftLeft")||k.has("ShiftRight"))){inp.way.x/=l;inp.way.y/=l;}}
     if(g.hud.fingers && inp.way && hypot(inp.way.x,inp.way.y)>.97)u.sprint=true;
     s.targets=g.derby?g.derby.targets(v):g._rigs().filter(q=>q!==v);
+    if(!g.derby)trafficTargets(g,s.targets);
+    if(g.derby && !g.derby.setup.weapons)s.targets=[];
     if(!(this.next>v.time)){
       this.next=v.time+.125;
       this.hints=[0,1].map(i=>s.sites.pick(v.p,v.v,u,i,s.web[1-i],s.targets));
     }
-    this.status.textContent=s.charge?"LAUNCH  "+Math.round(s.charge*100)+"%":s.wall?"CLIMB":s.web.some(Boolean)?"LINKED":Math.round(v.speed*3.6)+" km/h";
+    this.status.textContent=this.combat.lock?"LOCKED · RELEASE":s.charge?"LAUNCH  "+Math.round(s.charge*100)+"%":s.wall?"CLIMB":s.web.some(Boolean)?"LINKED":Math.round(v.speed*3.6)+" km/h";
   }
   camera(dt,snap,aspect){
     const g=this.g,s=this.s,v=g.veh,c=g.camera,a=g.camYaw,p=v.p;

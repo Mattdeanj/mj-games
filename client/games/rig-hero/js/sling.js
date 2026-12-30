@@ -141,6 +141,7 @@ export class Slinger {
     this.charge=dual?min(1,this.charge+h/.95):0;
     for(let i=0;i<2;i++){
       const w=this.web[i]; if(!w)continue;
+      if(w.car && !this.targets?.includes(w.car)){this.web[i]=null;continue;}
       if(w.car) w.point=w.car.p;
       const q=w.point,d=distance(p,q);
       if(d<.55 || d>110 || check && S.ray(p,q).t<.989) {

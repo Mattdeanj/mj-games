@@ -20,3 +20,22 @@ assert(s.wall);step(220,{},{y:1});assert(b.p[1]>4);
 step(780,{},{x:1});console.log('corner',b.p,s.wall?.nx,s.wall?.nz);assert(s.wall && Math.abs(s.wall.nz)>.99);
 step(1500,{},{y:1});assert(s.ground && b.p[1]===31);
 step(400,{},{y:1});assert(b.p[1]===31);
+import {Combat} from '../../client/games/rig-hero/js/sling-combat.js';
+import {controls} from '../../client/games/rig-hero/js/sling-play.js';
+const car={mass:1450,p:[0,1,-15],v:[1,0,0],L:4.4},truck={mass:6800,p:[4,1,-18],v:[0,0,0],L:5};
+const combat=new Combat(s);
+function reset(){s.reset();b.p=[0,1,0];b.v.fill(0);s.targets=[car,truck];step(10);}
+reset();let damage=0;
+const derby={state:"run",setup:{weapons:true},strike:({power})=>damage+=power};
+const tick=(opts={},n=1)=>{while(n--){const u={yaw:0,pitch:0,...opts};step(4,u);combat.step(1/60,u,derby);}};
+for(let i=0;i<80&&!damage;i++){car.p[0]+=1/60;tick({right:1});if(i===10)assert.equal(s.web[1]?.car,car);}
+assert(damage>0 && b.v[1]>0 && car.v[2]<0);console.log('kick',damage);
+reset();tick({cannon:true});tick();assert(combat.lines.length===1);
+const l=combat.lines[0];assert(l.car===car);
+car.p[2]+=2;tick();assert(l.load>0);
+car.p[2]+=5;tick();assert.equal(combat.lines.length,0);car.p[2]=-15;
+tick({bomb:true});tick({},28);assert(combat.lines.some(l=>l.to===truck));assert(combat.reload>8);
+const pads={connected:true,pad:{buttons:Array.from({length:12},()=>({pressed:true}))},squeezeL:.56,squeezeR:.83};
+const inp=controls({keys:new Set(),pads},{},0,0);
+assert(inp.left===.56&&inp.right===.83);assert(inp.jump&&inp.dodge&&inp.sprint&&inp.cannon&&inp.bomb&&inp.melee&&inp.strike&&inp.centre);
+console.log('snare, break, burst and simulated buttons OK');
