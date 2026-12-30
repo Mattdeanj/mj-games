@@ -23,7 +23,7 @@ const HI = 1, RIVAL = 2, SETUP = 3, READY = 4, GO = 5, LOG = 6, STATUS = 7, RAM 
 const CRUSH = 0, PART = 1, TIRE = 2, WHEEL = 3, TRACK = 4, FAIL = 5, DEAD = 6;
 const KINDS = ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire", "smash", "crush", "thrown", "chin", "hydra"], SIDES = ["front", "rear", "left", "right", "top"], FAILS = ["radiator", "steering", "weapons", "heat"], ARMS = Object.keys(WAIT_OF);
 export const LEFT = "Left the derby", AWAY = "Lost connection";
-const ENDS = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated", "Counted out: no hits", LEFT, AWAY, "Legs gone", "Left the ring", "Dropped out"], credit = i => i < 4 || i === 7;      // (the first four and the last are somebody's doing, if anybody hurt it)
+const ENDS = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated", "Counted out: no hits", LEFT, AWAY, "Legs gone", "Left the ring", "Dropped out", "Knocked out"], credit = i => i < 4 || i === 7 || i === 10;      // (the first four and the last are somebody's doing, if anybody hurt it)
 const MOST = 380, GAP = 0.055, WHERE_HZ = 12, SEATS = 6;      // numbers in a message (the server takes 400), seconds between two, the computer's rigs a second, rigs in the pit
 const GATHER = 25, READY_BY = 15, QUIET = 12;      // seconds: for everyone to load after "Again", for their rigs to be built, and without a word before a driver is counted out
 const no = id => +String(id).replace(/\D/g, "") || 0, i2 = x => Math.round(x * 100), codes = s => [...s].map(c => c.charCodeAt(0)), words = a => String.fromCharCode(...a);
