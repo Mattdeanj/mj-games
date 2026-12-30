@@ -201,7 +201,9 @@ export function buildKestrel(v,low=false){
     const walk=ease(motion/1.2),run=ease((motion-1.55)/2.3),sprint=ease((motion-7)/5);
     groundBlend=ground?min(1,groundBlend+dt*10):0;
     const brace=ground?max(S.charge,S.land*2):0,kick=S.kick>0,fly=S.burst>0;
-    const move=walk*(1-brace),breath=sin(t*2.25),strideBeat=cos(phase-.55);
+    const move=walk*(1-brace),breath=sin(t*2.25);
+    // Lead the shorter support phase and account for arm smoothing at speed.
+    const strideBeat=cos(phase+.32+1.11*run+.22*sprint);
     const shift=sin(t*1.38)*.009+.014;
     hip.position.x=ground?mix(shift*(1-brace),(.024-.014*run)*cos(phase-1.18),move):0;
     const walkHeight=.902-.026*cos(phase*2);

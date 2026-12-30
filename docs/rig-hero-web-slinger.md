@@ -23,7 +23,7 @@ Under client/games/rig-hero/js, physics.js dispatches to sling.js at 240 Hz. sli
 
 From the repository root run each with Node 24.
 
-- node tools/rig-hero/sling-gait.mjs — passed at 30 and 60 fps for both suit meshes. Checks skinned boot heights, ankle drift, leg alternation, flight and return to idle on level ground. A separate 30 fps comparison at 1.5 m/s reduced mean planted ankle drift from 5.97 to 0.72 cm per frame. Reviewed the old and new meshes in Blender.
+- node tools/rig-hero/sling-gait.mjs — passed at 30 and 60 fps for both suit meshes. Checks skinned boot heights, ankle drift, leg alternation, opposite arm drive, flight and return to idle on level ground. A separate 30 fps comparison at 1.5 m/s reduced mean planted ankle drift from 5.97 to 0.72 cm per frame. Reviewed the old and new meshes in Blender.
 - node tools/rig-hero/sling-check.mjs — passed synthetic street, jump, occlusion, hand independence, slack, release continuity, ground and air launch, staggered triggers, jump off, wall pull, corner, mantle, moving kick and elastic weapon checks.
 - node tools/rig-hero/sling-city.mjs — passed 9 s scripted routes per model setting in both cities using real World, first near pack, city footprints, Vehicle, three.js skeleton, line buffers and remote pose round trips. Eight successful sampled attachments in each run. K20 reached a roof. Also smoke tested every rig. A separate 30-step check compared positions and velocities for all 40 pre-existing rigs with the starting physics and matched exactly.
 - node tools/rig-hero/sling-input.mjs — passed simulated pointers, blur, two camera aspects, Damage reset, placement, injected Xbox button and axis data through Pads.poll and two in-memory DerbyLink peers.

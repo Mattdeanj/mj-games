@@ -18,6 +18,7 @@ for(const low of [true,false])for(const fps of [30,60]){
   const p=new Vector3();
   for(const speed of [0,1.5,7,12,0]){
     const input={steer:0,drive:0,brake:0,way:{x:0,y:speed/(speed>7?12:7)},sling:{sprint:speed>7,yaw:0}};
+    let cross=0,armPower=0,legPower=0;
     let previous,drift=0,contacts=0,flight=0,lastSupport=-1,changes=0;
     const plants=[0,0];
     for(let frame=0;frame<fps*2;frame++){
@@ -32,6 +33,14 @@ for(const low of [true,false])for(const fps of [30,60]){
         return min;
       });
       const z=feet.map(f=>f.getWorldPosition(p).z);
+      // Compare left-right separation along the direction of travel.
+      // An arm should drive forward with the opposite knee.
+      const wrists=model.hands.map(f=>f.getWorldPosition(p).z);
+      const knees=feet.map(f=>f.parent.getWorldPosition(p).z);
+      const arm=wrists[0]-wrists[1],leg=knees[0]-knees[1];
+      cross+=arm*leg;
+      armPower+=arm*arm;
+      legPower+=leg*leg;
       assert(Math.min(...h)>-.005,'sole penetrates ground');
       if(Math.min(...h)>.03)flight++;
       if((h[0]<.016)!==(h[1]<.016)){
@@ -54,6 +63,7 @@ for(const low of [true,false])for(const fps of [30,60]){
       previous={h,z};
     }
     assert(plants.every(n=>n>=fps*.12) && contacts,'both legs need sustained contact');
+    if(speed)assert(cross/Math.sqrt(armPower*legPower)<-.8,"opposite hand and knee should lead together");
     if(speed)assert(changes>=2,"feet should alternate");
     assert(drift/contacts*fps<.42,'ankle sliding during support');
     assert(speed>=7 ? flight>0 : flight===0,'flight only while running');
