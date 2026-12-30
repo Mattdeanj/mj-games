@@ -1,4 +1,5 @@
 // Kestrel. Ring sections in bind space, one indexed skin for the suit and hardware.
+import {cycleLength} from "./sling.js";
 import * as T from "../vendor/three.module.min.js";
 const {sin,cos,min,max,PI}=Math;
 const navy=0x152943, blue=0x244f75, ember=0xe73322, gold=0xffae41, dark=0x081323, white=0xa7f8ff;
@@ -143,19 +144,80 @@ export function buildKestrel(v,low=false){
     B.copy(offset).sub(jointAim).normalize().applyQuaternion(Q.copy(upper.quaternion).invert());
     lower.quaternion.slerp(Q.setFromUnitVectors(down,B),blend);
   }
+  // Solve the leg from a shoe path in character space. During support the
+  // ankle moves rearwards at ground speed. After toe-off it folds under
+  // the pelvis before the knee leads the foot into the next step.
+  const ease=x=>{x=min(1,max(0,x));return x*x*(3-2*x);};
+  const mix=(a,b,t)=>a+(b-a)*t;
+  let motion=0,groundBlend=0;
+  function stride(l,cycle,speed,walk,run,sprint,brace){
+    const {leg,knee,foot,s}=l;
+    const length=cycleLength(speed);
+    const stance=mix(.56,min(.4,.9/length),run);
+    const reach=length*stance,front=reach*mix(.47,.38,run);
+    const rear=reach-front,heel=.14-.09*run,toe=.38+.39*run;
+    let z,lift=0,pitch;
+    if(cycle<stance){
+      const k=cycle/stance;
+      z=cycle*length-front;
+      pitch=heel*(1-ease(k/.25))-toe*ease((k-.58)/.42);
+    }else{
+      const k=(cycle-stance)/(1-stance);
+      const fold=sin(PI*k);
+      // Hermite tangents keep the shoe moving backwards through both contacts.
+      const tangent=length*(1-stance);
+      z=mix(rear,-front,ease(k))+tangent*k*(1-k)*(1-2*k)*.68;
+      lift=fold*fold*(.067+run*(.24+.13*cos(PI*k))+.065*sprint);
+      pitch=mix(-toe,heel,ease((k-.26)/.61))-.41*run*fold*fold;
+    }
+    const moving=walk*(1-brace);
+    z=mix(-s*.085+.048*brace,z,moving);
+    pitch*=moving;
+    // The boot pivots on the front or rear edge of its sole.
+    const ankle=.082*cos(pitch)+max(.069*sin(pitch),-.191*sin(pitch))+lift*moving;
+    const dy=hip.position.y-ankle;
+    const dx=s*(.061*(1-moving)+.058*brace-.027*moving)-hip.position.x;
+    const drop=Math.hypot(dx,dy),a=.447,b=.428;
+    const d=min(a+b-.0002,Math.hypot(drop,z));
+    const thigh=Math.atan2(-z,drop)+Math.acos(min(1,(a*a+d*d-b*b)/(2*a*d)));
+    const flex=-Math.acos(max(-1,min(1,(d*d-a*a-b*b)/(2*a*b))));
+    const roll=Math.atan2(dx,dy);
+    leg.quaternion.slerp(Q.setFromEuler(E.set(thigh,0,roll,"ZXY")),groundBlend);
+    knee.quaternion.slerp(Q.setFromEuler(E.set(flex,0,0,"XYZ")),groundBlend);
+    // Undo shin orientation to keep the soles level across the width of the stance.
+    Q.setFromEuler(E.set(pitch,-s*(.17-.13*moving),0,"YXZ"));
+    Q.premultiply(ankleQ.copy(leg.quaternion).invert());
+    Q.premultiply(ankleQ.copy(knee.quaternion).invert());
+    foot.quaternion.slerp(Q,groundBlend);
+  }
+  const ankleQ=new T.Quaternion();
   function sync(){
     const t=v.time||0,S=v.tracks,dt=prev<0?1:max(0,t-prev),blend=1-Math.exp(-19*dt);prev=t;
-    const pose=(b,x,y=0,z=0)=>b.quaternion.slerp(Q.setFromEuler(E.set(x,y,z)),blend);
+    const pose=(b,x,y=0,z=0)=>b.quaternion.slerp(Q.setFromEuler(E.set(x,y,z,"XYZ")),blend);
     root.position.fromArray(v.p);root.quaternion.fromArray(v.q);body.position.y=-v.cgH;
-    const wall=S.wall,air=!S.ground&&!wall,run=min(1,(v.speed||0)/8),phase=S.phase;
-    const brace=S.ground?max(S.charge,S.land*2):0,kick=S.kick>0,fly=S.burst>0;
-    hip.position.y=.96-.32*brace+(air||wall?0:.032*run*Math.abs(sin(phase)))+.003*sin(t*3);
+    const wall=S.wall,air=!S.ground&&!wall,ground=!wall&&!air&&!S.flip,phase=S.phase;
+    const speed=min(12,Math.hypot(v.v[0],v.v[2]));
+    motion+=((ground?speed:0)-motion)*(1-Math.exp(-dt*20));
+    const walk=ease(motion/1.2),run=ease((motion-1.55)/2.3),sprint=ease((motion-7)/5);
+    groundBlend=ground?min(1,groundBlend+dt*10):0;
+    const brace=ground?max(S.charge,S.land*2):0,kick=S.kick>0,fly=S.burst>0;
+    const move=walk*(1-brace),breath=sin(t*2.25);
+    // Lead the shorter support phase and account for arm smoothing at speed.
+    const strideBeat=cos(phase+.32+1.11*run+.22*sprint);
+    const shift=sin(t*1.38)*.009+.014;
+    hip.position.x=ground?mix(shift*(1-brace),(.024-.014*run)*cos(phase-1.18),move):0;
+    const walkHeight=.902-.026*cos(phase*2);
+    const runHeight=.887-.048*cos(phase*2-1.32);
+    const height=ground?mix(.936+.003*breath,mix(walkHeight,runHeight,run),move)-.29*brace:.96;
+    hip.position.y+= (height-hip.position.y)*(ground?groundBlend:blend);
     hip.rotation.x=S.flip>0?2*PI*S.flip/.52:0;
-    pose(spine,wall?-.21:fly?-1.04:kick?.45:-.32*run-.6*brace+.021*sin(t*3)+(S.hurt||0),.16*sin(phase)*run);
-    pose(head,wall?.18:fly?.72:.23*run+.32*brace,.08*sin(t*1.6));
+    const lean=move*(.075+.16*run+.095*sprint);
+    const twist=ground?mix(.105,-strideBeat*(.14+.13*run),move):0;
+    pose(spine,wall?-.21:fly?-1.04:kick?.45:-.05-lean-.59*brace+.012*breath+(S.hurt||0),twist,ground?-.027*(1-move)+.035*move*sin(phase):0);
+    pose(head,wall?.18:fly?.72:.05+lean*.84+.32*brace,-twist*.87+.046*sin(t*1.6)*(1-walk));
     for(const [i,l] of sides.entries()){
       const {arm,elbow,hand,leg,knee,foot,s}=l,f=s*sin(phase),w=S.web[i];
-      let thigh=.09+run*(.76*f+.24)+brace*1.03,bend=-.14-run*max(0,.88-s*cos(phase))-1.54*brace;
+      let thigh=.12,bend=-.24;
       if(air){thigh=.44+s*.46+.28*sin(t*4);bend=-.74-.31*s;}
       if(fly){thigh=-.98+.29*s;bend=-.39;}
       if(kick){thigh=1.4+s*.19;bend=s>0?-.12:-.87;}
@@ -166,7 +228,12 @@ export function buildKestrel(v,low=false){
         plant(arm,elbow,.31*s,.78-.148*f-.66*mantle,-.30+.085*max(0,-reach),s,true,blend);
         pose(foot,.74);pose(hand,-.15);for(const finger of l.fingers)pose(finger,0);continue;
       }
-      pose(leg,thigh,0,s*(.08+.22*brace));pose(knee,bend);pose(foot,air?-.45:-(thigh+bend)*.69);
+      if(ground&&!kick&&!fly){
+        const cycle=(phase/(2*PI)+(i?0:.5))%1;
+        stride(l,cycle,speed,walk,run,sprint,brace);
+      }else{
+        pose(leg,thigh,0,s*.1);pose(knee,bend);pose(foot,-.45);
+      }
       if(w){
         arm.getWorldPosition(A);arm.parent.getWorldQuaternion(Q).invert();
         B.fromArray(w.point).sub(A).normalize().applyQuaternion(Q);
@@ -174,10 +241,17 @@ export function buildKestrel(v,low=false){
         pose(elbow,.08);
       }else{
         const shot=i===1 && S.fire>0,throwing=S.throwTime>0;
-        pose(arm,throwing?(i?2.56:1.11):shot?1.78:fly?2.63:air?.2+s*.54:-.11-f*run*.89,0,s*(fly?.29:air?1.03:.14));
-        pose(elbow,throwing?(i?.44:.16):shot||fly?.05:.24+run*.93);
+        if(ground&&!shot&&!throwing){
+          const swing=s*strideBeat;
+          const elbowBend=.28+move*(.15+run*.92+.12*sprint)-.21*move*swing;
+          pose(arm,-.105-.06*s-.012*breath-move*(.07+run*.16+swing*(.36+.47*run)),s*(.13+.08*run),s*(.115+.035*s+.04*move));
+          pose(elbow,elbowBend,0,-s*(.052+.11*move));
+        }else{
+          pose(arm,throwing?(i?2.56:1.11):shot?1.78:fly?2.63:air?.2+s*.54:-.11-f*run*.89,0,s*(fly?.29:air?1.03:.14));
+          pose(elbow,throwing?(i?.44:.16):shot||fly?.05:.24+.93*min(1,(v.speed||0)/8));
+        }
       }
-      pose(hand,w?.13:.05);for(const f of l.fingers)pose(f,0,0,wall||w?0:-s*.83);
+      pose(hand,w?.13:.05);for(const f of l.fingers)pose(f,0,0,w?0:-s*(ground?.42+.37*move:.83));
     }
     root.updateMatrixWorld(true);
   }
