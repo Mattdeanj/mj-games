@@ -10,6 +10,7 @@ import { Rubs } from "./rub.js";
 import { Ambience } from "./ambience.js";
 import { TrailScore, lineFor, added } from "./trail-score.js";
 import { RockMarks } from "./rock-marks.js";
+import { warm392 } from "./wrangler-sound.js";
 import { RIG, PRESSURES, engineOf } from "./rigs.js";
 import { MODES, MUD, ASPHALT } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
@@ -222,6 +223,7 @@ export class Game {
     if (this.gear.has("spotter")) this.spotter = new Spotter(scene, world);
     if (this.gear.has("drone-survey")) this.droneModel = new Drone(scene);
     // the rig
+    if (this.rig.id === "jeep-wrangler-jl" && !engineOf(this.rig, this.gear).swap && this.app.settings.sound) warm392();
     const veh = this.veh = new Vehicle(this.rig, this.gear, world, { rockMu: meta.biome === "slickrock" ? 1.16 : 1 });
     veh.rain = this.rain; this._aids(veh);
     this.model = buildRig(this.rig, veh, this.gear, asset); scene.add(this.model.root);

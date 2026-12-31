@@ -1,3 +1,4 @@
+import { Wrangler392 } from "./wrangler-sound.js";
 // The engine's voice, built per engine (ENGINES in rigs.js) with no sound files.
 // A piston engine is a train of exhaust pulses: one per cylinder every two turns of the crank. Each pulse is a puff of
 // pressure that also rings the exhaust like a struck pipe. What makes a V8 a V8 is the order the two banks fire in (left,
@@ -240,7 +241,10 @@ export class EngineVoice {
       return;
     }
     // everything that comes down the exhaust goes through `cut`: the limiter and a gear change silence it together
-    this.cut = ctx.createGain(); this.cut.connect(this.out);
+    this.cut = ctx.createGain(); if (String(e.id).split("+")[0] === "jeep-wrangler-jl" && !e.swap && e.lay === "v8") {
+      this.original = ctx.createGain(); this.cut.connect(this.original); this.original.connect(this.out);
+      this.created = ctx.currentTime; this.hemi = new Wrangler392(this);
+    } else this.cut.connect(this.out);
     this.pts = points(e); this.n = P.bank.length;
     this.loops = this.pts.map((rpm, i) => { const s = keep(ctx.createBufferSource()), g = ctx.createGain(); s.buffer = bake(ctx, e, P, rpm, i / (this.pts.length - 1), rpm / this.pts[0]); s.loop = true; g.gain.value = 0; s.connect(g); s.start(0, Math.random() * s.buffer.duration); return [s, g]; });
     this.lp = ctx.createBiquadFilter(); this.lp.type = "lowpass"; this.lp.Q.value = 0.8; for (const l of this.loops) l[1].connect(this.lp);
@@ -271,7 +275,7 @@ export class EngineVoice {
     if (e.air !== "na") { this.wh = (e.air === "twin" ? [1, 1.004] : [1]).map(k => osc("sine", this.out).concat(k)); [this.hf, this.hg] = nz("bandpass", 5200, 2.5); }
   }
   // rpm 0..1 of the rev range, load 0..1, sp road speed m/s, gear the gear number and kind the gearbox (gearbox.js), for the change
-  update(rpm, load, sp, dead, paused, gear, kind) {
+  update(rpm, load, sp, dead, paused, gear, kind, shiftLen) {
     const c = this.c, t = c.currentTime, e = this.e, P = this.P, dt = Math.min(0.1, Math.max(0.001, t - this.lastT)); this.lastT = t;
     this.out.gain.setTargetAtTime(dead || paused ? 0 : 1, t, 0.05);
     if (e.lay === "ev") {
@@ -321,7 +325,7 @@ export class EngineVoice {
         else if (kind === "manual") this.thunk(0.5, len);                                                  // the lever going home
       } else if (gear < this.gear && load < 0.3) {
         if (kind !== "auto") this.blipT = t + (quick ? 0.12 : 0.2);
-        if (P.pops > 0.25 && rpm > 0.3 && Math.random() < P.pops) this.pop(0.3 + Math.random() * 0.4, race, quick ? 0.14 : 0.24);
+        if (!this.hemi?.bus && P.pops > 0.25 && rpm > 0.3 && Math.random() < P.pops) this.pop(0.3 + Math.random() * 0.4, race, quick ? 0.14 : 0.24);
         if (kind === "manual") this.thunk(0.35, 0.2);
       }
     }
@@ -370,7 +374,8 @@ export class EngineVoice {
       if (t < this.alsT && rpm > 0.2 && t > this.popT && !quiet) { this.popT = t + 0.035 + Math.random() * 0.07; this.pop(0.5 + Math.random() * 0.5, true, 0); }
     }
     // overrun: unburnt fuel popping in a hot exhaust when the throttle shuts at revs
-    if (P.pops && load < 0.06 && rpm > 0.42 && t > this.popT && !quiet) { this.popT = t + 0.06 + Math.random() * 0.22; if (Math.random() < P.pops) this.pop(0.4 + Math.random() * 0.6, false, 0); }
+    if (!this.hemi?.bus && P.pops && load < 0.06 && rpm > 0.42 && t > this.popT && !quiet) { this.popT = t + 0.06 + Math.random() * 0.22; if (Math.random() < P.pops) this.pop(0.4 + Math.random() * 0.6, false, 0); }
+    this.hemi?.update(t, dt, real, rpm, load, sp, quiet, gear, shiftLen, cut);
     this.lastLoad = load;
   }
   // The turbo letting go: a blow-off valve sighs, a wastegate chatters ("stu-tu-tu"), a rally car's chirps and flutters fast.
