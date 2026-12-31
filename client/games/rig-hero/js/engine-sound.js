@@ -1,3 +1,4 @@
+import { Predator } from "./predator-sound.js";
 import { electricVoice } from "./electric-sound.js";
 import { CompetitionVoice } from "./competition-sound.js";
 import { sportsBank, SportsSix } from "./sports-six.js";
@@ -257,10 +258,10 @@ export class EngineVoice {
     } else if (sportsBank(e)) {
       this.original = ctx.createGain(); this.cut.connect(this.original); this.original.connect(this.out);
       const spec = sportsBank(e);
-      this.sports = spec.race ? new CompetitionVoice(this, spec) : new SportsSix(this, spec);
+      this.sports = spec.predator ? new Predator(this, spec) : spec.race ? new CompetitionVoice(this, spec) : new SportsSix(this, spec);
     } else this.cut.connect(this.out);
     this.pts = points(e); this.n = P.bank.length;
-    this.loops = this.pts.map((rpm, i) => { const s = keep(ctx.createBufferSource()), g = ctx.createGain(); s.buffer = bake(ctx, e, P, rpm, i / (this.pts.length - 1), rpm / this.pts[0]); s.loop = true; g.gain.value = 0; s.connect(g); s.start(0, Math.random() * s.buffer.duration); return [s, g]; });
+    this.loops = this.sports?.spec.predator && this.sports.spec.clips ? [] : this.pts.map((rpm, i) => { const s = keep(ctx.createBufferSource()), g = ctx.createGain(); s.buffer = bake(ctx, e, P, rpm, i / (this.pts.length - 1), rpm / this.pts[0]); s.loop = true; g.gain.value = 0; s.connect(g); s.start(0, Math.random() * s.buffer.duration); return [s, g]; });
     this.lp = ctx.createBiquadFilter(); this.lp.type = "lowpass"; this.lp.Q.value = 0.8; for (const l of this.loops) l[1].connect(this.lp);
     // a little drive: loud engines square off, which is where the bark under load comes from
     this.sh2 = ctx.createWaveShaper(); const cv = new Float32Array(257); for (let i = 0; i < 257; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); } this.sh2.curve = cv;
@@ -284,7 +285,7 @@ export class EngineVoice {
     // straight-cut gears: a whine that follows the road speed, a note and the fifth above it
     if (P.whine) this.gw = [osc("triangle", this.out), osc("triangle", this.out)];
     // A belt-driven blower: the rotors' whine (a note and the one above it, a hair apart so it beats) and the rush of air through them.
-    if (e.blower) { this.scf = ctx.createBiquadFilter(); this.scf.type = "bandpass"; this.scf.Q.value = 1.4; this.scf.connect(this.out); this.sc = [[1, "sawtooth"], [1.006, "sawtooth"], [2, "sine"]].map(([k, type]) => osc(type, this.scf).concat(k)); [this.sf, this.sg] = nz("bandpass", 3000, 1.8); }
+    if (e.blower && !(this.sports?.spec.predator && this.sports.spec.clips)) { const dest = this.sports?.spec.predator ? this.original : this.out; this.scf = ctx.createBiquadFilter(); this.scf.type = "bandpass"; this.scf.Q.value = 1.4; this.scf.connect(dest); this.sc = [[1, "sawtooth"], [1.006, "sawtooth"], [2, "sine"]].map(([k, type]) => osc(type, this.scf).concat(k)); [this.sf, this.sg] = nz("bandpass", 3000, 1.8, dest); }
     if (e.jet) { [this.jf, this.jg] = nz("lowpass", 420, 0.9); [this.jf2, this.jg2] = nz("bandpass", 2300, 0.5); }      // the jet: a low roar and the tearing hiss over it
     if (e.air !== "na") { this.wh = (e.air === "twin" ? [1, 1.004] : [1]).map(k => osc("sine", this.out).concat(k)); [this.hf, this.hg] = nz("bandpass", 5200, 2.5); }
   }

@@ -1,3 +1,4 @@
+const predator = { predator: true, race: true, valves: true, file: "predator", speeds: [720,1050,1500,2100,2850,3650,4500,5350,6200,7000,7500] };
 // 24 kHz mono, same length/scale/PCM16 framing as the Raptor.
 // Starter, idle mechanics, four cracks, optional valve pair, then pipe/intake pairs.
 const flat = { file: "gt3", speeds: [900,1250,1750,2350,3100,3950,4900,5800,6650,7400,8000,8500,9000] };
@@ -7,6 +8,7 @@ const grandPrix = { race: true, rate: 36000, file: "tj05", speeds: [4000,5100,65
 const sat = x => Math.min(1, Math.max(0, x));
 export function sportsBank(e) {
   const id = e.voice || e.swap || String(e.id).split("+")[0];
+  if (e.lay === "v8" && (id === "ford-f150-raptor-r" || id === "predator")) return predator;
   if (id === "audi-quattro-s1" && e.lay === "i5") return rally;
   if (id === "red-bull-rb1" && e.lay === "v10") return grandPrix;
   if (id === "porsche-gt3-rs" && e.lay === "f6") return flat;
