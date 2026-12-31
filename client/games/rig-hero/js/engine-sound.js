@@ -1,3 +1,4 @@
+import { electricVoice } from "./electric-sound.js";
 import { CompetitionVoice } from "./competition-sound.js";
 import { sportsBank, SportsSix } from "./sports-six.js";
 import { RaptorV6, isRaptorV6 } from "./raptor-sound.js";
@@ -15,7 +16,7 @@ import { Wrangler392 } from "./wrangler-sound.js";
 // On top, as each engine has them: intake noise under load (a carburettor roars and stumbles), an induction howl,
 // diesel clatter, a lumpy cam at idle, turbo whistle that builds with boost and a blow-off, wastegate flutter or chirp
 // when the throttle shuts, anti-lag bangs, a blower's whine, straight-cut gears, pops on the overrun, a rev limiter,
-// and the cut of a gear change. Electric rigs have no pulses at all: motor whine tied to road speed.
+// and the cut of a gear change. Electric rigs have no pulses at all: drive-unit layers tied to gearbox RPM.
 //
 // What keeps it pleasant to listen to for an hour (the reasons are acoustics, and they are the same ones music uses):
 //  - An exhaust pipe is a tube closed at the engine and open at the tail, so it rings at a note and that note's odd
@@ -217,11 +218,14 @@ export class EngineVoice {
       // So: the whine is two soft notes an exact interval apart through a low-pass, never beating; its level follows the
       // work the motor is doing and is eased down as the pitch climbs into the ear's sharp range; a low hum sits an
       // octave under it; filtered noise is the drive unit's rush; and the walking-pace hum is a root and its fifth.
-      this.evlp = ctx.createBiquadFilter(); this.evlp.type = "lowpass"; this.evlp.frequency.value = 1400; this.evlp.Q.value = 0.5; this.evlp.connect(this.out);
+      this.electric = electricVoice(this);
+      const fallback = this.electric?.fallback || this.out;
+      this.evlp = ctx.createBiquadFilter(); this.evlp.type = "lowpass"; this.evlp.frequency.value = 1400; this.evlp.Q.value = 0.5; this.evlp.connect(fallback);
       this.m = [0, 1, 2].map(() => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = "sine"; g.gain.value = 0; o.connect(g); g.connect(this.evlp); o.start(); return [o, g]; });
-      const nz = (type, f, q) => { const sr = keep(ctx.createBufferSource()), fl = ctx.createBiquadFilter(), g = ctx.createGain(); sr.buffer = noise; sr.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; sr.connect(fl); fl.connect(g); g.connect(this.out); sr.start(0, Math.random()); return [fl, g]; };
+      const nz = (type, f, q) => { const sr = keep(ctx.createBufferSource()), fl = ctx.createBiquadFilter(), g = ctx.createGain(); sr.buffer = noise; sr.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; sr.connect(fl); fl.connect(g); g.connect(fallback); sr.start(0, Math.random()); return [fl, g]; };
       this.evr = nz("lowpass", 300, 0.6); this.evh = nz("bandpass", 2600, 0.8);
-      this.avas = [1, 1.5].map(k => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = "sine"; o.frequency.value = (P.ev ? P.ev[4] : 196) * k; g.gain.value = 0; o.connect(g); g.connect(this.out); o.start(); return [o, g]; });
+      this.avas = [1, 1.5].map(k => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = "sine"; o.frequency.value = (P.ev ? P.ev[4] : 196) * k; g.gain.value = 0; o.connect(g); g.connect(fallback); o.start(); return [o, g]; });
+      if (this.electric) this.electric.old = this.nodes.splice(0);
       this.evA = 0;
       return;
     }
@@ -285,10 +289,11 @@ export class EngineVoice {
     if (e.air !== "na") { this.wh = (e.air === "twin" ? [1, 1.004] : [1]).map(k => osc("sine", this.out).concat(k)); [this.hf, this.hg] = nz("bandpass", 5200, 2.5); }
   }
   // rpm 0..1 of the rev range, load 0..1, sp road speed m/s, gear the gear number and kind the gearbox (gearbox.js), for the change
-  update(rpm, load, sp, dead, paused, gear, kind, shiftLen, pedal = 0, boost) {
+  update(rpm, load, sp, dead, paused, gear, kind, shiftLen, pedal = 0, boost, veh, brake = 0) {
     const c = this.c, t = c.currentTime, e = this.e, P = this.P, dt = Math.min(0.1, Math.max(0.001, t - this.lastT)); this.lastT = t;
     this.out.gain.setTargetAtTime(dead || paused ? 0 : 1, t, 0.05);
     if (e.lay === "ev") {
+      if (this.electric?.drive) return this.electric.drive.update(t, dt, rpm, load, sp, dead || paused, pedal, veh, brake);
       const [f0, fk, mesh, lv] = P.ev || [80, 20, 2, 1], f = f0 + sp * fk, on = dead ? 0 : 1, roll = Math.min(1, sp / 3);
       // how hard the motor is working: the pedal, or regeneration when the foot comes off at speed. It builds and fades
       // over a moment, so nothing starts or stops with a click.
@@ -415,5 +420,5 @@ export class EngineVoice {
   }
   // k 0..1: the jet lit or not
   jet(k) { if (!this.jg) return; const t = this.c.currentTime; this.jg.gain.setTargetAtTime(k * 0.5, t, k ? 0.06 : 0.18); this.jg2.gain.setTargetAtTime(k * 0.16, t, k ? 0.06 : 0.18); this.jf.frequency.setTargetAtTime(k ? 620 : 300, t, 0.2); }
-  stop() { const t = this.c.currentTime; this.sports?.stop?.(t); this.out.gain.setTargetAtTime(0, t, 0.02); for (const n of this.nodes) { try { n.stop(t + 0.15); } catch (e) {} } setTimeout(() => { try { this.out.disconnect(); } catch (e) {} }, 400); }
+  stop() { this.stopped = true; if (this.electric) this.nodes.push(...this.electric.old); const t = this.c.currentTime; this.sports?.stop?.(t); this.out.gain.setTargetAtTime(0, t, 0.02); for (const n of this.nodes) { try { n.stop(t + 0.15); } catch (e) {} } setTimeout(() => { try { this.out.disconnect(); } catch (e) {} }, 400); }
 }

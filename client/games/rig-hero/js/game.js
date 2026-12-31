@@ -536,7 +536,7 @@ export class Game {
     if (this.alive) this.alive.update(dt, this.camera, CALM);
     this.hud.frame(dt);
     if (this.play) this.play.update(dt);
-    this.sound.update(v, false, Math.abs(inp.drive || 0));
+    this.sound.update(v, false, Math.abs(inp.drive || 0), inp.brake || 0);
   }
 
   // How far round the lap a rig in the pit lane counts as being (-1: it is not in the lane). The lane passes the start
