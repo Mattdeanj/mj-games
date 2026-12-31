@@ -1,3 +1,4 @@
+import { sportsBank, warmSports } from "./sports-six.js";
 import { SlingPlay } from "./sling-play.js";
 // One run of one trail: loads the ground, puts the rig at the trailhead, runs the physics and the rules.
 import { BrakeHelp } from "./brake-line.js";
@@ -225,6 +226,7 @@ export class Game {
     if (this.gear.has("drone-survey")) this.droneModel = new Drone(scene);
     // the rig
     if (this.rig.id === "jeep-wrangler-jl" && !engineOf(this.rig, this.gear).swap && this.app.settings.sound) warm392();
+    if (this.app.settings.sound) warmSports(sportsBank(engineOf(this.rig, this.gear)));
     if (isRaptorV6(this.rig.id) && this.app.settings.sound && !engineOf(this.rig, this.gear).swap) warmV6();
     const veh = this.veh = new Vehicle(this.rig, this.gear, world, { rockMu: meta.biome === "slickrock" ? 1.16 : 1 });
     veh.rain = this.rain; this._aids(veh);
@@ -534,7 +536,7 @@ export class Game {
     if (this.alive) this.alive.update(dt, this.camera, CALM);
     this.hud.frame(dt);
     if (this.play) this.play.update(dt);
-    this.sound.update(v, false);
+    this.sound.update(v, false, Math.abs(inp.drive || 0));
   }
 
   // How far round the lap a rig in the pit lane counts as being (-1: it is not in the lane). The lane passes the start

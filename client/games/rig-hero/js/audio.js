@@ -102,11 +102,11 @@ export class Sound {
     if (!this.keep && typeof Audio === "function") { const a = this.keep = new Audio(SILENCE); a.loop = true; a.preload = "auto"; a.setAttribute("playsinline", ""); a.setAttribute("x-webkit-airplay", "deny"); }
     if (this.keep && this.keep.paused) { const p = this.keep.play(); if (p && p.catch) p.catch(() => {}); }
   }
-  update(veh, paused) {
+  update(veh, paused, pedal = 0) {
     const c = this.ctx; if (!c) return;
     const t = c.currentTime, ev = this.ev;
     const rpm = veh.rpm, load = veh.load, dead = veh.stalled > 0 || paused;
-    if (this.voice) { this.voice.update(rpm || 0, load || 0, Math.abs(veh.fwdSpeed || 0), dead, paused, veh.gearNo, veh.boxKind, veh.box?.shiftLen); this.voice.jet((veh.jetOn || veh.man) && !dead && !paused ? 1 : 0); }
+    if (this.voice) { this.voice.update(rpm || 0, load || 0, Math.abs(veh.fwdSpeed || 0), dead, paused, veh.gearNo, veh.boxKind, veh.box?.shiftLen, pedal); this.voice.jet((veh.jetOn || veh.man) && !dead && !paused ? 1 : 0); }
     // what each tyre is on (ids in surfaces.js) and what it is doing there
     const on = [0, 0, 0, 0, 0, 0, 0, 0, 0], ws = veh.wheels;
     let slip = 0, scrub = 0, wet = 0, mud = 0, jolt = 0, skid = 0, sandSpin = 0, snowSpin = 0, down = 0, loose = 0;
