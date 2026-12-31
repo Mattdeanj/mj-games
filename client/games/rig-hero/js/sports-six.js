@@ -2,9 +2,13 @@
 // Starter, idle mechanics, four cracks, optional valve pair, then pipe/intake pairs.
 const flat = { file: "gt3", speeds: [900,1250,1750,2350,3100,3950,4900,5800,6650,7400,8000,8500,9000] };
 const six = { file: "2jz", speeds: [950,1350,1900,2600,3300,4100,5000,6000,7000,7700,8200] };
+const rally = { race: true, valves: true, rate: 28000, file: "s1e2", speeds: [1100,1490,2000,2650,3400,4200,5100,6000,6850,7500,8000] };
+const grandPrix = { race: true, rate: 36000, file: "tj05", speeds: [4000,5100,6500,8100,9900,11900,13900,15600,17000,18100,19000] };
 const sat = x => Math.min(1, Math.max(0, x));
 export function sportsBank(e) {
   const id = e.voice || e.swap || String(e.id).split("+")[0];
+  if (id === "audi-quattro-s1" && e.lay === "i5") return rally;
+  if (id === "red-bull-rb1" && e.lay === "v10") return grandPrix;
   if (id === "porsche-gt3-rs" && e.lay === "f6") return flat;
   if ((id === "toyota-supra-mk4" || id === "2jz") && e.lay === "i6") return six;
 }
@@ -15,11 +19,11 @@ export function warmSports(spec) {
     .then(bytes => {
       const d = new DataView(bytes), clips = [];
       let p = 0;
-      for (let i = 0; i < (spec === six ? 8 : 6) + spec.speeds.length * 2; i++) {
+      for (let i = 0; i < (spec === six || spec.valves ? 8 : 6) + spec.speeds.length * 2; i++) {
         const length = d.getUint32(p, true), scale = d.getFloat32(p + 4, true) / 32768;
         p += 8;
         if (!length || p + length * 2 > bytes.byteLength || !(scale > 0 && scale < 1)) throw Error("Bad audio bank");
-        const clip = new AudioBuffer({ numberOfChannels: 1, length, sampleRate: 24000 });
+        const clip = new AudioBuffer({ numberOfChannels: 1, length, sampleRate: spec.rate || 24000 });
         const a = clip.getChannelData(0);
         for (let j = 0; j < length; j++, p += 2) a[j] = d.getInt16(p, true) * scale;
         clips.push(clip);
@@ -55,7 +59,7 @@ export class SportsSix {
     this.bus = c.createGain(); this.bus.gain.value = 0; this.bus.connect(v.out);
     this.idle = this.play(1, 0, 1, true);
     this.layers = this.spec.speeds.map((rpm, i) => {
-      const index = (this.jz ? 8 : 6) + i * 2;
+      const index = (this.jz || this.spec.valves ? 8 : 6) + i * 2;
       const a = this.play(index, 0, 1, true), b = this.play(index + 1, 0, 1, true);
       const anchor = Math.round(a.duration * rpm / 120) * 120 / a.duration;
       a.rate.value = b.rate.value = real / anchor;
