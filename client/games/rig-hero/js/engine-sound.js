@@ -1,3 +1,4 @@
+import { RaptorV6, isRaptorV6 } from "./raptor-sound.js";
 import { Wrangler392 } from "./wrangler-sound.js";
 // The engine's voice, built per engine (ENGINES in rigs.js) with no sound files.
 // A piston engine is a train of exhaust pulses: one per cylinder every two turns of the crank. Each pulse is a puff of
@@ -66,10 +67,10 @@ const TUNE = {
   "toyota-older":     { f: [108, 108], rasp: 0.14, vol: 0.9 },
   "humvee":           { f: [70, 80], ring: 0.036, off: 0.1, vol: 1.05 },
   "jeep-wrangler-jl": { f: [78, 92], ring: 0.036, rasp: 0.36, off: 0.2, fm: [[100, 6, 1.1], [450, 4, 1.2]], pops: 0.6, vol: 1.1, lim: "soft" },    // the HEMI: deep, hard-edged
-  "ford-bronco":      { f: [104, 112], rasp: 0.3, fm: [[260, 4, 1], [900, 2, 1.5]], pops: 0.35, tw: 0.8 },
+  "ford-bronco":      { f: [104, 112], rasp: 0.3, fm: [[260, 4, 1], [900, 2, 1.5]], pops: 0.35, lim: "soft", tw: 0.8 },
   // the Ranger Raptor shares the Bronco Raptor's 3.0 twin-turbo V6; the F-150 Raptor R has the Predator V8 in a truck's
   // longer exhaust, so a little lower and softer than the GT500 swap voice
-  "ford-ranger-raptor": { f: [104, 112], rasp: 0.3, fm: [[260, 4, 1], [900, 2, 1.5]], pops: 0.4, tw: 0.8 },
+  "ford-ranger-raptor": { f: [104, 112], rasp: 0.3, fm: [[260, 4, 1], [900, 2, 1.5]], pops: 0.4, lim: "soft", tw: 0.8 },
   "ford-f150-raptor-r": { f: [78, 92], rasp: 0.36, off: 0.18, fm: [[100, 5, 1.1], [430, 4, 1.2]], pops: 0.5, vol: 1.12, lim: "soft", open: 1.15 },
   "toyota-trd-pro":   { f: [124, 124], rasp: 0.2, tw: 0.8, vol: 0.85 },
   "lexus-gx":         { rasp: 0.15, tw: 0.6, vol: 0.85 },
@@ -244,6 +245,9 @@ export class EngineVoice {
     this.cut = ctx.createGain(); if (String(e.id).split("+")[0] === "jeep-wrangler-jl" && !e.swap && e.lay === "v8") {
       this.original = ctx.createGain(); this.cut.connect(this.original); this.original.connect(this.out);
       this.created = ctx.currentTime; this.hemi = new Wrangler392(this);
+    } else if (isRaptorV6(String(e.id).split("+")[0]) && !e.swap && e.lay === "v6") {
+      this.original = ctx.createGain(); this.cut.connect(this.original); this.original.connect(this.out);
+      this.created = ctx.currentTime; this.raptor = new RaptorV6(this);
     } else this.cut.connect(this.out);
     this.pts = points(e); this.n = P.bank.length;
     this.loops = this.pts.map((rpm, i) => { const s = keep(ctx.createBufferSource()), g = ctx.createGain(); s.buffer = bake(ctx, e, P, rpm, i / (this.pts.length - 1), rpm / this.pts[0]); s.loop = true; g.gain.value = 0; s.connect(g); s.start(0, Math.random() * s.buffer.duration); return [s, g]; });
@@ -325,7 +329,7 @@ export class EngineVoice {
         else if (kind === "manual") this.thunk(0.5, len);                                                  // the lever going home
       } else if (gear < this.gear && load < 0.3) {
         if (kind !== "auto") this.blipT = t + (quick ? 0.12 : 0.2);
-        if (!this.hemi?.bus && P.pops > 0.25 && rpm > 0.3 && Math.random() < P.pops) this.pop(0.3 + Math.random() * 0.4, race, quick ? 0.14 : 0.24);
+        if (!this.hemi?.bus && !this.raptor?.bus && P.pops > 0.25 && rpm > 0.3 && Math.random() < P.pops) this.pop(0.3 + Math.random() * 0.4, race, quick ? 0.14 : 0.24);
         if (kind === "manual") this.thunk(0.35, 0.2);
       }
     }
@@ -374,7 +378,8 @@ export class EngineVoice {
       if (t < this.alsT && rpm > 0.2 && t > this.popT && !quiet) { this.popT = t + 0.035 + Math.random() * 0.07; this.pop(0.5 + Math.random() * 0.5, true, 0); }
     }
     // overrun: unburnt fuel popping in a hot exhaust when the throttle shuts at revs
-    if (!this.hemi?.bus && P.pops && load < 0.06 && rpm > 0.42 && t > this.popT && !quiet) { this.popT = t + 0.06 + Math.random() * 0.22; if (Math.random() < P.pops) this.pop(0.4 + Math.random() * 0.6, false, 0); }
+    if (!this.hemi?.bus && !this.raptor?.bus && P.pops && load < 0.06 && rpm > 0.42 && t > this.popT && !quiet) { this.popT = t + 0.06 + Math.random() * 0.22; if (Math.random() < P.pops) this.pop(0.4 + Math.random() * 0.6, false, 0); }
+    this.raptor?.update(t, dt, real, rpm, load, sp, quiet, gear, shiftLen, cut);
     this.hemi?.update(t, dt, real, rpm, load, sp, quiet, gear, shiftLen, cut);
     this.lastLoad = load;
   }
@@ -383,10 +388,10 @@ export class EngineVoice {
     const c = this.c, t = c.currentTime, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.noise;
     const flutter = kind === "flutter", chirp = kind === "chirp", step = chirp ? 0.036 : 0.055, beats = chirp ? 5 : 6;
     f.type = "bandpass"; f.Q.value = chirp ? 2.2 : 1.1; f.frequency.setValueAtTime(flutter ? 2400 : chirp ? 6200 : 5200, t); f.frequency.exponentialRampToValueAtTime(flutter ? 900 : chirp ? 2600 : 1700, t + (chirp ? 0.22 : 0.4));
-    const a = (0.05 + k * 0.1) * (chirp ? 1.3 : 1); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.02);
+    const a = (this.raptor?.bus ? 0.07 + 0.44 * k : 0.05 + k * 0.1) * (chirp ? 1.3 : 1); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.02);
     if (flutter || chirp) for (let i = 1; i <= beats; i++) { g.gain.exponentialRampToValueAtTime(a * 0.12, t + i * step - 0.02); g.gain.exponentialRampToValueAtTime(a * Math.pow(0.72, i), t + i * step); }
-    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.45);
-    n.connect(f); f.connect(g); g.connect(this.out); n.start(t, Math.random()); n.stop(t + 0.5);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + (this.raptor?.bus ? 0.62 : 0.45));
+    n.connect(f); f.connect(g); g.connect(this.out); n.start(t, Math.random()); n.stop(t + (this.raptor?.bus ? 0.65 : 0.5));
   }
   // k 0..1 how big; sharp: a crack (anti-lag, a race box) instead of a soft pop; after: seconds from now
   pop(k, sharp, after) {
