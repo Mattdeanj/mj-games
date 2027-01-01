@@ -52,7 +52,8 @@ export class Grime {
     if (!this.box && !box.isEmpty()) { this.box = box; this.u.span.value.set(box.min.y, 1 / Math.max(0.5, box.max.y - box.min.y)); }
   }
   // dt seconds of driving; rain keeps everything wet and washes the dust off
-  update(dt, rain) {
+  // body: what stands in for the rig when it is drawn from far off (js/rival-far.js)
+  update(dt, rain, body = null) {
     const v = this.veh; let mud = 0, dust = 0;
     for (const w of v.wheels) {
       if (!w.contact) continue;
@@ -65,7 +66,7 @@ export class Grime {
     this.dust = Math.max(0, Math.min(1, this.dust + (rain ? -0.05 : dust) * dt - wade * 0.5 * dt));
     this.wet = rain || wade > 0.08 ? Math.min(1, this.wet + (rain ? 0.3 : 2 + wade * 4) * dt) : Math.max(0, this.wet - 0.035 * dt);
     this.u.amt.value.set(this.mud, this.dust, this.wet);
-    this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 1.5; this.root.updateMatrixWorld(); this._scan(); }
-    this.u.inv.value.copy(this.frame.matrixWorld).invert();
+    if (!body) this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 1.5; this.root.updateMatrixWorld(); this._scan(); }
+    this.u.inv.value.copy((body || this.frame).matrixWorld).invert();
   }
 }
