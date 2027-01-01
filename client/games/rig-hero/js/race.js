@@ -23,6 +23,7 @@ import { POCKET } from "./quality.js";
 import { RIG } from "./rigs.js";
 import { wheelSpray } from "./scenery.js";
 import { fmtTime } from "./hud.js";
+import { miles } from "./units.js";
 
 export { raceEnds, LEVELS, RESET_HOLD, SPOT_HOLD };
 const LIGHTS = 3.3, SEEN = 450;      // seconds from the first red light to the green; how far off a rival's rig is still drawn, m
@@ -154,7 +155,7 @@ export class Race {
     g.check.press(Math.round(raceEnd(this.w, (g.app.save.race && g.app.save.race.end) || "short")));
   }
   what(fin) { return "a race to the " + this._goal(finishAt(this.w, fin)); }
-  _goal(fin) { return fin >= (this.w.finishS || this.w.length) - 9 ? "end of the trail" : "finish gate, " + ((fin - (this.w.startS || 0)) / 1609.34).toFixed(1) + " miles"; }
+  _goal(fin) { return fin >= (this.w.finishS || this.w.length) - 9 ? "end of the " + (this.w.meta.paved ? this.w.meta.paved.loop ? "lap" : "road" : "trail") : "finish gate, " + miles(fin - (this.w.startS || 0), { long: true }); }
   // Everyone is set (the caller's screen decides that).
   go(fin, ids) { const net = this.g.net; net.event("race", { n: [fin, Math.round(Math.min(1, net.lag) * 1000), Math.round(performance.now()), ...ids] }); this.launch(fin, "", ids, 0); }
   _racing(r) { return this.ids.includes(num(r.id)) || this.names.has(r.name); }
@@ -192,7 +193,7 @@ export class Race {
       if (r.frozen) continue;
       const was = r.done, n = r.step(dt, t);
       if (n && (n.why === "over" || n.why === "off" || n.why === "stuck" && t - r.hitT < BLAME)) { if (this._wreck(r)) continue; }
-      if (n && (this.cars.length < 4 || this._near(r) < NEWS)) note = r.name + (n.past ? " was spotted through after three tries: held " + SPOT_HOLD + " seconds." : n.why === "over" ? " went over and was put back on the trail." : n.why === "off" ? " left the trail and was put back on it." : " got stuck and was put back on the trail.");
+      if (n && (this.cars.length < 4 || this._near(r) < NEWS)) note = r.name + (n.past ? " was spotted through after three tries: held " + SPOT_HOLD + " seconds." : n.why === "over" ? " went over and was put back on the " + this.g.wayWord + "." : n.why === "off" ? " left the " + this.g.wayWord + " and was put back on it." : " got stuck and was put back on the " + this.g.wayWord + ".");
       if (r.done && !was) { this._crossed(r); if (m) m._crossed(r); }
     }
     shove(this._vs, m ? 2 : 0, this._bang || (this._bang = (i, hit, j) => { const p = this._two ? 2 : 1; if (i < p) { this._vs[i]._hit((hit - 1.5) * 3, "rig"); if (j >= p) this._met(this.cars[j - p], i ? this.you : this.me, hit); } }));      // (once all have moved, so none is drawn inside another; a hit on a driver is heard)
