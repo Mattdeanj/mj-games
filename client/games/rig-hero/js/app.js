@@ -39,7 +39,9 @@ import { guard, releaseAll, full, taps } from "./touch.js";
 import { Split, mySeat } from "./split.js";
 import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, POCKET, Trial, CALMED } from "./quality.js";
 import { drivable, openTrip } from "./trip.js";
-import { CITIES, money, POLICE_LEVELS } from "./heist.js";
+import { CITIES } from "./heist.js";
+import { heistDone, heistSave, heistSetup, heistSwap, jobScreen } from "./heist-menu.js";
+import { jobOf } from "./heist-jobs.js";
 import { HUNT_LEVELS } from "./hunted.js";
 import { openHome } from "./home.js";
 import { arenaSheet, gameSheet, openEvent } from "./menus.js";
@@ -104,7 +106,7 @@ class App {
     this.hooks = null; this.game = null; this.state = null;
     if (!this.seat) { if (window.RH_CARD) this.sound.open(); if (window.RH_OPENING) window.RH_OPENING.sound = this.sound; this.music = new Music(this); }      // the menu's tune (js/music.js); a sound card the opening made is this game's from here on
     if (this.seat) { const st = this.seat; st.app = this; this.padUI.pads.source = () => { const p = st.pad(); return p ? [p] : []; }; this.sound.vol = 0.36; this.sound.pan = st.split.cfg.layout === "side" ? (st.n === 1 ? -0.55 : 0.55) : 0; document.body.classList.add("seat"); this.padUI._mode(!st.keys); }
-    this.mode = ["jobs", "race", "derby", "chase", "hunted"].includes(this.params.get("mode")) ? this.params.get("mode") : ""; if (!this.seat && (this.mode === "race" || this.mode === "derby")) this.place = this.mode; else if (!this.seat && this.mode === "chase") this.place = "race";      // "jobs": recovery jobs (js/recovery-jobs.js); "race": racing (js/race.js); "": a plain run
+    this.mode = ["jobs", "race", "derby", "chase", "hunted"].includes(this.params.get("mode")) ? this.params.get("mode") : ""; if (!this.seat && (this.mode === "race" || this.mode === "derby")) this.place = this.mode; else if (!this.seat && this.mode === "chase") this.place = "heist";      // "jobs": recovery jobs (js/recovery-jobs.js); "race": racing (js/race.js); "": a plain run
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !coarse, powerPreference: "high-performance" });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.82;
@@ -291,12 +293,12 @@ class App {
     this._editOff();
     if (this.state) this.mode = ""; this.state = "menu";      // back at the home screen: a plain run again (a link with ?mode=jobs keeps it)
     this._viaGarage = this._viaRivals = this.cruise = false; this._raceFrom = null; document.body.dataset.place = this.place; if (this.place === "crawl") openHome(this, soon); else openEvent(this, this.place, soon);      // js/home.js, over the camp in js/camp.js; or js/menus.js, for racing and demolition
-    if (POCKET) for (const k of ["camp", "race", "derby"]) if (k !== (this.place === "crawl" ? "camp" : this.place) && this.kept[k]) { this.kept[k].dispose(); this.kept[k] = null; }      // a phone has room for one of these and the garage
+    if (POCKET) for (const k of ["camp", "race", "derby", "heist"]) if (k !== (this.place === "crawl" ? "camp" : this.place) && this.kept[k]) { this.kept[k].dispose(); this.kept[k] = null; }      // a phone has room for one of these and the garage
     this.menu.dataset.depth = 0;
     const early = window.RH_EARLY; if (early) { early.done(); this.loading.hidden = true; const b = early.tap && [...this.menu.querySelectorAll("button")].find(b => early.key(b) === early.tap); if (b) b.click(); }
   }
 
-  // From one main menu to another: "crawl" (the camp), "race" or "derby". Home is the one you are in; opened, the game is always at the camp (the owner, 2027-01-01: "I still want that to be the menu that opens up first"). The window hears "rh-place" when a tab is changed, for the music.
+  // From one main menu to another: "crawl" (the camp), "race", "derby" or "heist". Home is the one you are in; opened, the game is always at the camp (the owner, 2027-01-01: "I still want that to be the menu that opens up first"). The window hears "rh-place" when a tab is changed, for the music.
   goTo(place) { const from = this.place; this.place = place; dispatchEvent(new CustomEvent("rh-place", { detail: { from, to: place } })); if (this.state) this.mode = ""; this.home(); const b = document.body.classList.contains("pad") && this.menu.querySelector('.place[aria-current]'); if (b) b.focus({ preventScroll: true }); }
   _in(place) { this.place = document.body.dataset.place = place; }
   arenaSheet(after) { arenaSheet(this, after); }
@@ -306,23 +308,10 @@ class App {
   _backTo(show) { const y = this.menu.scrollTop, w = scrollY; return () => { show(); scrollTo(0, w); this.menu.scrollTop = y; }; }
   _myRig(name, show) { this.garage(false, null, null, { name, back: this._backTo(show) }); }
 
-  // ---------------------------------------------------------------- the police chase (js/heist.js): which city, how sharp the police are
-  _heistSave() { const H = this.save.heist = Object.assign({ level: "medium", city: "k20" }, this.save.heist); if (!POLICE_LEVELS[H.level]) H.level = "medium"; if (!CITIES[H.city]) H.city = "k20"; if (!H.best || typeof H.best !== "object") H.best = {}; return H; }
-  heistSetup() { const H = this._heistSave(); return { level: H.level }; }
-  heistScreen() {
-    this._editOff(); this.state = "menu"; this._raceOnce = false; this.mode = "chase"; this._in("race"); const H = this._heistSave(), back = () => { this.mode = ""; this.home(); }, bar = el("div", "bar"); bar.append(btn("Back", "key-small", back), el("h2", null, "Police chase"), Object.assign(el("p", "sub", "Drive to the gold, stop while it is loaded, then lose the police and lie low until they give up. Stop to grab more and they come harder. Get boxed in and you are busted."), { style: "flex-basis:100%;margin:0" }));
-    const pick = (title, note, opts, cur, set) => { const box = el("div", "panel fit race-row"), row = el("div", "fit-row"), keys = el("div", "fit-keys"), head = el("div", "fit-head"); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title); for (const [v, big, small] of opts) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", v === cur ? "true" : "false"); k.append(el("b", null, big), el("small", null, small)); k.onclick = () => { set(v); this.persist(); this.heistScreen(); }; keys.append(k); } head.append(el("h3", null, title), el("span", "sub", note)); row.append(head, keys); box.append(row); return box; };
-    const b = H.best[H.city], best = b ? "Your best here: " + money(b.gold) + " on " + POLICE_LEVELS[b.level].name + ", heat " + b.heat + "." : "Nobody has got away here yet.", LV = { easy: "Few cars, slow to close in. They lose you quickly.", medium: "They work together and do not give up at the first corner.", hard: "Quick, rough and sharp-eyed. They start angry." };
-    const r = RIG[this.save.rig], list = el("div", "race-cars"), card = el("article", "panel race-car"), img = el("img"), body = el("div", "body"); img.src = this.rigArt(r); img.alt = ""; body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(this.save)), btn("Change your rig", "key-small", () => this._myRig("chase", () => this.heistScreen()))); card.append(img, body); list.append(card);
-    const foot = el("div", "garage-foot"); foot.append(btn("Start the chase", "key-amber", () => { this.mode = "chase"; this.drive(H.city); }));
-    this.show(bar, pick("City", best, Object.entries(CITIES).map(([id, c]) => [id, c.name, c.sub]), H.city, v => { H.city = v; }), pick("Police", LV[H.level], Object.entries(POLICE_LEVELS).map(([id, l]) => [id, l.name, { easy: "a warm-up", medium: "a real chase", hard: "no mercy" }[id]]), H.level, v => { H.level = v; }), el("h3", null, "Any rig goes"), list, foot);
-  }
-  // How it ended. A best is the most gold got away with in that city.
-  heistDone(r) {
-    const R = r.heist, H = this._heistSave(), won = R.how === "away", was = H.best[r.trail], top = won && !r.kid && (!was || R.gold > was.gold || R.gold === was.gold && r.time < was.time); if (top) { H.best[r.trail] = { gold: R.gold, level: R.level, heat: R.heat, time: Math.round(r.time), rig: r.rig }; } this.persist();
-    const dl = el("dl", "result"), row = (a, b, cls) => dl.append(el("dt", cls, a), el("dd", cls, b)); row(won ? "Gold" : "Gold lost", money(won ? R.gold : R.had)); row("Time", fmtTime(r.time)); row("Highest heat", R.heat + " of 5"); row("Police cars wrecked", String(R.wrecks)); if (was && !top) row("Your best here", money(was.gold));
-    this.openSheet(el("p", "kicker", CITIES[r.trail].name + " · " + POLICE_LEVELS[R.level].name), el("h2", null, won ? "You got away" : "Busted"), el("p", "sub", won ? (top ? "Your best haul here so far, in the " : "Away clean in the ") + this.rigName(r.rig) + "." : R.had ? "They boxed you in and took the gold back. Keep moving, and do not stop where they can surround you." : "They boxed you in. Keep moving."), dl, (() => { const k = el("div", "row"); k.append(btn(won ? "Go again" : "Try again", "key-amber", () => { this.closeSheet(); this.drive(r.trail); }), wayBack(btn("Change the chase", "", () => { this.closeSheet(); this.quit(); }), true)); return k; })());
-  }
+  // ---------------------------------------------------------------- the heists (js/heist.js; their menu and its screens: js/heist-menu.js)
+  heistSetup() { return heistSetup(this); }
+  heistSwap(rig, back) { heistSwap(this, rig, back); }
+  heistScreen() { if (this.mode === "chase") jobScreen(this); else this.goTo("heist"); }
 
   // ---------------------------------------------------------------- Hunted (js/hunted.js): how sharp the T-Rex is, and a friend to play it
   _huntSave() { const H = this.save.hunted = Object.assign({ level: "medium" }, this.save.hunted); if (!HUNT_LEVELS[H.level]) H.level = "medium"; if (!H.best || typeof H.best !== "object") H.best = {}; return H; }
@@ -1068,7 +1057,7 @@ class App {
       (() => { const row2 = el("div", "row"); row2.append(btn("Race again", "key-amber", () => { if (R.pair) return this.seat.again(); if (R.online) return this.game.race.press(); this.closeSheet(); this.drive(r.trail); }), wayBack(btn(this.seat ? "End split screen" : R.online ? "Leave the room" : "Change the race", "", () => { if (this.seat) return this.leave(); this.closeSheet(); const on = R.online; const menu = this.place !== "crawl"; this.quit(); if (!on && !menu) this.raceScreen(); }), !this.seat && !R.online)); return row2; })(), ...(this.net ? [this._nextRow()] : []));
   }
   finished(r) {
-    if (r.heist) return this.heistDone(r);
+    if (r.heist) return heistDone(this, r, wayBack);
     if (r.hunted) return this.huntDone(r);
     if (r.jobs) return this.jobsDone(r);
     if (r.race) return this.raceDone(r);
@@ -1140,7 +1129,7 @@ class App {
     const t = placeIn(this.catalog, trailId) || this.catalog.trails.find(x => x.id === trailId);
     this._letGo();      // two pictures at once would be too much for a phone
     this.menu.hidden = true; this.loading.hidden = false;
-    document.getElementById("load-title").textContent = this.mode === "derby" && trailId === "k4" ? "Demolition derby" : trailId === HUNT ? "Hunted" : this.mode === "chase" && CITIES[trailId] ? "Police chase · " + CITIES[trailId].name : t.name;
+    document.getElementById("load-title").textContent = this.mode === "derby" && trailId === "k4" ? "Demolition derby" : trailId === HUNT ? "Hunted" : this.mode === "chase" && CITIES[trailId] ? jobOf(heistSave(this).job).name + " · " + CITIES[trailId].name : t.name;
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
     if (this.place === "crawl" && this.mode !== "jobs" && this.mode !== "derby" && this.mode !== "chase" && trailId !== PIT && trailId !== HUNT) this.save.last = trailId; else if (this.place === "race" && this.mode === "race") this._raceSave().trail = trailId; this.persist();      // what the big key of that menu offers next time
     this.fit(); this._loading = true; const trial = POCKET && !this.seat && this.settings.quality === "high"; if (trial) Trial.begin();
@@ -1180,6 +1169,6 @@ class App {
   leave() { if (this.seat && !this.seat.mayEnd()) return this.padUI.say(this.seat.other + " is still driving. Press again to end it for both."); this.closeSheet(); this.quit(); }
   // This half is closing: give the graphics memory and the sound back at once, not when the browser gets round to it.
   shut() { this._shut = true; this._letGo(); if (this.game) { this.game.dispose(); this.game = null; } if (this.sound.card) this.sound.card.close().catch(() => {}); if (this.sound.keep) this.sound.keep.pause(); this.persist(); if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); } }
-  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; const pit = !!this.game.derby, chase = !!this.game.heist, hunt = !!this.game.hunted; this._keepMud(); this.game.dispose(); this.game = null; this.renderer.clear(); if (pit) this._in("derby"); if (chase) return this.heistScreen(); if (hunt) return this.huntScreen(); if (this.place !== "crawl") return this.home(); this.pickTrail(s); } this.state = "menu"; }
+  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; const pit = !!this.game.derby, chase = !!this.game.heist, hunt = !!this.game.hunted; this._keepMud(); this.game.dispose(); this.game = null; this.renderer.clear(); if (pit) this._in("derby"); if (chase) { this._in("heist"); return this.home(); } if (hunt) return this.huntScreen(); if (this.place !== "crawl") return this.home(); this.pickTrail(s); } this.state = "menu"; }
 }
 new App();

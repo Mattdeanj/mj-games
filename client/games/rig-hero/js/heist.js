@@ -14,7 +14,7 @@ import { wheelSpray } from "./scenery.js";
 import { POCKET } from "./quality.js";
 
 export { POLICE_LEVELS };
-export const CITIES = { k20: { name: "Salt Lake City", dept: "WASATCH METRO", sub: "wide streets, room to run" }, k21: { name: "Boston", dept: "HARBOR DISTRICT", style: "east", sub: "narrow streets, tight corners" } };
+export const CITIES = { k20: { name: "Salt Lake City", dept: "WASATCH METRO", short: "room to run", sub: "wide streets, room to run" }, k21: { name: "Boston", dept: "HARBOR DISTRICT", style: "east", short: "tight corners", sub: "narrow streets, tight corners" } };
 const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");

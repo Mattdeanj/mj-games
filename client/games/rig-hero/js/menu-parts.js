@@ -1,4 +1,4 @@
-// What the three main menus share: crawling (js/home.js, the camp), racing and demolition (js/menus.js). The owner, 2027-01-01: "we have
+// What the main menus share: crawling (js/home.js, the camp), racing, demolition and the heists (js/menus.js). The owner, 2027-01-01: "we have
 // crawling, we have racing, and we have demolition ... a separate type of main menu" for each.
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
@@ -21,18 +21,26 @@ export const ICON = {
   chase: "M4 17v-4l2-4h12l2 4v4z M9 9V6h6v3 M7 20v-3 M17 20v-3 M3 5l2 1 M21 5l-2 1 M12 3V1.5",
   hunted: "M2 12c2-3.5 4.5-3.5 7 0-2.500 3-5 3-7 0z M15 12c2.500-3.500 5-3.500 7 0-2 3-4.500 3-7 0z M5.500 11v2 M18.500 11v2",
   claws: "M7 3c2 6 1 11-2 17 M13 3c2 7 1 12-2 18 M19 3c2 6 1 11-2 17",
+  bank: "M3 9l9-6 9 6z M5 9v9 M10 9v9 M14 9v9 M19 9v9 M3 21h18 M4 18h16",
+  truck: "M2 6h12v11H2z M14 10h4l3 3v4h-7z M6 19.5a1.5 1.5 0 1 0 0-.01 M17 19.5a1.5 1.5 0 1 0 0-.01 M5 9.5h6 M8 9.500v4",
+  vase: "M8 3h8 M9 3c0 3-4 5-4 10 0 4 3 8 5 8h4c2 0 5-4 5-8 0-5-4-7-4-10 M6 11h12",
+  tram: "M5 5h14v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z M5 12h14 M12 5v7 M8 15h.01 M16 15h.01 M8 18l-2 3 M16 18l2 3 M9 2h6",
+  light: "M4 9l9-6 3 5-9 6z M14.500 5.500L22 3 M16 8l6 3 M9 13l2 8 M7 21h9",
+  board: "M5 4h14v17H5z M9 2h6v4H9z M8 11h8 M8 15h8 M8 18h5",
+  plan: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16",
+  wanted: "M5 3h14v18H5z M8 6h8 M12 9a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5 M8 18c0-2 2-3 4-3s4 1 4 3",
   settings: "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M16 5v4 M8 15v4"
 };
 const NS = "http://www.w3.org/2000/svg";
 export const icon = id => { const svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path"); svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", ICON[id]); svg.append(path); return svg; };
 export const tile = (id, title, sub, go, cls) => { const b = el("button", "tile" + (cls ? " " + cls : "")), t = el("div"); b.type = "button"; b.onclick = go; t.append(el("b", null, title), el("span", null, sub)); b.append(icon(id), t); return b; };
 
-// ---- the three, and the keys at the top that go from one to the next. App.place is the one you are in, and App.home opens it.
-export const PLACES = [["crawl", "Crawling"], ["race", "Racing"], ["derby", "Demolition"]];
-// Every map belongs to one menu (the owner, 2027-01-01: "maps I want to be unique to that menu"); any rig goes in all three. What is not
+// ---- the four, and the keys at the top that go from one to the next. App.place is the one you are in, and App.home opens it.
+export const PLACES = [["crawl", "Crawling"], ["race", "Racing"], ["derby", "Demolition"], ["heist", "Heist"]];
+// Every map belongs to one menu (the owner, 2027-01-01: "maps I want to be unique to that menu"); any rig goes in all of them. What is not
 // named here, a new trail among them, is crawling's.
-const MAPS = { race: ["k1", "k2", "k3", "k5", "k6", "k7", "k11", "k12", "k50", "k20", "k21"], derby: ["k4", "p2"] };
-export const menuOf = id => MAPS.race.includes(id) ? "race" : MAPS.derby.includes(id) ? "derby" : "crawl";
+const MAPS = { race: ["k1", "k2", "k3", "k5", "k6", "k7", "k11", "k12", "k50"], derby: ["k4", "p2"], heist: ["k20", "k21"] };
+export const menuOf = id => MAPS.race.includes(id) ? "race" : MAPS.derby.includes(id) ? "derby" : MAPS.heist.includes(id) ? "heist" : "crawl";
 // Those of them that the menu you are in has. All of them where that leaves nothing (split screen opened from a menu without a map for what is played).
 export const mapsOf = (app, list) => { const own = list.filter(t => menuOf(t.id) === app.place); return own.length ? own : list; };
 
