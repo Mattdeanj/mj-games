@@ -27,7 +27,8 @@ const ANY_AXLE = AXLE["ford-f150-raptor-r"];      // the keys shown, greyed, whe
 import { Feel } from "./feel.js";
 import { LEVELS, raceEnds, RESET_HOLD } from "./race.js";
 import { MAX_RIVALS, place } from "./race-core.js";
-import { DERBY_LEVELS, armorOf, armsOf, TEAMS } from "./derby-core.js";
+import { DERBY_LEVELS, armorOf, armsOf, TEAMS, split } from "./derby-core.js";
+import { arenaOf, gameOf, tidyPicks, CLASSES, classOf, rigsIn, cpuCan, threat } from "./derby-picks.js";
 import { sides, seatKeys, setMode, move as moveSide, modes, noteFor, roster, tidy as tidyTeams, MODES, LEAST } from "./teams.js";
 import { guard, releaseAll, full, taps } from "./touch.js";
 import { Split, mySeat } from "./split.js";
@@ -158,9 +159,14 @@ class App {
     return D;
   }
   // men: with other people in the pit, their seats in the room. Six rigs is the most there is room for. teams: the side of each, people first (js/teams.js).
+  // Who is on which side: as picked, but always two sides for the flag, and people against computers in waves.
+  derbySides(D, keys, men, game = gameOf(D).id) {
+    if (game === "waves") return keys.map((_, k) => k < men ? 1 : 2); const t = sides(D.teams, keys, men); return game === "flag" && !t.some(x => x) ? split("even", men, keys.length) : t;
+  }
   derbySetup(men = null) {
     const D = this._derbySave(), N = men ? Math.min(D.mates, 6 - men.length) : D.n, who = men || [1], pool = (DERBY_WHO[D.who].rigs || []).filter(id => RIG[id] && !RIG[id].off && id !== this.save.rig); for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    return { level: D.level, weapons: D.weapons, teams: sides(D.teams, seatKeys(who, N), who.length), seed: (Math.random() * 1e6) | 0, cars: (pool.length ? Array.from({ length: N }, (_, k) => ({ rig: pool[k % pool.length], gear: ["stock"] })) : D.cars.slice(0, N).map(c => ({ rig: c.rig, gear: this.buildOf(c) }))) };
+    const P = { arena: this.params.get("arena") || D.arena, game: this.params.get("way") || D.game }, ids = { arena: arenaOf(P).id, game: gameOf(P).id };
+    return { ...ids, level: D.level, weapons: D.weapons, teams: this.derbySides(D, seatKeys(who, N), who.length, ids.game), seed: (Math.random() * 1e6) | 0, cars: (pool.length ? Array.from({ length: N }, (_, k) => ({ rig: pool[k % pool.length], gear: ["stock"] })) : D.cars.slice(0, N).map(c => ({ rig: c.rig, gear: this.buildOf(c) }))) };
   }
   // n ordinary rigs for the computers in a demolition on the spot (js/brawl.js), none of them yours.
   mixRigs(n) { const p = DERBY_WHO.mix.rigs.filter(id => RIG[id] && !RIG[id].off && id !== this.save.rig); for (let i = p.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [p[i], p[j]] = [p[j], p[i]]; } return p.slice(0, n); }

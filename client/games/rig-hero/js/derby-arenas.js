@@ -22,7 +22,7 @@ export const RAM = { w: 3, reach: 11, h: 2, warn: 1.6, out: 0.95, hold: 0.9, bac
 // back, or a wave does, they go in and out instead, less far.
 export const SQUEEZE = { wait: 30, over: 85, tight: [15, 11.5, 7], breathe: 70, loose: [24, 16.5, 9] };
 // How far over the stadium's ground the floor of each arena in the open is, m: the street is that far under the roof, the sea under the deck.
-export const BASE = { roof: 14, carrier: 12, lake: 4, volcano: 3, quarry: 5 };
+export const BASE = { roof: 14, carrier: 12, lake: 4, volcano: 3, quarry: 5, coliseum: 0.6 };
 // Where there is nothing at the edge to stop you: [from x, to x, which long side (1: z > 0)], over the length of it.
 const GAPS = { roof: [[-23, -7, 1], [7, 23, 1], [-23, -7, -1], [7, 23, -1]], carrier: [[-25, 9, 1], [-25, 25, -1]] };
 // The ice: where it gives way (x, z, how wide), in this order. The first after FIRST s, then one every EVERY s; it cracks for WARN s before. Where wrecked rigs
