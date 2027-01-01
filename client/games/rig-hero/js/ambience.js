@@ -41,7 +41,7 @@ export class Ambience {
   // game: whose world, rig, night and rain it follows. It starts by itself once there is a sound card (frame).
   constructor(game) {
     this.g = game; this.id = game.world.meta.id; const S = sceneOf(game.world.meta); this.bufs = new Map(); this.look = 0; this.w = {}; this.out = null;
-    const water = (game.world.waters || []).filter(p => !p.rain && Math.max(p.rx, p.rz) > 8), river = ((game.world.meta.jungle || {}).river || []).flat(); this.water = water; this.river = river;
+    const water = (game.world.waters || []).filter(p => !p.rain && !p.lay && Math.max(p.rx, p.rz) > 8), river = ((game.world.meta.jungle || {}).river || []).flat().concat((game.world.meta.play || {}).habitat ? game.world.meta.play.river : []); this.water = water; this.river = river;
     const wet = (water.length || river.length) && !/^(desert|slickrock|city|polar)$/.test(game.world.meta.biome) && this.id !== "p1";      // (the Playground's lake is still)
     this.beds = S ? [...S[0], ...(wet ? [CREEK] : []), RAIN].map(([file, k, what, o = {}]) => ({ file, k, what, two: 0, spell: 1e9, ...o, left: 0, next: [], was: [] })) : [];
     this.calls = S ? S[1].map(([file, k, what, every]) => ({ file, k, what, every, at: 0 })) : [];
