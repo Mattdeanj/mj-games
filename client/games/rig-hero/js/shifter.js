@@ -29,7 +29,7 @@ export class Shifter {
   }
   _build(on) {
     if (this.el) this.el.remove(); this.el = null; this.slots = null; this.num = null;
-    const box = this.box = this.g.veh.box;
+    const box = this.box = this.g.veh.box; if (box && box.gate) box.fit(this.fitN || 0);
     if (!box || !box.K) { this.g.input.stick = null; return; }
     const el = this.el = $("div", "shifter " + (box.gate ? "gate" : "lever")); el.setAttribute("role", "group");
     el.setAttribute("aria-label", "Shifter, " + box.gears + "-speed " + (box.gate ? KIND.manual : KIND[box.kind] || ""));
@@ -62,6 +62,8 @@ export class Shifter {
     const tap = (b, d) => { b.addEventListener("pointerdown", e => { this.by(d); e.preventDefault(); }); b.addEventListener("contextmenu", e => e.preventDefault()); };
     tap(up, 1); tap(dn, -1); el.append(up, this.num, dn);
   }
+  // A real lever with n gears (rim-drive.js): the gate on the screen has as many. 0: the rig's own.
+  lever(n) { if (n === (this.fitN || 0)) return; this.fitN = n; if (this.box && this.box.gate && this.box.fit(n)) this._build(!!this.box.manual); }
   get on() { return !!(this.el && this.box.manual); }
   set(on, quiet) {
     if (!this.el) return;

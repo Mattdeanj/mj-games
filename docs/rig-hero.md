@@ -588,6 +588,25 @@ On the split screen's own menu: Just us, Host a room, or Join a room (the code c
 - **Not covered**: more than four drivers, and a real
   network: tried with two browsers and the real room code on one machine.
 
+## Steering wheels: the Logitech G920 (owner, 2027-01-01: "optimize this game for a G920 steering setup with manual")
+
+A wheel has no standard layout in a browser, so `js/rim.js` turns one into the shape of a controller (menus, prompts and each rig's buttons then work as
+for a pad) and adds the wheel's angle, a clutch and the lever's gear (`pads.rim`). "Rim" is the steering wheel in the code; "wheel" is the ring of rig controls.
+`js/rim-drive.js` works the gearbox and the motor while driving, `js/rim-force.js` is the motor, and the sheet is `_rimSheet` in `js/pad-ui.js`. Check: `node tests/rim.mjs`.
+
+- **Never tried on a real wheel.** The G920's axis and button numbers are from other projects' notes (reverse, button 11, from one source only). Any control can be
+  taught again in the sheet (`Teach`, saved in `settings.pad.rim.map`), which is also how another make of wheel is set up. The wheel must be in PC mode (G HUB does that).
+- **Steering** goes straight to the front tires: no dead centre, curve or smoothing (`veh.direct`). Full lock comes in 540 degrees unless another turn is picked.
+  The driving model holds the lock back with speed; `rimSteer` with "Real" undoes that, so the tires follow the rim at one ratio, "Calm" leaves it, "Standard" is half way.
+- **Gears.** Plugged in, it is shifted by hand: paddles until the lever is first seen in a gear, then the lever, and the paddles go back to 4 Low and tire pressure.
+  The lever has six gears, so a box with more gives it six of its own ratios, first to top, evenly spread (`Gearbox.fit`). The lever is the truth every frame:
+  a gear the rig lacks is neutral, and reverse goes in once the rig has all but stopped. The F1 car and the Batpod stay on the paddles.
+- **Clutch** (`box.e`, how much grips): it slips, frees the engine, and let out at high revs the flywheel gives a kick (`dump`). Helped (default): changes go in without
+  it, no stalling. Real: no change without it, and it stalls when let out too early; clutch in starts it again.
+- **Force feedback** is over WebHID (Chrome, Edge), in the HID++ commands the Linux driver uses. Each push fades in 250 ms unless renewed, nothing but a soft nudge is sent until
+  that nudge has shown which way the motor turns, and it lets go on a pause. Not in split screen. Felt: the front tires' pull, going light when they slide, rocks, and the end of the lock.
+- On legs and tracks: pedals go ahead and back, the wheel turns, the paddles fire. A wheel cannot aim a view or fly a thruster rig up and down; use a controller for those.
+
 ## Controllers
 
 `js/gamepad.js` reads the controller and holds the feel; `js/pad-ui.js` does everything on the page (buttons while
