@@ -86,7 +86,7 @@ export class Ruin {
   // A giant puts its weight on whatever is under it. way: which way it goes.
   tread(p, r, way) { if (this.off) return; for (const o of this._near(p[0], p[2], r)) if (o.r && Math.hypot(o.x - p[0], o.z - p[2]) < r + o.r && p[1] < o.y + o.h + 2) this._break(o, way, { flat: true }); for (const c of this._cars(p[0], p[2], r + 1.5)) if (p[1] < this._moving(c).y + 2) this._wreck(c, way, true); this._trunks(p[0], p[2], r, (t, L, i) => this._tree(t, L[i], L[i + 1], 999, way)); }
   // A car that drives was struck by something that found it by itself (a fist, a pulse of Meridian's laser).
-  struck(c, k, way, by) { if (this.off || this._theirs(by) || !c.on) return; this._hurt(this._moving(c), k, way); }
+  struck(c, k, way, by) { if (!this.cells) this._index(); if (this.off || this._theirs(by) || !c.on) return; this._hurt(this._moving(c), k, way); }
 
   hit(p, dmg, r, way = null, solid = false) {
     const [x, y, z] = p, out = (X, Z) => { const a = X - x, b = Z - z, l = Math.hypot(a, b); return l > 0.3 ? [a / l, 0, b / l] : way || [1, 0, 0]; }, k = d => 1 - 0.75 * clamp(d / r, 0, 1); let walls = [];
@@ -104,7 +104,7 @@ export class Ruin {
   // One of them as the other things here are kept: where it is now, and how much it has left
   _moving(c) { const o = c.hit || (c.hit = { kind: "moving", drive: c, hp: HOLDS.car, r: 0.95, h: ROOF[c.shape], dots: [[0, 0], [0, 0], [0, 0]] }), s = Math.sin(c.yaw), k = Math.cos(c.yaw), tx = c.tx * k - c.tz * s, tz = c.tz * k + c.tx * s; o.x = c.x; o.z = c.z; o.y = this.g.city.Y(c.x, c.z); o.dots.forEach((q, i) => { const e = (i - 1) * 1.3; q[0] = c.x + tx * e; q[1] = c.z + tz * e; }); return o; }
   // Your rig ran into a car at h m/s (vx, vz: how it was going): a light one at 45 mph is enough, and the heavier the rig the less it takes. At 30 mph a car smokes, and the next knock ends it.
-  ram(c, v, h, vx, vz) { if (this.off || v !== this.g.veh || !c.on) return; const o = this._moving(c); o.ram = [v, vx, vz]; this._hurt(o, dent(v, h), [vx, 0, vz]); o.ram = null; }
+  ram(c, v, h, vx, vz) { if (this.off || v !== this.g.veh || !c.on) return; if (!this.cells) this._index(); const o = this._moving(c); o.ram = [v, vx, vz]; this._hurt(o, dent(v, h), [vx, 0, vz]); o.ram = null; }
   // The same for one that stands: met = [x, z of the post that stood for it, how hard]. A rig that breaks it goes on with what its weight leaves it.
   rammed(v, [x, z, h], vx, vz) {
     if (this.off || v !== this.g.veh || h < 5) return; for (const o of this._near(x, z, 1)) { if (o.kind !== "car" && o.kind !== "wreck" || !o.dots.some(q => Math.abs(q[0] - x) < 1e-3 && Math.abs(q[1] - z) < 1e-3)) continue;
