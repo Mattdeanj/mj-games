@@ -354,9 +354,13 @@ device. A phone's browser pays for every draw call, so a change that saves trian
   then. If the smallest picture is no faster, pixels are not the limit (Low Power Mode caps the screen at 30; a slow
   processor) and the full picture goes back. Where a device settled is kept in `settings.pace` for the next drive.
   `node client/games/rig-hero/tests/pace.mjs` runs it against made-up devices. The HUD is page elements and stays sharp.
-- Trail data is unpacked by a worker (`js/decode-worker.js`, used by `decode()` in `js/world.js`); the tiles of a pack are
-  then cut out a few milliseconds at a time. Without a worker (Node, a page that may not start one, a worker that fails
-  or does not answer in 10 s) the same work is done on the main thread, as before.
+- Trail data is unpacked by two workers (`js/decode-worker.js`, handed out by `js/work.js`): the files are read, the tiles of a
+  pack cut out and, on pavement and bare sand, evened out there (`js/unpack.js`), and the ground's and leaves' photos turned
+  into pixels. Without a worker (Node, a page that may not start one, one that fails or does not answer in 10 s) the page
+  does the same work itself, the tiles a few milliseconds at a time.
+- The mirrored picture in pools and wet ground (`js/reflect.js`) is the whole scene drawn again. It is drawn every other
+  frame: the one between uses the last, found by the matrix it was drawn with, unless the view jumped or swung over a degree.
+  On the Amazon road (wet all the way) that is a fifth fewer draw calls over a drive.
 - Ground (`js/terrain-view.js`): the sheet to the horizon is drawn as 4 by 4 pieces so the ones out of view are skipped
   (`_pieces`; the pieces share one set of points). Lowering the 16 m sheet under detailed ground (`_depress`) works a
   point out once and leaves it alone once it is settled. The picture's colours come from a table (`linT`).
@@ -404,9 +408,16 @@ filled the phone. Counted on Medium at a phone's size, in a headless browser (wh
   side and kept in memory (`file` in `js/rig-model.js`), and the menus ask for the chosen rig's ahead of time (`warmRig`).
 - Measured from the menu in the headless browser on a 20 Mbit/s link with 80 ms delay and a CPU slowed three times:
   forest trail 4.4 to 2.9 s (again in the same visit: 3.4 to 2.1 s), Pikes Peak 5.3 to 3.9 s, Salt Lake City 6.6 to 5.4 s.
-- Tried and dropped: handing every shader to the driver before the first frame (`compileAsync`). The rig's materials
-  change on their first view, so each was built twice. Not measured on a real phone: how long its graphics driver takes to
-  build the 34 or so shaders a scene needs, which on iPhones and iPads may be the larger part of the wait.
+- **Shaders are asked for together, before the loading screen goes** (`_ask` and `_shaders` in `js/game.js`, 2027-01-01). The first
+  picture used to ask for its 35 to 45 one at a time and wait for each. An earlier try built each twice; they must be asked for as
+  they will be drawn: into the finishing pass's picture (`post.rt`), and with the dirt already on the rigs' paint (`grime._scan`).
+  RULE: a new material that changes itself on its first frame has to do that before `_ask`. Check: `tests/ready.mjs`.
+- The website's trail files are packed by `tools/rig-hero/grid.mjs` (the phone copy's way, to the bit the same): 169 MB became
+  116. The names stay `.png`; the reader is added to the built copy only. It adds about a minute and a half to the site's build.
+- Built site, 20 Mbit/s, 80 ms, CPU slowed three times, menu to driving (headless browser, 2027-01-01): Rubicon 5.2 to 4.2 s,
+  Salt Lake City 8.1 to 6.1 s, Amazon 4.5 to 4.2 s; the longest freeze as the drive opens 158 to 310 ms before, 76 to 94 after.
+  Not measured on a real phone, where building shaders takes a larger share.
+- Left, largest first: building the ground round the start (`_grid`, `_buildNear`), a city's pavements (`_walks`), drawing the signs.
 
 ### Opening the game (owner, 2026-12-28: "when you first open the game ... sometimes that takes awhile")
 - The screen used to stay blank until 93 script files were there, each found only once the one before it had been read.
@@ -446,8 +457,18 @@ filled the phone. Counted on Medium at a phone's size, in a headless browser (wh
   answers, banjo, a lone whistler, whistle and guitar, everybody). Owner, 2026-12-28, of the first version (`outlaw` in `tune.py`): "I like
   the tune, just make it sound better, and maybe add a banjo portion and then a whistling portion". The melody is that one, note for note.
   `theme.py` prints `LOOP` for `js/music.js`; if the loudness changes, so must `LOUD`. `tune.py` holds two more tunes.
-- It plays in every menu, fades out for a drive and gives its memory back (24 MB, decoded at 24 kHz), and goes on where it was after it.
-  Settings, Menu music: On, Quiet, Off. Not in a split screen, nor while voice chat is on. It goes through `Sound.gate`, so leaving the game stops it.
+- **Racing and demolition have three tunes each** (owner, 2026-12-31: the camp's tune "seems like weird music for racing or for demolition";
+  2027-01-01: "have racing and demolition rotate around it's three options but crawling will just keep the one"): `sounds/menu-*.m4a`,
+  Getaway, Night Grid and Hot Lap, and Junkyard Stomp, Crusher and Crooked Fair, about a minute each, written by
+  `tools/rig-hero/menu-sound/bands.py`. One plays through, then the next, on the beat; every visit begins with the one after the last, and
+  the first of a session is picked at random. A new tune: its file, its `LOOP` (bands.py prints it) and its name in `TUNES`.
+- **The change from one menu to another** (owner: "some clever transitions"; the kind was the thread's pick) is the sound of the place:
+  start lights and a launch, a crash that cuts the old tune dead, an engine dying and a whistle. All three are in `menu-changes.m4a`
+  (bands.py `changes`; laid in one file at the seconds in `CHANGE`). `App.goTo` sends `rh-place`; the old tune plays on until the new one is down, 2.5 s at most.
+- A tune is fetched only when its menu opens, and only the one that plays is kept, with the next one for its last 15 seconds.
+- Music plays in every menu, fades out for a drive and gives its memory back (24 MB for the camp's, about 11 for the others, decoded at
+  24 kHz), and goes on where it was if the player is back in the same menu within 90 seconds. Settings, Menu music: On, Quiet, Off. Not in a
+  split screen, nor while voice chat is on. It goes through `Sound.gate`, so leaving the game stops it. Check: `tests/menu-music.mjs`.
 
 ### Low graphics is the bare minimum (owner, 2026-12-26)
 The owner's iPad lagged on every setting, Low included: "if we change the graphics to low, I'm okay with you giving
@@ -482,7 +503,7 @@ Cruiser 80's belly and not a Hummer EV's. Changing a number in `SPEC` is the own
 
 ## Split screen (`js/split.js`; owner, 2026-12-27: "a split screen with true 2 drivers with a controller each")
 
-Two drivers on one laptop, a controller each. The front page has a Split screen tile, and says "Two controllers
+Two drivers on one laptop, a controller each. It is under Friends in all three menus (owner, 2027-01-01: "Have it under Play with Friends"; a phone shows the key with the reason it cannot run), and says "Two controllers
 connected" when it sees two. The browser only shows a page a controller once a button on it has been pressed.
 - **Each half is a whole game.** The page opens itself twice in frames (`?seat=1`, `?seat=2`), so each driver has their
   own rig, Garage, camera, dashboard, rig wheel, pause, recovery and prompts, and the ground loads round each of them
@@ -1078,7 +1099,7 @@ simulated twice, so nothing can disagree about who climbed what.
 - Check: `node tests/online.mjs` (two browsers, the real room code): "Online convoy check passed."
 - Keeping the room together (Regroup, the next trail, the ready check): "Keeping friends together", below.
 - **Voice chat** (owner, 2026-12-27: "use the microphone from any device ... so that you can talk to each other while
-  playing. It should be selectable on and off"): `js/voice.js`. Off until the driver turns it on, in Drive with friends, in
+  playing. It should be selectable on and off"): `js/voice.js`. Off until the driver turns it on, in Play with friends, in
   the split screen's menu, in the pause menu, or with the Voice key (J), which then mutes and unmutes. The choice is remembered
   (`settings.voice`), but the microphone opens only in a room, and closes when voice is off or the room is left.
   - Sound goes device to device (WebRTC, one link a pair). The server introduces them (`rig:voice`, `rig:signal`). Whoever
@@ -1097,7 +1118,7 @@ simulated twice, so nothing can disagree about who climbed what.
 - **Getting friends in** (owner, 2026-12-27, from a list he said yes to: wake the room server early, scan to join, a connection
   meter and a voice volume for each friend): `js/friends.js`.
   - *Waking the server*: `wake()` in `js/net.js` asks `/healthz` until it answers: as the home screen opens for a driver who has
-    typed a name before, and as Drive with friends, a room link or the split screen's Host or Join opens. The sheet says
+    typed a name before, and as Play with friends, a room link or the split screen's Host or Join opens. The sheet says
     "Waking" and then "ready" (`serverLine`), and asks again every five minutes while it is open, so the server stays up.
   - *Scan to join*: hosting ends at a sheet with the room's QR code, the rig standing still until Drive. The code is the
     `?room=CODE` link, made in the game (`js/qr.js`), so no other site sees it. Whoever scans it goes straight into the room;
@@ -1121,7 +1142,7 @@ simulated twice, so nothing can disagree about who climbed what.
 - A room whose last driver's connection dropped is kept 10 minutes (a phone that leaves the game to text the code
   closes its connection); a driver who leaves closes it at once.
 - Where it does not work: the phone copy artifact and the static site on Vercel have no game server, so the
-  Drive with friends sheet says so there. It needs the Node server from this repo running (`npm start`) and the game
+  Play with friends sheet says so there. It needs the Node server from this repo running (`npm start`) and the game
   page either served by it or pointed at it with the meta tag.
 - Still to do for a sale launch (none built): accounts that say who bought the game; a hosted server with more than one
   process needs the Socket.IO Redis adapter or sticky rooms; a public room list or invites; voice or quick chat;
@@ -1327,12 +1348,10 @@ Jimny, Grenadier) and adds a third on the rest. Doubling torque as well as power
   `js/gadgets.js` hides them. The loader numbers repeated names (`Slasher_1`), so find them by prefix.
 - `js/gadgets.js` (`Gadgets`, made in `game.js` for a rig with `bond` or `jet`) adds one key to the action row, Q Branch
   or Weapons, that opens a panel of keys. DB5 (trimmed by the owner to six): ejector seat (overhead view for
-  four seconds), miniguns (about 130 rounds a second), oil slick (`world.slicks`;
-  `physics.js` cuts a tyre's grip to 28% on one, for 45 seconds, yours included), smoke, tyre slashers (push a rig
-  alongside away), mines. Removed on his word: machine guns, plates, rear shield, bumper rams, tracker, water jets, door phone,
+  four seconds), miniguns (about 130 rounds a second), oil slick, smoke, tire slashers and mines
+  (how those four work now: "The DB5's oil, smoke, mines and slashers", at the end). Removed on his word: machine guns, plates, rear shield, bumper rams, tracker, water jets, door phone,
   champagne; their model parts stay (shield hidden, plates fixed at BMT 216A). Tumbler: cannons, rockets, mines, stealth (lights out, sound
   down). Batpod: cannons, machine guns, grapple (a fast winch line fired 24 m ahead). Blasts shove rigs; nothing breaks.
-- Not done: other drivers online do not see or feel any gadget; mines and rockets leave no crater.
 - Reset Tumbler (action row, shown once the Batpod is out) puts a whole Tumbler back where the Batpod stands; Eject
   works again after it. The Batpod's tyres now also flip half a turn sideways on a slide, full lock above about 9 mph,
   or the handbrake in a turn (`podTo` in `physics.js`), one flip per event.
@@ -2361,7 +2380,7 @@ where you tap.
   does not hide it (`ASIDE`, `ANY`: one spot for a tall window, one for a wide one); `tools/rig-hero/camp-seen.mjs` measures that, run it for a new big rig. Trails is the map on the hood, or on a folding table for
   a rig with no hood to lay it on; Garage is up the road; the logbook and the radio (Settings) lie on a camp table by the rig's
   tail, since most rigs here have no tailgate that opens.
-- **Few keys.** Drive (the last trail in one tap), five labels, and Ways to play: recovery jobs, split screen, other
+- **Few keys.** Drive (the last trail in one tap), five labels, and Ways to play: recovery jobs, other
   places, and the other MJ Games. A new crawling mode goes in `waysToPlay`; racing and demolition have menus of their own (below). How to drive is in Settings, and on the screen until the first drive.
 - **It moves.** `CampView` is a `TripView`: tapping Trails leans the same camera in to the map (`App.takeCamp` hands the picture to
   `js/trip.js`), tapping Garage rides up the road. The ride comes to
@@ -2408,6 +2427,24 @@ From the tap until the next picture is there, and the longest time nothing moved
 
 RULE: a new menu picture goes through `js/ready.js`, and anything a kept picture is told later must check that it is still this screen's
 (`here()` in `js/trip.js`).
+
+## Nothing covers a key in the menus (owner, 2027-01-01)
+
+"Especially if you hold your phone sideways, sometimes some of the buttons are covered up by other menus." In the garage opened from a
+drive (Change rig) or for an opponent, the note made the rig's plate taller than the room over the rail of pictures, and the pictures lay
+over Mods and gear and Drive on or Done.
+
+- Check: `node client/games/rig-hero/tests/menu-cover.mjs` ("Menu cover check passed."; `side-short` for one view, `garage` for some screens,
+  `SHOTS=dir` for pictures). It opens every menu, sheet and result on twelve screens and asks the page what a tap on each key would hit. Give
+  a new screen or sheet a line in `MENU` or `DRIVE` there. The driving screen has its own, `hud-overlap.mjs`.
+- On its side the lot is a grid: the plate (`.lot-info`) gets what the rail leaves, and its keys stick to its foot. The notes
+  (`.lot-notes`) stand under the title instead of in the plate on a short screen.
+- Long screens and sheets keep the way out in sight: a slim bar with Back once the heading has scrolled off (`App._stickBack`), a cross in
+  the corner of a sheet that is too long for the screen (`App._shutKey`, which presses the sheet's own Close, Done, Resume, Cancel or OK), the
+  starting key (`.garage-foot`) along the bottom, and in the shop the way on at the top of the picture.
+- Settings are in five groups with a row of keys to each (`App.settingsRows`). A new setting goes in the group it belongs to: `rows = parts.Sound`.
+- Words: the computer's drivers are "opponents" wherever a player reads it ("What is rivals? I don't even know what that is"). The code and
+  saved games still say rivals.
 
 ## Three main menus: crawling, racing, demolition (owner, 2027-01-01)
 
@@ -5846,7 +5883,7 @@ Four rigs that are alive: `t-rex`, `utahraptor`, `hippo`, `crocodile`, under Her
 ### The giants (`tamarack`, `undertow`; owner, 2027-01-01: "I'd like you to build a King Kong and a Godzilla")
 Two giant monsters of our own, built on the animals. They are not the film characters: keep the names, shapes, colors, voices and details original (no black gorilla, no upright grey reptile with back plates, no film roar).
 - **Tamarack**, a golden mountain ape with slate skin and slabs of granite grown into its back: 29 ft, 44 tons, walks on its knuckles. Swing (F), Throw (R), Pound (B, everybody near), Leap (G, the landing shakes them).
-- **Undertow**, a violet sea reptile, long and low on four legs, with coral gill fronds, a tail fluke and amber lamps down its sides: 84 ft, 99 tons. Bite (F), Breath (R, a jet of scalding brine that looking round sweeps), Tail (B), Surge (G). About 21 mph on land, 35 in water.
+- **Undertow**, a violet sea reptile, smooth as a seal, that stands on two legs (the owner, 2027-01-01: "I want the sea reptile to stand on two legs not 4"; it was built on four first), with a long neck, coral gill fronds, webbed hands and feet, a tail fluke and amber lamps down its sides: 37 ft tall, 66 ft from nose to tail, 99 tons. It walks on `js/legs.js` like the T-Rex, bows from the hips to bite, and lies down to swim (`pose.swim.lay`). No plates on its back: that is the film's. Bite (F), Breath (R, a jet of scalding brine that looking round sweeps), Tail (B), Surge (G). About 21 mph on land, 35 in water.
 - **Size.** They are sculpted small and grown: `grown(B, k)` in `js/beast-data.js` (`.sketch` the small one, `.grow` k). `huge: true` on the row turns on the rest: longer sight, trees and fallen pillars that do not stop them, footfalls that thump, shake and raise dust (`_giant` in `js/beast-ui.js`), and a hide that feels 0.55 of a hit (`TOUGH` in `js/derby-core.js`).
 - **Weapons** `maul` and `scald` are at the end of `KINDS`. The breath is stopped by city walls and by what stands in an arena (`_clear`).
 - **Balance**, computer drivers, medium, 6 heats a pair: Undertow beat the T-Rex, the tank and the hippo 6 to 0 each; Tamarack beat the T-Rex 6 to 0; Undertow beat Tamarack 5 to 1 alone in the pit, and in two heats in each of the other 11 arenas with a Jeep and a Bronco it was Tamarack 12, Undertow 10.
@@ -5868,6 +5905,25 @@ It is in the Demolition menu (owner, 2027-01-01), as a key beside the freestyle 
 - **The rest:** mounds and dead trees to smash, eight nests to find, a skeleton, steam vents, and a geyser every 30 seconds that throws what stands on it.
 - **Check:** `node tests/habitat.mjs` (parts can be named and run side by side). Simple drivers finish each run inside its goal time and catch a runner or a fish.
 - **Not done:** the herds are not shared online; nothing there hunts the player ("Hunted" is its own mode); the sounds were not listened to; not tried on a real phone.
+
+## The Kingdom of Rosemere (`p3`; `js/kingdom.js`, `js/kingdom-build.js`, `tools/rig-hero/kingdom.mjs`; owner, 2027-01-01: "I need you to create a kingdom map in line with the princess. Should go in crawl")
+
+The princess's home: a round green valley 560 m across with a castle on an island in a lake. It is in the crawling menu (Ways to play, and Other places). It is a made-up place and our own design: no castle, village or creature out of a film or a storybook. Any rig can go there.
+
+- **The ground** is made by `tools/rig-hero/kingdom.mjs`: `node tools/rig-hero/kingdom.mjs && node tools/rig-hero/catalog.mjs && node tools/rig-hero/relief.mjs p3`. The layout is the constants at the top (pool, lake, castle, bridge, square, lists, steeplechase, maze, mill, glade, mountain) and the same numbers go into `meta.play`.
+  `tools/rig-hero/made-place.mjs` has what this tool and Lost Basin's share: smoothing a line, writing the ground's tiles, the route and the index entry.
+- **The class** is `Kingdom extends Habitat`: the waterfall, the rings, the runs against the clock and the underwater view are Lost Basin's. `js/game.js` fetches it only when `meta.play.kingdom` is set.
+- **The buildings** (`js/kingdom-build.js`) are made in code. `Mason` gathers boxes, towers, roofs, arches and flags into one shape for each site, and one material (`masonry`) draws every stone, tile, timber, window, hedge and cobble by a number at each corner (`aKind`), so there are no picture files. `U.lit` is 1 at night: windows, lanterns and toadstools glow.
+  Walls and posts that stop a rig are given as each thing is built (`T.wall`, `T.post`). `Kingdom.sight` brings the camera in when a wall comes between it and the rig.
+  The cobbles are a skin 3.5 cm over the ground (`_cobbles`); `w.walkY` tells the rig's model how high they are.
+- **Runs** (best times in `hab-<id>`, goals in `kingDone`): Queen's Gallop round the valley, under 1:30; the joust, twelve straw knights, under 40 s (the princess's stars knock one down from a distance, one a throw); the steeplechase, ten fences, under 45 s, where a rail knocked down costs two seconds; the rose maze, under 50 s; Dragonback, foot to summit, under 4:00.
+- **Dragonback** is the crawl: 350 m of rock trail up the mountain with four obstacles, difficulty 3, 3, 4 and 4. Measured with a simple driver: a Wrangler with lockers on 37s climbs it in about two minutes without backing up once; on its stock setup it cleared three of the four and did not reach the top in 330 s. The princess's horse walks up in 71 s.
+- **The dragon** sleeps on its gold at the top. Come within 11.5 m and it wakes, flies round the castle for about a minute breathing fire, and comes home. It harms nobody and nobody can hurt it. It sleeps on until you have gone 22 m away and come back.
+- **Who lives there** (`KINDS` added to `js/critters.js`'s `Herd`): townsfolk who look at you, step out of any rig's way and go back to where they were; a crowd at the joust that jumps about when you win; deer that bolt from speed and let a slow walker come close; swans.
+- **Magic:** eight fallen stars to find (`kingStars` in the save) and fireworks when the last is found; three times round the fairy ring lifts you; the castle at night.
+- **Weight:** 1.0 MB of ground, no pictures but its card. On Medium it draws fewer triangles and calls than Lost Basin from the same kind of view.
+- **Check:** `node tests/kingdom.mjs` (parts can be named and run side by side).
+- **Not done:** people, deer, fences, knights and the dragon are each player's own, not shared online; Kid controls have no button of their own for the jump there; the sounds were not listened to; not tried on a real phone.
 
 ## The riders (`js/rider-data.js`, `js/rider-pose.js`; owner, 2027-01-01: "I want you to build to horseback riders. 1 a princess and 1 a cowboy.")
 Two more animals, `princess` and `cowboy`, under Heroes and beasts: a horse with somebody in the saddle. Everything in "The animals" holds for them; this is what is different. Both are our own: nobody out of a film or a storybook.
@@ -6222,3 +6278,30 @@ and whoever has been there longest sends all of it. A friend's report carries th
 number of the rig it holds, and that rig's own game does the lifting. Outside a derby a smash does not move a friend's rig.
 
 Checks: `tests/earth.mjs`, `digger-ui.mjs`, `digger-derby.mjs`, `digger-online.mjs`, and rows in `models.mjs` and `bodies.mjs`.
+
+## The DB5's oil, smoke, mines and slashers
+
+The owner, 2027-01-01: "I feel like the DB5's oil slick does not do much. It needs to make the environment much more slippery. And its mines
+... are they motion detecting or on a timer? Because they should probably be motion detecting. And I like the smoke screen to be effective.
+And the tire slasher things, those should do real damage. And pop tires." The mines had been on a 2.5 second timer. Every figure is ours.
+
+The rules are `js/slicks.js` (plain numbers, no drawing); `js/qbranch.js` lays and draws them, one `Laid` a game, whoever laid them
+(`laid(g)`; a computer's weapons pass their own small `g`, whose `real` is the game); `js/gadgets.js` works the keys.
+
+- **Oil.** Five seconds a press, a patch every 2.6 m that spreads to 3.3 m and stays a minute, 72 at most. A tire on it has a tenth of its
+  grip, and the tread stays greasy for some seconds after (`oilGrip`, wearing off as it rolls). From 45 mph a Jeep sheds 25 mph in 1.5 s dry and
+  4 on oil. It starts 2.6 m behind the tail, so the DB5's own tires stay off it, but it is as slippery for the DB5 if it comes back.
+- **Smoke.** Six seconds a press, clouds that hang 16 s. `hidden(world, a, b, me)` is asked by the demolition's drivers (they head for where they last saw you
+  and hold fire), the police (they lose sight, the helicopter too if you are in it), the T-Rex, and the aim assist. Computer drivers also slow down
+  in it. Whoever is inside somebody else's sees next to nothing (the veil); nobody is blinded by their own. It has its own clouds, not the
+  shared particles, which were too few to hide anything.
+- **Mines.** Armed after a second (a blinking red lamp), then they go off when a rig that is moving (over 0.5 m/s) comes within 1.7 m of its side:
+  friends, computers, police, race rivals and the city's own cars. Not the rig that laid it, nor its team, though the blast hurts them too.
+  Three at a time, a fourth replaces the oldest; they give up after two minutes, 45 s in a demolition.
+- **Slashers.** Ten times a second, each hub's cutter meets the nearest wheel of a rig within 60 cm. Where damage counts a Jeep's tire goes in about 0.4 s and it loses
+  about 40 of its 100 health in four seconds. With the Damage switch off a computer's tire still pops, and is up again after 25 s; a friend's rig goes by their own switch.
+
+**Friends** see and feel all of it: `TAIL` in `js/qbranch.js` adds bits to report place 38 (oil, smoke, cutters, a count of mines laid). The mine is set off in
+the game of whoever laid it, and the blast goes out like any other. The city's own cars take no notice of oil: they follow a line, not physics.
+
+Checks: `tests/db5-gadgets.mjs` (the rules), `db5-gadgets-ui.mjs [dir]` (in the game, with pictures), `db5-online.mjs` (two players), and the mine in `blasts.mjs`.

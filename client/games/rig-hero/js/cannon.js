@@ -23,6 +23,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { SURFACES } from "./surfaces.js";
 import { Crosshair } from "./crosshair.js";
 import { loaded, spend, reload, counter } from "./mags.js";
+import { hidden } from "./slicks.js";
 import { Rocket, leaves } from "./rocket.js";
 import { Grenade, lob, THROW } from "./grenade.js";
 import { SHOOT } from "./coppersmith-pose.js";
@@ -241,7 +242,7 @@ export class Cannon {
   look(cam) {
     if (this.g.kid) return this.g.kid.aim(this.mine ? 2.4 : 1);      // (Kid controls aim for the child)
     const g = this.g, v = g.veh, d = this.v.set(0, 0.24, 0.5).unproject(cam).sub(cam.position).normalize(), c = cam.position, w = g.world, skip = Math.hypot(c.x - v.p[0], c.y - v.p[1], c.z - v.p[2]) + 5; let best = null, off = ASSIST;
-    for (const o of this.targets(v)) { const x = o.p[0] - c.x, y = o.p[1] - c.y, z = o.p[2] - c.z, L = Math.hypot(x, y, z); if (L > 320 || L < skip) continue; const a = Math.acos(clamp((x * d.x + y * d.y + z * d.z) / L, -1, 1)) - 1.2 / L; if (a < off) { off = a; best = o; } }
+    for (const o of this.targets(v)) { const x = o.p[0] - c.x, y = o.p[1] - c.y, z = o.p[2] - c.z, L = Math.hypot(x, y, z); if (L > 320 || L < skip || hidden(w, v.p[0], v.p[2], o.p[0], o.p[2], v)) continue; const a = Math.acos(clamp((x * d.x + y * d.y + z * d.z) / L, -1, 1)) - 1.2 / L; if (a < off) { off = a; best = o; } }
     if (best) return [best.p[0], best.p[1], best.p[2], best];
     for (let t = skip, s = 1.5; t < 700; t += s, s = Math.min(8, s * 1.05)) { const x = c.x + d.x * t, y = c.y + d.y * t, z = c.z + d.z * t; if (y < w.height(x, z)) return [x, w.height(x, z), z, null]; }
     return [c.x + d.x * 500, c.y + d.y * 500, c.z + d.z * 500, null];
@@ -506,7 +507,7 @@ export class Cannon {
     // a friend's rocket: launched when they say so, and gone where they say it burst
     if (g.net && !g.derby) for (const r of g.remotes.values()) if (r && r.veh) { if (!r.seen) continue; const up = (r.firing / LAUNCH | 0) % 4; if (r.upOf !== r.veh) { r.upOf = r.veh; r.up = up; } if (up !== r.up && r.rig.beams) this.lob(r.veh, r.veh.gun.thrown); else if (up !== r.up) { const T = pointed(r.veh), a = spot(r.veh, 0, 0.75, r.veh.noseZ - 0.2), d = T.map((q, i) => q - a[i]), L = Math.hypot(...d) || 1; this.sent.push({ by: r, r: new Rocket(g.scene, g.parts, a, d.map(q => q / L), leaves(r.veh.fwdSpeed || 0)) }); } r.up = up; if (r.blast && r.blast.size > 0.6) { const i = this.sent.findIndex(q => q.by === r); if (i >= 0) this.sent.splice(i, 1)[0].r.end(); } }
     for (let i = this.sent.length - 1; i >= 0; i--) { const q = this.sent[i].r; if (q.t > 5 || q.p[1] < g.world.height(q.p[0], q.p[2])) { q.end(); this.sent.splice(i, 1); } else q.step(dt); }
-    if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.blast) { if (!g.derby) this.burst(r.blast.p, { by: r.veh, dir: r.blast.dir, size: r.blast.size }); if (g.harm && r.blast.size > 0.6) g.harm.burst("rocket", r.veh, ...r.blast.p); r.blast = null; }      // (a derby shows the weapon itself being fired: js/derby-link.js)
+    if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.blast) { if (g.laid) g.laid.burst(r, r.blast.p); if (!g.derby) this.burst(r.blast.p, { by: r.veh, dir: r.blast.dir, size: r.blast.size }); if (g.harm && r.blast.size > 0.6) g.harm.burst("rocket", r.veh, ...r.blast.p); r.blast = null; }      // (a derby shows the weapon itself being fired: js/derby-link.js)
     this._nades(dt); this._darts(dt);
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const s = this.shells[i]; let e = null; s.t -= dt;

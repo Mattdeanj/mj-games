@@ -212,7 +212,7 @@ export class Race {
     if (this.state === "lights") {
       if (!this._clock(dt)) return; if (!this._hi && this.setup && this.lead) this._hello(); const k = this.t >= 0 ? 3 : this.t > -LIGHTS ? Math.min(2, Math.floor((this.t + LIGHTS) / (LIGHTS / 3))) : -1;
       if (k !== this.count) { this.count = k; this._lamps(k); if (k >= 0) k === 3 ? g.sound.clunk() : g.sound.click(); }
-      if (this.t >= 0) { this.state = "run"; g.started = true; g.clock = this.t; g.hud.call("Go!", this.setup ? LEVELS[this.setup.level].name + " · " + (this.pair ? this.pair.other + " and " : "") + this.cars.length + (this.cars.length > 1 ? " rivals" : " rival") : "First to the finish"); }
+      if (this.t >= 0) { this.state = "run"; g.started = true; g.clock = this.t; g.hud.call("Go!", this.setup ? LEVELS[this.setup.level].name + " · " + (this.pair ? this.pair.other + " and " : "") + this.cars.length + (this.cars.length > 1 ? " opponents" : " opponent") : "First to the finish"); }
       return;
     }
     this._clock(dt); if (this.pair && this.state === "run") g.clock = this.t;      // (two drivers, one race: a pause is not time off)
@@ -307,7 +307,7 @@ export class Race {
     const g = this.g, cam = g.camera.position, L = this._seen || (this._seen = []); L.length = 0;
     for (const r of this.cars) { const v = r.veh, d = r.cd = Math.hypot(v.p[0] - cam.x, v.p[2] - cam.z); if (d < SEEN && !r.away) L.push(r); else { this._show(r, 0); r.tag.visible = false; } }
     // While the lights run, one rival a frame has its full model's shaders made ready, or the first time it came near you the picture would stop for them.
-    if (this.state === "lights" && (this._warm || 0) < this.cars.length) { const r = this.cars[this._warm || 0]; this._warm = (this._warm || 0) + 1; if (r.far && r.how !== 2) { r.model.root.updateMatrixWorld(true); r.grime._scan(); g.renderer.compile(r.model.root, g.camera, g.scene); } }
+    if (this.state === "lights" && (this._warm || 0) < this.cars.length) { const r = this.cars[this._warm || 0]; this._warm = (this._warm || 0) + 1; if (r.far && r.how !== 2) { r.model.root.updateMatrixWorld(true); r.grime._scan(); g._ask(r.model.root); } }
     L.sort((a, b) => a.cd - b.cd); const T = [];
     for (let i = 0; i < L.length; i++) {
       const r = L[i], v = r.veh, d = r.cd; this._show(r, !r.far || i < FULL[0] && d < FULL[1] * (r.full ? 1.15 : 1) ? 2 : 1);

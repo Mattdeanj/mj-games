@@ -6,11 +6,13 @@
 //     while it is the one the site has now, so an update shows the first time a game is opened after it.
 // Usage: node tools/vercel-build.mjs [outDir]   (default vercel-site)
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { writeOfflineWorker } from "./offline-worker.mjs";
 import { pack } from "./rig-hero/pack.mjs";
+import { addReader, grid } from "./rig-hero/grid.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(repo, process.argv[2] || "vercel-site");
@@ -64,6 +66,17 @@ edit("client/games/mud-steel-glory/index.html", (t) => swap(t, "</body>", "  " +
 const RIG_SERVER = (process.env.RIG_SERVER || "").trim() || "https://rig-hero-rooms.onrender.com";
 const rhSrc = path.join(repo, "client/games/rig-hero"), rhOut = path.join(out, "client/games/rig-hero");
 for (const part of ["index.html", "manifest.webmanifest", "css", "js", "vendor", "textures", "models", "data", "icons", "art", "sounds"]) fs.cpSync(path.join(rhSrc, part), path.join(rhOut, part), { recursive: true });
+// The trails' heights and grounds go out packed tighter than PNG can, to the bit the same (grid.mjs checks each one as it is made).
+{
+  const png = path.join(rhOut, "js/png.js"); fs.writeFileSync(png, addReader(fs.readFileSync(png, "utf8")));
+  // (the game's own reader, run from a folder that says its scripts are modules, which the site's does not)
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rh-grid-")); for (const d of ["js", "vendor"]) fs.mkdirSync(path.join(tmp, d));
+  fs.writeFileSync(path.join(tmp, "package.json"), '{"type":"module"}'); fs.copyFileSync(png, path.join(tmp, "js/png.js")); fs.copyFileSync(path.join(rhOut, "vendor/fflate.min.js"), path.join(tmp, "vendor/fflate.min.js"));
+  const { decodePNG } = await import(pathToFileURL(path.join(tmp, "js/png.js")).href), data = path.join(rhOut, "data"); let was = 0, now = 0;
+  const pics = fs.readdirSync(data, { recursive: true }).map(String).filter((f) => f.endsWith(".png"));
+  for (let i = 0; i < pics.length; i += 8) await Promise.all(pics.slice(i, i + 8).map(async (f) => { const file = path.join(data, f), b = fs.readFileSync(file), z = await grid(b, decodePNG); was += b.length; now += z.length; if (z !== b) fs.writeFileSync(file, z); }));
+  console.log(`Rig Hero trails: ${pics.length} files, ${(was / 1e6).toFixed(0)} MB packed to ${(now / 1e6).toFixed(0)} MB`); fs.rmSync(tmp, { recursive: true, force: true });
+}
 await pack(rhOut);
 edit("client/games/rig-hero/index.html", (t) => {
   t = swap(t, '<link rel="manifest"', '<meta name="rh-server" content="' + RIG_SERVER + '" />\n    <link rel="manifest"', "Rig Hero manifest link");

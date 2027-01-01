@@ -11,6 +11,7 @@
 //    a ledge, off the throttle when the tyres spin, and when it stops making ground it backs off and takes another line.
 //  - It drives round a slower rig in front where the ground beside it is fit to drive on, and waits behind it where not.
 // The level sets how much of what the rig could do the driver asks of it, not the rig: see LEVELS.
+import { smokeAt } from "./slicks.js";
 import { lineBow } from "./city-line.js";
 import { SURFACES, SAND, MUD, SNOW, BED, ROCK } from "./surfaces.js";
 
@@ -318,7 +319,7 @@ export class RaceDriver {
     const surf = w.surface(v.p[0], v.p[2]), soft = SURFACES[surf].soft > 0.4;
     if (soft) target = Math.max(target, Math.min(L.top, 3.4));
     if (this.cap) target = Math.min(target, this.cap);      // Kid controls (js/kid.js): no faster than this, whatever the ground allows
-    target = Math.min(target, jam);
+    target = Math.min(target, jam); if (w.smokes && w.smokes.length) for (const a of [3, 6 + Math.max(0, sp) * 0.9]) if (smokeAt(w, v.p[0] - v.m[6] * a, v.p[1], v.p[2] - v.m[8] * a, v) > 0.4) target = Math.min(target, this.paved ? 8 : 2.5);      // into smoke: off the gas, feeling the way
     const lean = Math.abs(v.roll);
     if (lean > 0.4 && Math.abs(sp) < 6) target = Math.min(target, 0.7 + 0.8 * L.pace * Math.max(0, 1 - (lean - 0.4) * 5));      // on a side slope: gently, and at a crawl when it is near going over
     // a cautious driver eases off for a moment now and then

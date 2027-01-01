@@ -83,11 +83,14 @@ export class Habitat extends Town {
     this.standing = [M, T].map((B, k) => { const list = all.filter(t => t.kind === k), im = new THREE.InstancedMesh(B.geometry(), mat, list.length); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; list.forEach((t, j) => { t.im = im; t.j = j; }); this.group.add(im); return im; });
     this._stand1 = t => { o.position.set(t.x, t.up ? t.y : -9999, t.z); o.rotation.y = t.yaw; o.scale.setScalar(t.size); o.updateMatrix(); t.im.setMatrixAt(t.j, o.matrix); t.im.instanceMatrix.needsUpdate = true; if (t.up) { if (!this.solid.includes(t.solid)) this.solid.push(t.solid); } else { const k = this.solid.indexOf(t.solid); if (k >= 0) this.solid.splice(k, 1); } };
     all.forEach(this._stand1);
-    // the pieces that fly off
-    this.bits = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.22, 0), this._mat(new THREE.MeshLambertMaterial({ color: "#ffffff" })), this.low ? 30 : 60); this.bits.frustumCulled = false; this.bits.castShadow = true; this.bitN = 0; this.bit = Array.from({ length: this.bits.count }, () => ({ t: 0 })); this.bo = o; o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < this.bits.count; i++) { this.bits.setMatrixAt(i, o.matrix); this.bits.setColorAt(i, red); } this.group.add(this.bits);
+    this._pool(red);
+  }
+  // the pieces that fly off
+  _pool(red) {
+    const o = new THREE.Object3D(); this.bits = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.22, 0), this._mat(new THREE.MeshLambertMaterial({ color: "#ffffff" })), this.low ? 30 : 60); this.bits.frustumCulled = false; this.bits.castShadow = true; this.bitN = 0; this.bit = Array.from({ length: this.bits.count }, () => ({ t: 0 })); this.bo = o; o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < this.bits.count; i++) { this.bits.setMatrixAt(i, o.matrix); this.bits.setColorAt(i, red); } this.group.add(this.bits);
   }
   _break(t, vx, vz, mine) {
-    const g = this.g, P = g.parts, c = t.kind ? [0.5, 0.46, 0.4] : [0.55, 0.33, 0.2], d = Math.hypot(t.x - g.veh.p[0], t.z - g.veh.p[2]), near = 1 / (1 + d / 20); t.up = false; t.back = 45; this._stand1(t);
+    const g = this.g, P = g.parts, c = t.col ? t.col : t.kind ? [0.5, 0.46, 0.4] : [0.55, 0.33, 0.2], d = Math.hypot(t.x - g.veh.p[0], t.z - g.veh.p[2]), near = 1 / (1 + d / 20); t.up = false; t.back = 45; this._stand1(t);
     const col = new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace); for (let i = 0; i < (this.low ? 7 : 13); i++) { const k = this.bitN = (this.bitN + 1) % this.bit.length, h = 0.3 + R() * (t.kind ? 3.4 : 2) * t.size; Object.assign(this.bit[k], { t: 2.6, x: t.x + (R() - 0.5) * 0.8, y: t.y + h, z: t.z + (R() - 0.5) * 0.8, vx: vx * (0.3 + R() * 0.7) + (R() - 0.5) * 5, vy: 1.5 + R() * 4.5, vz: vz * (0.3 + R() * 0.7) + (R() - 0.5) * 5, s: (0.5 + R() * 1.1) * t.size, l: t.kind ? 2.6 : 1, a: R() * 6, w: 3 + R() * 8 }); this.bits.setColorAt(k, col); }
     this.bits.instanceColor.needsUpdate = true; for (let i = 0; i < 12; i++) P.emit(t.x + (R() - 0.5), t.y + R() * 2, t.z + (R() - 0.5), vx * 0.3 + (R() - 0.5) * 2, 0.6 + R() * 1.6, vz * 0.3 + (R() - 0.5) * 2, c[0], c[1], c[2], 0.5, 0.5 + R() * 0.5, 1 + R() * 0.8, 0.4, 1.6);
     g.sound.thump(6 * near); if (g.sound.knock) g.sound.knock(near); if (mine && g.feel) g.feel.tap(0.6, true);
@@ -102,9 +105,10 @@ export class Habitat extends Town {
     const v = this.g.veh, all = [v, ...this._others()];
     for (const t of this.things) {
       if (!t.up) { if ((t.back -= dt) <= 0 && all.every(o => Math.hypot(o.p[0] - t.x, o.p[2] - t.z) > 25) && !(this.run && this.run.R.smash && t.i < this.run.R.gates.length)) { t.up = true; this._stand1(t); } continue; }
-      for (const o of all) { const dx = t.x - o.p[0], dz = t.z - o.p[2], d = Math.hypot(dx, dz); if (d > 9) continue; const T = o.tool && o.tool.kind === "beast" ? o.tool : null, B = T && T.B, reach = o.rig.w * 0.55 + o.L * 0.5 + 0.9 * t.size, toward = (o.v[0] * dx + o.v[2] * dz) / (d || 1), heavy = toward * Math.sqrt(o.rig.mass / 1000);
+      for (const o of all) { const dx = t.x - o.p[0], dz = t.z - o.p[2], d = Math.hypot(dx, dz); const T = o.tool && o.tool.kind === "beast" ? o.tool : null, far = T && T.act && T.act.reach && T.t > T.act.hit[0] * T.act.T + d / 62 && T.struck !== T.act && T.act.reach + 0.5; if (!T || !T.act) { if (T) T.struck = null; } if (d > (far || 9)) continue; const B = T && T.B, reach = o.rig.w * 0.55 + o.L * 0.5 + 0.9 * t.size, toward = (o.v[0] * dx + o.v[2] * dz) / (d || 1), heavy = toward * Math.sqrt(o.rig.mass / 1000);
         const hit = d < reach + 0.35 && heavy > 3.4 || T && T.act && !T.act.dull && T.t > T.act.hit[0] * T.act.T && d < (B.tailAt && T.act.id === "tail" ? B.tailAt.r : T.act.r ? T.act.r * 0.6 : Math.abs(B.mouth.neck) + B.mouth.out) + 0.5 * t.size && (T.act.id === "tail" || T.act.id === "stomp" || toward > -1 && (-o.m[6] * dx - o.m[8] * dz) > 0);
-        if (hit) { this._break(t, o.v[0] + dx / (d || 1) * 2, o.v[2] + dz / (d || 1) * 2, o === v); break; } }
+        const shot = !hit && far && (-o.m[6] * dx - o.m[8] * dz) > d * 0.93; if (shot) T.struck = T.act;      // (a rider's stars or rope, at whatever is ahead: one a throw)
+        if (hit || shot) { this._break(t, o.v[0] + dx / (d || 1) * 2, o.v[2] + dz / (d || 1) * 2, o === v); break; } }
     }
   }
 
@@ -118,14 +122,17 @@ export class Habitat extends Town {
     if (d < 190) { const thin = this.low ? 0.4 : 1; for (const [x, z, s] of this.vents) if (R() < dt * (s === 1 ? 5 : 3.5) * thin * (still ? 0.3 : 1)) P.emit(x + (R() - 0.5) * 0.5, this.w.height(x, z) + 0.2, z + (R() - 0.5) * 0.5, (R() - 0.5) * 0.5 + 0.35, 1.1 + R() * 1.1, (R() - 0.5) * 0.5, 0.92, 0.94, 0.95, 0.3, 0.4 + R() * 0.5, 3 + R() * 2, -0.25, 1.2);
       if (on) { const y = this.w.height(V.x, V.z); for (let n = dt * 90 * k * thin; n > R(); n--) P.emit(V.x + (R() - 0.5) * 1.2, y + 0.3, V.z + (R() - 0.5) * 1.2, (R() - 0.5) * 2.4, (9 + R() * 8) * k, (R() - 0.5) * 2.4, 0.9, 0.95, 0.97, 0.55, 0.35 + R() * 0.6, 1.6 + R(), 7, 1.1); } }
     if (on && k > 0.3 && Math.hypot(v.p[0] - V.x, v.p[2] - V.z) < 2.2 && !this.thrown) { this.thrown = true; v.v[1] += Math.min(11, 7 + 2600 / v.rig.mass); g.hud.news("Up you go.", 2.5); this._goal("geyser"); } if (!on) this.thrown = false;
-    // the mist under the falls
-    const f = this.foot; if (Math.hypot(c.x - f[0], c.z - f[2]) < 170 && R() < dt * (this.low ? 7 : 20)) P.emit(f[0] + (R() - 0.5) * 12, f[1] + 0.3, f[2] + (R() - 0.2) * 5, (R() - 0.5) * 1.6, 1 + R() * 2.2, 0.6 + R() * 1.6, 0.9, 0.95, 0.96, 0.34, 0.8 + R() * 1.1, 2 + R() * 1.6, 0.4, 1.4);
+    this._mist(dt);
+  }
+  // the mist under the falls, and the water going down them
+  _mist(dt) {
+    const P = this.g.parts, c = this.g.camera.position, f = this.foot; if (Math.hypot(c.x - f[0], c.z - f[2]) < 170 && R() < dt * (this.low ? 7 : 20)) P.emit(f[0] + (R() - 0.5) * 12, f[1] + 0.3, f[2] + (R() - 0.2) * 5, (R() - 0.5) * 1.6, 1 + R() * 2.2, 0.6 + R() * 1.6, 0.9, 0.95, 0.96, 0.34, 0.8 + R() * 1.1, 2 + R() * 1.6, 0.4, 1.4);
     if (!still) { this.sheet.offset.y = (this.sheet.offset.y + dt * 0.55) % 1; this.foam.rotation.y += dt * 0.05; }
   }
 
   // ---------------------------------------------------------------- what lives here
   _wild() {
-    const low = this.low, add = (k, n, sh) => { const h = new Herd(k, n, low, sh && this.g.settings.quality !== "low"); this.group.add(h.mesh); return h; }, q = rnd(404), w = this.w, L = this.P.level;
+    this.herds = []; const low = this.low, add = (k, n, sh) => { const h = new Herd(k, n, low, sh && this.g.settings.quality !== "low"); this.group.add(h.mesh); this.herds.push(h); return h; }, q = rnd(404), w = this.w, L = this.P.level;
     this.herd = add("runner", RUNNERS, true); this.run1 = Array.from({ length: RUNNERS }, (_, i) => { const a = i * 2.4, r = 6 + Math.sqrt(i) * 7; return { x: 150 + Math.cos(a) * r, z: -48 + Math.sin(a) * r, hd: q() * TAU, v: 0, ph: q() * 6, size: 1.25 + q() * 0.4, head: 1, mood: q() * 6, wind: WIND, fear: 0, gone: 0 }; });
     this.big = add("giant", GIANTS, true); this.giants = [[0.95, 1], [1.13, 0.86], [1.2, 0.42]].map(([a, size]) => ({ a, size, ph: q() * 6, head: 0, want: 0, t: 4 + q() * 8, s: [[0, 0, 0], [0, 0, 0]] })); for (const b of this.giants) this.solid.push(...b.s);
     this.sky = add("ptero", FLYERS, true); this.flyers = Array.from({ length: FLYERS }, (_, i) => ({ a: q() * TAU, r: 70 + i * 34, h: L + 46 + q() * 34, v: (9 + q() * 4) * (i % 2 ? 1 : -1), ph: q() * 6, cx: (q() - 0.5) * 60, cz: (q() - 0.5) * 60 }));
@@ -206,10 +213,10 @@ export class Habitat extends Town {
   _gate(i) { const r = this.run, G = r.R.gates, q = G[i]; if (!q) return null; const gy = this.w.height(q[0], q[1]), L = this.P.level, y = r.R.under ? gy + 1.6 : r.R.top ? gy + 1.9 : gy < L ? L + 0.5 : gy + 2, a = G[i - 1] || [r.s.x, r.s.z]; return [q[0], y, q[1], Math.atan2(q[0] - a[0], q[1] - a[1])]; }
   _next() {
     const r = this.run, n = r.R.gates.length; r.lost = 0; if (r.R.smash) r.i = r.got.size; else r.i++; this.g.sound.click(); if (r.i < n) return this._show();
-    const id = r.R.id, key = "hab-" + id, t = r.t; this.run = null; this.off = id; this._show(); this._rec(key, t, true, r.R.name + " " + lapTime(t), lapTime(Math.min(t, this.bests[key] || t))); if (t < TIMES[id]) this._goal(id);
+    const id = r.R.id, key = "hab-" + id, t = r.t; this.run = null; this.off = id; this._show(); this._rec(key, t, true, r.R.name + " " + lapTime(t), lapTime(Math.min(t, this.bests[key] || t))); if (t < (this.P.runs.find(q => q.id === id).quick || TIMES[id])) this._goal(id);
   }
   _show() {
-    const r = this.run, [A, B] = this.ring; A.visible = B.visible = this.beam.visible = false; if (!r) return;
+    const r = this.run, [A, B] = this.ring; A.visible = B.visible = this.beam.visible = false; if (!r || r.R.hide) return;
     if (r.R.smash) { let best = null, bd = 1e9; r.R.gates.forEach((q, i) => { const d = Math.hypot(q[0] - this.g.veh.p[0], q[1] - this.g.veh.p[2]); if (!r.got.has(i) && d < bd) { bd = d; best = q; } }); if (best) { this.beam.visible = true; this.beam.position.set(best[0], this.w.height(best[0], best[1]) + 2.6, best[1]); } return; }
     const size = (r.R.r || 6) * 0.72; [A, B].forEach((m, k) => { const q = this._gate(r.i + k); if (!q) return; m.visible = true; m.position.set(q[0], q[1], q[2]); m.rotation.y = q[3]; m.scale.setScalar(r.R.top || r.R.under ? Math.min(size, 2.6) : size * 0.6); }); { const q = this._gate(r.i); if (q) { this.beam.visible = true; this.beam.position.set(q[0], q[1] + (r.R.under ? 3 : 2), q[2]); } }
   }
@@ -223,12 +230,12 @@ export class Habitat extends Town {
   }
 
   // ---------------------------------------------------------------- the rest
-  night(on, quiet) { this._dive(true); const sv = this.g.app.save, was = sv && sv.townNight; super.night(on, true); if (sv && was === undefined) delete sv.townNight; if (quiet) return; if (sv) { sv.habNight = !!on; if (this.g.app.persist) this.g.app.persist(); } this.g.hud.say(on ? "Night in the basin." : "Day.", 3); }
+  night(on, quiet) { this._dive(true); const sv = this.g.app.save, was = sv && sv.townNight; super.night(on, true); if (sv && was === undefined) delete sv.townNight; if (quiet) return; if (sv) { sv[this.nightKey] = !!on; if (this.g.app.persist) this.g.app.persist(); } this.g.hud.say(on ? this.dark || "Night in the basin." : "Day.", 3); }
   goTo(i) { const s = this.spots[i]; if (!s || this.g.done || this.g.busy > 0 || this.g._fight()) return; this.run = null; this._show(); this.off = null; super.goTo(i); if (this.P.runs.some(r => r.id === s.id)) { this._arm(s.id); this.off = s.id; } }
   _put(x, z, hd) { super._put(x, z, hd); this.thrown = false; }
   reset() {
     const g = this.g, v = g.veh, w = this.w; if (g.done || g.busy > 0) return; const deep = w.waterDepth(v.p[0], v.p[2], w.height(v.p[0], v.p[2])) > 0.8;
-    if (this.run && this.run.go) { const id = this.run.R.id; this.goTo(this.spots.findIndex(s => s.id === id)); g.hud.say("Back at the start.", 2); } else if (deep && !v.rig.swims || Math.hypot(v.p[0], v.p[2]) > 300) { const c = this.spots[0]; this._put(c.x, c.z, c.hd); g.hud.say(deep ? "Pulled out of the water." : "Back in the basin.", 3); } else { this._put(v.p[0], v.p[2], v.heading()); g.hud.say("Set upright.", 2); }
+    if (this.run && this.run.go) { const id = this.run.R.id; this.goTo(this.spots.findIndex(s => s.id === id)); g.hud.say("Back at the start.", 2); } else if (deep && !v.rig.swims || Math.hypot(v.p[0], v.p[2]) > 300) { const c = this.spots[0]; this._put(c.x, c.z, c.hd); g.hud.say(deep ? "Pulled out of the water." : this.back || "Back in the basin.", 3); } else { this._put(v.p[0], v.p[2], v.heading()); g.hud.say("Set upright.", 2); }
     g.resets++; g.hud.sync();
   }
   update(dt) {
@@ -242,5 +249,5 @@ export class Habitat extends Town {
     const dl = r ? r.go ? lapTime(r.t).slice(0, -1) : this.bests["hab-" + r.R.id] ? "Best " + lapTime(this.bests["hab-" + r.R.id]) : "Clock waits for you" : hot ? hot.length + " caught · " + Math.ceil(60 - (this.t - hot[0])) + " s" : ""; if (hud.dist.textContent !== dl) hud.dist.textContent = dl;
     if (this.tip > 0 && (this.tip -= dt) <= 0) { const id = g.rig.id, own = { "t-rex": "Thunder Road", utahraptor: "The Leaps", hippo: "Sunken Road", crocodile: "River Run" }[id]; hud.tip(own ? "Lost Basin is yours. " + own + " was made for you, and there is a herd on the plains. Go to, top left, and the Map key set you down anywhere." : "The animals' home: runners on the plains, giants on the path, fish in the lagoon. Any rig can look round, but it takes one of the animals to catch anything.", 10); }
   }
-  dispose() { this._dive(true); for (const h of [this.herd, this.big, this.sky, this.flock, this.shoal]) h.dispose(); if (this.g.water && this.g.water.see) this.g.water.see.value.w = 0; super.dispose(); }
+  dispose() { this._dive(true); for (const h of this.herds) h.dispose(); if (this.g.water && this.g.water.see) this.g.water.see.value.w = 0; super.dispose(); }
 }

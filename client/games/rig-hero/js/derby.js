@@ -7,7 +7,7 @@ import { BEASTS } from "./beast-data.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { Arena } from "./arena.js";
 import { CrowdSound } from "./crowd-sound.js";
-import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, HELD, IDLE, WARN, WILD, armsOf, grid, ray, blasted, strike, ceiling, rotors, score, local, turnIn, mates, seats, TEAMS } from "./derby-core.js";
+import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, HELD, IDLE, WARN, WILD, armsOf, grid, ray, blasted, strike, ceiling, rotors, score, local, turnIn, mates, seats, TEAMS, slashed } from "./derby-core.js";
 import { Scrap, wreckReady } from "./wreck.js";
 import { SAY, CORNERS, takeApart, diagram, paint, looks, shade, smoke, crunch, groan, plate, setPlate } from "./damage-ui.js";
 import { Husk, Fall, leave, pod } from "./batpod.js";
@@ -37,7 +37,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 // A rival's weapons: the same ones the player has, worked by the computer and heard from where it stands.
 class RivalArms extends Gadgets {
-  constructor(g, c) { super({ rig: c.rig, pod: !!c.pod, heat: g.derby, veh: c.veh, model: c.model, gear: new Set(), guns: () => g.guns(), world: g.world, scene: g.scene, parts: g.parts, app: g.app, settings: g.settings, sound: g.sound, derby: g.derby, convoy: null, net: null, done: false, get paused() { return g.paused; }, feel: { tap() {} }, input: {}, hud: { bare: true, say() {} } }); this.real = g; this.c = c; }
+  constructor(g, c) { super({ real: g, rig: c.rig, pod: !!c.pod, heat: g.derby, veh: c.veh, model: c.model, gear: new Set(), guns: () => g.guns(), world: g.world, scene: g.scene, parts: g.parts, app: g.app, settings: g.settings, sound: g.sound, derby: g.derby, convoy: null, net: null, done: false, get paused() { return g.paused; }, feel: { tap() {} }, input: {}, hud: { bare: true, say() {} } }); this.real = g; this.c = c; }
   get shown() { return !!(this.c && this.c.far); }      // driven by another game: its magazine is counted there
   _burst(f, type, q, gain, len) { const a = this.g.veh.p, b = this.real.veh.p, d = Math.hypot(a[0] - b[0], a[2] - b[2]); super._burst(f, type, q, gain / (1 + d * 0.09), len); }
 }
@@ -153,7 +153,7 @@ export class Derby extends Arena {
       c.inp = D.drive(c.wild && H.done ? HOLD : c.drv.input(dt, c, this.cars, this)); D.step(dt, c.inp.drive); v.step(dt, c.inp); v.events.length = 0; if (v.tool && !H.done) c.drv.work(dt, c, this.cars);
       if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { const q = grid(this, c.k, this.cars.length); v.place(q.x, q.z, q.hd); }
       if (c.arm && !c.pod) { const T = !H.done && !D.dead && c.drv.goal; if (T && rotors(T.veh)) { const m = c.drv.off || [0, 0]; swing(v, [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1], T.veh], dt); } else if (v.sight) v.sight = null; }      // (its guns look up at a helicopter)
-      if (c.arm && !H.done) { const id = c.drv.trigger(dt, c, c.arms, a => a !== "oil" && !this._behind(c) && !c.arm.on[a] && loaded(v, a) && !(c.ready[a] > t)); if (id) c.arm.use(id); if (c.arm.on.slash && c.drv.trig <= 0) c.arm.use("slash"); }
+      if (c.arm && !H.done) { const id = c.drv.trigger(dt, c, c.arms, a => !this._behind(c) && !c.arm.on[a] && loaded(v, a) && !(c.ready[a] > t)); if (id) c.arm.use(id); if (c.arm.on.slash && c.drv.trig <= 0) c.arm.use("slash"); }
       else if (c.rig.ranger) {      // a computer's space ranger: on foot, and his laser on whoever he is after
         const T = !H.done && !D.dead && this.setup.weapons && c.drv.goal, m = c.drv.off || [0, 0]; v.tracks.aimAt = T ? [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1]] : null; this.g.guns().stream(c, dt);
         if (T && !(c.burst > 0) && c.drv.trigger(dt, c, c.arms, a => loaded(v, a)) && this.arm("wrist", c)) c.burst = 2;
@@ -196,7 +196,7 @@ export class Derby extends Arena {
     const h = ray(this.cars, by, a, d); if (!h || this.yard && this.yard.blocked(a, [a[0] + d[0] * h.t, a[1] + d[1] * h.t, a[2] + d[2] * h.t])) return false; const x = a[0] + d[0] * h.t, y = a[1] + d[1] * h.t, z = a[2] + d[2] * h.t; this.strike({ kind, by, veh: h.car.veh, power: HELD[kind], at: h.at, dir: d }); if (Math.random() < 0.5) this.scrap.sparks(x, y, z, kind === "cannon" ? 5 : 2); return true;
   }
   // The cutters in the wheel hubs on one side (s: 1 right, -1 left) against a rig alongside: whatever wheel is beside each.
-  slash(by, veh, s, dt) { for (const w of by.wheels) if (w.lx * s > 0) { const at = local(veh, w.cx + by.m[0] * s * 0.35, w.cy, w.cz + by.m[2] * s * 0.35); if (Math.abs(at[0]) < veh.halfTrack + 0.6 && Math.abs(at[2]) < veh.L / 2 + 0.2) this.strike({ kind: "slash", by, veh, power: dt, at, dir: [by.m[0] * s, 0, by.m[2] * s] }); } }
+  slash(by, veh, dt) { return slashed(by, veh, dt, s => this.strike(s)); }
   // A blast at a point: every rig in reach, less the farther off. js/gadgets.js has already shoved them.
   burst(kind, by, x, y, z) {
     const W = WEAPONS[kind], who = this.cars.find(c => c.veh === by); if (who && who.far) return; if (this.link && who && kind === "mine") this.link.boom(who, x, z);
@@ -274,7 +274,7 @@ export class Derby extends Arena {
   _goal(W) {
     const me = this.me, t = me.team; let a = "", b = "";
     if (W.id === "waves") { a = W.wave ? "Wave " + W.wave : "Get ready"; b = W.fight ? W.standing + " left" : "next in " + Math.max(0, Math.ceil(W.rest)) + " s"; }
-    else if (W.id === "hill") { const p = Math.floor(W.points(me)), top = Math.floor(Math.max(0, ...[...W.pts].filter(([k]) => k !== W.side(me)).map(e => e[1]))); a = p + " s"; b = (t ? TEAMS[3 - t].name : "best rival") + " " + top + " s"; }
+    else if (W.id === "hill") { const p = Math.floor(W.points(me)), top = Math.floor(Math.max(0, ...[...W.pts].filter(([k]) => k !== W.side(me)).map(e => e[1]))); a = p + " s"; b = (t ? TEAMS[3 - t].name : "best other") + " " + top + " s"; }
     else { const s = W.score; a = (s[t] || 0) + " v " + (s[3 - t] || 0); b = W.carried && t && W.carried(me) ? "you have it" : "first to " + FLAG.win; }
     this.leftEl.textContent = a; this.timeEl.textContent = b;
   }
@@ -285,7 +285,7 @@ export class Derby extends Arena {
     for (const c of this.cars) {      // what the damage has written down since the last frame
       const L = c.dmg.log; for (let guard = 0; c.seen < L.length && guard < 40; guard++) { const e = L[c.seen++]; if (this.link && !c.far) this.link.log(c, e); if (c.gone) continue; c.wreck.play(e); this._note(c, e); if (g.replay) g.replay.note(c, e); } if (c.seen > 400) { L.splice(0, c.seen); c.seen = 0; }
       if (c.gone) continue; this._smoke(c, dt); if (c.arm) { if (c.far && c.r && c.r.firing) for (const id in STREAM) if (c.r.firing & STREAM[id].bit && id in c.arm.fire) { if (!c.arm.on[id]) c.arm.use(id); c.arm.fire[id] = 0.2; }      // (a friend's guns, for as long as they say they are firing)
-        if (c.far) for (const m of c.arm.mines) if (!m.boom && m.t < 1.5) m.t = 1.5; c.arm.update(dt); } if (c.pod && c.dmg.dead && !c.fall) c.fall = new Fall(g, c); if (!c.you && !(c.far && c.man) && g.settings.quality !== "low") { if (g.tracks) g.tracks.update(c.veh, false); if (c.inp) wheelSpray(g.parts, c.veh, g.view.pal, dt, g.q * 0.4); }
+        if (c.far) for (const m of c.arm.mines) m.shown = true; c.arm.update(dt); } if (c.pod && c.dmg.dead && !c.fall) c.fall = new Fall(g, c); if (!c.you && !(c.far && c.man) && g.settings.quality !== "low") { if (g.tracks) g.tracks.update(c.veh, false); if (c.inp) wheelSpray(g.parts, c.veh, g.view.pal, dt, g.q * 0.4); }
     }
     if (this.link) this.link.report(dt); this.scrap.update(Math.min(dt, 0.05), this.cars); const me = this.me;
     if (this.state === "run" && !H.done && !me.dmg.dead) { const left = IDLE + WARN - me.idle; if (me.idle > IDLE && Math.ceil(left) !== this.told) { this.told = Math.ceil(left); if (this.told % 5 === 0 || this.told < 4) g.hud.say("Hit somebody. Counted out in " + this.told + " seconds.", 1.6); } }

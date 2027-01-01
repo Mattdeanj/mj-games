@@ -110,7 +110,7 @@ export class Legs {
         for (let k = 0.7; !ok && k >= 0; k -= 0.35) { f.tx = p[0] + (wx - p[0]) * k - m[8] * -f.side * V.halfTrack * (1 - k); f.tz = p[2] + (wz - p[2]) * k + m[6] * -f.side * V.halfTrack * (1 - k); ok = this._seek(f, base); this.block = Math.max(this.block, 0.35); }
         if (!ok) { f.ty = w.height(f.tx, f.tz); if (f.ty > base + this.g.up) { f.tx = f.fx; f.tz = f.fz; f.ty = w.height(f.tx, f.tz); } }
         // over whatever is between here and there
-        let top = Math.max(f.fy, f.ty); for (const k of [0.25, 0.5, 0.75]) top = Math.max(top, w.height(f.fx + (f.tx - f.fx) * k, f.fz + (f.tz - f.fz) * k)); f.lift = Math.max(f.lift, top + (limp ? 0.08 : 0.24 + Math.min(0.3, au * 0.05)) + (f.high || 0));      // (high: a foot raised to be brought down hard)
+        let top = Math.max(f.fy, f.ty); for (const k of [0.25, 0.5, 0.75]) top = Math.max(top, w.height(f.fx + (f.tx - f.fx) * k, f.fz + (f.tz - f.fz) * k)); f.lift = Math.max(f.lift, top + (limp ? 0.08 : (this.g.high || 0.24) + Math.min(0.3, au * 0.05)) + (f.high || 0));      // (high: a foot raised to be brought down hard)
       }
       const k = f.sw, e = k * k * (3 - 2 * k); f.x = f.fx + (f.tx - f.fx) * e; f.z = f.fz + (f.tz - f.fz) * e;
       const arc = 4 * k * (1 - k), flat = f.fy + (f.ty - f.fy) * e; f.y = Math.max(w.height(f.x, f.z) + 0.02, flat + (f.lift - Math.max(f.fy, f.ty) + Math.abs(f.ty - f.fy) * 0.5) * Math.pow(arc, 0.75));
@@ -124,7 +124,7 @@ export class Legs {
     // whose turn it is: the one that has fallen further behind, and only with the other one down
     if (A[0].on && A[1].on) {
       let worst = 0, pick = null;
-      for (const f of A) { this._under(f, 0, 0); const dx = f.x - f.tx, dz = f.z - f.tz, vx = V.v[0], vz = V.v[2], v = Math.hypot(vx, vz), back = -(dx * vx + dz * vz) / (v || 1) / S, far = au > 0.25 ? back / this.g.behind + (f.s === this.last ? -0.15 : 0) : 0, stray = Math.hypot(dx, dz) / (au > 0.25 ? S * 0.75 + 0.2 : turn > 0.15 ? 0.3 : 0.26), n = Math.max(far, stray); if (n > worst) { worst = n; pick = f; } }
+      for (const f of A) { this._under(f, 0, 0); const dx = f.x - f.tx, dz = f.z - f.tz, vx = V.v[0], vz = V.v[2], v = Math.hypot(vx, vz), back = -(dx * vx + dz * vz) / (v || 1) / S, far = au > 0.25 ? back / this.g.behind + (f.s === this.last ? -0.15 : 0) : 0, stray = Math.hypot(dx, dz) / (au > 0.25 ? S * 0.75 + 0.2 : this.g.stray || (turn > 0.15 ? 0.3 : 0.26)), n = Math.max(far, stray); if (n > worst) { worst = n; pick = f; } }
       // moving, and both hooves side by side: they would run out of reach together, and it would hop. The one that has stood longer goes now, and one stride later they take turns again
       const v = Math.hypot(V.v[0], V.v[2]), apart = v > 1 ? Math.abs((A[0].x - A[1].x) * V.v[0] + (A[0].z - A[1].z) * V.v[2]) / v / S : 1;
       if (apart < this.g.apart && au > 1) this._lift(A[1 - this.last], T * 0.6);
