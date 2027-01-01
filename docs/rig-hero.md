@@ -1678,23 +1678,29 @@ In the derby and in a demolition on the spot, alone, on a split screen and onlin
 - Checks: `tests/brawl-split.mjs [trail]` (run on t34, p1, k20, k4, k6), `tests/brawl-online.mjs [trail]` (three drivers, real room server), both with computers and teams at the end; `ONLY=spot tests/teams.mjs` (alone, from the menu).
 - Not covered: four players, a real network, real phones; two people calling at the same moment is only the ready check's own rule. Ring size and times are a guess, not played by a person.
 
-## The police chase (`js/heist.js`, `js/heist-core.js`, `js/police.js`, `js/police-model.js`; owner, 2027-01-01: "Heist sounds fun, but we should make that a CPU cop chase, right? ... I want to be able to be in any rig I want, not just a truck")
+## The heists (`js/heist.js`, `js/heist-core.js`, `js/heist-jobs.js`, `js/heist-ways.js`, `js/heist-net.js`; owner, 2027-01-01: "I really like the idea of the heist. I could see it becoming its own menu if we're able to beef it up enough")
 
-In Salt Lake City (k20) or Boston (k21), alone, in any rig. `app.heistScreen()` picks the city and how sharp the police are (`save.heist`); `app.mode` is `"chase"`, `game.heist` is there only then.
+The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in any rig. It grew out of the police chase (owner: "we should make that a CPU cop chase, right? ... I want to be able to be in any rig I want, not just a truck"), and he said "Go ahead and build all of those" to nine ideas: different jobs, a plan, a crew of friends, playing the police, greed, ways to escape, smarter police, getaway gadgets and the hideout itself. `app.mode` is `"chase"` and `game.heist` is there only in one. Places, people and jobs are made up.
 
-**How one goes.** You start by one of the city's sights, the gold is by another one 240 to 850 m off. Stand within 7 m for 2.6 seconds and it is loaded. The alarm goes, and for the first 24 to 45 seconds the police always know where you are. After that, four seconds without a police car or the helicopter seeing you (real lines of sight between the buildings) makes them search round where you were last, and a bar fills: 14 to 19 seconds, more at a high heat, a half faster while you stand still. Full is away. Two more piles are about the city; each one adds to the haul and to the heat. Under 2 m/s with a police car within reach fills the arrest bar (7, 6 or 3.5 seconds, faster with more of them).
+**The files.** `heist-core.js` is the chase: streets, police drivers, sight, heat, arrest, the detective and the blocker. `heist-jobs.js` is what is taken, the gadgets, the crew and the detective's tricks. `heist-ways.js` lays out a job in a city from a seed (`layout`) and has the escapes (`Ways`). None of them draws: `heist.js` does, with `heist-props.js`, sounds it and keeps the bar and the radar. `heist-menu.js` has the job board, the planning table, the posters, the friends screen and the result; `hideout-set.js` the warehouse. `heist-net.js` is a room's.
 
-**Heat** (`HEAT` in `js/police.js`) climbs with time, wrecked cars and more gold: a patrol Charger and a patrol Explorer; a faster pursuit Charger; roadblocks; armored Explorers and spike strips; the helicopter. Easy stops at 4, so it never has the helicopter, except when you fly, which brings it at any heat. The helicopter has 70 seconds of fuel, flies over the roofs, and can be sent home by weapons. Spikes take the air out of the tires for a while; tracks, legs and rotors do not mind them.
+**The jobs** (`JOBS`). The bank: eight bags, each one worth more and weighing 55 kg. The armored truck: on its round, runs once it is hit, opens when it is dented enough. The museum: three pieces that lose value with every knock. Night freight: a freight tram; stay beside it at its speed. Prison pickup: park by the broken-down bus out of the searchlight while three friends run over. Every bag raises the heat and really weighs on the rig. Pay is 0.8, 1 and 1.5 times by level (`LEVEL_PAY`).
 
-**How the police drive.** Each car is a real `Vehicle` with the same physics as yours, on the city's own street graph (`Roads`, from `data/<city>/city.json`; `clear` finds which side of a street is free of posts and trees). They take places round you (behind, ahead, the sides), tap the back corner, stand in the way head-on, slow for bends by their level, and back out when stuck. One that is wrecked, or left well behind, is replaced by another from a street you cannot see. Levels differ in the drivers, not in the cars' physics.
+**The plan** (`save.heist.plan`). Three ways in: nearer is quicker, further gives you up to 9 seconds before the police are called. Three safe houses: reach one unseen and you are away with 15% on top. A second rig can wait in one of three places; stop beside it unseen and the same chase goes on in it (`_swap`: the game loads again with `heistSetup.back`). One gadget a job (smoke, oil, tacks, radio jammer: the 0 key and the round button). A computer blocker and a lookout for a tenth each.
 
-**Any rig.** Weapons, nitrous, flying and the web slinger all work, and count on police cars, roadblocks and the helicopter (`Heist.round`, `strike`; `Chase.struck`). Off in a chase: the convoy rig, skips, retries, jumping about on the map (it shows the police and the gold instead), Change rig, kid controls (with them on nobody is arrested). Back to street stands you on the nearest street. Not online and not on a split screen.
+**Ways out.** Paint shops ($50,000, and they do not know you), garages that bring you out elsewhere, alleys (7.7 m and narrower: harder to see into), scaffolding that falls behind you, and ramps over a gap.
 
-**What it costs.** About 0.2 ms of physics a step for each car (Node). Low draws and drives at most three cars at a time, phones four. `dispose` lets go of all of it.
+**Heat and police.** Heat climbs with the time they can see you, with bags and with wrecks: a patrol Charger and Explorer; a pursuit Charger; roadblocks; armored Explorers and spikes; the helicopter (Easy stops at 4). Each car is a real `Vehicle` with the same physics as yours, on the city's street graph (`Roads`); they box in, tap the back corner, stand head-on. Four seconds out of sight makes them search, and a bar fills until you are away. Under 2 m/s beside a police car fills the arrest bar. Flying brings the helicopter at once. Detective Quill remembers how you got away (`save.heist.habits`, `learned`) and waits at the tricks you use most; the planning table shows the notebook.
 
-**The cars** are Dodge Chargers and Ford Explorers (owner, 2027-01-01: "these cop cars should be Dodge Chargers and the Ford Explorers"): `js/cop-cars.js` draws both at their real sizes, by eye; `js/police-model.js` adds the lights, wheels and lettering and picks the livery (black and white in Salt Lake City, white with a blue band in Boston, the pursuit cars dark). Their sizes and weights for the physics are in `COPS`. How the bodies are made: "The city's cars" below. The departments ("Wasatch Metro", "Harbor District") are made up.
+**Any rig.** Weapons, nitrous, flying and the web slinger count on the police (`Heist.round`, `strike`; `Chase.struck`), and a blow is worth what it is in a demolition (`WEAPONS`). Off during a job: the convoy rig, skips, retries, jumping about on the map, Change rig, split screen. With kid controls nobody is arrested, and it is not counted.
 
-Checks: `node tests/heist.mjs [cities] [rigs]` runs whole chases without a browser with a stand-in driver (`N=3 LEVEL=easy,medium,hard`); `node tests/heist-ui.mjs [phone|short|side|desk]` plays it on phone and desktop screens. The stand-in knows the streets but no tricks: with the Chargers and Explorers it got away from 14 of 16 on Easy, from half of those that ended on Medium (12 chases), and from 2 of 15 on Hard. It is a guess at an ordinary player.
+**With friends** (`RoomHeist`): places k97 (Salt Lake City) and k96 (Boston) on the same ground (`HEISTS` in `js/net.js`). One crew: the wheel goes round, the others block or keep watch and jam the radios. Cops and robbers: odd and even seats switch sides every round, and the police's round button calls a roadblock. The host's game deals the parts (`deal`) and starts each round; the driver's game runs the whole chase and tells the rest nine times a second (`-10` over the derby's line); everybody else has a `Shadow` of it. A friend who is police sees you, arrests you and takes a computer car's place; they get no job marks, no name tag and only where you were last seen. What you get away with is split evenly and goes in each hideout. The room server did not change.
+
+**What it costs.** About 0.2 ms of physics a step for each car (Node). Low draws and drives at most three police cars at a time, phones four. `dispose` lets go of all of it.
+
+**The cars** are Dodge Chargers and Ford Explorers (owner, 2027-01-01: "these cop cars should be Dodge Chargers and the Ford Explorers"): `js/cop-cars.js` draws both at their real sizes, by eye; `js/police-model.js` adds the lights, wheels and lettering and picks the livery. Sizes and weights are in `COPS`. The departments are made up.
+
+Checks: `node tests/heist.mjs [cities] [rigs]` plays whole jobs without a browser with a stand-in driver (`JOB= N= LEVEL= BAGS= GADGET= CREW= HABITS=`); `tests/heist-ui.mjs [phone|short|side|desk]` the menu and the jobs on a screen; `tests/heist-online.mjs` rooms of two and three. With three bags the stand-in gets away about three times in four on Easy, a little under half on Medium and about one in five on Hard; the truck is the hardest job for it. It knows the streets and no tricks, so it is only a guess at a player.
 
 ## The city's cars (`js/car-shape.js`, `js/street-cars.js`, `js/city-cars.js`; owner, 2027-01-01: "the regular cars are incredibly basic and not good looking")
 
@@ -2445,25 +2451,25 @@ over Mods and gear and Drive on or Done.
 - Words: the computer's drivers are "opponents" wherever a player reads it ("What is rivals? I don't even know what that is"). The code and
   saved games still say rivals.
 
-## Three main menus: crawling, racing, demolition (owner, 2027-01-01)
+## Four main menus: crawling, racing, demolition, heist (owner, 2027-01-01)
 
 "Maybe we should have a separate type of main menu when you go over to the racing, and then a different type of main menu when you go
 over to demolition. And then we can tailor those menus more to each of the three."
 
-- **Where you are** is `app.place`: `"crawl"` (the camp), `"race"` or `"derby"`. `app.home()` opens that one, `app.goTo(place)` changes it
+- **Where you are** is `app.place`: `"crawl"` (the camp), `"race"`, `"derby"` or `"heist"`. `app.home()` opens that one, `app.goTo(place)` changes it
   (and the window hears `rh-place` with `{ from, to }`). A page just opened is always at the camp ("I still want that to be the menu that opens
   up first"). `drive()` sets it to the menu that owns the map, and every result leads back to that menu.
 - **From one to the next:** the tabs under the title, a finger drawn sideways along the title or the bottom keys (not over the picture: there
-  it turns the camera), the bumpers of a controller, the left and right arrow keys. Back goes from the other two to the camp.
-- **Every map is in one menu** ("maps I want to be unique to that menu"; any rig goes in all three): `MAPS` in `js/menu-parts.js`. A map not
+  it turns the camera), the bumpers of a controller, the left and right arrow keys. Back goes from the others to the camp.
+- **Every map is in one menu** ("maps I want to be unique to that menu"; any rig goes in all four): `MAPS` in `js/menu-parts.js`. A map not
   named there is crawling's. The paper map, the list and the room sheet go by it (`mapsOf`); the next trail of a room does not, so friends can go anywhere.
 - **The files:** `js/menus.js` (keys and words of racing and demolition), `js/menu-parts.js` (tabs, tiles, icons, where the labels go: shared
   with the camp), `js/event-view.js` (the picture: rig, rival, camera, light), `js/grid-set.js` (starting grid at night), `js/yard-set.js` (scrapyard
   at dusk), `css/menus.css`. Colors are variables set by `body[data-place]`, so every screen opened from a menu has them too. `LOOK` in
   `js/menus.js` goes up by one when a picture changes, or Low keeps the old still.
 - **Racing:** the big key races the track raced last. Events (`js/events.js`) has the kinds of event, then a card for each map that fits: its
-  outline (from `art/land/<id>.bin`), length, best time and rig. What kind a map is: `KIND` there; anything else of racing's is a circuit. Police chase
-  shows once `app.heistScreen` exists.
+  outline (from `art/land/<id>.bin`), length, best time and rig. What kind a map is: `KIND` there; anything else of racing's is a circuit.
+- **Heist** ("The heists"): the two cities are its maps, so they left racing; "More" there has cruising and street races in both, so nothing is lost. The warehouse (`js/hideout-set.js`) shows what you got away with.
 - **Free drive** (`app.cruise`, `game.cruise`): "nothing against the clock, no rivals. It's just you driving". No clock, splits, finish or convoy rig; a
   circuit goes round and round, both ways; the rally stage has no start control.
 - **Demolition:** arena and way to win from the lists in `js/derby-picks.js` (`app.arenaSheet(after)`, `app.gameSheet(after)`), kept in `save.derby.arena` and `.game`.
