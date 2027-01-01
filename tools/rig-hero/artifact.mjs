@@ -42,14 +42,14 @@ copy("trails", "art/trails", f => /^t\d+\.webp$/.test(f));
 copy("gear/prints", "art/gear/prints", f => f.endsWith(".webp"));
 for (const d of ["art/rigs", "art/gear", "art/trails", "art/map", "art/land"]) if (fs.existsSync(path.join(SRC, d))) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });   // rigs that are only in this game
 // An artifact holds at most 512 files, so each trail's files are bundled: one for the far and middle ground and the
-// colour picture, then one per six stretches of near ground. meta.json says where each file sits (js/game.js, reader).
+// colour picture, then one per nine stretches of near ground. meta.json says where each file sits (js/game.js, reader).
 // The heights and grounds in them are packed tighter on the way, to the bit the same (grid.mjs): 167 MB becomes about 110.
 const png = path.join(OUT, "js/png.js"); fs.writeFileSync(png, addReader(fs.readFileSync(png, "utf8"))); const { decodePNG } = await import(pathToFileURL(png).href);
 for (const t of fs.readdirSync(path.join(OUT, "data"))) {
   const d = path.join(OUT, "data", t); if (!fs.statSync(d).isDirectory()) continue;
   const pics = fs.readdirSync(d).filter(f => f.endsWith(".png")); for (let i = 0; i < pics.length; i += 6) await Promise.all(pics.slice(i, i + 6).map(async f => fs.writeFileSync(path.join(d, f), await grid(fs.readFileSync(path.join(d, f)), decodePNG))));
   const meta = JSON.parse(fs.readFileSync(path.join(d, "meta.json"), "utf8")), map = {};
-  const names = fs.readdirSync(d).filter(f => f !== "meta.json").sort(), groups = {}, per = names.filter(f => f.startsWith("near-")).length > 24 ? 12 : 6;      // (Antarctica alone has 119 stretches)
+  const names = fs.readdirSync(d).filter(f => f !== "meta.json").sort(), groups = {}, per = names.filter(f => f.startsWith("near-")).length > 24 ? 12 : 9;      // (Antarctica alone has 119 stretches)
   for (const f of names) { const m = /^(near|surf)-(\d+)\./.exec(f); const g = f === "city.json" ? "city" : m ? "n" + String(Math.floor(+m[2] / per)).padStart(2, "0") : "base"; (groups[g] = groups[g] || []).push(f); }
   for (const g in groups) {
     const head = Buffer.from("RHBUNDLE"), parts = [head]; let off = head.length;   // a name first, so no host takes a bundle for the picture it starts with

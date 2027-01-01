@@ -116,6 +116,7 @@ class App {
       if (!this.params.has("hook")) this.renderer.debug.checkShaderErrors = false;      // asking makes the browser wait for each one (the checks still ask)
       this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.82;
     } catch (e) { this.noGL = true; }
+    this.canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); this._dark(); }); this.canvas.addEventListener("webglcontextrestored", () => this._light());
     const refit = () => { this._fitKey = ""; scrollTo(0, 0); };
     addEventListener("pagehide", () => this._keepMud()); addEventListener("resize", refit); addEventListener("orientationchange", () => { refit(); setTimeout(refit, 350); });
     if (window.visualViewport) visualViewport.addEventListener("resize", refit);
@@ -130,6 +131,21 @@ class App {
     try { if (window.speechSynthesis) speechSynthesis.cancel(); if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(0); } catch (e) { /* not on this browser */ }
   }
   _back() { if (this._shut) return; this.sound.back(); if (!this.seat) this.voice.back(); if (this.game) this.game.last = performance.now(); }
+  // The device took the drive's graphics away: phones do it to a game left in the background, a computer when its graphics chip starts
+  // over. The drive waits in the pause menu. Given back, three.js sends everything again that the page still holds, but not what was
+  // only ever drawn on the chip: the sky as paint, glass and shade see it, without which a drive stayed dark to its end.
+  _dark() {
+    if (this._shut) return; this._blind = true; if (this._loading) this._cut = true; const g = this.game; if (g && g.running && !g.paused && !g.done) g.togglePause();
+    const ask = () => { if (!this._blind || this._shut) return; if (document.hidden || !this.game && !this._once) { this._darkT = setTimeout(ask, 4000); return; }      // (away: nobody to tell yet)
+      this._told = true; this.openSheet(el("h2", null, "The picture is gone"), el("p", "sub", "This device took the game's graphics away and has not given them back. Load the game again to carry on. This drive starts over."), btn("Load again", "key-amber", () => location.reload())); };
+    clearTimeout(this._darkT); this._darkT = setTimeout(ask, 6000);
+  }
+  _light() {
+    clearTimeout(this._darkT); if (this._shut) return; this._blind = false; const g = this.game, told = this._told, once = this._once; this._told = false; if (once) { this._once = null; if (told) this.closeSheet(); return once(); } if (this._loading) { this._mend = true; return; } if (!g) return;
+    if (told) { this.closeSheet(); if (g.paused) this.paused(true); }
+    if (POCKET && g.drawn === "high") { if (g.canRedraw) return this.redraw(true); g.hud.say("Some of the picture was lost. Start over from the menu to get it back.", 8); }      // (there the page has let its own copies go: js/quality.js)
+    g.setHour(); this._fitKey = "";
+  }
   get main() { return this.seat ? this.seat.split.app : this; }
   // Every game this page runs: itself, or the two halves of its split screen.
   _apps() { const s = this.split && this.split.root ? this.split.seats.map(x => x.app).filter(a => a && !a._shut) : []; return s.length ? s : [this]; }
@@ -1148,8 +1164,8 @@ class App {
   }
   // Another Graphics setting, picked in the pause menu: the trail is loaded again as it is drawn now and the drive put back as it
   // was, still paused, with the menu open where it was (js/same-spot.js).
-  async redraw() {
-    const g = this.game; if (!g || this._loading || g.drawn === this.settings.quality || !g.canRedraw) return;
+  async redraw(again) {
+    const g = this.game; if (!g || this._loading || !again && g.drawn === this.settings.quality || !g.canRedraw) return;
     const kept = g.snapshot(true); this.closeSheet(); await this.drive(g.trailId, g.rig.id, kept.gear, undefined, false, kept);
   }
   // kept: a drive to carry on (redraw).
@@ -1168,22 +1184,29 @@ class App {
     document.getElementById("load-title").textContent = this.mode === "derby" && trailId === "k4" ? "Demolition derby" : trailId === HUNT ? "Hunted" : this.mode === "chase" && CITIES[trailId] ? jobOf(heistSave(this).job).name + " · " + CITIES[trailId].name : t.name;
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
     if (this.place === "crawl" && this.mode !== "jobs" && this.mode !== "derby" && this.mode !== "chase" && trailId !== PIT && trailId !== HUNT) this.save.last = trailId; else if (this.place === "race" && this.mode === "race") this._raceSave().trail = trailId; this.persist();      // what the big key of that menu offers next time
-    this.fit(); this._loading = true; const trial = POCKET && !this.seat && this.settings.quality === "high"; if (trial) Trial.begin();
+    this.fit(); this._loading = true; this._cut = this._blind; let made = null; const joined = !!(net && net.joined), trial = POCKET && !this.seat && this.settings.quality === "high"; if (trial) Trial.begin();
     onWeak(n => { text.textContent = n > 1 ? "Still waiting for the connection" : "Weak connection, asking again"; });
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
-      g.joinAt = !!(net && net.joined && !together); g.inLine = !!together; g.kept = kept || null; if (net) net.joined = !!net.pair;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
+      made = g; g.joinAt = !!(net && net.joined && !together); g.inLine = !!together; g.kept = kept || null; if (net) net.joined = !!net.pair;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
       await g.load((f, msg) => { bar.style.width = Math.round(f * 100) + "%"; text.textContent = msg; });
       onWeak(null); const gone = () => net && net.leg !== leg;      // the room went on to another trail while this one loaded
       if (this.seat && !gone()) await this.seat.together(() => { text.textContent = "Waiting for " + this.seat.other; });
       if (this._shut) return;
       this._loading = false; if (gone()) { g.dispose(); return this.moved(net); }
-      this.game = g; this.loading.hidden = true; if (trial) Trial.running();
+      this._cuts = 0; this.game = g; this.loading.hidden = true; if (trial) Trial.running(); if (this._mend) { this._mend = false; setTimeout(() => { if (this.game === g) this._light(); }, 0); }
       this.sound.start(engineOf(g.rig, g.gear));
       if (kept) { g.paused = true; g.start(true); g.resume(kept); g.kept = null; kept.at = null; this.state = "drive"; this.sound.update(g.veh, true); this.paused(true); const b = this.sheet.querySelector('[data-set="quality"] [aria-pressed="true"]'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "center" }); } return; }
       g.start(); this.state = "drive"; if (this.calmed && !this._toldCalm) { this._toldCalm = true; setTimeout(() => { if (this.game === g) g.hud.say(CALMED, 8); }, 6000); } if (this.trip && this.trip.id === trailId && this.trip.night) g.setNight(true);      // night, chosen on the trailhead's board
     } catch (e) {
-      onWeak(null); if (trial) Trial.end(); console.error(e); const was = this.net, mode = this.mode;
+      onWeak(null); if (trial) Trial.end();
+      // the graphics went away while it loaded (the phone was locked, or another app opened): not the trail's fault. Once more, as soon as they are back
+      const off = !!this.renderer && this.renderer.getContext().isContextLost();      // (the load can fail before the browser has said so)
+      if ((this._cut || off) && !e.lost && !this._shut && (this._cuts = (this._cuts || 0) + 1) < 4) {
+        this._cut = this._mend = false; if (made) try { made.dispose(); } catch (q) { /* half built */ } text.textContent = "Loading again"; const go = () => { if (net) net.joined = joined; this.drive(trailId, rigId, gear, net, together, kept); };
+        if (this._blind || off) { this._loading = false; this._once = go; } else go(); return;
+      }
+      console.error(e); const was = this.net, mode = this.mode;
       this._loading = false; this.loading.hidden = true; this.hudEl.hidden = true;
       if (this.net) { this.net.close(); this.net = null; }
       if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else if (this.mode === "chase") this.heistScreen(); else if (trailId === HUNT) this.huntScreen(); else if (this.place !== "crawl") this.home(); else this.pickTrail(t.state);
