@@ -776,3 +776,18 @@ Left as proposals for the owner: how strong the nine new cards are.
 
 Memory, going round the four menus with sound on, phone size, Medium: what is live leaves 17 MB behind a round on the page's own side (the camp's picture, held by textures the whole page shares).
 This join leaves the same, no more. Its new pictures hold at most 73 MB of graphics memory while they are open (52 for those menus before, 67 for the camp).
+
+### Joined on top the same evening (`c64ace05`): the crash fix, the inside job, Los Angeles and New York
+
+Looked at: the menus' memory fix and the protection against a closed page (`281c15e5`, `3e6e37ed`, `ae177b2c`), the heist's
+inside job, second car and big scores (PR 210 at `04695aa2`), Los Angeles at `04c38eb9`, New York at `bca27f49`.
+
+Fixed:
+- **A lost picture could leave the game frozen** (`App._foundPicture`). `g.stopped = false` stood behind a comment on the
+  same line and never ran, so where a drive can't be drawn again on the spot it stayed under "One moment".
+- **The model city brought a drawing surface of its own** (`js/model-city.js`), against the new rule in `js/easel.js`. It
+  borrows one now, gives its size up while it waits, and sweeps before it goes.
+- `tests/menu-memory.mjs` counts a picture's screen with its graphics: it called a level 320 MB a leak.
+
+Known: memory on Medium at phone size is about 630 MB in New York and 547 in Los Angeles, against 417 in Salt Lake City.
+No real phone tried.
