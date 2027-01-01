@@ -1827,6 +1827,12 @@ police at your safe house, so another one at least 350 m off is ready; whoever m
 none of the four cities has one with traffic on it.) The driver's game decides, friends are told (`M.thing` 6 and 7). Checks: `tests/heist-moments.mjs`,
 `tests/heist-online.mjs`; `TROUBLE=water WAY=loud node tests/heist.mjs` for whole chases.
 
+**Spending the money** (`js/heist-spend.js`, `js/hideout-things.js`; owner, 2027-01-01: "all getaway cards should be unlocked, but I'm okay with the
+other spending money stuff"). "Spend it" in the hideout has eight things. Four help a little: the radar reaches a quarter further, new paint is free,
+arrested crew are out a job sooner, and the bolt hole, a safe house about halfway out in every city, without the 15% (not in a room, where the others
+would not see it). Four are to look at: a neon sign, a pool table, an arcade corner and a golden rig. Each is paid once and stands in the warehouse. No
+rig, gear card, job or city has a price, and none may get one. Money spent comes off `cash(H)`, never off the posters. New jobs are not part of it.
+
 **A new city for the heists.** Build the map first ("Cities"), then:
 
 1. One line in `CITIES` (`js/heist-cities.js`): name, its room's id (a free `k` number from k99 down, no map has it: k99 derby, k98 Hunted, k97 Salt Lake City, k96 Boston, k95 New York, k94 Los Angeles), the made-up police department, a few words on its streets. The job board, the planning table, the posters, friends' rooms, Cruise and Race in "More", the street signs and which menu the map is in all follow. Don't add it to `MAPS`.
