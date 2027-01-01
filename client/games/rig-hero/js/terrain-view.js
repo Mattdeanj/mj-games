@@ -1,5 +1,6 @@
 // Draws the ground: detailed 1 m tiles along the trail, 16 m tiles around them, one coarse sheet to the horizon.
 // Coarser layers are pushed down under finer ones that are showing, so they never poke through.
+import { steady } from "./steady.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { UNDER_GLSL, underUniforms } from "./shine.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT, ICE } from "./surfaces.js";
@@ -213,7 +214,7 @@ function photoTexture(file = "ground.jpg", aniso = 4) {
   const t = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1);
   t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
   const url = new URL("../textures/" + file, import.meta.url).href;
-  photo(fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), "image/jpeg").then(p => {      // (its pixels are read by a worker: js/work.js)
+  photo(steady(url), "image/jpeg").then(p => {      // (its pixels are read by a worker: js/work.js)
     if (t.gone || p.w !== PHOTO_N || p.h !== PHOTO_N * PHOTO_LAYERS) return;
     const full = new THREE.DataArrayTexture(new Uint8Array(p.data.buffer), PHOTO_N, PHOTO_N, PHOTO_LAYERS);
     full.format = THREE.RGBAFormat; full.wrapS = full.wrapT = THREE.RepeatWrapping; full.generateMipmaps = true;

@@ -1,3 +1,4 @@
+import { steady } from "./steady.js";
 import { marshal } from "./people-high.js";
 import { boulderDetail } from "./ground-high.js";
 import { Signs, sign } from "./signs.js";
@@ -182,7 +183,7 @@ function leafAtlas() {
   const t = LEAVES = new THREE.DataTexture(new Uint8Array(d.buffer), n, nh, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   // The drawing above stands in until the photos arrive (textures/leaves.webp, the same cells from pictures of real
   // leaves, needles and bark: tools/rig-hero/leaf-atlas.py), and stays if they never do.
-  photo(fetch(new URL("../textures/leaves.webp", import.meta.url).href).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), "image/webp").then(im => {
+  photo(steady(new URL("../textures/leaves.webp", import.meta.url).href), "image/webp").then(im => {
     if (im.w !== n || im.h !== nh) return; const p = im.data;
     for (let i = 0; i < p.length; i += 4) if (p[i + 3] < 8) { p[i] = 150; p[i + 1] = 150; p[i + 2] = 138; p[i + 3] = 0; }
     t.image = { data: new Uint8Array(p.buffer), width: n, height: nh }; t.needsUpdate = true; LEAF_PHOTO.value = 1;
