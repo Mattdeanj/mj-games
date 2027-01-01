@@ -59,7 +59,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
     const r = await cityRace(id, level, ["jeep-wrangler-jl", "ford-bronco", "toyota-supra-mk4"]), big = r.hits.filter(h => h > 10).length, ok = r.inside < 1 && big <= { easy: 2, medium: 6, hard: 12 }[level] && r.resets <= 1 && Math.max(...r.times) < 400; if (!ok) bad++;
     console.log(`${ok ? "ok  " : "FAIL"} ${id} ${level}: inside a city car ${r.inside.toFixed(1)} s, ran into something ${r.hits.length} times (${big} over 10 mph, worst ${(r.hits[0] || 0).toFixed(0)}), set back ${r.resets} times, 1.5 km in ${r.times.map(t => t.toFixed(0)).join(", ")} s`);
   }
-  for (const [id, rig] of [["k20", "jeep-wrangler-jl"], ["k21", "jeep-wrangler-jl"], ["k21", "toyota-supra-mk4"], ["k21", "unimog"]]) {
+  for (const [id, rig] of [["k20", "jeep-wrangler-jl"], ["k22", "jeep-wrangler-jl"], ["k22", "toyota-supra-mk4"], ["k21", "jeep-wrangler-jl"], ["k21", "toyota-supra-mk4"], ["k21", "unimog"]]) {
     if (process.argv[2] && !process.argv[2].includes(id)) continue; const r = await cityAlone(id, "hard", rig), ok = r.time < 700 && r.big <= 1 && r.resets === 0 && r.rub < 20; if (!ok) bad++;
     console.log(`${ok ? "ok  " : "FAIL"} ${id} the whole route alone, ${rig}: ${r.time.toFixed(0)} s, against a wall ${r.rub.toFixed(1)} s, knocks over 10 mph ${r.big}, set back ${r.resets} times`);
   }

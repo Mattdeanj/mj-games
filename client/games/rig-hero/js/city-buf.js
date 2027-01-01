@@ -4,6 +4,14 @@ import * as THREE from "../vendor/three.module.min.js";
 // (the kind of building a roof counts as, for the shader: no windows)
 export const STYLE_ROOF = 7;
 
+// Which way a town's faces look, in 4 bytes a corner and not 12: half a degree is fine enough for walls, kerbs and paint, and a big
+// town holds these numbers twice (here and on the graphics chip).
+export function slim(g) {
+  const N = g.attributes.normal; if (!N || !(N.array instanceof Float32Array) || N.isInterleavedBufferAttribute) return g;
+  const A = N.array, n = N.count, d = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) d[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, A[i * 3 + k])) * 127);
+  g.setAttribute("normal", new THREE.BufferAttribute(d, 4, true)); return g;
+}
+
 export class Buf {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.s = []; this.h = 0; }      // h: height of the wall being added, for the shader
   // one triangle, turned to face `want` (wx, wy, wz)

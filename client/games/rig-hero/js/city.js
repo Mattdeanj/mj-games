@@ -1,4 +1,4 @@
-import { Buf, STYLE_ROOF } from "./city-buf.js";
+import { Buf, STYLE_ROOF, slim } from "./city-buf.js";
 import { Pedestrians } from "./people-high.js";
 import { Streets } from "./buildings-high.js";
 import { streetSigns } from "./signs.js";
@@ -10,9 +10,11 @@ import { roofOf } from "./roofs.js";
 import { cityLine } from "./city-line.js";
 import { ROUND } from "./physics.js";
 import * as THREE from "../vendor/three.module.min.js";
+import { NewYork } from "./city-ny.js";
 import { CityMap } from "./city-map.js";
-import { cityTrees, scannedTrees } from "./scenery.js";
+import { cityTrees, LEAVES_OF, scannedTrees } from "./scenery.js";
 import { Traffic } from "./city-traffic.js";
+import { LosAngeles } from "./city-la.js";
 import { Moving, Parked, carPaint } from "./city-cars.js";
 
 const WALL_BOUNCE = 0.12, WALL_RUB = 0.35;      // what a rig gets back from a wall, a post or a car, and how hard it scrapes along it
@@ -40,18 +42,24 @@ const TINT = [
   [[0.66, 0.65, 0.61]],
   [[0.40, 0.40, 0.38], [0.30, 0.33, 0.36], [0.50, 0.45, 0.36]]
 ];
+// ... and in a sunny stucco town (Los Angeles): cream, sand, peach and white, brick only now and then
+const SUNNY = { 1: [[0.52, 0.43, 0.29], [0.62, 0.57, 0.48], [0.42, 0.29, 0.18], [0.54, 0.35, 0.23], [0.34, 0.30, 0.25], [0.60, 0.48, 0.31], [0.44, 0.22, 0.13], [0.36, 0.42, 0.40]], 2: [[0.36, 0.17, 0.10], [0.52, 0.36, 0.24], [0.30, 0.11, 0.07], [0.48, 0.30, 0.17]], 4: [[0.60, 0.53, 0.40], [0.58, 0.40, 0.25], [0.52, 0.29, 0.18], [0.66, 0.62, 0.54], [0.44, 0.48, 0.38], [0.58, 0.43, 0.32]], 5: [[0.64, 0.59, 0.49]], 6: [[0.50, 0.45, 0.36], [0.36, 0.34, 0.30], [0.58, 0.52, 0.42]] };
+const TILES = [[0.36, 0.13, 0.07], [0.42, 0.17, 0.09], [0.24, 0.20, 0.17], [0.33, 0.15, 0.09]];      // clay roof tiles
 const ROOF = [[0.20, 0.20, 0.21], [0.30, 0.30, 0.29], [0.14, 0.14, 0.15], [0.36, 0.34, 0.31]];
 const SHINGLE = [[0.11, 0.10, 0.10], [0.17, 0.13, 0.10], [0.20, 0.20, 0.21], [0.24, 0.12, 0.09]];
+// A line cut into pieces about 2.4 m long (the barriers where a city's streets end)
+const inPieces = p => { const o = [p[0], p[1]]; for (let i = 2; i < p.length; i += 2) { const n = Math.max(1, Math.round(Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]) / 24)); for (let k = 1; k <= n; k++) o.push(p[i - 2] + (p[i] - p[i - 2]) * k / n, p[i - 1] + (p[i + 1] - p[i - 1]) * k / n); } return o; };
+
 // Walls whose windows are worked out in the shader from metres along the wall and up it, so they stay sharp near
 // and settle to an even tone far off. aSt: kind of building, a number of its own, 1 where windows belong (2 on an old brick landmark), wall height.
-function facadeMaterial(night, town) {
+function facadeMaterial(night, town, tall) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });      // both sides: a roof's parapet is seen from behind
-  m.userData.night = { value: night }; m.userData.town = { value: town ? 1 : 0 };
+  m.userData.night = { value: night }; m.userData.town = { value: town ? 1 : 0 }; m.userData.tall = { value: tall ? 1 : 0 };
   m.onBeforeCompile = sh => {
-    sh.uniforms.uNight = m.userData.night; sh.uniforms.uTown = m.userData.town;
+    sh.uniforms.uNight = m.userData.night; sh.uniforms.uTown = m.userData.town; sh.uniforms.uTall = m.userData.tall;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aUv;\nattribute vec4 aSt;\nvarying vec2 vFuv;\nvarying vec4 vSt;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFuv = aUv; vSt = aSt;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vFuv;\nvarying vec4 vSt;\nuniform float uNight;\nuniform float uTown;\nfloat cWin = 0.0, cLit = 0.0;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vFuv;\nvarying vec4 vSt;\nuniform float uNight;\nuniform float uTown, uTall;\nfloat cWin = 0.0, cLit = 0.0;")
       .replace("#include <color_fragment>", `#include <color_fragment>
       {
         float st = floor(vSt.x + 0.5), sd = floor(vSt.y + 0.5), bs = fract(sin(sd * 12.9898) * 43758.5453);
@@ -61,6 +69,9 @@ function facadeMaterial(night, town) {
           vec2 cell = st < 0.5 ? vec2(1.7, 3.9) : st < 1.5 ? vec2(3.2, 3.7) : st < 2.5 ? vec2(2.9, 3.8) : st < 3.5 ? vec2(8.0, 3.1) : st < 4.5 ? vec2(3.6, 2.9) : st < 5.5 ? vec2(4.4, 5.6) : vec2(11.0, 6.5);
           vec2 lo = st < 0.5 ? vec2(0.03, 0.24) : st < 1.5 ? vec2(0.16, 0.30) : st < 2.5 ? vec2(0.26, 0.26) : st < 3.5 ? vec2(0.0, 0.40) : st < 4.5 ? vec2(0.32, 0.34) : st < 5.5 ? vec2(0.36, 0.16) : vec2(0.08, 0.58);
           vec2 hi = st < 0.5 ? vec2(0.97, 1.0) : st < 1.5 ? vec2(0.84, 0.82) : st < 2.5 ? vec2(0.74, 0.80) : st < 3.5 ? vec2(1.0, 0.94) : st < 4.5 ? vec2(0.68, 0.76) : st < 5.5 ? vec2(0.64, 0.84) : vec2(0.92, 0.86);
+          // a city of towers: its office blocks are old ones with piers running up them, plain ones with small windows, or bands of glass
+          float kind = uTall > 0.5 && st > 0.5 && st < 1.5 && vFuv.y > 3.7 ? (bs < 0.42 ? 1.0 : bs < 0.78 ? 2.0 : 3.0) : 0.0;
+          if (kind > 2.5) { lo = vec2(0.02, 0.36); hi = vec2(0.98, 0.86); } else if (kind > 1.5) { cell.x = 2.3; lo = vec2(0.27, 0.27); hi = vec2(0.73, 0.76); } else if (kind > 0.5) { cell.x = 2.05; lo = vec2(0.2, 0.3); hi = vec2(0.8, 0.84); }
           // shop fronts at street level on the brick and office blocks
           float old = step(1.5, vSt.z);      // an old brick landmark: no shop fronts, round-headed windows
           // in a town not every block has shops under it: the rest have a front door every few windows
@@ -122,6 +133,12 @@ function facadeMaterial(night, town) {
             glass = mix(dc * (1.0 + 0.6 * panel * det), vec3(0.05, 0.07, 0.1), step(0.86, wf.y));      // a fanlight over it
           }
           if (!shop && !door && st > 0.5 && st < 5.5 && !park) wall *= 1.0 + 0.22 * det * step(lo.y - 0.045, f.y) * step(f.y, lo.y) * step(lo.x - 0.04, f.x) * step(f.x, hi.x + 0.04);
+          if (kind > 0.5) {
+            float in2 = smoothstep(lo.x - fw.x, lo.x + fw.x, f.x) * (1.0 - smoothstep(hi.x - fw.x, hi.x + fw.x, f.x)); in2 = mix(in2, hi.x - lo.x, far);
+            if (kind < 1.5) wall *= mix(1.12, 0.5, in2);      // dark panels between the piers
+            else if (kind < 2.5) wall *= 1.0 - 0.1 * step(0.9, f.y) * det;
+            float up = H - vFuv.y; if (kind < 2.5 && H > 24.0) { float band = step(abs(vFuv.y - 11.3), 0.45) + step(abs(up - 8.6), 0.5); wall = mix(wall, diffuseColor.rgb * 1.3, min(band, 1.0)); w *= 1.0 - min(band, 1.0); }      // stone courses above the third floor and under the top two
+          }
           // the roof line: a cornice on the old blocks, a dark cap on the glass ones; a darker foot at the pavement
           if (top > 0.5 && brick && town) wall = mix(wall, vec3(0.5, 0.48, 0.43) * (0.82 + 0.18 * step(0.5, fract(vFuv.x / 0.44))), step(H - 0.62, vFuv.y) * 0.85 + 0.0);
           else if (top > 0.5) wall *= st < 0.5 ? 0.6 : st > 1.5 && st < 2.5 ? 1.18 : 0.84;
@@ -134,7 +151,7 @@ function facadeMaterial(night, town) {
       }`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.07, cWin);")
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.55, cWin);")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.8, 0.5) * cLit * uNight * 0.9;");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.8, 0.5) * cLit * uNight * mix(0.9, 0.25 + 0.75 * fract(cLit * 7.3 + vSt.y * 0.13 + floor(vFuv.y / 3.7) * 0.37 + floor(vFuv.x / 3.2) * 0.71), uTall);");
   };
   return m;
 }
@@ -162,9 +179,9 @@ export class City {
   static async read(read, meta) { return JSON.parse(new TextDecoder().decode(await read(meta.city.file))); }
 
   // How far into the evening it is (windows and lamps come on as the sun gets low): at the start, and when another time of day is picked.
-  hour(sky) {
-    const el = sky && sky.S ? sky.S.sunEl : 30, n = this.night = Math.max(0, Math.min(1, (9 - el) / 6));
-    for (const m of this.mats || []) if (m.userData.night) m.userData.night.value = n; if (this.globe) this.globe.color.set(n > 0.5 ? 0xfff2cc : 0xe9e6da);
+  hour(sky, dark) {
+    const el = sky && sky.S ? sky.S.sunEl : 30, n = this.night = dark ? 1 : Math.max(0, Math.min(1, (9 - el) / 6)); if (this.own) this.own.night.value = n;
+    for (const m of this.mats || []) if (m.userData.night) m.userData.night.value = n; if (this.globe) this.globe.color.set(n > 0.5 ? 0xfff2cc : 0xe9e6da); if (this.made) this.made.hour(n);
   }
   constructor(scene, world, data, quality, sky) {
     this.world = world; this.data = data; this.t = 0; this.seek = 0; this.seen = new Set(); this.told = false;
@@ -172,14 +189,16 @@ export class City {
     this.low = quality === "low"; this.high = quality === "high"; this.mats = []; this.texs = [];
     this.grid = new Map();            // cell -> { seg: [ax, az, bx, bz, nx, nz, top, ...], dot: [x, z, r, top, ...] }
     this.loose = []; this.blocks = []; this.fences = []; this.down = new Set();      // what weapons can break, and where each is drawn (js/ruin.js); `down`: the buildings that have come down
-    this.hour(sky);
+    this.hour(sky); this.geos = [];
     const Y = this.Y = (x, z) => world.coarse(x, z);
     // a walked route hugs the kerb: note where it runs, 3 m squares, so nothing is parked on it
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
     world.walkY = (x, z) => this.walkY(x, z);
-    if (this.high) this.detail = new Streets(this, sky);
-    this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide();
-    if (this.detail) { this.detail.furnish(Line); this.people = new Pedestrians(this); }
+    const Own = { k22: NewYork }[world.meta.id]; if (Own) Own.ready(data);      // what one city has and no other
+    if (this.high || ((data.made || data.skyline) && !this.low)) this.detail = new Streets(this, sky);      // (Los Angeles and New York have its fronts and street furniture on Medium too)
+    this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide(); if (data.made) this.made = new LosAngeles(this, Line);      // a town with a file of its own for what only it has
+    if (this.detail) { this.detail.furnish(Line); this.detail.seal(); this.people = new Pedestrians(this); }
+    if (Own) this.own = new Own(this, Buf);
     streetSigns(this, Line);
     if (data.traffic) this.traffic = new Traffic(this, Line, ...this.carKit);
   }
@@ -197,12 +216,12 @@ export class City {
     this._room = null;
   }
   _onRoute(x, z) { if (!this.route) return false; const cx = Math.floor(x / 3), cz = Math.floor(z / 3); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (this.route.has(KEY(cx + a, cz + b))) return true; return false; }
-  _add(geo, mat, shadow = true) { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; this.group.add(m); return m; }
+  _add(geo, mat, shadow = true) { if (!(mat.roughness < 0.4)) slim(geo); const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; this.group.add(m); return m; }
 
   // ---------------------------------------------------------------- buildings
   _buildings() {
-    const Y = this.Y, chunks = new Map(), mat = this.wall = this.detail?.wall || facadeMaterial(this.night, !!this.data.narrow); this.mats.push(mat);
-    this.boxes = []; let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
+    const Y = this.Y, chunks = new Map(), mat = this.wall = this.detail?.wall || facadeMaterial(this.night, !!this.data.narrow, !!this.data.skyline); this.mats.push(mat);
+    const hilly = !!(this.data.made || this.data.skyline), FLOOR = [3.9, 3.7, 3.8, 3.1, 2.9, 5.6, 6.5]; this.boxes = []; let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
     for (const b of this.data.buildings) {
       const n = b.p.length / 2, X = new Float64Array(n), Z = new Float64Array(n); let area = 0, cx = 0, cz = 0, g0 = Infinity, g1 = -Infinity;
       for (let i = 0; i < n; i++) { X[i] = b.p[i * 2] / 10; Z[i] = b.p[i * 2 + 1] / 10; cx += X[i]; cz += Z[i]; const y = Y(X[i], Z[i]); if (y < g0) g0 = y; if (y > g1) g1 = y; }
@@ -210,25 +229,29 @@ export class City {
       for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += X[i] * Z[j] - X[j] * Z[i]; }
       const sign = area < 0 ? 1 : -1;       // which way the outside lies as the outline is walked
       const key = KEY(Math.floor(cx / 256), Math.floor(cz / 256)); let B = chunks.get(key); if (!B) chunks.set(key, B = new Buf());
-      const st = b.s, tints = TINT[st] || TINT[1], col = b.r === "obelisk" ? [0.47, 0.47, 0.45] : tints[b.c % tints.length], seed = b.c;      // the monument is grey granite
+      if (b.x) { let g = -Infinity; for (let i = 0; i < n; i++) g = Math.max(g, Y(X[i], Z[i])); for (let i = 0; i < n; i++) { const j = (i + 1) % n, l = Math.hypot(X[j] - X[i], Z[j] - Z[i]); if (l > 0.05) this._seg(X[i], Z[i], X[j], Z[j], -(Z[j] - Z[i]) / l * sign, (X[j] - X[i]) / l * sign, g + b.h); } continue; }      // drawn by the town's own file
+      const st = b.s, tints = (this.data.made && SUNNY[st]) || TINT[st] || TINT[1], col = b.r === "obelisk" ? [0.47, 0.47, 0.45] : b.t || tints[(b.k === "crown" ? 1 : b.c) % tints.length], seed = b.c;      // the monument is grey granite
       const roof = roofOf(b, Y, this.data.buildings), rh = b.rh || 0, base = b.m ? g1 + b.m : g0 - 0.6, top = g1 + b.h, eave = roof.eave;
       const solid = !b.m || b.m < 2.5, blank = b.r === "obelisk" || (st === 6 && b.c % 3 === 0) ? 0 : b.o ? 2 : 1;
       // an obelisk draws in as it rises
       const tp = b.r === "obelisk" ? 0.5 : 1, TX = i => cx + (X[i] - cx) * tp, TZ = i => cz + (Z[i] - cz) * tp;
-      let u = 0; B.h = eave - g1; const it = { b, mesh: B, v0: B.p.length / 3, g: gilt.p.length / 3, walls: [], X, Z, cx, cz, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), g1, base, top, eave, col, area: Math.abs(area) / 2 }; this.blocks.push(it); if (this.detail) this.detail.owner = this.blocks.length - 1;
+      let u = 0; const tier = FLOOR[st] || 3.7; B.h = eave - g1; const it = { b, mesh: B, v0: B.p.length / 3, g: gilt.p.length / 3, walls: [], X, Z, cx, cz, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), g1, base, top, eave, col, area: Math.abs(area) / 2 }; this.blocks.push(it); if (this.detail) this.detail.owner = this.blocks.length - 1;
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < 0.05) continue;
         const nx = -dz / l * sign, nz = dx / l * sign;
-        if (this.detail) u = this.detail.side(b, sign > 0 ? X[i] : X[j], sign > 0 ? Z[i] : Z[j], nx, nz, l, g1, B.h) + (sign < 0 ? l : 0);
+        // on a hill each side's ground floor is at the street in front of it, a whole number of floors down, so the windows still line up round the corner
+        let g = g1; if (hilly && !b.m) { const mx = (X[i] + X[j]) / 2, mz = (Z[i] + Z[j]) / 2, lo = Math.min(Y(X[i] + nx * 2, Z[i] + nz * 2), Y(X[j] + nx * 2, Z[j] + nz * 2), Y(mx + nx * 2, mz + nz * 2)); g = g1 - Math.max(0, Math.floor((g1 - lo) / tier + 0.3)) * tier; } B.h = eave - g;
+        if (this.detail) u = this.detail.side(b, sign > 0 ? X[i] : X[j], sign > 0 ? Z[i] : Z[j], nx, nz, l, g, B.h) + (sign < 0 ? l : 0);
         const endU = u + (this.detail ? sign : 1) * l, from = B.p.length / 3;
         B.quad([X[i], base, Z[i]], [X[j], base, Z[j]], [TX(j), eave, TZ(j)], [TX(i), eave, TZ(i)], col, st, seed, l > 2.2 ? blank : 0,
-          [u, base - g1], [endU, base - g1], [endU, eave - g1], [u, eave - g1], nx, 0, nz);
+          [u, base - g], [endU, base - g], [endU, eave - g], [u, eave - g], nx, 0, nz);
         if (solid) this._seg(X[i], Z[i], X[j], Z[j], nx, nz, top);
-        it.walls.push({ ax: X[i], az: Z[i], bx: X[j], bz: Z[j], l, nx, nz, y0: base, y1: eave, u0: u, u1: endU, col, win: l > 2.2 ? blank : 0, v0: from, v1: B.p.length / 3 });
+        it.walls.push({ ax: X[i], az: Z[i], bx: X[j], bz: Z[j], l, nx, nz, g, y0: base, y1: eave, u0: u, u1: endU, col, win: l > 2.2 ? blank : 0, v0: from, v1: B.p.length / 3 });
         u += l;
       }
       // the roof
-      const shape = b.r, house = st === 4, rc = (shape === "dome" || shape === "onion" ? [0.34, 0.37, 0.39] : st === 5 && shape ? col : house || (b.o && shape) ? SHINGLE[b.c % 4] : ROOF[b.c % 4]).slice();
+      const shape = b.r, house = st === 4, rc = (shape === "dome" || shape === "onion" ? [0.34, 0.37, 0.39] : st === 5 && shape ? col : house || (b.o && shape) ? (this.data.made ? TILES : SHINGLE)[b.c % 4] : ROOF[b.c % 4]).slice(); if (b.k === "plaza" && shape) rc[0] = 0.10, rc[1] = 0.24, rc[2] = 0.19;      // green copper
+      if (rh > 60 && !b.k && this.data.skyline) rc.splice(0, 3, 0.10, 0.15, 0.19);      // a tower that leans in all the way up is glass, not roof
       const uv = [0, 0], P = i => [TX(i), eave, TZ(i)];
       // the State House dome and the lantern on it are gilded
       const gold = b.k === "statehouse" && (shape === "dome" || (shape === "pyramidal" && Math.abs(area) < 60)), RB = gold ? gilt : B; if (gold) rc[0] = GOLD[0], rc[1] = GOLD[1], rc[2] = GOLD[2];
@@ -290,21 +313,21 @@ export class City {
 
   // ---------------------------------------------------------------- garden walls (the wall round Temple Square)
   _walls() {
-    const Y = this.Y, B = new Buf(), col = [0.6, 0.58, 0.53], T = 0.25;
+    const Y = this.Y, B = new Buf(), plain = [0.6, 0.58, 0.53], T = 0.25;
     for (const w of this.data.walls || []) {
-      const h = w.h, p = w.p;
+      const h = w.h, road = w.k === "barrier", p = road ? inPieces(w.p) : w.p, bare = w.k === "surf" || w.k === "pier";      // (the sea stops a rig some way out; the pier's rail is drawn with the pier)
       for (let i = 0; i + 3 < p.length; i += 2) {
         const ax = p[i] / 10, az = p[i + 1] / 10, bx = p[i + 2] / 10, bz = p[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.2) continue;
-        const nx = -(bz - az) / l * T, nz = (bx - ax) / l * T, y0 = w.k === "rail" && this.data.water ? this.data.water.y - 0.4 : Math.min(Y(ax, az), Y(bx, bz)) - 0.4, y1 = Math.max(Y(ax, az), Y(bx, bz)) + h, v0 = B.p.length / 3, walls = [];
+        const col = road ? (i / 2 % 2 ? [0.62, 0.17, 0.02] : [0.66, 0.65, 0.61]) : plain, nx = -(bz - az) / l * T, nz = (bx - ax) / l * T, y0 = w.k === "rail" && this.data.water ? this.data.water.y - 0.4 : Math.min(Y(ax, az), Y(bx, bz)) - 0.4, y1 = Math.max(Y(ax, az), Y(bx, bz)) + h, v0 = B.p.length / 3, walls = [];
         for (const sd of [-1, 1]) {
           const a = [ax + nx * sd, y0, az + nz * sd], b = [bx + nx * sd, y0, bz + nz * sd], c = [bx + nx * sd, y1, bz + nz * sd], d = [ax + nx * sd, y1, az + nz * sd];
-          B.quad(a, b, c, d, col, 5, 3, 0, [0, y0 - y1 + h], [l, y0 - y1 + h], [l, h], [0, h], nx * sd, 0, nz * sd);
+          if (!bare) B.quad(a, b, c, d, col, 5, 3, 0, [0, y0 - y1 + h], [l, y0 - y1 + h], [l, h], [0, h], nx * sd, 0, nz * sd);
           walls.push({ ax: sd > 0 ? a[0] : b[0], az: sd > 0 ? a[2] : b[2], bx: sd > 0 ? b[0] : a[0], bz: sd > 0 ? b[2] : a[2], l, nx: nx * sd / T, nz: nz * sd / T, y0, y1 });
           if (sd > 0) this._seg(a[0], a[2], b[0], b[2], nx / T, nz / T, y1); else this._seg(b[0], b[2], a[0], a[2], -nx / T, -nz / T, y1);
         }
-        B.quad([ax - nx, y1, az - nz], [bx - nx, y1, bz - nz], [bx + nx, y1, bz + nz], [ax + nx, y1, az + nz], col, STYLE_ROOF, 3, 0, [0, 0], [0, 0], [0, 0], [0, 0], 0, 1, 0);
-        for (const e of [[ax, az, -1], [bx, bz, 1]]) B.quad([e[0] - nx, y0, e[1] - nz], [e[0] + nx, y0, e[1] + nz], [e[0] + nx, y1, e[1] + nz], [e[0] - nx, y1, e[1] - nz], col, 5, 3, 0, [0, 0], [0.5, 0], [0.5, h], [0, h], (bx - ax) * e[2], 0, (bz - az) * e[2]);
-        this.fences.push({ ax, az, bx, bz, y0: Math.min(Y(ax, az), Y(bx, bz)), y1, walls, v0, v1: B.p.length / 3, col });
+        if (!bare) B.quad([ax - nx, y1, az - nz], [bx - nx, y1, bz - nz], [bx + nx, y1, bz + nz], [ax + nx, y1, az + nz], col, STYLE_ROOF, 3, 0, [0, 0], [0, 0], [0, 0], [0, 0], 0, 1, 0);
+        if (!bare) for (const e of [[ax, az, -1], [bx, bz, 1]]) B.quad([e[0] - nx, y0, e[1] - nz], [e[0] + nx, y0, e[1] + nz], [e[0] + nx, y1, e[1] + nz], [e[0] - nx, y1, e[1] - nz], col, 5, 3, 0, [0, 0], [0.5, 0], [0.5, h], [0, h], (bx - ax) * e[2], 0, (bz - az) * e[2]);
+        if (!bare) this.fences.push({ ax, az, bx, bz, y0: Math.min(Y(ax, az), Y(bx, bz)), y1, walls, v0, v1: B.p.length / 3, col });
       }
     }
     if (B.p.length) { const m = this._add(B.geometry(), this.wall); for (const f of this.fences) f.mesh = m; }
@@ -324,8 +347,10 @@ export class City {
     });
     this.texs.push(tex);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.mats.push(mat);
-    this.detail?.pave(mat);
+    this.detail?.pave(mat); if (this.detail && this.data.made) mat.color.setRGB(1.2, 1.27, 1.17); else if (this.detail && this.data.skyline) mat.color.setRGB(0.82, 0.76, 0.64);      // (warm, sun-worn concrete; New York's is grey and trodden)
     const kerb = new THREE.MeshStandardMaterial({ color: brick ? 0xa9a7a2 : 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
+    // (a made town's pavement comes in slabs: where two of them meet there is no kerb)
+    const met = new Set(); if (this.data.made) for (const w of this.data.walks) for (let o = w.o, i = 0, n = o.length; i < n; i += 2) met.add(o[i] + "," + o[i + 1] + "," + o[(i + 2) % n] + "," + o[(i + 3) % n]);
     const chunks = new Map(), bucket = (x, z) => { const k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = chunks.get(k); if (!c) chunks.set(k, c = { p: [], u: [], kp: [] }); return c; };
     for (const w of this.data.walks) {
       const ring = f => { const a = []; for (let i = 0; i < f.length; i += 2) a.push(new THREE.Vector2(f[i] / 10, f[i + 1] / 10)); return a; };
@@ -344,17 +369,19 @@ export class City {
       }
       // the kerb's face, all the way round the outside
       for (let i = 0; i < o.length; i++) {
+        const n = (i + 1) % o.length; if (met.size && met.has(w.o[n * 2] + "," + w.o[n * 2 + 1] + "," + w.o[i * 2] + "," + w.o[i * 2 + 1])) continue;
         const a = o[i], b = o[(i + 1) % o.length], ya = Y(a.x, a.y), yb = Y(b.x, b.y);
         c.kp.push(a.x, ya - 0.05, a.y, b.x, yb - 0.05, b.y, b.x, yb + KERB_Y, b.y, a.x, ya - 0.05, a.y, b.x, yb + KERB_Y, b.y, a.x, ya + KERB_Y, a.y);
       }
     }
+    this._walkIndex([...chunks.values()].map(c => c.p)); let at = 0;
     for (const c of chunks.values()) {
-      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(c.p), 3)); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(c.u), 2)); g.computeVertexNormals();
+      // (the pavement drawn and the one the wheels stand on are the same numbers, held once)
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(this.walkTris.subarray(at, at += c.p.length), 3)); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(c.u), 2)); g.computeVertexNormals();
       this._add(g, mat, false);
       const k = new THREE.BufferGeometry(); k.setAttribute("position", new THREE.BufferAttribute(new Float32Array(c.kp), 3)); k.computeVertexNormals();
       const m = this._add(k, kerb, false); m.material.side = THREE.DoubleSide;
     }
-    this._walkIndex([...chunks.values()].map(c => c.p));
   }
   // Every pavement triangle as drawn (x, y, z three times), and for each WALK_CELL square of the town the triangles
   // that reach into it: `walkAt` gives a square's place in `walkList`, which holds a count and then that many triangles.
@@ -495,6 +522,7 @@ export class City {
     };
     const dashes = (L, s0, s1, off, col) => { for (let s = s0; s + 3 < s1; s += 12) band(L, s, s + 3, off, 0.07, col); };
     for (const st of this.data.streets) {
+      if (st.q || st.x) continue;      // (`x`: a way to drive that is no street, as a river bed)
       const L = new Line(st.p), w = st.w, a = Math.min(st.a, L.len * 0.45), b = Math.min(st.b, L.len * 0.45), run = L.len - a - b;
       if (run < 6 || w < 7.5) continue;
       const m0 = a + (st.a ? 5.2 : 0), m1 = L.len - b - (st.b ? 5.2 : 0);
@@ -527,7 +555,7 @@ export class City {
     const Y = this.Y, T = this.data.trees, cells = new Map(), soft = this.data.soft ? this.data.soft.trees : undefined;      // from `soft` on they stand on the walked route: drawn, not solid
     for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 192), Math.floor(z / 192)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, soft === undefined || i / 2 < soft ? 1 : 0); }
     // the trail's leafy trees: three shapes, a full one near the rig and a plain one further off
-    const K = cityTrees(this.time = { value: 0 }, this.low); this.mats.push(K.mat, K.depth); this.geos = [...K.near, ...K.far]; this.groves = [];
+    const K = cityTrees(this.time = { value: 0 }, this.low, this.data.made ? LEAVES_OF.la : this.data.skyline ? LEAVES_OF.ny : null); this.mats.push(K.mat, K.depth); this.geos.push(...K.near, ...K.far); this.groves = [];
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     for (const c of cells.values()) {
       const n = c.length / 3, by = [[], [], []]; let sx = 0, sz = 0;
@@ -557,7 +585,7 @@ export class City {
     // mostly white, black, gray and silver, as streets are; a red, a blue, a green or a sand one now and then
     const PAINT = [[0.72, 0.72, 0.71], [0.4, 0.42, 0.44], [0.025, 0.025, 0.028], [0.13, 0.14, 0.155], [0.7, 0.71, 0.72], [0.34, 0.03, 0.03], [0.045, 0.045, 0.05], [0.24, 0.25, 0.265], [0.03, 0.07, 0.17], [0.55, 0.56, 0.57], [0.08, 0.085, 0.095], [0.36, 0.33, 0.27], [0.74, 0.73, 0.69], [0.045, 0.1, 0.085], [0.18, 0.24, 0.31]];
     for (const st of this.data.streets) {
-      const slim = st.w < 12.5; if (slim && !(this.data.narrow && st.w >= 8.4)) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
+      if (st.q || st.x) continue; const slim = st.w < 12.5; if (slim && !(this.data.narrow && st.w >= 8.4)) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
       for (const sd of st.o || slim ? [1] : [-1, 1]) for (let s = a; s + 6 < b; s += 6.3) {
         const h = Math.sin(st.p[0] * 0.129 + st.p[1] * 0.782 + s * 3.77 + sd) * 43758.5453, r = (h - Math.floor(h)) * (slim ? 0.7 : 1); if (r > 0.42) continue;
         const kerb = Math.min(st.w / 2, st.c ? (sd > 0 ? st.c[1] : -st.c[0]) : 99); if (st.c && st.c[1] - st.c[0] < 5.3) continue;      // the real kerb, and room left to pass
@@ -566,7 +594,17 @@ export class City {
         const two = [-1.25, 1.25].map(q => [o.x + o.tx * q, o.z + o.tz * q]); for (const q of two) this._dot(q[0], q[1], 0.95, Y(o.x, o.z) + 1.7); this.loose.push({ kind: "car", x: o.x, z: o.z, y: Y(o.x, o.z), r: 0.95, h: 1.55, dots: two, car: cars[cars.length - 1] });
       }
     }
-    const mat = carPaint(this.night), go = carPaint(this.night, true); this.mats.push(mat, go); this.parked = new Parked(this, cars, mat); this.carKit = [new Moving(this, go), PAINT];
+    // car parks behind the buildings (Los Angeles): a row is the line along the heads of its stalls, 2.7 m each
+    for (let q = this.data.lots || [], i = 0; i < q.length; i += 4) {
+      const ax = q[i] / 10, az = q[i + 1] / 10, l = Math.hypot(q[i + 2] / 10 - ax, q[i + 3] / 10 - az), tx = (q[i + 2] / 10 - ax) / l, tz = (q[i + 3] / 10 - az) / l, n = Math.round(l / 2.7), full = 0.03 + 0.15 * Math.abs(Math.sin(ax * 0.31 + az * 0.17));
+      for (let k = 0; k < n; k++) {
+        const h = Math.sin(ax * 1.29 + az * 7.82 + k * 3.77) * 43758.5453, r = h - Math.floor(h); if (r > full) continue;
+        const s = (k + 0.5) * 2.7, x = ax + tx * s - tz * 2.75, z = az + tz * s + tx * 2.75, r2 = r / full, back = r2 * 7 % 1 < 0.25 ? -1 : 1, y = Y(x, z) + 0.03; if (this._onRoute(x, z)) continue;
+        cars.push({ x, y, z, yaw: Math.atan2(tz * back, -tx * back), r: r2, paint: PAINT[Math.floor(r2 * 97) % PAINT.length] });
+        const two = [-1.25, 1.25].map(d => [x - tz * d, z + tx * d]); for (const d of two) this._dot(d[0], d[1], 0.95, y + 1.7); this.loose.push({ kind: "car", x, z, y, r: 0.95, h: 1.55, dots: two, car: cars[cars.length - 1] });
+      }
+    }
+    const mat = carPaint(this.night), go = carPaint(this.night, true); this.mats.push(mat, go); this.parked = new Parked(this, cars, mat); this.carKit = [new Moving(this, go), this.data.cabs ? [...PAINT, ...Array(Math.round(PAINT.length * this.data.cabs / (1 - this.data.cabs))).fill([0.8, 0.4, 0.012])] : PAINT];      // yellow cabs
   }
 
   // ---------------------------------------------------------------- lamps and traffic lights
@@ -783,10 +821,12 @@ export class City {
     const v = game.veh, w = this.world;
     this.detail?.update(v.p[0], v.p[2]);
     this.people?.update(dt, v.p);
+    this.own?.step(dt, v.p[0], v.p[2], game.renderer && game.renderer.domElement.height / (2 * Math.tan(game.camera.fov * Math.PI / 360)));
     if (!this.map && game.hud) this.map = new CityMap(game, this);      // the Map key, once the rig controls exist
     if (this.data.line && game.markers && game.markers.lineMat.visible) game.markers.lineMat.visible = false;      // the brick line and its arrows mark the way here
     if (this.groves) { this.time.value += dt; const px = v.p[0], pz = v.p[2];
       for (const g of this.groves) { const d = Math.hypot(g.x - px, g.z - pz), near = !this.low && d < (g.on ? 150 : 130); if (near !== !!g.on) { g.on = near; for (const m of g.near) m.visible = near; for (const m of g.far) m.visible = !near; } } }
+    if (this.made) this.made.step(dt, v.p);
     if (this.parked) this.parked.step(v.p[0], v.p[2]);
     if (this.traffic) this.traffic.step(game, dt);
     this.t += dt; if ((this.t * 2 | 0) !== this._lt) { this._lt = this.t * 2 | 0; this._lights(); }
