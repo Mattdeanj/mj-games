@@ -43,7 +43,8 @@ export class Hunted {
     g.veh.events.length = 0; g.camYaw = g.veh.heading(); g.s = START; g.pi = this.w.nearestOnPath(g.veh.p[0], g.veh.p[2]); this.state = this.online ? "wait" : "run"; this.hold = 0;
   }
   begin() {
-    const g = this.g; g.night.dim = 1.5; g.night.beam = 3; g.night.set(true, true); g.hud.sync(); if (this.online) return this._gather(); g.hud.call("Hunted", "Get to the ferry, " + this._far(START - END) + " down the road. Something else is out here.", 6);
+    const g = this.g; g.night.dim = this.rex ? 3 : 1.5; g.night.beam = 3; g.night.dark = this.rex;      // (a T-Rex has no headlights, but it sees well in the dark)
+    g.night.set(true, true); g.hud.sync(); if (this.online) return this._gather(); g.hud.call("Hunted", "Get to the ferry, " + this._far(START - END) + " down the road. Something else is out here.", 6);
     const k = matchMedia("(pointer: coarse)").matches ? "" : " (0)"; setTimeout(() => { if (!g.gone && this.on) g.hud.say("It hears your engine and sees your lights. Lights" + k + " turns them off. Park dark among the fireflies and it may walk right by.", 9); }, 7000);
   }
   _far(m) { const km = this.g.settings.units === "km"; return km ? m > 950 ? (m / 1000).toFixed(1) + " km" : Math.round(m / 10) * 10 + " m" : m > 480 ? (m / 1609.34).toFixed(1) + " mi" : Math.round(m * 3.281 / 50) * 50 + " ft"; }
@@ -129,8 +130,8 @@ export class Hunted {
   ui() {
     const g = this.g, hud = g.hud, bar = this.bar = el("div", "panel chasebar huntbar"); hud.root.classList.add("is-chase"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "The hunt");
     const c = this.map = el("canvas", "c-radar"); c.width = c.height = 168; c.setAttribute("aria-hidden", "true"); const read = el("div", "c-read"), you = this.youEl = el("div", "c-you"); this.line = el("div", "c-line"); this.line.setAttribute("role", "status"); this.fill = el("i"); this.meter = el("div", "c-meter"); this.meter.append(this.fill); this.meter.setAttribute("role", "img"); read.append(you, this.meter, this.line); bar.append(c, read); hud.top.prepend(bar);
-    hud.act.reset.firstChild.textContent = "Back to track"; hud.act.reset.title = "Set your rig on its wheels on the nearest track. The T-Rex does not wait."; for (const k of ["jump", "strap"]) if (hud.act[k]) { hud.act[k].remove(); delete hud.act[k]; }
-    const k = this.key = el("button", "nosb lightk"); k.type = "button"; if (this.rex) { k.title = "Through the trees, to come out ahead of them (0)"; k.append(el("b", null, "Short cut"), el("i", null, "")); k.onclick = () => this.cut(); } else { k.title = "Your lights, on or off (0)"; k.setAttribute("aria-pressed", "true"); k.append(el("b", null, "Lights"), el("i", null, "on")); k.onclick = () => this.lights(); } hud.feet.prepend(k); this._bar(); this._map();
+    hud.act.reset.firstChild.textContent = "Back to track"; hud.act.reset.title = "Set your rig on its wheels on the nearest track. The T-Rex does not wait."; for (const k of ["jump", "strap"]) if (hud.act[k]) hud.act[k].classList.add("no-hunt");
+    const k = this.key = el("button", "nosb lightk"); k.type = "button"; if (this.rex) { k.title = "Through the trees, to come out ahead of them (0)"; k.append(el("b", null, "Ambush"), el("i", null, "")); k.onclick = () => this.cut(); } else { k.title = "Your lights, on or off (0)"; k.setAttribute("aria-pressed", "true"); k.append(el("b", null, "Lights"), el("i", null, "on")); k.onclick = () => this.lights(); } hud.feet.prepend(k); this._bar(); this._map();
   }
   // What the 0 key and the round button do
   press() { if (this.rex) this.cut(); else this.lights(); }

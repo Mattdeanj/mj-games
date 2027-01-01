@@ -32,7 +32,7 @@ export class RoadMap {
     const wrap = document.createElement("div"); wrap.style.cssText = "flex:1;min-height:0;position:relative;overflow:hidden";
     const c = this.canvas = document.createElement("canvas"); c.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none";
     wrap.append(c); el.append(bar, wrap); document.body.append(el);
-    this._base(); this.zoom = 1; this.cx = null; this._draw();
+    this._base(); this.zoom = 1; this.cx = null; if (g.hunted) { this.zoom = 7; this.cx = g.veh.p[0]; this.cz = g.veh.p[2]; } this._draw();      // (a hunt: the ways through the trees round you)
     // one finger drags the map, two pinch it, the wheel zooms; a tap that did not move goes there
     const pts = new Map(); let moved = 0, pinch = 0;
     const spread = () => { const a = [...pts.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); };

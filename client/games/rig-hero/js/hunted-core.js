@@ -20,9 +20,9 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Mat
 // bite: what one costs a middling rig (of 100) · run: how fast it runs, m/s · see: how far your lights give you away, m · lose: how long out of its senses before it has lost you, s · look: how long it noses about, s
 // again: how long it keeps its distance between two goes at you, s · rest: how long it stands over you after a bite, s · keeps: how often it goes straight on after one, and off: how long it leaves you alone when it does not, s · wind: how long it can run flat out, s · nose: how near it has to come to find a hidden rig, m
 export const HUNT_LEVELS = {
-  easy: { name: "Easy", sub: "It loses you quickly", bite: 16, run: 7.6, see: 105, lose: 2.6, look: 11, again: 50, rest: 4.2, keeps: 0, off: 16, wind: 15, nose: 4.5, hear: 0.7, ahead: 1.35 },
-  medium: { name: "Medium", sub: "A fair fright", bite: 24, run: 9.2, see: 140, lose: 3.8, look: 15, again: 36, rest: 3.3, keeps: 0.2, off: 11, wind: 22, nose: 6, hear: 0.9, ahead: 1 },
-  hard: { name: "Hard", sub: "It does not give up", bite: 34, run: 11, see: 175, lose: 5.5, look: 21, again: 24, rest: 2.5, keeps: 0.6, off: 7, wind: 34, nose: 7.5, hear: 1.1, ahead: 0.8 }
+  easy: { name: "Easy", sub: "It loses you quickly", bite: 14, run: 7.6, see: 105, lose: 2.6, look: 11, again: 50, rest: 4.2, keeps: 0, off: 16, wind: 15, nose: 4.5, hear: 0.7, ahead: 1.35 },
+  medium: { name: "Medium", sub: "A fair fright", bite: 22, run: 9, see: 135, lose: 3.5, look: 14, again: 42, rest: 3.5, keeps: 0.1, off: 14, wind: 22, nose: 6, hear: 0.9, ahead: 1 },
+  hard: { name: "Hard", sub: "It does not give up", bite: 34, run: 11, see: 175, lose: 5.5, look: 21, again: 26, rest: 2.6, keeps: 0.45, off: 9, wind: 34, nose: 7.5, hear: 1.1, ahead: 0.8 }
 };
 const VILLAGE = 1455;      // where its houses begin, m along the road
 export const QUAY = 58;      // m from the water at which the ferry is called over
@@ -107,7 +107,8 @@ export class Hunting {
     if (want > 0) { const [bs, bl] = this.ground.of(b.p[0], b.p[2]), [ts, tl] = this.ground.of(x, z); if ((bs < VILLAGE && ts < bs - 8 || bs > END && bs < VILLAGE && ts > bs + 8) && Math.abs(tl) < 60) { const q = this.ground.at(Math.abs(bl) > 9 ? bs : bs + clamp(ts - bs, -14, 14), 0); dx = q[0] - b.p[0]; dz = q[1] - b.p[2]; r = Math.hypot(dx, dz) || 1; dx /= r; dz /= r; } }
     // between the trees it has to pick its way: slower, and round the stems
     if (want > 0) { const c = this.ground.cover(b.p[0], b.p[2]); if (c > 0.5) want *= 0.74; const o = this._stem(dx, dz, 3 + sp * 0.7); if (o) { dx += -dz * o; dz += dx * o; const q = Math.hypot(dx, dz) || 1; dx /= q; dz /= q; }
-      const g = this.w; if (g.sea != null && g.coarse(b.p[0] + dx * 7, b.p[2] + dz * 7) < g.sea - 0.4) want = 0; if (sp < 0.5) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt * 2); if (this.stuck > 1.2) { const q = dx; dx = -dz; dz = q; if (this.stuck > 2.6) this.stuck = 0; } }
+      const g = this.w; if (g.sea != null && g.coarse(b.p[0] + dx * 7, b.p[2] + dz * 7) < g.sea - (g.cross && g.cross.aboard && g.cross.aboard(v.p[0], v.p[2]) ? 0.4 : 1.6)) want = 0;      // (it wades in after you, but not once you are on the ferry)
+      if (sp < 0.5) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt * 2); if (this.stuck > 1.2) { const q = dx; dx = -dz; dz = q; if (this.stuck > 2.6) this.stuck = 0; } }
     const top = b.rig.vmax, k = want < 0.1 ? 0 : 0.18 + 0.82 * Math.pow(clamp(want / top, 0, 1), 1 / 1.1), A = this.aimAt || this.sees || this.hears || this.rest > 0 || d < 14 && !this.hidden ? v : null; T.aim = A ? [A.p[0], A.p[1], A.p[2], A] : [b.p[0] + dx * 12 + Math.sin(this.t * 0.9) * 7, b.p[1] - (this.mode === "search" ? 4 : 0), b.p[2] + dz * 12 + Math.cos(this.t * 0.7) * 7, null];
     b.step(dt, { drive: k, brake: k ? 0 : 1, steer: 0, reverse: false, handbrake: false, go: { x: dx * k, z: dz * k, face: Math.atan2(dx, -dz) } }); b.events.length = 0;
     if (!this.over && this.mode === "hunt" && this.rest <= 0 && this.spared <= 0 && !T.busy && d < 14) { const q = T._on(v, ...T._mouth()); if (q.z < 0 && q.gap < 2.6) T.go("bite"); else if (d < 5.5 && q.z > 0.5) T.go("tail"); }
@@ -119,7 +120,7 @@ export class Hunting {
   _events() { const T = this.veh.tool; while (T.events.length) { const E = T.events.shift(); this.tell("move", E); if (E.veh && E.veh === this.me() && blow(this.veh, E)) { struck(this.veh, E); this.bitten(E); } } }
   // A bite (or a tail) landed on you: here, or in a friend's game who is the T-Rex
   bitten(E) {
-    if (this.over || this.spared > 0) return 0; const v = this.me(), kind = { bite: 1, tail: 0.45, stomp: 0.9 }[E.e]; if (!kind) return 0; const hard = this.gentle ? 0 : clamp(Math.pow(2300 / v.mass, 0.35), 0.42, 1.15), was = this.health;      // (a tank is no easy meal)
+    if (this.over || this.spared > 0) return 0; const v = this.me(), kind = { bite: 1, tail: 0.45, stomp: 0.9 }[E.e]; if (!kind) return 0; const hard = this.gentle ? 0 : clamp(Math.pow(2300 / v.mass, 0.35), 0.42, 1), was = this.health;      // (a tank is no easy meal)
     this.health = Math.max(0, this.health - this.L.bite * kind * hard * Math.min(1.2, E.power || 1)); if (E.e === "bite") this.bites++; this.spared = E.e === "bite" ? this.L.rest + 0.7 : 1.2; this.tell("bitten", { lost: was - this.health, kind: E.e });
     if (this.health <= 0) { this.state = "caught"; this.tell("caught"); } else if (E.e === "bite" && this.wild) { this.mode = "stand"; this.modeT = 0; this.rest = this.L.rest; this.roarIn = 0.9; } return was - this.health;
   }

@@ -850,7 +850,7 @@ export class Game {
     if (this.busy > 0) { this.hud.say(this.busyWhat + ". Skip works again in " + Math.ceil(this.busy) + " s."); return; }      // never a dead key
     if (this.jobs) return this.jobs.skipTo();      // recovery jobs: the next rig that needs pulling out
     const obs = this.world.obstacles, ob = obs[this.obNext];
-    if (!ob) { this.hud.say("No obstacles left. The trail end is ahead."); return; }
+    if (this.hunted) return; if (!ob) { this.hud.say("No obstacles left. The trail end is ahead."); return; }
     this.skipTo(this.s > ob.s0 - 14 ? this.obNext + 1 : this.obNext);
   }
   // Set down at the start of obstacle i, wherever the rig is: the keys on the progress bar. Obstacles jumped over are marked
@@ -967,6 +967,7 @@ export class Game {
     this.card.again(k); this.obNext = k; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0; this.retries = 0;
   }
   jumpToConvoy() {
+    if (this.hunted) return;      // (no jumping about in a hunt)
     const c = this.jumpT || this.convoy; if (!c || c.isJob || this.done || this.busy > 0 || this._fight()) return;
     const who = c.remote ? c.name : c.rig.name;
     if (c.remote && !c.seen) return;
@@ -1076,9 +1077,9 @@ export class Game {
       else if (e.kind === "finish" && e.n) { r.over = Math.max(1, r.s); this.hud.news(r.name + " finished the trail" + (e.n[1] ? "." : " in " + fmtTime(e.n[0]) + "."), 5); }
       this.hud.sync();
     };
-    if (!this.drag && !this.arena && !this.jobs && !this.raceSetup) this.regroup = new Regroup(this);
+    if (!this.drag && !this.arena && !this.jobs && !this.raceSetup && !this.hunted) this.regroup = new Regroup(this);
     const R = this.raceSetup ? null : this.race, D = this.drag;      // who can be asked to be ready: for a race on a trail, for a run down the strip
-    if (this.harm && this.harm.link && !this.derby && !this.jobs && !this.raceSetup) this.brawl = new Brawl(this);      // a demolition, called on the spot
+    if (this.harm && this.harm.link && !this.derby && !this.jobs && !this.raceSetup && !this.hunted) this.brawl = new Brawl(this);      // a demolition, called on the spot
     const B = this.brawl, for_ = d => d === CALL ? B : R || D && { what: i => D.what(i), go: (i, ids) => D.begin(i, ids) };
     if (B || R || D) this.check = new ReadyCheck(this, { what: d => (for_(d) || { what: () => "a race" }).what(d), more: m => B ? B.more(m) : "", go: (d, ids, more) => for_(d).go(d, ids, more), busy: () => !!(B && B.on || R && R.on || D && D.racing()) });
     (n.drivers || []).forEach(d => this._driver(d));
