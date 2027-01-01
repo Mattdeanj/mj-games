@@ -7,7 +7,7 @@ import { BEASTS } from "./beast-data.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { Arena } from "./arena.js";
 import { CrowdSound } from "./crowd-sound.js";
-import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, HELD, IDLE, WARN, armsOf, grid, ray, blasted, strike, ceiling, rotors, score, local, turnIn, mates, seats, TEAMS } from "./derby-core.js";
+import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, HELD, IDLE, WARN, WILD, armsOf, grid, ray, blasted, strike, ceiling, rotors, score, local, turnIn, mates, seats, TEAMS } from "./derby-core.js";
 import { Scrap, wreckReady } from "./wreck.js";
 import { SAY, CORNERS, takeApart, diagram, paint, looks, shade, smoke, crunch, groan, plate, setPlate } from "./damage-ui.js";
 import { Husk, Fall, leave, pod } from "./batpod.js";
@@ -24,7 +24,7 @@ import { RIG, POD } from "./rigs.js";
 import { tally } from "./teams.js";
 import { Yard } from "./derby-arenas.js";
 import { BACK, HILL, FLAG } from "./derby-games.js";
-import { arenaOf, gameOf } from "./derby-picks.js";
+import { arenaOf, gameOf, wildOf } from "./derby-picks.js";
 import { openGround, insidePit, GameView } from "./derby-yard.js";
 import { Impact } from "./impact.js";
 import { Replay } from "./replay.js";
@@ -76,6 +76,9 @@ export class Derby extends Arena {
       const model = buildRig(rig, veh, gear, asset), c = { rig, veh, model, name: n > 1 ? rig.name + " (" + n + ")" : rig.name }; g.scene.add(model.root);
       add(c, k + 1); c.drv = new DerbyDriver(this.setup.level, (this.setup.seed || 1) + k * 13); if (c.rig.cannon && this.setup.weapons) aimGun(c.veh); else if (c.arms.length && this.setup.weapons) { c.armed = true; } c.tag = plate(c); g.scene.add(c.tag);
     }
+    if (!this.link && wildOf(this.setup)) try {      // (what waits behind the gates: WILD in js/derby-core.js)
+      const rig = RIG[wildOf(this.setup)], asset = await loadRig(rig, { kit: g.kit }), gear = new Set(rig.comes || []), veh = new Vehicle(rig, gear, this.w, {}), model = buildRig(rig, veh, gear, asset), c = { rig, veh, model, name: "The " + rig.name }; veh.rain = g.rain; model.root.visible = false; g.scene.add(model.root); add(c, this.setup.cars.length + 1); this._beast(c, this.setup.seed);
+    } catch (e) { console.error(e); }
     g.strike = s => this.strike(s); this.me = this.cars[0]; this._heat();
     if (!g.sling) { g.impact = new Impact(g); g.replay = new Replay(g, { scrap: this.scrap, out: (x, z) => Math.max(this.out(x, z), this.yard ? this.yard.within(x, z) : -99), floor: (x, z) => this.yard ? this.y0 + Math.max(0, this.yard.add(x, z)) : this.y0, hide: on => { for (const c of this.cars) if (c.tag) c.tag.visible = !on; } }); g.replay.done = () => { this.overT = 2.9; }; }
   }
@@ -112,11 +115,16 @@ export class Derby extends Arena {
       const k = S.men.length + j, m = (names.get(rig.name) || 0) + 1; names.set(rig.name, m); const name = m > 1 ? rig.name + " (" + m + ")" : rig.name, r = new RemoteRig(g, { id: "c" + k, name, rig: rig.id, gear: [...(S.rivals[j].gear || []), ...(rig.comes || [])] }, rig, asset), c = { rig, veh: r.veh, model: r.model, name, far: !link.leads, id: r.id, r, team: this.sides[k] || 0 }; r.veh.rain = g.rain; r.delay = 0.09; r.model.root.visible = true; r.near = g.net.local;
       this._add(c, k + 1); c.k = k; if (!c.far) { c.drv = new DerbyDriver(S.level, S.seed + k * 13); if (S.weapons && rig.cannon) this.aim(c); } cars.push(c);
     }
+    if (wildOf(S)) try {
+      const rig = RIG[wildOf(S)], asset = await loadRig(rig, { kit: g.kit }); if (g.gone) return; const k = this.n, r = new RemoteRig(g, { id: "c" + k, name: "The " + rig.name, rig: rig.id, gear: rig.comes || [] }, rig, asset), c = { rig, veh: r.veh, model: r.model, name: "The " + rig.name, far: !link.leads, id: r.id, r }; r.veh.rain = g.rain; r.delay = 0.09; r.model.root.visible = r.tag.visible = false; r.near = g.net.local; this._add(c, k); this._beast(c, S.seed); cars.push(c);
+    } catch (e) { console.error(e); }
     this.watch = !cars.includes(own[0]); if (this.watch) own[0].dmg.dead = "Watching";
-    for (const c of cars) { if (S.weapons && c.arms.length && !c.rig.cannon && !c.you) c.arm = new RivalArms(g, c); if (c.you) continue; c.tag = plate(c); g.scene.add(c.tag); }
+    for (const c of cars) { if (S.weapons && c.arms.length && !c.rig.cannon && !c.you) c.arm = new RivalArms(g, c); if (c.you || c.wild) continue; c.tag = plate(c); g.scene.add(c.tag); }
     for (const c of cars) c.dmg.spare = !c.far && !!c.rig.jet && gameOf(S).id === "last"; if (arenaOf(S).id !== this.arenaId) this._rebuild(); else this._size(); this.cars = cars; if (g.sling) g.sling.place(); this._heat(); this.stage(); this._hud(true); if (g._camera) g._camera(1, true);
   }
   aim(c) { aimGun(c.veh); }
+  // Nobody's: out of one gate or the other, the same one in every game.
+  _beast(c, seed) { c.wild = true; c.team = 0; c.gate = seed % 2 ? 1 : -1; if (!c.far) c.drv = new DerbyDriver(WILD.level, (seed || 1) + 97); if (!c.tag) { c.tag = plate(c); c.tag.visible = false; this.g.scene.add(c.tag); } }
   // The countdown, or straight into a heat that has been going for t seconds (whoever came late, and watches).
   begin(t, late = 0) { this.held = false; if (t != null) { this.t = 0; this.heat.t = t; this.state = "run"; this.g.hud.say("A heat is on. You are in the next one.", 5); } else { this.t = -LIGHTS + late; this.g.hud.flash("Demolition derby", this.watch ? "You are in the next one" : this.me.team && !this.heat.rules ? "You are on the " + TEAMS[this.me.team].name + " team" : this.slogan); } }
   // Somebody has left the room: their rig goes with them.
@@ -124,7 +132,7 @@ export class Derby extends Arena {
   lost() { for (const c of this.cars) if (c.far && !c.gone) { this.remove(c); c.model.root.visible = false; } this.watch = true; this.me.dmg.dead = this.me.dmg.dead || "Lost connection"; }
   // ------------------------------------------------------------ the rigs on their marks
   stage() {
-    const g = this.g, n = this.n || (this.link ? 6 : this.cars.length || 1); const seat = seats(Array.from({ length: n }, (_, k) => (this.sides || [])[k] || 0)), put = (v, k) => { const q = grid(this, seat[k] ?? k, n); v.place(q.x, q.z, q.hd); v.winch = v.strap = v.push = null; v.steer = 0; v.rearSteer = 0; v.man = null; for (const w of v.wheels) { w.spin = 0; w.dLat = 0; w.dLong = 0; } for (let i = 0; i < 70; i++) v.step(1 / 60, HOLD); v.events.length = 0; v.damage = 0; };
+    const g = this.g, n = this.n || (this.link ? 6 : this.cars.filter(c => !c.wild).length || 1); const seat = seats(Array.from({ length: n }, (_, k) => (this.sides || [])[k] || 0)), put = (v, k) => { const q = grid(this, seat[k] ?? k, n); v.place(q.x, q.z, q.hd); v.winch = v.strap = v.push = null; v.steer = 0; v.rearSteer = 0; v.man = null; for (const w of v.wheels) { w.spin = 0; w.dLat = 0; w.dLong = 0; } for (let i = 0; i < 70; i++) v.step(1 / 60, HOLD); v.events.length = 0; v.damage = 0; };
     if (this.link && !this.n) put(g.veh, g.net.slot); else if (this.cars.length) for (const c of this.cars) { if (c.gone || c.far && c.man) continue; put(c.veh, c.k); if (c.r) { c.rest = c.veh.wheels.map(w => w.c); if (c.far) c.r.tag.visible = false; } } else put(g.veh, 0); this.w.boards.length = 0; g.aim = false; g.pi = this.w.nearestOnPath(g.veh.p[0], g.veh.p[2]); g.s = this.w.ns; g.camYaw = g.veh.heading();
   }
   // The key that sets a rig back on its wheels: only for one that is over, and the roof pays for it.
@@ -142,7 +150,7 @@ export class Derby extends Arena {
       if (c.gone) continue; if (rotors(c.veh) && !c.far) { const was = c.veh.tracks.low, low = ceiling(c.veh, c.dmg, this.setup.weapons); if (c.you && low !== was && (low || was) && !c.dmg.dead) this.g.hud.say(low ? this.setup.weapons ? c.dmg.armsOut ? "Weapons out: you have to stay low. Keep moving." : "Reloading: down where they can reach you. Keep moving." : "No weapons: you fly low, and ram." : "Loaded. Up you go.", 3); }
       if (c.far) { if (c.burst > 0 || c.ripple > 0) this.g.guns().stream(c, dt); continue; } const v = c.veh, D = c.dmg; if (c.you) { D.step(dt, this.g.inp ? this.g.inp.drive : 0); if (D.dead) { v.stalled = 1; if (v.tool && v.tool.drop) v.tool.drop(); } continue; }
       if (D.dead && Math.hypot(v.v[0], v.v[1], v.v[2]) < 0.12 && t - c.outT > 2) { v.v[0] = v.v[1] = v.v[2] = 0; continue; }      // a dead rig at rest costs nothing until it is hit
-      c.inp = D.drive(c.drv.input(dt, c, this.cars, this)); D.step(dt, c.inp.drive); v.step(dt, c.inp); v.events.length = 0; if (v.tool && !H.done) c.drv.work(dt, c, this.cars);
+      c.inp = D.drive(c.wild && H.done ? HOLD : c.drv.input(dt, c, this.cars, this)); D.step(dt, c.inp.drive); v.step(dt, c.inp); v.events.length = 0; if (v.tool && !H.done) c.drv.work(dt, c, this.cars);
       if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { const q = grid(this, c.k, this.cars.length); v.place(q.x, q.z, q.hd); }
       if (c.arm && !c.pod) { const T = !H.done && !D.dead && c.drv.goal; if (T && rotors(T.veh)) { const m = c.drv.off || [0, 0]; swing(v, [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1], T.veh], dt); } else if (v.sight) v.sight = null; }      // (its guns look up at a helicopter)
       if (c.arm && !H.done) { const id = c.drv.trigger(dt, c, c.arms, a => a !== "oil" && !this._behind(c) && !c.arm.on[a] && loaded(v, a) && !(c.ready[a] > t)); if (id) c.arm.use(id); if (c.arm.on.slash && c.drv.trig <= 0) c.arm.use("slash"); }
@@ -210,6 +218,8 @@ export class Derby extends Arena {
     } else if (what === "back") { this._whole(h.a); if (this.link && !h.a.far) this.link.back(h.a); } else if (what === "patch") { const c = h.a; for (let i = 0; i < 4; i++) if (!c.veh.wheels[i].gone) c.wreck.wheelBack(i); if (this.link && !c.far) this.link.patch(c); if (c === you) g.hud.say("Some quick repairs: your wheels are back on.", 4); }
     else if (what === "hook") { if (h.a === you || h.b === you) { this.crunch(0.45, 0); if (!you.dmg.dead) { this._call("Hooked together", false, true); g.hud.say("Your bumpers are locked. Pull away to tear loose.", 3); } } }
     else if (what === "free") { const near = h.a === you || h.b === you; if (h.torn) this.crunch(0.5, near ? 0 : 12); if (near && h.torn && !you.dmg.dead) g.hud.say((h.torn === "bumperF" ? "A front" : "A rear") + " bumper tore off. You're loose.".replace("You're", "You are"), 2.5); }
+    else if (what === "gate") { this._call("The gate is opening", true); this.crunch(0.5, 10); if (this.crowd) this.crowd.cheer(0.8); } else if (what === "wild") { this._whole(h.a); if (this.link && !h.a.far) this.link.back(h.a); this._call(h.a.name + " is loose", true); this.hot = 1; if (this.crowd) this.crowd.cheer(1); }
+    else if (what === "beaten") { const by = h.a.dmg.last === you.dmg; this._call(by ? "You beat " + h.a.name.replace("The", "the") : h.a.name + " is beaten", true); if (by) this._fire(); if (this.crowd) this.crowd.cheer(1); }
     else if (what === "game") this._news(h); else if (what === "up") { if (h.a === you) g.hud.say("Back on your wheels. The roof took a beating.", 3); }
     else if (what === "idle") { if (h.a === you) g.hud.say("Counted out: no hits for " + (IDLE + WARN) + " seconds.", 5); }
     else if (what === "out") {
@@ -316,7 +326,7 @@ export class Derby extends Arena {
   }
   // ------------------------------------------------------------ how it went
   result() {
-    const H = this.heat, W = H.rules, n = this.cars.length, live = H.done ? null : H.left, order = H.done ? H.places : [...live.slice().sort((a, b) => b.dmg.health - a.dmg.health), ...H.out.slice().reverse().filter(c => !live || !live.includes(c))];
+    const H = this.heat, W = H.rules, n = this.cars.filter(c => !c.wild).length, live = H.done ? null : H.left, order = H.done ? H.places : [...live.slice().sort((a, b) => b.dmg.health - a.dmg.health), ...H.out.slice().reverse().filter(c => !live || !live.includes(c))];
     const rows = order.map((c, i) => ({ me: !!c.you, name: c.you ? "You" : c.name, rig: c.pod ? "tumbler" : c.rig.id, pos: live && live.includes(c) ? 0 : i + 1, dealt: Math.round(c.dmg.given), wrecks: c.dmg.wrecks, why: c.dmg.dead || "Still running", t: c.outT || H.t, team: c.team || 0, pts: W ? Math.floor(W.points(c)) : 0, caps: c.caps || 0, man: !!(c.you || c.man), won: H.done && H.won(c), score: score(c.dmg, i + 1, n, H.done && H.won(c)) })), me = rows.find(r => r.me); return { rows, me, of: n, game: this.gameId, arena: this.arenaId, wave: W && W.wave || 0, scores: W && W.score ? W.score.slice() : null, level: this.setup.level, weapons: this.setup.weapons, link: this.link, watched: this.watch, teams: H.teams, winner: H.done ? H.winner.team || 0 : 0, side: this.watch ? 0 : this.me.team || 0, t: H.t, done: H.done, best: Math.round(this.me.dmg.best) };
   }
   _card() { if (this.g.replay) this.g.replay.dispose(); const early = !this.heat.done, again = this.carded; this.carded = early ? "early" : "full"; this.g.app.derbyDone(this.result(), { again: !!again, watch: early ? () => { this.watching = true; } : null }); }

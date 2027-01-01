@@ -18,7 +18,7 @@ const SNARE=20, WEB_KICK=21;
 //
 // A message is a row of plain numbers: which visit to the pit (net.leg), then records, each [what, how many numbers, ...numbers].
 import { ARENAS, GAMES, arenaOf, gameOf } from "./derby-picks.js";
-import { DerbyDriver, DERBY_LEVELS, PARTS, WAIT_OF, rammed } from "./derby-core.js";
+import { DerbyDriver, DERBY_LEVELS, WILD, PARTS, WAIT_OF, rammed } from "./derby-core.js";
 
 const HI = 1, RIVAL = 2, SETUP = 3, READY = 4, GO = 5, LOG = 6, STATUS = 7, RAM = 8, STRIKE = 9, ARM = 10, BOOM = 11, SHELL = 12, OVER = 13, WHERE = 14, KILL = 15, LEAD = 16, START = 17, BIKE = 18, SIDES_ARE = 19, HOOK = 22, FREE = 23, GAME = 25, BACK = 26, PATCH = 27, FELL = 28;      // (20 and 21 are taken above, 24 is free)
 const CRUSH = 0, PART = 1, TIRE = 2, WHEEL = 3, TRACK = 4, FAIL = 5, DEAD = 6;
@@ -154,7 +154,7 @@ export class DerbyLink {
       case KILL: { const q = this.car(r[0]); if (q) this.end(q, AWAY); break; }
       case BIKE: { const q = this.car(r[0]); if (q && q.far && !q.pod && q.r) q.r.become(true, true); break; }
       case GAME: if (this.built && from === this.lead && H.rules && !H.done) H.rules.take(r); break;
-      case BACK: { const q = this.car(r[0]); if (q && q.far && H.rules && !H.done) H.rules.returned(q); break; }
+      case BACK: { const q = this.car(r[0]); if (q && q.far && !H.done) { if (H.rules) H.rules.returned(q); else H.release(q); } break; }
       case PATCH: { const q = this.car(r[0]); if (q && q.far) { for (let i = 0; i < 4; i++) q.veh.wheels[i].flat = q.veh.wheels[i].gone = false; q.dmg.wheels = q.dmg.wheels.map(w => Math.max(70, w)); d._told("patch", { a: q }); } break; }
       case FELL: if (this.built && d.yard) d.yard.topple(r[0], Math.cos(r[1] / 100), Math.sin(r[1] / 100), undefined, true); break;
       case LEAD: if (this.leads) this.lost(); else this.lead = from; break;
@@ -237,7 +237,7 @@ export class DerbyLink {
   placed(r) {
     const now = performance.now() / 1000, t = r[0] / 1000;
     for (let i = 1; i + 14 <= r.length; i += 14) {
-      const F = Math.floor(r[i] / 1e5), bot = F > 1, c = this.car(r[i] % 1e5); if (!c || !c.far || !c.r || c.man) continue; if (c.bench && this.d.heat.rules) this.d.heat.rules.returned(c); const v = c.veh, w = c.rest || [0, 0, 0, 0], dt = Math.min(0.3, Math.max(0, t - (c.at || t))); c.at = t; const m = v.m, sp = -(r[i + 8] * m[6] + r[i + 9] * m[7] + r[i + 10] * m[8]) / 100; c.roll = ((c.roll || 0) + sp / v.r * dt) % 6283.185;
+      const F = Math.floor(r[i] / 1e5), bot = F > 1, c = this.car(r[i] % 1e5); if (!c || !c.far || !c.r || c.man) continue; if (c.bench) { const H = this.d.heat; if (H.rules) H.rules.returned(c); else H.release(c); } const v = c.veh, w = c.rest || [0, 0, 0, 0], dt = Math.min(0.3, Math.max(0, t - (c.at || t))); c.at = t; const m = v.m, sp = -(r[i + 8] * m[6] + r[i + 9] * m[7] + r[i + 10] * m[8]) / 100; c.roll = ((c.roll || 0) + sp / v.r * dt) % 6283.185;
       c.r.take([t, r[i + 1] / 1000, r[i + 2] / 1000, r[i + 3] / 1000, r[i + 4] / 1e4, r[i + 5] / 1e4, r[i + 6] / 1e4, r[i + 7] / 1e4, r[i + 8] / 100, r[i + 9] / 100, r[i + 10] / 100, r[i + 11] / 100, ...w, c.roll, c.roll, c.roll, c.roll, (c.pod || F & 1 ? 129 : 1) + (bot ? 256 : 0), 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, bot ? (r[i + 13] % 4096) / 1000 - 2 : r[i + 13] / 1000, 0, 0, 0, 0, ...(bot ? [0, 0, 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, Math.floor(r[i + 13] / 4096), 0] : v.tool ? [0, 0, 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, v.rig.arm ? r[i + 13] : r[i + 13] / 1000, 0] : [])], now);
     }
   }
@@ -254,7 +254,7 @@ export class DerbyLink {
   // The computer's rigs are ours to drive from here on.
   adopt() {
     this.lead = this.you; const d = this.d; d.heat.follows = false; if (d.heat.rules && d.heat.rules._tune) setTimeout(() => !this.dead && d.heat.rules._tune());
-    for (const c of d.cars) if (c.far && !c.man && !c.gone) { c.far = false; c.drv = new DerbyDriver(d.setup.level, d.setup.seed + c.k * 13); const v = c.veh; v.w[0] = v.w[1] = v.w[2] = 0; c.r.tag.visible = false; if (d.setup.weapons && c.rig.cannon) d.aim(c); c.dmg._apply(); }
+    for (const c of d.cars) if (c.far && !c.man && (!c.gone || c.bench)) { c.far = false; c.drv = new DerbyDriver(c.wild ? WILD.level : d.setup.level, d.setup.seed + c.k * 13); const v = c.veh; if (c.wild && !c.bench && d.out(v.p[0], v.p[2]) > -v.L / 2) c.coming = true; v.w[0] = v.w[1] = v.w[2] = 0; c.r.tag.visible = false; if (d.setup.weapons && c.rig.cannon) d.aim(c); c.dmg._apply(); }
   }
   // Out of touch long enough that the others went on: this game watches from here on, and is in the next one.
   lost() { this.dead = true; this.g.hud.say("Your connection was away too long, and the derby went on without you. You are in the next one.", 8); this.d.lost(); }
