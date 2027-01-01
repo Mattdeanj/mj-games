@@ -15,8 +15,8 @@ const run = (p, secs, inp = K) => p.evaluate(([secs, inp]) => { const a = window
 
 if (part("screens")) for (const [view, W, H] of [["phone", 393, 852], ["phone-side", 852, 393]]) {      // the set-up screen, by hand
   const p = await open(W, H, ""); const tap = t => p.locator("#menu button:visible, #sheet button:visible", { hasText: t }).first().tap();
-  await tap("Demolition"); await p.locator(".spot", { hasText: "Rivals" }).tap(); await p.waitForSelector(".race-car");
-  await p.getByRole("radiogroup", { name: "Rivals" }).getByRole("radio").nth(2).tap(); await p.getByRole("radiogroup", { name: "Difficulty" }).getByRole("radio").nth(0).tap(); await p.getByRole("radiogroup", { name: "Who you face" }).getByRole("radio").filter({ hasText: "Your pick" }).tap();
+  await tap("Demolition"); await p.locator(".spot", { hasText: "Opponents" }).tap(); await p.waitForSelector(".race-car");
+  await p.getByRole("radiogroup", { name: "Opponents" }).getByRole("radio").nth(2).tap(); await p.getByRole("radiogroup", { name: "Difficulty" }).getByRole("radio").nth(0).tap(); await p.getByRole("radiogroup", { name: "Who you face" }).getByRole("radio").filter({ hasText: "Your pick" }).tap();
   assert.equal(await p.locator(".race-car").count(), 4, view + ": you and the three you picked"); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), view + ": nothing wider than the screen"); await shot(p, "setup-" + view);
   const D = await p.evaluate(() => JSON.parse(JSON.stringify(window.__rh.save.derby))); assert.deepEqual([D.n, D.level, D.who], [3, "easy", "pick"]);
   await tap("Into the pit"); await pit(p); const st = await p.evaluate(() => { const g = window.__rh.game; return { n: g.derby.cars.length, lvl: g.derby.setup.level, ids: g.derby.cars.map(c => c.rig.id) }; }); assert.equal(st.n, 4); assert.equal(st.lvl, "easy"); assert.deepEqual(st.ids.slice(1), D.cars.slice(0, 3).map(c => c.rig), view + ": the rivals picked are the rivals met");

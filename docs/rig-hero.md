@@ -492,7 +492,7 @@ Cruiser 80's belly and not a Hummer EV's. Changing a number in `SPEC` is the own
 
 ## Split screen (`js/split.js`; owner, 2026-12-27: "a split screen with true 2 drivers with a controller each")
 
-Two drivers on one laptop, a controller each. The front page has a Split screen tile, and says "Two controllers
+Two drivers on one laptop, a controller each. It is under Friends in all three menus (owner, 2027-01-01: "Have it under Play with Friends"; a phone shows the key with the reason it cannot run), and says "Two controllers
 connected" when it sees two. The browser only shows a page a controller once a button on it has been pressed.
 - **Each half is a whole game.** The page opens itself twice in frames (`?seat=1`, `?seat=2`), so each driver has their
   own rig, Garage, camera, dashboard, rig wheel, pause, recovery and prompts, and the ground loads round each of them
@@ -1088,7 +1088,7 @@ simulated twice, so nothing can disagree about who climbed what.
 - Check: `node tests/online.mjs` (two browsers, the real room code): "Online convoy check passed."
 - Keeping the room together (Regroup, the next trail, the ready check): "Keeping friends together", below.
 - **Voice chat** (owner, 2026-12-27: "use the microphone from any device ... so that you can talk to each other while
-  playing. It should be selectable on and off"): `js/voice.js`. Off until the driver turns it on, in Drive with friends, in
+  playing. It should be selectable on and off"): `js/voice.js`. Off until the driver turns it on, in Play with friends, in
   the split screen's menu, in the pause menu, or with the Voice key (J), which then mutes and unmutes. The choice is remembered
   (`settings.voice`), but the microphone opens only in a room, and closes when voice is off or the room is left.
   - Sound goes device to device (WebRTC, one link a pair). The server introduces them (`rig:voice`, `rig:signal`). Whoever
@@ -1107,7 +1107,7 @@ simulated twice, so nothing can disagree about who climbed what.
 - **Getting friends in** (owner, 2026-12-27, from a list he said yes to: wake the room server early, scan to join, a connection
   meter and a voice volume for each friend): `js/friends.js`.
   - *Waking the server*: `wake()` in `js/net.js` asks `/healthz` until it answers: as the home screen opens for a driver who has
-    typed a name before, and as Drive with friends, a room link or the split screen's Host or Join opens. The sheet says
+    typed a name before, and as Play with friends, a room link or the split screen's Host or Join opens. The sheet says
     "Waking" and then "ready" (`serverLine`), and asks again every five minutes while it is open, so the server stays up.
   - *Scan to join*: hosting ends at a sheet with the room's QR code, the rig standing still until Drive. The code is the
     `?room=CODE` link, made in the game (`js/qr.js`), so no other site sees it. Whoever scans it goes straight into the room;
@@ -1131,7 +1131,7 @@ simulated twice, so nothing can disagree about who climbed what.
 - A room whose last driver's connection dropped is kept 10 minutes (a phone that leaves the game to text the code
   closes its connection); a driver who leaves closes it at once.
 - Where it does not work: the phone copy artifact and the static site on Vercel have no game server, so the
-  Drive with friends sheet says so there. It needs the Node server from this repo running (`npm start`) and the game
+  Play with friends sheet says so there. It needs the Node server from this repo running (`npm start`) and the game
   page either served by it or pointed at it with the meta tag.
 - Still to do for a sale launch (none built): accounts that say who bought the game; a hosted server with more than one
   process needs the Socket.IO Redis adapter or sticky rooms; a public room list or invites; voice or quick chat;
@@ -2371,7 +2371,7 @@ where you tap.
   does not hide it (`ASIDE`, `ANY`: one spot for a tall window, one for a wide one); `tools/rig-hero/camp-seen.mjs` measures that, run it for a new big rig. Trails is the map on the hood, or on a folding table for
   a rig with no hood to lay it on; Garage is up the road; the logbook and the radio (Settings) lie on a camp table by the rig's
   tail, since most rigs here have no tailgate that opens.
-- **Few keys.** Drive (the last trail in one tap), five labels, and Ways to play: recovery jobs, split screen, other
+- **Few keys.** Drive (the last trail in one tap), five labels, and Ways to play: recovery jobs, other
   places, and the other MJ Games. A new crawling mode goes in `waysToPlay`; racing and demolition have menus of their own (below). How to drive is in Settings, and on the screen until the first drive.
 - **It moves.** `CampView` is a `TripView`: tapping Trails leans the same camera in to the map (`App.takeCamp` hands the picture to
   `js/trip.js`), tapping Garage rides up the road. The ride comes to
@@ -2418,6 +2418,24 @@ From the tap until the next picture is there, and the longest time nothing moved
 
 RULE: a new menu picture goes through `js/ready.js`, and anything a kept picture is told later must check that it is still this screen's
 (`here()` in `js/trip.js`).
+
+## Nothing covers a key in the menus (owner, 2027-01-01)
+
+"Especially if you hold your phone sideways, sometimes some of the buttons are covered up by other menus." In the garage opened from a
+drive (Change rig) or for an opponent, the note made the rig's plate taller than the room over the rail of pictures, and the pictures lay
+over Mods and gear and Drive on or Done.
+
+- Check: `node client/games/rig-hero/tests/menu-cover.mjs` ("Menu cover check passed."; `side-short` for one view, `garage` for some screens,
+  `SHOTS=dir` for pictures). It opens every menu, sheet and result on twelve screens and asks the page what a tap on each key would hit. Give
+  a new screen or sheet a line in `MENU` or `DRIVE` there. The driving screen has its own, `hud-overlap.mjs`.
+- On its side the lot is a grid: the plate (`.lot-info`) gets what the rail leaves, and its keys stick to its foot. The notes
+  (`.lot-notes`) stand under the title instead of in the plate on a short screen.
+- Long screens and sheets keep the way out in sight: a slim bar with Back once the heading has scrolled off (`App._stickBack`), a cross in
+  the corner of a sheet that is too long for the screen (`App._shutKey`, which presses the sheet's own Close, Done, Resume, Cancel or OK), the
+  starting key (`.garage-foot`) along the bottom, and in the shop the way on at the top of the picture.
+- Settings are in five groups with a row of keys to each (`App.settingsRows`). A new setting goes in the group it belongs to: `rows = parts.Sound`.
+- Words: the computer's drivers are "opponents" wherever a player reads it ("What is rivals? I don't even know what that is"). The code and
+  saved games still say rivals.
 
 ## Three main menus: crawling, racing, demolition (owner, 2027-01-01)
 
