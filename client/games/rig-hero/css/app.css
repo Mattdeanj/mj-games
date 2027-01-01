@@ -1084,3 +1084,9 @@ button.side-key { appearance: none; min-height: 44px; cursor: pointer; touch-act
 .touch .pause::after, .touch .fullk::after, .touch .acts-fold::after, .touch .d-hide::after { content: ""; position: absolute; }
 .touch .pause::after { inset: -8px -4px -6px -6px; } .touch .fullk::after { inset: -8px -8px -6px -4px; }
 .touch .acts-fold::after { inset: -4px -8px -9px -3px; } @media (orientation: landscape) { .touch .acts-fold::after { inset: -11px -8px -2px -3px; } } .touch .d-hide::after { inset: -2px -14px -2px 0; }
+/* Words that could not be read on a small phone (WORDS=1 node tests/menu-cover.mjs): a rig's whole name, on two lines where it needs them,
+   the shop's labels at 11 px or more, and gear that is switched off greyed in its picture, not in its words. */
+.fit-key small { font-size: 11px; letter-spacing: .03em; }
+@media (orientation: landscape) and (max-height: 520px) { .shop .fit-key small, .shop .fit-susp .fit-key small, .shop .fit-tread .fit-key small { font-size: 11px; letter-spacing: 0; } }
+@media (orientation: portrait) and (max-height: 740px), (orientation: landscape) and (max-height: 520px) { .lot .card-pick span { display: flex; align-items: center; flex: 1; white-space: normal; text-overflow: clip; font-size: 12px; line-height: 1.05; letter-spacing: .01em; min-height: 32px; padding: 3px 6px; } }
+.gear-pick.off, .card-pick.off { opacity: 1; filter: none; } .gear-pick.off img, .card-pick.off img { opacity: .42; filter: grayscale(1); } .gear-pick.off > :not(img), .card-pick.off > :not(img) { opacity: .75; }
