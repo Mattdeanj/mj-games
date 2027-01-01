@@ -33,8 +33,9 @@ const equipped = [
   "shovel",
   "roll-cage",
 ];
-assert.equal(RIGS.length, 40);
-for (const rig of RIGS) {
+const MODELLED = RIGS.filter((r) => !r.slinger);      // (Kestrel is drawn by js/sling-model.js and has no file)
+assert.equal(MODELLED.length, 40);
+for (const rig of MODELLED) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   const stock = new Vehicle(rig, []);
