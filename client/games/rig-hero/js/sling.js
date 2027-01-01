@@ -13,6 +13,10 @@ const GRIP=.415;
 // loses height. CRUISE: the web adds no more speed than this. TURN: how fast the stick bends his path, radians a second.
 const SINK=-7,RISE=.75,CRUISE=34,TURN=1.9;
 export const climb=pitch=>clamp(9+15*(pitch-.18),-7,18);
+// Wall run: how far his middle is from the wall while his feet are on it, and the least he runs.
+const RUN=.72,PACE=16;
+// Perch: how far in from the edge his feet are.
+const TOES=.17;
 // Feet planted against a charge: he weighs as much as a loaded truck for as long as it lasts.
 const PLANTED=26000;
 export function plant(veh,on) {
@@ -20,7 +24,7 @@ export function plant(veh,on) {
   veh.mass=light.mass*k;veh.inv=1/veh.mass;veh.Iy=light.Iy*k;
 }
 // What he has hold of belongs to the place he is in: not carried over when it is drawn again (js/same-spot.js).
-const LEAVE=new Set(["sites","wall","web","held","seek","ride","vault","haul","loose","targets","theirs","fresh"]);
+const LEAVE=new Set(["sites","wall","web","held","seek","wallrun","ride","vault","haul","loose","targets","theirs","fresh"]);
 export class Slinger {
   get leave() { return LEAVE; }
   constructor(veh) {
@@ -35,6 +39,8 @@ export class Slinger {
     this.throwTime=this.kick=this.hurt=this.fire=0;
     // On a roof: how well he still holds (1 to 0), and how long before he can board again after being thrown off.
     this.grip=1;this.shaken=this.rip=0;
+    // dive: diving now. plunge: a web has caught the dive, and the fall is turning into speed. wallrun, perch: see there.
+    this.dive=this.plunge=false;this.wallrun=this.perch=null;this.jumpHeld=this.idle=this.arrive=0;
     // haul: the car he is swinging round him. loose: the one he just let go of. brace: feet planted.
     this.haul=this.loose=this.hold=null;this.brace=false;if(this.veh.light)plant(this.veh,false);
     this.events = []; this.web = [null,null]; this.wall = null; this.gap=GRIP; this.charge = 0;
@@ -209,6 +215,11 @@ export class Slinger {
         // Brushing along a wall at speed is not running into it: he kicks off and swings on, unless the stick says hold.
         const along=Math.abs(v[0]*e.nz-v[2]*e.nx);
         if(!this.ground && along>9 && -speed<along*.8 && dx*e.nx+dz*e.nz>-.6){
+          if((speed<-1.2 || dx*e.nx+dz*e.nz<-.15) && this.free<=0 && !this.brace && !this.dive && !this.plunge && e.L>3 && rim>feet+1.8 && p[1]-b.cgH>b.world.height(p[0],p[2])+1){
+            const dir=Math.sign(v[0]*e.dx+v[2]*e.dz);
+            this.wallrun={e,k,dir,v:along,vy:clamp(v[1]*.6+4,4,11),t:0,gap:GRIP,nx:e.nx,nz:e.nz};
+            this.web.fill(null);this.charge=0;this.emit("grip",.25);return -Infinity;
+          }
           if(speed<2.5){v[0]+=(2.5-speed)*e.nx;v[2]+=(2.5-speed)*e.nz;}
           continue;
         }
@@ -279,7 +290,7 @@ export class Slinger {
           this.web[i]={car:target,obj:target,point,len:distance(p,point),age:0,tension:0,mode:"board"};
           this.held[i]=true;
         }
-        this.wall=null;this.emit("attach",.45);
+        this.wall=this.wallrun=null;this.emit("attach",.45);
       }
     }
     for(let i=0;i<2;i++) {
@@ -289,9 +300,10 @@ export class Slinger {
         const t=S.pick(p,v,u,i,this.web[1-i],paired||this.shaken>0||over && !u.aim?.[i]?EMPTY:this.targets);
         this.seek[i]=!t && !this.ground && !u.strike && !u.aim?.[i];
         if(t && (!t.car || t.car!==this.ride)) {
-          this.web[i]={...t,aimed:!!u.aim?.[i],auto:!!(t.car && (u.aim?.[i]?.tap || u.strike && i)),len:distance(p,t.point),age:0,tension:0};
+          this.web[i]={...t,aimed:!!u.aim?.[i],auto:!!(t.car && u.strike && i || (t.car || t.mode==="zip") && u.aim?.[i]?.tap),len:distance(p,t.point),age:0,tension:0};
           if(this.wall)this.free=.16;
-          this.wall=null;this.emit("attach",.35);
+          this.wall=this.wallrun=null;this.emit("attach",.35);
+          if(!t.car && (this.dive || v[1]<-18)){this.dive=false;this.plunge=true;this.emit("launch",.5);}
           // A brief stance gives near-simultaneous triggers the same ground brace.
           if((this.ground||p[1]-this.veh.cgH-this.veh.world.height(p[0],p[2])<.1 && v[1]<=0)
               && !this.web[1-i] && !t.car)this.pushOff=.067;
@@ -345,6 +357,8 @@ export class Slinger {
       if(w.car && !this.targets?.includes(w.car)){this.web[i]=null;continue;}
       if(w.car)roofPoint(w.car,w.point,dual?(i?1:-1):0);
       const q=w.point,d=distance(p,q);
+      // Tapped a pole or the edge of a roof, and nearly there: that is where he means to sit.
+      if(w.mode==="zip" && w.aimed && !dual && d<3.2){this.arrive=.35;this.web[i]=null;continue;}
       if((!w.car && d<.55) || d>110 || check && S.ray(p,q).t<.989) {
         this.web[i]=null; this.emit("snap",.2);continue;
       }
@@ -382,6 +396,9 @@ export class Slinger {
   swing(h,w,u) {
     const {p,v}=this.veh,q=w.point,x=q[0]-p[0],z=q[2]-p[2],r=hypot(x,z),pace=hypot(v[0],v[2]);
     w.lift=0;
+    if(this.plunge){this.pull(h,w,u);return;}
+    // Faster than a swing makes him, he eases back to it.
+    if(pace>CRUISE){const k=1-5*h/pace;v[0]*=k;v[2]*=k;}
     if(w.age<.05 || w.mode==="pull" || this.ground || this.pushOff>0 || pace<4)return;
     // Nothing left to gain once the web trails well behind.
     const trail=-(x*v[0]+z*v[2])/max(1,r*pace)*r/max(4,q[1]-p[1]);
@@ -394,6 +411,105 @@ export class Slinger {
     w.lift=k;
     if(v[1]<aim)v[1]+=min(aim-v[1],(17+48)*k*h);
     w.tension=max(w.tension,.45*k);
+  }
+  // The web catches a dive: what was falling bends round into flying, and none of the speed is lost.
+  pull(h,w,u) {
+    const {p,v}=this.veh,flat=hypot(v[0],v[2]),speed=hypot(flat,v[1]),a=flat>3?atan2(v[0],-v[2]):u.yaw??this.yaw;
+    const room=max(2.5,p[1]-this.veh.cgH-this.floorBelow()-2.5),tilt=atan2(v[1],flat);
+    // The circle that just clears the street from this height and angle.
+    const turn=max(1.9,speed*(1-cos(min(0,tilt)))/room*1.15),to=min(.3,tilt+turn*h);
+    v[0]=sin(a)*cos(to)*speed;v[2]=-cos(a)*cos(to)*speed;v[1]=sin(to)*speed;
+    w.lift=1;w.tension=1;
+    if(to>=.3)this.plunge=false;
+  }
+  floorBelow() {
+    const {p}=this.veh,ground=this.veh.world.height(p[0],p[2]);
+    return this.sites?max(ground,this.sites.under(p[0],p[2],p[1])):ground;
+  }
+  // Running along a wall he met at an angle. Jump leaps off it, a web swings off it, pulling the stick back holds on.
+  along(h,dx,dz) {
+    const b=this.veh,{p,v}=b,S=this.sites,W=this.wallrun;let e=W.e;
+    const sx=()=>W.dir*e.dx/e.L,sz=()=>W.dir*e.dz/e.L;
+    const off=(out,up)=>{v[0]=sx()*W.v+out*e.nx;v[2]=sz()*W.v+out*e.nz;v[1]=up;this.wallrun=null;this.free=.4;};
+    if(this.buffer>0){this.buffer=0;off(7,12);this.emit("jump");return;}
+    W.t+=h;W.vy-=5*h;W.v+=(max(PACE,min(W.v,CRUISE))-W.v)*min(1,h*1.5);
+    W.k+=W.dir*W.v*h/e.L;
+    if(W.k<0||W.k>1){
+      const to=W.dir>0?e.next:e.prev,on=this.onward(e,W.dir,p[1]-.85,p[1]+.75);
+      if(on){e=W.e=on.e;W.k=on.k;}
+      else if(to.nx*e.nx+to.nz*e.nz>.8){e=W.e=to;W.k=W.dir>0?0:1;}
+      else {off(1.5,max(W.vy,7));this.emit("jump",.6);return;}
+    }
+    const out=S.out(p[0],p[2],e,p[1])+RUN;
+    W.gap+=clamp(out-W.gap,-5*h,9*h);
+    p[0]=e.x+e.dx*W.k+e.nx*W.gap;p[2]=e.z+e.dz*W.k+e.nz*W.gap;p[1]+=W.vy*h;
+    v[0]=sx()*W.v;v[2]=sz()*W.v;v[1]=W.vy;
+    W.nx=e.nx;W.nz=e.nz;
+    const lo=p[1]-.8,hi=p[1]+.7,q=.45,wall=S.filled(p[0]+sx()*q,p[2]+sz()*q,lo,hi),back=dx*sx()+dz*sz();
+    if(wall||out-RUN>1.3){
+      const to=wall && this.across(wall,sx(),sz(),lo,hi);
+      if(to){this.wallrun=null;this.wall=to;this.gap=to.gap;v.fill(0);this.emit("grip",.3);}
+      else {W.v=wall?2:W.v;off(6,max(W.vy,5));}
+      return;
+    }
+    // Near the top he vaults: up past the edge, then in over the roof.
+    const rim=S.rim(e,clamp(W.k,0,1));
+    if(p[1]-b.cgH>rim+.05){off(-3,5);return;}
+    if(p[1]>rim-.5)W.vy=max(W.vy,6);
+    if(p[1]<=this.floorBelow()+b.cgH){off(1,0);return;}
+    if(back<-.3 || W.t>.25 && dx*e.nx+dz*e.nz<-.8){this.wallrun=null;this.wall={e,k:W.k,nx:e.nx,nz:e.nz};this.gap=GRIP+.3;v.fill(0);this.emit("grip",.3);return;}
+    if(W.vy<-6){off(3,2);return;}
+    this.phase+=2*Math.PI*W.v*h/cycleLength(W.v);
+  }
+  // The edge of a roof or the top of a pole he would come down on, near where he is going.
+  roost(far) {
+    const S=this.sites,b=this.veh,{p,v}=b,X=p[0]+v[0]*.08,Z=p[2]+v[2]*.08,feet=p[1]-b.cgH;let best,near=far;
+    const offer=(x,z,y,nx,nz,post)=>{
+      if(feet<y-(this.arrive>0?3.4:.7) || feet>y+(this.ground?.6:3.4) || y<b.world.height(x,z)+2.5)return;
+      const d=hypot(x-X,z-Z)-(post?.5:0);
+      if(d<near){near=d;best={x,y:y+b.cgH,z,nx,nz,post:!!post};}
+    };
+    for(const c of S.cache)if(c.post && Math.abs(c.point[0]-X)<far+1 && Math.abs(c.point[2]-Z)<far+1)offer(c.point[0],c.point[2],c.point[1]+.35,0,0,true);
+    for(const c of S.blocks||[]){
+      if(X<c.x0-far || X>c.x1+far || Z<c.z0-far || Z>c.z1+far || c.top>feet+(this.arrive>0?3.4:.7))continue;
+      for(const e of c.edges){
+        if(e.L<1)continue;
+        const k=clamp(((X-e.x)*e.dx+(Z-e.z)*e.dz)/(e.L*e.L),.3/e.L,1-.3/e.L),x=e.x+e.dx*k-e.nx*TOES,z=e.z+e.dz*k-e.nz*TOES,y=S.rim(e,k);
+        if(Math.abs(y-c.top)>.3 || S.filled(x,z,y+.25,y+1.5,c) || S.filled(x+e.nx*.8,z+e.nz*.8,y-1,y+1.2,c))continue;
+        offer(x,z,y,e.nx,e.nz);
+      }
+    }
+    return best;
+  }
+  sit(to) {
+    this.perch={...to,t:0,from:this.veh.p.slice()};this.web.fill(null);this.dive=this.plunge=false;this.arrive=this.idle=0;
+  }
+  // Crouched on an edge or a pole: still until he jumps, webs, or the stick takes him off.
+  perched(h,u,dx,dz) {
+    const b=this.veh,{p,v}=b,P=this.perch,a=u.yaw??this.yaw;
+    if(P.t<1){
+      P.t=min(1,P.t+h/.24);const t=P.t,k=t*t*(3-2*t);
+      p[0]=P.from[0]+(P.x-P.from[0])*k;p[2]=P.from[2]+(P.z-P.from[2])*k;p[1]=P.from[1]+(P.y-P.from[1])*k+.4*sin(Math.PI*t);
+      v.fill(0);this.ground=t===1;if(t===1)this.emit("land",.3);
+      for(const w of b.wheels){w.contact=this.ground;w.c=0;w.roll=this.phase;}
+      this.face(P.post?a:atan2(P.nx,-P.nz),h);return true;
+    }
+    if(!this.ground || Math.abs(p[0]-P.x)+Math.abs(p[2]-P.z)>.6){this.perch=null;return false;}
+    if(this.buffer>0){
+      const look=clamp(u.pitch??.18,-.2,.9);
+      this.buffer=0;this.perch=null;this.ground=false;this.grace=0;
+      v[0]=sin(a)*20;v[2]=-cos(a)*20;v[1]=12+9*look;this.face(a,1);this.emit("launch",.6);this.free=.3;return false;
+    }
+    const push=hypot(dx,dz);
+    if(push>.45 || u.dodge && !this.dodging){
+      this.perch=null;
+      if(push>.45 && (P.post || dx*P.nx+dz*P.nz>.3)){this.ground=false;this.grace=0;v[0]=dx*6;v[2]=dz*6;v[1]=5;this.free=.3;this.emit("jump",.5);}
+      return false;
+    }
+    p[0]=P.x;p[1]=P.y;p[2]=P.z;v.fill(0);
+    for(const w of b.wheels){w.contact=true;w.c=.04;w.roll=this.phase;w.N=w.nStatic;w.px=p[0];w.py=p[1]-b.cgH;w.pz=p[2];w.cx=p[0]+w.lx;w.cy=p[1]-b.cgH+b.r;w.cz=p[2]+w.lz;}
+    this.face(P.post||this.charge?a:atan2(P.nx,-P.nz),h);
+    return true;
   }
   emit(type, power = 1) {
     if (this.events.length < 16) this.events.push({type,power});
@@ -413,6 +529,25 @@ export class Slinger {
       if(this.web.some(w=>w?.lift && w.age>.3))v[1]=max(v[1],climb(max(.18,u.pitch??.18))+5);
       this.web.fill(null);this.charge=this.wait=0;this.emit("snap",.2);}
     this.vault=null;
+    // Let go of everything for a moment, he looks for somewhere to sit.
+    this.arrive-=h;this.jumpHeld=u.jump?this.jumpHeld+h:0;
+    const still=!this.web.some(Boolean) && !this.held.some(Boolean) && !u.jump && hypot(dx,dz)<.3 && !this.haul && !this.brace && !(this.punch>0);
+    this.idle=still?this.idle+h:0;
+    if(this.sites && !this.perch && !this.wall && !this.wallrun && !this.ride && this.free<=0
+      && (this.arrive>0 || (this.ground?this.idle>.6 && hypot(v[0],v[2])<.6:this.idle>.3 && v[1]<1 && !this.flip))){
+      // (once for each look round, not every step)
+      if(this.scan>.06 || this.arrive>0){const to=this.roost(this.arrive>0?3.4:this.ground?.75:max(p[1]-b.cgH-this.floorBelow()>4?2.2:.9,min(4,hypot(v[0],v[2])*.12)));if(to)this.sit(to);}
+    }
+    if(this.perch && this.perched(h,u,dx,dz))return;
+    if(this.wallrun){
+      this.ground=false;this.grace=0;for(const w of b.wheels){w.c=0;w.contact=false;w.roll=this.phase;}
+      this.along(h,dx,dz);this.face(hypot(v[0],v[2])>1?atan2(v[0],-v[2]):this.yaw,h);return;
+    }
+    // Jump held in the air: head first. It ends when he lets go of it, catches a web, or is nearly down.
+    const high=!this.ground && !this.wall && p[1]-b.cgH-this.floorBelow();
+    this.dive=!!u.jump && !this.ride && !this.web.some(Boolean) && this.burst<=0 && !this.flip && (this.dive?high>1.5:this.jumpHeld>.22 && v[1]<3 && high>9);
+    if(this.dive){v[1]-=22*h;if(hypot(v[0],v[2])<22){v[0]+=sin(a)*10*h;v[2]-=cos(a)*10*h;}}
+    if(!this.web.some(Boolean)||this.ground)this.plunge=false;
     if(this.fresh && this.sites){this.fresh=false;if(this.hold)this.regrip();}
     if(!this.wall)this.hold=null;
     if(this.ride && this.rideStep(h,u,dx,dz))return;

@@ -43,9 +43,10 @@ export class Sites {
       this.ledges.get(k).push(l);
     }
     // Rendered physical poles and signs. The thinner props are snare posts.
+    // (.14 is a street lamp, whose globe stands a little above its listed top)
     if(city?.grid)for(const {dot} of city.grid.values())for(let i=0;i<dot.length;i+=4){
       const [x,z,r,top]=dot.slice(i,i+4);
-      if(r<.22)this.add(cell(x),cell(z),{point:[x,top-.35,z],post:true});
+      if(r<.22)this.add(cell(x),cell(z),{point:[x,top-.35+(r===.14?.17:0),z],post:true});
     }
     const trees=city?.data.trees||[];
     for(let i=0;i<trees.length;i+=2) {
@@ -85,6 +86,12 @@ export class Sites {
     let best=-Infinity;
     for(const b of this.blocks||EMPTY)if(x>b.x0 && x<b.x1 && z>b.z0 && z<b.z1 && inside(b,x,z)){const d=b.deck(x,z);if(d<y+1.5)best=max(best,d);}
     return best>-Infinity?best:y;
+  }
+  // The highest roof no higher than y under (x,z).
+  under(x,z,y) {
+    let best=-Infinity;
+    for(const b of this.blocks||EMPTY)if(x>b.x0 && x<b.x1 && z>b.z0 && z<b.z1 && inside(b,x,z)){const d=b.deck(x,z);if(d<=y)best=max(best,d);}
+    return best;
   }
   // How far a climber must lean out at this height to clear a balcony or an awning.
   out(x,z,e,y) {
@@ -179,6 +186,18 @@ export class Sites {
       const point=roofPoint(aim.car,[]);
       if(distance(p,point)<90 && this.ray(p,point).t>.996)
         return {point,obj:aim.car,mode:"board",car:aim.car};
+    }
+    // A tap on a pole: up to the top of it.
+    if(aim && !aim.car && !u.strike && !other){
+      let near=.055,pole;const c=cos(aim.pitch),ax=sin(aim.yaw)*c,ay=sin(aim.pitch),az=-cos(aim.yaw)*c;
+      for(const b of this.cache){
+        if(!b.post)continue;
+        const x=b.point[0]-p[0],y=b.point[1]+.3-p[1],z=b.point[2]-p[2],d=hypot(x,y,z);
+        if(d<3 || d>60)continue;
+        const miss=hypot(x/d-ax,y/d-ay,z/d-az);
+        if(miss<near && this.ray(p,[b.point[0],b.point[1]+.3,b.point[2]]).t>.99){near=miss;pole=b;}
+      }
+      if(pole)return {point:[pole.point[0],pole.point[1]+.3,pole.point[2]],obj:pole,mode:"zip"};
     }
     if(aim?.hit?.face && !u.strike){
       const {point,face}=aim.hit;
