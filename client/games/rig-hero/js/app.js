@@ -1,4 +1,5 @@
 // Rig Hero: menus, saved progress, and starting a run.
+import { onWeak, steadyJson } from "./steady.js";
 import { AIR } from "./ranger.js";
 import { tilt } from "./kid-ui.js";
 import * as THREE from "../vendor/three.module.min.js";
@@ -244,8 +245,8 @@ class App {
 
   _bare() { if (window.RH_OPENING) window.RH_OPENING.end(); if (window.RH_EARLY) window.RH_EARLY.done(); this.menu.classList.remove("camp"); this.loading.hidden = true; this.menu.innerHTML = ""; }      // clear away the picture of the home screen shown while opening
   async boot() {
-    try { this.catalog = await (await fetch(new URL("../data/catalog.json", import.meta.url))).json(); }
-    catch (e) { this._bare(); this.menu.append(el("p", "lede", "Couldn't load the trail list. Check your connection and reload.")); return; }
+    try { this.catalog = await steadyJson(new URL("../data/catalog.json", import.meta.url)); }
+    catch (e) { this._bare(); this.menu.append(el("p", "lede", "Couldn't load the trail list. Check your connection, then try again."), btn("Try again", "key-amber", () => location.reload())); return; }
     if (this.noGL) { this._bare(); this.menu.append(el("p", "lede", "This browser can't show 3D graphics (WebGL is off), so the game can't run here.")); return; }
     if (this.params.get("hook")) window.__rh = this;
     if ((this.seat || this.params.get("trail")) && window.RH_EARLY) window.RH_EARLY.done();      // straight past the home screen
@@ -1168,11 +1169,12 @@ class App {
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
     if (this.place === "crawl" && this.mode !== "jobs" && this.mode !== "derby" && this.mode !== "chase" && trailId !== PIT && trailId !== HUNT) this.save.last = trailId; else if (this.place === "race" && this.mode === "race") this._raceSave().trail = trailId; this.persist();      // what the big key of that menu offers next time
     this.fit(); this._loading = true; const trial = POCKET && !this.seat && this.settings.quality === "high"; if (trial) Trial.begin();
+    onWeak(n => { text.textContent = n > 1 ? "Still waiting for the connection" : "Weak connection, asking again"; });
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
       g.joinAt = !!(net && net.joined && !together); g.inLine = !!together; g.kept = kept || null; if (net) net.joined = !!net.pair;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
       await g.load((f, msg) => { bar.style.width = Math.round(f * 100) + "%"; text.textContent = msg; });
-      const gone = () => net && net.leg !== leg;      // the room went on to another trail while this one loaded
+      onWeak(null); const gone = () => net && net.leg !== leg;      // the room went on to another trail while this one loaded
       if (this.seat && !gone()) await this.seat.together(() => { text.textContent = "Waiting for " + this.seat.other; });
       if (this._shut) return;
       this._loading = false; if (gone()) { g.dispose(); return this.moved(net); }
@@ -1181,11 +1183,11 @@ class App {
       if (kept) { g.paused = true; g.start(true); g.resume(kept); g.kept = null; kept.at = null; this.state = "drive"; this.sound.update(g.veh, true); this.paused(true); const b = this.sheet.querySelector('[data-set="quality"] [aria-pressed="true"]'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "center" }); } return; }
       g.start(); this.state = "drive"; if (this.calmed && !this._toldCalm) { this._toldCalm = true; setTimeout(() => { if (this.game === g) g.hud.say(CALMED, 8); }, 6000); } if (this.trip && this.trip.id === trailId && this.trip.night) g.setNight(true);      // night, chosen on the trailhead's board
     } catch (e) {
-      if (trial) Trial.end(); console.error(e);
+      onWeak(null); if (trial) Trial.end(); console.error(e); const was = this.net, mode = this.mode;
       this._loading = false; this.loading.hidden = true; this.hudEl.hidden = true;
       if (this.net) { this.net.close(); this.net = null; }
       if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else if (this.mode === "chase") this.heistScreen(); else if (trailId === HUNT) this.huntScreen(); else if (this.place !== "crawl") this.home(); else this.pickTrail(t.state);
-      this.openSheet(el("h2", null, (t.state === "TRK" ? "That place" : "That trail") + " didn't load"), el("p", "sub", String(e.message || e)), btn("OK", "key-amber", () => this.closeSheet()));
+      this.openSheet(el("h2", null, (t.state === "TRK" ? "That place" : "That trail") + " didn't load"), el("p", "sub", String(e.message || e)), ...(e.lost && !was && !this.seat ? [btn("Try again", "key-amber", () => { this.closeSheet(); this.mode = mode; this.drive(trailId, rigId, gear); })] : []), btn("OK", e.lost ? "" : "key-amber", () => this.closeSheet()));
     }
   }
   // ---------------------------------------------------------------- half of a split screen (js/split.js)

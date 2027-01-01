@@ -6340,3 +6340,6 @@ A distance a player reads in a menu or on an end screen comes from `miles()` and
 
 ## What is in the save
 The save is read once, through `mend()` in `js/save.js`. Anything new kept there by trail, rig or name goes in its `BOOKS` list, with what an entry needs to be worth keeping; a new setting with a few choices goes in `CHOICES`. `tests/old-saves.mjs` opens the game with old, foreign and damaged saves.
+
+## Downloads on a weak connection
+A file the game cannot do without is fetched with `steady(url)` (bytes) or `steadyJson(url)` from `js/steady.js`, never with a bare `fetch`: it asks again when the connection drops it or goes silent. Sounds and decoration may still use `fetch`, as they have something to fall back on. `tests/weak-connection.mjs` drops, stalls and refuses every data and model file.

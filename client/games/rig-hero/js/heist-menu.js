@@ -2,6 +2,7 @@
 // able to beef it up enough", and of the nine ways to do that: "Go ahead and build all of those"). The hideout itself is
 // js/hideout-set.js with js/menus.js; here are the job board, the planning table, the wanted posters and how a job ended.
 // What a job is: js/heist-jobs.js. Where its places are: layout() in js/heist-ways.js, the same here as in the city.
+import { steadyJson } from "./steady.js";
 import { btn, el, icon } from "./menu-parts.js";
 import { fmtTime } from "./hud.js";
 import { CREW, GADGETS, jobOf, JOBS, learned, LEVEL_PAY, mostOf, QUILL, remember, TRICKS } from "./heist-jobs.js";
@@ -52,7 +53,7 @@ export function jobScreen(app) {
 
 // ---------------------------------------------------------------- the planning table
 const towns = new Map(), HERE = new URL("../data/", import.meta.url);
-function town(id) { let p = towns.get(id); if (!p) { p = fetch(new URL(id + "/city.json", HERE).href).then(r => { if (!r.ok) throw new Error("city " + r.status); return r.json(); }).then(d => ({ d, roads: townRoads(d), sights: d.sights.map(s => ({ name: s[0], x: s[1], z: s[2] })) })); towns.set(id, p); p.catch(() => towns.delete(id)); } return p; }
+function town(id) { let p = towns.get(id); if (!p) { p = steadyJson(new URL(id + "/city.json", HERE).href).then(d => ({ d, roads: townRoads(d), sights: d.sights.map(s => ({ name: s[0], x: s[1], z: s[2] })) })); towns.set(id, p); p.catch(() => towns.delete(id)); } return p; }
 export const warmTown = app => { if (!(navigator.connection && navigator.connection.saveData)) town(heistSave(app).city).catch(() => {}); };
 // the way between two places by the streets, for the dotted line
 function way(R, a, b) { const q = R.near(a.x, a.z); if (!q) return []; R.field(b.x, b.z, 4000); let k = R.D[q.e.a] < R.D[q.e.b] ? q.e.a : q.e.b; const P = [[a.x, a.z]]; for (let n = 0; n < 500 && k >= 0; n++) { P.push([R.x[k], R.z[k]]); k = R.to[k]; } P.push([b.x, b.z]); return P; }

@@ -1,3 +1,4 @@
+import { steady, steadyJson } from "./steady.js";
 import { Ruin } from "./ruin.js";
 import { RuinLink } from "./ruin-link.js";
 import { sportsBank, warmSports } from "./sports-six.js";
@@ -109,7 +110,7 @@ const DATA = new URL("../data/", import.meta.url).href;
 // (in half a split screen the other half wants the same file: it is fetched once, and each takes a copy)
 let shareFiles = null;
 const bytes = async url => shareFiles ? new Uint8Array(await shareFiles(url, () => fetchBytes(url))) : fetchBytes(url);
-async function fetchBytes(url) { const r = await fetch(url); if (!r.ok) throw new Error("Couldn't load " + url.split("/").pop() + " (" + r.status + ")"); return new Uint8Array(await r.arrayBuffer()); }
+const fetchBytes = async url => new Uint8Array(await steady(url));
 // The phone copy bundles a trail's files a few to a file (tools/rig-hero/artifact.mjs): meta.bundles maps a file name to
 // [bundle, offset, length]. Without that map every file is fetched under its own name.
 // `read.ahead(files)` starts fetching files that are about to be asked for, all at once: the trail's far ground, its mid
@@ -125,7 +126,7 @@ export function reader(dir, meta) {
 // What a trail needs before it can be driven: its far ground, its picture and the ground round the start.
 const firstFiles = meta => [meta.far.file, ...meta.mid.packs.map(p => p.h), meta.color && meta.color.file, meta.city && meta.city.file, ...meta.near.packs.filter(p => p.s0 < 700).flatMap(p => [p.h, p.s])];
 // The trail on the Drive button, brought down while the start screen stands (js/home.js): into the browser's cache, not kept in memory.
-export async function trailAhead(id) { const dir = DATA + groundOf(id) + "/", meta = await (await fetch(dir + "meta.json")).json(), read = reader(dir, meta), files = firstFiles(meta).filter(Boolean); for (const f of files) await read(f); }
+export async function trailAhead(id) { const dir = DATA + groundOf(id) + "/", meta = await steadyJson(dir + "meta.json"), read = reader(dir, meta), files = firstFiles(meta).filter(Boolean); for (const f of files) await read(f); }
 export const picture = (data, type = "image/jpeg") => photo(data, type);
 
 // The views the Camera key steps through, in this order. `orbit` views circle the rig: a finger on the view (or the right
@@ -181,7 +182,7 @@ export class Game {
     plainDrivers(this.settings.quality === "low");
     // the rigs do not wait for the map: their models come down while it is read
     const rigP = loadRig(this.rig, { low: this.settings.quality === "low", kit: this.kit }), rig2P = this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low", kit: this.kit }).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
-    const meta = await (await fetch(dir + "meta.json")).json(); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; } if (this.huntSetup) { meta.place = HUNT; meta.name = "Hunted"; } if (HEISTS[this.trailId]) { meta.place = this.trailId; meta.name = HEISTS[this.trailId][1]; } if (this.derbySetup) meta.clay = true;
+    const meta = await steadyJson(dir + "meta.json"); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; } if (this.huntSetup) { meta.place = HUNT; meta.name = "Hunted"; } if (HEISTS[this.trailId]) { meta.place = this.trailId; meta.name = HEISTS[this.trailId][1]; } if (this.derbySetup) meta.clay = true;
     const placeP = meta.play && meta.play.kingdom ? import("./kingdom.js") : null; if (placeP) placeP.catch(() => {});      // (a place with a file of its own: nobody else waits for it)
     const read = reader(dir, meta), world = this.world = new World(meta, read);
     read.ahead(firstFiles(meta)); if (this.app.logStart && !this.derbySetup && !this.huntSetup && !kept) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
