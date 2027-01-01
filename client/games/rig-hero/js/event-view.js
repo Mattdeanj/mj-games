@@ -6,6 +6,9 @@
 // Metres, as in js/camp.js: the rig at the origin, nose toward -Z, the camera off its left front corner (+X, -Z), so that the far side
 // of the picture is toward -X and +Z and the left edge of the screen is +X.
 //
+// stage: another part of the same place that the camera can walk over to, if this.stage is there (the fight posters, js/bill-view.js): tick(dt, calm)
+// and draw() before each picture, pose(the menu's own pose, width, height), drag(dx, dy) true when it took it, quick while every frame counts, dispose().
+//
 // A set: (view) => { group, marks: { id: Vector3 }, sky: [zenith, horizon, ground], fog: [color, near, far], sun: { color, k, dir }, hemi:
 // [above, below, k], lamps: [[w, h, x, y, z, k, color]] what the paint reflects, yaw: [upright, wide], turn: the rig's, rival: [x, z, turn], hold: [[x, y, z]] points the
 // picture must not cut off, update(t, calm), own: [things to let go of] }
@@ -76,7 +79,7 @@ export class EventView {
     const up = e => { if (down.delete(e.pointerId) && !down.size && far < 8 && e.type === "pointerup") { const b = c.getBoundingClientRect(); this.ontap(e.clientX - b.left, e.clientY - b.top); } }; c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
     c.addEventListener("webglcontextlost", e => { e.preventDefault(); this.lost = true; }); c.addEventListener("webglcontextrestored", () => { if (this.dead) return; this.lost = false; this._shine(); this.shade = this.dirty = true; });
   }
-  drag(dx, dy) { this.turn = clamp(this.turn + dx * 0.006, -0.4, 0.4); this.tilt = clamp(this.tilt + dy * 0.003, -0.08, 0.22); this.idle = 0; this.dirty = true; }
+  drag(dx, dy) { if (this.stage && this.stage.drag(dx, dy)) return; this.turn = clamp(this.turn + dx * 0.006, -0.4, 0.4); this.tilt = clamp(this.tilt + dy * 0.003, -0.08, 0.22); this.idle = 0; this.dirty = true; }
   // the whole rig and what the set wants kept, in the free part of the screen, with the place above and behind them
   _pose(fw, fh) {
     const tall = fh > fw, yaw = this.set.yaw[tall ? 0 : 1] + this.turn + 0.06 * Math.sin(this.sway * 0.24), pitch = (tall ? 0.13 : 0.085) + this.tilt + 0.01 * Math.sin(this.sway * 0.17), b = this.box || new THREE.Box3(V(-1, 0, -2.3), V(1, 1.9, 2.3)), tan = Math.tan(FOV * PI / 360), asp = fw / fh, look = V(0.2, 0.9, 0);
@@ -91,9 +94,9 @@ export class EventView {
     if (this.dead || this.away) return; if (!this.canvas.isConnected) return this.dispose(); this.raf = requestAnimationFrame(this._frame); const dt = clamp((now - this.last) / 1000, 0, 0.1), calm = still() || this.lite; this.last = now; this.idle += dt; if (document.hidden || this.lost || !this.stood) return;
     const w = this.host.clientWidth | 0, h = this.host.clientHeight | 0; if (!w || !h) return; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(this.cap, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); this.dirty = true; }
     const [fx, fy, fw, fh] = this.clear(), fk = [fx, fy, fw, fh].join(); if (fk !== this._free) { this._free = fk; this.dirty = true; }
-    const alive = !calm && !(this.held && this.held()); if (alive) { this.t += dt; if (this.idle > 0.8) this.sway += dt * clamp((this.idle - 0.8) / 2, 0, 1); } if (!this.dirty && (!alive || now - (this.drawn || 0) < 30)) return; this.drawn = now; this.dirty = false;
-    const P = this.seen = this._pose(fw, fh), c = this.cam; c.position.copy(P.pos); c.lookAt(P.look); c.aspect = fw / fh; c.setViewOffset(fw, fh, -fx, -fy, w, h); c.updateMatrixWorld(); this.dome.position.copy(c.position);
-    this.set.update(calm ? 2.2 : this.t, calm); if (this.shade) { this.renderer.shadowMap.needsUpdate = true; this.shade = false; } this.renderer.render(this.scene, c); this.onmarks();
+    if (this.stage) this.stage.tick(dt, calm); const alive = !calm && !(this.held && this.held()); if (alive) { this.t += dt; if (this.idle > 0.8) this.sway += dt * clamp((this.idle - 0.8) / 2, 0, 1); } if (!this.dirty && (!alive || now - (this.drawn || 0) < (this.stage && this.stage.quick ? 0 : 30))) return; this.drawn = now; this.dirty = false;
+    const P = this.seen = this.stage ? this.stage.pose(this._pose(fw, fh), fw, fh) : this._pose(fw, fh), c = this.cam; c.position.copy(P.pos); c.lookAt(P.look); c.aspect = fw / fh; c.setViewOffset(fw, fh, -fx, -fy, w, h); c.updateMatrixWorld(); this.dome.position.copy(c.position);
+    this.set.update(calm ? 2.2 : this.t, calm); if (this.stage) this.stage.draw(); if (this.shade) { this.renderer.shadowMap.needsUpdate = true; this.shade = false; } this.renderer.render(this.scene, c); this.onmarks();
   }
   // The picture as it is now, as a small JPEG: what this menu shows at once next time, and all that Low shows.
   async still() {
@@ -101,7 +104,7 @@ export class EventView {
   }
   info() { const r = this.renderer.info; return { at: this.place, rig: this.canvas.dataset.rig || "", foe: this.foe || "", calls: r.render.calls, triangles: r.render.triangles, geometries: r.memory.geometries }; }
   dispose() {
-    if (this.dead) return; this.dead = true; cancelAnimationFrame(this.raf); this._off(this.model); this._off(this.other);
+    if (this.dead) return; this.dead = true; cancelAnimationFrame(this.raf); if (this.stage) this.stage.dispose(); this._off(this.model); this._off(this.other);
     this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh || o.isLight && o.dispose) o.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); }); for (const t of this.set.own) t.dispose(); if (this.env) this.env.dispose(); this.renderer.dispose(); try { this.renderer.forceContextLoss(); } catch (e) { /* already gone */ } this.canvas.remove();
   }
 }

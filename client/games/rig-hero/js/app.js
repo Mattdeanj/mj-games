@@ -46,6 +46,7 @@ import { jobOf } from "./heist-jobs.js";
 import { HUNT_LEVELS } from "./hunted.js";
 import { openHome } from "./home.js";
 import { arenaSheet, gameSheet, openEvent } from "./menus.js";
+import { openBill } from "./bill.js";
 import { eventScreen } from "./events.js";
 import { mapsOf, menuOf, tile } from "./menu-parts.js";
 
@@ -206,6 +207,7 @@ class App {
   // How many computers there are with so many people: waves always bring all there is room for, a few at a time.
   derbyBots(D, men, solo = false) { return Math.min(6 - men, gameOf(this._derbyPick(D)).id === "waves" ? WAVERS : solo ? D.n : D.mates); }
   derbySetup(men = null) {
+    if (!men && this.bout) { const b = this.bout; this.bout = null; return b; }      // as it stood on the fight card (js/bill.js)
     const D = this._derbySave(), ids = this._derbyPick(D), who = men || [1], N = this.derbyBots(D, who.length, !men), deck = {}, waves = ids.game === "waves";
     // one at random of a class, or of the mixed list: not yours, and none twice until all have been
     const draw = key => { if (!deck[key] || !deck[key].length) { const all = key === "mix" ? DERBY_WHO.mix.rigs.filter(id => RIG[id] && !RIG[id].off) : rigsIn(key, RIGS).map(r => r.id), not = all.filter(id => id !== this.save.rig), p = deck[key] = not.length ? not : all; for (let i = p.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [p[i], p[j]] = [p[j], p[i]]; } } return { rig: deck[key].pop(), gear: ["stock"] }; };
@@ -256,7 +258,7 @@ class App {
     if (t && placeIn(this.catalog, t)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build().join(",")).split(",").filter(Boolean));
     this.home();
   }
-  show(...nodes) { this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
+  show(...nodes) { this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "bill", "flat", "going", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
   // A long screen scrolled down: its Back key and its name come along, on a slim bar at the top. They went off with the heading, and
   // on a phone held sideways that was a dozen swipes back up to leave (there is no browser back in the home-screen app).
   _stickBack(s) {
@@ -301,7 +303,7 @@ class App {
     if (this.save.name) wake(serverBase(this.params));      // someone who drives with friends: the room server is up by the time they get there
     this._editOff();
     if (this.state) this.mode = ""; this.state = "menu";      // back at the home screen: a plain run again (a link with ?mode=jobs keeps it)
-    this._viaGarage = this._viaRivals = this.cruise = false; this._raceFrom = null; document.body.dataset.place = this.place; if (this.place === "crawl") openHome(this, soon); else openEvent(this, this.place, soon);      // js/home.js, over the camp in js/camp.js; or js/menus.js, for racing and demolition
+    this._viaGarage = this._viaRivals = this.cruise = this._gate = false; this._raceFrom = this.bout = null; document.body.dataset.place = this.place; if (this.place === "crawl") openHome(this, soon); else openEvent(this, this.place, soon);      // js/home.js, over the camp in js/camp.js; or js/menus.js, for racing and demolition
     if (POCKET) for (const k of ["camp", "race", "derby", "heist"]) if (k !== (this.place === "crawl" ? "camp" : this.place) && this.kept[k]) { this.kept[k].dispose(); this.kept[k] = null; }      // a phone has room for one of these and the garage
     this.menu.dataset.depth = 0;
     const early = window.RH_EARLY; if (early) { early.done(); this.loading.hidden = true; const b = early.tap && [...this.menu.querySelectorAll("button")].find(b => early.key(b) === early.tap); if (b) b.click(); }
@@ -310,7 +312,7 @@ class App {
   // From one main menu to another: "crawl" (the camp), "race", "derby" or "heist". Home is the one you are in; opened, the game is always at the camp (the owner, 2027-01-01: "I still want that to be the menu that opens up first"). The window hears "rh-place" when a tab is changed, for the music.
   goTo(place) { const from = this.place; this.place = place; dispatchEvent(new CustomEvent("rh-place", { detail: { from, to: place } })); if (this.state) this.mode = ""; this.home(); const b = document.body.classList.contains("pad") && this.menu.querySelector('.place[aria-current]'); if (b) b.focus({ preventScroll: true }); }
   _in(place) { this.place = document.body.dataset.place = place; }
-  arenaSheet(after) { arenaSheet(this, after); }
+  arenaSheet(after, posters) { arenaSheet(this, after, posters); }
   gameSheet(after) { gameSheet(this, after); }
 
   // An event's screen sends you to the Garage for your own rig, or a rival's, and has you back as you left it.
@@ -378,7 +380,7 @@ class App {
     const cfg = must && real.mode === "off" ? { mode: "even", own: {} } : real, keys = who.map(q => q.key), T = sides(cfg, keys, men); if (!T.some(t => t)) return null; const box = roster(who, T, key => { if (moveSide(cfg, keys, men, key)) { Object.assign(real, cfg); return again(key); } say.textContent = "Each side needs at least one rig."; }), say = el("p", "sub", "Tap a name to move it to the other side."); say.setAttribute("role", "status"); box.append(say); return box;
   }
   derbyScreen(split) {
-    if (this.seat) return this.seatGarage(); this._editOff(); this.state = "menu"; if (!split) { this.mode = "derby"; this._in("derby"); } warmRig(RIG[this.save.rig]); const back = split ? () => this.split.lobby() : () => { this.mode = ""; this.home(); }, D = this._derbySave(), ids = this._derbyPick(D), A = arenaOf(ids), W = gameOf(ids), waves = W.id === "waves", flag = W.teams === "always", me = RIG[this.save.rig], bar = el("div", "bar"); bar.append(btn("Back", "key-small", back), el("h2", null, split ? "Split screen: the derby" : "Demolition derby"));
+    if (this.seat) return this.seatGarage(); this._editOff(); this.state = "menu"; if (!split) { this.mode = "derby"; this._in("derby"); } warmRig(RIG[this.save.rig]); const back = split ? () => this.split.lobby() : () => { this.mode = ""; if (this._gate) openBill(this, "gate"); else this.home(); }, D = this._derbySave(), ids = this._derbyPick(D), A = arenaOf(ids), W = gameOf(ids), waves = W.id === "waves", flag = W.teams === "always", me = RIG[this.save.rig], bar = el("div", "bar"); bar.append(btn("Back", "key-small", back), el("h2", null, split ? "Split screen: the derby" : "Demolition derby"));
     bar.append(Object.assign(el("p", "sub", (this.arenaSheet ? A.name + ": " + A.note + " " + W.name + ": " + W.note : "Bodies crumple, panels and wheels come off, tires pop, and engines, radiators, steering and gearboxes fail. Damage counts only here.") + " Hitting with your tail keeps your engine out of it."), { style: "flex-basis:100%;margin:0" }));
     const pick = (title, note, opts, cur, set) => { const box = el("div", "panel fit race-row"), row = el("div", "fit-row"), keys = el("div", "fit-keys" + (opts.length > 5 ? " fit-many" : opts.length > 3 && opts.some(o => String(o[1]).length > 9) ? " fit-pairs" : "")); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title);
       for (const [v, big, small] of opts) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", v === cur ? "true" : "false"); k.append(el("b", null, big), el("small", null, small)); k.onclick = () => { const y = scrollY, m = this.menu.scrollTop; set(v); this.persist(); this.derbyScreen(split); scrollTo(0, y); this.menu.scrollTop = m; }; keys.append(k); }

@@ -22,14 +22,14 @@ import { DerbyLink, LEFT } from "./derby-link.js";
 import { RemoteRig } from "./remote.js";
 import { RIG, POD } from "./rigs.js";
 import { tally } from "./teams.js";
-import { Yard } from "./derby-arenas.js";
+import { PIT, Yard } from "./derby-arenas.js";
 import { BACK, HILL, FLAG } from "./derby-games.js";
 import { arenaOf, gameOf, wildOf } from "./derby-picks.js";
 import { openGround, insidePit, GameView } from "./derby-yard.js";
 import { Impact } from "./impact.js";
 import { Replay } from "./replay.js";
 
-const PIT = [38, 25, 13];                 // half its length, half its width, the round of its corners, m
+
 const LIGHTS = 3.4;                       // seconds from the first call to the start
 const HOLD = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
 const TAU = Math.PI * 2, CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
