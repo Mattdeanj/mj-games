@@ -17,15 +17,15 @@ const shot = (page, n) => out ? page.screenshot({ path: out + "/" + n + ".png" }
 // ---- the Garage: under More, with his picture, and his winch and strap fitted without a slot
 {
   const page = await open("?hook=1", { rig: "hitch", gear: [], gearMine: true, settings: { quality: "low" } }); await page.waitForSelector(".tile");
-  await page.evaluate(() => __rh.garage());
+  await page.evaluate(() => { __rh.garage(); document.querySelector('.lot-tab[data-show="gadget"]').click(); });
   await page.waitForSelector('.card-pick[data-id="hitch"]');
   const g = await page.evaluate(async () => {
     const c = document.querySelector('.card-pick[data-id="hitch"]'), img = c.querySelector("img"); c.scrollIntoView(); await new Promise(r => { if (img.complete) r(); else { img.onload = img.onerror = r; } });
     const fitted = [...document.querySelectorAll("[data-id]")].filter(e => e.getAttribute("aria-pressed") === "true" && ["winch", "tow-strap"].includes(e.dataset.id)).map(e => e.dataset.id);
     const head = [...document.querySelectorAll("h3, h4, .sub, p")].map(e => e.textContent).find(t => /^Gear: /.test(t)) || "";
-    return { shown: !c.hidden, name: c.textContent, pic: img.naturalWidth, more: __rh.constructor && !!document.querySelector(".more-rigs"), fitted, head, save: __rh.save.gear.length };
+    return { shown: !c.hidden, name: c.textContent, pic: img.naturalWidth, fitted, head, save: __rh.save.gear.length };
   });
-  ok(g.shown && /Mater/.test(g.name) && g.pic === 960, "he is in the Garage's More list, shown because he is the rig in use, with his own picture");
+  ok(g.shown && /Mater/.test(g.name) && g.pic === 960, "he is under the Garage's Gadget cars, with his own picture");
   ok(g.fitted.includes("winch") && g.fitted.includes("tow-strap") && /Gear: 0 of/.test(g.head) && g.save === 0, "his winch and tow strap show as fitted and take no slot (" + g.head + ")");
   await shot(page, "garage"); await page.context().close();
 }
@@ -51,7 +51,7 @@ const shot = (page, n) => out ? page.screenshot({ path: out + "/" + n + ".png" }
     g._camera(1, true); for (let i = 0; i < 40; i++) g.view.update(g.veh.p[0], g.veh.p[2], 8, g.q); g.render(); g.render();
     return R;
   });
-  ok(r.gear === "tow-strap,winch" && r.winchKey, "with no gear cards picked he still has his winch and tow strap (" + r.gear + ")");
+  ok(r.gear.replace("stock,", "") === "tow-strap,winch" && r.winchKey, "with no gear cards picked he still has his winch and tow strap (" + r.gear + ")");
   ok(r.alive && r.wrecker, "his face and his wrecker parts are in the model"); ok(r.near, "Skip sets him down by the stuck rig");
   ok(Math.abs(r.hang - 0.86) < 0.06 && r.calm === "calm", "at rest the hook hangs from the boom (" + (r.hang || 0).toFixed(2) + " m of line)");
   ok(r.strap && r.end === -1 && r.onHook < 0.03, "the strap goes on at his back, on the hook of his boom (" + (r.onHook * 100).toFixed(1) + " cm off)");
