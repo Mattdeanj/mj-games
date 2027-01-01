@@ -30,7 +30,7 @@ const WAYS = {
 const reach = async (want, say) => { await page.waitForFunction(() => !window.__rh._loading, null, { timeout: 180000 }); for (let i = 0; i < 60; i++) { if (await where() === want) { await settled(); return; } await page.waitForTimeout(50); } assert.equal(await where(), want, say); };
 const home = async () => { await page.evaluate(() => { window.__rh.closeSheet(); window.__rh.place = "crawl"; window.__rh.home(); }); await reach("home", "home"); };
 const list = v => page.evaluate(v => { window.__rh.save.tripList = v; }, v), tile = t => page.locator("#menu .tile, #sheet .tile").filter({ hasText: t }).first().tap();
-const mods = () => tap("Mods and gear"), garage = async () => { await tile("Garage"); await reach("garage lot"); }, menu = async t => { await tap(t); await reach(t.toLowerCase()); };
+const mods = () => tap("Mods"), garage = async () => { await tile("Garage"); await reach("garage lot"); }, menu = async t => { await tap(t); await reach(t.toLowerCase()); };
 // [name, how to get there, what each Back shows]
 const PATHS = [
   ["settings", () => tile("Settings"), ["home"]],

@@ -25,7 +25,9 @@ const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a
 // How much a rig shrugs off, 0 an ordinary car, 1 a tank. A rig can carry its own (`rig.armor`); these are for the others.
 const ARMOR = { tumbler: 0.7, humvee: 0.3, cybertruck: 0.3, "aston-db5": 0.4, "grave-digger": 0.2, unimog: 0.2, hitch: 0.2, "gmc-hummer-ev": 0.15, "mercedes-g-class": 0.12, "defender-classic": 0.08, "jeep-wrangler-jl": 0.08,
   "dune-buggy": -0.06, "red-bull-rb1": -0.12, "lancia-delta-s4": -0.05, "audi-quattro-s1": -0.03 };
-export const armorOf = (rig, has) => clamp((rig.armor != null ? rig.armor : ARMOR[rig.id] || 0) + (has && has("skid-plates") ? 0.04 : 0) + (has && has("roll-cage") ? 0.06 : 0), -0.15, 1);
+export const armorOf = (rig, has) => clamp((rig.armor != null ? rig.armor : ARMOR[rig.id] || 0) + (has && has("skid-plates") ? 0.04 : 0) + (has && has("roll-cage") ? 0.06 : 0) + (has && has("armor-plating") ? 0.1 : 0), -0.15, 1);
+// The Ram Bumper card: what its own front feels of a crash, and what whoever it meets does.
+const NOSE = 0.67, RAMS = 1.25;
 const SHRUG = 4;            // armor of 1 divides what lands by 1 + this
 const BIKE = 0.45;          // and what the Batpod divides it by: more than twice as easily hurt as an ordinary car, and a sixth of its weight
 // The helicopter is as easily hurt: the tank's shell brings it down, and a crash that dents a truck may too. In return it is above every bumper for as long as it has something to
@@ -130,7 +132,7 @@ export class Damage {
   }
   _of(rig, veh) {
     this.rig = rig; this.v = veh; this.armor = armorOf(rig, veh.gear && veh.gear.has); this.rotor = !!(rig.tracks && rig.tracks.rotor); this.shrug = rig.pod ? BIKE : this.rotor ? ROTOR : Math.max(0.55, 1 + SHRUG * this.armor); this.eng = engineAt(rig); this.tracks = !!(veh.tracks || rig.tracks); this.legs = !!(rig.tracks && rig.tracks.legs);
-    this.armed = armsOf(rig).length > 0; this.tq0 = veh.tq; this.power0 = veh.power; this.brake0 = veh.brakeN; this.pop = rig.pod ? 0.6 : veh.beadlocks ? 0.7 : 1;      // how easily a tire is hurt
+    this.armed = armsOf(rig).length > 0; this.tq0 = veh.tq; this.power0 = veh.power; this.brake0 = veh.brakeN; this.pop = rig.pod ? 0.6 : (veh.beadlocks ? 0.7 : 1) * (veh.runflat ? 0.6 : 1);      // how easily a tire is hurt
   }
   // The driver goes on in another rig, a whole one, and keeps what they have dealt out so far (the Tumbler's rides on with the Batpod).
   // Nothing hurts it until it is clear of the old one: `safe`, by the clock its hits are timed with.
@@ -176,7 +178,7 @@ export class Damage {
   take(h, t = 0) {
     const his = thrower(h.by) || ((h.kind === "ram" || h.kind === "wall") && thrower(this)); if (his && his !== h.by) h = { ...h, by: his };
     if (h.kind === "rip" && !this.rig.beast) return this.rip(h, t); if (h.kind === "toss") { this.slung = h.by; this.flung = this.v.time + FLUNG; }
-    const v = this.v, shrug = h.pierce && this.shrug > 1 ? 1 + (this.shrug - 1) * h.pierce : this.shrug, d = h.dmg / shrug * (v.tool ? v.tool.guard(h.at, h.dir, h.kind) : 1) * (v.form && v.form.open || 1); if (!(d > 0) || this.bail || t < this.safe) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
+    const v = this.v, shrug = h.pierce && this.shrug > 1 ? 1 + (this.shrug - 1) * h.pierce : this.shrug, d = h.dmg / shrug * (v.ram && (h.kind === "ram" || h.kind === "wall") && this.sideOf(h.dir, h.at) === "front" ? NOSE : 1) * (v.tool ? v.tool.guard(h.at, h.dir, h.kind) : 1) * (v.form && v.form.open || 1); if (!(d > 0) || this.bail || t < this.safe) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
     if (this.rig.slinger) {
       // One health pool in the existing network health slot. A bumper and
       // the subsequent wall bounce count as one hit, even from a heavy rig.
@@ -202,7 +204,7 @@ export class Damage {
     const here = this.rotor ? 0.6 : this.eng === "floor" ? 0.42 : side === this.eng ? 0.72 : side === "top" ? 0.4 : side === "left" || side === "right" ? 0.3 : 0.14;
     this.engine -= past * here;
     if (side !== "front") this.gearbox -= past * (side === "rear" ? 0.42 : 0.3);
-    if (side === "front") { if (this.eng !== "floor" && !this.rotor && this.rad > 0) { this.rad -= past * 1.9; if (this.rad <= 0) this._fail("radiator"); } if (this.armed) this.arms -= past * (this.rotor ? 0.6 : 1.3); }
+    if (side === "front") { if (this.eng !== "floor" && !this.rotor && this.rad > 0) { this.rad -= past * (v.guarded ? 0.65 : 1.9); if (this.rad <= 0) this._fail("radiator"); } if (this.armed) this.arms -= past * (this.rotor ? 0.6 : 1.3); }
     if (this.arms <= 0 && !this.armsOut) { this.armsOut = true; this._fail("weapons"); }
     // the wheel it lands beside
     for (let i = 0; i < 4; i++) {
@@ -305,7 +307,7 @@ export function clash(cars, t, told, ram, only) {
     // each pair is one crash at a time: the grinding after it is not twenty more
     if (e && t - e.t < (apart ? FAR_PAIR : 0.25) && vn < e.vn * 1.3) continue; C.set(key, { t, vn });
     const nx = HIT.nx, nz = HIT.nz, ia = Math.max(0, -(va[0] * nx + va[1] * nz)), ib = Math.max(0, vb[0] * nx + vb[1] * nz), sum = ia + ib || 1, y = (Math.max(a.p[1] - a.cgH + 0.65, b.p[1] - b.cgH + 0.65));
-    const hit = (X, Y, into, sx) => { const d = crash(vn, X.veh.mass, heft(Y.veh), into) * (cars.calm ? 1 : tired(t)) * (Y.veh.tool ? Y.veh.tool.hits : 1) * (Y.wild ? WILD.bite : 1); if (!d || !X.dmg) return 0; if (X.far) return d / X.dmg.shrug; return X.dmg.take({ dmg: d, kind: "ram", wide: HIT.wide, by: Y.dmg, at: local(X.veh, HIT.px, y, HIT.pz), dir: turnIn(X.veh, nx * sx, 0, nz * sx) }, t); };
+    const hit = (X, Y, into, sx) => { const d = crash(vn, X.veh.mass, heft(Y.veh), into) * (cars.calm ? 1 : tired(t)) * (Y.veh.tool ? Y.veh.tool.hits : 1) * (Y.veh.ram && local(Y.veh, HIT.px, y, HIT.pz)[2] < -Y.veh.a * 0.9 ? RAMS : 1) * (Y.wild ? WILD.bite : 1); if (!d || !X.dmg) return 0; if (X.far) return d / X.dmg.shrug; return X.dmg.take({ dmg: d, kind: "ram", wide: HIT.wide, by: Y.dmg, at: local(X.veh, HIT.px, y, HIT.pz), dir: turnIn(X.veh, nx * sx, 0, nz * sx) }, t); };
     const pals = mates(A, B), da = pals ? 0 : hit(A, B, ia / sum, 1), db = pals ? 0 : hit(B, A, ib / sum, -1); if (apart && ram) ram(A, B, { vn, wide: HIT.wide, into: ib / sum, at: local(b, HIT.px, y, HIT.pz), dir: turnIn(b, -nx, 0, -nz) }); if (told && (da || db || pals)) told({ a: A, b: B, vn, da, db, pals, x: HIT.px, y, z: HIT.pz, nx, nz });
   }
 }

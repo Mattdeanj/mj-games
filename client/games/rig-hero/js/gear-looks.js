@@ -4,6 +4,7 @@
 // Called from buildRig in rig-model.js. Everything here is added on top of the
 // loaded model, so it works on every rig whatever its model.
 import * as THREE from "../vendor/three.module.min.js";
+import { roadLooks } from "./gear-looks-road.js";
 
 // Where a rig's own tailpipes end, for rigs that do not have one each side: [metres right of centre, metres above hDep].
 const PIPES = { "toyota-supra-mk4": [[-0.615, -0.044]] };
@@ -475,6 +476,9 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     tube(V(-xr, rail[1], zs[1]), V(xr, rail[2], zs[2]), rad * 0.8, bar, body);
     tube(V(xr, rail[1], zs[1]), V(-xr, rail[2], zs[2]), rad * 0.8, bar, body);
   }
+
+  // The racing, demolition and heist cards.
+  roadLooks({ rig, veh, has, body, shell, wheels, Y, top, mesh, tube, copies, std, R, hx, grow });
 
   // Monster truck tyres keep the rig's own wheel (owner's rule): the wheel node is scaled up whole for the tyre, so
   // everything in it that is not rubber is brought back to its stock diameter (its width stays the tyre's), and a

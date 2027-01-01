@@ -38,7 +38,6 @@ if (HIGH && process.env.ONLY) {      // a few places are enough to judge it by: 
   fs.writeFileSync(file, JSON.stringify(cat));
 }
 copy("trails", "art/trails", f => /^t\d+\.webp$/.test(f));
-copy("gear/prints", "art/gear/prints", f => f.endsWith(".webp"));
 for (const d of ["art/rigs", "art/gear", "art/trails", "art/map", "art/land"]) if (fs.existsSync(path.join(SRC, d))) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });   // rigs that are only in this game
 // An artifact holds at most 512 files, so each trail's files are bundled: one for the far and middle ground and the
 // colour picture, then one per four stretches of near ground. meta.json says where each file sits (js/game.js, reader).

@@ -447,34 +447,55 @@ export const inForm = (rig, bot) => bot ? BOT : rig.bot ? RIG[rig.id] : rig;
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
 
 // What cannot go on a tank: anything for tires, axles, wheel springs or another engine. It carries the rest.
-const NOT_ON_TRACKS = /^(tire|lift|tread|axle|susp|eng|tune|ind)-|^(re-gear-kit|portal-axels|traction-boards|air-lockers|beadlock-wheels|coilovers|limited-slip-differential|spare-tire|40s-with-a-lift|roll-cage|v8-swap|thrusters|nitrous|rooftop-tent)$/;
+const NOT_ON_TRACKS = /^(tire|lift|tread|axle|susp|eng|tune|ind)-|^(big-brakes|rear-wing|lightweight-kit|armor-plating|ram-bumper|radiator-guard|run-flats|fake-plates|re-gear-kit|portal-axels|traction-boards|air-lockers|beadlock-wheels|coilovers|limited-slip-differential|spare-tire|40s-with-a-lift|roll-cage|v8-swap|thrusters|nitrous|rooftop-tent)$/;
 export const fitsRig = (rig, id) => !rig?.slinger && !rig?.beast && !(rig && rig.tracks && NOT_ON_TRACKS.test(id));
 // Gear cards: same ids, names and order as Mud, Steel, and Glory. `drive` says what each does behind the wheel.
 export const GEAR = [
   ["re-gear-kit", "Low Range Kit", "Deeper low range: about a third more pulling force and crawl in 4L, with high range left alone."],      // the Re-Gear Kit card of Mud, Steel, and Glory (same id and picture), renamed here so it is not taken for the Garage's Regear row (the owner, 2026-12-25)
   ["portal-axels", "Portal Axles", "Lifts the axles: 10 cm more clearance under the rig, and more torque at the wheels."],
-  ["traction-boards", "Traction Boards", "Lay them under the tyres when you're stuck, drive out, and they go back on the rig for next time."],
+  ["traction-boards", "Traction Boards", "Lay them under the tires when you're stuck, drive out, and they go back on the rig for next time."],
   ["air-lockers", "Air Lockers", "Lock an axle at any speed. Without them you must slow below 20 mph to lock."],
-  ["beadlock-wheels", "Beadlock Wheels", "Adds an 8 psi crawl pressure, and a tyre can't come off the rim."],
+  ["beadlock-wheels", "Beadlock Wheels", "Adds an 8 psi crawl pressure, and a tire can't come off the rim."],
   ["coilovers", "Coilovers", "Longer, better-damped suspension: more wheel travel, calmer over bumps."],
   ["limited-slip-differential", "Limited Slip Differential", "With a locker off, the axle still sends some drive to the wheel with grip. Best in sand."],
   ["snorkel", "Snorkel", "Wade deep water without drowning the engine."],
   ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull. 100 ft of rope, 150 with the extension."],
-  ["shovel", "Shovel", "Clears the ground from around buried tyres, as often as you need."],
+  ["shovel", "Shovel", "Clears the ground from around buried tires, as often as you need."],
   ["spare-tire", "Spare Tire", "Not in use yet.", 1],
   ["zip-ties", "Zip Ties", "Trail repairs go twice as fast. Needs Damage turned on in Settings: with it off, nothing breaks."],
-  ["roll-cage", "Roll Cage", "Roll it and the rig keeps rolling until it is back on its tyres."],
+  ["roll-cage", "Roll Cage", "Roll it and the rig keeps rolling until it is back on its tires."],
   ["skid-plates", "Skid Plates", "The belly slides over rock instead of hanging the rig up."],
   ["spotter", "Spotter", "Stands at each obstacle and signals the line: come ahead, driver left or right, stop."],
   ["gas-cans", "Gas Cans", "Not in use yet.", 1],
   ["drone-survey", "Drone Survey", "Fly the next obstacle from the air before you commit to it."],
   ["rooftop-tent", "Rooftop Tent", "Not in use yet.", 1],
   ["tow-strap", "Tow Strap", "Pulls back to the trail cost no time."],
-  ["afterburner", "Afterburner", "A jet strapped to the roof. At full throttle it lights and doubles your power and torque.", 0, 1],
-  ["nitrous", "Nitrous", "A bottle on the roof. Hit the key for six seconds of half as much power and torque again, then it takes a minute to recharge.", 0, 1],
-  ["thrusters", "Thrusters", "The Tesla Roadster's cold-gas thrusters on any rig. Full throttle fires the rear four; the Thrusters keys hover, jump and flip it.", 0, 1],
-  ["trail-lights", "Trail Lights", "A roof light bar, ditch lights and rock lights in one kit. Switch to night and they light far more of the trail than headlights alone.", 0, 1]
-].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3], own: !!g[4] }));   // own: its picture is in this game's art folder, not Mud, Steel, and Glory's   // off: greyed out, waiting for a job that needs no damage
+  ["afterburner", "Afterburner", "A jet strapped to the roof. At full throttle it lights and doubles your power and torque."],
+  ["nitrous", "Nitrous", "A bottle on the roof. Hit the key for six seconds of half as much power and torque again, then it takes a minute to recharge."],
+  ["thrusters", "Thrusters", "The Tesla Roadster's cold-gas thrusters on any rig. Full throttle fires the rear four; the Thrusters keys hover, jump and flip it."],
+  ["trail-lights", "Trail Lights", "A roof light bar, ditch lights and rock lights in one kit. Switch to night and they light far more of the trail than headlights alone."],
+  // the other menus' own (owner, 2027-01-01: gear should be "unique to the menu"); what each does is where it is named in js/physics.js, js/derby-core.js and js/heist-core.js
+  ["big-brakes", "Big Brakes", "Six-piston calipers and drilled discs. Stops in less road from speed."],
+  ["rear-wing", "Rear Wing", "Presses the tires into the road the faster you go: more grip in fast bends, a little less top speed."],
+  ["lightweight-kit", "Lightweight Kit", "Carbon hood and a stripped cabin, 8% off the weight. Quicker everywhere, and easier to shove."],
+  ["armor-plating", "Armor Plating", "Steel over the doors and flanks. Every hit and every round does less, for 400 lb more to carry."],
+  ["ram-bumper", "Ram Bumper", "Solid steel on the nose. Whoever you ram takes a quarter more, and your own front takes a third less."],
+  ["radiator-guard", "Radiator Guard", "A mesh cage over the grille. The radiator takes a third of the harm, so the engine keeps its cool."],
+  ["run-flats", "Run-Flat Tires", "Stiff walls inside the tire. Harder to burst, and a flat still holds the road and steers."],
+  ["police-scanner", "Police Scanner", "Hears every unit. Your radar reaches half as far again, and you hear of roadblocks sooner."],
+  ["fake-plates", "Fake Plates", "Flips to a clean set once you are out of sight. The police give up the search a fifth sooner."]
+].map((g, at) => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3], at }));   // off: greyed out, waiting for a job that needs no damage. at: where its picture is on the sheets (gearArt)
+// Which cards each main menu has (PLACES, js/menu-parts.js), its own first. Each menu also keeps its own picks (App.gearOf). A card
+// works wherever a rig carries it: this is only what the garage of that menu offers.
+const ANYWHERE = ["nitrous", "afterburner", "thrusters"];
+export const GEAR_IN = {
+  crawl: ["winch", "traction-boards", "shovel", "air-lockers", "re-gear-kit", "portal-axels", "beadlock-wheels", "coilovers", "limited-slip-differential", "skid-plates", "roll-cage", "snorkel", "spotter", "drone-survey", "tow-strap", "trail-lights", "zip-ties", ...ANYWHERE, "spare-tire", "gas-cans", "rooftop-tent"],
+  race: ["big-brakes", "rear-wing", "lightweight-kit", "coilovers", "limited-slip-differential", "roll-cage", "trail-lights", ...ANYWHERE],
+  derby: ["armor-plating", "ram-bumper", "radiator-guard", "run-flats", "beadlock-wheels", "roll-cage", "skid-plates", "air-lockers", "limited-slip-differential", ...ANYWHERE],
+  heist: ["run-flats", "police-scanner", "fake-plates", "ram-bumper", "big-brakes", "lightweight-kit", "coilovers", "limited-slip-differential", "trail-lights", "zip-ties", ...ANYWHERE]
+};
+// The gear pictures (tools/rig-hero/gear-cards.mjs): eight to a sheet, four across, in the order of GEAR.
+export const gearArt = g => ({ sheet: "art/gear/sheet-" + ((g.at >> 3) + 1) + ".webp", x: g.at % 4 / 3, y: (g.at >> 2) % 2 });
 // Tyre size and lift are not cards: each rig has its own pick (the garage's two scales), carried with the gear as the ids
 // "tire-<inches>", "lift-<inches>", "eng-<swap id>", "axle-<ratio>" and "susp-<setup>" so everything the gear reaches (physics, the model, friends online) gets them too.
 export const TIRE_SIZES = [31, 33, 35, 37, 40, 66], LIFTS = [0, 1, 2, 3];

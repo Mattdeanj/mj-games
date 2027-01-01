@@ -21,7 +21,7 @@ const open = async (W, H, q = "", start) => {
 
 // ---- the screens before the race
 for (const [view, W, H] of process.env.ONLY === "race" ? [] : [["phone", 393, 852], ["phone-short", 393, 660], ["phone-side", 852, 393]]) {
-  const page = await open(W, H, "", { gear: ["winch", "air-lockers"], rivals: { brick: { g: 0.8, w: 1, b: 2, l: 0 } }, settings: { quality: "low" } });
+  const page = await open(W, H, "", { gear: ["winch", "air-lockers", "coilovers"], rivals: { brick: { g: 0.8, w: 1, b: 2, l: 0 } }, settings: { quality: "low" } });
   await page.evaluate(() => window.__rh.raceScreen()); await fits(page, view + " race screen"); await shot(page, "race-" + view);
   assert.equal(await page.locator(".race-car").count(), 8, view + ": a full grid on a phone is you and seven rivals");
   assert.match(await page.locator('.race-car[data-who="brick"]').innerText(), /grudge.*wrecked this one once.*lead 2 to 0/i, view + ": what is between you and a driver is on the card");
@@ -37,8 +37,8 @@ for (const [view, W, H] of process.env.ONLY === "race" ? [] : [["phone", 393, 85
   await page.getByText("Change rig and setup", { exact: true }).first().tap(); await page.waitForSelector(".card-pick:not([hidden])"); await fits(page, view + " rival's garage"); await shot(page, "rival-" + view);
   const pick = await page.evaluate(() => { const was = window.__rh.save.race.cars[0]; const rig = [...document.querySelectorAll(".card-pick:not(.gear-pick)")].find(c => !c.hidden && c.dataset.id !== was.rig && !c.disabled).dataset.id; return { rig, had: was.gear.slice() }; });
   await page.locator('.card-pick:not(.gear-pick)[data-id="' + pick.rig + '"]').tap();
-  const card = await page.evaluate(() => { const c = [...document.querySelectorAll(".gear-pick")].find(c => !c.disabled); return c.dataset.id; });
-  await page.getByText("Mods and gear", { exact: true }).tap(); await page.locator('.gear-pick[data-id="' + card + '"]').tap();
+  const card = await page.evaluate(() => { const c = [...document.querySelectorAll(".gear-pick")].find(c => !c.disabled && !c.hidden); return c.dataset.id; });
+  await page.getByRole("button", { name: "Gear", exact: true }).tap(); await page.locator('.gear-pick[data-id="' + card + '"]').tap();
   await page.locator("#menu .key:visible", { hasText: /^Done$/ }).first().tap(); await page.waitForSelector(".race-car");
   a = await save(page);
   assert.equal(a.race.cars[0].rig, pick.rig, view + ": the rival drives the rig picked for it");
@@ -46,14 +46,14 @@ for (const [view, W, H] of process.env.ONLY === "race" ? [] : [["phone", 393, 85
   assert.equal(a.rig, mine.rig, view + ": your own rig is untouched"); assert.deepEqual(a.gear, mine.gear, view + ": your own gear is untouched"); assert.deepEqual(a.fit, mine.fit, view + ": your own mods are untouched");
   // the convoy rig's own gear
   await page.evaluate(() => { const a = window.__rh; a.mode = ""; a.garage(false); a.garagePlace("shop"); });
-  await page.selectOption(".convoy-pick select", { index: 2 }); await page.getByText("Gear and mods", { exact: true }).tap(); await page.getByText("Mods and gear", { exact: true }).tap(); await page.waitForSelector(".gear-pick"); await fits(page, view + " convoy rig's garage");
+  await page.selectOption(".convoy-pick select", { index: 2 }); await page.getByText("Gear and mods", { exact: true }).tap(); await page.getByRole("button", { name: "Gear", exact: true }).tap(); await page.waitForSelector(".gear-pick"); await fits(page, view + " convoy rig's garage");
   const before = await save(page); const card2 = await page.evaluate(() => [...document.querySelectorAll(".gear-pick")].find(c => !c.disabled && c.getAttribute("aria-pressed") === "true").dataset.id);      // one it carries: the deck may be full
   await page.locator('.gear-pick[data-id="' + card2 + '"]').tap(); await page.locator("#menu .key:visible", { hasText: /^Done$/ }).first().tap(); await page.waitForSelector(".convoy-pick");
   a = await save(page);
   assert.ok(a.convoyBuild && a.convoy, view + ": the convoy rig has a setup of its own");
-  assert.notEqual(a.convoyBuild.gear.includes(card2), before.gear.includes(card2), view + ": its gear differs from yours by the card changed");
+  assert.notEqual(a.convoyBuild.gear.includes(card2), before.kits.race.includes(card2), view + ": its gear differs from yours by the card changed");
   assert.deepEqual(a.gear, mine.gear, view + ": your gear is still untouched");
-  const cg = await page.evaluate(() => { const g = window.__rh.convoyGear(); return g ? [...g] : null; }); assert.ok(cg && cg.includes(card2) !== before.gear.includes(card2), view + ": the game is handed the convoy rig's own gear");
+  const cg = await page.evaluate(() => { const g = window.__rh.convoyGear(); return g ? [...g] : null; }); assert.ok(cg && cg.includes(card2) !== before.kits.race.includes(card2), view + ": the game is handed the convoy rig's own gear");
   assert.deepEqual(page.errs, [], view + ": no errors"); await page.context().close();
   console.log(view.padEnd(12), "race screen, a rival's setup and the convoy rig's setup");
 }
