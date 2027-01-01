@@ -104,6 +104,7 @@ def _year(key):
 def read1m(zone, e0, n0, w, h):
     """1 m lidar heights for pixel centres e0+i, n0-j (i<w, j<h). NaN where there is none."""
     if DEM == "mml": return read_mml(e0, n0, w, h)
+    if DEM == "dunsfold": import dunsfold; return dunsfold.sample(dunsfold.grid("dtm"), *np.meshgrid(e0 + np.arange(w, dtype=np.float64), n0 - np.arange(h, dtype=np.float64))).astype(np.float32)
     if own_ground(): return DEM.heights(*np.meshgrid(e0 + np.arange(w, dtype=np.float64), n0 - np.arange(h, dtype=np.float64)))
     ck = os.path.join(CACHE, "dem1m", "%d_%.1f_%.1f_%d_%d.npy" % (zone, e0, n0, w, h))
     if os.path.exists(ck): return np.load(ck)
@@ -281,7 +282,7 @@ def s2_read(lat, lon, tr_inv, x0, z0, x1, z1, e_org, n_org, res=10):
 
 # ---------------------------------------------------------------- bake
 # DEM can also be a module of its own, for ground outside the lidar surveys: heights(E, N) and picture(E, N), as in antarctica.py.
-def own_ground(): return DEM is not None and DEM != "mml"
+def own_ground(): return DEM is not None and not isinstance(DEM, str)
 
 
 def nudge_line(px, pz, nudge):
@@ -352,7 +353,7 @@ def bake(tid):
     import trails
     T = trails.TRAILS[tid]; DEM = None
     paved = bool(T.get("paved"))
-    if T.get("dem") == "mml": DEM = "mml"
+    if T.get("dem") in ("mml", "dunsfold"): DEM = T["dem"]
     elif T.get("dem") == "rema":
         import antarctica as DEM
         DEM.fetch()
@@ -404,9 +405,9 @@ def bake(tid):
         px = np.interp(si, s, px); pz = np.interp(si, s, pz)
     # Laguna Seca (`laguna`, laguna.py): a measured road, its line laid exactly and running on over its own start
     LS = None
-    if T.get("laguna"):
-        import laguna
-        LS = laguna.Land(T, tr, e_org, n_org); px, pz = LS.px, LS.pz
+    if T.get("laguna") or T.get("dunsfold"):      # (and the Top Gear test track, dunsfold.py)
+        import laguna, dunsfold
+        LS = (laguna if T.get("laguna") else dunsfold).Land(T, tr, e_org, n_org); px, pz = LS.px, LS.pz
     s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; L = float(s[-1])
     tree = cKDTree(np.c_[px, pz][:LS.M if LS else None])
     def at_ll(q): return int(tree.query([tr.transform(*q)[0] - e_org, -(tr.transform(*q)[1] - n_org)])[1])      # metres along the line of the point nearest a longitude, latitude
@@ -868,7 +869,7 @@ def bake(tid):
     if LS: half = LS.hw
     if T.get("widths"): half = np.interp(np.arange(len(px)) / len(px), *np.array(T["widths"]).T, period=1) / 2
     pit = None
-    if LS:
+    if LS and "pit" in LS.D:
         q = np.array(LS.xz(LS.D["pit"]["p"])); qs = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; qi = np.arange(0, qs[-1], 1.0)
         qx, qz = [ndimage.gaussian_filter1d(np.interp(qi, qs, v), 2.0, mode="nearest") for v in q.T]; i0, i1 = [int(tree.query([qx[j], qz[j]])[1]) for j in (0, -1)]
         pit = {"x": qx, "z": qz, "y": np.interp(qi, qs, LS.D["pit"]["y"]), "half": 5.0, "s0": i0, "s1": i1, "line": int(np.hypot(qx - px[LS.start], qz - pz[LS.start]).argmin())}
@@ -1133,7 +1134,9 @@ def bake(tid):
     sections = []
     if paved:
         # where each named part of the lap begins, in metres along it
-        for n_, lo_, la_ in T.get("sections", []):
+        for n_, lo_, *la_ in T.get("sections", []):
+            if not la_: sections.append({"name": n_, "s": LS.start + lo_}); continue      # given in metres after the start line: the lap crosses itself there
+            la_ = la_[0]
             if not road and re.search(r"boxengasse|anbindung|pit", n_, re.I): continue
             e_, n2_ = tr.transform(lo_, la_); k_ = int(tree.query([e_ - e_org, -(n2_ - n_org)])[1])
             if any(q["name"] == n_ and k_ - q["s"] < 400 for q in sections): continue
