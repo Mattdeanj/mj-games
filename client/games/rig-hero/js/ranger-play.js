@@ -67,9 +67,8 @@ export class RangerPlay {
     this.manual=max(0,(this.manual||0)-dt);
     let way=inp.way||{x:0,y:0},u;
     if(g.kid){
-      // Kid controls: the sides of the screen turn him, Go goes, the top key lifts him and letting go of it sets him down gently. The laser finds its own aim.
-      const go=inp.drive>.05&&!(inp.brake>.5);g.camYaw=wrap(g.camYaw+(inp.steer||0)*dt*1.9);this.pitch=.18;
-      way={x:0,y:go?1:0};u={yaw:g.camYaw,pitch:.18,jump:!!g.kid.lift,down:false,sprint:false,sink:g.kid.lift?0:3};
+      // Kid controls (js/kid-sling.js, KidRanger): the way he goes and his keys are worked out for him, and the view comes round behind.
+      u=inp.kid||{yaw:g.camYaw,pitch:.18,sink:3};g.camYaw=wrap(g.camYaw+wrap(u.yaw-g.camYaw)*min(1,dt*6));this.pitch=.18;
     }else{
       const keyed=k.has("ShiftLeft")||k.has("ShiftRight"),m=hypot(way.x,way.y);
       if(!s.fly||m<.3&&!t.boost&&!t.jump&&(this.idle=(this.idle||0)+dt)>.5)this.latch=false;if(m>=.3)this.idle=0;

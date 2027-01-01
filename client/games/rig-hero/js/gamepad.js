@@ -51,13 +51,14 @@ export function pull(b) { return !b ? 0 : b.value > 0 ? b.value : b.pressed ? 1 
 // Kid controls. Whatever a small hand gets hold of does something, and nothing it does can change the rig: either stick or the
 // D-pad steers, either trigger or the lower button is Go, the top button flies (on a rig that cannot, it is one more horn), and the
 // other two face buttons and the bumpers are the horn. The middle button is the menu, but only held (KID_HOLD, in kid-ui.js).
-// The rest do nothing. p: a Gamepad -> { steer, go, fly, horn, menu }
+// A rig that can do things has them on those buttons instead (Kid.signs, in kid-ui.js: it goes by `on`). The rest do nothing.
+// p: a Gamepad -> { steer, go, fly, horn, menu, on(button) }; go: the buttons that are Go, where the rig has other ones
 const KID_DEAD = 0.3, KID_FULL = 0.75;      // a stick this far over starts to steer, and this far is all the way
 export const KID_KEYS = { go: [0, 6, 7], fly: [3], horn: [1, 2, 4, 5], menu: [9] };
-export function kidPad(p) {
+export function kidPad(p, go = KID_KEYS.go) {
   const on = i => pull(p.buttons[i]) > 0.2, any = l => l.some(on); let steer = (on(15) ? 1 : 0) - (on(14) ? 1 : 0);
   for (const x of [p.axes[0] || 0, p.axes[2] || 0]) { const a = Math.abs(x), v = a < KID_DEAD ? 0 : Math.sign(x) * Math.min(1, (a - KID_DEAD) / (KID_FULL - KID_DEAD)); if (Math.abs(v) > Math.abs(steer)) steer = v; }
-  return { steer, go: any(KID_KEYS.go), fly: any(KID_KEYS.fly), horn: any(KID_KEYS.horn), menu: any(KID_KEYS.menu) };
+  return { steer, go: any(go), fly: any(KID_KEYS.fly), horn: any(KID_KEYS.horn), menu: any(KID_KEYS.menu), on };
 }
 
 export function padType(id) {
@@ -99,7 +100,7 @@ export class Pads {
     this._down = []; this._ramp = { gas: 0, brake: 0 }; this._mid = false; this._full = 0; this._t = 0;
     this._rw = 0; this._rs = 0; this._pulse = 0; this._pt = 0; this._rt = 0; this._tr = [0, 0];
     this.wayX = 0; this.wayY = 0; this.squeezeL = 0; this.squeezeR = 0; this.twin = false;      // the left stick as a direction, to the right and ahead; twin: a rig of two sticks (set by Input.read), whose triggers are only squeezeL and squeezeR, 0 to 1
-    this.kid = false; this.small = null;      // Kid controls for whoever holds this one, and what they are pressing (kidPad)
+    this.kid = false; this.kidGo = undefined; this.small = null;      // Kid controls for whoever holds this one, and what they are pressing (kidPad)
     this.onchange = null;
     if (typeof addEventListener === "function") {
       // Safari only lists a controller after one of its buttons is pressed; these wake the list up
@@ -169,7 +170,7 @@ export class Pads {
     this.wayX = stickAxis(lx, ly, c.dead); this.wayY = -stickAxis(ly, lx, c.dead); this.squeezeL = travel(bv); this.squeezeR = travel(gv); if (this.twin) { g = b = 0; if (!this.wheelOpen) this.lookY = c.invert ? -ryv : ryv; }      // the walker: one stick walks, the other aims, and no pedals
     this.gas = g; this.brake = b;
     if (this.kid) {
-      const k = this.small = kidPad(p); this.steer = k.steer; this.gas = g = k.go ? 1 : 0; this.brake = b = 0; this.climb = this.lookX = this.lookY = 0; this.held = {};
+      const k = this.small = kidPad(p, this.kidGo); this.steer = k.steer; this.gas = g = k.go ? 1 : 0; this.brake = b = 0; this.climb = this.lookX = this.lookY = 0; this.held = {};
     } else this.small = null;
     if (any || g > 0.03 || b > 0.03 || Math.abs(this.steer) > 0.2 || Math.abs(this.lookX) > 0.3 || Math.abs(ryv) > 0.3) this.used = now;
     this._rumble(now, dt);
