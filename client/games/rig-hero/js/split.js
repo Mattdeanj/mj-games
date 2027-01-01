@@ -65,7 +65,7 @@ export class SeatPads {
 // The same face as Net in net.js. `you` is "p1" or "p2"; `first` works out what a touch does to both rigs.
 export class LocalNet {
   constructor(n) { this.local = this.pair = true; this.on = false; this.first = n === 1; this.you = "p" + n; this.code = ""; this.up = false; this.trail = ""; this.info = null; this.joined = false; this.peer = null; this.game = null; this.leg = 0; this.lag = 0; this.goto = this.onHost = null; this._off(); }
-  _off() { this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = this.onPit = this.onDig = this.onHunt = null; }
+  _off() { this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = this.onPit = this.onDig = this.onHunt = this.onRuin = null; }
   open(trail, info) { this.trail = trail; this.info = info; this.code = "SPLIT"; this.on = this.up = true; const p = this.peer; if (p && p.on && p.onJoined) p.onJoined(this._who()); return this; }
   _who() { return Object.assign({ id: this.you, near: true }, this.info); }
   // Either of two on one screen picks the next trail, and both go (Split.goto). In a room it is the host, as for anyone.
@@ -80,7 +80,7 @@ export class LocalNet {
   state(a) { const p = this.peer; if (this.on && p && p.on && p.onState) p.onState(this.you, a); }
   // (after this turn of the script, as from a server: the sender finishes what it was doing first)
   event(kind, more) { if (!this.on) return; const e = Object.assign({ kind, from: this.you }, more); Promise.resolve().then(() => { const p = this.peer; if (p && p.on && p.onEvent) p.onEvent(e); }); }
-  pit(a) { if (!this.on) return; a = a.slice(); Promise.resolve().then(() => { const p = this.peer; const on = p && p.on && (a[0] === -8 ? p.onDig : a[0] === -9 ? p.onHunt : p.onPit); if (on) on(this.you, a); }); }
+  pit(a) { if (!this.on) return; a = a.slice(); Promise.resolve().then(() => { const p = this.peer; const on = p && p.on && (a[0] === -8 ? p.onDig : a[0] === -9 ? p.onHunt : a[0] === -11 ? p.onRuin : p.onPit); if (on) on(this.you, a); }); }
   async canPit() { return true; }
   get host() { return "p1"; }
   // The other driver's rig itself, while its game is running; null while it stands still (paused, in the Garage, loading).
@@ -100,6 +100,7 @@ export class RoomNet extends LocalNet {
     room.onState = (id, a) => { if (this.far.has(id) && this.onState) this.onState(id, a); };
     room.onEvent = e => { if (this.far.has(e.from) && this.onEvent) this.onEvent(e); };
     room.onHunt = (id, a) => { if (this.far.has(id) && this.onHunt) this.onHunt(id, a); };
+    room.onRuin = (id, a) => { if (this.far.has(id) && this.onRuin) this.onRuin(id, a); };
     room.onDig = (id, a) => { if (this.far.has(id) && this.onDig) this.onDig(id, a); };
     room.onPit = (id, a) => { if (this.far.has(id) && this.onPit) this.onPit(id, a); };
     room.onRoster = list => { const was = this.you; this._roster(list); if (this.onRoster) this.onRoster(this.drivers); this._tell(was); };      // back after a dropped connection, in a new seat

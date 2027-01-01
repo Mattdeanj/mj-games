@@ -213,6 +213,7 @@ export class Streets {
     this.spots = [];
     // What a climber has to go round: [x, z, nx, nz, half its width, how far out, foot, head]
     this.ledges = [];
+    this.owner = -1;      // whose boxes are being added: a building's number, or nobody's (js/ruin.js takes them away with it)
     const load = (name) => {
       const url = new URL("../textures/high/" + name + ".webp", import.meta.url).href;
       const t = POCKET ? fetchSmall(new T.Texture(), url, 1024) : new T.TextureLoader().load(url);
@@ -281,8 +282,9 @@ export class Streets {
   builder(x, y, z, nx, nz) {
     const key = Math.floor(x / 64) * 65536 + Math.floor(z / 64);
     let c = this.cells.get(key);
-    if (!c) this.cells.set(key, (c = { x: Math.floor(x / 64) * 64 + 32, z: Math.floor(z / 64) * 64 + 32, boxes: [] }));
+    if (!c) this.cells.set(key, (c = { x: Math.floor(x / 64) * 64 + 32, z: Math.floor(z / 64) * 64 + 32, boxes: [], own: [] }));
     return (a, b, d, w, h, l, col, tilt = 0) =>
+      c.own.push(this.owner) &&
       c.boxes.push(x + nz * a + nx * d, y + b, z - nx * a + nz * d, Math.atan2(nx, nz), w, h, l, col, tilt);
   }
   update(x, z) {
@@ -314,6 +316,26 @@ export class Streets {
         c.mesh = null;
       }
     }
+  }
+  // Gone: what one building had on its walls, or whatever was within r of a blast.
+  raze(owner) {
+    for (const c of this.cells.values()) this._drop(c, (i) => c.own[i] === owner);
+  }
+  clear(x, y, z, r) {
+    for (const c of this.cells.values())
+      if (Math.abs(c.x - x) < 34 + r && Math.abs(c.z - z) < 34 + r)
+        this._drop(c, (i, B) => Math.hypot(B[i * 9] - x, B[i * 9 + 1] - y, B[i * 9 + 2] - z) < r && Math.max(B[i * 9 + 4], B[i * 9 + 6]) < r * 2.5);
+  }
+  _drop(c, gone) {
+    const B = c.boxes;
+    let any = false;
+    for (let i = 0; i < c.own.length; i++) {
+      if (!B[i * 9 + 5] || !gone(i, B)) continue;
+      B[i * 9 + 4] = B[i * 9 + 5] = B[i * 9 + 6] = 0;
+      if (c.mesh) c.mesh.instanceMatrix.array.fill(0, i * 16, i * 16 + 15);
+      any = true;
+    }
+    if (any && c.mesh) c.mesh.instanceMatrix.needsUpdate = true;
   }
   dispose() {
     for (const c of this.cells.values()) c.mesh?.dispose();
