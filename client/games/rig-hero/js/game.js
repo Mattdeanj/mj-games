@@ -22,6 +22,7 @@ import { mend } from "./mechanic.js";
 import { Cannon, SWING } from "./cannon.js";
 import { Swipe } from "./crosshair.js";
 import { Digs } from "./digger-ui.js";
+import { Hunt } from "./beast-ui.js";
 import { footfalls } from "./walker.js";
 import { POD } from "./rigs.js";
 import { Coach, crawlName, hairpins, beforeBend } from "./coach.js";
@@ -263,7 +264,7 @@ export class Game {
     if (meta.free) { this.play = meta.dunes ? new Dunes(this) : meta.play.town ? new Town(this) : new Playground(this); if (this.view.full) for (const m of [this.play.road, this.play.road2]) if (m) roadLook(m); rubberOn(this.play.road, this.tracks); if (this.play.road2) rubberOn(this.play.road2, this.tracks); }      // a place to roam: no trail end, its own keys (js/playground.js)
     if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time || this.gear.has("thrusters")) this.gadgets = new Gadgets(this);
     if (this.rig.cannon || this.convoyRig && this.convoyRig.cannon) this.guns();      // the tank's gun (js/cannon.js)
-    this.digs = new Digs(this);      // the bulldozer's blade and the excavator's bucket, this rig's and everyone's (js/digger-ui.js)
+    this.digs = new Digs(this); this.hunt = new Hunt(this);      // the bulldozer's blade and the excavator's bucket, this rig's and everyone's (js/digger-ui.js)
     if (this.rig.alive) this.alive = new Alive(this.model, veh, this.rig);        // the living race car's eyes and mouth
     if (this.rig.wrecker) this.wrecker = new Wrecker(this.model, veh, this.rig);  // the tow truck's hook, winch drum and beacons
     if (this.harm) this.harm.ui();
@@ -388,7 +389,7 @@ export class Game {
     else if (this.jobs) this.hud.flash(this.net ? "Recovery jobs together" : "Recovery jobs", m.name + " · " + this.jobs.list.length + (this.jobs.list.length > 1 ? " rigs to pull out" : " rig to pull out"));
     else if (this.derby) { if (!this.net) this.hud.flash("Demolition derby", this.derby.me && this.derby.me.team ? "Last team running wins" : "Last rig running wins"); }
     else this.hud.flash(m.name, m.arena ? "Ramps, crush cars and a freestyle clock" : this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
-    const P = this.app.seat && this.input.pads; this.hud.tip(this.sling ? this.input.pads?.connected ? "LT and RT swing. Hold both and release to launch. A jumps. LB snares. RB fires a web bomb." : this.hud.fingers ? "Touch a wall to web. Swipe to look. Hold L and R, then release to launch." : "WASD · Q/E webs · Hold both and release to launch · Space jump · F snare · G burst" : this.veh.tool ? this.digs.tip(P && P.connected ? P : null, !matchMedia("(pointer: coarse)").matches) : P && P.connected ? this.flies ? this._flyTip(P) : this.walks ? this._walkTip(P) : P.label("gas") + " is gas, " + P.label("brake") + " brakes and reverses. Hold " + P.label("rig") + " for the rest of the rig's controls." : matchMedia("(pointer: coarse)").matches ? this.flies ? this._flyTip() : this.walks ? this._walkTip() : this.rig.cannon ? "Steer left, pedals right. Hold the brake to reverse. Drag the view to aim, then tap Cannon or Guns." : "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : this.flies ? this._flyTip(null, true) : this.walks ? this._walkTip(null, true) : "W A S D or the arrow keys to drive. Hold S to reverse. " + (this.rig.cannon ? "Drag the view to aim, F to fire." : "The rig's controls are bottom left."), 8);
+    const P = this.app.seat && this.input.pads; this.hud.tip(this.sling ? this.input.pads?.connected ? "Take turns with LT and RT to swing, look up to climb. Hold both and release to launch. A jumps, held in the air it dives. Let go of the stick by a ledge to perch. X punches." : this.hud.fingers ? "Take turns with L and R to swing, swipe to look up and climb. Jump mid-swing to leap, hold it to dive. Let go of the stick by a ledge to perch. Hold both, then release to launch." : "WASD · Q/E in turn to swing, look up to climb · Hold both and release to launch · Space jump, hold it in the air to dive · Let go of the keys by a ledge to perch · X punch" : this.rig.beast ? this.hunt.tip(P && P.connected ? P : null, !matchMedia("(pointer: coarse)").matches) : this.veh.tool ? this.digs.tip(P && P.connected ? P : null, !matchMedia("(pointer: coarse)").matches) : P && P.connected ? this.flies ? this._flyTip(P) : this.walks ? this._walkTip(P) : P.label("gas") + " is gas, " + P.label("brake") + " brakes and reverses. Hold " + P.label("rig") + " for the rest of the rig's controls." : matchMedia("(pointer: coarse)").matches ? this.flies ? this._flyTip() : this.walks ? this._walkTip() : this.rig.cannon ? "Steer left, pedals right. Hold the brake to reverse. Drag the view to aim, then tap Cannon or Guns." : "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : this.flies ? this._flyTip(null, true) : this.walks ? this._walkTip(null, true) : "W A S D or the arrow keys to drive. Hold S to reverse. " + (this.rig.cannon ? "Drag the view to aim, F to fire." : "The rig's controls are bottom left."), 8);
     if (this.rally) this.rally.greet();
     requestAnimationFrame(this._frame);
   }
@@ -417,7 +418,7 @@ export class Game {
     if (!this.paused) for (const code of this.input.take()) if(!this.sling || !/^(Space|Key[QEBXYFGC]|Arrow.*)$/.test(code)) this._key(code);
     const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying); this.input.paved = !!(this.arena || this.drag) || v.wheels.some(k => k.contact && k.surf === ASPHALT); this.input.bends = v.aidMode === 0 && !this.arena && !this.drag; this.input.sticks = this.sticks; this.input.rotor = this.flies;
     let inp = this.input.read(dt, v.fwdSpeed, this.kid || v.crawl || v.man || v.winch || v.strap || v.strap2 || v.airborne > 0.1 || v.upY < 0.5); const own = inp;
-    if (inp.way) { if (this.flies) this._pilot(dt, inp); else if (this.roams) { this._walk(dt, inp); if (this.rig.arm) this.digs.drive(inp, this.way.to, this.way.m); } this.hud.aimBy(dt); } this.digs.before(dt);
+    if (inp.way) { if (this.flies) this._pilot(dt, inp); else if (this.roams) { this._walk(dt, inp); if (this.rig.arm) this.digs.drive(inp, this.way.to, this.way.m); } this.hud.aimBy(dt); } this.digs.before(dt); this.hunt.before(dt);
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
     const sail = !!w.cross && w.cross.holding;      // on the ferry: the rig is held until it is across
     if (sail) inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; else if (this.kid) inp = this.kid.step(dt, inp);      // Kid controls (kid-ui.js): the rig drives itself along and is kept on the trail
@@ -445,10 +446,10 @@ export class Game {
       if (this.net) v.push = null;
       if (w.cross) w.cross.update(1 / 60, this._riders());
       v.step(1 / 60, inp);
-      this.sling?.combat.step(1/60,inp.sling,this.derby);
+      this.sling?.combat.step(1/60,inp.sling,this.derby,this);
       if (this.net) { for (const r of this.rigs()) { const note = r.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } } }
       else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { if (/strap/.test(note)) this.hud.say(note, 3); else this.hud.news(note, 3); this.hud.sync(); } }
-      this.digs.step(1 / 60);
+      this.digs.step(1 / 60); this.hunt.step();
       if (this.derby) this.derby.step(1 / 60);
       if (brawl) brawl.step(1 / 60);
       if (this.race) { const note = this.race.step(1 / 60); if (note) this.hud.news(note, 3); }
@@ -517,7 +518,7 @@ export class Game {
     // events from the physics
     for (const e of v.events) {
       if(this.sling && e.type==="hit")v.tracks.hurt=.36;
-      if (e.type === "hit") { this.sound.thump(e.amount); if (this.input.pads) this.input.pads.pulse(Math.min(1, 0.15 + e.amount / 4), 90 + Math.min(200, e.amount * 35)); if (e.amount > 1) this.feel.tap(0.2 + e.amount / 5, true); if (e.amount > 2.5) this.hud[e.kind === "water" ? "say" : "news"](e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "rig" ? "You two hit each other." : e.kind === "car" ? "You hit a car." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : this.flies && e.kind === "bumper" ? "nose" : this.flies && e.kind === "roof" ? "rotor" : this.flies && e.kind === "landing" ? "landing gear" : e.kind) + ".", 2.5); }
+      if (e.type === "hit") { this.sound.thump(e.amount); if (this.input.pads) this.input.pads.pulse(Math.min(1, 0.15 + e.amount / 4), 90 + Math.min(200, e.amount * 35)); if (e.amount > 1) this.feel.tap(0.2 + e.amount / 5, true); if (e.amount > 2.5) this.hud[e.kind === "water" ? "say" : "news"](this.rig.beast ? "That hurt." : e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "rig" ? "You two hit each other." : e.kind === "car" ? "You hit a car." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : this.flies && e.kind === "bumper" ? "nose" : this.flies && e.kind === "roof" ? "rotor" : this.flies && e.kind === "landing" ? "landing gear" : e.kind) + ".", 2.5); }
             else if (e.type === "launch") this.hud.say(e.go ? "Launch!" : this.race && this.race.holding || this.rally && this.rally.holding ? "Launch control ready. Keep the gas down: it goes on the green." : "Launch control ready. Let go of the brake.", e.go ? 1.2 : 3);
             else if (e.type === "sway-auto") { this.hud.say("Sway bar reconnected at speed.", 3); this.hud.sync(); }
             // a clutch box leant on at a standstill; and, once a drive, how much the height is costing this engine
@@ -530,7 +531,7 @@ export class Game {
     if (w.boards.length) { let near = false; for (const b of w.boards) if (Math.hypot(b.x - v.p[0], b.z - v.p[2]) < 6) near = true; if (!near) { w.boards.length = 0; this.hud.say("Boards back on the rack.", 2.5); } }
     const held = v.winch && v.winch.tie ? allIn(v.winch, inp) : null; if (held) { this.hud.say(held, 5); this.hud.sync(); }      // a line to another rig holds once it is in
     if (v.winch && held === null && (v.winch.tie || v.winch.dist < 3.2 || v.winch.len <= 1.6)) { const rig = v.winch.rig; v.winch = null; this.hud.say(rig ? "The line is all the way in. Make some room and hook up again." : "Winch line in.", 2.5); this.hud.sync(); }
-    this._coach(dt, inp, off); this.digs.after(dt);
+    this._coach(dt, inp, off); this.digs.after(dt); this.hunt.after(dt);
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.clouds ? this.q * 2 : this.q); footfalls(this, v, dt); for (const r of this.rigs()) if (r.veh.tracks) footfalls(this, r.veh, dt, Math.hypot(r.veh.p[0] - v.p[0], r.veh.p[2] - v.p[2])); if (this.race) for (const r of this.race.cars) if (r.veh.tracks) footfalls(this, r.veh, dt, Math.hypot(r.veh.p[0] - v.p[0], r.veh.p[2] - v.p[2]));
     if (w.moved && w.moved.length) this.rocks.sync();
@@ -628,7 +629,7 @@ export class Game {
         if (a && (/^unlock/.test(a.do) || this.bendTold++ < 4)) msg = a.text.replace("%", a.key ? K(a.key) : "");
       }
     }
-    if (!msg && v.wade > 0.45 && v.speed > 3.5 && !v.snorkel) msg = "Slow down in deep water or the engine will swallow it.";
+    if (!msg && v.wade > 0.45 && v.speed > 3.5 && !v.snorkel && !v.rig.beast) msg = "Slow down in deep water or the engine will swallow it.";
     if (msg) { h.tip(msg, 5); this.hintCool = 6; }
   }
 
@@ -1397,7 +1398,7 @@ export class Game {
     mend(this, dt);
     for (const c of this.rigs()) { c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
     this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt); if (this.derby) this.derby.sync(dt); if (this.harm) this.harm.draw(dt); if (this.brawl) this.brawl.draw(dt);
-    this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw(); this.digs.draw(); if (this.gadgets && this.gadgets.draw) this.gadgets.draw();
+    this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw(); this.digs.draw(); this.hunt.draw(); if (this.gadgets && this.gadgets.draw) this.gadgets.draw();
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);
     this.view.light.time.value = performance.now() / 1000;
@@ -1453,7 +1454,7 @@ export class Game {
     if (this.raceday) this.raceday.dispose(); if (this.polar) this.polar.dispose();
     if (this.farWoods) this.farWoods.dispose();
     if (this.rally) this.rally.dispose();
-    this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.cannon) this.cannon.dispose(); if (this.digs) this.digs.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
+    this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.cannon) this.cannon.dispose(); if (this.digs) this.digs.dispose(); if (this.hunt) this.hunt.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
     this.sling?.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }

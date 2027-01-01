@@ -4,11 +4,52 @@ Kestrel shipped in PR #169. The ground animation shipped in PR #170. PR #171 rem
 
 ## Vehicle combat
 
-Branch codex/kestrel-derby starts at 49b8743. In a weapons-enabled derby, hold one web toward a car or tap Y to board. On touch, tap the car or hold L or R. Punch with X or the contextual Punch button, jump with A, Space or Jump, or fire a fresh web to leave. Hold both triggers on a car more than 4 m away to charge against its roof rails. Release together for a kick. The launch leads once so a driver can dodge.
+Branch codex/kestrel-derby starts at 49b8743. In a weapons-enabled derby, hold one web toward a car or tap Y to board. On touch, tap the car or hold L or R. Punch with X or the Punch button, jump with A, Space or Jump, or fire a fresh web to leave. Hold both triggers on a car more than 4 m away to charge against its roof rails. Release together for a kick. The launch leads once so a driver can dodge.
 
 - derby-core.js uses 100 HP in the existing health field. A collision costs at most 18 HP with 0.65 s of protection against secondary collisions after a significant hit. Weapon hits cap at 22 HP each. derby-link.js records knockouts.
 - sling-sites.js and sling.js handle roof selection, approach, riding and release. contact.js and city-traffic.js exempt only the vehicle being boarded from ordinary collision response. sling-combat.js handles punches and mass-dependent kick impulses. sling-model.js, sling-play.js and remote.js cover poses, input and replicated animation.
 - Node tests passed for 50 m/s impact survival, eventual knockout and reset, moving roof transfers, punches, jumping, swinging off, slingshot timing, dodging, target removal and a simulated remote pose. The k4 arena test used a computer-driven Humvee. Blender inspection used a flat roof proxy and the skinned suit. Verify real iPhone targeting, Xbox timing, live multiplayer and roof fit on unusual vehicles. Roof points use rig dimensions and approximate city traffic heights. Ordinary traffic has no derby health.
+
+## Strength, holding on, and the moves that came with them (2026-12-31)
+
+The owner: "he's supposed to be a superhero, but he's incredibly weak in demolitions". He approved everything proposed except a ground slam, which he does not want.
+
+- **Hits count everywhere.** `Combat.step(dt, input, derby, game)` reports to whichever counts hits: the derby, or `game.strike` (js/harm.js), which covers the Damage setting and "Demolition here". Before, those two never heard of his punches. With weapons off in the derby his fists still count; Snare and Burst do not.
+- **Strength.** `WEAPONS.fist` in derby-core.js. Blows to the roof to finish: old Toyota 5, Humvee 9, tank 20, one every 0.8 s. On the ground a punch is 0.6 of that, and steps in up to 4 m to land. A full launch kick is about one blow.
+- **Holding on.** `s.grip` runs from 1 to 0 while the car throws him about: its acceleration, its turning, and its driver sawing at the wheel (`CALM`, `LOOSEN`, `WHIRL`, `SAW` in sling-combat.js). At 0 he is thrown, loses a few HP and cannot board for 1.6 s. People shake him off the same way. Computer drivers notice him after `shake` seconds and saw at the wheel, holding each lock for `saw` seconds (`DERBY_LEVELS`): a ride lasts about 3 s on Easy, 2 to 3 on Medium and 1.6 on Hard.
+- **Rip.** B, or Flip which reads Rip while he is on a roof. `Damage.rip` takes off the panel nearest the way he looks, then the wheels there, two pulls each. What was under a panel is open to the next punch.
+- **Swing.** Hold Snare on the ground within 16 m of a car under 8 t: it goes round him and flies where he looks when he lets go, or at a rig near that line. For 2.2 s what it does, and what is done to it, is credited to him (`slung`, `flung` in Damage). A car driven by another player's game (`s.theirs`), a heavier one and city traffic are snared as before.
+- **Brace.** Hold Punch on the ground: for up to 1.9 s he weighs 26 t (`plant` in sling.js) to whatever comes from in front, so js/contact.js stops the car and the crash hurts it. From behind he is knocked over. A friend's game does the same with his copy there.
+- **On the wire.** Three more bits in the pose number (2048 braced, 4096 ripping, 8192 swinging). Weapon kinds `fist`, `rip`, `toss` are at the end of both KINDS lists; a friend with an older copy of the game open does not feel those hits until they reload.
+- **Touch.** Punch has a key of its own, across the bottom. His keys stand in the pedals' place in the layout, so the row of gear keys makes room. Camera (he has one view) and, in the derby, Flip upright are not shown for him.
+
+## Walls and roofs (2026-12-31)
+
+- js/roofs.js is the one place that knows a roof's shape: js/city.js draws from it, js/sling-sites.js stands on it. Skillion, gambrel, saltbox and round roofs used to be drawn flat and metres above the walls: 23 buildings in Salt Lake City, 14 in Boston. Flat roofs are stood on at the deck, 0.8 m below the top of the wall round it.
+- A "skillion" in the map data has no direction. Most are the sides of one pitched roof, so each is low at its longest outside wall and rises to where it meets the others.
+- He hangs 0.415 m from the wall, checks every step that no neighbour fills the place he is going to, carries on along a row of houses, takes hold of the wall that is in his way, and leans out round balconies, awnings and fire ladders (High).
+- `tools/rig-hero/sling-walls.mjs` crawls 400 random walls and lands on every kind of roof in both cities.
+
+## Swinging (2026-12-31)
+
+The owner: "he really struggles to keep altitude". A web used to be a slack rope for most of a swing: he flew at its anchor faster than it was reeled in, so nothing held him up. A scripted player averaged 2.5 to 3.5 m up and was in the street about every two seconds.
+
+- `Slinger.swing` carries him while one web holds something overhead: a dip, then up at `climb(pitch)` metres a second. The camera's pitch is the height control: level climbs gently, up climbs faster, down comes down. The dip gets shallower near the street. Letting go after .3 s keeps the climb; Jump in the middle of a swing leaps about 3 m higher.
+- No height limit is set. Above the roofs there is nothing to hang from, so he falls until something is overhead again. A web key held with nothing in reach keeps looking (`seek`).
+- Webs not aimed by a tap add no speed past `CRUISE` (34 m/s), so there is time to steer. The stick bends the path (`TURN`), and the camera follows him round.
+- `Sites.pick` prefers anchors well overhead, and a wall ahead only when there is nothing better. Brushing along a wall faster than 9 m/s no longer stops him; push the stick into it to hold.
+- Outside a demolition, L and R pass over cars (`Slinger.passing`): they used to take hold of traffic and pull him down to it. Look down at a car, tap it or press Y to board one.
+- `tools/rig-hero/sling-swing.mjs` plays seven kinds of thumb along the streets of both cities. Now: 17 to 26 m up at an easy rhythm, 9 m mashing, two to seven landings a minute.
+
+## Dive, wall run, perch (2027-01-01)
+
+The owner picked all three ("Yes do all three of those").
+
+- **Dive.** Hold Jump in the air, 9 m up or more: he goes head first, twice as fast as falling. Any web that catches a fall faster than 18 m/s (`plunge`, `pull`) bends it round into flight and keeps the speed, on the widest circle that clears what is below. Afterwards a swing eases him back to `CRUISE`. Coming down without a web he just lands: the owner does not want a ground slam.
+- **Wall run.** Meeting a wall at an angle faster than 9 m/s (`wallrun`, `along`): about two seconds along it, feet `RUN` from the wall. Jump leaps off, a web swings off, stick back or hard into the wall holds on, the end of the wall throws him on, and near the top he vaults over. Head on he takes hold, as before.
+- **Perch.** Airborne with no web, no key and the stick let go for .3 s, he settles on the nearest roof edge or pole he would come down by (`roost`, `sit`, `perched`); standing still by an edge for .6 s does it too. Tapping a pole or the edge of a roof pulls him up to sit on it. Jump launches where he looks, L and R charge a launch from there, the stick takes him off.
+- On the wire: pose bits 16384 and 32768 (wall on the left, on the right), 65536 (dive), 131072 (perched). An older copy of the game ignores them.
+- `tools/rig-hero/sling-moves.mjs`: made-up streets, then 150 wall runs and 150 edges in each city.
 
 ## Ground animation
 
@@ -21,7 +62,7 @@ Garage → More → Kestrel. Start in Downtown Salt Lake City (k20) or Boston Fr
 - Xbox uses left stick to move or crawl, right to aim, LT and RT to reel independently. Hold both for up to .95 s then release together (140 ms tolerance). A jumps or detaches, B flips, X strikes close, Y boards a vehicle, LB snares, RB fires a bomb. Stick clicks sprint and recenter.
 - Keyboard uses WASD, Shift, arrows, Q/E or mouse buttons, Space, B, X, Y, F/G and C in the same order. Backspace resets.
 - Touch uses the movement stick and full deflection to sprint, a swipe for camera, a tap or hold for a direct shot, L/R to swing, Jump, Flip, Snare and Burst. Hold Snare to bias the second anchor with the camera.
-- Derby weapons must be enabled. Moving traffic also accepts physical impulses. Tethers last up to 4 s and break at 4 m extension. Kick damage uses the existing cannon strike channel.
+- Moving traffic also accepts physical impulses. Tethers last up to 4 s and break at 4 m extension. Kick damage uses the fist kind.
 
 ## Changed files
 
@@ -41,6 +82,6 @@ From the repository root run each with Node 24.
 
 ## Next session
 
-Read docs/rig-hero.md and this file first. Run the six sling checks and the derby suite, then exercise the real Garage → More → Kestrel path on a WebGL browser. Capture the selection screen and all actions with terrain, web effects and HUD. Check iPhone portrait and landscape including gestures around safe areas, controller rumble, audio mix, respawn and damage, two live clients including a host change, Low/Medium/High frame times and shader compilation. Review the captures and tune before seeking Matt’s approval. Never push to main without that approval.
+Read docs/rig-hero.md and this file first. Run the seven sling checks and the derby suite, then exercise the real Garage → More → Kestrel path on a WebGL browser. Capture the selection screen and all actions with terrain, web effects and HUD. Check iPhone portrait and landscape including gestures around safe areas, controller rumble, audio mix, respawn and damage, two live clients including a host change, Low/Medium/High frame times and shader compilation. Review the captures and tune before seeking Matt’s approval. Never push to main without that approval.
 
-Chromium lacked its binary and WebKit lacked a working display here. No real browser gameplay, layout, device, GPU or network sign-off. The poses use procedural blends and IK. Roofs approximate pitched shapes with flat tops, cliff traversal uses terrain slopes, overhangs and ceilings are unsupported, and occlusion breaks a strand instead of wrapping. Test concave corners, short roof lips, tree clearance, long free swings, avatar damage labels inherited from tracked rigs, rapid camera turns and wall-to-web transitions. Medium and High share the denser suit. Split-screen and live server relay of new derby records remain unverified.
+Chromium lacked its binary and WebKit lacked a working display here. No real browser gameplay, layout, device, GPU or network sign-off. The poses use procedural blends and IK. Cliff traversal uses terrain slopes, overhangs and ceilings are unsupported, and occlusion breaks a strand instead of wrapping. Test concave corners, short roof lips, tree clearance, long free swings, avatar damage labels inherited from tracked rigs, rapid camera turns and wall-to-web transitions. Medium and High share the denser suit. Split-screen and live server relay of new derby records remain unverified.
