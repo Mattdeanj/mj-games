@@ -235,7 +235,7 @@ export class PadUI {
     if (p.kid) { const N = labelsFor(p.type), k = this.app.game && this.app.game.kid; out.push(["Either stick, or \u2190 \u2192", "Steer"], [N[0] + "  " + N[6] + "  " + N[7], "Go"]); if (k && k.flies) out.push([N[3], "Hold to fly, let go to float down"]); out.push([N[1] + "  " + N[2] + "  " + N[4] + "  " + N[5], "Horn"], ["Hold " + N[9], "This menu"]); return out; }
     // what the sticks and the pedals do, then every button as it is on this rig (js/pad-map.js)
     const g = this.app.game, B = g ? layout(g) : {}, has = id => Object.values(B).some(j => j.id === id), sling = !!(g && g.sling), arm = !!(g && g.sticks && g.rig.arm), flies = !!(g && g.flies), legs = !!(g && g.sticks);
-    if (sling) out.push(["Left stick", "Run, any way you push it"], ["Right stick", "Look, and choose where the line goes"]);
+    if (sling) out.push(["Left stick", "Run, any way you push it"], ["Right stick", g.rig.ranger ? "Look, and aim" : "Look, and choose where the line goes"]);
     else if (arm) out.push(["Left stick", "Drive, any way you push it"], ["Right stick", "Aim the arm, and turn the view"]);
     else if (flies) out.push(["Left stick", "Fly, any way you push it"], ["Right stick", "Turn and aim"], [L("gas"), "Up"], [L("brake"), "Down; at the bottom, land"]);
     else if (legs) out.push(["Left stick", "Walk, any way you push it: a little is a walk, all the way a run"], ["Right stick", "Aim, and turn the view"]);

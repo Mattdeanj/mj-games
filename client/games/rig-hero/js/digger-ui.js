@@ -70,7 +70,7 @@ export class Digs {
   _say(k, text) { const g = this.g; if (this.t - (this.said[k] || -99) < 6) return; this.said[k] = this.t; g.hud.say(text, 3); }
   _happened(v, E) {
     const g = this.g, me = v === g.veh, s = g.sound, o = E.veh, q = E.p || v.tool.teeth, d = Math.hypot(q[0] - g.veh.p[0], q[2] - g.veh.p[2]), near = 1 / (1 + d / 25), shake = k => { if (me || o === g.veh) { g.feel.tap(k, true); if (g.input.pads) g.input.pads.pulse(k, 200); } };
-    const B = blow(v, E); if (B && g.strike) g.strike(B); if (B && me && g.heist) g.heist.strike(B); if (o && this._ours(o)) struck(v, E);
+    const B = blow(v, E); if (B && g.strike) g.strike(B); if (B && me && g.heist) g.heist.strike(B); if (B && me && g.hunted) g.hunted.strike(B); if (o && this._ours(o)) struck(v, E);
     switch (E.e) {
       case "nodig": if (me) this._say("nodig", g.derby || g.arena ? "No digging in the arena. Grab or smash instead." : "The ground can't be dug here."); break;
       case "rock": s.clunk(); shake(0.4); break;

@@ -147,7 +147,7 @@ export class Wreck {
     if (e.t === "tire") { this.bend[e.i] = Math.max(this.bend[e.i], 0.06); if (!quiet) { const w = this.v.wheels[e.i]; this.scrap.bits(w.cx, w.cy, w.cz, 7, "rubber"); } } else if (e.t === "wheel") this.wheel(e.i, quiet);
   }
   crush(e, quiet) {
-    let d = e.d; const [x, y, z] = this._in(e.at), gun = e.kind === "mini" || e.kind === "gun" || e.kind === "cannon" || e.kind === "chin"; if (gun) { this.pocks += d; if (!quiet && Math.random() < 0.3) this._sparks(e, 2); if (this.pocks < 2) return; this.pocks = 0; return this._push(x, y, z, e.dir, 0.22, 0.035, 0.75, 0.3, false); }
+    let d = e.d; const [x, y, z] = this._in(e.at), gun = e.kind === "mini" || e.kind === "gun" || e.kind === "cannon" || e.kind === "chin" || e.kind === "wrist"; if (gun) { this.pocks += d; if (!quiet && Math.random() < 0.3) this._sparks(e, 2); if (this.pocks < 2) return; this.pocks = 0; return this._push(x, y, z, e.dir, 0.22, 0.035, 0.75, 0.3, false); }
     if (d < 0.6) return; if ((e.kind === "ram" || e.kind === "wall") && d > 2.5 && e.side !== "top") { this._crumple(x, y, z, e); d *= 0.45; }
     const R = 0.48 + Math.min(0.75, d * 0.024), deep = Math.min(0.44, 0.03 * Math.pow(d, 0.85)), blast = e.kind !== "ram" && e.kind !== "wall";
     this._push(x, y, z, e.dir, blast ? R * 1.2 : R, deep, Math.min(0.7, d * 0.03) + (blast ? 0.25 : 0), e.side === "front" || e.side === "rear" ? 0.62 : 0.3, d > 4.5); if (!quiet) this._sparks(e, Math.min(14, d));

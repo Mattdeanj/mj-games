@@ -114,6 +114,7 @@ export class SlingPlay {
     if(g.hud.fingers && inp.way && hypot(inp.way.x,inp.way.y)>.97)u.sprint=true;
     s.targets=g.derby?g.derby.targets(v):g._rigs().filter(q=>q!==v);
     if(!g.derby)trafficTargets(g,s.targets);
+    if(g.hunted)s.targets.push(...g.hunted.targets);      // (the wild T-Rex is nobody's rig: js/hunted.js)
     if(g.derby){
       if(g.derby.state!=="run" || g.derby.me?.dmg.dead)s.targets=[];
       else s.targets=s.targets.filter(q=>!g.derby.cars.find(c=>c.veh===q)?.dmg.dead);

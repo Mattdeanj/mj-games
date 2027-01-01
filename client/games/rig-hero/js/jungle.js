@@ -10,7 +10,7 @@ const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), WOOD = "#86705a", GREY
 const LOG_NEAR = 340, VILLAGE_NEAR = 700, HOUSE_UP = 1.15, ROOF = 480, ROOF_FAR = 1250;      // how close the rig is when the logs and the houses are made (m), and how high a floor stands on its stilts; the squares of forest roof, and how far off they are laid
 
 // Shapes gathered into one mesh: every box and pole has its own colour, and runs the wood's grain along its length.
-class Kit {
+export class Kit {
   constructor(seed = 1) { this.p = []; this.n = []; this.c = []; this.u = []; this.i = []; this.R = rnd(seed); this.m = new THREE.Matrix4(); this.C = new THREE.Color(); this.v = new THREE.Vector3(); }
   // everything after this is placed by the matrix: x, y, z, turn about upright
   at(x, y, z, yaw = 0, pitch = 0, roll = 0) { this.m.makeRotationFromEuler(new THREE.Euler(pitch, yaw, roll, "YXZ")).setPosition(x, y, z); return this; }

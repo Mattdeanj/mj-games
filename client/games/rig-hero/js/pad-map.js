@@ -20,11 +20,11 @@ const text = b => ((b.firstChild && b.firstChild.textContent) || b.textContent |
 
 // Which weapon is on which button: { button: its number in the rig's list }.
 export function gunSlots(g, free = null) {
-  const S = g.sight, out = {}; if (!S) return out; const n = S.list.length, hand = !!(g.hud.shifter && g.hud.shifter.on);
+  const S = g.sight, out = {}; if (!S) return out; if (g.rig.ranger) return { gas: 0, up: 0 }; const n = S.list.length, hand = !!(g.hud.shifter && g.hud.shifter.on);
   if (g.sticks && !g.flies) {
     if (g.rig.arm) { out.gas = 0; if (n > 1) out.up = 1; return out; }      // the excavator: one trigger digs, the other lets go (below), the bumper smashes
     for (let i = 0; i < n && i < TWIN.length; i++) out[TWIN[i]] = i;
-    const leap = S.list.findIndex(w => w.id === "leap"); if (leap >= 0) out.handbrake = leap;      // the button that jumps, in every game there is
+    const leap = S.list.findIndex(w => w.id === "leap"); if (leap >= 0) out.handbrake = leap; const run = S.list.findIndex(w => w.id === "sprint"); if (run >= 0) out.turn = run;      // the button that jumps, in every game there is
     return out;
   }
   if (!hand) { out.up = 0; if (n > 1) out.down = 1; }
@@ -40,6 +40,9 @@ function vacant(g) {
 // Kestrel has a layout of his own, read straight from the buttons (controls, js/sling-play.js).
 const SLING = { gas: "Swing from the right hand", brake: "Swing from the left hand", handbrake: "Jump; held in the air, dive", special: "Flip; on a car, rip a piece off", winch: "Punch, or hold to brace", camera: "Zip strike", down: "Snare", up: "Web burst", turn: "Sprint", lookback: "View behind him" };
 
+// The space ranger: on foot and in the air (js/ranger-play.js reads these).
+const RANGER = { brake: "Boost", handbrake: "Jump; again in the air, fly; held, climb", special: "Down, and land", turn: "Sprint" };
+
 // { button: { id, name, gun: a weapon's number, run(), held: worked for as long as it is down, key(): the key on the screen it is the button for } }
 export function layout(g) {
   const H = g.hud, act = H.act || {}, hand = !!(H.shifter && H.shifter.on), now = [g.rig, g.sight, hand, g.veh.kit, g.gadgets && g.gadgets.keys, g.harm && g.harm.key, !!g.convoy, act, act.rearSteer, g.padJobs, g.pod, g.gear.size, g.heat, g.kid, !!(g.brawl && g.brawl.on), g.drag], was = g._pads;
@@ -48,7 +51,9 @@ export function layout(g) {
   const K = g.veh.kit, open = vacant(g), put = (slot, job) => { out[slot] = job; open.delete(slot); }, el = id => () => act[id];
   // the first of the places it would like that is vacant, else any vacant one (never the stick's click, which is pressed by accident)
   const add = (job, at = [], only = false) => { const s = at.find(q => open.has(q)) || (only ? null : ["down", "winch", ...PAD, "special"].find(q => open.has(q))); if (s) put(s, job); return !!s; };
-  if (g.sling) {
+  if (g.rig.ranger) {
+    const S = g.sight, fire = S && { id: S.list[0].id, name: S.list[0].name, gun: 0, run: () => S.press(0), key: () => S.list[0].key, mag: S.list[0].mag }; for (const a in RANGER) put(a, { id: "sling", name: RANGER[a] }); if (fire) { put("gas", fire); put("up", fire); } open.add("down");
+  } else if (g.sling) {
     for (const a in SLING) put(a, { id: "sling", name: SLING[a] }); for (const q of PAD) open.add(q);
   } else {
     const guns = gunSlots(g, open); for (const a in guns) { const i = guns[a], w = g.sight.list[i]; put(a, { id: w.id, name: w.name, gun: i, run: () => g.sight.press(i), key: () => w.key, mag: w.mag }); }
