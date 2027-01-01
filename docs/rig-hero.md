@@ -6337,3 +6337,6 @@ Checks: `tests/db5-gadgets.mjs` (the rules), `db5-gadgets-ui.mjs [dir]` (in the 
 
 ## Words for distances and for what you drive on
 A distance a player reads in a menu or on an end screen comes from `miles()` and `feet()` in `js/units.js`, which follow Settings (mph or km/h). On the driving screen, `game.wayWord` is "road" on paved maps and "trail" elsewhere: use it instead of writing "trail". `tests/end-words.mjs` looks for both.
+
+## What is in the save
+The save is read once, through `mend()` in `js/save.js`. Anything new kept there by trail, rig or name goes in its `BOOKS` list, with what an entry needs to be worth keeping; a new setting with a few choices goes in `CHOICES`. `tests/old-saves.mjs` opens the game with old, foreign and damaged saves.

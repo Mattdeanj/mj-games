@@ -39,6 +39,7 @@ import { ARENAS, GAMES, arenaOf, gameOf, fits as playable, tidyPicks, CLASSES, c
 import { sides, seatKeys, setMode, move as moveSide, modes, noteFor, roster, tidy as tidyTeams, MODES, LEAST } from "./teams.js";
 import { guard, releaseAll, full, taps } from "./touch.js";
 import { Split, mySeat } from "./split.js";
+import { mend } from "./save.js";
 import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, POCKET, Trial, CALMED } from "./quality.js";
 import { drivable, openTrip } from "./trip.js";
 import { CITIES } from "./heist.js";
@@ -76,6 +77,7 @@ class App {
     this.params = new URLSearchParams(location.search);
     this.seat = mySeat(this.params); if (this.seat) this.seat.listen(window); this.saveKey = this.seat ? this.seat.key : SAVE;      // half of a split screen (js/split.js), with a save of its own; null in the game as it always was
     let s = {}; try { s = this.seat ? this.seat.save() : JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { /* private mode: play without saving */ }
+    s = mend(s);      // whatever was in it (js/save.js)
     const coarse = matchMedia("(pointer: coarse)").matches;
     this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: [], best: {}, last: null, log: {} }, s);      // no gear is picked for you
     // Stock capability became what every rig starts on (2026-12-28). Your own pick is kept: `stock` is only in a save when you pressed it.
@@ -1031,7 +1033,7 @@ class App {
   logStart(tid, names) { this._log(tid).names = names; this.persist(); }
   // an obstacle driven clean: kept the moment it happens, so it counts even if the run is not finished
   conquer(tid, name, rig, ci) { const c = this._log(tid).clean, e = c[name] || (c[name] = { rig, n: 0, rigs: [] }); e.n++; if (!e.rigs.includes(rig)) e.rigs.push(rig); if (ci && !(e.ci <= ci)) { e.ci = ci; e.ciRig = rig; } this.persist(); }
-  rigName(id) { const r = RIG[id]; return r ? r.name : id; }
+  rigName(id) { const r = RIG[id]; return r ? r.name : "old rig"; }
   logbook() {
     const cat = this.catalog, log = this.save.log, built = cat.trails.filter(t => t.built);
     const driven = built.filter(t => this.save.best[t.id] || (log[t.id] && (log[t.id].runs || Object.keys(log[t.id].clean).length)));
