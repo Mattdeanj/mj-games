@@ -6,6 +6,7 @@ import { Crosshair } from "./crosshair.js";
 import { BEASTS } from "./beast-data.js";
 import { blow, struck } from "./beasts.js";
 import { call, snap, whoosh, Breath } from "./beast-sound.js";
+import { buildBeast } from "./beast-model.js";
 import { SURFACES, MUD } from "./surfaces.js";
 
 const R = Math.random, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -46,6 +47,9 @@ export class Hunt {
       case "tail": s.thump(7 * near); s.knock && s.knock(near); shake(0.9); this._bits(E.p, 8, 3); if (me && g.sight) g.sight.hit(1, o); break;
       case "boom": s.thump(9 * near); s.step(1.4 * near); shake(0.8, true); this._ring(E.p, E.surf); break;
       case "stomp": if (me && g.sight) g.sight.hit(E.power > 0.9 ? 2 : 1, o); if (o === g.veh) shake(1); break;
+      case "sprint-go": call(s, id, "roar", 0.75, d); break;
+      case "off": whoosh(s, 0.8, d); if (me) g.feel.tap(0.4, true); break;
+      case "claw": snap(s, 1, d); s.thump(4 * near); shake(0.8); this._bits(E.p, 14, 3.4); if (me && g.sight) g.sight.hit(2, o); if (o === g.veh) this._say("clawed", "It is on you!"); break;
       case "roar": call(s, id, "roar", 1.15, d); shake(0.5, true); break;
       case "flinch": { const c = this._car(o); if (c && c.drv && !c.far) c.drv.dazed = Math.max(c.drv.dazed || 0, 0.9 + 0.9 * E.power); if (o === g.veh) shake(0.6); break; }
     }
@@ -63,7 +67,7 @@ export class Hunt {
   }
   // The keys and the mark on its prey; after the camera has moved.
   draw() {
-    const g = this.g, T = this.T; if (this.jolt > 0.02 && g.camera) { const k = this.jolt * this.jolt * 0.14; g.camera.position.x += (R() - 0.5) * k; g.camera.position.y += (R() - 0.5) * k; } if (!this.sight || !T) return; const on = !g.done; g.sight = this.sight; const p = this.prey; this.sight.draw(on && !g.kid && p ? [p.p[0], p.p[1] - p.cgH + p.rig.roof * 0.6, p.p[2], p] : null, null, { on });
+    buildBeast.eye = this.g.camera && this.g.camera.position; const g = this.g, T = this.T; if (this.jolt > 0.02 && g.camera) { const k = this.jolt * this.jolt * 0.14; g.camera.position.x += (R() - 0.5) * k; g.camera.position.y += (R() - 0.5) * k; } if (!this.sight || !T) return; const on = !g.done; g.sight = this.sight; const p = this.prey; this.sight.draw(on && !g.kid && p ? [p.p[0], p.p[1] - p.cgH + p.rig.roof * 0.6, p.p[2], p] : null, null, { on });
   }
   // The one big button of Kid controls: whatever there is to do about whoever is there
   act() { const T = this.T; if (!T) return; const P = T._prey(6); if (P && P.z < 0 && this.go(T.moves[0].id)) return; if (P && T.moves[1] && this.go(T.moves[1].id)) return; for (const M of [...T.moves].reverse()) if (this.go(M.id)) return; }

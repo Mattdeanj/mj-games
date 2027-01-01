@@ -77,7 +77,7 @@ export function buildBeast(rig, veh, scene) {
       const t = f.on ? 1 : f.sw; if (f.on) tmp.set(f.nx, f.ny, f.nz); else if (t > 0.55 && world) { world.normal(f.x, f.z, nn, 0.3); tmp.set(nn[0], nn[1], nn[2]); } else tmp.copy(Y).applyQuaternion(bq); C.tilt.lerp(tmp, k(18) || 1).normalize();
       // which way the toes point: a planted foot keeps its heading while the body turns over it
       const hd = Math.atan2(-m[6], m[8]); if (!f.on || C.was === undefined) C.yaw += Math.atan2(Math.sin(hd - C.yaw), Math.cos(hd - C.yaw)) * (C.was === undefined ? 1 : k(14)); C.was = f.on; const off = clamp(Math.atan2(Math.sin(C.yaw - hd), Math.cos(C.yaw - hd)), -0.7, 0.7);
-      toBody(ball, f.x, f.y + S.lift, f.z); dir.copy(C.tilt).applyQuaternion(bi); ball.addScaledVector(dir, C.sole); hooves[i].position.set(f.x, f.y + S.lift, f.z); hooves[i].quaternion.copy(bq);
+      toBody(ball, f.x, f.y + S.lift, f.z); dir.copy(C.tilt).applyQuaternion(bi); ball.addScaledVector(dir, C.sole); if (!f.on && P.tuck) { ball.y += P.tuck; ball.z -= P.kick || 0; } hooves[i].position.set(f.x, f.y + S.lift, f.z); hooves[i].quaternion.copy(bq);
       const swing = f.on ? 0 : Math.sin(Math.PI * Math.min(1, t * 1.25)) * Math.min(1, 0.4 + go) * (t < 0.8 ? 1 : 0); C.curl += (swing - C.curl) * (dt ? k(16) : 1);
       const lean = Math.atan2(hip.z - ball.z, hip.y - ball.y) - C.lean; let bent = C.last + lean * M.roll - C.curl * M.fold; fwd.set(Math.sin(off) * 0.6, 0, -1).normalize(); fwd.x += sg * M.splay; fwd.normalize();
       // the foot's own long bone, then the two above it

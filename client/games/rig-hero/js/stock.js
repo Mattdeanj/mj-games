@@ -100,6 +100,7 @@ STOCK["cherry-bomb"] = { ranges: RWD, lsd: true, has: "Front engine, rear-wheel 
 STOCK["m1-abrams"] = { ranges: AWD, has: "Two tracks, both always driven, and steering that runs one faster than the other. Nothing to lock and no tires.",
   src: "afvdatabase.com, M1 Abrams: Allison X1100-3B, torsion bars, seven road wheels a side, turns on the spot" };
 STOCK["ibex-walker"] = { ranges: AWD, has: "Two driven legs. Nothing to lock, no tires, and it turns on the spot.", src: "Star Wars AT-ST, game estimates", unsure: "everything" };
+STOCK["utahraptor"] = { ranges: AWD, has: "Two legs, two big claws. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is an animal", unsure: "nothing" };
 STOCK["t-rex"] = { ranges: AWD, has: "Two legs, sixty teeth and a tail. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is an animal", unsure: "nothing" };
 STOCK.bulldozer = { ranges: AWD, has: "Two tracks, both always driven, and a blade that cuts, carries and spreads earth. Nothing to lock and no tires.", src: "none: this game's own machine", unsure: "everything" };
 STOCK.excavator = { ranges: AWD, has: "Two tracks, both always driven, and a house that turns all the way round with a boom, a stick and a bucket. Nothing to lock and no tires.", src: "none: this game's own machine", unsure: "everything" };

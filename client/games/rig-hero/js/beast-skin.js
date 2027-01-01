@@ -16,7 +16,7 @@ function scales(cells) {
 function strands(cells) {
   const d = new Uint8Array(N * N * 4), r = (() => { let s = 104729; return () => (s = s * 16807 % 2147483647) / 2147483647; })(), C = Array.from({ length: cells * 5 }, () => [r(), r(), r()]);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    let h = 0, t = 0; for (let row = 0; row < 5; row++) { const v = (y / N * 5 + 5 - row) % 5, u = (x / N * cells + row * 0.5 + 0.12 * Math.sin(y / N * 6.283 * 2 + row)) % cells, i = Math.floor(u), c = C[row * cells + i]; if (v > 1.9) continue; const across = Math.abs(u - i - 0.5) * 2, len = 1.35 + c[0] * 0.5, k = v / len; if (k > 1 || across > 1 - k * k * 0.85) continue; const g = 0.35 + 0.65 * k + 0.12 * Math.sin((across * 9 + v * 14)) * (across > 0.08 ? 1 : -1); if (g > h) { h = g; t = c[2]; } }
+    let h = 0, t = 0; for (let row = 0; row < 5; row++) { const v = (y / N * 5 + 5 - row) % 5, u = (x / N * cells + row * 0.5 + 0.12 * Math.sin(y / N * 6.283 * 2 + row) + cells) % cells, i = Math.floor(u), c = C[row * cells + i]; if (v > 1.9) continue; const across = Math.abs(u - i - 0.5) * 2, len = 1.35 + c[0] * 0.5, k = v / len; if (k > 1 || across > 1 - k * k * 0.85) continue; const g = 0.35 + 0.65 * k + 0.12 * Math.sin((across * 9 + v * 14)) * (across > 0.08 ? 1 : -1); if (g > h) { h = g; t = c[2]; } }
     const q = (y * N + x) * 4; d[q] = 255 * Math.min(1, h); d[q + 1] = 255 * t; d[q + 2] = 0; d[q + 3] = 255;
   } return d;
 }

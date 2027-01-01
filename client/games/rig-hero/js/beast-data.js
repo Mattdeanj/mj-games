@@ -16,7 +16,7 @@ export const BEASTS = {
       tail1: [0, 3.05, 0.8], tail2: [0, 3.0, 1.7], tail3: [0, 2.95, 2.7], tail4: [0, 2.92, 3.7], tail5: [0, 2.92, 4.7], tail6: [0, 2.95, 5.6],
       thighR: [0.42, 2.9, 0], shinR: [0.57, 1.95, -0.86], metaR: [0.52, 0.94, -0.12], toesR: [0.52, 0.17, -0.42], armR: [0.5, 2.5, -1.95], foreR: [0.62, 2.16, -1.82], handR: [0.55, 2.02, -2.1], lidR: [0.298, 4.15, -3.85]
     }),
-    tail: ["tail1", "tail2", "tail3", "tail4", "tail5", "tail6"], spine: ["spine1", "chest", "neck1", "neck2", "neck3", "head"], tip: [0, 3.0, 6.65], nose: [0, 3.85, -4.85],
+    size: 1, tail: ["tail1", "tail2", "tail3", "tail4", "tail5", "tail6"], spine: ["spine1", "chest", "neck1", "neck2", "neck3", "head"], tip: [0, 3.0, 6.65], nose: [0, 3.85, -4.85],
     legs: [["thighR", "shinR", "metaR", "toesR"]], ends: [[0.52, 0.08, -1.1]], arms: ["armR", "foreR", "handR"], armEnd: [0.5, 1.93, -2.32], gape: 0.5, at: 0.42,
     lid: { up: [0.45, 0.85, 0.35], look: [0.8, 0.02, -0.6] }, hide: { kind: "scales", size: 0.5, relief: 0.006, shade: 0.16 },
     words: { engine: "Muscle and a very large appetite", fit: "Nothing to bolt on and nothing to swap: it is all T-Rex.", tip: "Bite what is in front, swing the tail at what is behind.", setup: "nine tons of T-Rex", figs: [["Weight", "9.7 tons"], ["Length", "38 ft"]],
@@ -32,6 +32,30 @@ export const BEASTS = {
       { id: "tail", name: "Tail", code: "KeyR", title: "Swing the tail at whoever is behind or beside you", T: 1.0, hit: [0.36, 0.68], wait: 2.4 },
       { id: "stomp", name: "Stomp", code: "KeyB", title: "Stamp a foot: everybody close by feels it", T: 1.15, hit: [0.4, 0.95], wait: 5.5, r: 6.5 },
       { id: "roar", dull: true, name: "Roar", code: "KeyG", title: "Roar: the computer's drivers flinch, and for a while your bite is stronger", T: 2.6, hit: [0.3, 0.3], wait: 13, r: 26 }
+    ]
+  },
+  // Utahraptor: the big one, 5.9 m and half a ton, and the nearest there ever was to the ones in films. Feathered, as its kin were found to be: wings too
+  // small to fly with, a tail stiff as a pole, and on each foot one claw held up off the ground that was 20 cm long.
+  "utahraptor": {
+    size: 0.5,
+    joints: mirror({
+      pelvis: [0, 1.53, 0], spine1: [0, 1.53, -0.35], chest: [0, 1.54, -0.7], neck1: [0, 1.64, -1.0], neck2: [0, 1.82, -1.18], neck3: [0, 2.02, -1.31], head: [0, 2.19, -1.48], jaw: [0, 2.11, -1.6],
+      tail1: [0, 1.53, 0.4], tail2: [0, 1.52, 0.85], tail3: [0, 1.52, 1.35], tail4: [0, 1.52, 1.85], tail5: [0, 1.53, 2.35], tail6: [0, 1.54, 2.8],
+      thighR: [0.16, 1.46, 0], shinR: [0.24, 1.03, -0.37], metaR: [0.22, 0.52, 0.03], toesR: [0.22, 0.09, -0.13], armR: [0.19, 1.42, -0.92], foreR: [0.27, 1.17, -0.74], handR: [0.265, 1.2, -1.08], lidR: [0.092, 2.235, -1.745]
+    }),
+    tail: ["tail1", "tail2", "tail3", "tail4", "tail5", "tail6"], spine: ["spine1", "chest", "neck1", "neck2", "neck3", "head"], tip: [0, 1.55, 3.3], nose: [0, 2.14, -2.22],
+    legs: [["thighR", "shinR", "metaR", "toesR"]], ends: [[0.22, 0.04, -0.42]], arms: ["armR", "foreR", "handR"], armEnd: [0.24, 1.14, -1.34], gape: 0.5, at: 0.22,
+    lid: { up: [0.45, 0.85, 0.3], look: [0.86, 0.04, -0.5] }, hide: { kind: "feathers", size: 0.34, relief: 0.004, shade: 0.34 },
+    words: { engine: "Muscle and bad intentions", fit: "Nothing to bolt on and nothing to swap: it is all raptor.", tip: "Pounce on what is ahead, and do not stand still.", setup: "half a ton of raptor", figs: [["Weight", "1,060 lb"], ["Length", "19 ft"]],
+      note: "Quick and light: it turns on the spot, runs up rock that stops everything on wheels, leaps over a car, and pounces claws first. It cannot take much, so hit and get out. Bite, pounce, leap, and sprint for a few seconds." },
+    pose: { jaw: 0.06, stride: 1.9, wave: 16, sway: 0.035, breath: 0.03, lean: -0.1, hipYaw: 0.07, hipRoll: 0.05, into: 0.3, neck: 1.25, snout: 0.75, clear: 0.24, stretch: 0.55, share: [0.04, 0.08, 0.2, 0.22, 0.24, 0.22], nod: [0.04, 0.08, 0.28, 0.25, 0.2, 0.15], gaitNod: 0.14, steady: 0.9,
+      droop: [0.03, 0.01, 0, -0.005, -0.01, -0.01], tail: 0.05, drag: 0.1, thick: 0.08, armIn: -0.35, splay: 0.06, roll: 0.75, fold: 1.0, toes: 1.0 },
+    mouth: { neck: -0.8, out: 1.25, up: 1.0 },
+    moves: [
+      { id: "bite", name: "Bite", code: "KeyF", title: "Bite whoever is in front", T: 0.55, hit: [0.36, 0.36], wait: 0.55, near: 1.1, lunge: 5, power: 0.45 },
+      { id: "pounce", name: "Pounce", code: "KeyR", title: "Leap onto whoever is ahead, claws first", T: 1.05, hit: [0.14, 0.82], wait: 2.6, reach: 11, near: 0.95, try: 7 },
+      { id: "leap", dull: true, quiet: true, name: "Leap", code: "KeyB", title: "Leap ahead, over whatever is there", T: 1.05, hit: [0.13, 0.13], wait: 1.3, up: 7.6, on: 6.5 },
+      { id: "sprint", dull: true, quiet: true, name: "Sprint", code: "KeyG", title: "Run flat out for a few seconds", T: 0.4, hit: [0.5, 0.5], wait: 8, lasts: 3.6, gain: 1.42 }
     ]
   }
 };
