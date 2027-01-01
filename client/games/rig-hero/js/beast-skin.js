@@ -21,7 +21,7 @@ function strands(cells) {
   } return d;
 }
 function map(kind) {
-  let t = maps.get(kind); if (t) return t; t = new THREE.DataTexture(kind === "feathers" ? strands(9) : kind === "coat" ? strands(26) : scales(18), N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; maps.set(kind, t); return t;
+  let t = maps.get(kind); if (t) return t; t = new THREE.DataTexture(kind === "feathers" ? strands(9) : kind === "coat" ? strands(44) : scales(18), N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; maps.set(kind, t); return t;
 }
 
 // hide: { kind: "scales" | "feathers" | "coat" (a horse's short hair, and the cloth, leather, skin and metal of whoever rides it, told apart by how rough they are), size: metres across one tile, relief: m, shade: how much one scale differs from the next, wet }
@@ -35,7 +35,7 @@ varying vec3 vBind; varying vec3 vBindN; uniform float hurt, wet; uniform sample
 vec2 hideAt(vec3 p, vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z; return texture2D(scaleMap, p.zy).rg * w.x + texture2D(scaleMap, p.xz).rg * w.y + texture2D(scaleMap, p.xy).rg * w.z; }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
 ${low ? "" : `{ vec3 bn = normalize(vBindN), bp = vBind / float(${hide.size.toFixed(3)}); vec2 a = hideAt(bp, bn); vec2 b = hideAt(bp * 0.31 + 0.37, bn); ${hide.kind === "coat" ? "float skin = smoothstep(0.36, 0.42, vColor.a) * (1.0 - 0.75 * smoothstep(0.57, 0.62, vColor.a));" : "float skin = smoothstep(0.38, 0.6, vColor.a);"}
-hideH = a.x * skin; diffuseColor.rgb *= mix(1.0, ${hide.kind === "coat" ? "(0.93 + 0.1 * a.x)" : "(0.72 + 0.34 * a.x)"} * (1.0 + (a.y - 0.5) * float(${hide.shade.toFixed(3)})) * (0.9 + 0.2 * b.y), skin);
+hideH = a.x * skin; diffuseColor.rgb *= mix(1.0, ${hide.kind === "coat" ? "(0.93 + 0.1 * a.x)" : "(0.72 + 0.34 * a.x)"} * (1.0 + (a.y - 0.5) * float(${hide.shade.toFixed(3)})) * ${hide.kind === "coat" ? "1.0" : "(0.9 + 0.2 * b.y)"}, skin);
 torn = smoothstep(1.02 - hurt * 0.5, 1.1 - hurt * 0.5, b.y * 0.7 + a.y * 0.3 + 0.1 * b.x) * skin * step(0.02, hurt); diffuseColor.rgb = mix(diffuseColor.rgb, ${hide.kind === "coat" ? "vec3(0.2, 0.15, 0.1)" : "vec3(0.16, 0.018, 0.012)"} * (0.6 + 0.6 * a.x), torn * 0.85); }`}
 diffuseColor.rgb *= 1.0 - 0.35 * wet;`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\nroughnessFactor *= vColor.a; roughnessFactor = mix(roughnessFactor, 0.3, max(${hide.kind === "coat" ? "0.0" : "torn * 0.7"}, wet * 0.75));`)

@@ -42,7 +42,7 @@ export function rider({ id, B, O, rest, hang, euler, hide, low }) {
   const of = (n, x, y, z, out) => out.set(x - R(n).x, y - R(n).y, z - R(n).z).applyQuaternion(O[n].quaternion).add(O[n].position);      // a point of the sculpted figure, where its bone is now
 
   // the reins, both to the left hand; the rope; the stars
-  const reins = [1, -1].map(() => { const k = new Cord(12, 0.0065, cow ? 0x4a2614 : 0xe2d5bc); hide.add(k.mesh); return k; }), via = [V3(), V3(), V3(), V3()], path = new THREE.CatmullRomCurve3(via, false, "centripetal"), BIT = [0.066, 1.6, -1.47], grip = V3(-0.085, 1.77, -0.305), held = V3(0.085, 1.77, -0.305);
+  const reins = [1, -1].map(() => { const k = new Cord(12, 0.0065, cow ? 0x4a2614 : 0xe2d5bc); hide.add(k.mesh); return k; }), via = [V3(), V3(), V3(), V3()], path = new THREE.CatmullRomCurve3(via, false, "centripetal"), BIT = [0.066, 1.492, -1.46], grip = V3(-0.085, 1.77, -0.305), held = V3(0.085, 1.77, -0.305);
   const line = cow ? new Cord(20, 0.0095, 0xc7a468) : null, loop = cow ? new Cord(26, 0.0095, 0xc7a468, true) : null; if (cow) { hide.add(line.mesh, loop.mesh); line.mesh.visible = loop.mesh.visible = false; }
   const stars = cow ? null : new THREE.InstancedMesh(starShape(), new THREE.MeshStandardMaterial({ color: 0xffcf4a, emissive: 0xffb020, emissiveIntensity: 1.6, roughness: 0.3 }), 9); if (stars) { stars.frustumCulled = false; stars.visible = false; const M0 = new THREE.Matrix4().makeScale(0.001, 0.001, 0.001).setPosition(0, 1.2, 0); for (let i = 0; i < stars.count; i++) stars.setMatrixAt(i, M0); hide.add(stars); }
   const at = V3(), from = V3(), dummy = new THREE.Object3D(), tip = V3();
