@@ -23,14 +23,15 @@ export class Sites {
     this.world=world; this.grid=new Map(); this.cache=[];
     this.ledges=new Map();
     for(const b of city?.data.buildings||[]) {
+      if(city.down?.has(b))continue;      // (it has come down: js/ruin.js)
       const roof=roofOf(b,city.Y,city.data.buildings),flat=roof.kind==="flat";
       // top: where the walls end. peak: the highest point. deck: what the feet stand on.
       this.solid(roof.X,roof.Z,{top:roof.eave,peak:roof.top,bottom:b.m?roof.top-b.h+b.m:-Infinity,
-        deck:roof.at,parapet:flat && roof.deck<roof.top?roof.deck:null,flat});
+        b,deck:roof.at,parapet:flat && roof.deck<roof.top?roof.deck:null,flat});
     }
     // Plant rooms on the roofs, and garden walls.
-    for(const b of city?.boxes||[])
-      this.solid([0,2,4,6].map(i=>b.p[i]),[1,3,5,7].map(i=>b.p[i]),{top:b.top,peak:b.top,bottom:b.bottom-.1,deck:()=>b.top,parapet:null,flat:true});
+    for(const b of city?.boxes||[])if(!city.down?.has(b.b))
+      this.solid([0,2,4,6].map(i=>b.p[i]),[1,3,5,7].map(i=>b.p[i]),{b:b.b,top:b.top,peak:b.top,bottom:b.bottom-.1,deck:()=>b.top,parapet:null,flat:true});
     for(const w of city?.data.walls||[])for(let i=0;i+3<w.p.length;i+=2){
       const [ax,az,bx,bz]=w.p.slice(i,i+4).map(v=>v/10),L=hypot(bx-ax,bz-az);
       if(L<.2)continue;
@@ -63,6 +64,18 @@ export class Sites {
       this.solid(at.map(q=>q[0]),at.map(q=>q[1]),{top,peak:top,bottom:-Infinity,deck:()=>top,parapet:null,flat:true});
     }
     return this;
+  }
+  // A building or a garden wall has come down (js/ruin.js): nothing of it is left to hold.
+  raze(o) {
+    const mine=b=>b.edges && (o.b?b.b===o.b:!b.b && o.walls.some(w=>Math.abs(b.x0-min(w.ax,w.bx))<.6 && Math.abs(b.x1-max(w.ax,w.bx))<.6 && Math.abs(b.z0-min(w.az,w.bz))<.6 && Math.abs(b.z1-max(w.az,w.bz))<.6));
+    const x0=o.x0??min(o.ax,o.bx)-1,x1=o.x1??max(o.ax,o.bx)+1,z0=o.z0??min(o.az,o.bz)-1,z1=o.z1??max(o.az,o.bz)+1;
+    for(let x=cell(x0);x<=cell(x1);x++)for(let z=cell(z0);z<=cell(z1);z++){const k=key(x,z),l=this.grid.get(k);if(l)this.grid.set(k,l.filter(b=>!mine(b)));}
+    this.id=null;
+  }
+  // A post or a tree is gone.
+  unpost(x,z) {
+    for(const [k,l] of this.grid)if(l.some(b=>b.point && Math.abs(b.point[0]-x)<.1 && Math.abs(b.point[2]-z)<.1))this.grid.set(k,l.filter(b=>!(b.point && Math.abs(b.point[0]-x)<.1 && Math.abs(b.point[2]-z)<.1)));
+    this.id=null;
   }
   // One upright block: its outline, and the outside of each of its walls.
   solid(X,Z,block) {
