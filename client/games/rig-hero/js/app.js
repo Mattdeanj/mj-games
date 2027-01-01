@@ -22,7 +22,9 @@ import { RALLY_CARS, fmtStage } from "./rally.js";
 import { Net, serverBase, wake, canHost, PIT, HUNT, placeIn } from "./net.js";
 import { roomSheet, serverLine } from "./friends.js";
 import { Voice } from "./voice.js";
-import { rigStats, statsAhead, STAT_ROWS, AXLE_NAMES } from "./stats.js";
+import { rigStats, AXLE_NAMES } from "./stats.js";
+import { INDEX, along } from "./indexes.js";
+const flexOf = id => menuOf(id) === "race" ? "flexR" : "flex";      // where the logbook keeps the lowest index that finished a trail: Crawl, or Race on racing's maps
 import { stockSummary, isStock, STOCK_NAME, KIT_NAME } from "./stock.js";
 import { AXLE, axleChoices, axleOf, matchedAxle, crawlRatio, gearTire, tireOf, setupOf, SETUPS, SETUP_BY_ID } from "./tuning.js";
 const ANY_AXLE = AXLE["ford-f150-raptor-r"];      // the keys shown, greyed, where there is nothing to regear
@@ -176,7 +178,7 @@ class App {
   _rivalCard(c, k, split) {
     const r = RIG[c.rig], D = DRIVER[c.who], R = this.save.race, card = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy"; card.dataset.who = D.id; card.style.setProperty("--who", D.color);
     const past = history(this.save.rivals, D.id), body = el("div", "body"), row = el("div", "row"); body.append(el("h3", "who", D.name), el("div", "sub", D.about)); if (past) body.append(el("div", "sub past", past));
-    body.append(el("div", "sub", "Drives the " + r.name + " · " + this.setupLine(c)));
+    body.append(el("div", "sub", "Drives the " + r.name + " · " + this.setupLine(c)), this._indexLine("race", r, this.buildOf(c)));
     const again = () => { this.persist(); const y = this.menu.scrollTop; this.raceScreen(split); this.menu.scrollTop = y; };
     row.append(btn("Change rig and setup", "key-small", () => this.garage(false, { build: c, title: D.name, note: "What " + D.name + " drives: pick the rig, then its tires, lift, engine and gear cards. The computer uses lockers, low range, tire pressure and nitrous by itself; it does not use the winch, boards or shovel.", back: this._backTo(() => this.raceScreen(split)) })),
       Object.assign(btn("Swap driver", "key-small", () => { const out = DRIVERS.map(d => d.id), at = out.indexOf(c.who), to = out[(at + 1) % out.length], other = R.cars.find(q => q.who === to); if (other) other.who = c.who; c.who = to; again(); }), { title: "Somebody else in this rig" }));
@@ -360,7 +362,7 @@ class App {
     const list = el("div", "race-cars");
     if (!split) {
       const r = RIG[this.save.rig], card = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy";
-      const body = el("div", "body"); body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(this.save)), el("div", "sub", "Crawl Index " + rigStats(r, this.build()).score + " · " + (isStock(this.save) ? STOCK_NAME : KIT_NAME).toLowerCase()), btn("Change your rig", "key-small", () => this._myRig("race", () => this.raceScreen())));
+      const body = el("div", "body"); body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(this.save)), this._indexLine("race", r, this.build(), (isStock(this.save) ? STOCK_NAME : KIT_NAME).toLowerCase()), btn("Change your rig", "key-small", () => this._myRig("race", () => this.raceScreen())));
       card.append(img, body); list.append(card);
     }
     R.cars.slice(0, Math.min(R.n, this.maxRivals(split))).forEach((c, k) => list.append(this._rivalCard(c, k, split)));
@@ -395,7 +397,7 @@ class App {
       pick("Difficulty", (waves ? { easy: "The first waves are beginners.", medium: "The first waves are beginners, and they get better sooner.", hard: "Ordinary drivers to begin with, and flat out before long." }[D.level] + (D.waves[D.level] ? " Your best here: wave " + D.waves[D.level] + "." : "") : LV[D.level]) + (best && !split && W.id === "last" ? " Your best here: " + place(best.pos) + " of " + best.of + ", " + best.score.toLocaleString("en-US") + " points." : ""), Object.values(DERBY_LEVELS).map(l => [l.id, l.name, "all rivals"]), D.level, v => { D.level = v; }),
       pick("Weapons", D.weapons ? "Rigs that carry guns, cannons, rockets, mines or tire slashers can use them, yours and theirs." : "Bumpers only.", [[true, "On", "for all"], [false, "Off", "for all"]], D.weapons, v => { D.weapons = v; }),
       pick("Who you face", DERBY_WHO[D.who].note, Object.keys(DERBY_WHO).map(k => [k, DERBY_WHO[k].name, DERBY_WHO[k].small]), D.who, v => { D.who = v; })].filter(Boolean);
-    const list = el("div", "race-cars"), card = (kick, r, line, go, label, cls) => { const c = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy"; const b = el("div", "body"), any = cls && CLASS[cls.cls]; b.append(el("p", "kicker", kick), el("h3", null, any ? "Any " + any.one : r.name), el("div", "sub", any ? any.note : line));
+    const list = el("div", "race-cars"), card = (kick, r, line, go, label, cls) => { const c = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy"; const b = el("div", "body"), any = cls && CLASS[cls.cls]; b.append(el("p", "kicker", kick), el("h3", null, any ? "Any " + any.one : r.name), el("div", "sub", any ? any.note : line)); if (!any) b.append(this._indexLine("derby", r, cls ? this.buildOf(cls) : this.build()));
       if (cls) { const q = el("select"); q.setAttribute("aria-label", kick + ": an exact rig or a class"); for (const [v, t] of [["", "This exact rig"], ...CLASSES.map(c => [c.id, "Any " + c.one])]) { const o = el("option", null, t); o.value = v; q.append(o); } q.value = cls.cls; q.onchange = () => { const y = scrollY, m = this.menu.scrollTop; cls.cls = q.value; this.persist(); this.derbyScreen(split); scrollTo(0, y); this.menu.scrollTop = m; }; b.append(q); } if (!any) b.append(btn(label, "key-small", go)); c.append(img, b); list.append(c); };
     if (!split) card("You", me, this._derbyLine(me, D.weapons), () => this._myRig("derby", () => this.derbyScreen()), "Change your rig");
     if (D.who === "pick") D.cars.slice(0, bots).forEach((c, k) => card("Rival " + (k + 1), c.cls ? rigsIn(c.cls, RIGS)[k % rigsIn(c.cls, RIGS).length] : RIG[c.rig], this._derbyLine(RIG[c.rig], D.weapons), () => this.garage(false, { build: c, title: "Rival " + (k + 1), note: "What this rival drives in the derby.", back: this._backTo(() => this.derbyScreen(split)) }), "Change rig and setup", c));
@@ -518,6 +520,14 @@ class App {
   }
 
   // ---------------------------------------------------------------- garage
+  // Which of the three menus this belongs to: on a drive, the one that has the map.
+  _menuHere(onTrail) { const g = onTrail && this.game; return g ? g.derby ? "derby" : menuOf(g.trailId) : this.main.place; }
+  // A line with a rig's score in it, for the cards of a race or a derby. It is worked out after the cards are up, one rig at a time.
+  _indexLine(kind, r, build, more = "") {
+    const X = INDEX[kind], n = el("b", null, "\u2026"), d = el("div", "sub rig-index"); d.append(X.name + " ", n, more ? " · " + more : "");
+    const turn = () => new Promise(ok => setTimeout(ok, 8)), on = () => turn().then(() => d.isConnected);
+    this._scoring = (this._scoring || Promise.resolve()).then(on).then(async go => { if (go && await X.ahead(r, build, on)) n.textContent = String(X.stats(r, build).score); }).catch(e => console.error(e)); return d;
+  }
   // onTrail: opened from the rig controls in the middle of a trail. "Drive on" sets the chosen build down where the old one stood.
   // edit: { build, title, note, back } points it at a rig the computer drives (see _editOn); Done goes back to where it was opened from.
   // event: { name, back, tab }: opened from an event's own screen (the derby, a race). Every way out goes back there, not on to the trails.
@@ -537,6 +547,7 @@ class App {
     if (edit) notes.push(Object.assign(el("p", "sub", edit.note), { style: "margin:0" }));
     if (onTrail) notes.push(Object.assign(el("p", "sub", this.net && !this.seat ? "Pick a rig and its gear, then Drive on. Your friends see the new rig." : "Pick a rig and its gear, then Drive on. You are set back down where you were, or at the start of the obstacle you are on."), { style: "margin:0" }));
     const left = el("div"); left.style.display = "flex"; left.style.flexDirection = "column"; left.style.gap = "10px";
+    const IX = INDEX[this._menuHere(onTrail)];      // the score of the menu you are in, and what it is made of (js/indexes.js)
     const grid = el("div", "rig-grid"), detail = el("div", "panel rig-detail");
     const fmt = (x, d) => d ? x.toFixed(d).replace(/\.0+$/, "") : Math.round(x).toLocaleString("en-US");
     let at = "lot"; const pic = el("div", "rig-pic"), img = el("img"); pic.append(img); let view; const arrived = () => { if (from) { const q = from.still; from = null; q.classList.add("off"); setTimeout(() => q.remove(), 600); } }; if (from) { from.still.className = "ride-still"; pic.append(from.still); setTimeout(arrived, 5000); }
@@ -553,32 +564,33 @@ class App {
       detail.append(el("h3", null, r.name), el("div", "sub", r.trim + (r.tracks?.legs || r.tracks?.rotor ? "" : " · " + AXLE_NAMES[r.ax])));
       // every number as the rig left the factory, then what the gear on it adds: the bar carries on in red past where
       // stock ended, and the new total is written in red. Gear the rig comes with (rig.comes) is part of stock
-      const st = rigStats(r, fitIds(r).concat(isStock(this.save) ? ["stock"] : [])), now = rigStats(r, this.build()), up = now.score - st.score;      // "stock" is the rig with only its real controls, unless the full kit is picked
-      const ci = el("div", "ci"), big = el("b", up ? "new" : "", String(now.score)); ci.append(el("span", "ci-lab", "Crawl Index"), big);
+      const st = IX.stats(r, fitIds(r).concat(isStock(this.save) ? ["stock"] : [])), now = IX.stats(r, this.build()), up = now.score - st.score;      // "stock" is the rig with only its real controls, unless the full kit is picked
+      const ci = el("div", "ci"), big = el("b", up ? "new" : "", String(now.score)); ci.append(el("span", "ci-lab", IX.name), big);
       ci.append(el("span", "sub", up ? "stock " + st.score + ", " + (up > 0 ? "+" : "") + up + " from gear" : "stock build"));
-      ci.title = "One score for the whole build: pulling force, clearance, angles, tires, articulation, flotation and gear. Conquering a trail with a low score is the bigger flex.";
+      ci.title = IX.tip;
       detail.append(ci);
-      for (const [k, label, lo, hi, unit, d] of STAT_ROWS) { if (now[k] === undefined || r.beast && !/^(lb|gc|float)$/.test(k)) continue;      // (a tank has no tires, and nothing to cross up)
-        const a = st[k], b = now[k], fa = Math.max(0.02, Math.min(1, (a - lo) / (hi - lo))), fb = Math.max(0.02, Math.min(1, (b - lo) / (hi - lo))), ch = fmt(a, d) !== fmt(b, d);
+      for (const R of IX.rows) { const [k, label, , , unit, d] = R; if (now[k] === undefined || IX === INDEX.crawl && (r.slinger || r.beast && !/^(lb|gc|float)$/.test(k))) continue;      // (a tank has no tires, and nothing to cross up)
+        const b = now[k], a = st[k] === undefined ? b : st[k], fa = Math.max(0.02, Math.min(1, along(R, a))), fb = Math.max(0.02, Math.min(1, along(R, b))), ch = fmt(a, d) !== fmt(b, d);
         const row = el("div", "stat" + (ch ? " changed" : "")), m = el("div", "meter"), base = el("i"); base.style.width = (Math.min(fa, fb) * 100).toFixed(1) + "%"; m.append(base);
-        if (ch) { const g = el("i", b > a ? "gain" : "loss"); g.style.left = (Math.min(fa, fb) * 100).toFixed(1) + "%"; g.style.width = Math.max(1.5, Math.abs(fb - fa) * 100).toFixed(1) + "%"; m.append(g); }
+        if (ch) { const g = el("i", fb > fa ? "gain" : "loss"); g.style.left = (Math.min(fa, fb) * 100).toFixed(1) + "%"; g.style.width = Math.max(1.5, Math.abs(fb - fa) * 100).toFixed(1) + "%"; m.append(g); }
         const val = el("b"); if (ch) val.append(el("s", null, fmt(a, d)), " ", el("em", null, fmt(b, d) + unit)); else val.textContent = fmt(a, d) + unit;
         row.append(el("span", null, label), m, val); detail.append(row);
       }
       if(!r.slinger && !r.beast)detail.append(el("div", "sub stat-note", "Engine: " + engineOf(r, this.build()).name + "."));
-      if (r.ranger) detail.replaceChildren(el("div", "sub stat-note", "He runs, jumps and flies. Jump, then press Jump again in the air: the wings fold out and he goes as high as you like. The laser on his wrist hits whatever the ring is on. In a demolition the jetpack runs hot after " + AIR + " seconds and has to cool on the ground.")); else if(r.slinger) detail.replaceChildren(el("div","sub stat-note","Kestrel · Run, climb and swing. Hold both webs to charge, release together to launch. Try Downtown Salt Lake City or Boston.")); else if (r.beast) detail.append(el("div", "sub stat-note", BEASTS[r.id].words.note)); else if (r.tracks && r.tracks.rotor) detail.append(el("div", "sub stat-note", "It flies. Down low it keeps its height over the ground by itself, let go and it hovers, and there is no ceiling. A 30 mm gun under the nose turns to where you look, and 76 rockets go where the nose points. It is thin-skinned: in a derby it stays above the bumpers only while its guns are loaded."));
+      if (r.ranger) detail.append(el("div", "sub stat-note", "He runs, jumps and flies. Jump, then press Jump again in the air: the wings fold out and he goes as high as you like. The laser on his wrist hits whatever the ring is on. In a demolition the jetpack runs hot after " + AIR + " seconds and has to cool on the ground.")); else if(r.slinger) detail.append(el("div","sub stat-note","Kestrel · Run, climb and swing. Hold both webs to charge, release together to launch. Try Downtown Salt Lake City or Boston.")); else if (r.beast) detail.append(el("div", "sub stat-note", BEASTS[r.id].words.note)); else if (r.tracks && r.tracks.rotor) detail.append(el("div", "sub stat-note", "It flies. Down low it keeps its height over the ground by itself, let go and it hovers, and there is no ceiling. A 30 mm gun under the nose turns to where you look, and 76 rockets go where the nose points. It is thin-skinned: in a derby it stays above the bumpers only while its guns are loaded."));
       else if (r.morph) detail.append(el("div", "sub stat-note", "It is two machines. As a truck it is the quicker one, and a hard thing to be hit by. Tap Transform, even while it rolls, and in two seconds it is a 24 ft robot made of the same pieces: two sticks to walk and aim, a cannon on the right arm, a punch, and hands that pick a rig up and throw it. A hit in the middle of the change does more harm, and what is broken stays broken in both."));
       else if (r.tracks && r.tracks.legs) detail.append(el("div", "sub stat-note", "It picks its footholds: a ledge up to its knees is a step, its claws hold on ice, and gyros put it back on its feet when it is knocked over. Standing still, the wheel turns it on the spot. In the driving seat, drag the view to aim both lasers."));
       else if (r.blade) detail.append(el("div", "sub stat-note", "It moves the ground: lower the blade and drive, and it cuts, carries and heaps the dirt. Soft ground digs, rock and pavement do not. Tap Raise or Lower for the next height, or hold. In a demolition the blade stops cannon shells from the front, so hit it from behind."));
       else if (r.arm) detail.append(el("div", "sub stat-note", "It digs holes and piles up what comes out. One stick drives any way you push it, the other aims the arm, and Dig scoops, dumps, grabs a rig and throws it. Soft ground digs, rock and pavement do not. In a demolition it has no gun, but nobody wants to be within 30 feet of it."));
       else if (r.tracks) detail.append(el("div", "sub stat-note", "It weighs as much as a dozen Wranglers and presses on the ground half as hard: flotation is footprint against weight. In the driving seat, drag the view to aim, and Fire is the round key, F on a keyboard."));
-      else detail.append(el("div", "sub stat-note", "Articulation is a ramp test (RTI) run in the game's own suspension with the sway bar disconnected: " + now.rti + ". Connected it is " + now.rtiOn + ", so the Sway key is worth " + Math.round((now.rti / now.rtiOn - 1) * 100) + "% on this rig. Flotation is footprint against weight: higher rides on top of sand, mud and snow."));
+      else if (IX === INDEX.crawl) detail.append(el("div", "sub stat-note", "Articulation is a ramp test (RTI) run in the game's own suspension with the sway bar disconnected: " + now.rti + ". Connected it is " + now.rtiOn + ", so the Sway key is worth " + Math.round((now.rti / now.rtiOn - 1) * 100) + "% on this rig. Flotation is footprint against weight: higher rides on top of sand, mud and snow."));
+      if (IX.note) detail.append(el("div", "sub stat-note", IX.note));
       for (const c of [...cards, ...row.querySelectorAll("button")]) c.setAttribute("aria-pressed", c.dataset.id === r.id);
       // the same rig at a glance, out front
       const mods = fitIds(r, this.save.fit[r.id]).length - (r.comes || []).length, kit = this.save.gear.filter(g => fitsRig(r, g) && !(r.comes || []).includes(g)).length, on = [mods > 0 && mods + (mods === 1 ? " mod" : " mods"), kit > 0 && kit + (kit === 1 ? " gear card" : " gear cards")].filter(Boolean), liked = own.fav.includes(r.id);
       name.textContent = r.name; trim.textContent = r.trim; worn.textContent = on.length ? "Fitted: " + on.join(", ") : r.beast ? "Just as nature made it" : "As it left the factory";
       star.textContent = liked ? "\u2605" : "\u2606"; star.setAttribute("aria-pressed", liked); star.setAttribute("aria-label", liked ? "Take " + r.name + " off your favorites" : "Make " + r.name + " a favorite");
-      figs.replaceChildren(...(r.ranger?[["Sprint","27 mph"],["Flies at","103 mph"],["Laser","40 pulses"]]:r.slinger?[["Sprint","12 m/s"],["Web reach","90 m"],["Mass","90 kg"]]:r.beast ? [...BEASTS[r.id].words.figs, ["Crawl Index", String(now.score)]] : [["Power", Math.round(now.hp).toLocaleString("en-US") + " hp"], r.tracks && r.tracks.rotor ? ["Rotor", "48 ft"] : r.tracks && r.tracks.legs ? ["Legs", "2"] : r.blade ? ["Blade", Math.round(r.blade.w * 3.281) + " ft"] : r.arm ? ["Bucket", (r.arm.cap * 1.308).toFixed(1) + " yd³"] : r.cannon ? ["Gun", "120 mm"] : ["Tires", String(tireOf(r, this.build())).replace(/\.0$/, "") + "\u2033"], ["Crawl Index", String(now.score)]]).map(([a, b]) => { const d = el("div"); d.append(el("b", null, b), el("span", null, a)); return d; }));
+      figs.replaceChildren(...(r.ranger?[["Sprint","27 mph"],["Flies at","103 mph"],[IX.name,String(now.score)]]:r.slinger?[["Sprint","12 m/s"],["Web reach","90 m"],[IX.name,String(now.score)]]:r.beast ? [...BEASTS[r.id].words.figs, [IX.name, String(now.score)]] : [["Power", Math.round(rigStats(r, this.build()).hp).toLocaleString("en-US") + " hp"], r.tracks && r.tracks.rotor ? ["Rotor", "48 ft"] : r.tracks && r.tracks.legs ? ["Legs", "2"] : r.blade ? ["Blade", Math.round(r.blade.w * 3.281) + " ft"] : r.arm ? ["Bucket", (r.arm.cap * 1.308).toFixed(1) + " yd³"] : r.cannon ? ["Gun", "120 mm"] : ["Tires", String(tireOf(r, this.build())).replace(/\.0$/, "") + "\u2033"], [IX.name, String(now.score)]]).map(([a, b]) => { const d = el("div"); d.append(el("b", null, b), el("span", null, a)); return d; }));
       title.textContent = at === "lot" ? titleText : r.name;
     };
     // Out front: five tabs of rigs (TABS in js/rigs.js), a card for each rig of the one that is open, and above them your own row:
@@ -598,7 +610,7 @@ class App {
       const on = () => mine === run && grid.isConnected && at === "lot", breath = async () => { do await new Promise(done => setTimeout(done, 8)); while (on() && view.moving()); return on(); };      // (not while the rig is rolling out: that is what is being looked at)
       for (const c of near) {
         const q = RIG[c.dataset.id]; if (!on()) return; await warmRig(q);
-        for (const ids of [fitIds(q).concat(isStock(this.save) ? ["stock"] : []), this.build(q.id)]) if (!await statsAhead(q, ids, breath)) return;
+        for (const ids of [fitIds(q).concat(isStock(this.save) ? ["stock"] : []), this.build(q.id)]) if (!await IX.ahead(q, ids, breath)) return;
       }
     };
     // your row: stars first, then the last driven, and the rig in hand if it would otherwise be in neither this row nor the open tab
@@ -1018,7 +1030,7 @@ class App {
       head.append(title, bt); c.append(head);
       const times = Object.entries(l.rigs).sort((a, b) => a[1] - b[1]);
       if (times.length > 1) c.append(el("div", "sub", "By rig: " + times.map(([r, s]) => this.rigName(r) + " " + fmtTime(s)).join(" · ")));
-      if (l.flex) c.append(el("div", "sub log-flex", "Biggest flex: finished in the " + this.rigName(l.flex.rig) + " at Crawl Index " + l.flex.ci));
+      { const k = flexOf(t.id), f = l[k]; if (f) c.append(el("div", "sub log-flex", "Biggest flex: finished in the " + this.rigName(f.rig) + " at " + INDEX[menuOf(t.id)].name + " " + f.ci)); }
       if (l.score) c.append(el("div", "sub", "Best trail score: " + l.score.got + " out of " + l.score.of + (l.score.plus ? ", plus " + l.score.plus + " bonus" : "") + ", " + this.rigName(l.score.rig)));
       if (l.names.length) {
         const ul = el("ul", "log-obs");
@@ -1061,7 +1073,7 @@ class App {
     if (r.jobs) return this.jobsDone(r);
     if (r.race) return this.raceDone(r);
     if (r.rally) return this.rallyDone(r);
-    const t = this.catalog.trails.find(x => x.id === r.trail), best = this.save.best[r.trail], l = this._log(r.trail);
+    const t = this.catalog.trails.find(x => x.id === r.trail), best = this.save.best[r.trail], l = this._log(r.trail), fx = flexOf(r.trail);
     // a run with a skip in it is not a time: the obstacles driven clean still count
     const isBest = !r.skipped && (!best || !best.time || r.time < best.time);
     if (isBest) this.save.best[r.trail] = { time: Math.round(r.time), rig: r.rig };
@@ -1071,11 +1083,11 @@ class App {
       let fast = 0; const gold = r.splits.map((x, i) => { if (!had || x < old[i]) { fast++; return x; } return old[i]; });
       all[r.trail] = gold; if (isBest) this.save.best[r.trail].splits = r.splits;
       parts = { n: r.splits.length, fast: had ? fast : -1, ideal: gold.reduce((a, b) => a + b, 0) }; }
-    if (!r.skipped) { l.runs++; if (!(l.rigs[r.rig] <= r.time)) l.rigs[r.rig] = Math.round(r.time); if (r.ci && !(l.flex && l.flex.ci <= r.ci)) l.flex = { ci: r.ci, rig: r.rig }; }
+    if (!r.skipped) { l.runs++; if (!(l.rigs[r.rig] <= r.time)) l.rigs[r.rig] = Math.round(r.time); if (r.ci && !(l[fx] && l[fx].ci <= r.ci)) l[fx] = { ci: r.ci, rig: r.rig }; }
     const said = q => q.got + " out of " + q.of + (q.plus ? ", plus " + q.plus + " bonus" : ""), was = r.score && l.score, isTop = r.score && !r.kid && !(was && was.got + was.plus >= r.score.got + r.score.plus); if (isTop) l.score = { ...r.score, rig: r.rig };
     this.persist();
     const dl = el("dl", "result"), row = (a, b, cls) => { const dt = el("dt", cls, a), dd = el("dd", cls, b); dl.append(dt, dd); };
-    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); if (r.ci) row("Rig", this.rigName(r.rig) + " · Crawl Index " + r.ci + (!r.skipped && l.flex && l.flex.ci === r.ci && l.runs > 1 ? " · your lowest yet on this trail" : "")); row("Time", fmtTime(r.time) + (r.skipped ? " (not counted: " + (r.kid ? "Kid controls" : "you skipped ahead") + ")" : isBest && best && best.time ? " · new best, was " + fmtTime(best.time) : isBest ? " · first time on record" : best && best.time ? " · best " + fmtTime(best.time) : ""), "total"); if (parts) row("Parts of the lap", (parts.fast < 0 ? parts.n + " timed, yours to beat next lap" : parts.fast + " of " + parts.n + " your fastest yet") + " · ideal lap " + fmtTime(parts.ideal)); if (r.score) row("Trail score", said(r.score) + (was ? isTop ? " · new best, was " + said(was) : " · best " + said(was) : ""), "total"); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
+    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); if (r.ci) row("Rig", this.rigName(r.rig) + " · " + INDEX[menuOf(r.trail)].name + " " + r.ci + (!r.skipped && l[fx] && l[fx].ci === r.ci && l.runs > 1 ? " · your lowest yet on this trail" : "")); row("Time", fmtTime(r.time) + (r.skipped ? " (not counted: " + (r.kid ? "Kid controls" : "you skipped ahead") + ")" : isBest && best && best.time ? " · new best, was " + fmtTime(best.time) : isBest ? " · first time on record" : best && best.time ? " · best " + fmtTime(best.time) : ""), "total"); if (parts) row("Parts of the lap", (parts.fast < 0 ? parts.n + " timed, yours to beat next lap" : parts.fast + " of " + parts.n + " your fastest yet") + " · ideal lap " + fmtTime(parts.ideal)); if (r.score) row("Trail score", said(r.score) + (was ? isTop ? " · new best, was " + said(was) : " · best " + said(was) : ""), "total"); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
     this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, "Trail complete"), dl,
       (() => { const row2 = el("div", "row"); row2.append(...(this.net ? [btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn(this.seat ? "End split screen" : "Leave the room", "", () => this.leave())] : [wayBack(btn(this.place === "crawl" ? "Pick another trail" : this.place === "race" ? "Back to racing" : "Back to demolition", "key-amber", () => { this.closeSheet(); this.quit(); })), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn("Logbook", "", () => { this.closeSheet(); this.quit(); this.logbook(); })])); return row2; })(), ...(this.net ? [this._nextRow(true)] : []));
   }
