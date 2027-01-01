@@ -6,7 +6,7 @@ import * as THREE from "../vendor/three.module.min.js";
 const GRID = 16, TILES = GRID * GRID, EVERY = 30, FADE = 6;      // squares across, seconds between pictures, seconds to fade
 const NOISE = 96, BASE = 1300, WIND = new THREE.Vector2(9, 3.2);      // height of the cloud floor (m) and the wind up there (m/s)
 
-const HEAPS = { slickrock: 0.3, desert: 0.27, prairie: 0.4 };      // how much cloud stands in a clear day's sky
+const HEAPS = { slickrock: 0.3, desert: 0.27, prairie: 0.4, socal: 0.2 };      // how much cloud stands in a clear day's sky
 
 const VERT = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 // A block of noise that repeats: r billows (lumps on lumps), g and a small lumps to fray the edges with, b broad drifts.

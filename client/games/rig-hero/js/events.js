@@ -12,8 +12,11 @@ import { place as nth } from "./race-core.js";
 import { fmtStage } from "./rally.js";
 import { RIG } from "./rigs.js";
 import { drivable } from "./trip.js";
+import { feet, miles } from "./units.js";
+import { openPit } from "./pit.js";
 
 const KIND = { k3: "drag", k50: "rally", k6: "hill", k7: "hill" }, kindOf = id => KIND[id] || "circuit";
+export { kindOf };
 const EVENTS = [
   { id: "circuit", name: "Circuit", icon: "tracks", note: "Lights, then wheel to wheel round a lap or through the streets.", go: "Race" },
   { id: "hill", name: "Hill climb", icon: "trails", note: "Up a mountain road against the others, all the way to the top.", go: "Race" },
@@ -21,7 +24,6 @@ const EVENTS = [
   { id: "rally", name: "Rally", icon: "race", note: "You, a gravel stage and the clock, with pace notes.", go: "Start the stage" },
   { id: "free", name: "Free drive", icon: "free", note: "No clock and nobody to beat. Just you and the road.", go: "Drive" }
 ];
-const feet = m => Math.round(m * 3.28084 / 10) * 10, miles = m => (m / 1609.34).toFixed(1) + " mi";
 
 // The line of the road, north up, as it lies: read from the small file the paper map has of every trail (js/land.js).
 async function outline(box, id) {
@@ -33,7 +35,7 @@ async function outline(box, id) {
 }
 
 // What is on the record here: [what, by what rig]
-function record(app, t, kind) {
+export function record(app, t, kind) {
   const S = app.save, out = [];
   if (t.drag) { let q = null, by = ""; for (const [k, b] of Object.entries(S.drag || {})) if (k.endsWith(":1") && b && b.et && (!q || b.et < q.et)) { q = b; by = k.split(":")[0]; } return q ? [["Best quarter mile", q.et.toFixed(2) + " s", app.rigName(by)]] : []; }
   if (t.rally) { const b = (S.rally || {})[t.id]; return b && b.time ? [["Best time", fmtStage(b.time), b.rig ? app.rigName(b.rig) : ""]] : []; }
@@ -46,13 +48,13 @@ export function eventScreen(app, pick) {
   const R = app._raceSave(), list = EVENTS, maps = app.catalog.trails.filter(t => t.built && menuOf(t.id) === "race");
   const of = e => e.id === "free" ? maps : maps.filter(t => kindOf(t.id) === e.id); app._editOff(); app.state = "menu"; app.mode = ""; app.cruise = false; app._in("race");
   const now = list.find(e => e.id === (pick || R.event)) || list[0]; if (R.event !== now.id) { R.event = now.id; app.persist(); }
-  const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => app.home()), el("h2", null, "Pick your event"), btn("Map", "key-small", () => { app.save.tripList = false; app.pickTrail("TRK", true); }));
+  const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => app.home()), el("h2", null, "Pick your event"), btn("Map", "key-small", () => { app.save.pitList = false; app.persist(); openPit(app); }));
   const kinds = el("div", "events"); kinds.setAttribute("role", "radiogroup"); kinds.setAttribute("aria-label", "Kind of event");
   for (const e of list) { const n = of(e).length; if (!n) continue; const b = el("button", "event-card"); b.type = "button"; b.dataset.id = e.id; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(e === now)); b.append(icon(e.icon), el("b", null, e.name), el("small", null, n + (n === 1 ? " map" : " maps")));
     b.onclick = () => { eventScreen(app, e.id); const q = app.menu.querySelector('.event-card[data-id="' + e.id + '"]'); if (q) q.focus({ preventScroll: true }); }; kinds.append(b); }
-  const races = now.id === "circuit" || now.id === "hill", say = el("div", "event-say"); say.append(el("p", null, now.note)); if (races) say.append(btn(R.n + (R.n === 1 ? " opponent" : " opponents") + " · " + LEVELS[R.level].name, "key-small", () => app.raceScreen("", () => eventScreen(app, now.id))));
+  const races = now.id === "circuit" || now.id === "hill", say = el("div", "event-say"); say.append(el("p", null, now.note)); if (races) say.append(btn(R.n + (R.n === 1 ? " opponent" : " opponents") + " · " + LEVELS[R.level].name + (now.id === "circuit" && R.end === "full" ? " · " + (R.laps || 1) + (R.laps > 1 ? " laps" : " lap") : ""), "key-small", () => app.raceScreen("", () => eventScreen(app, now.id))));
   const cards = el("div", "track-cards"); for (const t of of(now)) {
-    const c = el("article", "panel track"), map = el("div", "outline"), body = el("div", "body"), facts = el("div", "facts"); c.dataset.id = t.id; body.append(el("h3", null, t.name)); facts.append(el("b", null, miles(t.built.length)), t.built.gain > 60 ? " · " + feet(t.built.gain).toLocaleString("en-US") + " ft of climbing" : ""); body.append(facts);
+    const c = el("article", "panel track"), map = el("div", "outline"), body = el("div", "body"), facts = el("div", "facts"); c.dataset.id = t.id; body.append(el("h3", null, t.name)); facts.append(el("b", null, miles(t.built.length)), t.built.gain > 60 ? " · " + feet(t.built.gain, 10) + " of climbing" : ""); body.append(facts);
     const rec = record(app, t, now.id); for (const [what, q, by] of rec) { const p = el("p", "rec"); p.append(el("span", null, what + " "), el("b", null, q), by ? el("i", null, by) : ""); body.append(p); } if (!rec.length) body.append(el("p", "rec none", "No time here yet"));
     const ok = !races || drivable({ mode: "race" }, t), go = btn(now.go, "key-amber", () => { app.mode = races && ok ? "race" : ""; app.cruise = now.id === "free"; app.trip = null; app.drive(t.id); }); go.setAttribute("aria-label", now.go + ", " + t.name); c.append(map, body, go); cards.append(c); outline(map, t.id);
   }

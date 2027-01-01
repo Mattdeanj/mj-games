@@ -26,7 +26,13 @@ export function feedback(g,playState){
   const s=g.veh.tracks,t=g.veh.time,P=g.input.pads;
   for(const e of s.events){
     play(g.sound,e.type,e.power);P?.pulse(e.power,e.type==="impact"?170:70);
-    if(e.type==="land"||e.type==="impact"){
+    if(e.type==="impact"&&s.ride){
+      // A fist through a roof: sparks off the metal, a ring of dust, and the view jumps with it.
+      const a=s.yaw,x=g.veh.p[0]+sin(a)*.36,y=g.veh.p[1]-g.veh.cgH+.05,z=g.veh.p[2]-cos(a)*.36,V=g.veh.v,R=Math.random;
+      for(let i=0;i<22;i++){const b=R()*6.283,k=2+R()*5;g.parts?.emit(x,y,z,V[0]+cos(b)*k,V[1]+1.5+R()*4,V[2]+sin(b)*k,1,.72+R()*.2,.32,1,.035+R()*.03,.25+R()*.3,9.8,0);}
+      for(let i=0;i<14;i++){const b=i*.449;g.parts?.emit(x,y,z,V[0]+cos(b)*3.4,V[1]+.5,V[2]+sin(b)*3.4,.74,.72,.7,.45,.16,.34,.2,2.2);}
+      if(!playState.reduced)playState.recoil=.07;
+    }else if(e.type==="land"||e.type==="impact"){
       const [x,y,z]=g.veh.p;
       for(let i=0;i<10;i++)g.parts?.emit(x,y-.73,z,cos(i*2.4)*2,1+i*.17,sin(i*2.4)*2,.68,.54,.38,.4,.32,.56,.14,1.5);
     }

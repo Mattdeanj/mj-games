@@ -1,3 +1,4 @@
+import { steady, steadyJson } from "./steady.js";
 import { Ruin } from "./ruin.js";
 import { RuinLink } from "./ruin-link.js";
 import { sportsBank, warmSports } from "./sports-six.js";
@@ -87,6 +88,7 @@ import { Clouds } from "./clouds-high.js";
 import { SHINE, Surround } from "./shine.js";
 import { roadLook } from "./ground-high.js";
 import { Hud, fmtTime } from "./hud.js";
+import { miles } from "./units.js";
 import { Rally } from "./rally.js";
 import { RallyDay } from "./rally-day.js";
 import { FarWoods } from "./far-woods.js";
@@ -109,7 +111,7 @@ const DATA = new URL("../data/", import.meta.url).href;
 // (in half a split screen the other half wants the same file: it is fetched once, and each takes a copy)
 let shareFiles = null;
 const bytes = async url => shareFiles ? new Uint8Array(await shareFiles(url, () => fetchBytes(url))) : fetchBytes(url);
-async function fetchBytes(url) { const r = await fetch(url); if (!r.ok) throw new Error("Couldn't load " + url.split("/").pop() + " (" + r.status + ")"); return new Uint8Array(await r.arrayBuffer()); }
+const fetchBytes = async url => new Uint8Array(await steady(url));
 // The phone copy bundles a trail's files a few to a file (tools/rig-hero/artifact.mjs): meta.bundles maps a file name to
 // [bundle, offset, length]. Without that map every file is fetched under its own name.
 // `read.ahead(files)` starts fetching files that are about to be asked for, all at once: the trail's far ground, its mid
@@ -125,7 +127,7 @@ export function reader(dir, meta) {
 // What a trail needs before it can be driven: its far ground, its picture and the ground round the start.
 const firstFiles = meta => [meta.far.file, ...meta.mid.packs.map(p => p.h), meta.color && meta.color.file, meta.city && meta.city.file, ...meta.near.packs.filter(p => p.s0 < 700).flatMap(p => [p.h, p.s])];
 // The trail on the Drive button, brought down while the start screen stands (js/home.js): into the browser's cache, not kept in memory.
-export async function trailAhead(id) { const dir = DATA + groundOf(id) + "/", meta = await (await fetch(dir + "meta.json")).json(), read = reader(dir, meta), files = firstFiles(meta).filter(Boolean); for (const f of files) await read(f); }
+export async function trailAhead(id) { const dir = DATA + groundOf(id) + "/", meta = await steadyJson(dir + "meta.json"), read = reader(dir, meta), files = firstFiles(meta).filter(Boolean); for (const f of files) await read(f); }
 export const picture = (data, type = "image/jpeg") => photo(data, type);
 
 // The views the Camera key steps through, in this order. `orbit` views circle the rig: a finger on the view (or the right
@@ -181,7 +183,7 @@ export class Game {
     plainDrivers(this.settings.quality === "low");
     // the rigs do not wait for the map: their models come down while it is read
     const rigP = loadRig(this.rig, { low: this.settings.quality === "low", kit: this.kit }), rig2P = this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low", kit: this.kit }).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
-    const meta = await (await fetch(dir + "meta.json")).json(); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; } if (this.huntSetup) { meta.place = HUNT; meta.name = "Hunted"; } if (HEISTS[this.trailId]) { meta.place = this.trailId; meta.name = HEISTS[this.trailId][1]; } if (this.derbySetup) meta.clay = true;
+    const meta = await steadyJson(dir + "meta.json"); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; } if (this.huntSetup) { meta.place = HUNT; meta.name = "Hunted"; } if (HEISTS[this.trailId]) { meta.place = this.trailId; meta.name = HEISTS[this.trailId][1]; } if (this.derbySetup) meta.clay = true;
     const placeP = meta.play && meta.play.kingdom ? import("./kingdom.js") : null; if (placeP) placeP.catch(() => {});      // (a place with a file of its own: nobody else waits for it)
     const read = reader(dir, meta), world = this.world = new World(meta, read);
     read.ahead(firstFiles(meta)); if (this.app.logStart && !this.derbySetup && !this.huntSetup && !kept) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
@@ -203,12 +205,12 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 90000);
     // the arena is a night show under its lights unless a time of day has been chosen in Settings
     const [tod, weather] = this._hour();
-    this.sky = buildSky(scene, r, meta.biome, tod, weather, this.settings.quality === "low");
+    this.sky = buildSky(scene, r, meta.sky || meta.biome, tod, weather, this.settings.quality === "low");
     if (this.settings.quality === "high") this.between = new Between();
-    if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.biome, CALM, +this.app.params.get("clouds") || (POCKET ? 1024 : 2048));
+    if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.sky || meta.biome, CALM, +this.app.params.get("clouds") || (POCKET ? 1024 : 2048));
     this._fall();
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(4096); { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
-    if (this.settings.quality === "medium") { const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(4096, 4096, Object.assign(near, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm): 96 MB, not 128, and the shadows it draws are the same
+    if (this.settings.quality === "medium") { const near = { format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(4096, 4096, Object.assign(near, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm) and holding the same 16 bits (js/sun-cascade.js): 64 MB, not 128, and the shadows it draws are the same
     NATURAL.value = this.settings.quality === "high" ? 1 : 0; r.toneMappingExposure = this.settings.quality === "high" ? 1.0 : 0.82;
     if (this.settings.quality === "high") { this.cascade = new SunCascade(scene, this.sky); this._bright(); }      // more sun and less sky than the other settings: the shade under things is drawn here, so it need not be faked
     this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0", this.settings.quality === "low", this.settings.quality === "high");
@@ -424,19 +426,24 @@ export class Game {
   start(quiet) {
     this.running = true; this.last = performance.now();
     const m = this.world.meta; this.setKid(!!this.settings.kid); if (quiet) return void requestAnimationFrame(this._frame);
-    if (this.race && this.race.setup) { this.race.begin(); this.hud.flash("Race · " + m.name, "Lights, then go. First to the finish " + (this.race.fin >= (this.world.finishS || this.world.length) - 9 ? "at the end of the trail" : "gate, " + ((this.race.fin - (this.world.startS || 0)) / 1609.34).toFixed(1) + " miles on")); }
+    if (this.race && this.race.setup) { this.race.begin(); this.hud.flash("Race · " + m.name, "Lights, then go. " + (this.race.road ? this.race.laps + " laps, first over the line." : "First to the finish " + (this.race.fin >= (this.world.finishS || this.world.length) - 9 ? (m.paved && m.paved.loop ? "at the end of the lap" : m.paved ? "at the end of the road" : "at the end of the trail") : "gate, " + miles(this.race.fin - (this.world.startS || 0), { long: true }) + " on"))); }
     else if (this.heist) this.heist.begin(); else if (this.hunted) this.hunted.begin();
     else if (this.jobs) this.hud.flash(this.net ? "Recovery jobs together" : "Recovery jobs", m.name + " · " + this.jobs.list.length + (this.jobs.list.length > 1 ? " rigs to pull out" : " rig to pull out"));
     else if (this.derby) { if (!this.net) this.hud.flash("Demolition derby", this.derby.slogan); }
-    else this.hud.flash(m.name, m.arena ? "Ramps, crush cars and a freestyle clock" : this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
+    else this.hud.flash(m.name, m.arena ? "Ramps, crush cars and a freestyle clock" : (m.state === "TRK" ? "" : this.app.stateName(m.state) + " · ") + miles(m.length, { long: true }));
     const P = (this.app.seat || document.body.classList.contains("pad")) && this.input.pads; this.hud.tip(this.rig.ranger ? this.input.pads?.connected ? (q => "Left stick runs. " + q("handbrake") + " jumps, press it again in the air to fly, hold it to climb. " + q("special") + " comes down. " + q("brake") + " boosts, " + q("gas") + " or " + q("up") + " fires the laser.")(a => this.input.pads.label(a)) : this.hud.fingers ? "Full stick sprints. Tap Jump, then tap it again in the air to fly. Hold Up and Down for height, tap Boost to go fast. Hold Laser to shoot, and slide on it to aim." : "WASD runs, Shift sprints. Space jumps, press it again in the air to fly. Space or E up, Q down, Shift to boost. F or the mouse button fires. Drag the view to aim." : this.sling ? this.input.pads?.connected ? (q => "Take turns with " + q("brake") + " and " + q("gas") + " to swing, look up to climb. Hold both and release to launch. " + q("handbrake") + " jumps, held in the air it dives. Let go of the stick by a ledge to perch. " + q("winch") + " punches.")(a => this.input.pads.label(a)) : this.hud.fingers ? "Take turns with L and R to swing, swipe to look up and climb. Jump mid-swing to leap, hold it to dive. Let go of the stick by a ledge to perch. Hold both, then release to launch." : "WASD · Q/E in turn to swing, look up to climb · Hold both and release to launch · Space jump, hold it in the air to dive · Let go of the keys by a ledge to perch · X punch" : this.rig.beast ? this.hunt.tip(P && P.connected ? P : null, !matchMedia("(pointer: coarse)").matches) : this.veh.tool && !this.rig.morph ? this.digs.tip(P && P.connected ? P : null, !matchMedia("(pointer: coarse)").matches) : P && P.connected ? this.flies ? this._flyTip(P) : this.walks ? this._walkTip(P) : P.label("gas") + " is gas, " + P.label("brake") + " brakes and reverses. " + extras(this, P).map(([b, n]) => b + " " + n + ". ").join("") + "Hold " + P.label("rig") + " for the rest of the rig's controls." : matchMedia("(pointer: coarse)").matches ? this.flies ? this._flyTip() : this.walks ? this._walkTip() : this.rig.cannon ? "Steer left, pedals right. Hold the brake to reverse. Drag the view to aim, then tap Cannon or Guns." : "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : this.flies ? this._flyTip(null, true) : this.walks ? this._walkTip(null, true) : "W A S D or the arrow keys to drive. Hold S to reverse. " + (this.rig.cannon ? "Drag the view to aim, F to fire." : "The rig's controls are bottom left."), 8);
     if (this.rally) this.rally.greet();
     requestAnimationFrame(this._frame);
   }
 
+  // A picture that fails is tried again at the next; a second's worth in a row, and the player is asked (App.stuck).
   _frame(now) {
     if (!this.running) return;
-    requestAnimationFrame(this._frame);
+    requestAnimationFrame(this._frame); if (this.stopped) { this.last = now; return; }      // (stopped: the chip has let go of the picture)
+    this.bad = (this.bad || 0) + 1; if (this.bad > 60) { this.bad = 0; return this.app.stuck(); }
+    this._one(now); this.bad = 0;
+  }
+  _one(now) {
     let dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now;      // (a frame can carry a time from before start() ran: the rig then stood dead until it was made up)
     if (this.app.hooks && this.app.hooks.dt) dt = this.app.hooks.dt;
     if (this.replay && this.replay.on && this._again(dt, now)) return;      // the last knockout once more: everything else stands still
@@ -514,11 +521,12 @@ export class Game {
     this.pi = w.stayOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); let off = this.offRoad = w.nd;
     if (w.cut) { this.obCut = true; this.skipped = true; }      // it drove on past a loop of the route: what stands in the loop was not driven
     if (off < 30 || this.play) this.s = w.ns;
-    if (this.cruise && w.meta.paved && w.meta.paved.loop && off < 30) { const o = w.pathAt(this.s, this._co || (this._co = {})), on = Math.sin(v.heading()) * o.hx - Math.cos(v.heading()) * o.hz; const L = w.lapL || w.length, to = s => { this.s = Math.max(0, Math.min(w.length, s)); this.pi = 0; while (this.pi < w.ps.length - 1 && w.ps[this.pi] < this.s) this.pi++; }; if (this.s > w.length - 5 && on > 0) { to(this.s - L); this.secNext = 0; } else if (this.s < 3 && on < 0 && v.fwdSpeed > 0.5) to(this.s + L); }      // free drive: round and round, either way
+    if (this.cruise && w.meta.paved && w.meta.paved.loop && off < 30) { const o = w.pathAt(this.s, this._co || (this._co = {})), on = Math.sin(v.heading()) * o.hx - Math.cos(v.heading()) * o.hz; const L = w.lapL || w.length, to = s => this.along(s); if (this.s > w.length - 5 && on > 0) { to(this.s - L); this.secNext = 0; } else if (this.s < 3 && on < 0 && v.fwdSpeed > 0.5) to(this.s + L); }      // free drive: round and round, either way
+    if (this.race && this.race.road) this.race.around();
     // turned round and driving the trail back: how far, up to BACK_M (Back to trail then sets the rig down facing that way)
     if (off < 8 && !this.play && v.fwdSpeed > 0.5) { const o = w.pathAt(this.s, this._bo || (this._bo = {})), h = v.heading(), on = Math.sin(h) * o.hx - Math.cos(h) * o.hz; if (Math.abs(on) > 0.5) this.backM = Math.max(0, Math.min(BACK_M, this.backM - Math.sign(on) * v.fwdSpeed * dt)); }
     if (w.pit) { const o = this._pitS(); if (o >= 0) { this.s = o; this.pi = Math.min(w.px.length - 1, Math.round(o / w.meta.pathStep)); off = 0; } }
-    if (w.meta.roam) w.roam(this.convoy ? [[this.veh.p[0], this.veh.p[2]], [this.convoy.veh.p[0], this.convoy.veh.p[2]]] : [[this.veh.p[0], this.veh.p[2]]]); else w.want(this.s);
+    w.nap(); if (w.meta.roam) w.roam(this.convoy ? [[this.veh.p[0], this.veh.p[2]], [this.convoy.veh.p[0], this.convoy.veh.p[2]]] : [[this.veh.p[0], this.veh.p[2]]]); else w.want(this.s);
     // a circuit: name each part of the lap as the rig comes into it
     if (w.sections && !this.heist && !this.done && !brawl) { const i = this.secNext || 0, q = w.sections[i]; if (q && this.s >= q.s0 - 5) { this.secNext = i + 1; if (this.cruise) this.hud.flash(q.name, ""); else if (i && !this.rally) { const sp = this._split(i - 1); this.hud.flash(q.name, sp.indexOf("vs best") > 0 ? sp.slice(3) : "Part " + (i + 1) + " of " + w.sections.length + sp); } } }
     // the body on the rock: for the sound, the marks and how cleanly an obstacle was driven (rub.js)
@@ -560,7 +568,7 @@ export class Game {
     if (this.rally && !brawl) this.rally.update(dt);
     if (this.drag) { if (!brawl) this.drag.update(dt); }
     else if (this.arena) this.arena.update(dt);
-    else if (!this.done && !brawl && !this.play && !this.heist && !this.hunted && !this.cruise && this.s >= (this.race && this.race.finish || w.finishS)) this._finish();
+    else if (!this.done && !brawl && !this.play && !this.heist && !this.hunted && !this.cruise && (this.race && this.race.road ? this.race.at >= this.race.fin - 1e-6 : this.s >= (this.race && this.race.finish || w.finishS))) this._finish();
     // the ground under the hands (feel.js): a controller if there is one in use, else a phone that can vibrate
     this.feel.quiet = !!(this.input.pads && this.input.pads.connected) || !!this.done;
     this.feel.step(v, dt, !v.ev && v.rpm > 0.985 && Math.abs(inp.drive) > 0.5);
@@ -572,7 +580,7 @@ export class Game {
             else if (e.type === "sway-auto") { this.hud.say("Sway bar reconnected at speed.", 3); this.hud.sync(); }
             // a clutch box leant on at a standstill; and, once a drive, how much the height is costing this engine
             else if (e.type === "stall" && e.why === "lug") this.hud.say("Stalled it. Less load or more revs: back off and take a run, or use a lower gear.", 3.5);
-            else if (e.type === "thin-air") this.hud.tip("Thin air at " + (Math.round(e.ft / 100) * 100).toLocaleString() + " ft: the engine is down " + Math.round(e.loss * 100) + "%.", 4);
+            else if (e.type === "thin-air") this.hud.tip("Thin air at " + (this.settings.units === "km" ? (Math.round(e.ft / 328.1) * 100).toLocaleString("en-US") + " m" : (Math.round(e.ft / 100) * 100).toLocaleString("en-US") + " ft") + ": the engine is down " + Math.round(e.loss * 100) + "%.", 4);
     }
     v.events.length = 0;
     if (this.aim && v.speed > 3) { this.aim = false; this.hud.sync(); this.hud.say("Winch put away: stop to place the line.", 2.5); }      // the view goes back to the rig
@@ -658,7 +666,7 @@ export class Game {
     this.hintCool -= dt;
     if (this.heat || this.heist || this.hunted) return;      // trail advice (lockers, low range, boards) is no use in the pit, and a locked axle there only steers worse
     this.coach.watch(dt, v, inp.drive, this.busy > 0, this.arena || this.play ? undefined : this.s);
-    if (off > 45 && !this.arena && !this.play && !this.city) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.tip("You're off the trail. Back to trail (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
+    if (off > 45 && !this.arena && !this.play && !this.city) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.tip("You're off the " + this.wayWord + ". Back to " + this.wayWord + " (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
     if (this.hintCool > 0 || this.done || this.rally && this.rally.holding) return;
     const mate = this._mate(), pulled = this.convoy && this.convoy.strap && this.convoy.pulling;
     const touch = this.hud.fingers, K = k => touch ? "" : " (" + k + ")";
@@ -851,9 +859,9 @@ export class Game {
     else this._spawn(toCheckpoint ? this.checkS : past ? Math.min(this.world.length - 10, this.s + 10) : Math.max(0, this.s - 6), false, past ? 1 : 0);
     this.hud.sync();
     // in a race the cost is real seconds standing still, the same as the computer's rigs pay
-    if (racing && (past || RESET_HOLD > 0)) return this._busy(past ? SPOT_HOLD : RESET_HOLD, past ? "Spotted through: held " + SPOT_HOLD + " seconds" : "Back on the trail: held " + RESET_HOLD + " seconds");
-    if (racing) return this.hud.say("Back on the trail.", 2);
-    this.hud.say(past ? "Spotted through: set down just past it." : free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
+    if (racing && (past || RESET_HOLD > 0)) return this._busy(past ? SPOT_HOLD : RESET_HOLD, past ? "Spotted through: held " + SPOT_HOLD + " seconds" : "Back on the " + this.wayWord + ": held " + RESET_HOLD + " seconds");
+    if (racing) return this.hud.say("Back on the " + this.wayWord + ".", 2);
+    this.hud.say(past ? "Spotted through: set down just past it." : free ? "Towed back to the " + this.wayWord + "." : "Back on the " + this.wayWord + ". 30 seconds added.", 3);
   }
   // The trail score is shown: switched on in Settings, and this is a trail with obstacles driven for itself.
   scoring() { return !!(this.settings.score && this.card.n && !this.jobs && !this.play && !(this.race && this.race.on)); }
@@ -1013,6 +1021,8 @@ export class Game {
   }
   // the obstacle the rig is at or in, if any
   obNow() { const ob = this.world.obstacles[this.obNext]; return ob && this.s > ob.s0 - 4 && this.s < ob.s1 + 6 ? ob : null; }
+  // what you drive on, in words: the lap, the town and the pass are a road
+  get wayWord() { return this.world.meta.paved ? "road" : "trail"; }
   _len(m) { return this.settings.units === "km" ? Math.round(m) + " m" : Math.round(m * 3.281 / 5) * 5 + " ft"; }
   // Winch aiming: where the tap's line of sight meets the ground becomes the anchor, if the line can reach it.
   _aimAt(e) {
@@ -1105,7 +1115,7 @@ export class Game {
         this.hud.say(r.name + " hooked a strap to you" + (r.pulling ? " and can pull you." : ". You are in front."), 5);
       } else if (e.kind === "unstrap") { if (r.strap) { r.unstrap(false); this.hud.say(r.name + " took the strap off.", 3); } }
       else if (e.kind === "conquer" && e.text) this.hud.news(r.name + " conquered " + e.text + ".", 3);
-      else if (e.kind === "finish" && e.n) { r.over = Math.max(1, r.s); this.hud.news(r.name + " finished the trail" + (e.n[1] ? "." : " in " + fmtTime(e.n[0]) + "."), 5); }
+      else if (e.kind === "finish" && e.n) { r.over = Math.max(1, r.s); this.hud.news(r.name + " finished" + (this.wayWord === "road" ? "" : " the trail") + (e.n[1] ? "." : " in " + fmtTime(e.n[0]) + "."), 5); }
       this.hud.sync();
     };
     if (!this.drag && !this.arena && !this.jobs && !this.raceSetup && !this.hunted && !this.heistSetup) this.regroup = new Regroup(this);
@@ -1184,7 +1194,7 @@ export class Game {
     for (let ob; (ob = this.world.obstacles[this.obNext]) && ob.s1 < c.s - back;) this.obState[this.obNext++] = "skip";
     { const ob = this.world.obstacles[this.obNext]; if (ob && c.s - back > ob.s0 - 4) this.obHelp = true; }
     this.skipped = true; this._spawn(Math.max(0, c.s - back), true); this.hud.sync();
-    this.hud.say("You are with " + c.name + ", part way down the trail. This run will not count as a time.", 5);
+    this.hud.say("You are with " + c.name + ", part way down the " + this.wayWord + ". This run will not count as a time.", 5);
   }
   // A rig on legs, in its own driver's hands: one stick for the way it goes, and one that aims.
   _walkTip(P, keys) { return P ? "Left stick walks any way you push it, right stick aims. " + gunLabel(this, P, 0) + " heavy laser, " + gunLabel(this, P, 1) + " green lasers, " + gunLabel(this, P, 2) + " grenades." : keys ? "W A S D walks, any direction. The arrow keys or a drag aim. F heavy laser, R green lasers, B grenades." : "Left stick walks any way you push it. The right one aims, or drag the screen."; }
@@ -1296,21 +1306,27 @@ export class Game {
   // keeps its own splits). A lap with a skip or a change of rig in it is not timed. Returns "" when there is nothing to say.
   _split(j) {
     const sp = this.splits || (this.splits = []), t0 = this.splitT || 0;
-    sp[j] = this.clock - t0; this.splitT = this.clock;
+    const on = this.clock - (this.lap0 || 0); sp[j] = this.clock - t0; this.splitT = this.clock;
     if (this.skipped || this.drag) return "";
     const sv = this.app.save || {}, ref = sv.best && sv.best[this.trailId] && sv.best[this.trailId].splits, gold = sv.sect && sv.sect[this.trailId];
     let note = " · " + sp[j].toFixed(1) + " s";
     if (gold && gold[j] > 0 && sp[j] < gold[j]) note += " (fastest)";
     if (ref && ref.length > j) { let was = 0, ok = true; for (let k = 0; k <= j; k++) { if (!(ref[k] > 0) || sp[k] === undefined) ok = false; was += ref[k]; }
-      if (ok) { const d = this.clock - was; note += " · " + (d < 0 ? "−" : "+") + Math.abs(d).toFixed(1) + " vs best lap"; } }
+      if (ok) { const d = on - was; note += " · " + (d < 0 ? "−" : "+") + Math.abs(d).toFixed(1) + " vs best lap"; } }
     return note;
   }
+  // The lap is over: what each part of it took, or null if one of them was not driven.
+  lapSplits() {
+    if (!this.world.sections || this.drag || this.rally) return null;
+    const n = this.world.sections.length; this._split(n - 1); const sp = this.splits; if (sp.length !== n) return null; for (let k = 0; k < n; k++) if (!(sp[k] >= 0)) return null; return sp.map(x => Math.round(x * 10) / 10);
+  }
+  // Another place on the line for a rig that has not moved: where a track's end meets its beginning.
+  along(s) { const w = this.world; this.s = Math.max(0, Math.min(w.length, s)); this.pi = 0; while (this.pi < w.ps.length - 1 && w.ps[this.pi] < this.s) this.pi++; }
   _finish() {
     this.done = true;
     if (this.race && this.race.on) this.race.crossed();
-    let splits = null;
-    if (this.world.sections && !this.drag && !this.rally) { const n = this.world.sections.length; this._split(n - 1); const sp = this.splits; let ok = sp.length === n; for (let k = 0; k < n; k++) if (!(sp[k] >= 0)) ok = false; if (ok) splits = sp.map(x => Math.round(x * 10) / 10); }
-    this.result = { heist: this.heist ? this.heist.result() : null, hunted: this.hunted ? this.hunted.result() : null, jobs: this.jobs ? this.jobs.result() : null, race: this.race && this.race.state === "over" ? this.race.result() : null, trail: this.trailId, rig: this.rig.id, ci: ["race", "heist"].includes(menuOf(this.trailId)) ? INDEX.race.stats(this.rig, [...this.gear]).score : this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, kid: !!this.kidRun, time: this.clock, resets: this.resets, length: this.world.startS ? this.world.finishS - this.world.startS : this.world.length, obstacles: this.world.obstacles.length, score: this.scoring() ? this.card.total() : null, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length, splits, rally: this.rally ? this.rally.result() : null };
+    const splits = this.race && this.race.road ? null : this.lapSplits();      // (laps: each was kept as it ended)
+    this.result = { road: !!this.world.meta.paved, lap: !!(this.world.meta.paved && this.world.meta.paved.loop), heist: this.heist ? this.heist.result() : null, hunted: this.hunted ? this.hunted.result() : null, jobs: this.jobs ? this.jobs.result() : null, race: this.race && this.race.state === "over" ? this.race.result() : null, trail: this.trailId, rig: this.rig.id, ci: ["race", "heist"].includes(menuOf(this.trailId)) ? INDEX.race.stats(this.rig, [...this.gear]).score : this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, kid: !!this.kidRun, time: this.clock, resets: this.resets, length: this.world.startS ? this.world.finishS - this.world.startS : this.world.length, obstacles: this.world.obstacles.length, score: this.scoring() ? this.card.total() : null, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length, splits, rally: this.rally ? this.rally.result() : null };
     if (this.net && !this.jobs && !this.raceSetup) this.net.event("finish", { n: [Math.round(this.clock), this.skipped ? 1 : 0] });
     const r = this.result; setTimeout(() => { if (this.done && this.result === r && !this.gone) this.app.finished(r); }, 1600);      // (not when a new race or the next trail has begun by then)
   }

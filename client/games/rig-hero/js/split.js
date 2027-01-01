@@ -16,6 +16,7 @@
 //  - RoomNet: the same link with a room behind it, for two computers with a split screen each (or one with a friend who
 //    drives alone). Each driver has a seat of their own in the room, so the server and the friends see nothing new; the two
 //    on this computer still talk to each other directly.
+import { mend } from "./save.js";
 import { pull, padType, TYPE_NAME } from "./gamepad.js";
 import { Net, serverBase, slotOf, canHost, PIT, placeIn } from "./net.js";
 import { serverLine } from "./friends.js";
@@ -143,7 +144,8 @@ class Seat {
   // What this half starts from: its own save; the first time, player 1 has a copy of the Garage this device already has.
   save() {
     const own = this.split.app.save; let s = null; try { s = JSON.parse(localStorage.getItem(this.key) || "null"); } catch (e) { /* private mode */ }
-    if (!s) { s = this.n === 1 ? JSON.parse(JSON.stringify({ rig: own.rig, gear: own.gear, fit: own.fit, stock: own.stock })) : { rig: "ford-bronco" }; s.gearMine = 1; s.settings = { hideActs: true, pad: this.n === 1 ? JSON.parse(JSON.stringify(this.split.app.settings.pad || {})) : {}, touchSteer: this.split.app.settings.touchSteer }; }
+    if (s) s = mend(s);
+    if (!s) { s = this.n === 1 ? JSON.parse(JSON.stringify({ rig: own.rig, gear: own.gear, kits: own.kits, fit: own.fit, stock: own.stock })) : { rig: "ford-bronco" }; s.gearMine = 1; s.settings = { hideActs: true, pad: this.n === 1 ? JSON.parse(JSON.stringify(this.split.app.settings.pad || {})) : {}, touchSteer: this.split.app.settings.touchSteer }; }
     s.settings = Object.assign({}, s.settings, this.split.shared(), { kid: !!this.split.cfg.kid[this.n - 1] }); return s;
   }
   // Kid controls belong to one player: set on the join screen, or in that half's own Settings, which is remembered here.

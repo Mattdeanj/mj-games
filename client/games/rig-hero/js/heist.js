@@ -48,7 +48,7 @@ export class Heist {
   make(o) { return new Chase(o); }
   // the chase itself, and everything that stands in the city for it
   _open(S) {
-    const g = this.g, low = this.low, c = this.chase = this.make({ level: S.level, city: g.city, world: this.w, data: g.city.data, seed: S.seed, job: S.job, big: S.big, plan: S.plan, gadget: S.gadget, crew: S.crew, habits: S.habits, most: low ? 3 : POCKET ? 4 : 5, safe: !!g.settings.kid, me: () => g.veh, say: (k, x) => this._told(k, x) });
+    const g = this.g, low = this.low, c = this.chase = this.make({ level: S.level, city: g.city, world: this.w, data: g.city.data, town: groundOf(g.trailId), seed: S.seed, job: S.job, big: S.big, plan: S.plan, gadget: S.gadget, crew: S.crew, habits: S.habits, most: low ? 3 : POCKET ? 4 : 5, safe: !!g.settings.kid, me: () => g.veh, say: (k, x) => this._told(k, x) });
     this.piles = new Map(); this.drawn = []; c.ready = c.roads.edges.length > 0; this._stage(); if (!c.shadow || c.inside) { this.visit = new Visit(this); this.going = this.visit.make().catch(e => console.error(e)); }      // (the room they work in: js/heist-visit.js)
   }
   // the rig stands at the way in that was planned; or, back in another rig, where the last one was left
@@ -195,7 +195,7 @@ export class Heist {
   }
   // Streets round you, turned the way you look: the police in red and blue, gold in amber, roadblocks as bars. What is farther off sits on the rim.
   _radar() {
-    const cv = this.map, c = this.chase, g = this.g, v = g.veh; if (!cv) return; const x = cv.getContext("2d"), S = cv.width, H = S / 2, reach = RADAR * (1 + 0.6 * c.sk("lookout")), k = (H - 7) / reach, px = v.p[0], pz = v.p[2], a = -(g.camYaw != null ? g.camYaw : v.heading()), ca = Math.cos(a), sa = Math.sin(a), at = (X, Z) => { const dx = (X - px) * k, dz = (Z - pz) * k; return [H + dx * ca - dz * sa, H + dx * sa + dz * ca]; };
+    const cv = this.map, c = this.chase, g = this.g, v = g.veh; if (!cv) return; const x = cv.getContext("2d"), S = cv.width, H = S / 2, reach = RADAR * (1 + 0.6 * c.sk("lookout")) * (c.has("police-scanner") ? 1.5 : 1), k = (H - 7) / reach, px = v.p[0], pz = v.p[2], a = -(g.camYaw != null ? g.camYaw : v.heading()), ca = Math.cos(a), sa = Math.sin(a), at = (X, Z) => { const dx = (X - px) * k, dz = (Z - pz) * k; return [H + dx * ca - dz * sa, H + dx * sa + dz * ca]; };
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S, S); x.save(); x.beginPath(); x.arc(H, H, H - 3, 0, 7); x.fillStyle = "rgba(12,13,15,.82)"; x.fill(); x.clip(); x.strokeStyle = "#6b6f76"; x.lineCap = "round"; const R = c.roads, seen = new Set(), C0 = Math.floor((px - reach) / 32), C1 = Math.floor((px + reach) / 32), D0 = Math.floor((pz - reach) / 32), D1 = Math.floor((pz + reach) / 32);
     for (let i = C0; i <= C1; i++) for (let j = D0; j <= D1; j++) { const l = R.grid.get((i + 32768) * 65536 + (j + 32768)); if (l) for (const q of l) seen.add(q); } for (const w of [0, 1]) { x.strokeStyle = w ? "#6b6f76" : "#767a81"; x.lineWidth = w ? 9 : 5; x.beginPath(); for (const q of seen) { const e = R.edges[q]; if ((e.w > 13 ? 1 : 0) !== w) continue; const A = at(R.x[e.a], R.z[e.a]), B = at(R.x[e.b], R.z[e.b]); x.moveTo(A[0], A[1]); x.lineTo(B[0], B[1]); } x.stroke(); }
     const dot = (X, Z, r, col, rim) => { let [u, w] = at(X, Z); const d = Math.hypot(u - H, w - H), m = H - 11; if (d > m) { if (!rim) return; u = H + (u - H) * m / d; w = H + (w - H) * m / d; } x.fillStyle = col; x.strokeStyle = "#0c0d0f"; x.lineWidth = 3; x.beginPath(); x.arc(u, w, r, 0, 7); x.stroke(); x.fill(); };

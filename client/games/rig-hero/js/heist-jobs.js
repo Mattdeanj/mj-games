@@ -5,6 +5,7 @@ import { Vehicle } from "./physics.js";
 import { trunks } from "./contact.js";
 import { COPS } from "./police.js";
 import { more, quiet } from "./heist-crew.js";
+import { CITIES } from "./heist-cities.js";
 import { bigOf, PAY } from "./heist-big.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -19,9 +20,10 @@ export const JOBS = {
 };
 const WORTH = { bank: i => 150000 + 50000 * i, truck: () => 300000, museum: () => 850000, tram: i => 200000 + 25000 * i, prison: () => 600000, side: () => 250000 };
 export const LEVEL_PAY = { easy: 0.8, medium: 1, hard: 1.5 };
+const payIn = city => (CITIES[city] || {}).pay || 1;
 export const jobOf = id => JOBS[id] || JOBS.bank;
-export const mostOf = (id, level) => { let n = 0; for (let i = 0; i < jobOf(id).most; i++) n += WORTH[jobOf(id).id](i); return n * (LEVEL_PAY[level] || 1); };
-export const mostBig = (level, have = []) => { let n = 0; for (let i = 0; i < 8 + (have.includes("prison") ? 2 : 0); i++) n += WORTH.bank(i); return n * PAY * (LEVEL_PAY[level] || 1); };
+export const mostOf = (id, level, city) => { let n = 0; for (let i = 0; i < jobOf(id).most; i++) n += WORTH[jobOf(id).id](i); return n * (LEVEL_PAY[level] || 1) * payIn(city); };
+export const mostBig = (level, have = [], city) => { let n = 0; for (let i = 0; i < 8 + (have.includes("prison") ? 2 : 0); i++) n += WORTH.bank(i); return n * PAY * (LEVEL_PAY[level] || 1) * payIn(city); };
 
 // One of these goes along on a job, in any rig. n: how many times · hold: s between two goes
 export const GADGETS = {
@@ -52,7 +54,7 @@ export function remember(habits, used) { const H = Object.assign({}, habits); fo
 const standing = (s, n, first) => Object.assign({}, s, { n, left: n, first: !!first, r: 7 });
 class Job {
   constructor(c, lay) { this.c = c; this.def = jobOf(c.jobId); this.id = this.def.id; if (c.big) { const B = bigOf(c.big.city); this.def = { ...this.def, name: B.name, bag: B.bag, small: "the big score", slow: this.def.slow * (c.big.have.includes("tram") ? 0.8 : 1) }; this.hush0 = c.big.have.includes("truck") ? 2 : 0; } this.lay = lay; this.load = 0; this.at = null; this.got = 0; this.piles = []; this.extra = c.sk("muscle") ? more(c.sk("muscle")) : 0; this.hush = (c.sk("inside") ? quiet(c.sk("inside")) : 0) + (this.hush0 || 0); this.hushT = 0; }
-  worth(i, kind) { return WORTH[kind || this.id](i) * (this.c.big ? PAY : 1) * (this.c.form ? this.c.form.pay : 1) * (LEVEL_PAY[this.c.L.id] || 1); }
+  worth(i, kind) { return WORTH[kind || this.id](i) * (this.c.big ? PAY : 1) * (this.c.form ? this.c.form.pay : 1) * (LEVEL_PAY[this.c.L.id] || 1) * (this.c.town.pay || 1); }
   can(s) { return s.left > 0 && (s.first || this.c.on || this.got > 0); }
   marks() { return this.piles.filter(s => this.can(s)); }
   get bodies() { return []; }

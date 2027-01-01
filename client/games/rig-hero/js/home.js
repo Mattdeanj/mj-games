@@ -9,10 +9,12 @@ import { CampView } from "./camp.js";
 import { lightNow } from "./hour.js";
 import { loadLand } from "./land.js";
 import { RIG } from "./rigs.js";
+import { Box } from "./black-box.js";
 import { trailAhead } from "./game.js";
+import { miles } from "./units.js";
 import { btn, el, place as labels, menuOf, swipes, tabs, tile } from "./menu-parts.js";
 
-const miles = m => (m / 1609.34).toFixed(1) + " mi", KEPT = "rig-hero-home", LOOK = 7;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
+const KEPT = "rig-hero-home", LOOK = 8;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
 // The picture kept from last time: { key, rig, src }
 const kept = app => { if (app._still) return app._still; try { const t = document.createElement("template"); t.innerHTML = localStorage.getItem(KEPT) || ""; const i = t.content.querySelector(".camp-still"); if (i && i.dataset.key) return app._still = { key: i.dataset.key, rig: i.dataset.rig, src: i.getAttribute("src") }; } catch (e) { /* private mode */ } return null; };
 
@@ -24,7 +26,6 @@ const stood = (app, shape) => { if (!app._stood) { app._stood = {}; try { const 
 function waysToPlay(app, places, states) {
   const go = fn => () => { app.closeSheet(); fn(); }, grid = el("div", "ways");
   grid.append(tile("jobs", "Recovery jobs", "Pull stuck rigs out for a score", go(() => { app.mode = "jobs"; app.pickTrail(states()); })),
-    tile("hunted", "Hunted", "Night in the Amazon, with a T-Rex after you", go(() => app.huntScreen())),
     tile("castle", "Kingdom of Rosemere", "A castle, a joust, a maze and a dragon", go(() => { app.mode = ""; app.drive("p3"); })),
     ...(places ? [tile("tracks", "Other places", "Sand dunes, the Amazon, Antarctica and more", go(() => app.pickTrail("TRK", true)))] : []));
   const nodes = [el("h2", null, "Ways to play"), grid];
@@ -39,7 +40,8 @@ export function openHome(app, warm) {
   const S = app.save, rig = RIG[S.rig], built = app.catalog.trails.filter(t => t.built && menuOf(t.id) === "crawl"), trails = built.filter(t => t.state !== "TRK"), done = built.filter(t => S.best[t.id]).length, low = app.settings.quality === "low";
   const states = () => app.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => app.stateName(a).localeCompare(app.stateName(b)))[0] : undefined;
   // one big key for the thing done most: carry on with the last trail, or start the first one not yet finished
-  const next = built.find(t => t.id === S.last) || built.find(t => !S.best[t.id]) || built[0];
+  const cut = Box.drive, held = cut && app.catalog.trails.find(t => t.built && t.id === cut.trail && RIG[cut.rig]);      // a drive the game was closed in the middle of: it goes on where it was
+  const next = held || built.find(t => t.id === S.last) || built.find(t => !S.best[t.id]) || built[0];
   const pic = el("div", "camp-pic"), img = el("img", "camp-still"), top = el("header", "camp-top"), h1 = el("h1"), dock = [], marks = el("div", "camp-marks"); marks.setAttribute("role", "group"); marks.setAttribute("aria-label", "Around the camp");
   h1.append("Rig ", el("span", null, "Hero")); top.append(h1, tabs(app, "crawl")); img.alt = "";
   const was = kept(app), mine = was && was.rig === rig.id; img.src = mine ? was.src : app.rigArt(rig); img.classList.toggle("print", !mine); if (mine) { img.dataset.key = was.key; img.dataset.rig = was.rig; } pic.append(img);
@@ -48,8 +50,8 @@ export function openHome(app, warm) {
     if (!app._padWatch) { app._padWatch = true; for (const ev of ["gamepadconnected", "gamepaddisconnected"]) addEventListener(ev, () => app._pads2()); }
   }
   if (next) {
-    const p = el("button", "home-drive"), i = el("img"), mid = el("div", "mid"); p.type = "button"; p.onclick = () => app.drive(next.id); i.src = app.trailSrc(next); i.alt = "";
-    mid.append(el("p", "kicker", S.best[next.id] ? "Run it again" : S.last === next.id ? "Pick up where you left off" : "Start here"), el("h3", null, next.name), el("div", "sub", app.stateName(next.state) + " · difficulty\u00a0" + next.difficulty + " · " + miles(next.built.length).replace(" ", "\u00a0"))); p.append(i, mid, el("span", "go", "Drive")); dock.push(p);
+    const p = el("button", "home-drive"), i = el("img"), mid = el("div", "mid"); p.type = "button"; p.onclick = () => held ? app.carryOn() : app.drive(next.id); i.src = app.trailSrc(next); i.alt = "";
+    mid.append(el("p", "kicker", held ? "Carry on where you were" : S.best[next.id] ? "Run it again" : S.last === next.id ? "Pick up where you left off" : "Start here"), el("h3", null, next.name), el("div", "sub", app.stateName(next.state) + " · difficulty\u00a0" + next.difficulty + " · " + miles(next.built.length).replace(" ", "\u00a0"))); p.append(i, mid, el("span", "go", "Drive")); dock.push(p);
   }
   const row = el("div", "camp-row"); row.append(btn("Ways to play", "ways-key", () => waysToPlay(app, built.length > trails.length, states))); if (!S.last && !done) row.append(btn("How to drive", "", () => app.how())); dock.push(row);
 
@@ -61,9 +63,8 @@ export function openHome(app, warm) {
     tile("garage", "Garage", rig.name + (gear ? " · " + gear + " gear" : ""), ride, "spot"),
     tile("friends", "Friends", "Online or split screen", () => app.onlineSheet(), "spot"),
     tile("logbook", "Logbook", done ? done + " of " + built.length + " finished" : "Nothing in it yet", () => app.logbook(), "spot"),
-    tile("settings", "Settings", "The radio", () => app.settingsSheet(), "spot"),
-    tile("hunted", "Hunted", "Something in the trees", () => { if (!riding) app.huntScreen(); }, "spot")];
-  ["trails", "garage", "friends", "logbook", "settings", "hunted"].forEach((id, i) => { spots[i].dataset.id = id; });
+    tile("settings", "Settings", "The radio", () => app.settingsSheet(), "spot")];
+  ["trails", "garage", "friends", "logbook", "settings"].forEach((id, i) => { spots[i].dataset.id = id; });
   const stems = spots.map(() => el("i", "stem")); marks.append(...stems, ...spots);
   const sheet = app.show(...dock); sheet.classList.add("camp-dock"); app.menu.classList.add("camp"); app.menu.prepend(pic, top); app.menu.append(marks); swipes(app, top, sheet);
   { const P = stood(app, shape()); if (P) for (const b of spots) { const q = P[b.dataset.id]; if (q && q[0].endsWith("%")) [b.style.left, b.style.top] = q; } }

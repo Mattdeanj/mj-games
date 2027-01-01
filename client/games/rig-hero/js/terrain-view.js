@@ -1,5 +1,7 @@
 // Draws the ground: detailed 1 m tiles along the trail, 16 m tiles around them, one coarse sheet to the horizon.
 // Coarser layers are pushed down under finer ones that are showing, so they never poke through.
+import { slimColor } from "./city-buf.js";
+import { steady } from "./steady.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { UNDER_GLSL, underUniforms } from "./shine.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT, ICE } from "./surfaces.js";
@@ -83,6 +85,17 @@ function trailMargins(g, w, tile, n, step) {
   }
   g.setAttribute("aBank",new THREE.BufferAttribute(attr,3,true));
 }
+
+// Every near tile of one fineness joins its points up the same way, so they share one list of triangles; a tile that is dug has
+// its own (js/earth-view.js). Its directions and colours go in 8 bytes a point each, not 12. A tile that goes lets go of the list
+// first (`dropGround`), or the chip would throw it away under the others.
+const JOINED = new Map();
+function slimGround(g) {
+  const k = g.index.array.length + "|" + g.attributes.position.count; let ix = JOINED.get(k); if (!ix) { JOINED.set(k, ix = g.index); ix.shared = true; } g.setIndex(ix);
+  const A = g.attributes.normal.array, n = A.length / 3, d = new Int16Array(n * 4); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.round(Math.max(-1, Math.min(1, A[i * 3 + c])) * 32767);
+  g.setAttribute("normal", new THREE.BufferAttribute(d, 4, true)); slimColor(g);
+}
+function dropGround(mesh) { const g = mesh.geometry; if (g.index && g.index.shared) g.index = null; g.dispose(); }
 
 // Added after Forest has placed the trunks. Stamp damp soil around their bases.
 function rootShade(g, w, tile) {
@@ -213,7 +226,7 @@ function photoTexture(file = "ground.jpg", aniso = 4) {
   const t = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1);
   t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
   const url = new URL("../textures/" + file, import.meta.url).href;
-  photo(fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), "image/jpeg").then(p => {      // (its pixels are read by a worker: js/work.js)
+  photo(steady(url), "image/jpeg").then(p => {      // (its pixels are read by a worker: js/work.js)
     if (t.gone || p.w !== PHOTO_N || p.h !== PHOTO_N * PHOTO_LAYERS) return;
     const full = new THREE.DataArrayTexture(new Uint8Array(p.data.buffer), PHOTO_N, PHOTO_N, PHOTO_LAYERS);
     full.format = THREE.RGBAFormat; full.wrapS = full.wrapT = THREE.RepeatWrapping; full.generateMipmaps = true;
@@ -817,7 +830,7 @@ export class TerrainView {
       nor[o] = nx * l; nor[o + 1] = l; nor[o + 2] = nz * l;
       colorAt(col, o, i, j, l, mat, kls);
     }
-    const idx = new Uint32Array(((m - 1) * (m - 1) + (skirt ? 4 * (m - 1) : 0)) * 6); let q = 0;
+    const idx = new (verts < 65536 ? Uint16Array : Uint32Array)(((m - 1) * (m - 1) + (skirt ? 4 * (m - 1) : 0)) * 6); let q = 0;
     for (let j = 0; j < m - 1; j++) for (let i = 0; i < m - 1; i++) {
       const a = j * m + i, b = a + 1, c = a + m, d = c + 1;
       idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d;
@@ -890,7 +903,7 @@ export class TerrainView {
     if (parts === 1) { piece(idx, 0, m - 1, 0, m - 1); return out; }
     for (let cj = 0; cj < parts; cj++) for (let ci = 0; ci < parts; ci++) {
       const i0 = ci * per, i1 = Math.min(m - 1, i0 + per), j0 = cj * per, j1 = Math.min(m - 1, j0 + per); if (i0 >= i1 || j0 >= j1) continue;
-      const sub = new Uint32Array((i1 - i0) * (j1 - j0) * 6); let q = 0;
+      const sub = new idx.constructor((i1 - i0) * (j1 - j0) * 6); let q = 0;
       for (let j = j0; j < j1; j++) { const o = (j * (m - 1) + i0) * 6; sub.set(idx.subarray(o, o + (i1 - i0) * 6), q); q += (i1 - i0) * 6; }
       piece(sub, i0, i1, j0, j1);
     }
@@ -1012,6 +1025,7 @@ export class TerrainView {
       }
       nor[o] = nx * l; nor[o + 1] = l; nor[o + 2] = nz * l;
     }
+    slimGround(g);
     const mesh = new THREE.Mesh(g, this.mat);
     mesh.position.set(x0, 0, z0); mesh.matrixAutoUpdate = false; mesh.updateMatrix();
     g.computeBoundingSphere();
@@ -1106,7 +1120,7 @@ export class TerrainView {
       if (built >= budget && j.d > 40) break;
       const cur = this.active.get(j.key);
       const mesh = this._buildNear(j.tile, j.lod); this.group.add(mesh);
-      if (cur) { this.group.remove(cur.mesh); cur.mesh.geometry.dispose(); cur.mesh = mesh; cur.lod = j.lod; }
+      if (cur) { this.group.remove(cur.mesh); dropGround(cur.mesh); cur.mesh = mesh; cur.lod = j.lod; }
       else { this.active.set(j.key, { mesh, lod: j.lod, tile: j.tile, seen: true }); this._depress(j.tile, true); for (const nb of this._around(j.tile)) this._depress(nb, true); if (this.onActive) this.onActive(j.tile, true); }
       if (this.trailDetail) rootShade(mesh.geometry,this.world,j.tile);
       if (this.dug) { this.dug.open(mesh, j.tile.tx, j.tile.tz, j.lod); this.dug.show(j.tile.tx, j.tile.tz, true); }
@@ -1114,7 +1128,7 @@ export class TerrainView {
     }
     for (const [key, a] of this.active) {
       if (!a.seen) {
-        this.group.remove(a.mesh); a.mesh.geometry.dispose(); this.active.delete(key); if (this.dug) this.dug.show(a.tile.tx, a.tile.tz, false);
+        this.group.remove(a.mesh); dropGround(a.mesh); this.active.delete(key); if (this.dug) this.dug.show(a.tile.tx, a.tile.tz, false);
         this._depress(a.tile, false); for (const nb of this._around(a.tile)) this._depress(nb, true);
         if (this.onActive) this.onActive(a.tile, false);
       }
@@ -1134,7 +1148,7 @@ export class TerrainView {
   dispose() {
     if (this.dug) this.dug.dispose();
     this.scene.remove(this.group);
-    this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    this.group.traverse(o => { if (o.geometry) dropGround(o); });
     if (this.sharp) this.sharp.photo.gone = this.sharp.relief.gone = true;
     if (this.photo) { this.photo.value.gone = true; this.photo.value.dispose(); this.relief.value.gone = true; this.relief.value.dispose(); }
     this.duff?.dispose();

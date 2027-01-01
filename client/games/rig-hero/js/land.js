@@ -3,13 +3,14 @@
 // is picked (js/trip-view.js). Its frame: 1 across its longer side, north away from the reader.
 // Everything it needs is one file of about 25 KB, art/land/<id>.bin (tools/rig-hero/relief.mjs), so none of the trail's own
 // megabytes come down for it, and the menu fetches those in view before they are asked for.
+import { steady } from "./steady.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { decode } from "./world.js";
 import { picture } from "./game.js";
 
 export const RATED = ["#7fb069", "#7fb069", "#c9b23f", "#e0a33a", "#e07a2f", "#cf3f2e"];      // an obstacle's rating, 0 to 5
 const HERE = new URL("../art/land/", import.meta.url), kept = new Map();
-async function bytes(id) { const r = await fetch(new URL(id + ".bin", HERE).href); if (!r.ok) throw new Error("land " + r.status); return new Uint8Array(await r.arrayBuffer()); }
+async function bytes(id) { return new Uint8Array(await steady(new URL(id + ".bin", HERE).href)); }
 // Fetched and read once, then kept: all of them together are a few megabytes.
 export function loadLand(id) {
   let p = kept.get(id); if (p) return p;

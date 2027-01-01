@@ -1,10 +1,13 @@
 // Rig Hero: menus, saved progress, and starting a run.
+import { onWeak, steadyJson } from "./steady.js";
 import { AIR } from "./ranger.js";
 import { tilt } from "./kid-ui.js";
 import * as THREE from "../vendor/three.module.min.js";
+import { clearAway } from "./easel.js";
+import { Box, driveNote, line as boxLine, undo } from "./black-box.js";
 import { GarageView } from "./garage-view.js";
 import { BEASTS } from "./beast-data.js";
-import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices, TREADS, TREAD_BY_ID, stockTread, TUNES, INDUCTIONS, IND_BY_ID, stockInd, fitsRig, TABS } from "./rigs.js";
+import { RIGS, RIG, GEAR, GEAR_BY_ID, GEAR_IN, gearArt, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices, TREADS, TREAD_BY_ID, stockTread, TUNES, INDUCTIONS, IND_BY_ID, stockInd, fitsRig, TABS } from "./rigs.js";
 import { TERRAIN_NAMES } from "./surfaces.js";
 import { AID_MODES } from "./road.js";
 import { curveOf } from "./powertrain.js";
@@ -18,6 +21,7 @@ import { Game } from "./game.js";
 import { warmRig } from "./rig-model.js";
 import { Music } from "./music.js";
 import { fmtTime } from "./hud.js";
+import { feet, metric, miles, setUnits } from "./units.js";
 import { RALLY_CARS, fmtStage } from "./rally.js";
 import { Net, serverBase, wake, canHost, PIT, HUNT, placeIn } from "./net.js";
 import { roomSheet, serverLine } from "./friends.js";
@@ -38,6 +42,7 @@ import { ARENAS, GAMES, arenaOf, gameOf, fits as playable, tidyPicks, CLASSES, c
 import { sides, seatKeys, setMode, move as moveSide, modes, noteFor, roster, tidy as tidyTeams, MODES, LEAST } from "./teams.js";
 import { guard, releaseAll, full, taps } from "./touch.js";
 import { Split, mySeat } from "./split.js";
+import { mend } from "./save.js";
 import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, POCKET, Trial, CALMED } from "./quality.js";
 import { drivable, openTrip } from "./trip.js";
 import { CITIES, HEISTS } from "./heist-cities.js";
@@ -45,18 +50,20 @@ import { heistDone, heistSave, heistSetup, heistSwap, jobs, planned } from "./he
 import { HUNT_LEVELS } from "./hunted.js";
 import { openHome } from "./home.js";
 import { arenaSheet, gameSheet, openEvent } from "./menus.js";
+import { openBill } from "./bill.js";
 import { eventScreen } from "./events.js";
+import { keepLap } from "./laps.js";
 import { mapsOf, menuOf, tile } from "./menu-parts.js";
 
 // which part of the rig each row of mods is about (the bays of js/garage-view.js)
 const BAY_OF = { Tires: "tires", Lift: "lift", Regear: "axle", Suspension: "susp", Engine: "engine", Upgrades: "engine", Induction: "engine", "Tire type": "tires" };
+const KITS = Object.keys(GEAR_IN).filter(p => p !== "crawl"), placeFor = id => id === PIT ? "derby" : id === HUNT ? "crawl" : menuOf(id);      // the menus with gear picks of their own, and the menu whose picks a map is driven with
 const ART = window.RH_ART || "../mud-steel-glory/assets/";
 const SAVE = "rig-hero-v1";
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
 const wayBack = (b, on = true) => { if (on) b.dataset.back = 1; return b; };      // the key any Back presses, where none says so (js/back.js)
-const miles = m => (m / 1609.34).toFixed(1) + " mi";
-const feet = m => Math.round(m * 3.281).toLocaleString("en-US") + " ft";
+const kickOf = (app, t) => t.name + (t.state === "TRK" ? "" : " \u00b7 " + app.stateName(t.state));      // over an end screen: a trail and its state, a place by its name alone
 
 // Who you meet in a demolition derby: drawn at random each time from this list or from a class (js/derby-picks.js), or the ones you picked.
 const CLASS = Object.fromEntries(CLASSES.map(c => [c.id, c])), WAVERS = 5;      // (WAVERS: how many computers take turns in the waves)
@@ -66,6 +73,7 @@ const DERBY_WHO = {
   pick: { name: "Your pick", small: "choose each", note: "Choose for each of them, below: an exact rig, or any rig of a class." }
 };
 
+const PLACES = { crawl: "crawling", race: "racing", derby: "demolition", heist: "heists" };
 const FAST = ["porsche-gt3-rs", "corvette-zr1x", "toyota-supra-mk4", "audi-quattro-s1", "lancia-delta-s4", "aston-db5", "delorean", "red-bull-rb1"];      // the race screen's "Sports cars"
 class App {
   constructor() {
@@ -75,6 +83,7 @@ class App {
     this.params = new URLSearchParams(location.search);
     this.seat = mySeat(this.params); if (this.seat) this.seat.listen(window); this.saveKey = this.seat ? this.seat.key : SAVE;      // half of a split screen (js/split.js), with a save of its own; null in the game as it always was
     let s = {}; try { s = this.seat ? this.seat.save() : JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { /* private mode: play without saving */ }
+    s = mend(s);      // whatever was in it (js/save.js)
     const coarse = matchMedia("(pointer: coarse)").matches;
     this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: [], best: {}, last: null, log: {} }, s);      // no gear is picked for you
     // Stock capability became what every rig starts on (2026-12-28). Your own pick is kept: `stock` is only in a save when you pressed it.
@@ -83,7 +92,7 @@ class App {
     if (!Array.isArray(this.save.gear)) this.save.gear = [];
     if (!this.save.gearMine) { if (this.save.gear.join() === DEFAULT_GEAR.join()) this.save.gear = []; this.save.gearMine = 1; }      // once: a save still holding the six cards the game used to hand out, untouched, starts empty too
     if (s.settings && !this.seat) settle(s.settings, highOpen(this.params), isTablet(coarse, Math.min(screen.width, screen.height)));      // a save from when High was what Medium is now
-    this.settings = Object.assign({ units: "mi", quality: firstQuality(coarse, Math.min(screen.width, screen.height)), look: 2, sound: true, music: "on", ambience: "on", vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, coDriver: "voice", score: false, damage: false, tips: true, news: true, voice: false, kid: false, kidSteer: "sides", time: "trail", weather: "clear" }, s.settings || {});
+    this.settings = Object.assign({ units: "mi", quality: firstQuality(coarse, Math.min(screen.width, screen.height)), look: 2, sound: true, music: "on", ambience: "on", vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, coDriver: "voice", score: false, damage: false, tips: true, news: true, voice: false, kid: false, kidSteer: "sides", time: "trail", weather: "clear" }, s.settings || {}); setUnits(this.settings.units);
     if (!RIG[this.save.rig] || RIG[this.save.rig].off) this.save.rig = "jeep-wrangler-jl";
     if (this.save.convoy && (!RIG[this.save.convoy] || RIG[this.save.convoy].off)) this.save.convoy = "";
     if (!RIG[this.save.convoy]) this.save.convoy = "";
@@ -92,7 +101,9 @@ class App {
     for (const [card, tread] of [["mud-tires", "mt"], ["studded-tires", "snow"]]) if (this.save.gear.includes(card)) this.save.fit[this.save.rig] = Object.assign({ tread }, this.save.fit[this.save.rig]);      // the old tyre cards, now the tyre type row
     if (this.save.gear.includes("v8-swap")) this.save.fit[this.save.rig] = Object.assign({ ind: "sc" }, this.save.fit[this.save.rig]);      // the old Supercharger card, now on the induction row
     for (const k in this.save.fit) { const f = this.save.fit[k]; if (f && f.tune >= 4) { f.tune = 3; if (!f.ind) f.ind = "sc"; } }      // the blower was briefly a fourth stage
-    this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS);
+    this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off && GEAR_IN.crawl.includes(g)).slice(0, GEAR_SLOTS);
+    // each menu keeps its own gear cards (owner, 2027-01-01: "unique to the menu"): `gear` is crawling's, `kits` the others'. The first time, each has those of the old picks it offers
+    { const K = this.save.kits && typeof this.save.kits === "object" ? this.save.kits : (this.save.kits = Object.fromEntries(KITS.map(p => [p, this.save.gear.slice()]))); for (const p of KITS) K[p] = (Array.isArray(K[p]) ? K[p] : []).filter(g => GEAR_IN[p].includes(g)).slice(0, GEAR_SLOTS); }
     if (POCKET && !this.seat && Trial.closed() && this.settings.quality === "high") { this.settings.quality = "medium"; this.calmed = true; this.persist(); }
     this._raceSave();
     guard();      // the browser keeps its hands off: no page drag, zoom, text selection or long-press menu (touch.js)
@@ -115,17 +126,51 @@ class App {
     const refit = () => { this._fitKey = ""; scrollTo(0, 0); };
     addEventListener("pagehide", () => this._keepMud()); addEventListener("resize", refit); addEventListener("orientationchange", () => { refit(); setTimeout(refit, 350); });
     if (window.visualViewport) visualViewport.addEventListener("resize", refit);
+    if (!this.seat) {      // the black box (js/black-box.js)
+      setInterval(() => this._note(), 5000); addEventListener("pagehide", () => this._note()); addEventListener("error", e => Box.error(e.message));
+      this.canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); this._lostPicture(); }); this.canvas.addEventListener("webglcontextrestored", () => this._foundPicture());
+    }
     this.boot();
   }
   // The player went to another tab or app, locked the phone or closed the page (leave.js): the drive is paused, and nothing is
   // heard, said, felt or listened to until they are back. They come back to the pause menu.
   _gone(sure) {
+    if (!this.seat) { this._note(); Box.out(true); }
     if (!sure) return this.sound.leave(false);
     const g = this.game; if (g && g.running && !g.paused && !g.done && !this._shut) g.togglePause();
     if (!this.seat) this.voice.leave(); this.sound.leave();
     try { if (window.speechSynthesis) speechSynthesis.cancel(); if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(0); } catch (e) { /* not on this browser */ }
   }
-  _back() { if (this._shut) return; this.sound.back(); if (!this.seat) this.voice.back(); if (this.game) this.game.last = performance.now(); }
+  _back() { if (this._shut) return; if (!this.seat) Box.out(false); this.sound.back(); if (!this.seat) this.voice.back(); if (this.game) this.game.last = performance.now(); }
+  // The drive, written down to carry on with. Only a plain one: nothing else is overwritten or thrown away by it.
+  _note() { const g = this.game; if (!g || this._loading) return; if (g.done) { Box.drive = null; return; } try { const d = driveNote(g); if (d) Box.drive = d; } catch (e) { console.warn("The drive was not written down", e); } }
+  // Closed in the middle of something a moment ago: a phone runs lighter for a day (`light`, set in boot), and a drive can be picked up again.
+  _closedBefore(was) {
+    const d = Box.drive, drive = was.doing === "driving" || was.doing === "loading"; if (!drive) return;
+    const calm = this.settings.quality !== "low" && Box.lately("drive") > 1, go = low => () => { this.closeSheet(); if (low) { this.settings.quality = "low"; this.persist(); } if (d) this.carryOn(); else this.home(); };
+    if (!d && !calm) return;
+    this.openSheet(el("h2", null, "Your drive was cut short"), el("p", "sub", "The game closed by itself " + (was.doing === "loading" ? "while loading " : "on ") + was.what + "." + (d ? " You can carry on from where you were." : "") + (calm ? " It has happened more than once today. Low graphics asks much less of this device." : "")),
+      ...(d ? [btn("Carry on", "key-amber", go(false))] : []), ...(calm ? [btn(d ? "Carry on with Low graphics" : "Use Low graphics", "", go(true))] : []), btn("Not now", "", () => this.closeSheet()));
+  }
+  carryOn() { const d = Box.drive; if (!d || !RIG[d.rig] || RIG[d.rig].off || !this.catalog.trails.some(t => t.built && t.id === d.trail)) { Box.drive = null; return this.home(); } this.mode = ""; return this.drive(d.trail, d.rig, d.gear, undefined, false, { ...undo(d.k), carry: true }); }
+  // The graphics chip let go of the drive's picture (a phone short of memory does this before it closes the page). The drive
+  // stands still until it is back, and is then built again where it was. If it does not come back, the page is opened again.
+  _lostPicture() {
+    const g = this.game; Box.error("The picture was lost"); if (!g || this._loading || g.stopped) return; g.stopped = true; if (g.running && !g.paused && !g.done && !g.net) g.togglePause(); this._note(); this.closeSheet();
+    document.getElementById("load-title").textContent = "One moment"; document.getElementById("load-text").textContent = "Bringing the picture back"; this.loading.hidden = false; clearTimeout(this._lostT);
+    const ask = () => { if (!g.stopped || this.game !== g) return; if (document.hidden) { this._lostT = setTimeout(ask, 2000); return; } this.loading.hidden = true; const d = Box.drive; this.openSheet(el("h2", null, "The picture stopped"), el("p", "sub", "This device ran short of graphics memory. Open the game again" + (d && d.trail === g.trailId ? " and you can carry on from where you were." : " to go on.")), btn("Open again", "key-amber", () => location.reload())); }; this._lostT = setTimeout(ask, 6000);
+  }
+  async _foundPicture() {
+    clearTimeout(this._lostT); const g = this.game; if (this._loading) { this._again = true; return; } if (!g || !g.stopped) return;      // (while a trail loads: once it is in)
+    g.stopped = false; g.last = performance.now(); this.loading.hidden = true; this.closeSheet();
+    if (g.canRedraw) return this.redraw(true);      // what was drawn on the chip itself (reflections, baked light) is gone: built again
+    if (g.paused && !g.net) this.paused(true);
+  }
+  // A drive that fails at every picture would stand frozen for good.
+  stuck() {
+    const g = this.game; if (!g || this.seat) return; g.running = false; const d = Box.drive, mine = d && d.trail === g.trailId;
+    this.openSheet(el("h2", null, "The game got stuck"), el("p", "sub", mine ? "Load the trail again and you carry on from where you were." : "This drive can't go on. Sorry about that."), ...(mine ? [btn("Carry on", "key-amber", () => { this.closeSheet(); this.carryOn(); })] : []), btn("Back to the menu", mine ? "" : "key-amber", () => { this.closeSheet(); this.quit(); }));
+  }
   get main() { return this.seat ? this.seat.split.app : this; }
   // Every game this page runs: itself, or the two halves of its split screen.
   _apps() { const s = this.split && this.split.root ? this.split.seats.map(x => x.app).filter(a => a && !a._shut) : []; return s.length ? s : [this]; }
@@ -149,7 +194,10 @@ class App {
   }
   // The gear cards picked plus this rig's own tyre size and lift (see fitIds in rigs.js).
   // "stock" rides along too, unless you picked the full off-road kit: the rig keeps only the controls the real one has (js/stock.js).
-  build(rigId) { const r = RIG[rigId || this.save.rig]; return this.save.gear.filter(g => fitsRig(r, g)).concat(fitIds(r, this.save.fit[r.id]), isStock(this.save) ? ["stock"] : []); }
+  build(rigId, place) { const r = RIG[rigId || this.save.rig]; return this.gearOf(place).filter(g => fitsRig(r, g)).concat(fitIds(r, this.save.fit[r.id]), isStock(this.save) ? ["stock"] : []); }
+  // The cards picked in one menu's garage: the one you are in, or on a drive the one that has the map. While a computer's rig is being fitted, that rig's.
+  gearOf(place = this._gearPlace()) { return this._edit || place === "crawl" ? this.save.gear : this.save.kits[place]; }
+  _gearPlace() { const t = this.game ? this.game.trailId : this.seat ? this.seat.trail : ""; return t ? placeFor(t) : this.mode === "hunted" ? "crawl" : this.main.place; }      // (Hunted is in the heist menu, but it is a mud road by night: it takes the trail gear)
   // The same for a rig the computer drives (a race rival, the convoy rig): b = { rig, gear: [cards], fit: { rigId: {...} }, stock }.
   buildOf(b) { const r = RIG[b.rig]; return b.gear.filter(g => fitsRig(r, g)).concat(fitIds(r, b.fit[r.id]), isStock(b) ? ["stock"] : []); }
   // Racing: how many rivals, how good, how far, and each rival's vehicle and setup. Kept with the rest of the save.
@@ -165,7 +213,7 @@ class App {
   }
   // How many rivals this screen can hold: eleven on a computer, seven on a phone or tablet, five with two drivers on one screen.
   maxRivals(split) { return split ? SPLIT_RIVALS : POCKET ? POCKET_RIVALS : MAX_RIVALS; }
-  raceSetup(split) { const R = this._raceSave(); return { level: R.level, end: R.end, mem: this.save.rivals, cars: R.cars.slice(0, Math.min(R.n, this.maxRivals(split))).map(c => ({ rig: c.rig, who: c.who, gear: this.buildOf(c) })) }; }
+  raceSetup(split) { const R = this._raceSave(); return { level: R.level, end: R.end, laps: R.laps, mem: this.save.rivals, cars: R.cars.slice(0, Math.min(R.n, this.maxRivals(split))).map(c => ({ rig: c.rig, who: c.who, gear: this.buildOf(c) })) }; }
   // The race screen's rows about the rivals: how many, and a card for each with its driver, its rig and what is between you.
   _rivalsPick(R, pick, split) {
     const top = this.maxRivals(split), n = Math.min(R.n, top), opts = Array.from({ length: top }, (_, k) => k + 1);
@@ -174,7 +222,7 @@ class App {
   // Eleven rigs are a lot to pick one by one: all of them at once, and each can still be changed.
   _rivalsDeal(split) {
     const R = this.save.race, row = el("div", "row"), mix = l => { const a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    const deal = (ids, like) => { ids = ids.filter(id => RIG[id] && !RIG[id].off); R.cars.forEach((c, k) => { c.rig = ids[k % ids.length]; c.gear = like ? this.save.gear.slice() : ["air-lockers"]; c.fit = like && this.save.fit[c.rig] ? { [c.rig]: JSON.parse(JSON.stringify(this.save.fit[c.rig])) } : {}; if (like && this.save.stock === false) c.stock = false; else delete c.stock; }); this.persist(); this.raceScreen(split); };
+    const deal = (ids, like) => { ids = ids.filter(id => RIG[id] && !RIG[id].off); R.cars.forEach((c, k) => { c.rig = ids[k % ids.length]; c.gear = like ? this.gearOf("race").slice() : ["air-lockers"]; c.fit = like && this.save.fit[c.rig] ? { [c.rig]: JSON.parse(JSON.stringify(this.save.fit[c.rig])) } : {}; if (like && this.save.stock === false) c.stock = false; else delete c.stock; }); this.persist(); this.raceScreen(split); };
     row.append(btn("Off-road mix", "key-small", () => deal(mix(RIGS.filter(r => r.tab === "offroad" && !r.tracks).map(r => r.id)))), btn("Sports cars", "key-small", () => deal(mix(FAST))), ...(split ? [] : [btn("All like mine", "key-small", () => deal([this.save.rig], true))]));
     const box = el("div", "race-deal"); box.append(el("span", "sub", "Put every opponent in:"), row); return box;
   }
@@ -205,6 +253,7 @@ class App {
   // How many computers there are with so many people: waves always bring all there is room for, a few at a time.
   derbyBots(D, men, solo = false) { return Math.min(6 - men, gameOf(this._derbyPick(D)).id === "waves" ? WAVERS : solo ? D.n : D.mates); }
   derbySetup(men = null) {
+    if (!men && this.bout) { const b = this.bout; this.bout = null; return b; }      // as it stood on the fight card (js/bill.js)
     const D = this._derbySave(), ids = this._derbyPick(D), who = men || [1], N = this.derbyBots(D, who.length, !men), deck = {}, waves = ids.game === "waves";
     // one at random of a class, or of the mixed list: not yours, and none twice until all have been
     const draw = key => { if (!deck[key] || !deck[key].length) { const all = key === "mix" ? DERBY_WHO.mix.rigs.filter(id => RIG[id] && !RIG[id].off) : rigsIn(key, RIGS).map(r => r.id), not = all.filter(id => id !== this.save.rig), p = deck[key] = not.length ? not : all; for (let i = p.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [p[i], p[j]] = [p[j], p[i]]; } } return { rig: deck[key].pop(), gear: ["stock"] }; };
@@ -231,7 +280,7 @@ class App {
     }
     // The sharpest the picture is drawn on each setting, and how much sharper it gets when the rig is going slowly and
     // the device has shown it has room (resExtra, 0 to 1, from js/pace.js)
-    const w = this._box[0], h = this._box[1], q = this.settings.quality, cap = (q === "low" ? 1 : 2) + (q === "low" ? 0.25 : 0.5) * (this.resExtra || 0);
+    const w = this._box[0], h = this._box[1], q = this.settings.quality, cap = (q === "low" ? 1 : this.light ? 1.5 : 2) + (q === "low" ? 0.25 : 0.5) * (this.resExtra || 0);
     if (!w || !h) this._box = null;
     // resScale: js/pace.js draws fewer pixels on a device that cannot keep up
     const pr = Math.min(window.devicePixelRatio || 1, cap) * (this.resScale || 1), key = w + "x" + h + "@" + pr;
@@ -241,8 +290,9 @@ class App {
 
   _bare() { if (window.RH_OPENING) window.RH_OPENING.end(); if (window.RH_EARLY) window.RH_EARLY.done(); this.menu.classList.remove("camp"); this.loading.hidden = true; this.menu.innerHTML = ""; }      // clear away the picture of the home screen shown while opening
   async boot() {
-    try { this.catalog = await (await fetch(new URL("../data/catalog.json", import.meta.url))).json(); }
-    catch (e) { this._bare(); this.menu.append(el("p", "lede", "Couldn't load the trail list. Check your connection and reload.")); return; }
+    const closed = this.seat ? null : await Box.open({ quality: this.settings.quality }); this.light = POCKET && !this.seat && Box.lately() > 0;
+    try { this.catalog = await steadyJson(new URL("../data/catalog.json", import.meta.url)); }
+    catch (e) { this._bare(); this.menu.append(el("p", "lede", "Couldn't load the trail list. Check your connection, then try again."), btn("Try again", "key-amber", () => location.reload())); return; }
     if (this.noGL) { this._bare(); this.menu.append(el("p", "lede", "This browser can't show 3D graphics (WebGL is off), so the game can't run here.")); return; }
     if (this.params.get("hook")) window.__rh = this;
     if ((this.seat || this.params.get("trail")) && window.RH_EARLY) window.RH_EARLY.done();      // straight past the home screen
@@ -252,10 +302,10 @@ class App {
     if (this.params.get("room") && !(this.save.name || "").trim()) { this.home(); return this.onlineSheet("", this.params.get("room"), true); }      // someone new: a name first, then one tap
     if (this.params.get("room")) { this.home(); this.onlineSheet("Joining room " + this.params.get("room").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) + "…"); return this.joinRoom(this.params.get("room")).catch(e => this.onlineSheet(e.message, this.params.get("room"))); }
     if (t && this.params.get("host") && placeIn(this.catalog, t)) { this.home(); this.onlineSheet("Opening a room…"); return this.hostRoom(t).catch(e => this.onlineSheet(e.message)); }
-    if (t && placeIn(this.catalog, t)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build().join(",")).split(",").filter(Boolean));
-    this.home();
+    if (t && placeIn(this.catalog, t)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build(null, placeFor(t)).join(",")).split(",").filter(Boolean));
+    this.home(); if (closed) this._closedBefore(closed);
   }
-  show(...nodes) { this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "tabletop", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
+  show(...nodes) { if (!this.seat) Box.doing("menu", PLACES[this.place], { quality: this.settings.quality }); this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "pit", "bill", "flat", "going", "tabletop", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
   // A long screen scrolled down: its Back key and its name come along, on a slim bar at the top. They went off with the heading, and
   // on a phone held sideways that was a dozen swipes back up to leave (there is no browser back in the home-screen app).
   _stickBack(s) {
@@ -266,7 +316,7 @@ class App {
   // The menus' 3D pictures: the camp (js/camp.js), which is also the trail menu's map, and the garage (js/garage-view.js). Building
   // one takes seconds, so between the menus one of each is kept, still and off the page, and the next screen that wants it has it at
   // once. A drive lets both go (`_letGo`), and Low, which is for a device short of everything, keeps none.
-  keeps() { return this.settings.quality !== "low" && !this.game && !this.seat && !this._loading && !(navigator.deviceMemory < 4) && !navigator.connection?.saveData; }
+  keeps() { return this.settings.quality !== "low" && !this.light && !this.game && !this.seat && !this._loading && !(navigator.deviceMemory < 4) && !navigator.connection?.saveData; }
   _keep(name, v) { const was = this.kept[name]; this.kept[name] = null; if (was && was !== v) was.dispose(); if (this.keeps() && v.q === this.settings.quality && v.put()) this.kept[name] = v; else v.dispose(); }
   _take(name) { const v = this.kept[name]; this.kept[name] = null; if (v && (v.dead || v.lost || v.q !== this.settings.quality)) { v.dispose(); return null; } return v; }
   _putAway() {
@@ -274,10 +324,10 @@ class App {
     const c = this.campView, t = this.tripView, s = this.shopView; this.campView = null; if (c) this._keep("camp", c);
     if (t && t.put && !t.dead && t.canvas.isConnected) { this.tripView = null; this._keep("camp", t); } if (s && !s.dead && s.canvas.isConnected) { this.shopView = null; this._keep("shop", s); }
   }
-  _letGo() { this._leaveCamp(); for (const k of Object.keys(this.kept)) { const v = this.kept[k]; this.kept[k] = null; if (v) v.dispose(); } if (this.tripView) { this.tripView.dispose(); this.tripView = null; } if (this.tableView) { this.tableView.dispose(); this.tableView = null; } }
+  _letGo() { this._leaveCamp(); for (const k of Object.keys(this.kept)) { const v = this.kept[k]; this.kept[k] = null; if (v) v.dispose(); } if (this.tripView) { this.tripView.dispose(); this.tripView = null; } if (this.tableView) { this.tableView.dispose(); this.tableView = null; } clearAway(); }
   // The garage made ready out of sight, while the camp stands on the home screen.
   _shopReady() {
-    if (!this.keeps() || this.kept.shop || document.hidden) return; try { const w = this.menu.clientWidth, h = this.menu.clientHeight, v = this.kept.shop = new GarageView(null, { quality: this.settings.quality, clear: () => [0, 0, w, h] }); v.q = this.settings.quality; v.ahead(RIG[this.save.rig], this.build(), w, h).catch(e => console.warn("The garage was not made ready", e)); } catch (e) { this.kept.shop = null; }
+    if (!this.keeps() || document.hidden) return; const here = this.main.place, k = this.kept.shop, sized = (w, h) => ({ quality: this.settings.quality, clear: () => [0, 0, w, h], place: here }); if (k && k.place === here) return; try { const w = this.menu.clientWidth, h = this.menu.clientHeight, v = k || (this.kept.shop = new GarageView(null, sized(w, h))); v.dress(here); v.q = this.settings.quality; v.ahead(RIG[this.save.rig], this.build(), w, h).catch(e => console.warn("The garage was not made ready", e)); } catch (e) { this.kept.shop = null; }
   }
   // The camp behind the home screen, taken over by the trail map as it stands, or the one kept.
   _leaveCamp() { for (const k of ["campView", "eventView"]) { const v = this[k]; this[k] = null; if (v) v.dispose(); } }
@@ -300,7 +350,7 @@ class App {
     if (this.save.name) wake(serverBase(this.params));      // someone who drives with friends: the room server is up by the time they get there
     this._editOff();
     if (this.state) this.mode = ""; this.state = "menu";      // back at the home screen: a plain run again (a link with ?mode=jobs keeps it)
-    this._viaGarage = this._viaRivals = this.cruise = false; this._raceFrom = null; document.body.dataset.place = this.place; if (this.place === "crawl") openHome(this, soon); else openEvent(this, this.place, soon);      // js/home.js, over the camp in js/camp.js; or js/menus.js, for racing and demolition
+    this._viaGarage = this._viaRivals = this.cruise = this._gate = false; this._raceFrom = this.bout = null; document.body.dataset.place = this.place; if (this.place === "crawl") openHome(this, soon); else openEvent(this, this.place, soon);      // js/home.js, over the camp in js/camp.js; or js/menus.js, for racing and demolition
     if (POCKET) for (const k of ["camp", "race", "derby", "heist", "model"]) if (k !== (this.place === "crawl" ? "camp" : this.place) && !(k === "model" && this.place === "heist") && this.kept[k]) { this.kept[k].dispose(); this.kept[k] = null; }      // a phone has room for one of these and the garage
     this.menu.dataset.depth = 0;
     const early = window.RH_EARLY; if (early) { early.done(); this.loading.hidden = true; const b = early.tap && [...this.menu.querySelectorAll("button")].find(b => early.key(b) === early.tap); if (b) b.click(); }
@@ -309,7 +359,7 @@ class App {
   // From one main menu to another: "crawl" (the camp), "race", "derby" or "heist". Home is the one you are in; opened, the game is always at the camp (the owner, 2027-01-01: "I still want that to be the menu that opens up first"). The window hears "rh-place" when a tab is changed, for the music.
   goTo(place) { const from = this.place; this.place = place; dispatchEvent(new CustomEvent("rh-place", { detail: { from, to: place } })); if (this.state) this.mode = ""; this.home(); const b = document.body.classList.contains("pad") && this.menu.querySelector('.place[aria-current]'); if (b) b.focus({ preventScroll: true }); }
   _in(place) { this.place = document.body.dataset.place = place; }
-  arenaSheet(after) { arenaSheet(this, after); }
+  arenaSheet(after, posters) { arenaSheet(this, after, posters); }
   gameSheet(after) { gameSheet(this, after); }
 
   // An event's screen sends you to the Garage for your own rig, or a rival's, and has you back as you left it.
@@ -326,17 +376,17 @@ class App {
   _huntSave() { const H = this.save.hunted = Object.assign({ level: "medium" }, this.save.hunted); if (!HUNT_LEVELS[H.level]) H.level = "medium"; if (!H.best || typeof H.best !== "object") H.best = {}; return H; }
   huntSetup() { return { level: this._huntSave().level }; }
   huntScreen() {
-    this._editOff(); this.state = "menu"; this.mode = "hunted"; this._in("crawl"); const H = this._huntSave(), back = () => { this.mode = ""; this.home(); }, bar = el("div", "bar"); bar.append(btn("Back", "key-small", back), el("h2", null, "Hunted"), Object.assign(el("p", "sub", "Night on the Amazon mud road, and a T-Rex is after you. Reach the ferry before it reaches you. It hears your engine and sees your lights: duck down the logging tracks, drive up the creek to drown your noise, or go dark among the fireflies and let it pass."), { style: "flex-basis:100%;margin:0" }));
+    this._editOff(); this.state = "menu"; this.mode = "hunted"; this._in("heist"); const H = this._huntSave(), back = () => { this.mode = ""; this.home(); }, bar = el("div", "bar"); bar.append(btn("Back", "key-small", back), el("h2", null, "Hunted"), Object.assign(el("p", "sub", "Night on the Amazon mud road, and a T-Rex is after you. Reach the ferry before it reaches you. It hears your engine and sees your lights: duck down the logging tracks, drive up the creek to drown your noise, or go dark among the fireflies and let it pass."), { style: "flex-basis:100%;margin:0" }));
     const LV = { easy: "It loses you quickly and gives you time between bites.", medium: "It finds its way round you through the trees, and looks for you properly.", hard: "Fast, sharp-eyed and stubborn. Three bites and you are done." }, box = el("div", "panel fit race-row"), row = el("div", "fit-row"), keys = el("div", "fit-keys"), head = el("div", "fit-head"); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", "The T-Rex");
     for (const [v, L] of Object.entries(HUNT_LEVELS)) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", v === H.level ? "true" : "false"); k.append(el("b", null, L.name), el("small", null, { easy: "a warm-up", medium: "a fair fright", hard: "no mercy" }[v])); k.onclick = () => { H.level = v; this.persist(); this.huntScreen(); }; keys.append(k); } head.append(el("h3", null, "The T-Rex"), el("span", "sub", LV[H.level])); row.append(head, keys); box.append(row);
-    const r = RIG[this.save.rig], b = H.best[H.level], list = el("div", "race-cars"), card = el("article", "panel race-car"), img = el("img"), body = el("div", "body"); img.src = this.rigArt(r); img.alt = ""; body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(this.save)), btn("Change your rig", "key-small", () => this._myRig("hunt", () => this.huntScreen()))); card.append(img, body); list.append(card);
+    const r = RIG[this.save.rig], b = H.best[H.level], list = el("div", "race-cars"), card = el("article", "panel race-car"), img = el("img"), body = el("div", "body"); img.src = this.rigArt(r); img.alt = ""; body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(Object.assign({}, this.save, { gear: this.gearOf() }))), btn("Change your rig", "key-small", () => this._myRig("hunt", () => this.huntScreen()))); card.append(img, body); list.append(card);
     const pal = el("article", "panel race-car"), tell = el("div", "body"), art = el("img"); art.src = this.rigArt(RIG["t-rex"]); art.alt = ""; tell.append(el("p", "kicker", "With a friend"), el("h3", null, "Be the T-Rex"), el("div", "sub", "Whoever picks the T-Rex in the Garage hunts everyone else in the room."), btn("With friends online", "key-small", () => { this.hostPick = HUNT; this.onlineSheet(); })); pal.append(art, tell); list.append(pal);
     const foot = el("div", "garage-foot"); foot.append(btn("Start the hunt", "key-amber", () => { this.mode = "hunted"; this.drive(HUNT); }));
     this.show(bar, box, el("p", "sub", b ? "Your best escape on " + HUNT_LEVELS[H.level].name + ": " + b.health + "% of the " + this.rigName(b.rig) + " left, in " + fmtTime(b.time) + "." : "Nobody has got away from it on " + HUNT_LEVELS[H.level].name + " yet."), el("h3", null, "Any rig goes"), list, foot);
   }
   // How it ended. The best escape is the one with the most left of the rig.
   huntDone(r) {
-    const R = r.hunted, H = this._huntSave(), was = H.best[R.level], top = R.won && !r.kid && (!was || R.health > was.health || R.health === was.health && r.time < was.time); if (top) H.best[R.level] = { health: R.health, time: Math.round(r.time), rig: r.rig }; this.persist(); const km = this.settings.units === "km", m = x => km ? Math.round(x) + " m" : Math.round(x * 3.281) + " ft", far = x => km ? (x / 1000).toFixed(1) + " km" : (x / 1609.34).toFixed(1) + " miles";
+    const R = r.hunted, H = this._huntSave(), was = H.best[R.level], top = R.won && !r.kid && (!was || R.health > was.health || R.health === was.health && r.time < was.time); if (top) H.best[R.level] = { health: R.health, time: Math.round(r.time), rig: r.rig }; this.persist(); const km = metric(), m = x => km ? Math.round(x) + " m" : Math.round(x * 3.281) + " ft", far = x => km ? (x / 1000).toFixed(1) + " km" : (x / 1609.34).toFixed(1) + " miles";
     const dl = el("dl", "result"), row = (a, b) => dl.append(el("dt", null, a), el("dd", null, b)); if (R.won) row("Left of your rig", R.health + "%"); else row("Still to go", far(R.left)); row("Time", fmtTime(r.time)); row("Bites", String(R.bites)); row("You lost it", R.lost + (R.lost === 1 ? " time" : " times")); if (R.won && !R.bites) row("Closest it came", m(R.closest)); if (was && !top) row("Your best here", was.health + "%, " + fmtTime(was.time));
     this.openSheet(el("p", "kicker", "Hunted · " + HUNT_LEVELS[R.level].name), el("h2", null, R.won ? "You got away" : "It got you"), el("p", "sub", R.won ? top ? "Your best escape yet, in the " + this.rigName(r.rig) + "." : "Across the river in the " + this.rigName(r.rig) + "." : R.lost ? "You lost it " + (R.lost === 1 ? "once" : R.lost + " times") + ". Stay dark a little longer next time." : "Break its sight down a side track, then stop with your lights out. It cannot chase what it cannot find."), dl, (() => { const k = el("div", "row"); k.append(btn(R.won ? "Go again" : "Try again", "key-amber", () => { this.closeSheet(); this.drive(HUNT); }), wayBack(btn("Change the hunt", "", () => { this.closeSheet(); this.quit(); }), true)); return k; })());
   }
@@ -356,11 +406,12 @@ class App {
     const nodes = [bar,
       this._rivalsPick(R, pick, split),
       pick("Difficulty", LV[R.level], Object.values(LEVELS).map(l => [l.id, l.name, "all of them"]), R.level, v => { R.level = v; }),
-      pick("Length", "Ends " + ENDS[R.end][1] + ". A trail too short for this runs to its end.", Object.keys(ENDS).map(k => [k, ENDS[k][0], k === "full" ? "all of it" : "race"]), R.end, v => { R.end = v; })];
+      pick("Length", "Ends " + ENDS[R.end][1] + ". A trail too short for this runs to its end.", Object.keys(ENDS).map(k => [k, ENDS[k][0], k === "full" ? "all of it" : "race"]), R.end, v => { R.end = v; }),
+      ...(R.end === "full" && !split ? [pick("Laps", "How often round, on a circuit. A long one takes fewer.", [1, 2, 3, 5, 10].map(n => [n, String(n), n === 1 ? "lap" : "laps"]), R.laps || 1, v => { R.laps = v; })] : [])];
     const list = el("div", "race-cars");
     if (!split) {
       const r = RIG[this.save.rig], card = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy";
-      const body = el("div", "body"); body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(this.save)), this._indexLine("race", r, this.build(), (isStock(this.save) ? STOCK_NAME : KIT_NAME).toLowerCase()), btn("Change your rig", "key-small", () => this._myRig("race", () => this.raceScreen())));
+      const body = el("div", "body"); body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(Object.assign({}, this.save, { gear: this.gearOf() }))), this._indexLine("race", r, this.build(), (isStock(this.save) ? STOCK_NAME : KIT_NAME).toLowerCase()), btn("Change your rig", "key-small", () => this._myRig("race", () => this.raceScreen())));
       card.append(img, body); list.append(card);
     }
     R.cars.slice(0, Math.min(R.n, this.maxRivals(split))).forEach((c, k) => list.append(this._rivalCard(c, k, split)));
@@ -377,7 +428,7 @@ class App {
     const cfg = must && real.mode === "off" ? { mode: "even", own: {} } : real, keys = who.map(q => q.key), T = sides(cfg, keys, men); if (!T.some(t => t)) return null; const box = roster(who, T, key => { if (moveSide(cfg, keys, men, key)) { Object.assign(real, cfg); return again(key); } say.textContent = "Each side needs at least one rig."; }), say = el("p", "sub", "Tap a name to move it to the other side."); say.setAttribute("role", "status"); box.append(say); return box;
   }
   derbyScreen(split) {
-    if (this.seat) return this.seatGarage(); this._editOff(); this.state = "menu"; if (!split) { this.mode = "derby"; this._in("derby"); } warmRig(RIG[this.save.rig]); const back = split ? () => this.split.lobby() : () => { this.mode = ""; this.home(); }, D = this._derbySave(), ids = this._derbyPick(D), A = arenaOf(ids), W = gameOf(ids), waves = W.id === "waves", flag = W.teams === "always", me = RIG[this.save.rig], bar = el("div", "bar"); bar.append(btn("Back", "key-small", back), el("h2", null, split ? "Split screen: the derby" : "Demolition derby"));
+    if (this.seat) return this.seatGarage(); this._editOff(); this.state = "menu"; if (!split) { this.mode = "derby"; this._in("derby"); } warmRig(RIG[this.save.rig]); const back = split ? () => this.split.lobby() : () => { this.mode = ""; if (this._gate) openBill(this, "gate"); else this.home(); }, D = this._derbySave(), ids = this._derbyPick(D), A = arenaOf(ids), W = gameOf(ids), waves = W.id === "waves", flag = W.teams === "always", me = RIG[this.save.rig], bar = el("div", "bar"); bar.append(btn("Back", "key-small", back), el("h2", null, split ? "Split screen: the derby" : "Demolition derby"));
     bar.append(Object.assign(el("p", "sub", (this.arenaSheet ? A.name + ": " + A.note + " " + W.name + ": " + W.note : "Bodies crumple, panels and wheels come off, tires pop, and engines, radiators, steering and gearboxes fail. Damage counts only here.") + " Hitting with your tail keeps your engine out of it."), { style: "flex-basis:100%;margin:0" }));
     const pick = (title, note, opts, cur, set) => { const box = el("div", "panel fit race-row"), row = el("div", "fit-row"), keys = el("div", "fit-keys" + (opts.length > 5 ? " fit-many" : opts.length > 3 && opts.some(o => String(o[1]).length > 9) ? " fit-pairs" : "")); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title);
       for (const [v, big, small] of opts) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", v === cur ? "true" : "false"); k.append(el("b", null, big), el("small", null, small)); k.onclick = () => { const y = scrollY, m = this.menu.scrollTop; set(v); this.persist(); this.derbyScreen(split); scrollTo(0, y); this.menu.scrollTop = m; }; keys.append(k); }
@@ -519,7 +570,7 @@ class App {
 
   // ---------------------------------------------------------------- garage
   // Which of the three menus this belongs to: on a drive, the one that has the map.
-  _menuHere(onTrail) { const g = onTrail && this.game; return g ? g.derby ? "derby" : menuOf(g.trailId) : this.main.place; }
+  _menuHere(onTrail) { const g = onTrail && this.game; return g ? g.derby ? "derby" : menuOf(g.trailId) : this.seat ? this._gearPlace() : this.main.place; }
   // A line with a rig's score in it, for the cards of a race or a derby. It is worked out after the cards are up, one rig at a time.
   _indexLine(kind, r, build, more = "") {
     const X = INDEX[kind], n = el("b", null, "\u2026"), d = el("div", "sub rig-index"); d.append(X.name + " ", n, more ? " · " + more : "");
@@ -558,7 +609,7 @@ class App {
       const r = RIG[this.save.rig]; detail.innerHTML = "";
       // the picture is the model itself, as built (garage-view.js); the print shows until it is ready, or stays if there is no WebGL
       img.src = this.rigArt(r); img.alt = r.name;
-      if (view === undefined) { try { const was = onTrail || seat ? null : this._take("shop"); if (was) was.open(pic, free); view = this.shopView = was || new GarageView(pic, { quality: this.settings.quality, clear: free }); view.q = this.settings.quality; if (from) view.enter(from, arrived); } catch (e) { console.error(e); view = this.shopView = null; this.menu.classList.add("shop-still"); arrived(); } }
+      if (view === undefined) { try { const was = onTrail || seat ? null : this._take("shop"), place = this._menuHere(onTrail); if (was) { was.dress(place); was.open(pic, free); } view = this.shopView = was || new GarageView(pic, { quality: this.settings.quality, clear: free, place }); view.q = this.settings.quality; if (from) view.enter(from, arrived); } catch (e) { console.error(e); view = this.shopView = null; this.menu.classList.add("shop-still"); arrived(); } }
       if (view) view.show(r, this.build()).then(ahead);
       detail.append(el("h3", null, r.name), el("div", "sub", r.trim + (r.tracks?.legs || r.tracks?.rotor ? "" : " · " + AXLE_NAMES[r.ax])));
       // every number as the rig left the factory, then what the gear on it adds: the bar carries on in red past where
@@ -586,7 +637,7 @@ class App {
       if (IX.note) detail.append(el("div", "sub stat-note", IX.note));
       for (const c of [...cards, ...row.querySelectorAll("button")]) c.setAttribute("aria-pressed", c.dataset.id === r.id);
       // the same rig at a glance, out front
-      const mods = fitIds(r, this.save.fit[r.id]).length - (r.comes || []).length, kit = this.save.gear.filter(g => fitsRig(r, g) && !(r.comes || []).includes(g)).length, on = [mods > 0 && mods + (mods === 1 ? " mod" : " mods"), kit > 0 && kit + (kit === 1 ? " gear card" : " gear cards")].filter(Boolean), liked = own.fav.includes(r.id);
+      const mods = fitIds(r, this.save.fit[r.id]).length - (r.comes || []).length, kit = this.gearOf().filter(g => fitsRig(r, g) && !(r.comes || []).includes(g)).length, on = [mods > 0 && mods + (mods === 1 ? " mod" : " mods"), kit > 0 && kit + (kit === 1 ? " gear card" : " gear cards")].filter(Boolean), liked = own.fav.includes(r.id);
       name.textContent = r.name; trim.textContent = r.trim; worn.textContent = on.length ? "Fitted: " + on.join(", ") : r.beast ? "Just as nature made it" : "As it left the factory";
       star.textContent = liked ? "\u2605" : "\u2606"; star.setAttribute("aria-pressed", liked); star.setAttribute("aria-label", liked ? "Take " + r.name + " off your favorites" : "Make " + r.name + " a favorite");
       figs.replaceChildren(...(r.ranger?[["Sprint","27 mph"],["Flies at","103 mph"],[IX.name,String(now.score)]]:r.slinger?[["Sprint","12 m/s"],["Web reach","90 m"],[IX.name,String(now.score)]]:r.beast ? [...BEASTS[r.id].words.figs, [IX.name, String(now.score)]] : [["Power", Math.round(rigStats(r, this.build()).hp).toLocaleString("en-US") + " hp"], r.tracks && r.tracks.rotor ? ["Rotor", "48 ft"] : r.tracks && r.tracks.legs ? ["Legs", "2"] : r.blade ? ["Blade", Math.round(r.blade.w * 3.281) + " ft"] : r.arm ? ["Bucket", (r.arm.cap * 1.308).toFixed(1) + " yd³"] : r.cannon ? ["Gun", "120 mm"] : ["Tires", String(tireOf(r, this.build())).replace(/\.0$/, "") + "\u2033"], [IX.name, String(now.score)]]).map(([a, b]) => { const d = el("div"); d.append(el("b", null, b), el("span", null, a)); return d; }));
@@ -629,20 +680,21 @@ class App {
     grid.addEventListener("scroll", () => { clearTimeout(pause); pause = setTimeout(ahead, 250); }, { passive: true });
     grid.addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { grid.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });      // a mouse wheel runs along the row
     const headRow = el("div", "lot-head"), names = el("div"), acts = el("div", "lot-acts"); names.append(name, trim); headRow.append(names, star);
-    acts.append(btn("Mods and gear", "", () => place("shop")), onward()); if (notes.length) { const say = el("div", "lot-notes"); say.append(...notes); info.append(say); } info.append(headRow, figs, worn, acts); const top = el("div", "lot-top"); top.append(row, keys); rail.append(top, grid); lot.append(info, rail);
+    acts.append(btn("Mods", "lot-go", () => place("shop")), btn("Gear", "lot-go", () => place("gear")), onward()); if (notes.length) { const say = el("div", "lot-notes"); say.append(...notes); info.append(say); } info.append(headRow, figs, worn, acts); const top = el("div", "lot-top"); top.append(row, keys); rail.append(top, grid); lot.append(info, rail);
         // Tyres and lift: a scale each for the rig picked, stock marked, one step either way at a tap.
     const fitBox = el("div", "panel fit"); let asking = false;
     const drawFit = () => {
       const r = RIG[this.save.rig], f = this.save.fit[r.id] || {}, tire = f.tire || r.tire, lift = f.lift || 0; fitBox.innerHTML = "";
       // Reset to factory, at the head of the mods: one tap asks, a second takes every mod off this rig (tires, lift,
-      // gears, suspension, engine, upgrades, induction, tire type) and every gear card with them (owner, 2026-12-26).
+      // gears, suspension, engine, upgrades, induction, tire type) and every gear card with them (owner, 2026-12-26):
+      // this menu's cards, the other menus keep theirs.
       // Gear a rig comes with is part of the factory rig and stays.
-      { const n = fitIds(r, f).length - (r.comes || []).length, cards = this.save.gear.filter(g => fitsRig(r, g) && !(r.comes || []).includes(g)).length, any = Object.keys(f).length > 0 || this.save.gear.length > 0,
+      { const n = fitIds(r, f).length - (r.comes || []).length, mine = this.gearOf(), cards = mine.filter(g => fitsRig(r, g) && !(r.comes || []).includes(g)).length, any = Object.keys(f).length > 0 || mine.length > 0,
         count = (k, one) => k + " " + one + (k === 1 ? "" : "s"), what = [n > 0 && count(n, "mod"), cards > 0 && count(cards, "gear card")].filter(Boolean).join(" and "), row = el("div", "fit-reset"), again = () => { drawFit(); const k = fitBox.querySelector(".fit-reset button"); if (k && !k.disabled) k.focus(); };
         if (asking && any) {
           row.classList.add("ask"); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Reset to factory");
           row.append(el("span", null, "Take " + (what || "every mod") + " off the " + r.name + "?"),
-            btn("Reset", "key-small fit-reset-yes", () => { asking = false; delete this.save.fit[r.id]; this.save.gear.splice(0); this.persist(); drawFit(); draw(); drawGear(); drawStock(); }),
+            btn("Reset", "key-small fit-reset-yes", () => { asking = false; delete this.save.fit[r.id]; mine.splice(0); this.persist(); drawFit(); draw(); drawGear(); drawStock(); }),
             btn("Keep", "key-small", () => { asking = false; again(); }));
         } else {
           asking = false; const k = btn("Reset to factory", "key-small", () => { asking = true; again(); }); k.disabled = !any;
@@ -650,7 +702,7 @@ class App {
         }
         fitBox.append(row); }
       // a tank: no tires, axles or engine to swap
-      if (r.tracks) { const q = el("p", "sub", r.ranger ? "A twin-bell jetpack with folding wings, and a laser on his right wrist. Nothing here to swap." : r.slinger ? "Twin web launchers. Hold a web to reel in. Jump to leave a wall." : r.beast ? BEASTS[r.id].words.fit : r.tracks.rotor ? "Four blades and two 1,890 hp turbines, all as the Army has them. Nothing here to swap, but the gear cards that fit a helicopter are below." : r.tracks.legs ? "Two hydraulic legs and a 1,050 hp gas turbine. Nothing here to swap, but the gear cards that fit a walker are below." : r.blade || r.arm ? "Steel tracks and a turbo diesel, built for work. Nothing here to swap, but the gear cards that fit it are below." : "Tracks, torsion bars and a 1,500 hp gas turbine, all as the Army has them. Nothing here to swap, but the gear cards that fit a tank are below."); q.dataset.bay = "engine"; fitBox.append(q); return; }
+      if (r.tracks) { const q = el("p", "sub", r.ranger ? "A twin-bell jetpack with folding wings, and a laser on his right wrist. Nothing here to swap." : r.slinger ? "Twin web launchers. Hold a web to reel in. Jump to leave a wall." : r.beast ? BEASTS[r.id].words.fit : r.tracks.rotor ? "Four blades and two 1,890 hp turbines, all as the Army has them. Nothing here to swap, but the gear cards that fit a helicopter are under Gear." : r.tracks.legs ? "Two hydraulic legs and a 1,050 hp gas turbine. Nothing here to swap, but the gear cards that fit a walker are under Gear." : r.blade || r.arm ? "Steel tracks and a turbo diesel, built for work. Nothing here to swap, but the gear cards that fit it are under Gear." : "Tracks, torsion bars and a 1,500 hp gas turbine, all as the Army has them. Nothing here to swap, but the gear cards that fit a tank are under Gear."); q.dataset.bay = "engine"; fitBox.append(q); return; }
       const scale = (title, note, opts, cur, label, pick, cls) => { const row = el("div", "fit-row"), keys = el("div", "fit-keys" + (cls ? " " + cls : "")); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title);
         for (const o of opts) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", o === cur ? "true" : "false"); const [big, small] = label(o); k.append(el("b", null, big), el("small", null, small)); k.onclick = () => { pick(o); this.persist(); drawFit(); draw(); }; keys.append(k); }
         const head = el("div", "fit-head"); head.append(el("h3", null, title), el("span", "sub", note)); row.append(head, keys); row.dataset.bay = BAY_OF[title]; fitBox.append(row); };
@@ -705,23 +757,36 @@ class App {
     // rig drives with only the drivetrain controls the real one has, and the line under it says which stay and which go.
     const stockBox = el("div", "panel stock-row");
     const drawStock = () => {
-      const r = RIG[this.save.rig], on = isStock(this.save), s = stockSummary(r, this.save.gear); stockBox.innerHTML = "";
+      const r = RIG[this.save.rig], on = isStock(this.save), s = stockSummary(r, this.gearOf()); stockBox.innerHTML = "";
       const pick = el("div", "stock-pick"); pick.setAttribute("role", "group"); pick.setAttribute("aria-label", "Off-road controls");
       for (const [name, st] of [[STOCK_NAME, true], [KIT_NAME, false]]) { const b = btn(name, "key-small", () => { if (isStock(this.save) === st) return; this.save.stock = st; this.persist(); drawStock(); drawFit(); draw(); stockBox.querySelector('[aria-pressed="true"]').focus(); }); b.setAttribute("aria-pressed", on === st); pick.append(b); }
       stockBox.append(el("h3", null, "Off-road controls"), pick);
       stockBox.append(el("p", "sub", on || r.tracks ? r.name + ": " + s.has : "Every rig has every control: 2H, 4H and 4L, both lockers, sway bar disconnect, turn assist, trail control and terrain modes."));
       if (on && (s.keeps.length || s.loses.length)) stockBox.append(el("p", "sub stock-lost", (s.keeps.length ? "Keeps " + s.keeps.join(", ") + ". " : s.drive === "RWD" ? "Rear-wheel drive only. " : "") + (s.loses.length ? "No " + s.loses.join(", ") + "." : "")));
     };
-    const gh = el("h3"), gg = el("div", "gear-grid");
+    // Gear has a page of its own in the shop: this menu's cards (GEAR_IN), and above them the six slots, where a tap takes one off.
+    // A card a computer's rig already carries is there too, whatever menu it is from.
+    const kitHere = this._gearPlace(), carried = this.gearOf().slice(), order = [...GEAR_IN[kitHere], ...GEAR.map(g => g.id).filter(id => !GEAR_IN[kitHere].includes(id))];
+    const gearBox = el("div", "gear-page"), gh = el("h3", null, { crawl: "Trail gear", race: "Racing gear", derby: "Demolition gear", heist: "Heist gear" }[kitHere]), gn = el("span", "sub"), gs = el("div", "gear-slots"), gg = el("div", "gear-grid"), none = el("p", "sub gear-none"), tally = el("i", "bay-n");
+    { const head = el("div", "gear-head"); head.append(gh, gn); gn.setAttribute("aria-live", "polite"); gs.setAttribute("role", "group"); gs.setAttribute("aria-label", "Gear slots"); gearBox.append(head, gs, none, gg); }
+    const art = g => { const d = el("div", "gear-art"), a = gearArt(g); d.style.backgroundImage = "url(" + a.sheet + ")"; d.style.backgroundPosition = a.x * 100 + "% " + a.y * 100 + "%"; return d; };
     // gear a rig comes with (rig.comes) shows as fitted, takes no slot and cannot be taken off
-    const comes = id => (RIG[this.save.rig].comes || []).includes(id);
-    const drawGear = () => { const r = RIG[this.save.rig]; gh.textContent = "Gear: " + this.save.gear.filter(g => !comes(g) && fitsRig(r, g)).length + " of " + GEAR_SLOTS + " slots"; [...gg.children].forEach(c => { c.hidden = !fitsRig(r, c.dataset.id); const on = comes(c.dataset.id); c.setAttribute("aria-pressed", on || this.save.gear.includes(c.dataset.id)); c.classList.toggle("fitted", on); const sm = c.querySelector("small"); if (sm) { if (c._drive === undefined) c._drive = sm.textContent; sm.textContent = on ? "Comes with this rig. " + c._drive : c._drive; } }); };
-    GEAR.forEach(g => {
-      const c = el("button", "card-pick gear-pick"); c.type = "button"; c.dataset.id = g.id; const i = el("img"); i.src = g.own ? "art/gear/" + g.id + ".webp" : ART + "gear/prints/" + g.id + ".webp"; i.alt = ""; i.loading = "lazy"; if (g.off) { c.disabled = true; c.classList.add("off"); }
-      const d = el("div"); d.append(el("b", null, g.name), el("small", null, g.drive)); c.append(i, d);
-      c.onclick = () => { if (comes(g.id)) { gh.textContent = g.name + " comes with this rig."; return; } const k = this.save.gear.indexOf(g.id); if (k >= 0) this.save.gear.splice(k, 1); else if (this.save.gear.filter(x => !comes(x) && fitsRig(RIG[this.save.rig], x)).length < GEAR_SLOTS) this.save.gear.push(g.id); else { gh.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; return; } this.persist(); drawGear(); drawFit(); draw(); drawStock(); if (view) view.bay("gear", this.save.gear.includes(g.id) ? g.id : null); };
-      gg.append(c);
-    });
+    const comes = id => (RIG[this.save.rig].comes || []).includes(id), slotted = () => this.gearOf().filter(g => !comes(g) && fitsRig(RIG[this.save.rig], g));
+    const drawGear = () => {
+      const r = RIG[this.save.rig], mine = this.gearOf(), on = slotted(); gn.textContent = on.length + " of " + GEAR_SLOTS + " slots"; tally.textContent = on.length || ""; tally.hidden = !on.length; let any = false;
+      for (const c of gg.children) { const id = c.dataset.id, std = comes(id), has = std || mine.includes(id); c.hidden = !(fitsRig(r, id) && (std || GEAR_IN[kitHere].includes(id) || carried.includes(id))); if (!c.hidden) any = true; c.setAttribute("aria-pressed", has); c.classList.toggle("fitted", std); c.querySelector("small").textContent = (std ? "Comes with this rig. " : "") + GEAR_BY_ID[id].drive; }
+      none.hidden = any; none.textContent = r.beast ? "Nothing to strap a card to. It goes as nature made it." : r.slinger ? "No cards here: everything " + (r.ranger ? "he" : r.name) + " needs is already worn." : "None of these cards fits the " + r.name + "."; gs.hidden = !any; gn.hidden = !any;
+      gs.replaceChildren(...Array.from({ length: GEAR_SLOTS }, (_, k) => { const g = GEAR_BY_ID[on[k]], b = el("button", "gear-slot"); b.type = "button"; b.disabled = !g; if (g) { b.append(art(g)); b.dataset.id = g.id; b.title = b.ariaLabel = "Take off " + g.name; b.onclick = () => { swapCard(g.id); const k2 = gs.querySelector("button:not(:disabled)"); if (k2) k2.focus({ preventScroll: true }); }; } else b.ariaLabel = "Empty slot"; return b; }));
+    };
+    const swapCard = id => {
+      if (comes(id)) { gn.textContent = GEAR_BY_ID[id].name + " comes with this rig."; return; } const mine = this.gearOf(), k = mine.indexOf(id);
+      if (k >= 0) mine.splice(k, 1); else if (slotted().length < GEAR_SLOTS) mine.push(id); else { gn.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; gn.scrollIntoView({ block: "nearest" }); return; }
+      this.persist(); drawGear(); drawFit(); draw(); drawStock(); if (view) view.bay("gear", k < 0 ? id : null);
+    };
+    for (const id of order) {
+      const g = GEAR_BY_ID[id], c = el("button", "card-pick gear-pick"), d = el("div", "gear-say"); c.type = "button"; c.dataset.id = id; if (g.off) { c.disabled = true; c.classList.add("off"); }
+      d.append(el("b", null, g.name), el("small", null, g.drive)); c.append(art(g), d); c.onclick = () => swapCard(id); gg.append(c);
+    }
     // the convoy rig: a second rig the computer drives along with you
     const ch = el("h3", null, "Convoy rig"), cr = el("div", "convoy-pick"), sel = el("select");
     sel.setAttribute("aria-label", "Convoy rig"); sel.append(new Option("None: drive alone", ""));
@@ -729,7 +794,7 @@ class App {
     sel.onchange = () => { this.save.convoy = sel.value; this.persist(); };
     // its own gear cards and mods: the same Garage, pointed at the convoy rig
     const setUp = btn("Gear and mods", "key-small", () => {
-      const b = this.save.convoyBuild || (this.save.convoyBuild = { rig: this.save.convoy, gear: this.save.gear.slice(), fit: {}, stock: this.save.stock }); b.rig = this.save.convoy;
+      const b = this.save.convoyBuild || (this.save.convoyBuild = { rig: this.save.convoy, gear: this.gearOf().slice(), fit: {}, stock: this.save.stock }); b.rig = this.save.convoy;
       this.garage(false, { build: b, title: "Convoy rig", note: "The rig the computer drives with you. Pick it, its gear cards, tires, lift and engine, then Done.", back: () => { this.save.convoy = b.rig; this.persist(); this.garage(onTrail, null, null, event, filter); this.garagePlace("shop"); cr2(); } }); this.menu.dataset.depth = event ? 4 : 3;
     });
     const cr2 = () => { const e = document.querySelector(".convoy-pick"); if (e) e.scrollIntoView({ block: "center" }); };      // back at the line it was set up from
@@ -741,21 +806,21 @@ class App {
     // every change is seen as it is made; and at its foot the way on
     const foot = el("div", "garage-foot"); foot.append(onward());
     // the stops along the menu: each key goes to its part of the list, and the camera goes to the part of the rig in view
-    const strip = el("nav", "bays"); strip.setAttribute("aria-label", "Parts of the garage"); detail.dataset.bay = "rig"; left.dataset.bay = "rig"; stockBox.dataset.bay = gh.dataset.bay = gg.dataset.bay = "gear";
-    const sheet = this.show(detail, fitBox, stockBox, gh, gg, left, foot); sheet.classList.add("shop-sheet", "in-shop"); strip.classList.add("in-shop"); this.menu.classList.add("shop"); this.menu.dataset.depth = edit || onTrail || event ? 2 : 1; this.menu.prepend(pic, bar, lot, strip); if (view && view.coming) this.menu.classList.add("rode");
+    const strip = el("nav", "bays"); strip.setAttribute("aria-label", "Parts of the garage"); detail.dataset.bay = "rig"; left.dataset.bay = "rig"; stockBox.dataset.bay = "engine"; gearBox.dataset.bay = "gear";
+    const sheet = this.show(detail, fitBox, stockBox, left, gearBox, foot); sheet.classList.add("shop-sheet", "in-shop"); strip.classList.add("in-shop"); this.menu.classList.add("shop"); this.menu.dataset.depth = edit || onTrail || event ? 2 : 1; this.menu.prepend(pic, bar, lot, strip); if (view && view.coming) this.menu.classList.add("rode");
     let hold = 0; const stops = [["rig", "Stats"], ["tires", "Tires"], ["lift", "Suspension"], ["engine", "Engine"], ["gear", "Gear"]], stopOf = { axle: "lift", susp: "lift" };
-    const go2 = bay => { if (view) view.bay(bay); if (bay === at) return; at = bay; for (const k of strip.children) k.setAttribute("aria-current", k.dataset.bay === (stopOf[bay] || bay) ? "true" : "false"); };
-    for (const [id, name] of stops) { const k = el("button", "bay-key", name); k.type = "button"; k.dataset.bay = id; k.onclick = () => { const to = [...sheet.querySelectorAll("[data-bay]")].find(e => e.dataset.bay === id); hold = Date.now() + 1200; sheet.scrollTo({ top: id === "rig" ? 0 : sheet.scrollTop + to.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 10, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); go2(id); }; strip.append(k); }
+    const go2 = bay => { if (view) view.bay(bay); if (bay === at) return; at = bay; if (sheet.classList.contains("on-gear") !== (bay === "gear")) { sheet.classList.toggle("on-gear", bay === "gear"); sheet.scrollTop = 0; } for (const k of strip.children) k.setAttribute("aria-current", k.dataset.bay === (stopOf[bay] || bay) ? "true" : "false"); };
+    for (const [id, name] of stops) { const k = el("button", "bay-key", name); k.type = "button"; k.dataset.bay = id; k.onclick = () => { hold = Date.now() + 1200; go2(id); if (id === "gear") { sheet.scrollTop = 0; return; } const to = [...sheet.querySelectorAll("[data-bay]")].find(e => e.dataset.bay === id); sheet.scrollTo({ top: id === "rig" ? 0 : sheet.scrollTop + to.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 10, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }; if (id === "gear") k.append(tally); strip.append(k); }
     // scrolled by hand: the part whose heading was last to pass a third of the way down the sheet
-    let due = 0; sheet.addEventListener("scroll", () => { if (due) return; due = requestAnimationFrame(() => { due = 0; if (Date.now() < hold) return; const b = sheet.getBoundingClientRect(), line = sheet.scrollTop + b.height > sheet.scrollHeight - 4 ? b.bottom : b.top + b.height * 0.34; let now = "rig"; for (const e of sheet.querySelectorAll("[data-bay]")) if (e.getBoundingClientRect().top <= line) now = e.dataset.bay; if (at !== "lot") go2(now); }); }, { passive: true });
+    let due = 0; sheet.addEventListener("scroll", () => { if (due) return; due = requestAnimationFrame(() => { due = 0; if (Date.now() < hold || at === "gear") return; const b = sheet.getBoundingClientRect(), line = sheet.scrollTop + b.height > sheet.scrollHeight - 4 ? b.bottom : b.top + b.height * 0.34; let now = "rig"; for (const e of sheet.querySelectorAll("[data-bay]")) if (e !== gearBox && e.getBoundingClientRect().top <= line) now = e.dataset.bay; if (at !== "lot") go2(now); }); }, { passive: true });
     for (const ev of ["wheel", "touchmove"]) sheet.addEventListener(ev, () => { hold = 0; }, { passive: true });      // a hand on the list takes over at once
     // a part picked, or reached with a controller, is the part to look at, wherever the list stands (seen on the way down, as picking one draws its row again)
     const near = e => { const b = e.target.closest && e.target.closest("[data-bay]"); if (b && sheet.contains(b)) { hold = Date.now() + 700; go2(b.dataset.bay); } };
     sheet.addEventListener("click", near, true); sheet.addEventListener("focusin", e => { if (document.body.classList.contains("pad") || e.target.matches(":focus-visible")) near(e); });
     if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!sheet.isConnected) return ro.disconnect(); room = null; }); ro.observe(this.menu); ro.observe(info); ro.observe(rail); ro.observe(bar); }
     // out front or in the shop. The camera and the rig go with it (garage-view.js)
-    const place = where => { const inside = where === "shop"; at = inside ? "" : "lot"; this.menu.classList.toggle("at-shop", inside); this.menu.classList.toggle("at-lot", !inside); if (inside) bar.append(quick); else quick.remove(); room = null; if (inside) { sheet.scrollTop = 0; go2("rig"); } else { if (view) view.bay("lot"); arrange(); const c = cards.find(c => c.dataset.id === this.save.rig && !c.hidden); if (c) c.scrollIntoView({ block: "nearest", inline: "center" }); }
-      title.textContent = inside ? RIG[this.save.rig].name : titleText; if (document.body.classList.contains("pad")) { const f = inside ? strip.firstChild : cards.find(c => c.dataset.id === this.save.rig && !c.hidden) || acts.firstChild; if (f) f.focus({ preventScroll: true }); } };
+    const place = where => { const inside = where !== "lot"; at = inside ? "" : "lot"; this.menu.classList.toggle("at-shop", inside); this.menu.classList.toggle("at-lot", !inside); if (inside) bar.append(quick); else quick.remove(); room = null; if (inside) { sheet.scrollTop = 0; go2(where === "gear" ? "gear" : "rig"); } else { if (view) view.bay("lot"); arrange(); const c = cards.find(c => c.dataset.id === this.save.rig && !c.hidden); if (c) c.scrollIntoView({ block: "nearest", inline: "center" }); }
+      title.textContent = inside ? RIG[this.save.rig].name : titleText; if (document.body.classList.contains("pad")) { const f = inside ? where === "gear" ? strip.lastChild : strip.firstChild : cards.find(c => c.dataset.id === this.save.rig && !c.hidden) || acts.firstChild; if (f) f.focus({ preventScroll: true }); } };
     place("lot"); draw(); drawFit(); drawGear(); drawStock(); this.garagePlace = place;
   }
 
@@ -842,8 +907,10 @@ class App {
     const t = placeIn(this.catalog, n.trail);
     if (!t) { this.clearDrive(); this.quit(); return this.openSheet(el("h2", null, "The room has moved on"), el("p", "sub", "Your friends are on a trail this copy of the game does not have. Reload the page to get the newest one."), btn("OK", "key-amber", () => this.closeSheet())); }
     // a rig being picked in the Garage at that moment comes along
-    const sw = this._swap && !this._swapBusy && (this._swap.rig !== this.save.rig || this._swap.gear !== this.build().join()); this.clearDrive();
-    if (sw) { const leg = n.leg; try { await n._seat("join", { code: n.code, revive: true, trail: n.trail }, this._me()); } catch (e) { this.padUI.say(String(e.message || e)); } if (this.net !== n || n.leg !== leg || this._loading) return; }
+    // and on a map of another menu, that menu's gear cards go on
+    const to = placeFor(n.trail), kit = this.game && n.info && placeFor(this.game.trailId) !== to && this.build(null, to).join() !== (n.info.gear || []).join(); if (kit && n.local) n.info = this._me(n.trail);
+    const sw = this._swap && !this._swapBusy && (this._swap.rig !== this.save.rig || this._swap.gear !== this.build().join()) || kit && !n.local; this.clearDrive();
+    if (sw) { const leg = n.leg; try { await n._seat("join", { code: n.code, revive: true, trail: n.trail }, this._me(n.trail)); } catch (e) { this.padUI.say(String(e.message || e)); } if (this.net !== n || n.leg !== leg || this._loading) return; }
     return this.drive(n.trail, null, null, n, true);
   }
 
@@ -889,7 +956,7 @@ class App {
   settingsRows(onChange) {
     // Five groups, and a row of keys at the top that goes to each (it stays in sight while the list moves)
     const parts = { Driving: [], Picture: [], Help: [], Sound: [], Controls: [] }; let rows = parts.Driving; const say = t => rows.push(el("p", "sub kid-note", t));
-    const opt = (label, key, opts) => { if (this.seat && ["quality", "time", "weather", "touchSteer"].includes(key)) return; const r = el("div", "row"); r.dataset.set = key; r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { this.settings[key] = v; this.persist(); this._fitKey = ""; this.sound.setOn(this.settings.sound); this.input.feel = this.settings.touchSteer; [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (onChange) onChange(key); }); b.setAttribute("aria-pressed", this.settings[key] === v); r.append(b); }); rows.push(r); };
+    const opt = (label, key, opts) => { if (this.seat && ["quality", "time", "weather", "touchSteer"].includes(key)) return; const r = el("div", "row"); r.dataset.set = key; r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { this.settings[key] = v; if (key === "units") setUnits(v); this.persist(); this._fitKey = ""; this.sound.setOn(this.settings.sound); this.input.feel = this.settings.touchSteer; [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (onChange) onChange(key); }); b.setAttribute("aria-pressed", this.settings[key] === v); r.append(b); }); rows.push(r); };
     // Kid controls (js/kid.js): the first line, so a grown-up finds the way out of it as well as in. How it steers is only asked while it is on.
     opt("Kid controls", "kid", [[false, "Off"], [true, "On"]]);
     { const note = el("p", "sub kid-note"), lab = () => { const on = this.settings.kid; note.textContent = on ? this.settings.kidSteer === "tilt" ? "Turn the phone or tablet like a steering wheel. Touching a side steers too." : "Touch the left or right side of the screen to steer." + (this.padUI && this.padUI.pads.connected ? " On a controller, either stick steers." : "") : "For small children: it drives itself at about 10 mph, stays on the trail and gets itself unstuck."; if (this._kidRow) this._kidRow.hidden = !on; };
@@ -946,6 +1013,9 @@ class App {
       if (full.can()) { const r = el("div", "row"), b = btn(full.on() ? "On" : "Off", "key-small", () => { full.toggle(); setTimeout(() => { b.textContent = full.on() ? "On" : "Off"; b.setAttribute("aria-pressed", full.on()); }, 300); }); b.setAttribute("aria-pressed", full.on()); r.append(el("span", "lab", "Full screen"), b); rows.push(r); }
       else if (!window.RH_STANDALONE && matchMedia("(pointer: coarse)").matches) { const r = el("div", "row"); r.append(el("span", "lab", "Full screen"), el("span", "sub", "In Safari tap Share, then Add to Home Screen. Opened from there, the game fills the screen with no browser bars.")); rows.push(r); }
     }
+    { const log = this.seat ? [] : Box.log(); if (log.length) {      // (js/black-box.js)
+      const all = log.map(boxLine).reverse(), r = el("div", "row"); r.append(el("span", "lab", "Closed by itself"), btn("Copy", "key-small", e => { const k = e.currentTarget; Promise.resolve().then(() => navigator.clipboard.writeText(all.join("\n"))).then(() => { k.textContent = "Copied"; }, () => { k.textContent = "Can't copy here"; }); }), btn("Forget", "key-small", e => { Box.clear(); for (const n of [...list, r]) n.remove(); })); const list = all.slice(0, 3).map(t => el("p", "sub kid-note", t)); rows.push(r, ...list);
+    } }
     const jump = el("nav", "set-jump"), out = [jump]; jump.setAttribute("aria-label", "Parts of the settings");
     for (const [name, list] of Object.entries(parts)) { if (!list.length) continue; const h = el("h3", "set-head", name), k = el("button", "set-to", name); k.type = "button"; k.onclick = () => h.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); jump.append(k); out.push(h, ...list); }
     return out;
@@ -966,19 +1036,19 @@ class App {
     const fight = !!(g.brawl && g.brawl.on);
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
-      (() => { const r = el("div", "row"); r.append(btn(g.heist ? "Back to street" : g.hunted ? "Back to track" : g.derby ? "Flip upright" : fight ? "Back in the ring" : "Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), ...(fight && !g.brawl.out ? [btn("Drop out", "", () => { g.togglePause(); g.brawl.drop(); })] : []), btn(g.rally ? "Restart stage" : g.derby || g.heist || g.hunted ? "Start over" : "Restart trail", "", () => { if (this.seat && g.raceSetup) return this.seat.again(); if (g.derby && g.net) return this.derbyAgain(); this.closeSheet(); this.drive(g.trailId, g.rally && !this.net ? g.rig.id : undefined); }), ...(g.race && g.race.setup || g.derby || g.heist || g.hunted && !g.net || fight ? [] : [rig]), ...(this.seat ? [btn(this.seat.keys || this.seat.mate.keys ? "Swap controls" : "Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : g.derby ? g.net ? "Leave the room" : "Change the derby" : g.heist ? g.net ? "Leave the room" : "Back to the hideout" : g.hunted ? g.net ? "Leave the room" : "Change the hunt" : "Quit to trails", "", () => this.leave())); return r; })(),
+      (() => { const r = el("div", "row"); r.append(btn(g.heist ? "Back to street" : g.hunted ? "Back to track" : g.derby ? "Flip upright" : fight ? "Back in the ring" : "Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), ...(fight && !g.brawl.out ? [btn("Drop out", "", () => { g.togglePause(); g.brawl.drop(); })] : []), btn(g.rally ? "Restart stage" : g.derby || g.heist || g.hunted ? "Start over" : g.race && g.race.setup ? "Restart race" : g.world.meta.state === "TRK" ? "Start over" : "Restart trail", "", () => { if (this.seat && g.raceSetup) return this.seat.again(); if (g.derby && g.net) return this.derbyAgain(); this.closeSheet(); this.drive(g.trailId, g.rally && !this.net ? g.rig.id : undefined); }), ...(g.race && g.race.setup || g.derby || g.heist || g.hunted && !g.net || fight ? [] : [rig]), ...(this.seat ? [btn(this.seat.keys || this.seat.mate.keys ? "Swap controls" : "Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : g.derby ? g.net ? "Leave the room" : "Change the derby" : g.heist ? g.net ? "Leave the room" : "Back to the hideout" : g.hunted ? g.net ? "Leave the room" : "Change the hunt" : "Quit to " + ({ race: "racing", derby: "demolition", heist: "heists" }[this.place] || "trails"), "", () => this.leave())); return r; })(),
       ...(g.canSpot ? [(() => { const r = el("div", "row"); r.append(btn("Demolition here", "", () => this.spotSheet(g.spot()))); return r; })()] : []),
       ...(g.net ? [this._nextRow()] : []),
       ...(g.net && !g.net.local ? [btn("Friends and room code", "", () => this.roomSheet({ menu: true })), ...this.voiceRows()] : []), ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; if (k === "damage") g.setDamage(this.settings.damage); if (k === "time" || k === "weather") { this.params.delete(k); g.setHour(); } if (k === "quality") this.redraw(); }), ...(this._padHelp ? [this._padHelp] : []), help);
   }
   // ---------------------------------------------------------------- online convoy: host a room or join one with its code
-  _me() { return this.seat ? { name: this.seat.callsign, rig: this.save.rig, gear: this.build() } : { name: (this.save.name || "").trim().slice(0, 16), rig: this.save.rig, gear: this.build() }; }
+  _me(trail) { const gear = this.build(null, trail && placeFor(trail)); return this.seat ? { name: this.seat.callsign, rig: this.save.rig, gear } : { name: (this.save.name || "").trim().slice(0, 16), rig: this.save.rig, gear }; }
   async _link() { const base = serverBase(this.params); if (!base) throw new Error("This copy has no game server."); const n = new Net(base); await n.open(t => { if (this._netMsg && this._netMsg.isConnected) this._netMsg.textContent = t; }); return n; }
   // Was the sheet that asked for a room put away (Cancel, or any Back) while the server was being reached? Then nobody is taken there.
   _called() { const m = this._netMsg && this._netMsg.isConnected ? this._netMsg : null; return () => !!m && !m.isConnected; }
   async hostRoom(trailId, invite) {
     const off = this._called(), n = await this._link(); if (off()) return n.close();
-    try { await n.create(trailId, this._me()); if (off()) return n.close(); this.joinVoice(n); } catch (e) { n.close(); throw e; }
+    try { await n.create(trailId, this._me(trailId)); if (off()) return n.close(); this.joinVoice(n); } catch (e) { n.close(); throw e; }
     this.closeSheet(); await this.drive(trailId, null, null, n);
     if (this.game && this.game.net === n) this.game.hud.say("Room " + n.code + ". Give your friends the code: they tap Play with friends and type it in.", 9);
     if (invite && trailId !== PIT && this.game && this.game.net === n && n.code) this.roomSheet({ fresh: true });      // the code to scan, before the host drives off
@@ -989,7 +1059,7 @@ class App {
       const room = await n.peek(code); if (off()) return n.close();
       if (!placeIn(this.catalog, room.trail)) throw new Error("That room is on a trail this copy of the game does not have.");
       if (room.full) throw new Error("That room is full.");
-      await n.join(code, this._me()); if (off()) return n.close(); n.joined = true; this.joinVoice(n);
+      await n.join(code, this._me(room.trail)); if (off()) return n.close(); n.joined = true; this.joinVoice(n);
     } catch (e) { n.close(); throw e; }
     this.closeSheet(); await this.drive(n.trail, null, null, n);
   }
@@ -1002,7 +1072,7 @@ class App {
     const name = el("input", "net-in"); name.maxLength = 16; name.placeholder = "Your name"; name.value = this.save.name || ""; name.autocomplete = "nickname"; name.setAttribute("aria-label", "Your name");
     const code = el("input", "net-in net-code"); code.maxLength = 4; code.placeholder = "CODE"; code.autocapitalize = "characters"; code.autocomplete = "off"; code.spellcheck = false; code.setAttribute("aria-label", "Room code");
     code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ""); };
-    const sel = el("select", "net-in"); sel.setAttribute("aria-label", "Trail to host"); if (this.place === "derby") sel.append(new Option("Demolition derby", PIT)); if (this.place === "crawl" && built.some(t => t.id === "k10")) sel.append(new Option("Hunted · one of you is the T-Rex", HUNT)); if (this.place === "heist") for (const [id, h] of Object.entries(HEISTS)) sel.append(new Option(h[1], id)); built.forEach(t => sel.append(new Option(t.name + " · " + (this.place === "heist" ? "just driving" : this.stateName(t.state)), t.id))); sel.value = this.place === "heist" && HEISTS[this.hostPick] ? this.hostPick : this.place === "derby" && (this.hostPick || PIT) === PIT ? PIT : this.place === "crawl" && this.hostPick === HUNT ? HUNT : (built.find(t => t.id === this.hostPick) || built.find(t => t.id === this.save.last) || built[0]).id; this.hostPick = null;      // (hostPick: picked on a trailhead's board)
+    const sel = el("select", "net-in"); sel.setAttribute("aria-label", "Trail to host"); if (this.place === "derby") sel.append(new Option("Demolition derby", PIT)); if (this.place === "heist") for (const [id, h] of Object.entries(HEISTS)) sel.append(new Option(h[1], id)); built.forEach(t => sel.append(new Option(t.name + " · " + (this.place === "heist" ? "just driving" : this.stateName(t.state)), t.id))); if (this.place === "heist") sel.append(new Option("Hunted · one of you is the T-Rex", HUNT)); sel.value = this.place === "heist" && (HEISTS[this.hostPick] || this.hostPick === HUNT) ? this.hostPick : this.place === "derby" && (this.hostPick || PIT) === PIT ? PIT : (built.find(t => t.id === this.hostPick) || built.find(t => t.id === this.save.last) || built[0]).id; this.hostPick = null;      // (hostPick: picked on a trailhead's board)
     let busy = false;
     const go = async (what, fn) => {
       if (busy) return; const nm = name.value.trim();
@@ -1030,7 +1100,7 @@ class App {
   logStart(tid, names) { this._log(tid).names = names; this.persist(); }
   // an obstacle driven clean: kept the moment it happens, so it counts even if the run is not finished
   conquer(tid, name, rig, ci) { const c = this._log(tid).clean, e = c[name] || (c[name] = { rig, n: 0, rigs: [] }); e.n++; if (!e.rigs.includes(rig)) e.rigs.push(rig); if (ci && !(e.ci <= ci)) { e.ci = ci; e.ciRig = rig; } this.persist(); }
-  rigName(id) { const r = RIG[id]; return r ? r.name : id; }
+  rigName(id) { const r = RIG[id]; return r ? r.name : "old rig"; }
   logbook() {
     const cat = this.catalog, log = this.save.log, built = cat.trails.filter(t => t.built);
     const driven = built.filter(t => this.save.best[t.id] || (log[t.id] && (log[t.id].runs || Object.keys(log[t.id].clean).length)));
@@ -1071,7 +1141,7 @@ class App {
     J.jobs.forEach(j => { const s = j.score; row(this.rigName(j.rig), j.done ? num(s.total) : "Left on the trail");
       if (j.done) dl.append(el("dd", "why", [j.what, (j.how === "winch" ? "winched" : "strapped") + " out " + (j.by ? j.by + " " : "") + "in " + fmtTime(j.t), s.quick ? "quick +" + s.quick : "", s.heavy ? "heavier than you +" + s.heavy : "", s.first ? "first hook-up +" + s.first : "", s.lost ? "put back on the trail -" + s.lost : ""].filter(Boolean).join(" · "))); });
     if (!J.pair) row("Rig", this.rigName(r.rig)); row("Score", num(J.total) + (isBest && was ? " · new best, was " + num(was.score) : isBest ? " · first score here" : was ? " · best " + num(was.score) : ""), "total");
-    this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, n === J.jobs.length ? "Every rig is out" : n + " of " + J.jobs.length + " rigs out"), dl,
+    this.openSheet(el("p", "kicker", kickOf(this, t)), el("h2", null, n === J.jobs.length ? "Every rig is out" : n + " of " + J.jobs.length + " rigs out"), dl,
       (() => { const row2 = el("div", "row"); row2.append(...(this.seat ? [btn("New calls here", "key-amber", () => this.seat.again()), btn("End split screen", "", () => this.leave())] : [wayBack(btn("More jobs", "key-amber", () => { this.closeSheet(); this.quit(); })), btn("New calls here", "", () => { this.closeSheet(); this.drive(r.trail); })])); return row2; })(), ...(this.net ? [this._nextRow()] : []));
   }
   // A race: the finishing order, and your best place on this trail at each level.
@@ -1080,12 +1150,12 @@ class App {
     const t = this.catalog.trails.find(x => x.id === r.trail), R = r.race, counts = !r.skipped, key = r.trail;
     if (counts && !R.online && !R.pair) { const all = this.save.raceBest || (this.save.raceBest = {}), was = all[key], lv = ["easy", "medium", "hard"]; if (!was || lv.indexOf(R.level) > lv.indexOf(was.level) && R.pos === 1 || (R.level === was.level && R.pos < was.pos)) all[key] = { pos: R.pos, of: R.of, level: R.level, rig: r.rig, time: Math.round(r.time) }; this.persist(); }
     const dl = el("dl", "result"), row = (a, b, cls) => { dl.append(el("dt", cls, a), el("dd", cls, b)); };
-    R.rows.forEach((q, k) => { row(place(k + 1) + " · " + q.name + (q.me || !q.rig ? "" : ""), q.done ? fmtTime(q.time) : (q.behind >= 320 ? (q.behind / 1609.34).toFixed(1) + " mi" : Math.round(q.behind * 3.281 / 50) * 50 + " ft") + " to go", q.me ? "total" : "");
-      const why = [q.me || q.who ? this.rigName(q.rig) : "", q.wrecked ? "you wrecked them" + (q.wrecked > 1 ? " " + q.wrecked + " times" : "") + ", and they will remember" : "", q.resets ? "put back on the trail " + q.resets + (q.resets === 1 ? " time" : " times") : "", q.spotted ? "spotted through " + q.spotted : ""].filter(Boolean).join(" · "); if (why) dl.append(el("dd", "why", why)); });
-    if (counts && !R.online && !R.pair && R.fin >= r.length - 12 && !r.kid) { const b = this.save.best[key]; if (!b || !b.time || r.time < b.time) { this.save.best[key] = { time: Math.round(r.time), rig: r.rig }; this.persist(); } }      // the whole of it, against rivals: as good a time as one alone
+    R.rows.forEach((q, k) => { row(place(k + 1) + " · " + q.name + (q.me || !q.rig ? "" : ""), q.done ? fmtTime(q.time) : miles(q.behind, { short: true }) + " to go", q.me ? "total" : "");
+      const why = [q.me || q.who ? this.rigName(q.rig) : "", q.wrecked ? "you wrecked them" + (q.wrecked > 1 ? " " + q.wrecked + " times" : "") + ", and they will remember" : "", q.resets ? "put back on the " + (r.road ? "road " : "trail ") + q.resets + (q.resets === 1 ? " time" : " times") : "", q.spotted ? "spotted through " + q.spotted : ""].filter(Boolean).join(" · "); if (why) dl.append(el("dd", "why", why)); });
+    if (counts && !R.online && !R.pair && R.fin >= r.length - 12 && !r.kid) { if (!(R.laps > 1)) keepLap(this.save, key, r.rig, r.time, r.splits); this.persist(); }      // the whole of it, against rivals: as good a time as one alone
     const head = r.skipped ? "Over the line" : R.pos === 1 ? "You won" : "You finished " + place(R.pos);
-    const sub = (R.pair ? LEVELS[R.level].name + " · you, " + this.seat.other + " and " + R.rivals + (R.rivals > 1 ? " opponents" : " opponent") : this.seat ? "Race against " + this.seat.other : R.online ? "Race with friends" : LEVELS[R.level].name + " · " + (R.of - 1) + (R.of > 2 ? " opponents" : " opponent")) + " · " + (R.fin / 1609.34).toFixed(1) + " miles" + (r.skipped ? " · " + (r.kid ? "Kid controls were on" : "you skipped ahead") + ", so this one is not counted" : "");
-    this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, head), el("p", "sub", sub), dl,
+    const sub = (R.pair ? LEVELS[R.level].name + " · you, " + this.seat.other + " and " + R.rivals + (R.rivals > 1 ? " opponents" : " opponent") : this.seat ? "Race against " + this.seat.other : R.online ? "Race with friends" : LEVELS[R.level].name + " · " + (R.of - 1) + (R.of > 2 ? " opponents" : " opponent")) + " · " + (R.laps > 1 ? R.laps + " laps, " : "") + miles(R.fin, { long: true }) + (R.laps > 1 ? " · best lap " + fmtTime(R.best) : "") + (r.skipped ? " · " + (r.kid ? "Kid controls were on" : "you skipped ahead") + ", so this one is not counted" : "");
+    this.openSheet(el("p", "kicker", kickOf(this, t)), el("h2", null, head), el("p", "sub", sub), dl,
       (() => { const row2 = el("div", "row"); row2.append(btn("Race again", "key-amber", () => { if (R.pair) return this.seat.again(); if (R.online) return this.game.race.press(); this.closeSheet(); this.drive(r.trail); }), wayBack(btn(this.seat ? "End split screen" : R.online ? "Leave the room" : "Change the race", "", () => { if (this.seat) return this.leave(); this.closeSheet(); const on = R.online; const menu = this.place !== "crawl"; this.quit(); if (!on && !menu) this.raceScreen(); }), !this.seat && !R.online)); return row2; })(), ...(this.net ? [this._nextRow()] : []));
   }
   finished(r) {
@@ -1097,19 +1167,14 @@ class App {
     const t = this.catalog.trails.find(x => x.id === r.trail), best = this.save.best[r.trail], l = this._log(r.trail), fx = flexOf(r.trail);
     // a run with a skip in it is not a time: the obstacles driven clean still count
     const isBest = !r.skipped && (!best || !best.time || r.time < best.time);
-    if (isBest) this.save.best[r.trail] = { time: Math.round(r.time), rig: r.rig };
     // a circuit lap keeps its splits: the best lap's own (to race against next time) and the fastest ever through each part
-    let parts = null;
-    if (r.splits && !r.skipped) { const all = this.save.sect || (this.save.sect = {}), old = all[r.trail], had = old && old.length === r.splits.length;
-      let fast = 0; const gold = r.splits.map((x, i) => { if (!had || x < old[i]) { fast++; return x; } return old[i]; });
-      all[r.trail] = gold; if (isBest) this.save.best[r.trail].splits = r.splits;
-      parts = { n: r.splits.length, fast: had ? fast : -1, ideal: gold.reduce((a, b) => a + b, 0) }; }
+    const parts = r.skipped ? null : keepLap(this.save, r.trail, r.rig, r.time, r.splits).parts;
     if (!r.skipped) { l.runs++; if (!(l.rigs[r.rig] <= r.time)) l.rigs[r.rig] = Math.round(r.time); if (r.ci && !(l[fx] && l[fx].ci <= r.ci)) l[fx] = { ci: r.ci, rig: r.rig }; }
     const said = q => q.got + " out of " + q.of + (q.plus ? ", plus " + q.plus + " bonus" : ""), was = r.score && l.score, isTop = r.score && !r.kid && !(was && was.got + was.plus >= r.score.got + r.score.plus); if (isTop) l.score = { ...r.score, rig: r.rig };
     this.persist();
-    const dl = el("dl", "result"), row = (a, b, cls) => { const dt = el("dt", cls, a), dd = el("dd", cls, b); dl.append(dt, dd); };
-    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); if (r.ci) row("Rig", this.rigName(r.rig) + " · " + INDEX[menuOf(r.trail)].name + " " + r.ci + (!r.skipped && l[fx] && l[fx].ci === r.ci && l.runs > 1 ? " · your lowest yet on this trail" : "")); row("Time", fmtTime(r.time) + (r.skipped ? " (not counted: " + (r.kid ? "Kid controls" : "you skipped ahead") + ")" : isBest && best && best.time ? " · new best, was " + fmtTime(best.time) : isBest ? " · first time on record" : best && best.time ? " · best " + fmtTime(best.time) : ""), "total"); if (parts) row("Parts of the lap", (parts.fast < 0 ? parts.n + " timed, yours to beat next lap" : parts.fast + " of " + parts.n + " your fastest yet") + " · ideal lap " + fmtTime(parts.ideal)); if (r.score) row("Trail score", said(r.score) + (was ? isTop ? " · new best, was " + said(was) : " · best " + said(was) : ""), "total"); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
-    this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, "Trail complete"), dl,
+    const road = !!r.road, dl = el("dl", "result"), row = (a, b, cls) => { const dt = el("dt", cls, a), dd = el("dd", cls, b); dl.append(dt, dd); };
+    row("Distance", miles(r.length, { long: true })); if (r.ci) row("Rig", this.rigName(r.rig) + " · " + INDEX[menuOf(r.trail)].name + " " + r.ci + (!r.skipped && l[fx] && l[fx].ci === r.ci && l.runs > 1 ? " · your lowest yet " + (t.state === "TRK" ? "here" : "on this trail") : "")); row("Time", fmtTime(r.time) + (r.skipped ? " (not counted: " + (r.kid ? "Kid controls" : "you skipped ahead") + ")" : isBest && best && best.time ? " · new best, was " + fmtTime(best.time) : isBest ? " · first time on record" : best && best.time ? " · best " + fmtTime(best.time) : ""), "total"); if (parts) row(r.lap ? "Parts of the lap" : "Parts of the road", (parts.fast < 0 ? parts.n + " timed, yours to beat next " + (r.lap ? "lap" : "time") : parts.fast + " of " + parts.n + " your fastest yet") + " · ideal " + (r.lap ? "lap " : "run ") + fmtTime(parts.ideal)); if (r.score) row("Trail score", said(r.score) + (was ? isTop ? " · new best, was " + said(was) : " · best " + said(was) : ""), "total"); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the " + (road ? "road" : "trail"), r.resets + (r.resets === 1 ? " time" : " times"));
+    this.openSheet(el("p", "kicker", kickOf(this, t)), el("h2", null, r.lap ? "Lap complete" : t.drag ? "End of the strip" : road ? "You reached the end" : "Trail complete"), dl,
       (() => { const row2 = el("div", "row"); row2.append(...(this.net ? [btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn(this.seat ? "End split screen" : "Leave the room", "", () => this.leave())] : [wayBack(btn(this.place === "crawl" ? "Pick another trail" : this.place === "race" ? "Back to racing" : this.place === "heist" ? "Back to the hideout" : "Back to demolition", "key-amber", () => { this.closeSheet(); this.quit(); })), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn("Logbook", "", () => { this.closeSheet(); this.quit(); this.logbook(); })])); return row2; })(), ...(this.net ? [this._nextRow(true)] : []));
   }
 
@@ -1144,8 +1209,8 @@ class App {
   }
   // Another Graphics setting, picked in the pause menu: the trail is loaded again as it is drawn now and the drive put back as it
   // was, still paused, with the menu open where it was (js/same-spot.js).
-  async redraw() {
-    const g = this.game; if (!g || this._loading || g.drawn === this.settings.quality || !g.canRedraw) return;
+  async redraw(again) {
+    const g = this.game; if (!g || this._loading || g.drawn === this.settings.quality && !again || !g.canRedraw) return;
     const kept = g.snapshot(true); this.closeSheet(); await this.drive(g.trailId, g.rig.id, kept.gear, undefined, false, kept);
   }
   // kept: a drive to carry on (redraw).
@@ -1165,24 +1230,27 @@ class App {
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
     if (this.place === "crawl" && this.mode !== "jobs" && this.mode !== "derby" && this.mode !== "chase" && trailId !== PIT && trailId !== HUNT) this.save.last = trailId; else if (this.place === "race" && this.mode === "race") this._raceSave().trail = trailId; this.persist();      // what the big key of that menu offers next time
     this.fit(); this._loading = true; const trial = POCKET && !this.seat && this.settings.quality === "high"; if (trial) Trial.begin();
+    if (!this.seat) { if (!kept) Box.drive = null; Box.doing("loading", t.name, { quality: this.settings.quality, rig: rigId || this.save.rig }); }
+    onWeak(n => { text.textContent = n > 1 ? "Still waiting for the connection" : "Weak connection, asking again"; });
     try {
-      const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
+      const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId, placeFor(trailId)), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
       g.joinAt = !!(net && net.joined && !together); g.inLine = !!together; g.kept = kept || null; if (net) net.joined = !!net.pair;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
       await g.load((f, msg) => { bar.style.width = Math.round(f * 100) + "%"; text.textContent = msg; });
-      const gone = () => net && net.leg !== leg;      // the room went on to another trail while this one loaded
+      onWeak(null); const gone = () => net && net.leg !== leg;      // the room went on to another trail while this one loaded
       if (this.seat && !gone()) await this.seat.together(() => { text.textContent = "Waiting for " + this.seat.other; });
       if (this._shut) return;
       this._loading = false; if (gone()) { g.dispose(); return this.moved(net); }
-      this.game = g; this.loading.hidden = true; if (trial) Trial.running();
+      this.game = g; this.loading.hidden = true; if (trial) Trial.running(); if (!this.seat) { Box.doing("driving", t.name); if (this._again || this.renderer.getContext().isContextLost()) setTimeout(() => { if (this.game !== g) return; const back = this._again; this._again = false; if (back) this.redraw(true); else this._lostPicture(); }, 0); }
       this.sound.start(engineOf(g.rig, g.gear));
+      if (kept && kept.carry) { g.start(true); g.resume(kept); g.kept = null; this.state = "drive"; g.hud.flash("Carrying on", t.name); return; }
       if (kept) { g.paused = true; g.start(true); g.resume(kept); g.kept = null; kept.at = null; this.state = "drive"; this.sound.update(g.veh, true); this.paused(true); const b = this.sheet.querySelector('[data-set="quality"] [aria-pressed="true"]'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "center" }); } return; }
       g.start(); this.state = "drive"; if (this.calmed && !this._toldCalm) { this._toldCalm = true; setTimeout(() => { if (this.game === g) g.hud.say(CALMED, 8); }, 6000); } if (this.trip && this.trip.id === trailId && this.trip.night) g.setNight(true);      // night, chosen on the trailhead's board
     } catch (e) {
-      if (trial) Trial.end(); console.error(e);
+      onWeak(null); if (trial) Trial.end(); console.error(e); const was = this.net, mode = this.mode;
       this._loading = false; this.loading.hidden = true; this.hudEl.hidden = true;
       if (this.net) { this.net.close(); this.net = null; }
-      if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else if (this.mode === "chase") this.heistScreen(); else if (trailId === HUNT) this.huntScreen(); else this.pickTrail(t.state);
-      this.openSheet(el("h2", null, "That trail didn't load"), el("p", "sub", String(e.message || e)), btn("OK", "key-amber", () => this.closeSheet()));
+      if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else if (this.mode === "chase") this.heistScreen(); else if (trailId === HUNT) this.huntScreen(); else if (this.place !== "crawl") this.home(); else this.pickTrail(t.state);
+      this.openSheet(el("h2", null, (t.state === "TRK" ? "That place" : "That trail") + " didn't load"), el("p", "sub", String(e.message || e)), ...(e.lost && !was && !this.seat ? [btn("Try again", "key-amber", () => { this.closeSheet(); this.mode = mode; this.drive(trailId, rigId, gear); })] : []), btn("OK", e.lost ? "" : "key-amber", () => this.closeSheet()));
     }
   }
   // ---------------------------------------------------------------- half of a split screen (js/split.js)
@@ -1206,6 +1274,8 @@ class App {
   leave() { if (this.seat && !this.seat.mayEnd()) return this.padUI.say(this.seat.other + " is still driving. Press again to end it for both."); this.closeSheet(); this.quit(); }
   // This half is closing: give the graphics memory and the sound back at once, not when the browser gets round to it.
   shut() { this._shut = true; this._letGo(); if (this.game) { this.game.dispose(); this.game = null; } if (this.sound.card) this.sound.card.close().catch(() => {}); if (this.sound.keep) this.sound.keep.pause(); this.persist(); if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); } }
-  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; const pit = !!this.game.derby, chase = !!this.game.heist, hunt = !!this.game.hunted; this._keepMud(); this.game.dispose(); this.game = null; this.renderer.clear(); if (pit) this._in("derby"); if (chase) { this._in("heist"); return this.home(); } if (hunt) return this.huntScreen(); if (this.place !== "crawl") return this.home(); this.pickTrail(s); } this.state = "menu"; }
+  // No drive: its picture is off the page, and a sheet of a phone's screen in there is 45 MB for nothing.
+  _smallView() { this.renderer.clear(); this._fitKey = ""; this.renderer.setPixelRatio(1); this.renderer.setSize(1, 1, false); }
+  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; const pit = !!this.game.derby, chase = !!this.game.heist, hunt = !!this.game.hunted; this._keepMud(); this.game.dispose(); this.game = null; Box.drive = null; this._smallView(); if (pit) this._in("derby"); if (chase) { this._in("heist"); return this.home(); } if (hunt) return this.huntScreen(); if (this.place !== "crawl") return this.home(); this.pickTrail(s); } this.state = "menu"; }
 }
 new App();

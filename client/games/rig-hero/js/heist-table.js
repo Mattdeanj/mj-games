@@ -8,7 +8,7 @@ import { calm, ModelCity } from "./model-city.js";
 import { GADGETS, jobOf, JOBS, learned, mostBig, mostOf, QUILL, TRICKS } from "./heist-jobs.js";
 import { crewCut, crewSave, PEOPLE, ROLES, SEATS_N } from "./heist-crew.js";
 import { layout } from "./heist-ways.js";
-import { bigLine, bigParts, planned, crewScreen, face, far, faceOf, fresh, heistSave, into, jobScreen, LEVEL_NOTE, list, miles, planScreen, posterLine, secondRig, share, start, town, way } from "./heist-menu.js";
+import { bigLine, bigParts, planned, crewScreen, face, far, faceOf, fresh, heistSave, into, jobScreen, LEVEL_NOTE, list, near as miles, planScreen, posterLine, secondRig, share, start, town, way } from "./heist-menu.js";
 import { CITIES, money } from "./heist.js";
 import { POLICE_LEVELS } from "./police.js";
 import { RIG } from "./rigs.js";
@@ -47,12 +47,12 @@ export function openTable(app, step = "town", tab) {
 
   // ---------------------------------------------------------------- the town, and one job in it
   const townSheet = () => {
-    const rail = el("div", "trip-rail job-rail"), cs = Object.entries(CITIES); for (const j of Object.values(JOBS)) { const c = el("button", "trip-card job-tile"), a = el("span", "art"), b = H.best[H.city + ":" + j.id]; c.type = "button"; c.dataset.id = j.id; a.append(icon(j.icon)); c.append(a, el("b", null, j.name), el("small", null, b ? "Your best: " + money(b.gold) : "Up to " + money(mostOf(j.id, H.level)))); c.onclick = () => { pick(j.id); go("job"); }; rail.append(c); }
-    { const B = bigOf(H.city), on = ready(H), c = el("button", "trip-card job-tile big" + (on ? " ready" : "")), a = el("span", "art"); c.type = "button"; c.dataset.id = "big"; a.append(icon("gem")); c.append(a, el("b", null, B.name), el("small", null, on ? "Up to " + money(mostBig(H.level, have(H))) : "The big score. " + bigLine(H))); c.onclick = () => { pick("bank", true); go("job"); }; rail.prepend(c); }
+    const rail = el("div", "trip-rail job-rail"), cs = Object.entries(CITIES); for (const j of Object.values(JOBS)) { const c = el("button", "trip-card job-tile"), a = el("span", "art"), b = H.best[H.city + ":" + j.id]; c.type = "button"; c.dataset.id = j.id; a.append(icon(j.icon)); c.append(a, el("b", null, j.name), el("small", null, b ? "Your best: " + money(b.gold) : "Up to " + money(mostOf(j.id, H.level, H.city)))); c.onclick = () => { pick(j.id); go("job"); }; rail.append(c); }
+    { const B = bigOf(H.city), on = ready(H), c = el("button", "trip-card job-tile big" + (on ? " ready" : "")), a = el("span", "art"); c.type = "button"; c.dataset.id = "big"; a.append(icon("gem")); c.append(a, el("b", null, B.name), el("small", null, on ? "Up to " + money(mostBig(H.level, have(H), H.city)) : "The big score. " + bigLine(H))); c.onclick = () => { pick("bank", true); go("job"); }; rail.prepend(c); }
     info.replaceChildren(keys("City", cs.map(([id, c]) => [id, c.name]), H.city, v => { if (v === H.city) return; H.big = wantBig = false; H.city = v; H.seed = fresh(); app.persist(); L = null; load(); townSheet(); again('[aria-label="City"] [aria-checked="true"]'); }, "cities" + (cs.length > 2 ? " many" : "")), rail); const c = rail.querySelector('[data-id="' + (wantBig ? "big" : H.job) + '"]'); if (c && shown) c.scrollIntoView({ block: "nearest", inline: "center" });
   };
   const jobSheet = () => {
-    if (wantBig && !ready(H)) { const B = bigOf(H.city), line = el("div", "trip-facts"); line.append(el("span", "pay", "Up to " + money(mostBig(H.level, have(H)))), el("span", null, bigLine(H))); return info.replaceChildren(line, el("p", "trip-stop", B.note + " Any three of these will do, and the fourth still helps."), bigParts(app, id => { pick(id); go("job"); })); }
+    if (wantBig && !ready(H)) { const B = bigOf(H.city), line = el("div", "trip-facts"); line.append(el("span", "pay", "Up to " + money(mostBig(H.level, have(H), H.city))), el("span", null, bigLine(H))); return info.replaceChildren(line, el("p", "trip-stop", B.note + " Any three of these will do, and the fourth still helps."), bigParts(app, id => { pick(id); go("job"); })); }
     const j = planned(H), t = jobs.find(q => q.id === j.id), line = el("div", "trip-facts"); line.append(el("span", "pay", "Up to " + money(j.pay)), el("span", null, j.best ? "Best: " + posterLine(j.best) : j.big ? bigLine(H) : "Nobody has done it yet")); const more = el("p", "trip-stop"); if (t && t.target.name) more.append(el("b", null, "By " + t.target.name)); more.append(j.note); const acts = el("div", "trip-acts"); acts.append(btn("Plan it", "", () => go("plan")), btn("Start the job", "key-amber", () => start(app))); const cops = el("div", "table-cops"); cops.append(el("span", null, "Police"), police(jobSheet)); cops.title = LEVEL_NOTE[H.level]; info.replaceChildren(line, more, cops, acts);
   };
 

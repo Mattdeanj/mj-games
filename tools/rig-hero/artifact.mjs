@@ -4,9 +4,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { pack } from "./pack.mjs";
+import { addReader, grid } from "./grid.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SRC = path.join(ROOT, "client/games/rig-hero"), ART = path.join(ROOT, "client/games/mud-steel-glory/assets");
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, "../rh-artifact"));
@@ -14,16 +15,16 @@ fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive:
 for (const d of ["css", "js", "vendor", "models", "textures", "sounds", "data"]) if (fs.existsSync(path.join(SRC, d))) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });
 // An artifact takes no .m4a, so the sounds go in as .mp3 (needs ffmpeg) and the script that loads them asks for that.
 // The loops carry 0.1 s of themselves at both ends, which covers the silence an mp3 decoder may add in front.
-const RATE = f => f === "trail.m4a" ? "96k" : !f.startsWith("map-") ? "112k" : /birds|jungle/.test(f) ? "32k" : "24k";      // the maps' soft sounds are 24 kHz, one channel and dull: little is lost, and there is little room (256 MiB)
+const RATE = f => f === "trail.m4a" ? "160k" : !f.startsWith("map-") ? "112k" : /birds|jungle/.test(f) ? "32k" : "24k";      // the maps' soft sounds are 24 kHz, one channel and dull: little is lost, and there is little room (256 MiB)
 if (fs.existsSync(path.join(OUT, "sounds"))) {
   for (const f of fs.readdirSync(path.join(OUT, "sounds"))) if (f.endsWith(".m4a")) { const p = path.join(OUT, "sounds", f); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", p, "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", RATE(f), p.replace(/m4a$/, "mp3")]); fs.rmSync(p); }
-  for (const f of ["metal-sound.js", "music.js", "ambience.js"]) { const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"), now = was.replace('.m4a"', '.mp3"'); if (now === was) throw new Error("js/" + f + " no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now); }      // (index.html loads one too: further down)
+  for (const f of ["metal-sound.js", "music.js", "ambience.js", "bill-sound.js"]) { const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"), now = was.replace(/\.m4a(\?v=\w+)?"/, '.mp3$1"'); if (now === was) throw new Error("js/" + f + " no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now); }      // (index.html loads one too: further down)
 }
 // An artifact holds at most 256 MiB, and the big models are not packed inside: those go in gzipped (54 MB becomes about 20),
 // under the same name, behind eight letters that say so. The scripts that read them open them again. So do the plants of High.
 {
   const open = `(b => new TextDecoder().decode(new Uint8Array(b, 0, Math.min(8, b.byteLength))) === "RHPACKED" ? new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : b)`;
-  for (const [f, read, now] of [["rig-model.js", "return r.arrayBuffer(); });", `return r.arrayBuffer(); }).then${open};`], ["wrangler.js", "parseAsync(await res.arrayBuffer(), ", `parseAsync(await ${open}(await res.arrayBuffer()), `], ["plants-high.js", 'fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })', `fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then${open}`]]) {
+  for (const [f, read, now] of [["rig-model.js", "  p = steady(url);\n", `  p = steady(url).then${open};\n`], ["wrangler.js", "parseAsync(await res.arrayBuffer(), ", `parseAsync(await ${open}(await res.arrayBuffer()), `], ["plants-high.js", 'fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })', `fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then${open}`]]) {
     const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"); if (was.split(read).length !== 2) throw new Error("js/" + f + " no longer reads a model as it did: look at how the packed ones are opened"); fs.writeFileSync(js, was.replace(read, () => now));
   }
   { const f = path.join(OUT, "textures/high/plants.bin"); fs.writeFileSync(f, Buffer.concat([Buffer.from("RHPACKED"), gzipSync(fs.readFileSync(f), { level: 9 })])); }
@@ -38,28 +39,38 @@ if (HIGH && process.env.ONLY) {      // a few places are enough to judge it by: 
   fs.writeFileSync(file, JSON.stringify(cat));
 }
 copy("trails", "art/trails", f => /^t\d+\.webp$/.test(f));
-copy("gear/prints", "art/gear/prints", f => f.endsWith(".webp"));
+for (const f of ["posters.webp", "posters.json"]) { fs.mkdirSync(path.join(OUT, "art"), { recursive: true }); fs.copyFileSync(path.join(SRC, "art", f), path.join(OUT, "art", f)); }      // the fight posters (js/bill-view.js)
 for (const d of ["art/rigs", "art/gear", "art/trails", "art/map", "art/land"]) if (fs.existsSync(path.join(SRC, d))) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });   // rigs that are only in this game
 // An artifact holds at most 512 files, so each trail's files are bundled: one for the far and middle ground and the
-// colour picture, then one per four stretches of near ground. meta.json says where each file sits (js/game.js, reader).
+// colour picture, then one per six stretches of near ground. meta.json says where each file sits (js/game.js, reader).
+// The heights and grounds in them are packed tighter on the way, to the bit the same (grid.mjs): 167 MB becomes about 110.
+const png = path.join(OUT, "js/png.js"); fs.writeFileSync(png, addReader(fs.readFileSync(png, "utf8"))); const { decodePNG } = await import(pathToFileURL(png).href);
 for (const t of fs.readdirSync(path.join(OUT, "data"))) {
   const d = path.join(OUT, "data", t); if (!fs.statSync(d).isDirectory()) continue;
+  const pics = fs.readdirSync(d).filter(f => f.endsWith(".png")); for (let i = 0; i < pics.length; i += 6) await Promise.all(pics.slice(i, i + 6).map(async f => fs.writeFileSync(path.join(d, f), await grid(fs.readFileSync(path.join(d, f)), decodePNG))));
   const meta = JSON.parse(fs.readFileSync(path.join(d, "meta.json"), "utf8")), map = {};
-  const names = fs.readdirSync(d).filter(f => f !== "meta.json").sort(), groups = {};
-  for (const f of names) { const m = /^(near|surf)-(\d+)\./.exec(f); const g = m ? "n" + String(Math.floor(+m[2] / 4)).padStart(2, "0") : "base"; (groups[g] = groups[g] || []).push(f); }
+  const names = fs.readdirSync(d).filter(f => f !== "meta.json").sort(), groups = {}, per = names.filter(f => f.startsWith("near-")).length > 24 ? 12 : 6;      // (Antarctica alone has 119 stretches)
+  for (const f of names) { const m = /^(near|surf)-(\d+)\./.exec(f); const g = f === "city.json" ? "city" : m ? "n" + String(Math.floor(+m[2] / per)).padStart(2, "0") : "base"; (groups[g] = groups[g] || []).push(f); }
   for (const g in groups) {
     const head = Buffer.from("RHBUNDLE"), parts = [head]; let off = head.length;   // a name first, so no host takes a bundle for the picture it starts with
     for (const f of groups[g]) { const b = fs.readFileSync(path.join(d, f)); map[f] = [g + ".bin", off, b.length]; off += b.length; parts.push(b); fs.rmSync(path.join(d, f)); }
     fs.writeFileSync(path.join(d, g + ".bin"), Buffer.concat(parts));
   }
-  meta.bundles = map; fs.writeFileSync(path.join(d, "meta.json"), JSON.stringify(meta));
+  meta.bundles = map; fs.rmSync(path.join(d, "meta.json")); fs.writeFileSync(path.join(d, "meta.bin"), Buffer.concat([Buffer.from("RHPACKED"), gzipSync(JSON.stringify(meta), { level: 9 })]));      // (gzipped too, for the room: 6 MB becomes 2)
+}
+{
+  const js = path.join(OUT, "js/game.js"), was = fs.readFileSync(js, "utf8"), read = 'steadyJson(dir + "meta.json")'; if (was.split(read).length !== 3 || was.split("meta.json").length !== 3) throw new Error("js/game.js no longer reads meta.json as it did: look at how the packed ones are opened");
+  fs.writeFileSync(js, was.replaceAll(read, () => 'steady(dir + "meta.bin").then(b => new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).json())'));
+  // the heist menu's map reads a city's streets by themselves: they have a bundle of their own, after its eight letters
+  const menu = path.join(OUT, "js/heist-menu.js"), had = fs.readFileSync(menu, "utf8"), town = 'steadyJson(new URL(id + "/city.json", HERE).href)'; if (had.split(town).length !== 2) throw new Error("js/heist-menu.js no longer reads city.json as it did: look at how the bundled one is opened");
+  fs.writeFileSync(menu, had.replace('import { steadyJson }', 'import { steady }').replace(town, () => 'steady(new URL(id + "/city.bin", HERE).href).then(b => JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8))))'));
 }
 // The little landscapes under the menu's places (js/land.js) go eight to a file, for the same reason.
 {
   const d = path.join(OUT, "art/land"), js = path.join(OUT, "js/land.js"), at = {}, was = fs.readFileSync(js, "utf8"), read = /async function bytes\(id\) \{.*\}\n/; if (!read.test(was)) throw new Error("js/land.js no longer reads its files as it did: look at how the bundled ones are opened");
   fs.readdirSync(d).filter(f => f.endsWith(".bin")).sort().forEach((f, i, all) => { if (i % 8) return; const name = "lands-" + i / 8 + ".bin", parts = [Buffer.from("RHBUNDLE")]; let off = 8; for (const q of all.slice(i, i + 8)) { const b = fs.readFileSync(path.join(d, q)); at[q.slice(0, -4)] = [name, off, b.length]; off += b.length; parts.push(b); fs.rmSync(path.join(d, q)); } fs.writeFileSync(path.join(d, name), Buffer.concat(parts)); });
   fs.writeFileSync(js, was.replace(read, () => `const AT = ${JSON.stringify(at)}, packs = new Map();
-async function bytes(id) { const [f, off, n] = AT[id]; let p = packs.get(f); if (!p) { p = fetch(new URL(f, HERE).href).then(r => { if (!r.ok) throw new Error("land " + r.status); return r.arrayBuffer(); }); packs.set(f, p); p.catch(() => packs.delete(f)); } return new Uint8Array(await p).slice(off, off + n); }
+async function bytes(id) { const [f, off, n] = AT[id]; let p = packs.get(f); if (!p) { p = steady(new URL(f, HERE).href); packs.set(f, p); p.catch(() => packs.delete(f)); } return new Uint8Array(await p).slice(off, off + n); }
 `));
 }
 await pack(OUT);

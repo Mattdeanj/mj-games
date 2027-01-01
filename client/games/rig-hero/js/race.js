@@ -23,6 +23,8 @@ import { POCKET } from "./quality.js";
 import { RIG } from "./rigs.js";
 import { wheelSpray } from "./scenery.js";
 import { fmtTime } from "./hud.js";
+import { miles } from "./units.js";
+import { LapRoad, canLap, lapsOn, keepLap } from "./laps.js";
 
 export { raceEnds, LEVELS, RESET_HOLD, SPOT_HOLD };
 const LIGHTS = 3.3, SEEN = 450;      // seconds from the first red light to the green; how far off a rival's rig is still drawn, m
@@ -41,12 +43,31 @@ export class Race {
     this.g = game; this.w = game.world; this.setup = setup; this.cars = []; this.t = -99;
     const seat = this.pair = setup && game.app.seat || null, sp = seat && seat.split; this.lead = !seat || seat.n === 1; if (seat) (sp.heat || (sp.heat = [null, null]))[seat.n - 1] = this; this.fin = 0; this.posN = 1; this.count = 0;
     this.state = setup ? "grid" : "idle";      // idle (online, no race called) · grid · lights · run · over (you have finished)
-    this.me = { me: true, name: "You", veh: null, done: false, time: 0, get s() { return game.s; } };
+    const own = this; this.road = null; this.laps = this.lap = 1; this.turns = 0;      // (road, laps: js/laps.js)
+    this.me = { me: true, name: "You", veh: null, done: false, time: 0, get s() { return own.at; } };
     this.field = [this.me]; if (seat) { const r = this; this.field.push(this.you = { name: seat.other, done: false, time: 0, get veh() { const m = r.mate; return m && m.g.veh; }, get s() { const m = r.mate; return m ? m.g.s : 0; } }); }
     this._o = {}; this.ids = []; this.names = new Set(); this._checkT = 0; this.rivals = [];
     if (setup) this.fin = finishAt(this.w, raceEnd(this.w, setup.end));
+    if (setup && !seat && setup.end === "full" && canLap(this.w.meta)) { const R = new LapRoad(this.w), n = lapsOn(setup.laps, R.L); if (n > 1) { this.road = R; this.laps = n; this.next = this.fin; this.lap0 = 0; this.times = []; this.fin += (n - 1) * R.L; } }
   }
   get finish() { return this.state === "idle" ? 0 : this.fin; }
+  // how far you have come, metres: over more than one lap it goes on counting where the track begins again
+  get at() { return this.road ? this.turns * this.road.L + this.g.s : this.g.s; }
+  // Each step of a race of laps, after the rig's place on the track is known: round from the end of the line to its beginning
+  // (or back, for a rig that is turned round), and over the line with a lap to your name.
+  around() {
+    const g = this.g, w = this.w, R = this.road; if (!R || this.state !== "run") return;
+    const o = w.pathAt(g.s, this._o), on = Math.sin(g.veh.heading()) * o.hx - Math.cos(g.veh.heading()) * o.hz, top = R.gap ? w.length - 3 : w.finishS, low = R.gap ? 3 : top - R.L - 3, parts = w.sections ? w.sections.length : 0;
+    if (g.offRoad < 30) {
+      if (g.s >= top && on > 0) { g.along(g.s - R.L); this.turns++; if (this.lap > this.turns) g.secNext = 0; }
+      else if (this.turns > 0 && g.s < low && on < 0 && g.veh.fwdSpeed > 0.5) { g.along(g.s + R.L); this.turns--; g.secNext = parts; }
+    }
+    if (this.at < this.next - 1e-6 || this.lap > this.laps) return;
+    const time = g.clock - this.lap0, splits = g.lapSplits(), kept = !g.skipped && keepLap(g.app.save, g.trailId, g.rig.id, time, splits); if (kept) g.app.persist();
+    this.times.push(time); this.lap++; this.next += R.L; if (this.lap > this.laps) return;      // (the last one: the finish says it)
+    this.lap0 = g.lap0 = g.splitT = g.clock; g.splits = null; if (this.turns >= this.lap - 1) g.secNext = 0;
+    g.hud.flash(this.lap === this.laps ? "Last lap" : "Lap " + this.lap + " of " + this.laps, fmtTime(time) + (kept && kept.isBest ? kept.was ? " · your best lap, was " + fmtTime(kept.was) : " · first time on record" : kept ? " · best " + fmtTime(kept.was) : ""));
+  }
   get on() { return this.state === "lights" || this.state === "run"; }
   // Split screen: the other half of this race, while its game is there.
   get mate() { const m = this.pair && this.pair.split.heat[2 - this.pair.n]; return m && !m.g.gone && m.g.veh && m.g.hud ? m : null; }
@@ -77,7 +98,7 @@ export class Race {
       const c = this.setup.cars[k], rig = RIG[c.rig]; if (!rig) continue;
       const asset = assets[k]; if (!asset) continue; const who = DRIVER[c.who] || null;
       const n = (names.get(rig.name) || 0) + 1; names.set(rig.name, n);
-      const r = new Racer(this.w, rig, c.gear, this.setup.level, { finish: this.fin, others, line: g.city ? g.city.raceLine() : null, seed: k + 1, name: who ? who.name : n > 1 ? rig.name + " " + n : rig.name, who, crowd, grudge: remembers(this.setup.mem, c.who).g, told: what => this._told(r, what) });
+      const r = new Racer(this.w, rig, c.gear, this.setup.level, { finish: this.fin, others, lap: this.road, line: g.city ? g.city.raceLine() : null, seed: k + 1, name: who ? who.name : n > 1 ? rig.name + " " + n : rig.name, who, crowd, grudge: remembers(this.setup.mem, c.who).g, told: what => this._told(r, what) });
       r.veh.rain = g.rain; r.color = who ? who.color : COLORS[k % COLORS.length]; r.wrecked = 0; r.hitT = -99;
       r.model = buildRig(rig, r.veh, r.gear, asset);
       r.grime = new Grime(r.model, r.veh, g._grimeCols[0], g._grimeCols[1]);
@@ -101,7 +122,7 @@ export class Race {
   }
   // You and a rival met. Whose doing it was: whoever came up from behind, or the one moving across.
   _met(r, man, hit) {
-    if (!r.temper || hit < 2.2 || this.t < 0 || r.done || man.done) return; const d = man.s - r.s, lean = r.temper.leanOn; if (lean) return;
+    if (!r.temper || hit < 2.2 || this.t < 0 || r.done || man.done) return; const d = this.road ? this.road.apart(man.s - r.s) : man.s - r.s, lean = r.temper.leanOn; if (lean) return;
     const u = man.veh, v = r.veh; let mine = d < -1.5;      // behind it
     if (!mine && Math.abs(d) <= 3) { const x = v.p[0] - u.p[0], z = v.p[2] - u.p[2], l = Math.hypot(x, z) || 1; mine = (u.v[0] * x + u.v[2] * z) / l > -(v.v[0] * x + v.v[2] * z) / l; }      // beside it: who was still going the other's way
     if (!mine) return; const was = r.hitT; r.hitT = this.t; r.temper.hit(hit); if (hit > 4 && this.t - was > 3) this._say(r, r.name + ": “" + r.who.hurt + "”");
@@ -154,7 +175,7 @@ export class Race {
     g.check.press(Math.round(raceEnd(this.w, (g.app.save.race && g.app.save.race.end) || "short")));
   }
   what(fin) { return "a race to the " + this._goal(finishAt(this.w, fin)); }
-  _goal(fin) { return fin >= (this.w.finishS || this.w.length) - 9 ? "end of the trail" : "finish gate, " + ((fin - (this.w.startS || 0)) / 1609.34).toFixed(1) + " miles"; }
+  _goal(fin) { return fin >= (this.w.finishS || this.w.length) - 9 ? "end of the " + (this.w.meta.paved ? this.w.meta.paved.loop ? "lap" : "road" : "trail") : "finish gate, " + miles(fin - (this.w.startS || 0), { long: true }); }
   // Everyone is set (the caller's screen decides that).
   go(fin, ids) { const net = this.g.net; net.event("race", { n: [fin, Math.round(Math.min(1, net.lag) * 1000), Math.round(performance.now()), ...ids] }); this.launch(fin, "", ids, 0); }
   _racing(r) { return this.ids.includes(num(r.id)) || this.names.has(r.name); }
@@ -192,7 +213,7 @@ export class Race {
       if (r.frozen) continue;
       const was = r.done, n = r.step(dt, t);
       if (n && (n.why === "over" || n.why === "off" || n.why === "stuck" && t - r.hitT < BLAME)) { if (this._wreck(r)) continue; }
-      if (n && (this.cars.length < 4 || this._near(r) < NEWS)) note = r.name + (n.past ? " was spotted through after three tries: held " + SPOT_HOLD + " seconds." : n.why === "over" ? " went over and was put back on the trail." : n.why === "off" ? " left the trail and was put back on it." : " got stuck and was put back on the trail.");
+      if (n && (this.cars.length < 4 || this._near(r) < NEWS)) note = r.name + (n.past ? " was spotted through after three tries: held " + SPOT_HOLD + " seconds." : n.why === "over" ? " went over and was put back on the " + this.g.wayWord + "." : n.why === "off" ? " left the " + this.g.wayWord + " and was put back on it." : " got stuck and was put back on the " + this.g.wayWord + ".");
       if (r.done && !was) { this._crossed(r); if (m) m._crossed(r); }
     }
     shove(this._vs, m ? 2 : 0, this._bang || (this._bang = (i, hit, j) => { const p = this._two ? 2 : 1; if (i < p) { this._vs[i]._hit((hit - 1.5) * 3, "rig"); if (j >= p) this._met(this.cars[j - p], i ? this.you : this.me, hit); } }));      // (once all have moved, so none is drawn inside another; a hit on a driver is heard)
@@ -221,7 +242,7 @@ export class Race {
     this._checkT -= dt;
     if (this._checkT <= 0) {
       this._checkT = 0.4; const L = this.lead ? this : this._mine() ? this.mate : null;
-      if (L) for (const r of L.cars) { if (r.away) continue; const w = L.w; if (!r.done) w.want(r.s, 320, 90); r.frozen = !w.groundIn(r.veh.p[0], r.veh.p[2], 18); }
+      if (L) for (const r of L.cars) { if (r.away) continue; const w = L.w; if (!r.done) w.want(r.spot, 320, 90); r.frozen = !w.groundIn(r.veh.p[0], r.veh.p[2], 18); }
       this._standings();
     }
     for (const r of this._close(90, TRACES)) { wheelSpray(g.parts, r.veh, g.view.pal, dt, g.q * 0.6); g.tracks.update(r.veh, false); }
@@ -250,7 +271,7 @@ export class Race {
   }
   // the line under the clock: where you are running and how far there is to go
   line(km) {
-    if (this.state === "idle") return "";
+    if (this.state === "idle") return ""; if (this.road) return place(this.posN) + " of " + (this.of || this.field.length) + " · lap " + Math.min(this.lap, this.laps) + " of " + this.laps;
     const left = Math.max(0, this.fin - this.g.s), d = km ? (left >= 1000 ? (left / 1000).toFixed(1) + " km" : Math.round(left / 10) * 10 + " m") : (left >= 320 ? (left / 1609.34).toFixed(1) + " mi" : Math.round(left * 3.281 / 50) * 50 + " ft");
     return place(this.posN) + " of " + (this.of || this.field.length) + " · " + d;
   }
@@ -262,7 +283,7 @@ export class Race {
   }
   result() {
     const g = this.g, o = this.order || [this.me];
-    return { level: this.setup ? this.setup.level : "", online: !this.setup, pair: !!this.pair, rivals: this.cars.length, pos: this.posN, of: o.length, fin: this.fin - (this.w.startS || 0), whole: this.fin >= (this.w.finishS || this.w.length) - 9,
+    return { level: this.setup ? this.setup.level : "", online: !this.setup, pair: !!this.pair, rivals: this.cars.length, pos: this.posN, of: o.length, laps: this.laps, best: this.times ? Math.min(...this.times) : 0, fin: this.fin - (this.w.startS || 0), whole: this.fin >= (this.w.finishS || this.w.length) - 9,
       rows: o.map(q => ({ me: !!q.me, name: q.me ? "You" : q.name, rig: q.me ? g.rig.id : q === this.you ? this.mate && this.mate.g.rig.id || "" : q.rig ? q.rig.id : "", done: q.done, time: q.time, behind: q.done ? 0 : Math.max(0, this.fin - q.s), who: q.who ? q.who.id : "", wrecked: q.wrecked || 0, resets: q.me ? g.resets : q === this.you ? this.mate && this.mate.g.resets || 0 : q.resets || 0, spotted: q.spotted || 0 })) };
   }
 
@@ -289,7 +310,7 @@ export class Race {
     if (!this.flag && this.state !== "idle") { this.flag = el("b", "rv-fin"); hud.bar.append(this.flag); }
     if (this.flag) { this.flag.style.left = (this.fin / L * 100).toFixed(2) + "%"; this.flag.hidden = this.state === "idle" || this.fin >= L - 9; }
     this.marks = this.marks || [];
-    list.forEach((r, k) => { let m = this.marks[k]; if (!m) { m = this.marks[k] = el("b", "rv"); hud.bar.append(m); } m.hidden = false; m.style.background = r === this.you ? "#f1e8d6" : r.color || COLORS[k % 3]; m.title = r.name; m.style.left = Math.max(0, Math.min(100, r.s / L * 100)).toFixed(2) + "%"; });
+    list.forEach((r, k) => { let m = this.marks[k]; if (!m) { m = this.marks[k] = el("b", "rv"); hud.bar.append(m); } m.hidden = false; m.style.background = r === this.you ? "#f1e8d6" : r.color || COLORS[k % 3]; m.title = r.name; m.style.left = Math.max(0, Math.min(100, (r.spot ?? r.s) / L * 100)).toFixed(2) + "%"; });
     for (let k = list.length; k < this.marks.length; k++) this.marks[k].hidden = true;
     this.keyShow();
   }
@@ -297,7 +318,7 @@ export class Race {
   // the finish gate: two posts and a chequered banner over the trail
   _gate() {
     this.removeGate?.();
-    const w = this.w, o = this._o, s = Math.min(w.length - 2, this.fin); w.pathAt(s, o);
+    const w = this.w, o = this._o, s = Math.min(w.length - 2, this.fin - (this.laps - 1) * (this.road ? this.road.L : 0)); w.pathAt(s, o);
     const half = (w.meta.paved && w.halfAt ? w.halfAt(Math.min(w.px.length - 1, Math.round(s / w.meta.pathStep))) : 3) + 1.2, H = 5.2;
     const px = [o.x + o.hz * half, o.x - o.hz * half], pz = [o.z - o.hx * half, o.z + o.hx * half], y = Math.max(w.height(px[0], pz[0]), w.height(px[1], pz[1]), w.height(o.x, o.z));
     this.removeGate = sign(w, "banner", o.x, y + H - .5, o.z, Math.atan2(o.hx, o.hz), half * 2, .9, "", { check: true });

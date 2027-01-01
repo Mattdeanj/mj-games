@@ -98,9 +98,10 @@ export class Vehicle {
     if (fit.lift) adds.push([fit.lift * 8, rNew + 0.25, rig.wb / 2]);                                         // lift kit: springs and spacers
     for (const id in GEAR_LOAD) if (has(id)) { const g = GEAR_LOAD[id], kg = g[0], y = g[1] === "roof" ? rig.roof + (clr - rig.clr) + 0.08 : g[1] === "cage" ? rig.roof + (clr - rig.clr) - 0.3 : g[1] === "belly" ? clr + 0.04 : g[1] === "nose" ? clr + 0.35 : clr + 0.5;
       adds.push([kg, y, g[1] === "nose" ? -rig.fo * 0.75 : g[1] === "tail" ? rig.wb + rig.ro * 0.6 : rig.wb * 0.52]); mass += kg; }
+    if (has("lightweight-kit")) { const kg = -0.08 * rig.mass; adds.push([kg, rig.roof * 0.6, rig.wb * 0.48]); mass += kg; }      // out of the cabin and off the hood
     this.adds = adds;
     this.road = roadOf(rig);
-    this.brakeN = this.road.brake * rig.mass * G * (rig.tire / tireIn);      // what the brakes can hold at the tread, N: the rig's own brakes, through whatever tyre is on it now
+    this.brakeN = this.road.brake * rig.mass * G * (rig.tire / tireIn) * (has("big-brakes") ? BIG_BRAKES[0] : 1);      // what the brakes can hold at the tread, N: the rig's own brakes, through whatever tyre is on it now
     this.pedalP = Math.max(0.35, Math.min(3, Math.log(0.48 / this.road.brake) / Math.log(0.4)));      // the brake pedal's curve: a plain press (0.4 of its travel) is 0.48 g in any rig
     this.mass = mass; this.r = tireIn * 0.0254 / 2; this.clr = clr; this.travel = travel; this.tq = tq; this.power = kw * 1000 * 0.85; this.low = low;
     // a light rig is sprung and damped for its weight, but its tyres and axles are not that much lighter: it skips and
@@ -129,6 +130,9 @@ export class Vehicle {
     // how much of the body keeps water out: an open tub floods, a closed cab holds it off for a while, a sealed battery pack longer
     this.tight = rig.tight != null ? rig.tight : rig.type === "open" || rig.type === "buggy" || rig.type === "monster" || rig.type === "f1" || rig.pod ? 0.15 : rig.ev ? 0.55 : 0.45;
     this.nitro = 0; this.skid = has("skid-plates"); this.cage = has("roll-cage"); this.snorkel = has("snorkel");
+    this.discs = has("big-brakes"); this.ram = has("ram-bumper"); this.guarded = has("radiator-guard"); this.runflat = has("run-flats");      // what they do in a crash: js/derby-core.js, js/heist-core.js
+    // downforce (rigs.js `aero`): the rig's own wings, and the Rear Wing card's
+    { const w = has("rear-wing"); this.aero = (rig.aero || 0) + (w ? WING[0] : 0); this.aeroMax = (rig.aeroMax || 0.5) + (w && rig.aero ? WING[1] : 0); }
     // --- geometry
     const wb = rig.wb;
     { let mz = stockM * wb * (rig.rearW || 0.49), m = stockM; for (const g of adds) { mz += g[0] * g[2]; m += g[0]; } this.a = Math.max(wb * 0.4, Math.min(wb * (rig.rearW ? 0.64 : 0.58), mz / m)); }      // the centre of gravity, fore and aft: 49% back on a bare rig
@@ -406,7 +410,7 @@ export class Vehicle {
     // Downforce: it presses the tyres on the road without adding weight to carry round the bend. It grows with the
     // square of the speed along the car (sideways, a wing is a barn door), thins with the air, and is shared between the
     // axles by where the wings are. In another rig's wake there is less of it.
-    const down = this.rig.aero ? Math.min((this.rig.aeroMax || 0.5) * this.mass * G, this.rig.aero * this.fwdSpeed * this.fwdSpeed * (this.sigma || 1)) * (1 - DRAFT_AERO * this.draft) : 0;
+    const down = this.aero ? Math.min(this.aeroMax * this.mass * G, this.aero * this.fwdSpeed * this.fwdSpeed * (this.sigma || 1)) * (1 - DRAFT_AERO * this.draft) : 0;
 
     // ---- 1. where each wheel meets the ground
     for (let i = 0; i < 4; i++) {
@@ -425,7 +429,7 @@ export class Vehicle {
       // the rig and still sits flat, its sidewalls taking up to TYRE_LEAN of tilt. Only a step or an edge under it shows.)
       let swx = rx * wc - fx0 * wsn, swy = ry * wc - fy0 * wsn, swz = rz * wc - fz0 * wsn; const hwd = this.tw * 0.4;
       if (wh.contact) { const nu = wh.nx * ux + wh.ny * uy + wh.nz * uz, k = Math.max(-TYRE_LEAN, Math.min(TYRE_LEAN, (wh.nx * swx + wh.ny * swy + wh.nz * swz) / Math.max(0.4, nu))); swx -= ux * k; swy -= uy * k; swz -= uz * k; }
-      const rr = wh.gone ? r * 0.5 : wh.flat ? r * 0.86 : r - this.squash, rsh = rr, sunk = wh.sinkG;
+      const rr = wh.gone ? r * 0.5 : wh.flat ? r * (this.runflat ? 0.94 : 0.86) : r - this.squash, rsh = rr, sunk = wh.sinkG;
       let b0 = -1e9, b0x = 0, b0y = 0, b0z = 0, bL = -1e9, bLx = 0, bLy = 0, bLz = 0, bR = -1e9, bRx = 0, bRy = 0, bRz = 0;
       for (let k = 0; k < 5; k++) {
         const s = SAMPLE_SIN[k] * rr, c = SAMPLE_COS[k] * rr;
@@ -553,7 +557,8 @@ export class Vehicle {
       if (!wh.board) mu *= PATCH_MIN + (1 - PATCH_MIN) * Math.min(1, (wh.patch - 1 / 3) * 1.5);
       const drop = wh.board ? 0.1 : wh.surf === MUD && this.mudTires ? -0.08 : sd.drop;
       mu *= 1 - drop * Math.min(1, wh.spin / 4);
-      if (wh.flat) mu *= wh.gone ? 0.35 : 0.55;      // (gone: a derby can take the whole wheel off, and the corner rides on its hub)
+      if (this.discs && input.brake > 0) mu *= 1 + BIG_BRAKES[1] * input.brake * fastK;      // (finer anti-lock: they hold the tyre nearer to its best)
+      if (wh.flat) mu *= wh.gone ? 0.35 : this.runflat ? 0.86 : 0.55;      // (gone: a derby can take the whole wheel off, and the corner rides on its hub)
       // an oil slick on the ground (js/slicks.js): next to no grip for any tyre on it, and not much for a few seconds after. Going
       // at any speed, the end that meets it first steps out.
       if (wh.oil > 0 || world.slicks && world.slicks.length || world.spill && world.spill.length) { const was = wh.oil || 0; mu *= oilGrip(world, wh, h, roll); if (wh.oil === 1 && was < 0.3 && roll > 6 && !(this.time - this.slid < 1.5)) { this.slid = this.time; this.w[1] += (Math.abs(this.w[1]) > 0.05 ? Math.sign(this.w[1]) : wh.lx < 0 ? 1 : -1) * Math.min(0.9, roll * 0.035); } }
@@ -926,7 +931,7 @@ export class Vehicle {
       const soft = wh.board ? 0 : sd.soft * (wh.surf === MUD && this.world.clay ? this.world.clay.bog : 1) * (1 - 0.6 * airN) * (sd.soft > 0.4 ? gp : 1);
       // sand carries a tyre that keeps moving and swallows one that crawls; mud and snow drag harder the faster you push through
       const av = Math.abs(vl), surfDrag = wh.board ? 0 : wh.surf === SAND ? -sd.rr * 0.3 * Math.min(1, av / 7) : wh.surf === MUD ? 0.011 * Math.min(av, 8) : wh.surf === SNOW ? 0.005 * Math.min(av, 10) : 0;
-      let rr = surfDrag + sd.rr * (1 - sd.float * airN) * (sd.soft > 0.4 && !wh.board ? 0.35 + 0.65 * gp : 1) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? wh.gone ? 0.3 : 0.12 : 0); if (wh.surf !== ASPHALT) rr *= this.tread.rr;
+      let rr = surfDrag + sd.rr * (1 - sd.float * airN) * (sd.soft > 0.4 && !wh.board ? 0.35 + 0.65 * gp : 1) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? wh.gone ? 0.3 : this.runflat ? 0.03 : 0.12 : 0); if (wh.surf !== ASPHALT) rr *= this.tread.rr;
       const roll = N * rr * vl / (Math.abs(vl) + 0.25), wade = wh.water > 0.05 ? vl * Math.abs(vl) * 260 * Math.min(wh.water, 1.0) + vl * 120 * wh.water : 0;
       fxw -= roll + wade;
       // What the tyre has to push out of its way (snow, sand, mud, water) presses on its face, not on its tread: it slows
@@ -1416,7 +1421,9 @@ const GP_REF = 0.4445 * 0.4445 / 5980;   // 1 / (load per tyre over radius squar
 // What each piece of gear weighs and where it is carried: [kg, where, what it adds to the drag coefficient].
 // roof: on the roof; cage: up in the cabin's corners; belly: under the floor; nose: on the front bumper; cabin: inside.
 // Figures are typical catalogue weights (a 10,000 lb winch with rope and plate, a steel skid set, a six-point cage).
-export const GEAR_LOAD = { "roll-cage": [40, "cage", 0], "skid-plates": [50, "belly", 0], "winch": [38, "nose", 0], "traction-boards": [8, "roof", 0.01], "snorkel": [4, "cage", 0.005],
+const BIG_BRAKES = [1.3, 0.13], WING = [0.9, 0.2];      // what the Big Brakes card does to what the brakes can hold, and how much more of a tyre's grip they use at speed; the Rear Wing card's downforce (newtons per (m/s) squared) and how much higher the most of it is, in g
+export const GEAR_LOAD = { "big-brakes": [14, "belly", 0], "rear-wing": [16, "tail", 0.035], "armor-plating": [180, "belly", 0.01], "ram-bumper": [75, "nose", 0.01], "radiator-guard": [18, "nose", 0], "run-flats": [22, "belly", 0], "police-scanner": [2, "cabin", 0], "fake-plates": [1, "tail", 0],
+   "roll-cage": [40, "cage", 0], "skid-plates": [50, "belly", 0], "winch": [38, "nose", 0], "traction-boards": [8, "roof", 0.01], "snorkel": [4, "cage", 0.005],
   "shovel": [3, "cabin", 0], "spare-tire": [35, "tail", 0], "gas-cans": [38, "tail", 0], "rooftop-tent": [62, "roof", 0.06], "tow-strap": [4, "cabin", 0], "afterburner": [85, "roof", 0.05],
   "nitrous": [14, "roof", 0.01], "thrusters": [45, "cabin", 0], "trail-lights": [12, "roof", 0.03], "coilovers": [10, "belly", 0], "portal-axels": [36, "belly", 0] };
 // Drag coefficients. Makers' published figures where I know one (from memory, not a fetched sheet), an estimate for the

@@ -6,7 +6,7 @@
 // js/beast-ui.js) and `tread` (a giant walking). What is drawn and what is solid belong to js/city.js and js/scenery.js, which say where each thing is kept; this file
 // takes it out of there, and puts what is left of it in the scene. js/ruin-link.js tells friends.
 import * as THREE from "../vendor/three.module.min.js";
-import { Buf, STYLE_ROOF } from "./city-buf.js";
+import { Buf, STYLE_ROOF, cut } from "./city-buf.js";
 import { ROOF, STREET, cityCar } from "./city-cars.js";
 
 const CELL = 16, KEY = (x, z) => (x + 32768) * 65536 + z + 32768, R = Math.random, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -57,7 +57,7 @@ export class Ruin {
     const over = this._over = (o, x0, z0, x1, z1) => { for (let i = Math.floor((x0 - 1) / CELL); i <= Math.floor((x1 + 1) / CELL); i++) for (let j = Math.floor((z0 - 1) / CELL); j <= Math.floor((z1 + 1) / CELL); j++) put(KEY(i, j), o); };
     for (const o of C.loose || []) { o.hp = HOLDS[o.kind]; const e = o.dots ? 1.3 : -0.5; over(o, o.x - e, o.z - e, o.x + e, o.z + e); }
     (C.fences || []).forEach((o, i) => { o.kind = "fence"; o.i = i; o.hp = HOLDS.fence; over(o, Math.min(o.ax, o.bx), Math.min(o.az, o.bz), Math.max(o.ax, o.bx), Math.max(o.az, o.bz)); });
-    (C.blocks || []).forEach((o, i) => { o.kind = "block"; o.i = i; o.full = o.hp = holds(o.area, o.eave - Math.max(o.base, o.g1)); o.holes = new Map(); o.acc = 0; over(o, o.x0, o.z0, o.x1, o.z1); });
+    (C.blocks || []).forEach((o, i) => { o.kind = "block"; o.i = i; o.full = o.hp = holds(o.area, o.eave - Math.max(o.base, o.g1)) * (o.keep ? 1e6 : 1);      /* (a landmark takes holes and stands: js/city-la.js) */ o.holes = new Map(); o.acc = 0; over(o, o.x0, o.z0, o.x1, o.z1); });
   }
   _near(x, z, r) { if (!this.cells) this._index(); const out = new Set(); for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const c = this.cells.get(KEY(i, j)); if (c) for (const o of c) if (!o.gone) out.add(o); } return out; }
   // The trees of a trail that stand within r of a spot: [tile, its list, where in the list]
@@ -207,7 +207,7 @@ export class Ruin {
   // The walls of a building that have holes in them, drawn again with the holes cut out: soot round each, the thickness of the wall, and the dark behind.
   _patch(o) {
     const B = new Buf(), K = 1.75; for (const [w, L] of o.holes) {
-      if (!w.cut) { w.cut = true; this._hide(o.mesh, w.v0, w.v1); } const H = w.y1 - w.y0, dx = (w.bx - w.ax) / w.l, dz = (w.bz - w.az) / w.l, P = (s, t, d = 0) => [w.ax + dx * s - w.nx * d, w.y0 + t, w.az + dz * s - w.nz * d], U = (s, t) => [w.u0 + (w.u1 - w.u0) * s / w.l, w.y0 - o.g1 + t], V = (s, t) => new THREE.Vector2(s, t); B.h = o.eave - o.g1;
+      if (!w.cut) { w.cut = true; this._hide(o.mesh, w.v0, w.v1); } const H = w.y1 - w.y0, dx = (w.bx - w.ax) / w.l, dz = (w.bz - w.az) / w.l, P = (s, t, d = 0) => [w.ax + dx * s - w.nx * d, w.y0 + t, w.az + dz * s - w.nz * d], U = (s, t) => [w.u0 + (w.u1 - w.u0) * s / w.l, w.y0 - (w.g ?? o.g1) + t], V = (s, t) => new THREE.Vector2(s, t); B.h = o.eave - (w.g ?? o.g1);
       const tri = (a, b, c, col, win) => B.tri(P(...a), P(...b), P(...c), col, win ? o.b.s : STYLE_ROOF, o.b.c, win, U(a[0], a[1]), U(b[0], b[1]), U(c[0], c[1]), w.nx, 0, w.nz);
       const rings = L.map(h => { const J = ragged(h.r > 1 ? 15 : 9, h.seed); return { h, inn: J.map(q => [clamp(h.s + q[0] * h.r, 0.06, w.l - 0.06), clamp(h.t + q[1] * h.r, 0.06, H - 0.06)]), out: J.map(q => [clamp(h.s + q[0] * h.r * K, 0.03, w.l - 0.03), clamp(h.t + q[1] * h.r * K, 0.03, H - 0.03)]) }; });
       const edge = [V(0, 0), V(w.l, 0), V(w.l, H), V(0, H)], all = [[0, 0], [w.l, 0], [w.l, H], [0, H], ...rings.flatMap(r => r.out)]; for (const f of THREE.ShapeUtils.triangulateShape(edge, rings.map(r => r.out.map(q => V(q[0], q[1]))))) tri(all[f[0]], all[f[1]], all[f[2]], w.col, w.win);
@@ -228,7 +228,7 @@ export class Ruin {
   _collapse(o, { quiet = false, told = false } = {}) {
     if (o.gone) return; o.gone = true; o.hp = 0; this.hurt.set(o.i, o); const g = this.g, C = g.city; if (!told) this._tell([3, o.i]); C.down.add(o.b); this.fires = this.fires.filter(f => f.o !== o);
     // what is left of it goes into a mesh of its own, and that is what goes down
-    const P = o.mesh.geometry.attributes, geo = new THREE.BufferGeometry(); if (!quiet) for (const k of ["position", "normal", "color", "aUv", "aSt"]) geo.setAttribute(k, new THREE.BufferAttribute(P[k].array.slice(o.v0 * P[k].itemSize, o.v1 * P[k].itemSize), P[k].itemSize));
+    const P = o.mesh.geometry.attributes, geo = new THREE.BufferGeometry(); if (!quiet) for (const k of ["position", "normal", "color", "aUv", "aSt"]) geo.setAttribute(k, cut(P[k], o.v0, o.v1));
     this._hide(o.mesh, o.v0, o.v1); this._unwall(o); if (o.gilt) { this._hide(C.gilt, ...o.gilt); } if (o.figure) o.figure.visible = false; if (C.detail && C.detail.raze) C.detail.raze(o.i); C._room = null;
     const ground = !(o.b.m > 2.5), top = clamp(0.8 + (o.eave - o.g1) * 0.06, 0.9, 2.6); let heap = null; if (ground) { heap = this._heap(o, top); heap.k = quiet ? 1 : 0.02; this._shape(heap); const W = g.world; if (!W.heaps) W.heaps = new Heaps(); W.heaps.add(heap); }
     // whatever was built on top of it comes down with it, and what is mapped twice over in the same place, if it is no taller

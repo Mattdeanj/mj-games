@@ -63,12 +63,12 @@ export class Night {
     if (on && !this.env) this.env = this._env();
     scene.environment = on ? this.env : D.env;
     // painted signs and banners make no light of their own: at night they are as dim as the rest until a lamp finds them
-    if (on) { this.signs = []; scene.traverse(o => { const mt = o.material; if (mt && mt.isMeshBasicMaterial && mt.map && !mt.transparent && !this.signs.some(q => q[0] === mt)) { this.signs.push([mt, mt.color.clone()]); mt.color.multiplyScalar(SIGN); } }); }
+    if (on) { this.signs = []; scene.traverse(o => { const mt = o.material; if (mt && mt.isMeshBasicMaterial && mt.map && !mt.userData.lit && !mt.transparent && !this.signs.some(q => q[0] === mt)) { this.signs.push([mt, mt.color.clone()]); mt.color.multiplyScalar(SIGN); } }); }
     else if (this.signs) { for (const [mt, c0] of this.signs) mt.color.copy(c0); this.signs = null; }
     // dust, spray, rain and snow are drawn unlit: at night they show only as much as the rig's lamps would catch
     if (g.parts && g.parts.mat.uniforms.uLit) g.parts.mat.uniforms.uLit.value = on ? DUST : 1;
     if (g.fall && g.fall.mat && g.fall.mat.color) { if (!D.fall) D.fall = g.fall.mat.color.clone(); g.fall.mat.color.copy(D.fall).multiplyScalar(on ? 0.45 : 1); }
-    this.stars.visible = on; this.update();
+    this.stars.visible = on; this.update(); if (g.city) g.city.hour(g.sky, on);      // windows, lamps and screens of a city come on
     if (!quiet) g.hud.say(on ? (this.hasKit ? "Night. Headlights and trail lights are on." : "Night. Your headlights are on. The Trail Lights gear card lights far more.") : "Day.", 4);
   }
 

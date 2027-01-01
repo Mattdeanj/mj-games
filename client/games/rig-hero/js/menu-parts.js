@@ -20,7 +20,7 @@ export const ICON = {
   records: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M12 13V9 M10 2h4 M12 2v3 M18.5 6.5l1.5-1.5",
   drag: "M9 3h6v18H9z M12 6v0.01 M12 10v0.01 M12 14v0.01 M12 18v0.01 M5 21h14",
   chase: "M4 17v-4l2-4h12l2 4v4z M9 9V6h6v3 M7 20v-3 M17 20v-3 M3 5l2 1 M21 5l-2 1 M12 3V1.5",
-  hunted: "M2 12c2-3.5 4.5-3.5 7 0-2.500 3-5 3-7 0z M15 12c2.500-3.500 5-3.500 7 0-2 3-4.500 3-7 0z M5.500 11v2 M18.500 11v2",
+  hunted: "M12 21.5c-2.200 0-3.600-1.500-3.600-3.600 0-2.400 1.300-4 3.600-4s3.600 1.600 3.600 4c0 2.100-1.400 3.600-3.600 3.600z M12 13.900c-1.700-3.400-1.700-7.400 0-11.400 1.700 4 1.700 8 0 11.400z M8.900 15.300C5.600 13.700 3.500 10.700 3 6.700c3.400 1.900 5.700 4.300 6.800 7.400 M15.100 15.300c3.300-1.600 5.400-4.600 5.900-8.600-3.400 1.900-5.700 4.300-6.800 7.400",
   claws: "M7 3c2 6 1 11-2 17 M13 3c2 7 1 12-2 18 M19 3c2 6 1 11-2 17",
   bank: "M3 9l9-6 9 6z M5 9v9 M10 9v9 M14 9v9 M19 9v9 M3 21h18 M4 18h16",
   truck: "M2 6h12v11H2z M14 10h4l3 3v4h-7z M6 19.5a1.5 1.5 0 1 0 0-.01 M17 19.5a1.5 1.5 0 1 0 0-.01 M5 9.5h6 M8 9.500v4",
@@ -43,7 +43,7 @@ export const PLACES = [["crawl", "Crawling"], ["race", "Racing"], ["derby", "Dem
 // Every map belongs to one menu (the owner, 2027-01-01: "maps I want to be unique to that menu"); any rig goes in all of them. What is not
 // named here, a new trail among them, is crawling's.
 const MAPS = { race: ["k1", "k2", "k3", "k5", "k6", "k7", "k11", "k12", "k50"], derby: ["k4", "p2"], heist: Object.keys(CITIES) };
-export const menuOf = id => MAPS.race.includes(id) ? "race" : MAPS.derby.includes(id) ? "derby" : CITIES[id] || HEISTS[id] ? "heist" : "crawl";
+export const menuOf = id => MAPS.race.includes(id) ? "race" : MAPS.derby.includes(id) ? "derby" : CITIES[id] || HEISTS[id] || id === "k98" ? "heist" : "crawl";
 // Those of them that the menu you are in has. All of them where that leaves nothing (split screen opened from a menu without a map for what is played).
 export const mapsOf = (app, list) => { const own = list.filter(t => menuOf(t.id) === app.place); return own.length ? own : list; };
 
