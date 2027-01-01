@@ -5866,6 +5866,12 @@ Estimated, no road test found: K5 with the 350 (12.5, from 11.9 for the 400 V8),
 Batpod, RB1, Delta S4. The Cybertruck's quarter mile and the redline of some rigs are from memory. The DB5's and Grenadier's low `PULL` shares stand for
 gross ratings and losses together. Consequences of real gearing: the Grave Digger is out of revs at 72 mph (it did 156; low range still runs to its old 90), the Unimog at 66, the Humvee at 76.
 
+Where the power peaks (owner, 2026-12-31: "Double check that all of our revs and redline and engine" output "is really good right now"). Every rig and
+swap ran out its gears and reached its published figures, but the curve put most power peaks on the redline itself, and the 4Runner's at 3,720 rpm. An engine
+can now carry `hpAt` (`js/rigs.js`), the rpm its horsepower is published at; `pinned` in `js/powertrain.js` puts the peak there and lets power ease off to the
+redline. Sixteen rigs and three swaps have it (all checked against published listings but the Unimog's). The extra power under
+the curve is taken back in `PULL`, so 0 to 60 times hold. The trail test rig, the Wrangler, has none, so obstacle grades did not move. Check: `tests/engine-output.mjs`.
+
 Climbing (owner, 2026-12-30, a Land Cruiser on a hill in first or second: "with full throttle, was not letting me get up to redline"). Altitude was
 already in (`altK`: about a quarter less at 8,000 ft without a turbo, 6% with one). Two things were wrong. The box changed on speed alone, so on a
 climb it held a tall gear at 2,200 rpm where a real automatic kicks down; now, floored in high range, the driving model tells it what holding the speed takes
