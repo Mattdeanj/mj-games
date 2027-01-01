@@ -62,7 +62,14 @@ export class Hunt {
   // A ring of dust that runs out from where the foot came down
   _ring(p, surf) { const g = this.g, c = g.view.pal.cls[surf] || [0.4, 0.35, 0.3], q = i => Math.pow(c[i], 0.45), n = g.settings.quality === "low" ? 14 : 34, mud = surf === MUD, dust = (SURFACES[surf] || {}).dust || 0; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R() * 0.2, s = 5 + R() * 3.5; if (i % 2 || mud) g.parts.emit(p[0] + Math.cos(a) * 0.5, p[1] + 0.1, p[2] + Math.sin(a) * 0.5, Math.cos(a) * s * 0.5, 2 + R() * 2.6, Math.sin(a) * s * 0.5, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8, 0.95, 0.05 + R() * 0.1, 0.9, 9.8, 0); else g.parts.emit(p[0] + Math.cos(a) * 0.6, p[1] + 0.12, p[2] + Math.sin(a) * 0.6, Math.cos(a) * s, 0.5 + R() * 0.6, Math.sin(a) * s, q(0), q(1), q(2), 0.14 + 0.2 * Math.min(1, dust), 0.6 + R() * 0.5, 1 + R() * 0.7, -0.1, 2.2); } }
   // After the physics, once a frame: how hurt each one is, its breath, and the shake dying away.
+  // In the water: foam where it breaks the surface, and bubbles over one that is under it.
+  _wake(dt) {
+    const g = this.g, v = g.veh, L = v.tracks; if (!g.parts || !L || !(L.deep > v.rig.clr) || (this.foam = (this.foam || 0) - dt) > 0) return; const m = v.m, top = v.p[1] - v.cgH + L.deep, s = Math.hypot(v.v[0], v.v[2]), under = L.deep > v.rig.roof + 0.1, n = R(), half = v.rig.wb / 2 + v.rig.fo * 0.8; this.foam = under ? 0.13 : 0.3 / (1 + s * 1.6);
+    if (under) { const a = (R() - 0.5) * 0.7; g.parts.emit(v.p[0] - m[6] * half + a, top + 0.02, v.p[2] - m[8] * half + a * n, a * 0.3, 0.12, a * 0.3, 0.78, 0.74, 0.66, 0.6, 0.06 + n * 0.1, 0.7 + n * 0.5, 0, 1); return; } if (s < 0.5) return;
+    for (const q of [-1, 1]) { const z = half * (R() * 1.5 - 1), x = q * v.rig.w * 0.42; g.parts.emit(v.p[0] + m[0] * x + m[6] * z, top + 0.04, v.p[2] + m[2] * x + m[8] * z, m[0] * q * 0.5 + v.v[0] * 0.15, 0.25 * s * 0.3, m[2] * q * 0.5 + v.v[2] * 0.15, 0.84, 0.81, 0.74, 0.34, 0.07 + n * 0.11, 0.6 + R() * 0.5, 0.8, 1); }
+  }
   after(dt) {
+    this._wake(dt);
     const g = this.g; for (const v of this._all()) { const T = v.tool, c = this._car(v), h = c ? c.dmg.health / 100 : 1, was = this.hurt.get(v); T.hurt = 1 - h; const out = !!(c && c.dmg.dead); if (out !== T.out) { T.out = out; for (let i = 0; i < v.tracks.thrown.length; i++) v.tracks.thrown[i] = out; }
       if (was !== undefined && was - h > 0.07 || out && was > 0) { const d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]); if (this.t - (this.cry || -9) > 1.2) { this.cry = this.t; call(g.sound, v.rig.id, "pain", 0.8, d); } this.hurt.set(v, out ? 0 : h); } else if (was === undefined || h > was || was - h > 0.07) this.hurt.set(v, h); }
     if (this.breath) { const v = g.veh, sp = Math.hypot(v.v[0], v.v[2]); this.work = (this.work || 0) + (Math.min(1, sp / v.rig.vmax) - (this.work || 0)) * Math.min(1, dt * 0.35); if (g.paused || this.T && this.T.out) this.breath.hush(); else this.breath.step(dt, this.work); }

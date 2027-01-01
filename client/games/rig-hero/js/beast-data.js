@@ -98,7 +98,7 @@ export const BEASTS = {
     mouth: { neck: -0.75, out: 1.05, up: 0.5 }, tailAt: { z: 1.0, r: 2.9 },
     moves: [
       { id: "lunge", name: "Lunge", code: "KeyF", title: "Burst at whoever is ahead, jaws first", T: 0.85, hit: [0.12, 0.62], wait: 1.9, reach: 7, near: 0.75, try: 4.6, power: 0.85, speed: 9 },
-      { id: "roll", name: "Death roll", code: "KeyR", title: "Clamp on and roll: it tears parts off", T: 2.5, hit: [0.14, 0.94], wait: 5, near: 1.05, lunge: 4, turns: 3, try: 3 },
+      { id: "roll", name: "Death roll", code: "KeyR", title: "Clamp on and roll: it tears parts off", T: 2.5, hit: [0.14, 0.94], wait: 7, near: 1.05, lunge: 4, turns: 3, try: 3 },
       { id: "tail", name: "Tail", code: "KeyB", title: "Slap whoever is behind or beside you with the tail", T: 0.85, hit: [0.3, 0.64], wait: 2.2, power: 0.75 },
       { id: "roar", dull: true, name: "Bellow", code: "KeyG", title: "Bellow: the computer's drivers flinch, and for a while your bite is stronger", T: 2.2, hit: [0.3, 0.3], wait: 13, r: 20 }
     ]

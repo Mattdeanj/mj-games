@@ -158,6 +158,7 @@ export class Legs {
     let fx = -bx, fz = -bz; { let l = Math.hypot(fx, fz); if (l < 0.2) { fx = ux; fz = uz; l = Math.hypot(fx, fz) || 1; } fx /= l; fz /= l; } const sx = -fz, sz = fx;
     const u = v[0] * fx + v[2] * fz, vs = v[0] * sx + v[2] * sz, au = Math.abs(u), four = A.length > 2, out = this.thrown.reduce((n, t) => n + (t ? 1 : 0), 0), lame = four ? [1, 0.62, 0.4, 0.3, 0.3][out] : out ? 0.3 : 1, yawNow = -w[1];
     this.block = Math.max(0, this.block - h);
+    if (V.bolts && V.rush > 1 && !(input.brake > 0.3)) input = { ...input, drive: 1, go: input.go ? Math.hypot(input.go.x, input.go.z) > 0.3 ? input.go : { ...input.go, x: fx, z: fz } : undefined };      // a charge: it runs by itself, and is only steered
 
     // ---- 1. what the pedals and the wheel ask for
     const drive = V.stalled > 0 ? 0 : input.drive, brake = Math.max(0, input.brake || 0), dAbs = input.go ? Math.min(1, Math.hypot(input.go.x, input.go.z)) * (V.stalled > 0 || brake >= 0.5 || input.handbrake ? 0 : 1) : Math.abs(drive), hand = !!input.handbrake, go = input.go && !hand && brake < 0.5 && !(V.stalled > 0) ? input.go : null, gm = go ? Math.min(1, Math.hypot(go.x, go.z)) : 0, gc = gm > 0.02 ? (go.x * fx + go.z * fz) / Math.hypot(go.x, go.z) : 1, gs = gm > 0.02 ? (go.x * sx + go.z * sz) / Math.hypot(go.x, go.z) : 0, dir = (go ? gc : drive) < 0 ? -1 : 1, over = Math.max(0, (dAbs - 0.18) / 0.82);
@@ -188,7 +189,14 @@ export class Legs {
       if (sub > 0) { lift = G * Math.min(Sw.lift, (deep - d0) / (Sw.draft - d0)); F[1] += mass * (lift - v[1] * 2.6 * sub); const k = V.stalled > 0 ? 0 : 1, wx = (fx * goal + sx * (go ? pace * gs : 0)) * k, wz = (fz * goal + sz * (go ? pace * gs : 0)) * k, fl = world.flowAt ? world.flowAt(p[0], p[2]) : null, hold = (dAbs > 0.02 ? 1.5 : 0.7) * sub; F[0] += mass * lim((wx + (fl ? fl[0] : 0) - v[0]) * hold, 6); F[2] += mass * lim((wz + (fl ? fl[1] : 0) - v[2]) * hold, 6); this.swims = sub > 0.8 && !this.up.length; }
     } else this.deep = 0;
     this.wetK = Sw ? 1 + (Sw.top / V.rig.vmax - 1) * sub : 1;      // (how fast it is in water this deep, next to on land)
-    const afloat = sub > 0.6;
+    // A bank too steep to walk up, from the water: it heaves itself out (a hippo off the bottom, the others with their forefeet on the edge)
+    if (Sw && (this.deep > V.clr || this.haul > 0) && dAbs > 0.3 && V.stalled <= 0) {
+      const gx = go ? (fx * gc + sx * gs) : fx * dir, gz = go ? (fz * gc + sz * gs) : fz * dir, far = V.rig.wb / 2 + V.rig.fo + 0.5, sole = p[1] - V.cgH; let wall = 0; for (const d of [far * 0.4, far * 0.7, far]) wall = Math.max(wall, world.height(p[0] + gx * d, p[2] + gz * d) - sole);
+      const along = v[0] * gx + v[2] * gz; this.stuck = wall > this.g.up * 0.6 && wall < 4.5 && (along < 0.7 || this.haul > 0) ? (this.stuck || 0) + h : 0; if (this.stuck > 0.3) this.haul = 0.7;
+      const back = V.rig.wb / 2, over = this.haul > 0 && wall <= 0.05 && (this.hauled = (this.hauled || 0) + h) < 2.5 && world.height(p[0] - gx * back, p[2] - gz * back) < sole - 0.4; if (wall > 0.05) this.hauled = 0;      // (over: the front half is on the bank and the rest still hangs out behind)
+      if (this.haul > 0) { this.haul -= over ? 0 : h; if (over) F[1] += mass * (G - Math.min(G, lift) + lim(-v[1] * 6, 9)); else if (wall > 0.05) F[1] += mass * (G - Math.min(G, lift) + lim((1.7 - v[1]) * 6, 9)); F[0] += mass * lim((gx * 1.5 - v[0]) * 4, 7); F[2] += mass * lim((gz * 1.5 - v[2]) * 4, 7); }
+    } else { this.haul = 0; this.stuck = 0; }
+    const afloat = sub > 0.6 || this.haul > 0;
 
     // ---- 3. standing: the push of the legs, out of the hooves' grip
     const stood = uy > FALLEN, lying = !stood || (this.top > 0.2 && !this.up.length); if (!stood && !afloat) this.down += h; else if (uy > 0.9) this.down = 0;
@@ -209,7 +217,7 @@ export class Legs {
         if (world.nLoose && f.surf === ROCK) world.shove(f.x, f.z, -tx * 0.3, n, -tz * 0.3, h, au);
       }
       // the turn, and the gyros: level, with a little of the hill in it and a lean into where it is going
-      if (four) { const s = this._slope(); nx = s[0]; ny = s[1]; nz = s[2]; } const can = mass * G * this.g.right * (rise ? 2.6 : 1) * Math.min(1, 0.4 + 0.6 * (mu || 1)), lie = this.g.lie > 0.5 ? this.g.lie / Math.max(0.35, ny) : this.g.lie, lx = nx * lie + fx * lim(ask / G, 0.5) * 0.22 + sx * (lim(across / G, 0.5) * 0.3 + sway), lz = nz * lie + fz * lim(ask / G, 0.5) * 0.22 + sz * (lim(across / G, 0.5) * 0.3 + sway), L = Math.hypot(lx, 1, lz), Ux = lx / L, Uy = 1 / L, Uz = lz / L;
+      if (this.haul > 0 || afloat && !this.up.length) { nx = nz = 0; ny = 1; } else if (four) { const s = this._slope(); nx = s[0]; ny = s[1]; nz = s[2]; } const can = mass * G * this.g.right * (rise ? 2.6 : 1) * Math.min(1, 0.4 + 0.6 * (mu || 1)), lie = this.g.lie > 0.5 ? this.g.lie / Math.max(0.35, ny) : this.g.lie, lx = nx * lie + fx * lim(ask / G, 0.5) * 0.22 + sx * (lim(across / G, 0.5) * 0.3 + sway), lz = nz * lie + fz * lim(ask / G, 0.5) * 0.22 + sz * (lim(across / G, 0.5) * 0.3 + sway), L = Math.hypot(lx, 1, lz), Ux = lx / L, Uy = 1 / L, Uz = lz / L;
       let ex = uy * Uz - uz * Uy, ey = uz * Ux - ux * Uz, ez = ux * Uy - uy * Ux; if (rise && uy < 0 && Math.hypot(ex, ey, ez) < 0.3) { ex = bx * 0.5; ey = by * 0.5; ez = bz * 0.5; }
       const I = V.Ix, kp = 60 * I, kd = 13 * I; let X = ex * kp - w[0] * kd, Y = ey * kp, Z = ez * kp - w[2] * kd; const q = Math.hypot(X, Y, Z), j = q > can ? can / q : 1; T[0] += X * j; T[1] += Y * j; T[2] += Z * j;
       T[1] += lim((-this.yaw - w[1]) * 9 * V.Iy, mass * G * 0.8 * Math.min(1, mu || 1));

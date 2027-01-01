@@ -56,7 +56,7 @@ export const WEAPONS = {
   tail: { name: "Tail", dmg: 17, tire: 14, wait: 0, steel: true, pierce: 0.6 },
   stomp: { name: "Foot", dmg: 26, tire: 50, wait: 0, steel: true, pierce: 0.6 },
   claw: { name: "Claws", dmg: 16, tire: 30, wait: 0, steel: true, pierce: 0.5 },
-  roll: { name: "Death roll", dmg: 12, tire: 45, wait: 0, steel: true, pierce: 0.35 },
+  roll: { name: "Death roll", dmg: 8, tire: 45, wait: 0, steel: true, pierce: 0.5 },
   toss: { name: "Tusks", dmg: 24, tire: 12, wait: 0, steel: true, pierce: 0.55 },
   chin: { name: "Chin gun", dmg: 1.1, tire: 2.6, wait: 0, pierce: 0.4 },
   hydra: { name: "Rockets", dmg: 5, tire: 9, wait: 0, reach: 3.2, pierce: 0.15 }

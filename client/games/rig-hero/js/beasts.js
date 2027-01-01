@@ -84,7 +84,7 @@ export class Beast {
   }
   // Head down and run: whoever is in the way is knocked there.
   _charge(M) {
-    if (!this.off) { this.off = true; this.rush = M.lasts; this.gain = M.gain; } if (this.done.size) return; const v = this.v, s = Math.hypot(v.v[0], v.v[2]), [x, z] = this._mouth(); for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap > M.near || q.z > 0 || s < 2.5) continue; this.done.add(o); this.hitOn = o; this.rush = 0; this._say("butt", { ...q, power: clamp(s / 9, 0.3, 1.15) }); return; }
+    if (!this.off) { this.off = true; this.rush = M.lasts; this.gain = M.gain; } this.v.bolts = !this.done.size; if (this.done.size) return; const v = this.v, s = Math.hypot(v.v[0], v.v[2]), [x, z] = this._mouth(); for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap > M.near || q.z > 0 || s < 2.5) continue; this.done.add(o); this.hitOn = o; this.rush = 0; this._say("butt", { ...q, power: clamp(s / 9, 0.3, 1.15) }); return; }
   }
   _toss(M) { const [x, z] = this._mouth(); let best = null; for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < M.near && (!best || q.gap < best.gap)) best = q; } this.hitOn = best && best.veh; this._say(best ? "toss" : "snap", best ? { ...best, power: this.fury > 0 ? 1.25 : 1 } : { p: this.spot(x, z) }); }
   _leap(M) { this._say("off"); if (this.far) return; const v = this.v, m = v.m, s = Math.hypot(v.v[0], v.v[2]), go = Math.max(M.on, s + 1.5), x = s > 1.5 ? v.v[0] / s : -m[6], z = s > 1.5 ? v.v[2] / s : -m[8]; v.v[0] = x * go; v.v[2] = z * go; v.v[1] = Math.max(0, v.v[1]) + M.up; }
