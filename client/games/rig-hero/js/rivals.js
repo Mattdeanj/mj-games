@@ -66,7 +66,7 @@ export class Temper {
     if ((this.lookT -= dt) > 0) return; this.lookT += LOOK; const list = D.others ? D.others() : null; if (!list) return;
     const w = D.w, me = D.v, o = this.p, paved = D.paved; let hot = null, ahead = null, beside = null;
     for (const q of list) {
-      if (q.veh === me || !q.veh || q.done || q.car) continue; const ds = q.s - s; if (ds < -MIRROR || ds > 34) continue;
+      if (q.veh === me || !q.veh || q.done || q.car) continue; const ds = w.apart ? w.apart(q.s - s) : q.s - s; if (ds < -MIRROR || ds > 34) continue;
       const u = q.veh, len = (u.L + me.L) / 2, e = { q, ds, v: u.fwdSpeed, len }; w.pathAt(q.s, o); e.lat = (u.p[0] - o.x) * -o.hz + (u.p[2] - o.z) * o.hx; e.need = u.halfTrack + me.halfTrack + 0.45;
       if (Math.abs(ds) < len + 0.3) { if (!beside || q.me) beside = e; } else if (ds < 0) { if (e.v > sp - 2 && (!hot || ds > hot.ds)) hot = e; } else if (!ahead || ds < ahead.ds) ahead = e;
     }

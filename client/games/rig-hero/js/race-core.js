@@ -58,12 +58,15 @@ export class Racer {
     this.veh = new Vehicle(rig, this.gear, world, { rockMu: world.meta.biome === "slickrock" ? 1.16 : 1 });
     this.finish = opts.finish || world.length;
     this.veh.wideOwn = true;      // a computer rival sets its own pace for every bend, and its levels were timed that way (physics.js, running wide)
-    this.drv = new RaceDriver(opts.line ? opts.line.world : world, this.veh, this.L, { others: opts.others, room: opts.line && opts.line.room, finish: this.finish, seed: opts.seed, temper: this.temper, crowd: opts.crowd }); this.drv.gear = this.gear;
+    this.lap = opts.lap || null;      // a race over more than one lap (js/laps.js): `s` is then metres since the first start
+    this.drv = new RaceDriver(this.lap || (opts.line ? opts.line.world : world), this.veh, this.L, { others: opts.others, room: opts.line && opts.line.room, finish: this.finish, seed: opts.seed, temper: this.temper, crowd: opts.crowd }); this.drv.gear = this.gear;
     this.s = 0; this.inp = IDLE; this.done = false; this.time = 0; this.resets = 0; this.spotted = 0; this.hold = 0; this.downT = 0; this.offT = 0; this.lastS = -99; this.here = 0; this.best = 0; this.bestT = 0; this.react = this.L.react * (0.7 + Math.random() * 0.6);
   }
   stand(s, lat) { this.s = standOn(this.w, this.veh, s, lat); this.veh.events.length = 0; this.drv.moved(this.s); this.w.pass(this.w.nearestOnPath(this.veh.p[0], this.veh.p[2], -1, 200), this.s); this.s = this.w.ns; }
+  // where on the track's own line it is
+  get spot() { return this.lap ? this.lap.local(this.s) : this.s; }
   // Is somebody standing there? In a big field there is a queue behind a rig that has been stuck: it is set down past the spot, and held, not on top of them.
-  _taken(s) { for (const q of this.others ? this.others() : []) if (q.veh && q.veh !== this.veh && !q.veh.away && Math.abs(q.s - s) < 5) return true; return false; }
+  _taken(s) { for (const q of this.others ? this.others() : []) if (q.veh && q.veh !== this.veh && !q.veh.away && Math.abs(this.lap ? this.lap.apart(q.s - s) : q.s - s) < 5) return true; return false; }
   // Put back on the trail. Returns what happened, for whoever is watching.
   reset(why) {
     const v = this.veh, best = Math.max(this.s, this.best);
@@ -71,7 +74,8 @@ export class Racer {
     if (this.temper) this.temper.clear(); this.resets++; this.here = Math.abs(best - this.lastS) < 15 ? this.here + 1 : 0; this.lastS = best;
     const past = this.here >= 2 || this.crowd && this._taken(best - 6); if (past) { this.here = 0; this.spotted++; }
     v.winch = null; v.strap = null;
-    const to = setDown(this.w, v, Math.max(0, Math.min(this.w.length - 6, past ? best + 10 : best - 6)), past ? 1 : 0);
+    const aim = past ? best + 10 : best - 6, base = this.lap ? Math.max(0, this.lap.lapOf(aim)) * this.lap.L : 0;
+    const to = base + setDown(this.w, v, Math.max(0, Math.min(this.w.length - 6, aim - base)), past ? 1 : 0);
     v.events.length = 0; this.drv.moved(to); this.s = to; this.best = Math.max(this.best, to); this.bestT = -1; this.hold = past ? SPOT_HOLD : RESET_HOLD; this.downT = 0; this.offT = 0;
     if (past) this.lastS = to;
     return { past, why, s: to };
@@ -79,7 +83,7 @@ export class Racer {
   // One physics step. t: seconds since the green (negative before it). Returns a reset's report, or null.
   step(dt, t) {
     const v = this.veh; let note = null;
-    if (this.away) return null; if (this.done && this.crowd && t - this.time > AWAY) { this.away = v.away = true; return null; }
+    if (this.away) return null; if (this.done && (this.crowd || this.lap) && t - this.time > AWAY) { this.away = v.away = true; return null; }
     if (this.done) { this.inp = this.s < this.finish + 25 && v.fwdSpeed > 1 ? { drive: 0, brake: 0.5, steer: this.inp.steer * 0.9, reverse: false, handbrake: false } : IDLE; v.step(dt, this.inp); return null; }      // over the line: roll to a stop
     if (t < this.react) { this.inp = IDLE; v.step(dt, IDLE); return null; }
     if (this.hold > 0) { this.hold -= dt; this.inp = IDLE; v.step(dt, IDLE); return null; }

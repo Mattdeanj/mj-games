@@ -71,7 +71,7 @@ export class RaceDriver {
   // The rig has been picked up and set down somewhere else: forget where it was getting to.
   // It went wrong at speed (ran wide, went over, left the trail): this rig on this ground has less to give than it thought.
   slipped(k = 0.85) { this.trust = Math.max(0.45, this.trust * k); }
-  moved(s) { this.i = Math.round(Math.max(0, s) / this.w.meta.pathStep); this.back = this.charge = this.stuckT = 0; this._plan = null; this._planT = 0; this._bestS = s; this._bestT = this._t; this._push = 0; this._stuck = false; this._tvT = 0; }
+  moved(s) { this.i = this.w.indexAt ? this.w.indexAt(s) : Math.round(Math.max(0, s) / this.w.meta.pathStep); this.back = this.charge = this.stuckT = 0; this._plan = null; this._planT = 0; this._bestS = s; this._bestT = this._t; this._push = 0; this._stuck = false; this._tvT = 0; }
   // What the ground does to the rig set down at s metres along, d metres to the right of the line. 0 is plain ground.
   // Looked at every third of a metre, keeping the worst of the three: with one look a metre a ledge could fall between two.
   cost(si, di) {
@@ -202,7 +202,7 @@ export class RaceDriver {
     const o = this._o, w = this.w, me = this.v, lim = this.paved && w.halfAt ? Math.max(LAT, w.halfAt(Math.min(w.px.length - 1, this.i)) - 1.3) : LAT - 0.25;
     for (const q of list) {
       if (q.veh === me || !q.veh || q.done || this._t < this._shoveT) continue;      // (one over the line is no longer racing; one it has waited behind long enough is shouldered past)
-      const ds = q.s - s;
+      const ds = w.apart ? w.apart(q.s - s) : q.s - s;
       // one that has sat on this rig's tail is the quicker of the two: on a trail with no room to go by, it is waved through
       // (Hard waves nobody through but another computer rig: you have to find your own way past it)
       if (!this.paved && ds < -1 && ds > -11 && q.veh && (q.cpu || this.L.id !== "hard" && (!this.temper || this.temper.waves(q, this._t))) && this._t > (this._noYield || 0)) {
@@ -255,7 +255,7 @@ export class RaceDriver {
     const lim = w.halfAt ? Math.max(1, Math.min(Math.max(LAT, w.halfAt(Math.min(w.px.length - 1, this.i)) - ROAD_EDGE), w.halfAt(Math.min(w.px.length - 1, this.i)) - me.halfTrack - 0.3)) : LAT, near = this._near; near.length = 0;      // (on a narrow road never a lane with a wheel off the tarmac)
     if (list) for (const q of list) {
       if (q.veh === me || !q.veh || q.done || this._t < this._shoveT) continue;
-      const ds = q.s - s, u = q.veh; if (ds < -7 || ds > (q.car ? 70 : 45)) continue;
+      const ds = w.apart ? w.apart(q.s - s) : q.s - s, u = q.veh; if (ds < -7 || ds > (q.car ? 70 : 45)) continue;
       w.pathAt(q.s, o); const ql = (u.p[0] - o.x) * -o.hz + (u.p[2] - o.z) * o.hx, gap = Math.abs(ds) - (u.L + me.L) / 2, need = u.halfTrack + me.halfTrack + 0.45, v = Math.max(0, u.fwdSpeed);
       near.push({ ds, ql, gap, need, v, car: !!q.car });
       if (q.car && ds > 0 && (Math.abs(ql - lat) < need - 0.1 || gap > 0 && Math.abs(ql - this._pass) < need - 0.1)) cap = Math.min(cap, Math.sqrt(Math.max(0, v * v + 7 * (gap - 1.5 + Math.min(0, u.fwdSpeed) * 1.5))));      // a city car is slow or standing: in time to stop behind it, also when the street narrows and its lane is the only one
