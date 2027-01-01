@@ -1,4 +1,5 @@
 import { onRelease } from "./touch.js";
+import { rimSteer } from "./rim.js";
 // Keyboard, touch and gamepad, folded into one set of driving inputs.
 // Past 30 mph the same thumb movement was turning the rig harder the faster it went (0.4 g at 25 mph, 1 g at 70):
 // the curve keeps bending with speed so a lane change is about half a g at any speed. Full lock is still at the end of the pad.
@@ -101,20 +102,21 @@ export class Input {
     let gas = up ? (backs ? 1 : slow ? 0.18 : full) : 0, brk = dn ? (backs && !up ? full : 1) : 0;
     let st = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
     let hand = k.has("Space");
-    let analog = false;
+    let analog = false, rim = false;
     // a controller (gamepad.js): the stick, and pedals read over their whole travel
     const P = this.pads; let pad = false;
-    if (P) { if (P.connected) { if (P.steer) { st = P.steer; analog = pad = true; } if (P.gas > 0.01) gas = P.gas; if (P.brake > 0.01) brk = P.brake; if (P.held.handbrake) hand = true; } }
+    if (P) { if (P.connected) { if (P.rim) rim = !st; else if (P.steer) { st = P.steer; analog = pad = true; } if (P.gas > 0.01) gas = P.gas; if (P.brake > 0.01) brk = P.brake; if (P.held.handbrake) hand = true; } }
     if (this.touch.gas) gas = this.touch.gas; if (this.touch.brake) brk = this.touch.brake;
     if (this.touch.hand && !this.reverse) hand = true;      // the brake pedal slid to the top: the handbrake
-    if (this.touch.steer) { st = this.touch.steer; analog = true; pad = false; }
+    if (this.touch.steer) { st = this.touch.steer; analog = true; pad = rim = false; }
     // keys steer gradually; sticks and the touch wheel go straight through
     // a stick or the touch wheel: a small dead centre, and finer near the middle the faster the rig goes, so holding a
     // straight line does not take a steady thumb
     if (analog) { const a = Math.abs(st), k = a < 0.05 ? 0 : (a - 0.05) / 0.95; const sp = Math.abs(fwdSpeed || 0), bend = 1 + 0.7 * Math.min(1, sp / 14) + STEER_FAST * Math.max(0, Math.min(1, (sp - 14) / 20)); st = Math.sign(st) * Math.pow(k, pad ? bend * P.steerExp() : Math.max(1, bend * (TOUCH_EXP[this.feel] || TOUCH_EXP.normal))); }
     // a thumbstick can go from lock to lock in a frame; a steering wheel cannot. The wheel follows the stick quickly
     // (slower the faster the rig goes) and comes back to the middle faster than it goes out, which is what catches a slide.
-    if (pad || (this._padS && !analog && P && P.connected)) { const sp = Math.abs(fwdSpeed || 0), out = Math.abs(st) > Math.abs(this.steer) && st * this.steer >= 0, rate = (out ? 7.5 - 3 * Math.min(1, sp / 30) : 12) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); this._padS = pad || Math.abs(this.steer) > 0.01; }
+    if (rim) this.steer = rimSteer(P.steer, this.lockK, P.cfg.rim.ratio);      // a steering wheel is where the hands have it: nothing is smoothed or held back
+    else if (pad || (this._padS && !analog && P && P.connected)) { const sp = Math.abs(fwdSpeed || 0), out = Math.abs(st) > Math.abs(this.steer) && st * this.steer >= 0, rate = (out ? 7.5 - 3 * Math.min(1, sp / 30) : 12) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); this._padS = pad || Math.abs(this.steer) > 0.01; }
     else if (analog) this.steer = st; else { const rate = this._keyRate(st, Math.abs(fwdSpeed || 0), hand) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); }
     // the brake doubles as reverse once the rig has stopped
     if (brk > 0.1 && gas < 0.1 && !hand && Math.abs(fwdSpeed) < 0.4) { this.holdBrake += dt; if (this.holdBrake > 0.25) this.reverse = true; }
