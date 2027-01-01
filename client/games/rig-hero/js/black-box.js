@@ -17,7 +17,8 @@ export const Box = {
   // At the start, before anything is noted: was the game closed in the middle of something? Resolves to that note or null.
   async open(info = {}) {
     const was = read(HERE), id = Math.random().toString(36).slice(2), L = typeof navigator !== "undefined" && navigator.locks; this.lock = "rig-hero-" + id; let other = false;
-    if (L) try { L.request(this.lock, () => new Promise(() => {})).catch(() => {}); if (was && !was.out) other = (await Promise.race([L.query(), new Promise(r => setTimeout(r, 400, { held: [] }))])).held.some(l => l.name === "rig-hero-" + was.id); } catch (e) { /* not allowed here: then the note is all there is */ }
+    if (L) try { L.request(this.lock, () => new Promise(() => {})).catch(() => {}); if (was && !was.out) { const q = await Promise.race([L.query(), new Promise(r => setTimeout(r, 1500, null))]); other = !q || q.held.some(l => l.name === "rig-hero-" + was.id); }      // (no answer in time: not known, so not called a crash)
+    } catch (e) { /* not allowed here: then the note is all there is */ }
     this.now = { id, from: Date.now(), at: Date.now(), doing: "opening", what: "", turns: 0, out: false, ...info }; write(HERE, this.now);
     if (!was || was.out || other || !was.doing) return null;
     this.last = was; write(LOG, [...this.log(), was].slice(-KEEP)); return was;
