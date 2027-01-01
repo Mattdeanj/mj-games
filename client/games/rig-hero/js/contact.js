@@ -15,8 +15,10 @@ const ON = 0.65, SKID = 4, CREEP = 0.6, TIP = 0.06;                             
 
 // The body as a box on the map: middle, the way it points, half its length and half its width. On its side it is as wide as it is tall.
 const A = {}, B = {}, POLY = [], CLIP = [];
+export const bodyOf = v => (v.rig || {}).body || BODY[(v.rig || {}).id] || (v.noseZ != null ? [-v.noseZ, v.tailZ, v.rig.w / 2] : [v.L / 2, v.L / 2, v.halfTrack + SIDE]);
+// (v.body: its own measure once an end of it has been beaten in, js/derby-core.js, so that crushed metal meets metal and not the air where it was)
 function box(v, o) {
-  const m = v.m, r = v.rig || {}, S = v.body || (v.body = r.body || BODY[r.id] || (v.noseZ != null ? [-v.noseZ, v.tailZ, r.w / 2] : [v.L / 2, v.L / 2, v.halfTrack + SIDE]));
+  const m = v.m, r = v.rig || {}, S = v.body || (v.body = bodyOf(v));
   let fx = -m[6], fz = -m[8]; const l = Math.hypot(fx, fz); if (l < 0.3) { fx = m[3]; fz = m[5]; } const k = Math.hypot(fx, fz) || 1; fx /= k; fz /= k;      // (standing on its nose: the way its roof looks)
   const half = Math.max(S[2], v.halfTrack + SIDE), tall = (r.roof || 1.6) / 2, uf = m[3] * fx + m[5] * fz, ur = m[5] * fx - m[3] * fz, mid = (S[0] - S[1]) / 2 * l;
   o.fx = fx; o.fz = fz; o.x = v.p[0] + fx * mid; o.z = v.p[2] + fz * mid; o.l = (S[0] + S[1]) / 2 * l + tall * uf * uf; o.w = half * Math.sqrt(Math.max(0, 1 - ur * ur)) + tall * ur * ur; return o;
@@ -45,8 +47,8 @@ function rock(v, x, z) {
   v.w[0] += fx * roll - fz * dip; v.w[2] += fz * roll + fx * dip;
 }
 
-// Where the last touch was and which way it pushed `a` (js/derby-core.js reads it, straight after).
-export const HIT = { px: 0, pz: 0, nx: 0, nz: 0 };
+// Where the last touch was, which way it pushed `a`, and over what width they met, m (js/derby-core.js reads it, straight after).
+export const HIT = { px: 0, pz: 0, nx: 0, nz: 0, wide: 1 };
 // Moves both; `mine`: b is driven by another game, which works out what the hit does to it (the derby online), so only a is moved.
 // Returns how hard they met, m/s, 0 when they do not touch.
 // Only the car being boarded is a platform. All other bumpers remain live.
@@ -80,7 +82,7 @@ export function touch(a, b, mine = false) {
   // apart: all of what they closed in this step at once; what was there before (one set down inside the other) a little a step
   const out = Math.min(Math.max(0, pen - SLOP), EASE + Math.max(0, -vn) * DT * 1.5), oa = mine ? out : out * ia / (ia + ib), ob = out - oa; a.p[0] += nx * oa; a.p[2] += nz * oa; b.p[0] -= nx * ob; b.p[2] -= nz * ob;
   if (vn >= 0) return 0;
-  HIT.px = px; HIT.pz = pz; HIT.nx = nx; HIT.nz = nz;
+  HIT.px = px; HIT.pz = pz; HIT.nx = nx; HIT.nz = nz; HIT.wide = wide;
   if (a.harm || b.harm) { const qa = Math.max(0, -(a.v[0] * nx + a.v[2] * nz)), qb = Math.max(0, b.v[0] * nx + b.v[2] * nz), q = qa + qb || 1; if (a.harm) a.harm.met(-vn, b, px, pz, nx, nz, qa / q); if (b.harm) b.harm.met(-vn, a, px, pz, -nx, -nz, qb / q); }      // (the Damage switch: js/harm.js)
   a.bumped = Math.max(a.bumped || 0, -vn); b.bumped = Math.max(b.bumped || 0, -vn);      // (for rub.js)
   const j = -(1 + BOUNCE) * vn / (ia + ib + ka * ka / a.Iy + kb * kb / b.Iy), ux = -nz, uz = nx, vt = rvx * ux + rvz * uz, f = -Math.sign(vt) * Math.min(RUB * j, Math.abs(vt) / (ia + ib));
@@ -97,7 +99,7 @@ function land(a, b, up, deep, px, pz, dx, dz, mine) {
   const j = -vn / (it + iu); if (top) t.v[1] += j * it; if (low) u.v[1] -= j * iu;
   if (top && t.Ix) { const cap = q => Math.max(-TIP, Math.min(TIP, q)), I = (t.Ix + t.Iz) / 2; t.w[0] -= cap((pz - t.p[2]) * LEVER * j / I); t.w[2] += cap((px - t.p[0]) * LEVER * j / I); }
   if (t.harm) t.harm.under(-vn, "belly", 0, 0); if (u.harm) u.harm.fell(-vn, t, px, pz);
-  HIT.px = px; HIT.pz = pz; HIT.nx = x; HIT.nz = z; a.bumped = Math.max(a.bumped || 0, -vn); b.bumped = Math.max(b.bumped || 0, -vn);
+  HIT.px = px; HIT.pz = pz; HIT.nx = x; HIT.nz = z; HIT.wide = 1; a.bumped = Math.max(a.bumped || 0, -vn); b.bumped = Math.max(b.bumped || 0, -vn);
   return -vn;
 }
 

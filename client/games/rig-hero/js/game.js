@@ -404,6 +404,8 @@ export class Game {
     requestAnimationFrame(this._frame);
     let dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now;      // (a frame can carry a time from before start() ran: the rig then stood dead until it was made up)
     if (this.app.hooks && this.app.hooks.dt) dt = this.app.hooks.dt;
+    if (this.replay && this.replay.on && this._again(dt, now)) return;      // the last knockout once more: everything else stands still
+    if (this.impact && !(this.app.hooks && this.app.hooks.dt)) dt *= this.impact.rate;      // a huge hit: time runs slow for a moment (js/impact.js)
     if (!this.paused || this.derby && this.derby.link || this.net && this.brawl && this.brawl.on) this.tick(dt);      // (a derby with other people does not wait for whoever opened the menu)
     if (this.net) this._net(dt);          // paused or not, the room still hears where this rig is
     if (this.between && !this.paused) { this.between.show(this._rigs(), Math.min(1, this.acc * 60)); try { this.render(); } finally { this.between.back(); } } else this.render();
@@ -412,6 +414,10 @@ export class Game {
     { const k = this.app.resExtra || 0, L = this.view.light.fine; L.value += (k - L.value) * Math.min(1, dt * 0.8); if (this.forest) this.forest.boost = (this.cascade ? RICH_TREES[this.pace.rich] : 1) + 0.4 * L.value; if (this.cascade && this.grass) this.grass.far = RICH_GRASS[this.pace.rich]; }
   }
 
+  _again(dt, now) {
+    const R = this.replay; R.tick(dt); if (!R.on) return false; if (this.derby && this.derby.link) this.derby.link.tick(dt); if (!this.derby && this.harm && this.harm.link) this.harm.link.tick(dt); if (this.net) this._net(dt); if (!this.replay || !R.on) return true;      // (the host may have started the next one)
+    R.show(); try { this.render(); } finally { R.back(); } this.pace.frame(now, this.paused, 0); return true;
+  }
   // every rig that is driven a step at a time
   // Is that somebody on your own side, in a derby or a demolition with teams?
   pal(veh) { const H = this.derby || this.brawl && this.brawl.on && this.brawl; return !!H && !!veh && H.pal(veh); }
@@ -1308,13 +1314,14 @@ export class Game {
     if (on && !this.kid) { this.kidRun = this.skipped = true; this.kid = new Kid(this); if (this.harm) this.harm.fresh(); }      // (nothing is broken under them)
     else if (!on && this.kid) { const k = this.kid; this.kid = null; k.dispose(); this.hud.fit(true); }
   }
-  togglePause() { if (this.done || this.app._swap || this.app._picking) return; this.paused = !this.paused; if(this.paused)this.sling?.cancelTouches(); this.app.paused(this.paused); this.sound.update(this.veh, this.paused); this.last = performance.now(); }
+  togglePause() { if (this.replay && this.replay.on) { this.replay.skip = true; return; } if (this.done || this.app._swap || this.app._picking) return; this.paused = !this.paused; if(this.paused)this.sling?.cancelTouches(); this.app.paused(this.paused); this.sound.update(this.veh, this.paused); this.last = performance.now(); }
 
   // ---------------------------------------------------------------- camera and drawing
   _obNote(ob) { return this.settings.units === "km" ? ob.note : ob.note.replace(/(\d+) cm/g, (m, n) => Math.round(n / 2.54) + " in").replace(/(\d+) m\b/g, (m, n) => Math.round(n * 3.281) + " ft"); }
   _camera(dt, snap) {
     const v = this.veh, w = this.world, cam = this.camera, p = v.p, canvas = this.app.canvas;
     const aspect = canvas.width / Math.max(1, canvas.height), portrait = aspect < 0.9;
+    if (this.replay && this.replay.on) { cam.aspect = aspect; cam.fov = portrait ? 72 : 56; cam.updateProjectionMatrix(); return this.replay.camera(); }
     if(this.sling)return this.sling.camera(dt,snap,aspect);
     // a steady camera: no shake, no speed zoom, no lean into turns (the owner asked for all of that to go)
     const z = this.zoom || 1;
