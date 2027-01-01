@@ -3340,6 +3340,21 @@ WeatherTech Raceway Laguna Seca, Monterey, California: 2.24 miles, 11 corners, 1
 
 Checks: `tests/barriers.mjs` (28 runs flat out into the barriers), `tests/lap.mjs k11 [rig] [grip] [pit]`, `race.mjs k11 porsche-gt3-rs`, and `k11` in the lists of `brake-line`, `guide-line`, `stands-on` and `split-places`.
 
+## Top Gear test track (trail `k12`; owner, 2027-01-01: "Now build the top gear test track")
+
+Dunsfold Aerodrome, Surrey: a lap of 2,844 m (the published figure is 1.75 miles) over the perimeter road and the old runways, with its eight named corners. `tools/rig-hero/dunsfold.py measure` turns the map and two surveys into `dunsfold.json`, `dunsfold-ground.png` and the `k12` entry of `tracks.json`; `bake.py k12` bakes it. Its docstring names the files `measure` needs and where they are from.
+
+**From the map** (OpenStreetMap): the lap's line and corner names, runways, grass, woods, aprons, 90 buildings, fences, where the three parked 747s stand, their size and which way they point.
+**Measured**: the ground's height and tilt (Environment Agency lidar; the whole lap rises and falls 3 m), the trees and their heights (canopy height map), the width of the perimeter road between its grass edges.
+**Rules, not facts**: the 12 m width across the open runways, exactly where the tyre stacks, cones and white lines are, the runway's own paint, how the buildings look (33 of the 90 have a height by size alone), plain white 747s. The map has one short wall at Chicago, 3 m from where the rule puts that tyre stack.
+
+- **The lap crosses itself twice, on the flat**, 630 and 2,002 m, 848 and 2,211 m. Two roads cannot each level the ground across themselves where they meet, so here none does: `paved.flush` means the tarmac is laid on one even surface, `bankAt` is 0 (the tilt is in the ground) and the road itself is only its rubber and start line. White course lines stop where the other pass goes through.
+- **`js/airfield.js`** draws it (it builds on `js/speedway.js`): tarmac and concrete as flat pieces, runway paint, hangars, control tower, 747s, cones. `meta.look: "airfield"` gives the grass its colours.
+- **Barriers** (`js/walls.js`): fences, tyre stacks, and kind `h`, not drawn, for buildings and the wheels and engines of the 747s. Everything else is open to drive on.
+- A lap starts as at Laguna Seca: the line starts 110 m before the start line, and `world.lapL` is a lap.
+
+Checks: `tests/barriers.mjs k12` (on an open airfield it drives straight at the barriers), `tests/lap.mjs k12 [rig] [grip]`, and `k12` in the lists of `brake-line`, `guide-line`, `stands-on` and `split-places`.
+
 ## Split times on the circuits
 
 A circuit's `meta.paved.sections` are the named parts of its lap. `Game._split(j)` runs as the rig leaves part `j`: it

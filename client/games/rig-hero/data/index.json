@@ -466,5 +466,17 @@
   "biome": "prairie",
   "elevMax": 284,
   "approx": false
+ },
+ "k12": {
+  "id": "k12",
+  "length": 2993,
+  "gain": 7,
+  "lidar": 1.0,
+  "bytes": 1453952,
+  "lat": 51.118059,
+  "lon": -0.535057,
+  "biome": "forest",
+  "elevMax": 54,
+  "approx": false
  }
 }

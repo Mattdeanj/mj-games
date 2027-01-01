@@ -82,7 +82,7 @@ export class Street {
   _flat(p, y, c) { const b = this._b("solid", p[0][0], p[0][1]), v = b.pos.length / 3; for (const q of p) { b.pos.push(q[0], y, q[1]); b.uv.push(0, 0); b.col.push(...c); } for (const t of THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), [])) b.idx.push(v + t[0], v + t[1], v + t[2]); }
   _flush() {
     for (const b of this.cells.values()) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2)); if (this.mat[b.mat].vertexColors) g.setAttribute("color", new THREE.Float32BufferAttribute(b.col, 3)); g.setIndex(b.idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, this.mat[b.mat]); m.castShadow = b.mat !== "fence" && b.mat !== "lane" && b.mat !== "paint"; m.receiveShadow = true; this.t.group.add(m); }
+      const m = new THREE.Mesh(g, this.mat[b.mat]); m.castShadow = b.mat !== "fence" && b.mat !== "lane" && b.mat !== "paint" && b.mat !== "bay" && b.mat !== "tar"; m.receiveShadow = true; this.t.group.add(m); }
     this.cells.clear();
   }
 
