@@ -1,7 +1,8 @@
-# Demo tunes for the heist menu, which borrows "Hot Lap" from racing (owner, 2027-01-01: "does the heist menu have a main theme yet?"), and the
+# The heist menu's three tunes, which take turns (owner, 2027-01-01: "does the heist menu have a main theme yet?"; of these: "Push those live"), and the
 # sound for switching to it. All in E minor like the others, so they can follow each other. Written here, note for note.
 #   python3 heist.py insidejob|vault|hotmoney OUT.wav      one tune, a loop as in theme.py
 #   python3 heist.py event OUT.wav                         the vault door between the tabs
+# In the game (js/music.js): sounds/menu-NAME.m4a (ffmpeg -c:a aac -b:a 80k -cutoff 12000), and the door at 13.2 s in menu-changes.m4a (bands.py)
 import sys
 import numpy as np
 import bands
