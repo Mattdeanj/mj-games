@@ -1,7 +1,7 @@
 // The sixteen rigs of Mud, Steel, and Glory, with the numbers the driving model needs.
 // Same ids, names and paint as client/games/mud-steel-glory/js/data.js + rigs.js.
 // After them come rigs that are only in this game (Matt asked for them, 2026-12-23): the Ineos Grenadier and the
-// Tumbler from the Dark Knight films. `art: true` means the garage picture is this game's own (art/rigs/<id>.webp).
+// Tumbler from the Dark Knight films. Every rig's picture is art/rigs/<id>.webp, taken by tools/rig-hero/cards.mjs (`art: true` on a row is from before that and does nothing).
 //   mass kg · wb wheelbase m · track m · tire diameter in · tq wheel torque in first gear, high range, N·m
 //   kw peak power · low low-range ratio · travel suspension travel m · clr ground clearance m · steer max wheel angle deg
 //   (mass, kw and clr are overwritten from the published figures in SPEC below)
@@ -368,10 +368,23 @@ ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petro
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
   "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "kestrel", "coppersmith"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
-// The owner's rule: the garage's main list is the off-road rigs. Every other vehicle added since (film cars, track cars)
-// sits under "More", so it is there when looked for and out of the way otherwise. The Grenadier stays in the main list.
-export const MORE = ["chevy-c10", "cherry-bomb", "hitch", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "kestrel", "coppersmith"];
-for (const r of RIGS) r.more = MORE.indexOf(r.id) >= 0;
+// The garage's five tabs (the owner, 2026-12-31: a better way than off-roaders and "everything else being in more"). `tone` colours
+// the tab and the backdrop of its rigs' pictures (tools/rig-hero/cards.mjs). A rig is put in one here, or by `tab: "<id>"` on
+// its own row; one that says nothing goes by what it is.
+export const TABS = [
+  { id: "offroad", name: "Off-road", tone: "#7f9a55" },
+  { id: "street", name: "Race and street", tone: "#c0503c" },
+  { id: "gadget", name: "Gadget cars", tone: "#4b8fb8" },
+  { id: "heavy", name: "Heavy machines", tone: "#c98a2b" },
+  { id: "hero", name: "Heroes and beasts", tone: "#8f6bc0" }
+];
+const IN_TAB = {
+  street: ["toyota-supra-mk4", "chevy-c10", "porsche-gt3-rs", "corvette-zr1x", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1"],
+  gadget: ["tumbler", "aston-db5", "delorean", "tesla-roadster", "cherry-bomb", "hitch"],
+  heavy: ["m1-abrams", "apache", "ibex-walker", "bulldozer", "excavator", "grave-digger"],
+  hero: ["kestrel"]
+};
+for (const r of RIGS) r.tab = r.tab || Object.keys(IN_TAB).find(t => IN_TAB[t].includes(r.id)) || (r.slinger ? "hero" : r.tracks ? "heavy" : "offroad");
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 // What the Coppersmith is while it stands up: the same rig, by the same id, on legs (js/coppersmith.js changes one into the other). Never listed and never found by id: whoever asks RIG gets the truck,
 // so a garage, a saved drive and a friend's game all begin with the truck. hip and the rest: as the walker's above, from the joints in js/coppersmith-pose.js, with the knees a little bent.

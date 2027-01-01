@@ -108,6 +108,7 @@ node client/games/rig-hero/tests/playground-online.mjs # the Playground in a roo
 node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends, one of them only reachable through the server, then a split screen ("Voice chat check passed."; PART=friends and PART=split side by side)
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
+node client/games/rig-hero/tests/rig-pictures.mjs    # every rig has a studio picture no older than its model ("Rig pictures check passed.")
 node client/games/rig-hero/tests/workshop.mjs        # the lot and the shop on a phone both ways up, an iPad and a laptop, and with no WebGL ("Workshop check passed."; VIEW=phone, side, ipad or laptop runs one, SHOT=dir keeps pictures)
 node client/games/rig-hero/tests/trip.mjs            # the trail menu: every trail's land, then the map, land and board on four screens ("Trip planning check passed."; VIEW, SHOT as above, DATA=1 for the land files alone)
 ```
@@ -1728,11 +1729,27 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   reappeared after a Go to; on t34 it followed 8 m off the trail; sent ahead it went back to the route. Not checked: long drives far
   from the route on a surveyed trail, where the ground beyond the trail corridor is coarse.
 
-## The garage's "More" list
+## The garage's five tabs (owner, 2026-12-31; they replace the "More" list)
 
-Owner's rule (2026-12-24): every vehicle added to the game other than the Grenadier (film cars, track cars) sits under a
-"More" key at the end of the rig list, "so it doesn't take from the off roading experience". `MORE` in `js/rigs.js`. On the lot, More is the last filter key, and it
-swaps the lot for the back lot at night (`Workshop.back`).
+Off-road, Race and street, Gadget cars, Heavy machines, Heroes and beasts: `TABS` in `js/rigs.js`, and `IN_TAB` under it says which rig is
+where. **A new rig** says `tab: "<id>"` on its own row, or is added to `IN_TAB`; one that says neither goes by what it is.
+
+- The lot opens on the tab that fits where you came from: the off-road rigs from the camp, Race and street from a race, Heavy machines from
+  a demolition (by the event's name, or `tab` on the event handed to `App.garage`). In the middle of a drive, on a split screen and for a
+  rival or the convoy rig it is the tab of the rig in hand. Any rig can be picked from anywhere ("selectable in any of the 3 menus").
+- Over the tabs is your own row: starred rigs, then the last four driven, whatever tab they are in, and the rig in hand when it would be in
+  neither that row nor the open tab. With nothing in it, it is not there.
+- A controller's bumpers step through the tabs. Anything but an off-road rig stands on the back lot at night (`Workshop.back`).
+- Recovery jobs still never strand the Unimog or the dune buggy (`TOO_ODD`).
+
+## Rig pictures: one studio (owner, 2026-12-31: "we need to standardize the picture for everything")
+
+`node tools/rig-hero/cards.mjs` takes them all (about 4 minutes), `cards.mjs <ids>` some, `cards.mjs --stale` only those whose model changed since.
+Same lens, lights, angle and turned wheels, a dark floor, the tab's colour behind, and the rig filling the frame. (A figure
+for size was tried; the owner: "Let's do no figure".) The rig is the game's own, built and settled on its springs, so what code
+draws is in the picture too. `art/rigs/taken.json` keeps what each picture was taken of; `tests/rig-pictures.mjs` fails when one is missing or
+older than its model. **After changing a rig's model, run `--stale` and commit the picture and `taken.json`.** If two branches clash in
+`taken.json`, take either side and run `--stale`.
 
 ## Road manners (`js/physics.js`, 2026-12-24)
 
@@ -2188,11 +2205,10 @@ The owner: "I'd like the garage to look more like a garage, like in the mod menu
 garage getting fitted", and the page where you pick a rig is the lot of the same shop.
 
 - **Two places, one scene.** `App.garage()` lays out both and `App.garagePlace("lot" | "shop")` moves between them. The lot
-  is where a rig is picked: name, three figures, the star, "Mods and gear", the onward key, filter keys and a row of picture
+  is where a rig is picked: name, three figures, the star, "Mods and gear", the onward key, the tabs and a row of picture
   cards. The shop is the mods sheet with a strip of bays (Stats, Tires, Suspension, Engine, Gear); scrolling the sheet moves
   the strip and the camera, and a tap on the strip scrolls the sheet.
-- **Order of the cards**: starred rigs (`save.fav`), then the last four driven (`save.recent`, set in `drive()`), then the
-  list. Crawlers, SUVs and Trucks come from `CRAWLERS` and `KIND` in `js/app.js`; they are a grouping of mine.
+- **Which cards**: the five tabs and your own row, above.
 - **It goes back where it was opened from** (owner, 2026-12-28: "it should bring you back to the demolition derby or the race"). The derby's and the
   race's own screens open it with `App._myRig(name, show)`: the onward key, in the lot and in the shop, reads "Back to the derby" or "Back to the race",
   and so does the Back key, also after a visit to the convoy rig's setup. The event's choices and its place on the page are kept. A new event with a
@@ -2645,7 +2661,7 @@ technical specification sheets: Ranger Raptor 405 hp, 430 lb-ft, 5,325 lb, 10.7 
 wheelbase, 37x12.5R17, 13.0 and 14.1 in of wheel travel. Not on Ford's sheets: the Raptor R's kerb weight (about 5,950 lb
 as reported), the Ranger's wheel travel (estimated) and the engines' idle and redline. Body lines are estimates from
 photographs. Garage pictures are studio renders of the models (`art/rigs/<id>.webp`). Retake them with
-`node tools/rig-hero/cards.mjs [ids]` after a model changes; rigs without `art: true` show the board game's prints instead.
+`node tools/rig-hero/cards.mjs --stale` after a model changes.
 
 The US Ranger has its own generator. Run `node tools/rig-hero/rigs/ford-ranger-raptor.mjs` from the repository
 root with the detail kit dependencies installed. Leave `DRAFT` unset for baked shading and meshopt packing.
@@ -5589,6 +5605,20 @@ The Imperial AT-ST appears under More. Its grey armour, hinged shutters, cheek w
   the door stands clear. The camp (`_contacts` in `js/camp.js`) draws hoof shadows and footprints for it. `VIEW=walker node tests/workshop.mjs`.
 - **Online.** Sent as the tank is; firing bit 32 is the green pair, and numbers 41-43 are where its last grenade was thrown at, so it bursts in the same place on both screens. A friend's walker walks by itself under the hull they report (`Legs.follow`). `RIG=ibex-walker node tests/tank-online.mjs`; `tests/brawl-walker.mjs` puts it in a demolition on the spot with a friend.
 - **Not done.** Trees stop it as they stop any rig. Nobody has listened to it, and it has not been driven by a person.
+
+## The Coppersmith (`js/coppersmith*.js`; owner, 2026-12-31: "a semi-truck that transforms into a robot fighter", "Black and copper should be fine")
+
+A long-nose sleeper cab that stands up as a robot about 24 ft tall. Our own design: no film or toy robot's shapes, name, face, markings or colours, and it stays that way.
+
+- **One model, two forms.** Every solid is drawn once, in the truck (`tools/rig-hero/rigs/coppersmith.mjs`). `js/coppersmith-pose.js` says where each goes in the robot, when it moves, and the robot's joints. `js/coppersmith-model.js` makes one skinned mesh per finish with a bone per piece, all in the body's own space: 18 draws and no work per vertex here. Pictures of both forms and the change: `tools/rig-hero/coppersmith-look.mjs`.
+- **Two rows, one id.** `RIG.coppersmith` is the truck (`morph: true`). `BOT` is the robot (legs, a cannon), never listed: garage, saves and friends' games all begin with the truck. `inForm(rig, bot)` gives the other.
+- **The change** (`js/coppersmith.js`, `Forms`): 2.1 s, by key, on the move. Halfway the physics are swapped inside the same `Vehicle` object (`turn`), so the camera, derby and network keep hold of it. While it changes its weapons are dead and hits count 1.35 times. Damage carries over (`Damage.reform`).
+- **The robot** (`js/coppersmith-body.js`): walks on the walker's legs code and controls. Cannon from the right forearm, a punch (12), and a grab that lifts a rig overhead and then throws it. What it can hurt, and how: `_spar` in `js/derby-core.js`, which also serves the Damage switch outside the derby.
+- **Controls.** Phone: Transform key, then two sticks and three weapon keys. Keys: E changes, F cannon, R punch, B grab and throw. Controller: the special button changes, right bumper cannon, left bumper punch, right trigger grab and throw.
+- **Online.** Two bits in the report's flags say which way it is going and which physics are under it; the derby link carries the form too, so someone who joins late finds the right one.
+- **Balance**, by computer drivers only: about 6 wins in 10 against the tank one on one. In a crowd with the tank it seldom wins. Armor 0.5.
+- **Measured.** Its drawing cost is that of an ordinary rig (444,000 triangles in the whole Hell's Revenge view on Low, 397,000 with the 4Runner). Nobody has listened to it: the change peaks at 0.38 of full scale.
+- **Checks:** `tests/coppersmith.mjs` (physics, no browser), `tests/coppersmith-ui.mjs` (phone both ways, a computer driving one, keyboard and controller, online), `tests/models.mjs`, `tests/derby-sim.mjs`.
 
 ## The helicopter (`js/chopper.js`, `js/chopper-model.js`, `js/cannon.js`; owner, 2026-12-28: "I think I'd like a helicopter", "Think about how you're going to display those in the garage too", and of its controls, "Give good options both for the phone and for remotes")
 An AH-64D Apache, `apache`, under More: chin gun and rockets, thin skin, a rival to the tank. Size, weight, power and top speed are the real one's (sources in its row in `js/rigs.js`).
