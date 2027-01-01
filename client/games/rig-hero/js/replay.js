@@ -26,12 +26,13 @@ export class Replay {
   constructor(g, o) { this.g = g; this.o = o; this.t = 0; this.frames = []; this.spare = []; this.lines = []; this.metal = new Map(); this.on = false; this.snapAt = -9; }
   // A line of somebody's damage log has just been shown.
   note(c, e) { if (this.on || !this.going) return; this.lines.push({ t: this.t, c, e }); while (this.lines.length && this.lines[0].t < this.t - KEEP - EVERY * 2) this.lines.shift(); const M = this.metal.get(c); if (M) M.fresh = true; }
-  // Once a frame while it is being fought out. cars: whoever is in it; left: how many still run.
-  record(dt, cars, left) {
+  // Once a frame while it is being fought out. cars: whoever is in it; left: how many still run; over: it has been decided, and the metal as it was
+  // before that is what will be needed.
+  record(dt, cars, left, over = false) {
     if (this.on) return; this.t += dt; if (left > FEW) { if (this.going) this.stop(); return; } this.going = true;
     const list = cars.filter(c => !c.gone && c.veh && c.model), F = this.spare.pop() || { at: [] }; F.t = this.t; F.n = this.o.scrap.n; F.who = list; F.models = list.map(c => c.model); if (!F.d || F.d.length < list.length * N) F.d = new Float32Array(list.length * N); list.forEach((c, i) => read(c.veh, F.d, i * N));
     this.frames.push(F); while (this.frames.length > 2 && this.frames[1].t < this.t - KEEP) this.spare.push(this.frames.shift());
-    if (this.t - this.snapAt > EVERY) { this.snapAt = this.t; for (const c of list) { let M = this.metal.get(c); if (!M) this.metal.set(c, M = { old: null, last: null, fresh: true }); if (!M.fresh && M.last && M.last.of === (c.wreck || null)) { M.old = null; M.last.t = this.t; continue; } const into = M.old; M.old = M.last; M.last = { t: this.t, since: this.t, of: c.wreck || null, d: c.wreck && c.wreck.save ? c.wreck.save(into && into.of === c.wreck ? into.d : null) : null }; M.fresh = false; } }
+    if (!over && this.t - this.snapAt > EVERY) { this.snapAt = this.t; for (const c of list) { let M = this.metal.get(c); if (!M) this.metal.set(c, M = { old: null, last: null, fresh: true }); if (!M.fresh && M.last && M.last.of === (c.wreck || null)) { M.old = null; M.last.t = this.t; continue; } const into = M.old; M.old = M.last; M.last = { t: this.t, since: this.t, of: c.wreck || null, d: c.wreck && c.wreck.save ? c.wreck.save(into && into.of === c.wreck ? into.d : null) : null }; M.fresh = false; } }
   }
   stop() { this.going = false; this.frames.length = this.lines.length = this.spare.length = 0; this.metal.clear(); this.snapAt = -9; }
   // Was `c` finished by a blow that is still in here? Then play it. Returns whether it plays.

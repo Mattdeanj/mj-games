@@ -240,7 +240,7 @@ export class Brawl {
     if (this.phase === "count") { const n = Math.ceil(-this.secs); if (n !== this.last && n > 0 && n < 4) { this.call(String(n)); g.sound.click(); } this.last = n; if (this.secs < 0) return; this.phase = "run"; this.t = 0; g.started = true; this.call("Go", true); g.sound.clunk(); }
     this.t += dt; for (const id of this.men) if (!this.isOut(id)) { const c = this.car(id); if (!c && id >= BOT) continue; const why = !c || this.off.has(id) ? LEFT : c.dmg.dead || (c.far && !c.bot && !c.r.near && c.r.quiet > QUIET ? AWAY : ""); if (why) this._outed(id, c, why); }
     for (const b of this.bots) if (!b.mine) b.r.advance(dt, performance.now() / 1000);
-    if (g.replay && (this.phase === "run" || this.phase === "over" && this.secs < 1.05)) g.replay.record(dt, this.men.map(id => this.car(id)).filter(Boolean), this.standing.length); { const q = this.hooks && this.hooks.of(h.me); if (q && q.load > 0.25) groan(g.sound, q.load); }
+    if (g.replay && (this.phase === "run" || this.phase === "over" && this.secs < 1.05)) g.replay.record(dt, this.men.map(id => this.car(id)).filter(Boolean), this.standing.length, this.phase === "over"); { const q = this.hooks && this.hooks.of(h.me); if (q && q.load > 0.25) groan(g.sound, q.load); }
     if (this.phase === "over" && g.replay && !this.again && this.secs >= 1.05 && this._again()) return;
     if (this.phase === "over") { if (!this.shown && this.secs > 2.6) this._result(); if (this.secs > 7.5) this.end(); return; }
     if (!this.out) this._mine(dt, D); else if (!this.shown && this.t - this.outAt > 3) this._result();
