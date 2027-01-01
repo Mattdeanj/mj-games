@@ -49,7 +49,7 @@ export class Paws extends Legs {
   }
   stamp() { return false; }
   follow(W) {
-    const V = this.veh, t = V.time, h = this.t === undefined ? 0 : Math.min(0.1, t - this.t); this.t = t; if (!V.world) return; if (!h || Math.hypot(this.feet[0].x - V.p[0], this.feet[0].z - V.p[2]) > 7) this.reset();
+    const V = this.veh, t = V.time, h = this.t === undefined ? 0 : Math.min(0.1, t - this.t); this.t = t; if (!V.world) return; if (!h || Math.hypot(this.feet[0].x - V.p[0], this.feet[0].z - V.p[2]) > Math.max(7, this.fore + this.most * 1.5)) this.reset();
     const m = V.m, u = V.fwdSpeed, s = V.v[0] * m[0] + V.v[1] * m[1] + V.v[2] * m[2], wet = V.world.waters.length || V.world.sea != null; for (const f of this.feet) f.wet = wet ? Math.max(0, V.world.waterDepth(f.x, f.z, f.y)) : 0; for (let i = 0; i < 3; i++) this._step(h / 3, u, s, -(V.w[1] || 0)); this.run[0] += u * h; this.run[1] += u * h; if (this.g.swim) { const deep = this.deep = wet ? V.world.waterDepth(V.p[0], V.p[2], V.p[1] - V.cgH) : 0; this.swims = this.g.swim.lift > 1 && deep > this.g.swim.draft * 0.5 && V.world.height(V.p[0], V.p[2]) < V.p[1] - V.cgH - 0.15; } this._read(W, h);
   }
   _read(W) {

@@ -5770,6 +5770,15 @@ Four rigs that are alive: `t-rex`, `utahraptor`, `hippo`, `crocodile`, under Her
 - **Online.** A friend's animal is told by which move it is doing; each game plays the move itself (`Hunt.before` steps it) and throws its own rig when it is hit. Damage is told by whoever did it.
 - **Not done:** wild ones that chase you; anyone driving them on a real phone.
 
+### The giants (`tamarack`, `undertow`; owner, 2027-01-01: "I'd like you to build a King Kong and a Godzilla")
+Two giant monsters of our own, built on the animals. They are not the film characters: keep the names, shapes, colors, voices and details original (no black gorilla, no upright grey reptile with back plates, no film roar).
+- **Tamarack**, a golden mountain ape with slate skin and slabs of granite grown into its back: 29 ft, 44 tons, walks on its knuckles. Swing (F), Throw (R), Pound (B, everybody near), Leap (G, the landing shakes them).
+- **Undertow**, a violet sea reptile, long and low on four legs, with coral gill fronds, a tail fluke and amber lamps down its sides: 84 ft, 99 tons. Bite (F), Breath (R, a jet of scalding brine that looking round sweeps), Tail (B), Surge (G). About 21 mph on land, 35 in water.
+- **Size.** They are sculpted small and grown: `grown(B, k)` in `js/beast-data.js` (`.sketch` the small one, `.grow` k). `huge: true` on the row turns on the rest: longer sight, trees and fallen pillars that do not stop them, footfalls that thump, shake and raise dust (`_giant` in `js/beast-ui.js`), and a hide that feels 0.55 of a hit (`TOUGH` in `js/derby-core.js`).
+- **Weapons** `maul` and `scald` are at the end of `KINDS`. The breath is stopped by city walls and by what stands in an arena (`_clear`).
+- **Balance**, computer drivers, medium, 6 heats a pair: Undertow beat the T-Rex, the tank and the hippo 6 to 0 each; Tamarack beat the T-Rex 6 to 0; Undertow beat Tamarack 5 to 1 alone in the pit, and in two heats in each of the other 11 arenas with a Jeep and a Bronco it was Tamarack 12, Undertow 10.
+- **Not done:** buildings do not break and trees do not fall; nobody has listened to the voices, or played either on a real phone.
+
 ## Lost Basin, the animals' map (`p2`; `js/habitat.js`, `js/critters.js`, `tools/rig-hero/habitat.mjs`; owner, 2027-01-01: "you also need to build like a habitat for them to play in")
 
 A walled crater 560 m across, green, with a waterfall. It is not a real place and it is nobody's film park: the plants, the rock and the animals come from nature. Any rig can drive there; only an animal can catch anything.

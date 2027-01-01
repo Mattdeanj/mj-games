@@ -26,12 +26,12 @@ function map(kind) {
 
 // hide: { kind: "scales" | "feathers", size: metres across one tile, relief: m, shade: how much one scale differs from the next, wet }
 export function hideOf(hide, { low = false, envMap = null } = {}) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMap, envMapIntensity: 0.55 }), U = { hurt: { value: 0 }, wet: { value: 0 }, scaleMap: { value: low ? null : map(hide.kind) } }; m.name = "Hide"; m.userData.u = U;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMap, envMapIntensity: 0.55 }), U = { hurt: { value: 0 }, wet: { value: 0 }, glow: { value: 0.12 }, scaleMap: { value: low ? null : map(hide.kind) } }; m.name = "Hide"; m.userData.u = U;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vBind; varying vec3 vBindN;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvBind = position; vBindN = normal;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec3 vBind; varying vec3 vBindN; uniform float hurt, wet; uniform sampler2D scaleMap; float hideH = 0.0, torn = 0.0;
+varying vec3 vBind; varying vec3 vBindN; uniform float hurt, wet, glow; uniform sampler2D scaleMap; float hideH = 0.0, torn = 0.0;
 vec2 hideAt(vec3 p, vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z; return texture2D(scaleMap, p.zy).rg * w.x + texture2D(scaleMap, p.xz).rg * w.y + texture2D(scaleMap, p.xy).rg * w.z; }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
 ${low ? "" : `{ vec3 bn = normalize(vBindN), bp = vBind / float(${hide.size.toFixed(3)}); vec2 a = hideAt(bp, bn); vec2 b = hideAt(bp * 0.31 + 0.37, bn); float skin = smoothstep(0.38, 0.6, vColor.a);
@@ -39,6 +39,7 @@ hideH = a.x * skin; diffuseColor.rgb *= mix(1.0, (0.72 + 0.34 * a.x) * (1.0 + (a
 torn = smoothstep(1.02 - hurt * 0.5, 1.1 - hurt * 0.5, b.y * 0.7 + a.y * 0.3 + 0.1 * b.x) * skin * step(0.02, hurt); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.018, 0.012) * (0.6 + 0.6 * a.x), torn * 0.85); }`}
 diffuseColor.rgb *= 1.0 - 0.35 * wet;`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\nroughnessFactor *= vColor.a; roughnessFactor = mix(roughnessFactor, 0.3, max(torn * 0.7, wet * 0.75));`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * smoothstep(0.045, 0.01, vColor.a) * glow * 5.0;`)      // (lamps: painted with no roughness at all)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
 ${low ? "" : `{ float fade = 1.0 - smoothstep(5.0, 15.0, length(vViewPosition)); if (fade > 0.0) { vec2 dh = vec2(dFdx(hideH), dFdy(hideH)) * float(${hide.relief.toFixed(4)}) * fade; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 g = sign(det) * (dh.x * r1 + dh.y * r2); normal = normalize(abs(det) * normal - g); } }`}`);
   };

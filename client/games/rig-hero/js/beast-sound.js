@@ -9,6 +9,18 @@ export const CALLS = {
     grunt: { T: 0.42, f: [[0, 74], [0.3, 88], [1, 46]], rings: [[180, 4, 1], [420, 5, 0.6], [900, 6, 0.2]], rough: 0.5, growl: 31, air: 0.45, boom: [44, 0.4], env: [[0, 0], [0.1, 1], [0.5, 0.6], [1, 0]] },
     pain: { T: 0.7, f: [[0, 120], [0.2, 170], [1, 70]], rings: [[300, 5, 1], [760, 6, 0.8], [1700, 6, 0.35]], rough: 0.55, growl: 36, air: 0.5, boom: [50, 0.2], env: [[0, 0], [0.08, 1], [0.5, 0.7], [1, 0]] }
   },
+  // a long hollow call that climbs, breaks and booms across a valley
+  "tamarack": {
+    roar: { T: 2.4, f: [[0, 58], [0.25, 84], [0.5, 132], [0.62, 150], [0.7, 92], [1, 48]], rings: [[170, 7, 1], [390, 7, 0.8], [820, 7, 0.3]], rough: 0.35, growl: 13, air: 0.3, boom: [33, 0.6], env: [[0, 0], [0.1, 0.5], [0.45, 0.9], [0.62, 1], [0.7, 0.6], [0.85, 0.4], [1, 0]] },
+    grunt: { T: 0.55, f: [[0, 60], [0.3, 78], [1, 42]], rings: [[150, 5, 1], [340, 5, 0.6]], rough: 0.5, growl: 18, air: 0.4, boom: [36, 0.55], env: [[0, 0], [0.1, 1], [0.5, 0.6], [1, 0]] },
+    pain: { T: 0.9, f: [[0, 96], [0.2, 150], [1, 60]], rings: [[240, 6, 1], [610, 6, 0.7]], rough: 0.5, growl: 22, air: 0.4, boom: [40, 0.3], env: [[0, 0], [0.08, 1], [0.5, 0.7], [1, 0]] }
+  },
+  // from deep water: two slow falling tones, like a ship's hull working, with a hiss of steam behind them
+  "undertow": {
+    roar: { T: 2.5, f: [[0, 88], [0.2, 74], [0.45, 52], [0.5, 96], [0.75, 60], [1, 34]], rings: [[130, 9, 1], [290, 9, 0.9], [1900, 2, 0.16]], rough: 0.25, growl: 9, air: 0.55, boom: [28, 0.7], env: [[0, 0], [0.08, 0.9], [0.4, 0.7], [0.47, 0.2], [0.53, 1], [0.8, 0.6], [1, 0]] },
+    grunt: { T: 0.6, f: [[0, 50], [1, 36]], rings: [[140, 6, 1], [2400, 1.6, 0.4]], rough: 0.3, growl: 11, air: 0.9, boom: [31, 0.5], env: [[0, 0], [0.15, 1], [0.6, 0.6], [1, 0]] },
+    pain: { T: 0.9, f: [[0, 130], [0.3, 88], [1, 46]], rings: [[220, 8, 1], [540, 7, 0.7], [2200, 2, 0.3]], rough: 0.35, growl: 14, air: 0.6, boom: [34, 0.35], env: [[0, 0], [0.08, 1], [0.5, 0.7], [1, 0]] }
+  },
   // the wheezing honks a hippo laughs with, deep and dry
   "hippo": {
     roar: { T: 2.1, f: [[0, 95], [0.1, 150], [0.3, 120], [0.45, 85], [0.52, 130], [0.7, 105], [1, 62]], rings: [[260, 5, 1], [560, 6, 0.75], [1050, 6, 0.3]], rough: 0.7, growl: 21, air: 0.35, boom: [48, 0.5], env: [[0, 0], [0.05, 1], [0.34, 0.9], [0.44, 0.15], [0.52, 0.9], [0.7, 0.7], [0.78, 0.2], [0.84, 0.6], [1, 0]] },
@@ -48,6 +60,8 @@ export function call(s, id, what, loud = 1, far = 0) {
 }
 // Short noises: jaws that meet, a tail through the air, a splash of spit in it.
 export function snap(s, hard, far = 0) { const c = s && s.ctx; if (!c || !s.buf || s.on === false) return; const t = c.currentTime, v = (0.1 + 0.3 * hard) / (1 + far * 0.07); if (v < 0.02) return; for (const [f0, f1, T, a, q] of [[1500, 500, 0.05, 1, 1.4], [320, 110, 0.12, 1.3, 1]]) { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = s.buf; f.type = "bandpass"; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + T); g.gain.setValueAtTime(v * a, t); g.gain.exponentialRampToValueAtTime(0.0006, t + T); n.connect(f); f.connect(g); g.connect(s.master); n.start(t, Math.random()); n.stop(t + T + 0.02); } }
+// A jet of steam, T seconds of it
+export function hiss(s, T, far = 0) { const c = s && s.ctx; if (!c || !s.buf || s.on === false) return; const t = c.currentTime, v = 0.3 / (1 + far * 0.03); if (v < 0.02) return; for (const [f0, q, a] of [[2600, 0.7, 1], [240, 0.8, 1.3]]) { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = s.buf; n.loop = true; f.type = "bandpass"; f.Q.value = q; f.frequency.setValueAtTime(f0 * 0.6, t); f.frequency.linearRampToValueAtTime(f0, t + 0.3); g.gain.setValueAtTime(0.0006, t); g.gain.linearRampToValueAtTime(v * a, t + 0.16); g.gain.setValueAtTime(v * a, t + T * 0.85); g.gain.linearRampToValueAtTime(0.0006, t + T); n.connect(f); f.connect(g); g.connect(s.master); n.start(t, Math.random()); n.stop(t + T + 0.05); } }
 export function whoosh(s, k, far = 0) { const c = s && s.ctx; if (!c || !s.buf || s.on === false) return; const t = c.currentTime, v = 0.22 * k / (1 + far * 0.07), n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = s.buf; n.loop = true; f.type = "bandpass"; f.Q.value = 1.1; f.frequency.setValueAtTime(160, t); f.frequency.linearRampToValueAtTime(620, t + 0.28); f.frequency.linearRampToValueAtTime(180, t + 0.55); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.27); g.gain.linearRampToValueAtTime(0.0001, t + 0.58); n.connect(f); f.connect(g); g.connect(s.master); n.start(t, Math.random()); n.stop(t + 0.6); }
 // Breathing: in and out, faster and louder the harder it works. One for the driver's own.
 export class Breath {
