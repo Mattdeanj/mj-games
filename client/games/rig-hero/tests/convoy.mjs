@@ -89,7 +89,7 @@ export async function lineRun(id, mate, mode) {
 // A city car pulls in between you and it and stands there, then drives off: it stops short of the car, and comes on after.
 export async function carRun(mate) {
   const { RIG } = await import("../js/rigs.js"), w = await loadWorld("k20"); w.restore(); w._rig = q => RIG[q];
-  const v = makeRig(w, "jeep-wrangler-jl", [], 40), car = { on: false, x: 0, z: 0, tx: 1, tz: 0, v: 0 }, g = { world: w, veh: v, gear: new Set(), s: 40, bends: [], done: false, busy: 0, city: { traffic: { cars: [car] } } }, c = new Convoy(g, RIG[mate], null);
+  const v = makeRig(w, "jeep-wrangler-jl", [], 40), car = { on: false, x: 0, z: 0, tx: 1, tz: 0, v: 0 }, g = { world: w, veh: v, gear: new Set(), s: 40, bends: [], done: false, busy: 0, city: { traffic: { cars: [car], all: [car] } } }, c = new Convoy(g, RIG[mate], null);
   c.place(29, -1); let near = 99, stood = 99, since = 0, end = 0;
   for (let t = 0; t < 45; t += DT) {
     w.nearestOnPath(v.p[0], v.p[2], -1, 200); g.s = w.ns; cruise(w, v, g.s, g.s < 230 ? 11 : 0); c.step(DT);

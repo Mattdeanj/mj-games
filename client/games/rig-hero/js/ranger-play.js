@@ -128,8 +128,9 @@ export class RangerPlay {
     }
     const rig=C.trace(v,a,d,t);
     if(rig?.veh||t>=FAR-.01){C._round(v,W,a,d);return;}
-    C._spark(v,W,a,d);C._bolt(a,d,t,W);const p=a.map((q,i)=>q+d[i]*t);this.sparks(p,d,car?9:5);
-    if(car){const o=car.traffic,k=W.shove*2/car.mass;o.kx+=d[0]*k;o.kz+=d[2]*k;o.hold=max(.5,o.hold);o.hits=(o.hits||0)+1;this.sight.hit(1);if(o.hits>=STOPS){o.hits=0;o.smoke=v.time+BROKEN;o.hold=BROKEN;this.sight.hit(3);g.sound.clunk();}}
+    const met=rig&&rig.loose&&rig.loose.drive,post=rig&&!met&&(rig.tree||rig.loose);if(met&&!car){car=this.cars.find(c=>c.traffic===met)||null;if(car)t=rig.t;}if(post){t=rig.t;car=null;}      // (a trunk, a post or a parked car is nearer)
+    C._spark(v,W,a,d);C._bolt(a,d,t,W);const p=a.map((q,i)=>q+d[i]*t);this.sparks(p,d,car?9:5);if(!car&&g.ruin)g.ruin.chip(post?rig:{p},W.kind,d,v);      // (js/ruin.js)
+    if(car){const o=car.traffic,k=W.shove*2/car.mass;o.kx+=d[0]*k;o.kz+=d[2]*k;o.hold=max(.5,o.hold);o.hits=(o.hits||0)+1;this.sight.hit(1);if(o.hits>=STOPS){o.hits=0;o.smoke=v.time+BROKEN;o.hold=BROKEN;this.sight.hit(3);g.sound.clunk();}if(g.ruin)g.ruin.struck(o,8,d,v);}
   }
   sparks(p,d,n){const P=this.g.parts;for(let i=0;i<n;i++){const r=()=>Math.random()-.5,k=Math.random();P.emit(p[0]-d[0]*.1,p[1]-d[1]*.1+.03,p[2]-d[2]*.1,-d[0]*4+r()*8,1+k*4,-d[2]*4+r()*8,.45+k*.5,1,.95,1,.05+k*.05,.25+k*.25,9.8,0);}}
   // ---- after the physics: the view, and everything that hangs on where he is now

@@ -191,5 +191,21 @@
     "stone": ["New Yorker by Lotte Hotels", "220 Central Park South", "Paramount Building"],
     "source": "OpenStreetMap (© OpenStreetMap contributors, ODbL): streets, trees, parks and water. Overture Maps: building outlines, heights, steps and spires.",
     "note": "Streets, blocks, building outlines and the steps of the towers are the mapped ones, turned 28 degrees so the avenues run straight up the map. Walls, windows, signs and the landmark details are drawn by rule or by eye, not surveyed. Ground heights are 10 m elevation data, smoothed. Park Avenue's viaduct round Grand Central and the tunnels are left out, and the Central Park drives are open to cars."
+  },
+  "k23": {
+    "name": "Los Angeles",
+    "traffic": true,
+    "state": "TRK",
+    "difficulty": 1,
+    "city": true,
+    "cache": "la",
+    "made": "la",
+    "plant": 9,
+    "thick": 0.34,
+    "walk": 3.4,
+    "wallh": 0.9,
+    "heist": {"x1": 1470},
+    "source": "OpenStreetMap (© OpenStreetMap contributors, ODbL): streets, trees, lamps, parks, the pier and the beach. Overture Maps: building outlines and heights.",
+    "note": "Downtown, Hollywood and Santa Monica are each the mapped streets and building outlines, but they are set side by side: in life they are 10 to 25 km apart. The freeways between them, the way the LA River runs and how near the Hollywood sign stands are made up. Walls, windows and the landmark shapes are drawn by rule, not surveyed. Ground heights are 10 m elevation data, smoothed."
   }
 }

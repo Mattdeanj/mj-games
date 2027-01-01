@@ -63,7 +63,7 @@ export class Combat {
     return choice||[p[0],s.veh.world.height(p[0],p[2]),p[2]];
   }
   explode(p,u){
-    const s=this.s;this.flash={p:[...p],life:.44};this.ball=null;s.emit("burst");
+    const s=this.s;this.flash={p:[...p],life:.44};this.ball=null;s.emit("burst");s.veh.world.ruin?.blast(p,.25,null,s.veh);
     let last;
     for(const t of s.targets){
       if(distance(t.p,p)>12 || s.sites.ray(p,t.p).t<.97)continue;
@@ -242,6 +242,7 @@ export class Combat {
       }
       const force=power*2150;
       impulse(c,dir[0]*force,force*.16,dir[2]*force);
+      if(c.traffic)s.veh.world.ruin?.struck(c.traffic,power*8,dir,s.veh);
       derby?.link?.webKick(c,dir,force);
       this.land(c,"fist",point(c,p),dir,launch?min(1.1,power*.2):.6);
       s.emit("impact");s.web.fill(null);this.swung=false;

@@ -73,7 +73,7 @@ export class NewYork {
   }
 
   constructor(city, Buf) {
-    this.city = city; const Y = city.Y, D = city.data, by = this.by = {}; this.time = { value: 0 }; this.night = { value: city.night }; this.cells = [];
+    this.city = city; const Y = city.Y, D = city.data, by = this.by = {}; this.time = { value: 0 }; this.night = { value: city.night }; this.cells = []; this.on = new Map(); this.fell = 0; this.lit = new Set();
     this.still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     for (const b of D.buildings) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < b.p.length; i += 2) { const x = b.p[i] / 10, z = b.p[i + 1] / 10; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } b._b = [x0, z0, x1, z1]; if (b.k) { const q = by[b.k] || (by[b.k] = { x0, z0, x1, z1 }); q.x0 = Math.min(q.x0, x0); q.z0 = Math.min(q.z0, z0); q.x1 = Math.max(q.x1, x1); q.z1 = Math.max(q.z1, z1); } }
     for (const k in by) { const q = by[k]; q.x = (q.x0 + q.x1) / 2; q.z = (q.z0 + q.z1) / 2; q.y = Y(q.x, q.z); }
@@ -85,7 +85,7 @@ export class NewYork {
     this._skyline(Buf); this._chrysler(); this._central(); this._library(); this._cathedral(); this._columbus(); this._rockefeller(); this._tops(); this._times(); this._street(); this._tanks();
     if (!city.low) { this._escapes(); this._steam(); }
     for (const [k, m, sh] of [[this.K, mat, true], [this.M, metal, true], [this.G, glow, false], [this.L, room, false]]) if (k.p.length) city._add(k.geometry(), m, sh);
-    for (const b of D.buildings) delete b._b; this.K = this.M = this.G = this.L = this.grid = null;
+    this._stays(); for (const b of D.buildings) delete b._b; this.K = this.M = this.G = this.L = this.grid = null;
   }
 
   inside(x, z) { for (const b of this.grid.get(Math.floor(x / 32) + "," + Math.floor(z / 32)) || []) { const p = b.p; let hit = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const zi = p[i + 1] / 10, zj = p[j + 1] / 10; if ((zi > z) !== (zj > z) && x < (p[j] - p[i]) / 10 * (z - zi) / (zj - zi) + p[i] / 10) hit = !hit; } if (hit) return b; } return null; }
@@ -196,7 +196,7 @@ export class NewYork {
         const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (l < 6 || Math.abs(mx) > 75 || mz > 62 || mz < -490 || this.inside(mx + nx * 2, mz + nz * 2) || this.inside(mx + nx * 12, mz + nz * 12)) return;
         // the closer to the middle of it, the more of a wall is lit; the side streets keep their windows
         const core = Math.abs(mx) < 75 && (Math.abs(nx) > 0.5 || l < 22), most = Math.min(b.h - 2, core ? 58 : 28), g = Y(mx, mz); let y = 6.2 + 2 * hash(mx, mz);
-        for (let k = 0; y < most - 5 && k < 5; k++) { const r = hash(mx, mz, k), w = Math.min(l * (0.72 + 0.24 * r), 30), h = Math.min(most - y, w * (r < 0.45 ? 0.5 : r < 0.8 ? 0.9 : 1.7), 24); if (h < 3.5) break; if (hash(mz, mx, k) < (core ? 0.97 : 0.6)) panel(mx + nx * 0.75, g + y, mz + nz * 0.75, nx, nz, w, h); y += h + 1.2; }
+        for (let k = 0; y < most - 5 && k < 5; k++) { const r = hash(mx, mz, k), w = Math.min(l * (0.72 + 0.24 * r), 30), h = Math.min(most - y, w * (r < 0.45 ? 0.5 : r < 0.8 ? 0.9 : 1.7), 24); if (h < 3.5) break; if (hash(mz, mx, k) < (core ? 0.97 : 0.6)) this.lit.add(b), panel(mx + nx * 0.75, g + y, mz + nz * 0.75, nx, nz, w, h); y += h + 1.2; }
       });
     }
     const t = this.by.onetimes; if (t) {      // the narrow tower with the ball: screens all the way up the side that looks uptown
@@ -213,13 +213,13 @@ export class NewYork {
   _many(geo, list, size, far, shadow = false) {
     if (!list.length) { geo.dispose(); return; } const C = this.city, cells = new Map(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(); C.geos.push(geo);
     for (const q of list) { const k = Math.floor(q.x / size) + "," + Math.floor(q.z / size); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(q); }
-    for (const [k, L] of cells) { const m = new THREE.InstancedMesh(geo, this.mat, L.length); L.forEach((q, i) => { M.compose(P.set(q.x, q.y, q.z), Q.setFromAxisAngle(up, q.r || 0), S.setScalar(q.s || 1)); m.setMatrixAt(i, M); }); m.computeBoundingSphere(); m.castShadow = shadow && !C.low; m.receiveShadow = true; C.group.add(m); const [i, j] = k.split(",").map(Number); this.cells.push({ m, x: (i + 0.5) * size, z: (j + 0.5) * size, far: far + size * 0.7 }); }
+    for (const [k, L] of cells) { const m = new THREE.InstancedMesh(geo, this.mat, L.length); L.forEach((q, i) => { M.compose(P.set(q.x, q.y, q.z), Q.setFromAxisAngle(up, q.r || 0), S.setScalar(q.s || 1)); m.setMatrixAt(i, M); if (q.b) { let o = this.on.get(q.b); if (!o) this.on.set(q.b, o = []); o.push([m, i]); } }); m.computeBoundingSphere(); m.castShadow = shadow && !C.low; m.receiveShadow = true; C.group.add(m); const [i, j] = k.split(",").map(Number); this.cells.push({ m, x: (i + 0.5) * size, z: (j + 0.5) * size, far: far + size * 0.7 }); }
   }
 
   // ---------------------------------------------------------------- wooden water tanks on the older roofs
   _tanks() {
     const K = new Kit(), wood = [0.20, 0.13, 0.08], L = []; K.rod(0, 2.6, 0, 1.75, 1.75, 3.6, wood, 10); K.rod(0, 6.2, 0, 1.95, 0.05, 1.3, [0.14, 0.12, 0.11], 10); for (const h of [3, 4.2, 5.4]) K.rod(0, h, 0, 1.79, 1.79, 0.08, DARK, 10); for (const a of [-1, 1]) for (const b of [-1, 1]) K.box(a * 1.1, 0, b * 1.1, 0.16, 2.6, 0.16, DARK); K.box(0, 2.45, 0, 3.1, 0.18, 3.1, DARK);
-    for (const b of this.city.data.buildings) { if (b.m || b.r || b.k || b.s === 0 || b.h < 16 || b.h > 110) continue; const [x0, z0, x1, z1] = b._b, r = hash(b.c, x0 + z1); if ((x1 - x0) * (z1 - z0) < 170 || r > 0.2) continue; const x = x0 + (x1 - x0) * (0.25 + 0.5 * hash(x0, z0)), z = z0 + (z1 - z0) * (0.25 + 0.5 * hash(z0, x0)); if ([[-2, -2], [2, -2], [2, 2], [-2, 2]].some(q => this.inside(x + q[0], z + q[1]) !== b)) continue; let y = -1e9; for (let i = 0; i < b.p.length; i += 2) y = Math.max(y, this.city.Y(b.p[i] / 10, b.p[i + 1] / 10)); L.push({ x, y: y + b.h - 0.8, z, r: r * 30, s: 0.95 + 0.4 * hash(z1, x1) }); }
+    for (const b of this.city.data.buildings) { if (b.m || b.r || b.k || b.s === 0 || b.h < 16 || b.h > 110) continue; const [x0, z0, x1, z1] = b._b, r = hash(b.c, x0 + z1); if ((x1 - x0) * (z1 - z0) < 170 || r > 0.2) continue; const x = x0 + (x1 - x0) * (0.25 + 0.5 * hash(x0, z0)), z = z0 + (z1 - z0) * (0.25 + 0.5 * hash(z0, x0)); if ([[-2, -2], [2, -2], [2, 2], [-2, 2]].some(q => this.inside(x + q[0], z + q[1]) !== b)) continue; let y = -1e9; for (let i = 0; i < b.p.length; i += 2) y = Math.max(y, this.city.Y(b.p[i] / 10, b.p[i + 1] / 10)); L.push({ b, x, y: y + b.h - 0.8, z, r: r * 30, s: 0.95 + 0.4 * hash(z1, x1) }); }
     this._many(K.geometry(), L, 512, 1e9, false); this.tanks = L.length;
   }
 
@@ -228,7 +228,7 @@ export class NewYork {
     const K = new Kit(), I = [0.035, 0.035, 0.04], L = []; K.box(0, 0, 0.55, 3.6, 0.07, 1.1, I); for (const h of [0.5, 1]) { K.box(0, h, 1.08, 3.6, 0.04, 0.04, I); for (const s of [-1, 1]) K.box(s * 1.78, h, 0.55, 0.04, 0.04, 1.1, I); } for (let i = -3; i <= 3; i++) K.box(i * 0.59, 0, 1.08, 0.03, 1, 0.03, I);
     for (const o of [0.42, 0.86]) { const g = new THREE.BoxGeometry(0.06, 4.35, 0.1); g.rotateZ(0.5); K.add(g, I, 0.2, 1.95, o); }
     for (const b of this.city.data.buildings) { if (b.m || b.k || b.s !== 2 || b.h < 11 || b.h > 29 || hash(b.c, b._b[0]) > 0.5) continue; const top = Math.floor((b.h - 2) / 3.8); let done = false;
-      this.walls(b, (ax, az, bx, bz, l, nx, nz) => { if (done || l < 5 || l > 40) return; const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (!this._onStreet(mx + nx * 9, mz + nz * 9) || this.inside(mx + nx * 2, mz + nz * 2)) return; done = true; const y = this.city.Y(mx, mz); for (let k = 1; k < top; k++) L.push({ x: mx + nx * 0.05, y: y + k * 3.8 + 0.5, z: mz + nz * 0.05, r: Math.atan2(nx, nz) + (0) }); }); }
+      this.walls(b, (ax, az, bx, bz, l, nx, nz) => { if (done || l < 5 || l > 40) return; const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (!this._onStreet(mx + nx * 9, mz + nz * 9) || this.inside(mx + nx * 2, mz + nz * 2)) return; done = true; const y = this.city.Y(mx, mz); for (let k = 1; k < top; k++) L.push({ b, x: mx + nx * 0.05, y: y + k * 3.8 + 0.5, z: mz + nz * 0.05, r: Math.atan2(nx, nz) + (0) }); }); }
     this._many(K.geometry(), L, 128, 130);
   }
   _onStreet(x, z) {
@@ -262,7 +262,16 @@ export class NewYork {
     this.city.mats.push(m); const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 3; this.city.group.add(p);
   }
 
+  // What weapons cannot bring down (js/ruin.js): the landmarks, and the walls that carry a screen, which would be left hanging in the air. With each goes what stands in the same place.
+  _stays() {
+    const L = this.city.blocks || [], inside = (o, x, z) => { let hit = false; for (let i = 0, j = o.X.length - 1; i < o.X.length; j = i++) if (o.Z[i] > z !== o.Z[j] > z && x < o.X[i] + (z - o.Z[i]) * (o.X[j] - o.X[i]) / (o.Z[j] - o.Z[i])) hit = !hit; return hit; }, over = (o, q) => q.cx > o.x0 && q.cx < o.x1 && q.cz > o.z0 && q.cz < o.z1 && inside(o, q.cx, q.cz);
+    const set = L.filter(o => o.keep = !!o.b.k || this.lit.has(o.b)); for (const o of L) if (!o.keep && set.some(q => over(o, q) || over(q, o))) o.keep = true;
+  }
+  // a building that has come down takes its water tank and its fire escape with it
+  _gone() { const Z = new THREE.Matrix4().makeScale(0, 0, 0); this.fell = this.city.down.size; for (const b of this.city.down) { const L = this.on.get(b); if (!L) continue; for (const [m, i] of L) { m.setMatrixAt(i, Z); m.instanceMatrix.needsUpdate = true; } this.on.delete(b); } }
+
   step(dt, x, z, high) {
+    if (this.city.down && this.city.down.size !== this.fell) this._gone();
     this.time.value = (this.time.value + dt) % 3600; if (this.high && high) this.high.value = high; if (this.at && Math.hypot(x - this.at[0], z - this.at[1]) < 8) return; this.at = [x, z];
     for (const c of this.cells) c.m.visible = Math.hypot(c.x - x, c.z - z) < c.far;
   }

@@ -325,7 +325,7 @@ export class Chase {
   // Anything in the lane ahead of a police car: { f how far, side (+ right), w half its width, v its speed along }, the nearest.
   inWay(c, x, z, fx, fz, far) {
     let best = null; const take = (ox, oz, w, vx, vz) => { const dx = ox - x, dz = oz - z, f = dx * fx + dz * fz; if (f < 2 || f > far || best && f > best.f) return; const s = -dx * fz + dz * fx; if (Math.abs(s) > w + c.rig.w / 2 + 0.4) return; best = { f, side: s, w, v: vx * fx + vz * fz }; };
-    for (const q of this.cops) if (q !== c && !q.out) take(q.veh.p[0], q.veh.p[2], 1, q.veh.v[0], q.veh.v[2]); const T = this.city.traffic; if (T) for (const q of T.cars) if (q.on) take(q.x, q.z, 1, q.tx * q.v, q.tz * q.v); for (const b of this.blocks) for (const q of b.cars) take(q.p[0], q.p[2], 1.9, 0, 0); for (const q of this.job.bodies) take(q.p[0], q.p[2], 1.4, q.v[0], q.v[2]); for (const q of this.ways.junk) take(q.p[0], q.p[2], 2.2, 0, 0); return best;
+    for (const q of this.cops) if (q !== c && !q.out) take(q.veh.p[0], q.veh.p[2], 1, q.veh.v[0], q.veh.v[2]); const T = this.city.traffic; if (T) for (const q of T.all) if (q.on) take(q.x, q.z, 1, q.tx * q.v, q.tz * q.v); for (const b of this.blocks) for (const q of b.cars) take(q.p[0], q.p[2], 1.9, 0, 0); for (const q of this.job.bodies) take(q.p[0], q.p[2], 1.4, q.v[0], q.v[2]); for (const q of this.ways.junk) take(q.p[0], q.p[2], 2.2, 0, 0); return best;
   }
   // ---- roadblocks and spike strips: across the street you are on, far enough ahead to do something about it
   _blocks(dt, x, z, sp, v) {
