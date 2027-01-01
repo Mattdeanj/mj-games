@@ -112,7 +112,7 @@ try {
   await B.evaluate(() => window.__rh.net.sock.io.engine.close()); await wait(B, () => !window.__rh.net.up, null, 5000); await A.evaluate(id => window.__rh.goNext(id), trail);
   check(await wait(B, id => window.__rh.game && window.__rh.game.trailId === id && window.__rh.game.running, trail, 180000), "a friend cut off when the room moved follows as soon as they are back"); await up(A); await quick(A); await quick(B); check(await seen(A) && await seen(B), "and they see each other again");
   // the host leaves
-  await A.evaluate(() => window.__rh.quit()); check(await wait(B, () => window.__rh.net.isHost, null, 8000), "the host leaves: the friend picks from now on"); await B.waitForTimeout(1000); check(/host now/i.test((await see(B)).hint), "and is told", (await see(B)).hint);
+  await A.evaluate(() => window.__rh.quit()); check(await wait(B, () => window.__rh.net.isHost, null, 8000), "the host leaves: the friend picks from now on"); for (let i = 0; i < 16 && !/host now/i.test((await see(B)).hint); i++) await B.waitForTimeout(300); check(/host now/i.test((await see(B)).hint), "and is told", (await see(B)).hint);
   }
 } catch (e) { fails.push(String(e.stack || e)); }
 await b.close(); web.close(); io.close(); hs.close(); done();

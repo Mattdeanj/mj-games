@@ -80,7 +80,7 @@ export class LocalNet {
   state(a) { const p = this.peer; if (this.on && p && p.on && p.onState) p.onState(this.you, a); }
   // (after this turn of the script, as from a server: the sender finishes what it was doing first)
   event(kind, more) { if (!this.on) return; const e = Object.assign({ kind, from: this.you }, more); Promise.resolve().then(() => { const p = this.peer; if (p && p.on && p.onEvent) p.onEvent(e); }); }
-  pit(a) { if (!this.on) return; a = a.slice(); Promise.resolve().then(() => { const p = this.peer; const on = p && p.on && (a[0] === -8 ? p.onDig : a[0] === -9 ? p.onHunt : a[0] === -10 ? p.onRuin : p.onPit); if (on) on(this.you, a); }); }
+  pit(a) { if (!this.on) return; a = a.slice(); Promise.resolve().then(() => { const p = this.peer; const on = p && p.on && (a[0] === -8 ? p.onDig : a[0] === -9 ? p.onHunt : a[0] === -11 ? p.onRuin : p.onPit); if (on) on(this.you, a); }); }
   async canPit() { return true; }
   get host() { return "p1"; }
   // The other driver's rig itself, while its game is running; null while it stands still (paused, in the Garage, loading).

@@ -1,5 +1,5 @@
-// Pictures of the racing and demolition menus, to look at: node tools/rig-hero/menu-shot.mjs OUT [names]
-// Names: a place (race, derby, crawl) and a screen (phone, short, side, desk, low), as in race-phone. WORDS=0 leaves the labels out, DPR=2 for a sharp one, RIG=id.
+// Pictures of the racing, demolition and heist menus, to look at: node tools/rig-hero/menu-shot.mjs OUT [names]
+// Names: a place (race, derby, heist, crawl) and a screen (phone, short, side, desk, low), as in race-phone. WORDS=0 leaves the labels out, DPR=2 for a sharp one, RIG=id.
 import fs from "node:fs";
 import { serve } from "../../client/games/rig-hero/tests/serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw;

@@ -1,7 +1,7 @@
 // The same ruins for everybody in the room (js/ruin.js). Whoever's weapon it was works out what it broke and tells the others. Somebody who has just come asks, and the
 // driver who has been here longest sends all there is. It goes over the relay that the digging uses (js/earth-link.js), under a number of its own.
 import { trailNo } from "./remote.js";
-export const RUIN = -10;
+export const RUIN = -11;
 const NEWS = 0, ASK = 1, ALL = 2, MOST = 380, GAP = 0.2, LONG = { 0: 1, 1: 6, 2: 6, 3: 2, 4: 2 }, no = id => +String(id).replace(/\D/g, "") || 0;      // LONG: how many numbers each kind of news has
 
 export class RuinLink {

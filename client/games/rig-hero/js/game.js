@@ -38,7 +38,8 @@ import { Heist } from "./heist.js";
 import { Hunted, seedOf } from "./hunted.js";
 import { Race, RESET_HOLD, SPOT_HOLD } from "./race.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
-import { PIT, HUNT, groundOf } from "./net.js";
+import { PIT, HUNT, HEISTS, groundOf } from "./net.js";
+import { RoomHeist } from "./heist-net.js";
 import { tripLevel } from "./link.js";
 import { Pace } from "./pace.js";
 import { Feel } from "./feel.js";
@@ -155,7 +156,7 @@ export class Game {
     this.cruise = !!app.cruise && !net && !app.seat && !mode;      // free drive (js/events.js): no clock, no rivals, no finish
     this.jobsMode = mode === "jobs";      // recovery jobs (js/recovery-jobs.js): the stuck rig takes the convoy rig's place
     this.raceSetup = mode === "race" && app.raceSetup ? app.main.raceSetup(!!app.seat) : null;      // racing (js/race.js): the rivals take the convoy rig's place
-    this.heistSetup = mode === "chase" && (trailId === "k20" || trailId === "k21") && !net && !app.seat && app.heistSetup ? app.heistSetup() : null;      // the police chase (js/heist.js), in a city
+    this.heistSetup = mode === "chase" && (trailId === "k20" || trailId === "k21") && !net && !app.seat && app.heistSetup ? app.heistSetup() : net && HEISTS[trailId] && app.heistSetup ? { ...app.heistSetup(), seed: seedOf(net.code || "", net.leg | 0), crew: [], back: null } : null;      // the police chase (js/heist.js), in a city
     this.huntSetup = trailId === HUNT ? { level: "medium", ...(app.huntSetup ? app.huntSetup() : {}), seed: net ? seedOf(net.code || "", net.leg | 0) : 1 + Math.floor(Math.random() * 9999) } : null;      // Hunted (js/hunted.js): night on the mud road, with a T-Rex after you
     this.derbySetup = pit ? { cars: [], level: "medium", weapons: true, seed: 1 } : mode === "derby" && trailId === "k4" && !net && app.derbySetup ? app.derbySetup() : null;      // the demolition derby (js/derby.js), in a pit on the arena's ground
     this.convoyGear = app.convoyGear && RIG[convoyId] && app.convoyGear() ? new Set([...app.convoyGear(), ...(RIG[convoyId].comes || [])]) : null;                                  // the convoy rig's own gear and mods, when it has been given any
@@ -179,7 +180,7 @@ export class Game {
     plainDrivers(this.settings.quality === "low");
     // the rigs do not wait for the map: their models come down while it is read
     const rigP = loadRig(this.rig, { low: this.settings.quality === "low", kit: this.kit }), rig2P = this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low", kit: this.kit }).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
-    const meta = await (await fetch(dir + "meta.json")).json(); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; } if (this.huntSetup) { meta.place = HUNT; meta.name = "Hunted"; } if (this.derbySetup) meta.clay = true;
+    const meta = await (await fetch(dir + "meta.json")).json(); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; } if (this.huntSetup) { meta.place = HUNT; meta.name = "Hunted"; } if (HEISTS[this.trailId]) { meta.place = this.trailId; meta.name = HEISTS[this.trailId][1]; } if (this.derbySetup) meta.clay = true;
     const placeP = meta.play && meta.play.kingdom ? import("./kingdom.js") : null; if (placeP) placeP.catch(() => {});      // (a place with a file of its own: nobody else waits for it)
     const read = reader(dir, meta), world = this.world = new World(meta, read);
     read.ahead(firstFiles(meta)); if (this.app.logStart && !this.derbySetup && !this.huntSetup && !kept) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
@@ -258,9 +259,9 @@ export class Game {
     if (this.derby) await this.derby.load();
     if (!this.derby && (this.settings.damage || this.net)) this.harm = new Harm(this, this.settings.damage);      // the Damage switch (js/harm.js); with friends, theirs is shown whether or not yours is on
     if (this.jobsMode) this.jobs = new Jobs(this);
-    if (this.heistSetup && this.city) { this.heist = new Heist(this, this.heistSetup); await this.heist.load(); } if (this.hunted) await this.hunted.load();
+    if (this.heistSetup && this.city) { this.heist = new (this.net ? RoomHeist : Heist)(this, this.heistSetup); await this.heist.load(); } if (this.hunted) await this.hunted.load();
     if (this.raceSetup) { this.race = new Race(this, this.raceSetup); await this.race.load(); }
-    else if (this.net && canRace && !this.jobs) this.race = new Race(this, null);      // in a room anyone can call a race
+    else if (this.net && canRace && !this.jobs && !this.heistSetup) this.race = new Race(this, null);      // in a room anyone can call a race
     { const at = world.startS ? world.startS - 4 : 0, k = this.net && (this.net.pair || this.inLine) ? this.net.slot : 0;      // split screen: player 2 a rig's length clear of player 1, and friends on another computer clear of both
       this._spawn(at >= 11 ? at - 10.5 * k : at + 11 * k); if (kept) this._stand(kept); if (this.heist) this.heist.place(); if (this.hunted) this.hunted.place(); }      // a hill climb is set down on its start line, the pits behind it
     this.sky.sunFull = this.sky.sun.intensity; this.hill = new HillShade(world, this.sky.sunDir);
@@ -996,7 +997,7 @@ export class Game {
     this.card.again(k); this.obNext = k; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0; this.retries = 0;
   }
   jumpToConvoy() {
-    if (this.hunted) return;      // (no jumping about in a hunt)
+    if (this.hunted || this.heist && this.heist.online) return;      // (no jumping about in a hunt, or to whoever has the loot)
     const c = this.jumpT || this.convoy; if (!c || c.isJob || this.done || this.busy > 0 || this._fight()) return;
     const who = c.remote ? c.name : c.rig.name;
     if (c.remote && !c.seen) return;
@@ -1106,9 +1107,9 @@ export class Game {
       else if (e.kind === "finish" && e.n) { r.over = Math.max(1, r.s); this.hud.news(r.name + " finished the trail" + (e.n[1] ? "." : " in " + fmtTime(e.n[0]) + "."), 5); }
       this.hud.sync();
     };
-    if (!this.drag && !this.arena && !this.jobs && !this.raceSetup && !this.hunted) this.regroup = new Regroup(this);
+    if (!this.drag && !this.arena && !this.jobs && !this.raceSetup && !this.hunted && !this.heistSetup) this.regroup = new Regroup(this);
     const R = this.raceSetup ? null : this.race, D = this.drag;      // who can be asked to be ready: for a race on a trail, for a run down the strip
-    if (this.harm && this.harm.link && !this.derby && !this.jobs && !this.raceSetup && !this.hunted) this.brawl = new Brawl(this);      // a demolition, called on the spot
+    if (this.harm && this.harm.link && !this.derby && !this.jobs && !this.raceSetup && !this.hunted && !this.heistSetup) this.brawl = new Brawl(this);      // a demolition, called on the spot
     const B = this.brawl, for_ = d => d === CALL ? B : R || D && { what: i => D.what(i), go: (i, ids) => D.begin(i, ids) };
     if (B || R || D) this.check = new ReadyCheck(this, { what: d => (for_(d) || { what: () => "a race" }).what(d), more: m => B ? B.more(m) : "", go: (d, ids, more) => for_(d).go(d, ids, more), busy: () => !!(B && B.on || R && R.on || D && D.racing()) });
     (n.drivers || []).forEach(d => this._driver(d));
@@ -1244,7 +1245,7 @@ export class Game {
   }
   // Night and day, whenever the driver likes. The Playground has lamps of its own to switch with it.
   setNight(on) { if (this.hunted) return; if (this.play) this.play.night(on); else { this.night.set(on); this.hud.sync(); } }
-  toggleNight() { if (this.hunted) return this.hunted.press(); if (!this.arena) this.setNight(!this.night.on); }
+  toggleNight() { if (this.hunted) return this.hunted.press(); if (this.heist && this.heist.press()) return; if (!this.arena) this.setNight(!this.night.on); }
   // The traction control switch (On, Sport, Off) and launch control: the driver's choice, kept between runs and rigs.
   _aids(veh) { veh.aidMode = Math.max(0, Math.min(2, this.settings.aids | 0)); veh.launchOn = !this.settings.launchOff; }
   // The drag strip or a lap circuit: traction and launch control have keys of their own on the driving screen there (hud.js).
@@ -1308,7 +1309,7 @@ export class Game {
     if (this.race && this.race.on) this.race.crossed();
     let splits = null;
     if (this.world.sections && !this.drag && !this.rally) { const n = this.world.sections.length; this._split(n - 1); const sp = this.splits; let ok = sp.length === n; for (let k = 0; k < n; k++) if (!(sp[k] >= 0)) ok = false; if (ok) splits = sp.map(x => Math.round(x * 10) / 10); }
-    this.result = { heist: this.heist ? this.heist.result() : null, hunted: this.hunted ? this.hunted.result() : null, jobs: this.jobs ? this.jobs.result() : null, race: this.race && this.race.state === "over" ? this.race.result() : null, trail: this.trailId, rig: this.rig.id, ci: menuOf(this.trailId) === "race" ? INDEX.race.stats(this.rig, [...this.gear]).score : this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, kid: !!this.kidRun, time: this.clock, resets: this.resets, length: this.world.startS ? this.world.finishS - this.world.startS : this.world.length, obstacles: this.world.obstacles.length, score: this.scoring() ? this.card.total() : null, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length, splits, rally: this.rally ? this.rally.result() : null };
+    this.result = { heist: this.heist ? this.heist.result() : null, hunted: this.hunted ? this.hunted.result() : null, jobs: this.jobs ? this.jobs.result() : null, race: this.race && this.race.state === "over" ? this.race.result() : null, trail: this.trailId, rig: this.rig.id, ci: ["race", "heist"].includes(menuOf(this.trailId)) ? INDEX.race.stats(this.rig, [...this.gear]).score : this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, kid: !!this.kidRun, time: this.clock, resets: this.resets, length: this.world.startS ? this.world.finishS - this.world.startS : this.world.length, obstacles: this.world.obstacles.length, score: this.scoring() ? this.card.total() : null, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length, splits, rally: this.rally ? this.rally.result() : null };
     if (this.net && !this.jobs && !this.raceSetup) this.net.event("finish", { n: [Math.round(this.clock), this.skipped ? 1 : 0] });
     const r = this.result; setTimeout(() => { if (this.done && this.result === r && !this.gone) this.app.finished(r); }, 1600);      // (not when a new race or the next trail has begun by then)
   }

@@ -688,3 +688,20 @@ To know about the push with 200 in it: the site build packs the trail data and t
 A page opened before the push, or opened on a very slow signal by its older saved list, cannot read a trail it has not saved yet; opening the game again puts it right.
 The packed files come out of zlib, so another Node version may give other fingerprints than a build made here: compare with the same Node, or unpack.
 - **The DB5's Oil and Smoke buttons with Kid controls** still read the old timers after 197, so they never showed that they were at work. They do again, and `tests/kid-moves.mjs` knows a laid mine.
+
+Checks on everything together (head `ea6664cd`, and what changed after it again on `fa148277`): about 80, listed by area: menus, garage and kid screens; all 51 rigs' pictures, tuning,
+buttons and controllers; physics (smooth road, hairpins, terrain modes); derby, arenas, heist, Hunted, DB5; kingdom, habitat, playground, town, rally, races; rooms with friends,
+split screen; `hud-overlap`, `menu-cover` (533 screens), `stands-on`, `same-spot`. All pass. Stopped first, and passed when repeated with less beside them: `workshop`, `opening`, `menus`, `camp`.
+Put right in the checks themselves: `driver-seat` (giants), `camp` (the kingdom's key), `kid-moves` (a laid mine), `together` (waits for the host's message instead of looking once).
+Not done: a real phone, real friends, the sounds by ear. The breakable surroundings (later commits on PR 194) and the heist menu (201) are not in this version.
+
+## 2027-01-01, 05:00 Denver: the heist as a menu of its own (PR 201)
+
+The version above went live at 04:40 (`628114fa`). This one is PR 201 on top of it, and nothing else.
+
+Read: `heist-core.js`, `heist-jobs.js`, `heist-net.js`, `heist.js`, and what it touches in `slicks.js` (a heist's oil slides like the DB5's), `physics.js`, `police.js`, `app.js`, `game.js`. Nothing to mend in the game.
+Salt Lake City and Boston move from the racing menu to the heist menu; cruising and street races in both are under More there.
+In the checks: `heist-online` gives a page a minute to open instead of 15 s (three games at once on one machine).
+
+Seen on the way, older than tonight: in the Boston race a rival sometimes leans on a stopped city car in the narrow part about 750 to 780 m in for up to 9 s, so `city-race k21`
+fails one run in three, on the old `main` too. For an hourly run to mend.
