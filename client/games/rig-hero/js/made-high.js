@@ -18,7 +18,7 @@ const N = 8, METRES = [2.6, 2.4, 0.9, 3, 3, 3.2, 3.4, 2.2];      // how wide one
 let sheet = null;
 function theSheet() {
   if (sheet) return sheet;
-  const size = POCKET ? 512 : 1024, blank = new THREE.DataArrayTexture(new Uint8Array(4).fill(128), 1, 1, 1), s = sheet = { tex: { value: blank }, on: { value: 0 }, n: 0, wait: [] }; blank.needsUpdate = true;
+  const size = POCKET ? 256 : 1024, blank = new THREE.DataArrayTexture(new Uint8Array(4).fill(128), 1, 1, 1), s = sheet = { tex: { value: blank }, on: { value: 0 }, n: 0, wait: [] }; blank.needsUpdate = true;
   (async () => {
     const all = new Uint8Array(size * size * 4 * N), c = document.createElement("canvas"); c.width = c.height = size; const g = c.getContext("2d", { willReadFrequently: true });
     const [pic, shape] = await Promise.all(["made.webp", "made-shape.jpg"].map(f => fetch(new URL("../textures/high/" + f, import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => createImageBitmap(b, { colorSpaceConversion: "none" }))));

@@ -1,3 +1,4 @@
+import { POCKET } from "./quality.js";
 import { madeLook, MADE, GROUND } from "./made-high.js";
 import { container, scatter } from "./yard-high.js";
 import { Fans } from "./people-high.js";
@@ -250,7 +251,7 @@ export class Arena {
       const me = new THREE.Mesh(geoOf(P, null, U, I), m); me.receiveShadow = true; g.add(me); return me;
     };
     // what the wheels have thrown against the wall, and the odd clod further in
-    if (high) scatter({ mat, R, g }, 2600, () => { const p = ring[(R() * (ring.length - 1)) | 0], q = ring[(ring.indexOf(p) + 1) % ring.length], k = R(), o = -0.1 - 26 * R() ** 5, x = p.x + (q.x - p.x) * k + p.nx * o, z = p.z + (q.z - p.z) * k + p.nz * o; return [x, y0 + this.add(x, z), z]; }, () => 0.04 + 0.17 * R() ** 3, dry ? [0x8f6a49, 0x7a583b, 0xa07a56] : [0x5a3f28, 0x6e4f34, 0x4a3320]);
+    if (high) scatter({ mat, R, g }, POCKET ? 900 : 2600, () => { const p = ring[(R() * (ring.length - 1)) | 0], q = ring[(ring.indexOf(p) + 1) % ring.length], k = R(), o = -0.1 - 26 * R() ** 5, x = p.x + (q.x - p.x) * k + p.nx * o, z = p.z + (q.z - p.z) * k + p.nz * o; return [x, y0 + this.add(x, z), z]; }, () => 0.04 + 0.17 * R() ** 3, dry ? [0x8f6a49, 0x7a583b, 0xa07a56] : [0x5a3f28, 0x6e4f34, 0x4a3320]);
     // everything plain in the stands is one mesh, coloured by part
     const sP = [], sC = [], sI = [];
     const plain = (d0, h0, d1, h1, c) => { const b = sP.length / 3, k = new THREE.Color(c); ring.forEach((p, i) => { sP.push(p.x + p.nx * d0, y0 + h0, p.z + p.nz * d0, p.x + p.nx * d1, y0 + h1, p.z + p.nz * d1); sC.push(k.r, k.g, k.b, k.r, k.g, k.b); if (i) { const a = b + (i - 1) * 2, q = b + i * 2; sI.push(a, a + 1, q, q, a + 1, q + 1); } }); };
