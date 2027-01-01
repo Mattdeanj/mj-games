@@ -599,6 +599,12 @@ def bake(cid):
         V_ = lambda x, z: (x + e_org - M.E0, n_org - z - M.N0); trees, palms = M.plant(trees, V_, segs)
         ok_ = lambda p: inside(p) and not road_in.contains(Point(p)) and footprint.distance(Point(p)) > 1.6 and (water.is_empty or water.distance(Point(p)) > 3)
         for p in M.more_palms(palms, trees, segs, V_, ok_): palms.append((p[1] + M.E0 - e_org, n_org - p[2] - M.N0) if p[0] == "v" else p)
+    stalls = []
+    if M:          # a made town's blocks are not left bare behind the pavement: car parks, lawns (la.py)
+        V0 = lambda x, z: (x + e_org - M.E0, n_org - z - M.N0); rest_ = unary_union([b.buffer(-WALK) for b in blocks]).difference(unary_union([footprint.buffer(0.9), *green, *([aside] if aside is not None else []), *([water] if not water.is_empty else [])]))
+        tar_, lawn_, stalls = M.yards([q for q in getattr(rest_, "geoms", [rest_]) if q.geom_type == "Polygon"], V0, trees + palms)
+        bare_ = (cls == DIRT) | raster(lots); cls[raster(lawn_) & bare_] = GRASS; cls[raster(tar_) & bare_] = ASPHALT
+        log("  %d rows of parking, %d lawns" % (len(stalls), len(lawn_)))
     rails = []
     for k, (nd, t) in ways.items():
         if t.get("railway") in ("light_rail", "tram") and t.get("tunnel") != "yes" and t.get("layer", "0") in ("0", "1"):
@@ -832,6 +838,7 @@ def bake(cid):
     if level is not None: cityj["water"] = {"y": round(level, 2), "polys": rings(water)}
     if M:
         cityj["water"]["polys"] += rings(to_loc(M.ocean())); cityj["made"] = M.extras(loc_v := (lambda x, y: (round(x + M.E0 - e_org, 1), round(-(y + M.N0 - n_org), 1))), nodes, ways)
+        cityj["lots"] = [dm(v) for r in stalls for v in r]
         cityj["palms"] = [dm(v) for p in palms for v in p]
     if ship_marks: cityj["ships"] = ship_marks
     if stones: cityj["stones"] = [dm(v) for p in stones for v in p]
@@ -850,7 +857,7 @@ def bake(cid):
         "id": cid, "name": C["name"], "state": C["state"], "difficulty": C["difficulty"], "stages": [],
         "length": round(L), "gain": round(sum(max(0, b - a) for a, b in zip(elev, elev[1:]))), "elevMin": round(min(elev)), "elevMax": round(max(elev)),
         "origin": {"lat": round(lat0, 6), "lon": round(lon0, 6), "utmZone": zone, "e": e_org, "n": n_org},
-        "biome": "city", **({"sea": 0.0} if M else {}), "lidar": 0.0, "pathStep": step, "path": [[dm(px[i]), dm(pz[i])] for i in pidx], "startHeading": round(hstart, 4),
+        "biome": "city", **({"sea": 0.0, "sky": M.SKY} if M else {}), "lidar": 0.0, "pathStep": step, "path": [[dm(px[i]), dm(pz[i])] for i in pidx], "startHeading": round(hstart, 4),
         "near": {"size": NEAR, "n": n1, "q": HQ, "packs": packs},
         "mid": {"size": MID, "n": n2, "res": MIDRES, "q": HQ * 5, "packs": mid_packs},
         "far": {"file": "far.png", "x0": fx0, "z0": fz0, "size": fsize, "n": fn, "base": fbase, "q": 0.1},

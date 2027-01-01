@@ -58,6 +58,7 @@ DRIVE = {"trunk": "primary", "trunk_link": "secondary", "primary": "primary", "s
 RIVER_FLOOR, RIVER_RIM, RIVER_DEEP = 24, 40, 6.4          # half the flat floor, half the top, and how deep (real: about 6 to 9 m)
 RAMPS = [(330, 1), (1270, 1), (2360, -1)]                 # where a ramp leaves the road by the river, and which way it goes down (+ north)
 RAMP_LONG = 72
+SKY = "socal"                                             # the sky over it (SKIES in js/scenery.js)
 DECK = 6.6                                                # the pier over the sea, m
 
 # ---- the coast, on the map: Santa Monica's own, bent west at the top, where the hills come down to the sea
@@ -427,6 +428,50 @@ def slabs(q, n=24):
     return out
 
 
+def yards(inner, V, trees):
+    """What lies behind the pavements and between the buildings: car parks where there is room, lawns, and the concrete left
+    over. Gives (asphalt, lawn, rows): a row of stalls is its back line (x0, z0, x1, z1), the stalls 5.2 m deep on its left."""
+    from shapely import affinity
+    from shapely.strtree import STRtree
+    tar, lawn, rows = [], [], []; stems = STRtree([Point(p).buffer(0.9) for p in trees])
+    pick = lambda q, s=0: (math.sin(round(q.x) * 12.9898 + round(q.y) * 78.233 + s) * 43758.5453) % 1.0
+    o = V(0, 0); verge = unary_union([box(SX - 42 - o[0], -9999, SX + 42 - o[0], 9999), box(-9999, o[1] - SY - 42, 9999, o[1] - SY + 42)])
+    for g in inner:
+        if g.area < 30 or g.area > 90000: continue
+        green = g.intersection(verge)
+        if green.area > 1: lawn += [q for q in getattr(green, "geoms", [green]) if q.geom_type == "Polygon"]; g = g.difference(verge)          # the freeways' verges are planted
+        if g.area < 30: continue
+        wide = g.buffer(-7.5).buffer(7.5, join_style=2).intersection(g); wide = [q for q in getattr(wide, "geoms", [wide]) if q.geom_type == "Polygon" and q.area > 480]
+        rest = g.difference(unary_union(wide).buffer(0.4)) if wide else g
+        rc = list(g.minimum_rotated_rectangle.exterior.coords); e = max(((rc[i], rc[i + 1]) for i in range(2)), key=lambda q: math.dist(*q)); turn = math.degrees(math.atan2(e[1][1] - e[0][1], e[1][0] - e[0][0]))
+        for q in wide:
+            c = q.centroid; x, y = V(c.x, c.y)
+            if q.area < 1500 and pick(c) < (0.2 if x > SX else 0.45): lawn.append(q); continue            # a garden or a little park
+            tar.append(q); r = affinity.rotate(q.buffer(-1.2), -turn, origin=(0, 0)); P_ = prep(r); x0, y0, x1, y1 = r.bounds; a = math.radians(turn); ca, sa = math.cos(a), math.sin(a)
+            back = lambda u, v: (u * ca - v * sa, u * sa + v * ca)
+            v = y0 + 0.2
+            while v + 5.2 < y1:
+                for lo, up in ((v, True), (v + 12.2, False)):
+                    n = 0; u = x0 + 0.5
+                    while u < x1 + 2.7:
+                        cell = box(u, lo, u + 2.7, lo + 5.2); ok = P_.contains(cell) and not len(stems.query(affinity.rotate(cell, turn, origin=(0, 0)), "intersects"))
+                        if ok: n += 1
+                        if (not ok or n >= 14) and n:
+                            b = u + (2.7 if ok else 0)
+                            if n >= 3: rows.append([*back(b - 2.7 * n, lo), *back(b, lo)] if up else [*back(b, lo + 5.2), *back(b - 2.7 * n, lo + 5.2)])
+                            n = 0
+                        u += 2.7
+                v += 17.4
+        for q in (getattr(rest, "geoms", [rest])):
+            if q.geom_type != "Polygon" or q.area < 1: continue
+            for s in slabs(q, 30):
+                c = s.centroid; x, y = V(c.x, c.y); k = pick(c, 3)
+                if 192 < x < 246 and 2268 < y < 2325: tar.append(s)          # the Chinese Theatre's court
+                elif k < (0.16 if x > SX else 0.5): lawn.append(s)
+                elif k < 0.7: tar.append(s)
+    return tar, lawn, rows
+
+
 def extras(loc, nodes, ways):
     """What js/city-la.js needs to know about the map."""
     R = lambda g: [[list(loc(*c)) for c in q.simplify(0.4).exterior.coords[:-1]] for q in (g.geoms if hasattr(g, "geoms") else [g]) if q.area > 20]
@@ -456,6 +501,7 @@ def corner(q, use, P, V):
 
 def wall(st, h, g, key, mark, x, y):
     """The kind of wall, where the plain rule would give a town of brick: most of Los Angeles is stucco."""
+    if not mark and st == 6: return 1 if h < 45 else 0          # (a wall with no windows at all is for the landmarks)
     if mark or st != 2: return st
     r = (math.sin(key * 91.7 + 3.1) * 43758.5453) % 1.0
     return 2 if r < (0.34 if x > SX and y < 2000 else 0.1) else 1

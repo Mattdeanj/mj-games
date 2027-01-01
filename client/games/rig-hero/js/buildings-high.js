@@ -1,4 +1,4 @@
-// High only. Wall coordinates run to the viewer's right, starting at a whole bay.
+// High, and Medium where a town asks for it (Los Angeles: small pictures, a sky worked out in place of the mirrored street). Wall coordinates run to the viewer's right, starting at a whole bay.
 // The wall, the revealed openings and the hardware share the same metre grid.
 import * as T from "../vendor/three.module.min.js";
 import { SHINE } from "./shine.js";
@@ -34,14 +34,41 @@ const trades = [
   "TEA ROOM",
   "LEATHER GOODS"
 ];
-function lettering() {
+// Los Angeles: shops nobody runs, in the colours of a sunny street
+const sunnyShops = [
+  ["Tacos Lupita", "MARISCOS Y MAS", "#c8321f", "#fff3d6"],
+  ["PACIFIC SURF", "BOARDS & WAX", "#0f6e8c", "#ffffff"],
+  ["Golden Hour", "DINER", "#f1b632", "#5a1f12"],
+  ["ECHO RECORDS", "NEW & USED VINYL", "#17181c", "#ff5a8a"],
+  ["Cafe Paloma", "COFFEE & PAN DULCE", "#f3ead8", "#23524a"],
+  ["CORNER LIQUOR", "COLD BEER ICE LOTTO", "#f4f1e6", "#c2211e"],
+  ["LUCKY DONUTS", "OPEN 24 HOURS", "#ff8fb0", "#ffffff"],
+  ["Second Act", "VINTAGE CLOTHING", "#3b2a4d", "#f6d17a"],
+  ["BOARDWALK CYCLES", "RENT & REPAIR", "#1f7a5c", "#ffffff"],
+  ["Noodle Alley", "RAMEN & BAO", "#1b1b1b", "#f04a2a"],
+  ["JUICE STAND", "FRESH ALL DAY", "#ef6c1a", "#fff6d8"],
+  ["Star Tailor", "SUITS FOR THE SCREEN", "#23345c", "#f4e3b4"]
+];
+function lettering(sunny, size = 1024) {
   const c = document.createElement("canvas"),
     ctx = c.getContext("2d");
-  c.width = 1024;
-  c.height = 256 * names.length;
+  c.width = size;
+  c.height = (size / 4) * names.length;
+  ctx.scale(size / 1024, size / 1024);
   ctx.textAlign = "center";
   names.forEach((name, i) => {
     const y = i * 256;
+    if (sunny) {
+      const [big, small, ground, ink] = sunnyShops[i];
+      ctx.fillStyle = ground;
+      ctx.fillRect(0, y, 1024, 256);
+      ctx.fillStyle = ink;
+      ctx.font = big === big.toUpperCase() ? "900 104px 'Barlow Condensed', sans-serif" : "italic bold 116px serif";
+      ctx.fillText(big, 512, y + 140, 940);
+      ctx.font = "600 42px Barlow, sans-serif";
+      ctx.fillText(small.split("").join(" "), 512, y + 208, 940);
+      return;
+    }
     ctx.fillStyle = ["#122f2b", "#182839", "#532328", "#322920"][i % 4];
     ctx.fillRect(0, y, 1024, 256);
     ctx.strokeStyle = "#b49862";
@@ -63,7 +90,8 @@ function lettering() {
 const face = `
 uniform sampler2D brickMap,stoneMap,cementMap,graniteMap,signMap;
 uniform samplerCube street;
-uniform float mirrorOn,dark;
+uniform float mirrorOn,dark,sunny;
+uniform vec3 airLow,airHigh;
 varying vec2 bay;
 varying vec4 kind;
 varying vec3 wp,wn;
@@ -96,13 +124,26 @@ vec3 front(vec3 tint){
   vec2 halfPane=vec2(float[7](.47,.35,.247,.48,.215,.21,.39)[s],float[7](.413,.31,.29,.255,.275,.32,.16)[s]);
   vec2 mid=vec2(.5,.54);
   if(shop){halfPane=vec2(.439,.32);mid.y=.423;}
+  // a sunny town's blocks are not all alike: bands of glass, tall slots between piers, pairs of small panes
+  float look=sunny>.5&&s==1&&cell.y>0.?fract(seed*.618034):1.;
+  if(look<.2){halfPane=vec2(.491,.23);}else if(look<.42){halfPane=vec2(.235,.40);mid.y=.5;}else if(look<.58){halfPane=vec2(.27,.25);}
   if(door){halfPane=vec2(.206,.35);mid.y=.385;}
   vec2 p=(f-mid)*size, h=halfPane*size;
   float aa=max(.006,max(fwidth(bay.x),fwidth(bay.y))*.65);
   vec2 uv=bay/3.;
-  vec4 texel=s==2?texture2D(brickMap,bay/1.32):s==5?texture2D(stoneMap,uv):s==1||s==0?texture2D(graniteMap,uv):texture2D(cementMap,uv);
+  vec4 texel=s==2?texture2D(brickMap,bay/1.32):s==5?texture2D(stoneMap,uv):(s==1&&sunny<.5)||s==0?texture2D(graniteMap,uv):texture2D(cementMap,uv);
   relief=texel.a*(s==5?.048:s==2?.018:.012);
   vec3 wall=s==2?texel.rgb*(.55+1.35*tint.r)*mix(vec3(.78,.65,.63),vec3(1.,1.09,1.2),fract(seed*.37)):s==5?texel.rgb*vec3(.93,1.,1.15):tint*(.58+texel.rgb*(s<2?5.:1.65));
+  if(sunny>.5&&(s==1||s==4)){
+    // stucco: painted render, patched and sun-bleached, with rain streaks under the sills
+    float old=texture2D(graniteMap,bay/19.+seed*.13).r, coat=texture2D(cementMap,bay/9.+seed*.31).r;
+    wall=tint*(.80+.30*coat+.55*old)*(.94+.12*fract(seed*.77));
+    float streak=texture2D(graniteMap,vec2(bay.x*.55,bay.y*.018)+seed*.07).r;
+    wall*=1.-.30*smoothstep(.10,.34,streak)*(.3+.7*smoothstep(.75,.1,f.y));
+    if(look<.42&&look>=.2)wall*=abs(p.x)<h.x+.05?.62:1.06;
+    else if(look<.2)wall*=f.y<.25||f.y>.9?1.05:.9;
+    relief=coat*.010;
+  }
   wall*=.58+.42*smoothstep(.0,1.28,bay.y+.14*sin(bay.x*8.)+texel.a*.46);
   float ledge=kind.w-bay.y;
   if(ledge<.62)wall=mix(wall,vec3(.32,.29,.25),s==2?.75:.13);
@@ -160,7 +201,11 @@ vec3 front(vec3 tint){
       }
     }
     if(!shop&&r>.47&&q.y/h.y>1.-(r-.47)*2.4)paint=vec3(.58,.54,.46)*(.8+.2*cos(q.y*96.));
-    vec3 env=textureLod(street,reflect(-V,N),1.45+rand).rgb*mirrorOn;
+    vec3 R=reflect(-V,N); vec3 env=textureLod(street,R,1.45+rand).rgb*mirrorOn;
+    if(mirrorOn<.5&&sunny>.5){      // (no picture of the street on Medium: the sky over a broken line of roofs)
+      float roofs=.10+.22*hashBay(floor(vec2(atan(R.x,R.z)*9.,seed)))+.06*rand;
+      env=mix(mix(airLow,airHigh,clamp(R.y*1.3,0.,1.)),airLow*vec3(.30,.27,.25),1.-smoothstep(roofs-.02,roofs+.02,R.y))*(1.-.93*dark);
+    }
     float fres=(shop?.115:.22)+.6*pow(max(0.,1.-ray.z),3.);
     vec3 light=paint*vec3(1.55,1.08,.67)*dark*(shop?.88:step(.69,rand));
     pane=paint*(shop?.42:.08+rand*.18);
@@ -205,6 +250,16 @@ function roadIndex(data) {
   };
 }
 
+// (what a wall or a pavement wears until its picture has come: plain mid grey, and not black)
+function blank() {
+  const c = document.createElement("canvas"), x = c.getContext("2d");
+  c.width = c.height = 4;
+  x.fillStyle = "rgba(128,120,110,.5)";
+  x.fillRect(0, 0, 4, 4);
+  const t = new T.CanvasTexture(c);
+  return t;
+}
+
 export class Streets {
   constructor(city, sky) {
     this.city = city;
@@ -215,20 +270,26 @@ export class Streets {
     this.ledges = [];
     this.owner = -1;      // whose boxes are being added: a building's number, or nobody's (js/ruin.js takes them away with it)
     const load = (name) => {
-      const url = new URL("../textures/high/" + name + ".webp", import.meta.url).href;
-      const t = POCKET ? fetchSmall(new T.Texture(), url, 1024) : new T.TextureLoader().load(url);
+      const url = new URL((lite ? "../textures/city/" : "../textures/high/") + name + ".webp", import.meta.url).href;
+      const t = POCKET || lite ? fetchSmall(blank(), url, lite ? 512 : 1024) : new T.TextureLoader().load(url);
       t.wrapS = t.wrapT = T.RepeatWrapping;
       t.anisotropy = 4;
       t.colorSpace = T.SRGBColorSpace;
       city.texs.push(t);
       return t;
     };
-    const signs = lettering();
+    const lite = !city.high, sunny = !!city.data.made;
+    this.sunny = sunny;
+    this.lite = lite;
+    const signs = lettering(sunny, lite ? 512 : 1024);
     city.texs.push(signs);
     const U = {
       street: SHINE.tex,
       mirrorOn: SHINE.ready,
       dark: { value: city.night },
+      sunny: { value: sunny ? 1 : 0 },
+      airLow: { value: new T.Color(sky.S.horizon) },
+      airHigh: { value: new T.Color(sky.S.zenith) },
       signMap: { value: signs },
       brickMap: { value: load("red_brick") },
       stoneMap: { value: load("medieval_blocks_05") },
@@ -236,6 +297,7 @@ export class Streets {
       cementMap: { value: load("concrete_wall_004") }
     };
     this.paving = load("concrete_pavement");
+    this.stuff = { cement: U.cementMap, airLow: U.airLow, airHigh: U.airHigh, mirrorOn: U.mirrorOn, dark: U.dark };      // (for what a town draws itself: js/city-la.js)
     const m = (this.wall = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }));
     m.onBeforeRender = () => {
       U.dark.value = sky.sun.intensity < sky.sunFull * 0.3 ? 1 : city.night;
@@ -278,6 +340,13 @@ export class Streets {
         );
     };
   }
+  // Everything is up: the lists are packed tight (a big town has 220,000 pieces, 9 numbers each).
+  seal() {
+    for (const c of this.cells.values()) {
+      c.boxes = new Float32Array(c.boxes);
+      c.own = new Int32Array(c.own);
+    }
+  }
   // Reuse a unit cube. A cell retains compact transforms only until first visited.
   builder(x, y, z, nx, nz) {
     const key = Math.floor(x / 64) * 65536 + Math.floor(z / 64);
@@ -292,7 +361,7 @@ export class Streets {
     this.x = x;
     this.z = z;
     for (const c of this.cells.values()) {
-      const show = Math.hypot(x - c.x, z - c.z) < 175;
+      const show = Math.hypot(x - c.x, z - c.z) < (this.lite ? 120 : 175);
       if (show && !c.mesh) {
         const B = c.boxes,
           mesh = (c.mesh = new T.InstancedMesh(new T.BoxGeometry(), this.mat, B.length / 9));
@@ -306,7 +375,8 @@ export class Streets {
           mesh.setMatrixAt(i / 9, obj.matrix);
           mesh.setColorAt(i / 9, color.set(B[i + 7]));
         }
-        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.receiveShadow = true;
+        mesh.castShadow = !this.lite;
         this.city.group.add(mesh);
       }
       if (c.mesh && !show) {
@@ -377,7 +447,7 @@ export class Streets {
           }
         if (!safe) continue;
         if (shop && H > dy && b.c % 3 !== 1) {
-          const cloth = [0x275449, 0x812f28, 0x293752, 0x805334][b.c % 4];
+          const cloth = (this.sunny ? [0x1f6f78, 0xb8442c, 0xd9a23c, 0x2f4d7a, 0xe8dcc2, 0x3f7a4e, 0xc96a86] : [0x275449, 0x812f28, 0x293752, 0x805334])[b.c % (this.sunny ? 7 : 4)];
           B(a - len / 2, 2.7, 0.48, w * 0.9, 0.065, 1.07, cloth, 0.33);
           B(a - len / 2, 2.45, 0.97, w * 0.9, 0.18, 0.055, cloth);
           B(a - len / 2, 2.37, 0.98, w * 0.9, 0.025, 0.06, 0xe5c999);
@@ -410,7 +480,7 @@ export class Streets {
   }
   furnish(Line) {
     const C = this.city;
-    const kerbClear = roadIndex({ streets: C.data.walks.map(({ o }) => ({ p: o.concat(o[0], o[1]), w: 0 })) });
+    const kerbClear = C.data.made ? () => true : roadIndex({ streets: C.data.walks.map(({ o }) => ({ p: o.concat(o[0], o[1]), w: 0 })) });
     const blocks = new Map();
     for (const { p, m } of C.data.buildings) {
       if (m > 2.5) continue;
