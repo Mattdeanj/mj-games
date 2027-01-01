@@ -34,6 +34,7 @@ import { PRESSURES } from "./rigs.js";
 import { kitOf, rearDrive, ownDrive } from "./stock.js";
 import { gearingOf, redlineSpeed, setupOf } from "./tuning.js";
 import { Tracks } from "./tracks.js";
+import { Beast } from "./beasts.js";
 import { toolOf } from "./diggers.js";
 import { Chopper } from "./chopper.js";
 import { Legs } from "./legs.js";
@@ -235,7 +236,7 @@ export class Vehicle {
     this.pitch = 0; this.roll = 0; this.upY = 1; this.engineWater = 0; this.stalled = 0; this.zip = 0;
     this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.landT = 0; this.wade = 0;
     this._basis();
-    this.tool = rig.blade || rig.arm ? toolOf(this) : null;      // a bulldozer's blade, an excavator's arm: js/diggers.js
+    this.tool = rig.beast ? new Beast(this) : rig.blade || rig.arm ? toolOf(this) : null;      // a bulldozer's blade, an excavator's arm: js/diggers.js
     if (rig.tracks) this.tracks = rig.slinger ? new Slinger(this) : rig.tracks.legs ? new Legs(this, rubbed) : rig.tracks.rotor ? new Chopper(this, rubbed) : new Tracks(this, rubbed);      // a tank, a walker or a helicopter: a driving model of its own, js/tracks.js, js/legs.js and js/chopper.js
   }
 
@@ -1097,7 +1098,7 @@ export class Vehicle {
     // water in the intake: slow and shallow is safe, fast and deep is not
     const intake = (this.snorkel ? 1.9 : this.rig.hood - 0.18) - (this.r + this.cs);     // height above the axle line
     const bow = wade + Math.min(0.35, sp * sp * 0.012);
-    if (wade > 0.2 && bow > intake + r && this.stalled <= 0) {
+    if (wade > 0.2 && bow > intake + r && this.stalled <= 0 && !this.rig.beast) {
       this.engineWater += h;
       if (this.engineWater > 1.2) { this.stalled = 6; this.engineWater = 0; this._hit(18, "water"); if (this.harm) this.harm.water(); this.events.push({ type: "stall" }); }
     } else this.engineWater = Math.max(0, this.engineWater - h * 0.5);

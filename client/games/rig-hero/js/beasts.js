@@ -1,0 +1,96 @@
+// What an animal can do (the owner, 2026-12-31: "I would like to add a T-Rex and a raptor, like actual dinosaurs, into this game", and after them
+// a hippo and a crocodile). Physics only: js/legs.js walks it, js/beast-model.js bends its skin, js/beast-ui.js has the keys, the dust and the sound.
+//
+// A rig with `beast: true` on its row (js/rigs.js) gets one of these as `veh.tool`, as a bulldozer has its blade (js/diggers.js). Vehicle.step works it
+// once a step, whoever drives. A move runs its time (`act`), and lands at its moment on whoever is there: that goes on `events`, and the game deals with it.
+//  - Teeth and feet are steel, as the derby's rules have it: they count with the Weapons switch off, as a bumper does.
+//  - In a friend's game (`far`) the same move runs again from three numbers, so what it throws is thrown there too. Who is hurt is told by its own driver's game.
+import { BEASTS } from "./beast-data.js";
+
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), smooth = t => t * t * (3 - 2 * t);
+// A value that goes through points in time: [[when, what], ...]
+export const key = (u, K) => { if (u <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (u < K[i][0]) { const a = K[i - 1], b = K[i]; return a[1] + (b[1] - a[1]) * smooth((u - a[0]) / (b[0] - a[0])); } return K[K.length - 1][1]; };
+const LOOK = 1.0, NECK = 3.6, FURY = 9;      // how far round it looks, rad, and how fast; how long a roar's anger lasts, s
+
+export class Beast {
+  constructor(veh) { this.v = veh; this.kind = "beast"; this.B = BEASTS[veh.rig.id]; this.moves = this.B.moves; this.near = null; this.far = false; this.hurt = 0; this.out = false; this.n = 0; this.events = []; this.reset(); }
+  reset() { this.act = null; this.t = 0; this.cool = this.moves.map(() => 0); this.aim = null; this.yaw = this.pitch = 0; this.fury = 0; this.events.length = 0; this.hitOn = null; this.low = 0.5; }
+  get busy() { return !!this.act; }
+  get hits() { return 1; }
+  guard() { return 1; }
+  drop() {}
+  sub() {}
+  left(i) { return this.cool[i]; }
+  // Begin a move. False if it is still at one, or has to wait.
+  go(id) {
+    const i = this.moves.findIndex(m => m.id === id), v = this.v, M = this.moves[i]; if (!M || this.act || this.cool[i] > 0 || this.out || !(v.m[4] > 0.45)) return false;
+    if (M.id === "stomp" && !(v.tracks.stamp && v.tracks.stamp(M.hit[0] * M.T))) return false;
+    this._begin(i); this.cool[i] = M.wait; return true;
+  }
+  _begin(i) {
+    const M = this.moves[i], v = this.v; this.act = M; this.t = 0; this.i = i; this.n = (this.n + 1) % 64; this.done = new Set(); this.hitOn = null; this.side = 1; if (v.tracks) v.tracks.stomped = null; this._say(M.id + "-go");
+    const P = this._prey(); this.prey = P && P.veh; if (P) { this.side = P.x < 0 ? 1 : -1; this.low = clamp((P.top - 0.9) / 2.4, 0, 1); }      // (which way the tail comes round, and how low the head goes)
+    // a bite takes a step into it
+    if (M.lunge && P && P.z < 0 && v.tracks.up && v.tracks.up.length && !this.far) { const m = v.m, l = Math.hypot(m[6], m[8]) || 1, gap = clamp(P.gap - 0.3, 0, 2.4) / 2.4, k = M.lunge * gap; v.v[0] -= m[6] / l * k; v.v[2] -= m[8] / l * k; }
+  }
+  _say(e, more) { if (this.events.length < 16) this.events.push({ e, ...more }); }
+  // A rig in this one's own directions: x to the right, z back, and the nearest point of its box to (px, pz), seen from above.
+  _on(o, px, pz) {
+    const v = this.v, m = v.m, l = Math.hypot(m[6], m[8]) || 1, bx = m[6] / l, bz = m[8] / l, rx = bz, rz = -bx, wx = v.p[0] + rx * px + bx * pz, wz = v.p[2] + rz * px + bz * pz, q = o.m, dx = wx - o.p[0], dz = wz - o.p[2], a = clamp(dx * q[0] + dz * q[2], -o.rig.w / 2, o.rig.w / 2), b = clamp(dx * q[6] + dz * q[8], -o.L / 2, o.L / 2), X = o.p[0] + q[0] * a + q[6] * b, Z = o.p[2] + q[2] * a + q[8] * b, ex = X - v.p[0], ez = Z - v.p[2];
+    return { veh: o, gap: Math.hypot(X - wx, Z - wz), x: ex * rx + ez * rz, z: ex * bx + ez * bz, at: [a, 0, b], p: [X, o.p[1] - o.cgH + Math.min(1.2, o.rig.roof * 0.5), Z], top: o.p[1] - o.cgH + o.rig.roof - (v.p[1] - v.cgH) };
+  }
+  // Where its mouth would close now, in its own directions
+  _mouth() { const M = this.B.mouth; return [-Math.sin(this.yaw) * M.out, M.neck - Math.cos(this.yaw) * M.out]; }
+  _others() { const v = this.v; return (this.near ? this.near() : []).filter(o => o !== v && o.p[1] > -900 && Math.abs(o.p[1] - o.cgH - v.p[1] + v.cgH) < 5); }
+  _prey(r = 9) { const [x, z] = this._mouth(); let best = null; for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < r && (!best || q.gap < best.gap)) best = q; } return best; }
+  step(dt) {
+    const v = this.v; if (!v.m || !isFinite(v.p[0])) return; for (let i = 0; i < this.cool.length; i++) if (this.cool[i] > 0) this.cool[i] -= dt; if (this.fury > 0) this.fury -= dt;
+    // the head goes to what it is after
+    if (!this.far) { let y = 0, up = 0; const A = this.aim; if (A && !this.out) { const m = v.m, dx = A[0] - v.p[0], dy = A[1] - v.p[1], dz = A[2] - v.p[2], x = dx * m[0] + dy * m[1] + dz * m[2], h = dx * m[3] + dy * m[4] + dz * m[5], z = dx * m[6] + dy * m[7] + dz * m[8], r = Math.hypot(x, z); if (r > 1) { const a = Math.atan2(-x, -z); y = Math.abs(a) > 2.4 ? 0 : clamp(a, -LOOK, LOOK); up = clamp(Math.atan2(h - 1, r), -0.3, 0.25); } } this.yaw += clamp(y - this.yaw, -NECK * dt, NECK * dt); this.pitch += clamp(up - this.pitch, -2 * dt, 2 * dt); }
+    const M = this.act; if (!M) return; const was = this.t / M.T; this.t += dt; const u = this.t / M.T, [a, b] = M.hit, landing = a === b ? was < a && u >= a : u >= a && was < b; if (landing) this["_" + M.id](M, clamp((u - a) / ((b - a) || 1), 0, 1), dt); if (this.t >= M.T) { this.act = null; this.hitOn = null; }
+  }
+  _bite(M) { const [x, z] = this._mouth(); let best = null; for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < M.near && q.top > 0.3 && (!best || q.gap < best.gap)) best = q; } this.hitOn = best && best.veh; this._say(best ? "bite" : "snap", best ? { ...best, power: this.fury > 0 ? 1.35 : 1 } : { p: this.spot(x, z) }); }
+  // The tail comes round from one side to the other, and sweeps up whoever it meets on the way.
+  _tail(M, k) { const T = this.B.tailAt, s = this.side; for (const o of this._others()) { if (this.done.has(o)) continue; const q = this._on(o, 0, T.z + T.r * 0.45), dz = q.z - T.z, r = Math.hypot(q.x, dz), a = Math.atan2(q.x, dz), from = -s * 1.9, now = from + s * 3.8 * k; if (r > T.r || (a - from) * s < -0.2 || (a - now) * s > 0.1 || q.top < 0.5) continue; this.done.add(o); this._say("tail", { ...q, side: s, power: 0.75 + 0.25 * clamp(r / T.r, 0, 1) }); } }
+  _stomp(M) {
+    const f = this.v.tracks.stomped; if (!f || this.done.has(f)) return; this.done.add(f); this._say("boom", { p: [f.x, f.y, f.z], surf: f.surf }); const v = this.v, m = v.m, l = Math.hypot(m[6], m[8]) || 1, dx = f.x - v.p[0], dz = f.z - v.p[2], x = (dx * m[8] - dz * m[6]) / l, z = (dx * m[6] + dz * m[8]) / l;
+    for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < M.r) this._say("stomp", { ...q, from: [f.x, f.z], power: q.gap < 0.7 ? 1 : 0.55 * (1 - q.gap / M.r) }); }
+  }
+  _roar(M) { this.fury = FURY; this._say("roar", { p: this.spot(0, this.B.mouth.neck - 2) }); for (const o of this._others()) { const d = Math.hypot(o.p[0] - this.v.p[0], o.p[2] - this.v.p[2]); if (d < M.r) this._say("flinch", { veh: o, power: 1 - 0.6 * d / M.r }); } }
+  spot(x, z, y = 0) { const v = this.v, m = v.m; return [p0(v, 0, x, y, z), p0(v, 1, x, y, z), p0(v, 2, x, y, z)]; }
+  // How it holds its body at this moment of a move, for whoever draws it: turns in rad, `open` the jaw from 0 to a bit over 1.
+  pose(M) { const u = clamp(this.t / M.T, 0, 1), f = POSES[this.v.rig.id] && POSES[this.v.rig.id][M.id] || POSES.any[M.id]; return f ? f(u, this, M) : null; }
+  // Three numbers for a friend's game: where it looks; the move and its count; how angry it is.
+  tell() { return [this.yaw, this.act ? this.n * 8 + this.i + 1 : 0, this.fury > 0 ? 1 : 0]; }
+  hear(a, b, f) { this.far = true; this.yaw = a[0] + (b[0] - a[0]) * f; const n = Math.round(b[1]); if (n !== this.was) { this.was = n; if (n > 0 && this.moves[n % 8 - 1]) { const i = n % 8 - 1, M = this.moves[i]; if (M.id === "stomp" && this.v.tracks.stamp) this.v.tracks.stamp(M.hit[0] * M.T); this._begin(i); } } if (b[2] !== undefined) this.fury = b[2] ? 1 : 0; }
+  // A computer's animal: what it does about whoever is in reach. shoot: how often it uses what it has, 0 to 1. True if it did something.
+  think(all, goal, shoot, r) {
+    if (this.busy || this.out) return false; const list = all.map(o => this._on(o, ...this._mouth())), P = list.sort((a, b) => a.gap - b.gap)[0], can = id => { const i = this.moves.findIndex(m => m.id === id); return i >= 0 && this.cool[i] <= 0; }, mine = goal || P && P.veh; this.aim = mine ? [mine.p[0], mine.p[1], mine.p[2], mine] : null; if (!P) return false;
+    if (can("bite") && P.z < 0 && P.gap < (this.moves[0].near || 1) + 0.9) return this.go("bite"); const T = this.B.tailAt;
+    if (T && can("tail") && list.some(q => q.z > -0.5 && Math.hypot(q.x, q.z - T.z) < T.r - 0.6)) return this.go("tail"); if (can("stomp") && P.gap < 3.5 && Math.hypot(P.x, P.z) < 4.2) return this.go("stomp"); if (can("roar") && P.gap < 16 && r() < 0.05) return this.go("roar"); return false;
+  }
+}
+const p0 = (v, i, x, y, z) => v.p[i] + v.m[i] * x + v.m[3 + i] * y + v.m[6 + i] * z;
+
+// ---------------------------------------------------------------- how each move looks
+// pitch: the whole body tips nose up · neck: the neck up · head: the head against it · yaw: to the side (left is more) · hip: the hips turn · tail · tailUp · y: the hips rise, m · open: the jaw · roll: the head tilts
+const POSES = { any: {}, "t-rex": {
+  // head up and back with the jaws wide, down and forward over it, shut, and a shake if there is something between them
+  bite: (u, T) => { const low = 1 - T.low, got = T.hitOn ? 1 : 0.25, shake = got * key(u, [[0.38, 0], [0.48, 1], [0.78, 1], [0.95, 0]]) * Math.sin(T.t * 21); return { pitch: key(u, [[0, 0], [0.2, 0.06], [0.36, -0.16 - 0.3 * low], [0.6, -0.14 - 0.24 * low], [1, 0]]), neck: key(u, [[0, 0], [0.2, 0.42], [0.36, -0.35 - 0.75 * low], [0.6, -0.3 - 0.6 * low], [1, 0]]), head: key(u, [[0, 0], [0.2, 0.28], [0.34, 0.05], [0.42, -0.3 - 0.25 * low], [0.7, -0.15], [1, 0]]), yaw: 0.22 * shake, roll: 0.16 * shake, open: key(u, [[0, 0.07], [0.22, 1.05], [0.31, 1.1], [0.38, got > 0.5 ? 0.22 : 0], [0.78, got > 0.5 ? 0.2 : 0], [1, 0.07]]), y: -0.12 * key(u, [[0.15, 0], [0.36, 1], [1, 0]]), tailUp: 0.06 * key(u, [[0.1, 0], [0.36, 1], [1, 0]]), squint: key(u, [[0.3, 0], [0.36, 0.7], [0.7, 0.6], [1, 0]]) }; },
+  tail: (u, T) => { const s = T.side; return { hip: -s * key(u, [[0, 0], [0.3, -0.3], [0.62, 0.42], [1, 0]]) * -1, yaw: s * key(u, [[0, 0], [0.3, 0.5], [0.62, -0.45], [1, 0]]), tail: s * key(u, [[0, 0], [0.34, -3.3], [0.68, 3.6], [0.8, 2.6], [1, 0]]), roll: s * key(u, [[0, 0], [0.3, -0.1], [0.62, 0.14], [1, 0]]), pitch: key(u, [[0, 0], [0.5, -0.07], [1, 0]]), y: -0.18 * key(u, [[0, 0], [0.45, 1], [1, 0]]), open: key(u, [[0, 0.07], [0.4, 0.4], [1, 0.07]]), tailUp: -0.03 }; },
+  stomp: (u) => ({ pitch: key(u, [[0, 0], [0.34, 0.2], [0.46, -0.1], [0.7, -0.04], [1, 0]]), neck: key(u, [[0, 0], [0.34, 0.3], [0.48, -0.25], [1, 0]]), head: key(u, [[0, 0], [0.34, -0.15], [0.5, 0.1], [1, 0]]), y: key(u, [[0, 0], [0.34, 0.16], [0.46, -0.2], [1, 0]]), open: key(u, [[0, 0.07], [0.3, 0.3], [0.5, 0.7], [1, 0.07]]), tailUp: key(u, [[0, 0], [0.34, -0.06], [0.5, 0.07], [1, 0]]) }),
+  roar: (u, T) => { const on = key(u, [[0.14, 0], [0.28, 1], [0.78, 1], [0.95, 0]]), q = on * Math.sin(T.t * 47) * 0.014; return { pitch: key(u, [[0, 0], [0.16, -0.08], [0.32, 0.13], [0.8, 0.1], [1, 0]]), neck: key(u, [[0, 0], [0.16, -0.3], [0.32, 0.36], [0.8, 0.28], [1, 0]]), head: key(u, [[0, 0], [0.16, -0.2], [0.32, 0.12], [0.8, 0.02], [1, 0]]) + q, yaw: on * 0.2 * Math.sin(T.t * 2.6) + q, open: key(u, [[0, 0.07], [0.16, 0.1], [0.3, 1.15], [0.76, 1.1], [0.95, 0.07]]) + q * 2, puff: key(u, [[0, 0], [0.18, 0.06], [0.8, -0.02], [1, 0]]), arm: on * 0.6, tailUp: on * 0.05, squint: on * 0.5 }; }
+} };
+
+// ---------------------------------------------------------------- what it does to the other one
+// blow: the hit as a derby counts it (js/derby-core.js strike), or null; struck: how it is thrown about.
+const BLOWS = { bite: "bite", tail: "tail", stomp: "stomp" };
+export const blow = (v, E) => BLOWS[E.e] && E.veh ? { kind: BLOWS[E.e], by: v, veh: E.veh, direct: true, power: E.power, p: E.p, at: [E.at[0], E.e === "stomp" ? E.veh.rig.roof - E.veh.cgH : 0.1, E.at[2]], dir: E.e === "stomp" ? [0, -1, 0] : way(v, E, E.e === "tail" ? E.side : 0), speed: 12 } : null;
+function way(v, E, side) { const m = v.m, l = Math.hypot(m[6], m[8]) || 1; if (side) { const x = E.x, z = E.z, r = Math.hypot(x, z) || 1, tx = side * z / r * 0.7 + x / r * 0.7, tz = -side * x / r * 0.7 + z / r * 0.7; return [(tx * m[8] + tz * m[6]) / l, 0.1, (-tx * m[6] + tz * m[8]) / l]; } return [(E.veh.p[0] - v.p[0]) / (Math.hypot(E.veh.p[0] - v.p[0], E.veh.p[2] - v.p[2]) || 1), 0, (E.veh.p[2] - v.p[2]) / (Math.hypot(E.veh.p[0] - v.p[0], E.veh.p[2] - v.p[2]) || 1)]; }
+export function struck(v, E) {
+  const o = E.veh; if (!o || !BLOWS[E.e]) return; const k = Math.min(1.25, Math.sqrt(2400 / o.mass)) * (0.35 + 0.65 * Math.min(1, v.mass / 8800)), d = way(v, E, E.e === "tail" ? E.side : 0);
+  if (E.e === "bite") { const s = E.x < 0 ? -1 : 1, m = v.m; o.v[0] += (-d[0] * 1.6 + m[0] * s * 1.4) * k; o.v[2] += (-d[2] * 1.6 + m[2] * s * 1.4) * k; o.v[1] += 1.6 * k; o.w[1] += s * 1.1 * k; o.w[0] += d[2] * 0.5 * k; o.w[2] -= d[0] * 0.5 * k; }      // pulled at, lifted and let go
+  else if (E.e === "tail") { const q = 7.5 * k * E.power; o.v[0] += d[0] * q; o.v[2] += d[2] * q; o.v[1] += 1.1 * k; o.w[1] += E.side * 1.3 * k; o.w[0] += d[2] * 0.7 * k; o.w[2] -= d[0] * 0.7 * k; }
+  else { const q = (1.6 + 3.2 * E.power) * k, ux = o.p[0] - E.from[0], uz = o.p[2] - E.from[1], L = Math.hypot(ux, uz) || 1; o.v[0] += ux / L * q; o.v[2] += uz / L * q; o.v[1] += (0.8 + 2.4 * E.power) * k; o.w[0] += uz / L * 0.6 * k; o.w[2] -= ux / L * 0.6 * k; }
+  if (o._hit) o._hit(2 * E.power * k + 0.5, "blast");
+}
