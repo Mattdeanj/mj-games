@@ -18,7 +18,7 @@ export class CityMap {
     const el = this.el = document.createElement("div");
     el.style.cssText = "position:fixed;inset:0;z-index:60;background:rgba(14,15,17,.94);display:flex;flex-direction:column;touch-action:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
     const bar = document.createElement("div"); bar.style.cssText = "display:flex;align-items:center;gap:10px;padding:8px 10px;color:#f1e8d6;font:600 15px/1.2 var(--display, sans-serif);letter-spacing:.04em";
-    const t = document.createElement("div"); t.style.flex = "1"; t.textContent = "TAP A SPOT TO GO THERE · PINCH TO ZOOM";
+    const t = document.createElement("div"); t.style.flex = "1"; t.textContent = this.game.heist ? "RED: POLICE · AMBER: GOLD · PINCH TO ZOOM" : "TAP A SPOT TO GO THERE · PINCH TO ZOOM";
     const x = document.createElement("button"); x.className = "key"; x.type = "button"; x.textContent = "Close"; x.onclick = () => this.toggle();
     bar.append(t, x);
     const wrap = document.createElement("div"); wrap.style.cssText = "flex:1;min-height:0;position:relative;overflow:hidden";
@@ -79,6 +79,7 @@ export class CityMap {
       const lx = free(a + 7) ? a + 7 : free(a - 7 - tw) ? a - 7 - tw : null; if (lx === null) continue; used.push([lx, b, tw]);
       x.lineWidth = 3; x.strokeStyle = "rgba(20,20,22,.85)"; x.strokeText(s[0], lx, b); x.fillStyle = "#fff"; x.fillText(s[0], lx, b);
     }
+    if (this.game.heist) this.game.heist.onMap(x, PX, PZ);
     // the rig: an arrow the way it points
     x.save(); x.translate(PX(v.p[0]), PZ(v.p[2])); x.rotate(v.heading()); x.fillStyle = "#e23b2e"; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -11); x.lineTo(7, 8); x.lineTo(0, 4); x.lineTo(-7, 8); x.closePath(); x.stroke(); x.fill(); x.restore();
   }
@@ -86,7 +87,7 @@ export class CityMap {
   // Set the rig down at a tapped spot: on the nearest street if the spot is inside a building, facing along the street.
   _go(x, z) {
     const D = this.city.data, g = this.game, [X0, Z0, X1, Z1] = D.box;
-    if (x < X0 + 4 || x > X1 - 4 || z < Z0 + 4 || z > Z1 - 4 || g._fight()) return;
+    if (x < X0 + 4 || x > X1 - 4 || z < Z0 + 4 || z > Z1 - 4 || g._fight()) return; if (g.heist) { g.hud.say("No jumping about in a chase. Drive there.", 3); return this.toggle(); }
     let best = null, bd = 1e9;
     for (const st of D.streets) for (let i = 0; i + 3 < st.p.length; i += 2) {
       const ax = st.p[i] / 10, az = st.p[i + 1] / 10, bx = st.p[i + 2] / 10, bz = st.p[i + 3] / 10, l = Math.hypot(bx - ax, bz - az) || 1;

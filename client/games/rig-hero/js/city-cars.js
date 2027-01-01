@@ -9,16 +9,18 @@ const BODY = {
   pickup: { st: [[-2.75, 0.46, 1.01, 0.88], [-2.67, 0.37, 1.08, 0.95], [-2.3, 0.33, 1.11, 0.98], [-1.2, 0.32, 1.13, 0.99], [0.1, 0.32, 1.15, 0.99], [0.98, 0.32, 1.16, 0.99], [2.6, 0.36, 1.17, 0.98], [2.75, 0.46, 1.14, 0.95]], cab: [-1.3, -0.62, 0.62, 0.86, 1.12, 1.84, 0.89, 0.72], ax: 1.72, r: 0.41, bed: [1.06, 2.6] }
 };
 
-export function cityCar(kind, low = false) {
-  const B = BODY[kind], P = [], C = [], F = [];      // F: 0 paint, 1 keeps its own colour, 2 glass, 3 lamp
+// o: a body of its own to loft (o.body, as above; `kind` still says how its doors and lamps go), its paint by where on it (o.tint(y, z): a colour), no wheels
+// in the arches (o.bare: they are drawn by themselves), and more to add to it (o.more(tools)). The police cars are made this way (js/police-model.js).
+export function cityCar(kind, low = false, o = {}) {
+  const B = o.body || BODY[kind], P = [], C = [], F = [];      // F: 0 paint, 1 keeps its own colour, 2 glass, 3 lamp
   const tri = (a, b, c, col, f) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { C.push(col[0], col[1], col[2]); F.push(f); } };
-  const quad = (a, b, c, d, col, f) => { tri(a, b, c, col, f); tri(a, c, d, col, f); };
-  const paint = [1, 1, 1], black = [0.018, 0.018, 0.02], glass = [0.02, 0.026, 0.032], sill = [0.03, 0.03, 0.032], seam = [0.02, 0.02, 0.022];
+  const own = o.tint; const quad = (a, b, c, d, col, f) => { if (own && col === paint) col = own((a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4); tri(a, b, c, col, f); tri(a, c, d, col, f); };
+  const paint = [1, 1, 1], ends = own ? own(0.6, 9) : paint, black = [0.018, 0.018, 0.02], glass = [0.02, 0.026, 0.032], sill = [0.03, 0.03, 0.032], seam = [0.02, 0.02, 0.022];
   // the body shell: each station a half ring, mirrored
   const ring = ([z, y0, y1, w]) => { const h = y1 - y0, R = [[w * 0.86, y0], [w * 0.98, y0 + h * 0.2], [w, y0 + h * 0.5], [w * 0.975, y0 + h * 0.8], [w * 0.88, y1 - 0.015], [w * 0.45, y1 + 0.018]]; return [...R.map(q => [q[0], q[1], z]), ...R.slice().reverse().map(q => [-q[0], q[1], z])]; };
   const S = B.st.map(ring), m = S[0].length;
   for (let i = 0; i < S.length - 1; i++) for (let j = 0; j < m; j++) { const k = (j + 1) % m, a = j === 0 || j === m - 2, under = j === m - 1; quad(S[i][k], S[i + 1][k], S[i + 1][j], S[i][j], under || a ? sill : paint, under || a ? 1 : 0); }
-  for (const [s, flip] of [[S[0], 0], [S[S.length - 1], 1]]) for (let j = 1; j < m - 1; j++) flip ? tri(s[0], s[j], s[j + 1], paint, 0) : tri(s[0], s[j + 1], s[j], paint, 0);
+  for (const [s, flip] of [[S[0], 0], [S[S.length - 1], 1]]) for (let j = 1; j < m - 1; j++) flip ? tri(s[0], s[j], s[j + 1], ends, 0) : tri(s[0], s[j + 1], s[j], ends, 0);
   // the cabin: painted pillars and roof, glass let into every side
   const [zw, zf, zb, zr, yb, yr, wb, wr] = B.cab, side = x => [[x * wb, yb, zw], [x * wr, yr, zf], [x * wr, yr, zb], [x * wb, yb, zr]], L = side(-1), Rr = side(1);
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -33,15 +35,15 @@ export function cityCar(kind, low = false) {
   const faces = [[Rr[0], Rr[1], L[1], L[0]], [L[3], L[2], Rr[2], Rr[3]], [L[0], L[1], L[2], L[3]], [Rr[0], Rr[1], Rr[2], Rr[3]]];      // screen, rear glass, the two sides front to back
   for (const f of faces) cquad(f[0], f[1], f[2], f[3], paint, 0);
   { const c = 0.045, a = [0, yr + c, zf + 0.12], b = [0, yr + c, zb - 0.12];      // a roof with a little crown to it
-    ctri(Rr[1], a, L[1], paint, 0); ctri(L[2], b, Rr[2], paint, 0); cquad(Rr[1], Rr[2], b, a, paint, 0); cquad(L[2], L[1], a, b, paint, 0); }
+    const top = own ? own(yr, (zf + zb) / 2) : paint; ctri(Rr[1], a, L[1], top, 0); ctri(L[2], b, Rr[2], top, 0); cquad(Rr[1], Rr[2], b, a, paint, 0); cquad(L[2], L[1], a, b, paint, 0); }
   pane(...faces[0], 0.05, 0.95, 0.06, 0.94); pane(...faces[1], 0.07, 0.93, 0.12, 0.92);
-  const cuts = low ? [[0.06, 0.94]] : kind === "suv" ? [[0.05, 0.37], [0.4, 0.7], [0.73, 0.95]] : kind === "pickup" ? [[0.07, 0.53], [0.565, 0.93]] : [[0.07, 0.5], [0.54, 0.93]];
+  const cuts = low ? [[0.06, 0.94]] : kind === "suv" ? [[0.05, 0.37], [0.4, 0.7], [0.73, 0.95]] : kind === "pickup" ? [[0.07, 0.53], [0.565, 0.93]] : kind === "coupe" ? [[0.06, 0.6], [0.635, 0.9]] : [[0.07, 0.5], [0.54, 0.93]];
   for (const [a, b] of cuts) { pane(...faces[2], a, b, 0.08, 0.9); pane(...faces[3], a, b, 0.08, 0.9); }
   // door seams and handles, laid on the side of the shell
   if (!low) {
     const skin = z => { let i = 0; while (i < B.st.length - 2 && B.st[i + 1][0] < z) i++; const a = B.st[i], b = B.st[i + 1], t = (z - a[0]) / (b[0] - a[0]); return ring(a.map((q, k) => q + (b[k] - q) * t)).slice(1, 5); };
     const strip = (z, w, k0, k1, col) => { const a = skin(z), b = skin(z + w); for (let k = k0; k < k1; k++) for (const sx of [-1, 1]) { const P4 = [a[k], a[k + 1], b[k + 1], b[k]].map(q => [sx * (q[0] + 0.005), q[1], q[2]]); sx > 0 ? quad(...P4, col, 1) : quad(P4[3], P4[2], P4[1], P4[0], col, 1); } };
-    const len = zr - zw, doors = kind === "suv" ? [0.13, 0.42, 0.72] : kind === "pickup" ? [0.1, 0.56, 0.97] : [0.12, 0.5, 0.86];
+    const len = zr - zw, doors = kind === "suv" ? [0.13, 0.42, 0.72] : kind === "pickup" ? [0.1, 0.56, 0.97] : kind === "coupe" ? [0.1, 0.56] : [0.12, 0.5, 0.86];
     for (const d of doors) strip(zw + len * d, 0.014, 0, 3, seam);
     for (const d of doors.slice(1)) { const z = zw + len * d - 0.2, a = skin(z)[2], b = skin(z + 0.14)[2]; for (const sx of [-1, 1]) { const Q = [[a, -0.045], [a, -0.018], [b, -0.018], [b, -0.045]].map(([q, y]) => [sx * (q[0] + 0.02), q[1] + y, q[2]]); sx > 0 ? quad(...Q, seam, 1) : quad(Q[3], Q[2], Q[1], Q[0], seam, 1); } }
   }
@@ -50,7 +52,7 @@ export function cityCar(kind, low = false) {
   const disc = (x, y, z, r, sx, col, f, n = seg) => { for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, p = [x, y + Math.cos(a) * r, z + Math.sin(a) * r], q = [x, y + Math.cos(b) * r, z + Math.sin(b) * r]; sx > 0 ? tri([x, y, z], p, q, col, f) : tri([x, y, z], q, p, col, f); } };
   for (const z of [-B.ax, B.ax]) for (const sx of [-1, 1]) {
     const x = sx * (hw + 0.012), r = B.r;
-    disc(sx * (hw + 0.004), r + 0.02, z, r + 0.065, sx, black, 1);
+    disc(sx * (hw + 0.004), r + 0.02, z, r + 0.065, sx, black, 1, o.bare ? seg * 2 : seg); if (o.bare) continue;
     for (let i = 0; i < seg; i++) { const a = i / seg * 6.2832, b = (i + 1) / seg * 6.2832, xi = x - sx * wid, p = (X, t) => [X, r + Math.cos(t) * r, z + Math.sin(t) * r]; sx > 0 ? quad(p(x, a), p(xi, a), p(xi, b), p(x, b), [0.022, 0.022, 0.023], 1) : quad(p(x, b), p(xi, b), p(xi, a), p(x, a), [0.022, 0.022, 0.023], 1); }
     disc(x, r, z, r, sx, [0.022, 0.022, 0.023], 1);
     disc(x + sx * 0.004, r, z, r * 0.66, sx, [0.36, 0.37, 0.39], 1);
@@ -64,10 +66,11 @@ export function cityCar(kind, low = false) {
   for (const sx of [-1, 1]) {
     const a = sx * wf * 0.63, b = sx * wf * 1.0; front(Math.min(a, b), Math.max(a, b), top - 0.17, top - 0.04, zf0, [0.85, 0.87, 0.84], 3);
     const c = sx * we * (kind === "pickup" ? 0.86 : 0.58), d = sx * we * 0.99; back(Math.min(c, d), Math.max(c, d), ty - (kind === "saloon" ? 0.16 : 0.34), ty - 0.04, zb0, [0.42, 0.012, 0.01], 3);
-    if (!low) { const mz = zw + 0.34, mx = sx * (wb + 0.05), g = new THREE.BoxGeometry(0.2, 0.13, 0.1).toNonIndexed().attributes.position; for (let i = 0; i < g.count; i += 3) tri(...[0, 1, 2].map(q => [g.getX(i + q) + mx + sx * 0.06, g.getY(i + q) + yb + 0.1, g.getZ(i + q) + mz]), paint, 0); }
+    if (!low) { const mz = zw + 0.34, mx = sx * (wb + 0.05), g = new THREE.BoxGeometry(0.2, 0.13, 0.1).toNonIndexed().attributes.position; for (let i = 0; i < g.count; i += 3) tri(...[0, 1, 2].map(q => [g.getX(i + q) + mx + sx * 0.06, g.getY(i + q) + yb + 0.1, g.getZ(i + q) + mz]), ends, 0); }
   }
   back(-0.17, 0.17, e0[1] + 0.06, e0[1] + 0.16, zb0 + 0.002, [0.7, 0.7, 0.68], 1); back(-we * 0.85, we * 0.85, e0[1] - 0.07, e0[1] + 0.03, zb0, black, 1);
   if (B.bed) { const [b0, b1] = B.bed, w = 0.8, h = e1[2] + 0.024; quad([-w, h, b0], [-w, h, b1], [w, h, b1], [w, h, b0], [0.02, 0.02, 0.021], 1); }
+  if (o.more) o.more({ tri, quad, box: (x, y, z, w, h, d, col, f = 1) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed().attributes.position; for (let i = 0; i < g.count; i += 3) tri(...[0, 1, 2].map(q => [g.getX(i + q) + x, g.getY(i + q) + y, g.getZ(i + q) + z]), col, f); } });
   return finish(P, C, F);
 }
 // Smooth where two faces of the same kind meet gently, a hard edge where they do not.

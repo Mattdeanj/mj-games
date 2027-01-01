@@ -33,6 +33,7 @@ import { guard, releaseAll, full, taps } from "./touch.js";
 import { Split, mySeat } from "./split.js";
 import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, POCKET, Trial, CALMED } from "./quality.js";
 import { openTrip } from "./trip.js";
+import { CITIES, money, POLICE_LEVELS } from "./heist.js";
 import { openHome } from "./home.js";
 
 // which part of the rig each row of mods is about (the bays of js/garage-view.js)
@@ -92,7 +93,7 @@ class App {
     this.hooks = null; this.game = null; this.state = null;
     if (!this.seat) { if (window.RH_CARD) this.sound.open(); if (window.RH_OPENING) window.RH_OPENING.sound = this.sound; this.music = new Music(this); }      // the menu's tune (js/music.js); a sound card the opening made is this game's from here on
     if (this.seat) { const st = this.seat; st.app = this; this.padUI.pads.source = () => { const p = st.pad(); return p ? [p] : []; }; this.sound.vol = 0.36; this.sound.pan = st.split.cfg.layout === "side" ? (st.n === 1 ? -0.55 : 0.55) : 0; document.body.classList.add("seat"); this.padUI._mode(!st.keys); }
-    this.mode = ["jobs", "race", "derby"].includes(this.params.get("mode")) ? this.params.get("mode") : "";      // "jobs": recovery jobs (js/recovery-jobs.js); "race": racing (js/race.js); "": a plain run
+    this.mode = ["jobs", "race", "derby", "chase"].includes(this.params.get("mode")) ? this.params.get("mode") : "";      // "jobs": recovery jobs (js/recovery-jobs.js); "race": racing (js/race.js); "": a plain run
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !coarse, powerPreference: "high-performance" });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.82;
@@ -246,6 +247,24 @@ class App {
   // An event's screen sends you to the Garage for your own rig, or a rival's, and has you back as you left it.
   _backTo(show) { const y = this.menu.scrollTop, w = scrollY; return () => { show(); scrollTo(0, w); this.menu.scrollTop = y; }; }
   _myRig(name, show) { this.garage(false, null, null, { name, back: this._backTo(show) }); }
+
+  // ---------------------------------------------------------------- the police chase (js/heist.js): which city, how sharp the police are
+  _heistSave() { const H = this.save.heist = Object.assign({ level: "medium", city: "k20" }, this.save.heist); if (!POLICE_LEVELS[H.level]) H.level = "medium"; if (!CITIES[H.city]) H.city = "k20"; if (!H.best || typeof H.best !== "object") H.best = {}; return H; }
+  heistSetup() { const H = this._heistSave(); return { level: H.level }; }
+  heistScreen() {
+    this._editOff(); this.state = "menu"; this._raceOnce = false; this.mode = "chase"; this.place = "race"; const H = this._heistSave(), back = () => { this.mode = ""; this.home(); }, bar = el("div", "bar"); bar.append(btn("Back", "key-small", back), el("h2", null, "Police chase"), Object.assign(el("p", "sub", "Drive to the gold, stop while it is loaded, then lose the police and lie low until they give up. Stop to grab more and they come harder. Get boxed in and you are busted."), { style: "flex-basis:100%;margin:0" }));
+    const pick = (title, note, opts, cur, set) => { const box = el("div", "panel fit race-row"), row = el("div", "fit-row"), keys = el("div", "fit-keys"), head = el("div", "fit-head"); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title); for (const [v, big, small] of opts) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", v === cur ? "true" : "false"); k.append(el("b", null, big), el("small", null, small)); k.onclick = () => { set(v); this.persist(); this.heistScreen(); }; keys.append(k); } head.append(el("h3", null, title), el("span", "sub", note)); row.append(head, keys); box.append(row); return box; };
+    const b = H.best[H.city], best = b ? "Your best here: " + money(b.gold) + " on " + POLICE_LEVELS[b.level].name + ", heat " + b.heat + "." : "Nobody has got away here yet.", LV = { easy: "Few cars, slow to close in. They lose you quickly.", medium: "They work together and do not give up at the first corner.", hard: "Quick, rough and sharp-eyed. They start angry." };
+    const r = RIG[this.save.rig], list = el("div", "race-cars"), card = el("article", "panel race-car"), img = el("img"), body = el("div", "body"); img.src = this.rigArt(r); img.alt = ""; body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(this.save)), btn("Change your rig", "key-small", () => this._myRig("chase", () => this.heistScreen()))); card.append(img, body); list.append(card);
+    const foot = el("div", "garage-foot"); foot.append(btn("Start the chase", "key-amber", () => { this.mode = "chase"; this.drive(H.city); }));
+    this.show(bar, pick("City", best, Object.entries(CITIES).map(([id, c]) => [id, c.name, c.sub]), H.city, v => { H.city = v; }), pick("Police", LV[H.level], Object.entries(POLICE_LEVELS).map(([id, l]) => [id, l.name, { easy: "a warm-up", medium: "a real chase", hard: "no mercy" }[id]]), H.level, v => { H.level = v; }), el("h3", null, "Any rig goes"), list, foot);
+  }
+  // How it ended. A best is the most gold got away with in that city.
+  heistDone(r) {
+    const R = r.heist, H = this._heistSave(), won = R.how === "away", was = H.best[r.trail], top = won && !r.kid && (!was || R.gold > was.gold || R.gold === was.gold && r.time < was.time); if (top) { H.best[r.trail] = { gold: R.gold, level: R.level, heat: R.heat, time: Math.round(r.time), rig: r.rig }; } this.persist();
+    const dl = el("dl", "result"), row = (a, b, cls) => dl.append(el("dt", cls, a), el("dd", cls, b)); row(won ? "Gold" : "Gold lost", money(won ? R.gold : R.had)); row("Time", fmtTime(r.time)); row("Highest heat", R.heat + " of 5"); row("Police cars wrecked", String(R.wrecks)); if (was && !top) row("Your best here", money(was.gold));
+    this.openSheet(el("p", "kicker", CITIES[r.trail].name + " · " + POLICE_LEVELS[R.level].name), el("h2", null, won ? "You got away" : "Busted"), el("p", "sub", won ? (top ? "Your best haul here so far, in the " : "Away clean in the ") + this.rigName(r.rig) + "." : R.had ? "They boxed you in and took the gold back. Keep moving, and do not stop where they can surround you." : "They boxed you in. Keep moving."), dl, (() => { const k = el("div", "row"); k.append(btn(won ? "Go again" : "Try again", "key-amber", () => { this.closeSheet(); this.drive(r.trail); }), wayBack(btn("Change the chase", "", () => { this.closeSheet(); this.quit(); }), true)); return k; })());
+  }
 
   // ---------------------------------------------------------------- racing: who you are up against
   // split: opened from the split screen's join screen, for the rivals the two drivers race against together.
@@ -751,6 +770,7 @@ class App {
       ["Recovery", "Dug in? Lay traction boards or dig. Out of grip on a climb? Press Winch, then tap the spot to hook it to, ahead or behind, inside the ring (100 feet of rope on the winch, 150 with the extension, which goes on by itself when it is needed; doubled with 2x line, half that). While you pick, drag the ground to look around, pinch to zoom and twist two fingers to turn. It takes up line while you give it throttle, or press Pull in and it pulls on its own. Rolled it? Back to trail sets the rig upright for 30 seconds."],
       ["Night", "Night, in the pause menu (or 0 on a keyboard), turns the trail to night, and Off brings the day back. It never gets dark by itself. Every rig has headlights; the Trail Lights gear card adds a roof light bar, ditch lights and rock lights that show far more of the trail."],
       ["Recovery jobs", "A game mode from the home screen. A few rigs are stuck beside the trail and the bar at the top shows where. Pull up within 40 feet and press Strap, then drive away gently until the strap is tight and pull the rig out of its hole. Low range and lockers give you the pull; a gentle run at the strap helps when grip runs out. With the Winch card, press Winch and tap the stuck rig instead, then hold your brake while it reels in. You score more for a quick job, for a first hook-up that works, and for pulling out a rig heavier than yours. Skip sets you down beside the next one."],
+      ["Police chase", "From the home screen: pick Salt Lake City or Boston, how sharp the police are, and any rig. Drive to the gold and stop inside the ring while it is loaded. Then lose the police: out of their sight a bar starts to fill, faster if you stand still, and when it is full you are away with the gold. There are more bars about the city, and each one you stop for makes them angrier: first patrol cars, then roadblocks, spike strips, heavy SUVs and a helicopter that has to go home for fuel. Spikes flatten your tires for a while. Stand still with them round you and you are busted. Back to street puts you on your wheels on the nearest street, and they do not wait."],
       ["Race", "A game mode from the home screen. Pick one to three rivals, what each drives and how it is set up (rig, tires, lift, engine and gear cards), and how good they all are: Easy, Medium or Hard. Everyone lines up at the trailhead; three lights, then go. The clock box shows your place and the coloured dots on the bar are the others. First through the finish gate wins. The computer's rigs drive every foot of it and cannot skip. You keep all your keys, but a skip ahead means the result is not counted, and Back to trail costs only the ground you lose" + (RESET_HOLD ? " and " + RESET_HOLD + " seconds standing still" : "") + "; a third one at the same spot sets you down past it and holds you 25 seconds. With friends, online or on a split screen, the Race key asks everyone first; the lights start when all are ready."],
       ["Demolition derby", "A game mode from the home screen, in a small pit in the arena. One to five rivals, and the last rig running wins. The picture at the top is your rig from above: each side, each tire and the engine go from green to red as they are beaten in. A side soaks up hits until it is flat, and then what is behind it fails: the engine and radiator in front, the gearbox behind, the steering at the front wheels. Hit with your tail to save your engine, aim at the other rig's engine and wheels, and do not sit still: a rig that hits nobody for most of a minute is counted out. Weapons need a few seconds between uses. On your roof, Flip upright or a short wait puts you back on your wheels. A Tumbler that breaks is not out yet: the Batpod launches by itself, or whenever you press Eject Batpod. It has the light guns only and takes far less, and when it breaks its rider comes off, unhurt, and that rig is out."],
       ["Teams", "Any demolition can be Red against Blue, in the derby or right on a trail, with friends, with computers or both. Under Teams pick Even to share everyone out, Together for all the people against the computers, or Custom, then tap a name to move it to the other side: any split goes, as long as each side has a rig. Teammates can shove each other but do no damage, their names have your colour, and the computers on your side leave you alone. The last team with a rig running wins, and everyone on it has won, wrecked or not."],
@@ -834,7 +854,7 @@ class App {
     const fight = !!(g.brawl && g.brawl.on);
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
-      (() => { const r = el("div", "row"); r.append(btn(g.derby ? "Flip upright" : fight ? "Back in the ring" : "Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), ...(fight && !g.brawl.out ? [btn("Drop out", "", () => { g.togglePause(); g.brawl.drop(); })] : []), btn(g.rally ? "Restart stage" : g.derby ? "Start over" : "Restart trail", "", () => { if (this.seat && g.raceSetup) return this.seat.again(); if (g.derby && g.net) return this.derbyAgain(); this.closeSheet(); this.drive(g.trailId, g.rally && !this.net ? g.rig.id : undefined); }), ...(g.race && g.race.setup || g.derby || fight ? [] : [rig]), ...(this.seat ? [btn(this.seat.keys || this.seat.mate.keys ? "Swap controls" : "Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : g.derby ? g.net ? "Leave the room" : "Change the derby" : "Quit to trails", "", () => this.leave())); return r; })(),
+      (() => { const r = el("div", "row"); r.append(btn(g.heist ? "Back to street" : g.derby ? "Flip upright" : fight ? "Back in the ring" : "Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), ...(fight && !g.brawl.out ? [btn("Drop out", "", () => { g.togglePause(); g.brawl.drop(); })] : []), btn(g.rally ? "Restart stage" : g.derby || g.heist ? "Start over" : "Restart trail", "", () => { if (this.seat && g.raceSetup) return this.seat.again(); if (g.derby && g.net) return this.derbyAgain(); this.closeSheet(); this.drive(g.trailId, g.rally && !this.net ? g.rig.id : undefined); }), ...(g.race && g.race.setup || g.derby || g.heist || fight ? [] : [rig]), ...(this.seat ? [btn(this.seat.keys || this.seat.mate.keys ? "Swap controls" : "Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : g.derby ? g.net ? "Leave the room" : "Change the derby" : g.heist ? "Change the chase" : "Quit to trails", "", () => this.leave())); return r; })(),
       ...(g.canSpot ? [(() => { const r = el("div", "row"); r.append(btn("Demolition here", "", () => this.spotSheet(g.spot()))); return r; })()] : []),
       ...(g.net ? [this._nextRow()] : []),
       ...(g.net && !g.net.local ? [btn("Friends and room code", "", () => this.roomSheet({ menu: true })), ...this.voiceRows()] : []), ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; if (k === "damage") g.setDamage(this.settings.damage); if (k === "time" || k === "weather") { this.params.delete(k); g.setHour(); } if (k === "quality") this.redraw(); }), ...(this._padHelp ? [this._padHelp] : []), help);
@@ -954,6 +974,7 @@ class App {
       (() => { const row2 = el("div", "row"); row2.append(btn("Race again", "key-amber", () => { if (R.pair) return this.seat.again(); if (R.online) return this.game.race.press(); this.closeSheet(); this.drive(r.trail); }), wayBack(btn(this.seat ? "End split screen" : R.online ? "Leave the room" : "Change the race", "", () => { if (this.seat) return this.leave(); this.closeSheet(); const on = R.online; this.quit(); if (!on) this.raceScreen(); }), !this.seat && !R.online)); return row2; })(), ...(this.net ? [this._nextRow()] : []));
   }
   finished(r) {
+    if (r.heist) return this.heistDone(r);
     if (r.jobs) return this.jobsDone(r);
     if (r.race) return this.raceDone(r);
     if (r.rally) return this.rallyDone(r);
@@ -1024,9 +1045,9 @@ class App {
     const t = placeIn(this.catalog, trailId) || this.catalog.trails.find(x => x.id === trailId);
     this._letGo();      // two pictures at once would be too much for a phone
     this.menu.hidden = true; this.loading.hidden = false;
-    document.getElementById("load-title").textContent = this.mode === "derby" && trailId === "k4" ? "Demolition derby" : t.name;
+    document.getElementById("load-title").textContent = this.mode === "derby" && trailId === "k4" ? "Demolition derby" : this.mode === "chase" && CITIES[trailId] ? "Police chase · " + CITIES[trailId].name : t.name;
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
-    if (this.mode !== "jobs" && this.mode !== "derby" && trailId !== PIT) this.save.last = trailId; this.persist();
+    if (this.mode !== "jobs" && this.mode !== "derby" && this.mode !== "chase" && trailId !== PIT) this.save.last = trailId; this.persist();
     this.fit(); this._loading = true; const trial = POCKET && !this.seat && this.settings.quality === "high"; if (trial) Trial.begin();
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
@@ -1044,7 +1065,7 @@ class App {
       if (trial) Trial.end(); console.error(e);
       this._loading = false; this.loading.hidden = true; this.hudEl.hidden = true;
       if (this.net) { this.net.close(); this.net = null; }
-      if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else this.pickTrail(t.state);
+      if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else if (this.mode === "chase") this.heistScreen(); else this.pickTrail(t.state);
       this.openSheet(el("h2", null, "That trail didn't load"), el("p", "sub", String(e.message || e)), btn("OK", "key-amber", () => this.closeSheet()));
     }
   }
@@ -1064,6 +1085,6 @@ class App {
   leave() { if (this.seat && !this.seat.mayEnd()) return this.padUI.say(this.seat.other + " is still driving. Press again to end it for both."); this.closeSheet(); this.quit(); }
   // This half is closing: give the graphics memory and the sound back at once, not when the browser gets round to it.
   shut() { this._shut = true; this._letGo(); if (this.game) { this.game.dispose(); this.game = null; } if (this.sound.card) this.sound.card.close().catch(() => {}); if (this.sound.keep) this.sound.keep.pause(); this.persist(); if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); } }
-  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; const pit = !!this.game.derby; this._keepMud(); this.game.dispose(); this.game = null; this.renderer.clear(); if (pit) return this.derbyScreen(); this.pickTrail(s); } this.state = "menu"; }
+  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; const pit = !!this.game.derby, chase = !!this.game.heist; this._keepMud(); this.game.dispose(); this.game = null; this.renderer.clear(); if (pit) return this.derbyScreen(); if (chase) return this.heistScreen(); this.pickTrail(s); } this.state = "menu"; }
 }
 new App();

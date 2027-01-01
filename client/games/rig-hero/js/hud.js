@@ -226,7 +226,7 @@ export class Hud {
       this.room.classList.toggle("alone", n < (g.net.pair ? 3 : 2) && !g.net.local); this.room.classList.toggle("down", !g.net.up);
     }
     this.voice();
-    if (this.act.reset && !this.g.arena) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail";
+    if (this.act.reset && !this.g.arena && !this.g.heist) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail";
   }
   // The Voice key says what the microphone is doing: lit while it is open.
   voice() {
@@ -294,10 +294,11 @@ export class Hud {
     this.speed.textContent = Math.round((g.flies ? Math.hypot(v.v[0], v.v[2]) : Math.abs(v.fwdSpeed)) * (km ? 3.6 : 2.237));
     { const r = g.flies ? Math.round(Math.max(0, v.tracks.clear) * (km ? 1 : 3.281) / (v.tracks.clear > 30 ? 10 : 1)) * (v.tracks.clear > 30 ? 10 : 1) + (km ? " m up" : " ft up") : (v.kit.ranges.length > 1 ? v.tc : v.tc === "2H" ? "RWD" : "AWD") + (v.stalled > 0 ? " · stalled" : ""); if (r !== this._range) { this._range = r; this.range.textContent = r; } }      // the gear is on the rev readout under it
     this.time.textContent = fmtTime(g.clock);
-    const left = Math.max(0, g.world.length - g.s) / 1609.34; if (!g.jobs) this.dist.textContent = g.race && g.race.state !== "idle" ? g.race.line(km) : g.rally ? g.rally.line(km) : (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
+    const left = Math.max(0, g.world.length - g.s) / 1609.34; if (!g.jobs && !g.heist) this.dist.textContent = g.race && g.race.state !== "idle" ? g.race.line(km) : g.rally ? g.rally.line(km) : (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";
     const secs = g.world.sections, obs = secs || g.world.obstacles;
-    if (g.jobs) {
+    if (g.heist) { /* its own bar (js/heist.js) */ }
+    else if (g.jobs) {
       const J = g.jobs, line = J.line(km), j = J.job; if (line !== this._obLine) { this._obLine = line; this.stage.textContent = line; }
       { const can = !!j; if (this.skip.disabled === can) this.skip.disabled = !can; }
       this.jobMarks.forEach((m, k) => { const q = J.list[k], st = q.state === "done" ? "done" : k === J.i && (q.state === "there" || q.state === "pull") ? "on" : k < J.i ? "skip" : ""; if (m._st !== st) { m._st = st; m.className = "ob job " + st; } });

@@ -245,7 +245,7 @@ export class Cannon {
   // every other rig there is to hit: the ones that are drawn, a race's, a derby's
   targets(me) {
     const g = this.g, o = [], add = v => { if (v && v !== me && v.rig && o.indexOf(v) < 0) o.push(v); }; if (!(g.derby && g.derby.watch)) add(g.veh); for (const r of g.rigs()) if (!g.net || r.seen || r.isJob) add(r.veh);
-    if (g.race && g.race.cars) for (const c of g.race.cars) add(c.veh); if (g.derby && g.derby.cars) for (const c of g.derby.cars) if (c) add(c.veh); if (g.brawl) for (const v of g.brawl.vehs) add(v); return o;
+    if (g.race && g.race.cars) for (const c of g.race.cars) add(c.veh); if (g.derby && g.derby.cars) for (const c of g.derby.cars) if (c) add(c.veh); if (g.brawl) for (const v of g.brawl.vehs) add(v); if (g.heist) for (const v of g.heist.targets) add(v); return o;
   }
 
   // ---------------------------------------------------------------- a round
@@ -322,6 +322,7 @@ export class Cannon {
       P.emit(a[0], a[1], a[2], by.v[0], by.v[1], by.v[2], 1, 0.85, 0.4, 1, heavy ? 0.7 : 0.28, 0.05, 0, 0); P.emit(a[0] + d[0] * 0.35, a[1] + d[1] * 0.35, a[2] + d[2] * 0.35, by.v[0], by.v[1], by.v[2], 1, 0.7, 0.25, 0.9, heavy ? 0.5 : 0.18, 0.05, 0, 0);
       if (!S.tracer || R() < S.tracer) this._tracer(a, d, far, heavy);
     }
+    if (g.heist && h && h.veh && by === g.veh) g.heist.round(S.kind, h.veh);
     const met = g.derby ? g.derby.round(S.kind, by, a, d) : g.harm && h && h.veh ? g.harm.round(S.kind, by, a, d) : false; if (!h) return null; const [x, y, z] = h.p;      // (a derby, and the Damage switch, count what each round does, and draw their own sparks)
     if (by === g.veh && g.sight && (h.veh || met)) g.sight.hit(1, h.veh);
     if (h.veh) {
@@ -476,6 +477,7 @@ export class Cannon {
       v.v[0] += ux * k; v.v[2] += uz * k; v.v[1] += k * 0.55; const at = on && e.at || [clamp(-dx * v.m[0] - dz * v.m[2], -v.rig.w / 2, v.rig.w / 2), 0.2 - v.cgH, clamp(-dx * v.m[6] - dz * v.m[8], v.noseZ, v.tailZ)];
       // it is spun and tipped away from where it was struck
       const lift = 0.16 * k; v.w[0] += uz * lift; v.w[2] -= ux * lift; v.w[1] += clamp((dz * dir[0] - dx * dir[2]) * 0.12 * power * K, -1.2, 1.2);
+      if (g.heist && s.by === g.veh) g.heist.strike({ kind: "shell", by: s.by, veh: v, power: power * Math.sqrt(K) });
       if (v._hit && k > 0.8) v._hit(k * 0.35, "blast"); if (g.strike && !s.quiet) g.strike({ kind: "shell", by: s.by, veh: v, direct: on, power: power * (s.by && s.by.rig.bot ? FIST.power : 1), p: [x, y, z], at, dir, speed: L });
     }
   }
