@@ -325,7 +325,7 @@ export class Cannon {
       P.emit(a[0], a[1], a[2], by.v[0], by.v[1], by.v[2], 1, 0.85, 0.4, 1, heavy ? 0.7 : 0.28, 0.05, 0, 0); P.emit(a[0] + d[0] * 0.35, a[1] + d[1] * 0.35, a[2] + d[2] * 0.35, by.v[0], by.v[1], by.v[2], 1, 0.7, 0.25, 0.9, heavy ? 0.5 : 0.18, 0.05, 0, 0);
       if (!S.tracer || R() < S.tracer) this._tracer(a, d, far, heavy);
     }
-    if (g.heist && h && h.veh && by === g.veh) g.heist.round(S.kind, h.veh); if (g.hunted && h && h.veh && by === g.veh) g.hunted.round(S.kind, h.veh);
+    if (g.heist && h && h.veh && by === g.veh) g.heist.round(S.kind, h.veh); if (g.hunted && h && h.veh && by === g.veh) g.hunted.shot(S.kind, h.veh);
     const met = g.derby ? g.derby.round(S.kind, by, a, d) : g.harm && h && h.veh ? g.harm.round(S.kind, by, a, d) : false; if (!h) return null; const [x, y, z] = h.p;      // (a derby, and the Damage switch, count what each round does, and draw their own sparks)
     if (by === g.veh && g.sight && (h.veh || met)) g.sight.hit(1, h.veh);
     if (h.veh) {
