@@ -5,6 +5,8 @@
 const RED = [[176, 124, 92], [214, 160, 126], [222, 170, 124], [92, 64, 46], [236, 240, 244], [150, 140, 92], [186, 150, 122], [128, 100, 78], [64, 64, 68]];
 const COL = [[124, 96, 66], [128, 124, 118], [214, 190, 132], [74, 56, 40], [236, 240, 244], [84, 128, 62], [150, 144, 132], [140, 132, 120], [58, 60, 64]];
 // the crater: red clay and green
+// the kingdom: pale cobbles
+const PALE = COL.slice(); PALE[8] = [196, 184, 160];
 const CLAY = COL.slice(); CLAY[0] = [168, 104, 66]; CLAY[3] = [96, 56, 34]; CLAY[5] = [92, 124, 56];
 const DUNE = [226, 190, 140], LOW = [176, 152, 122];      // the dunes: open sand, and the hard flats between and round them
 const BOX0 = [-540, -410, 470, 470];      // the Playground; another place gives its own (`meta.play.box`)
@@ -66,7 +68,7 @@ export class PlayMap {
   _base() {
     if (this.base) return; if (this.play.P.dunes) return this._baseDunes();
     const w = this.game.world, [X0, Z0, X1, Z1] = this.box, S = (X1 - X0) * (Z1 - Z0) > 1.2e6 ? 4 : 2, W = (X1 - X0) / S, H = (Z1 - Z0) / S, c = this.base = document.createElement("canvas"); c.width = W; c.height = H;
-    const x = c.getContext("2d"), im = x.createImageData(W, H), d = im.data, hgt = w._baseHeight || w.height.bind(w), town = !!this.play.P.town, PAL = town ? RED : this.play.P.habitat ? CLAY : COL;
+    const x = c.getContext("2d"), im = x.createImageData(W, H), d = im.data, hgt = w._baseHeight || w.height.bind(w), town = !!this.play.P.town, PAL = town ? RED : this.play.P.kingdom ? PALE : this.play.P.habitat ? CLAY : COL;
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const px = X0 + i * S, pz = Z0 + j * S, t = w.nearTile(px, pz), o = (j * W + i) * 4, h = w.height(px, pz);
       let col = PAL[town ? 0 : 5], veg = 0;
@@ -90,7 +92,7 @@ export class PlayMap {
     this.ox = r.width / 2 - this.cx * k; this.oz = r.height / 2 - this.cz * k;
     const x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, r.width, r.height);
     const PX = q => q * k + this.ox, PZ = q => q * k + this.oz;
-    x.imageSmoothingEnabled = true; x.drawImage(this.base, PX(X0), PZ(Z0), (X1 - X0) * k, (Z1 - Z0) * k);
+    x.imageSmoothingEnabled = true; x.drawImage(this.base, PX(X0), PZ(Z0), (X1 - X0) * k, (Z1 - Z0) * k); if (P.plan) P.plan(x, PX, PZ, k);      // what stands there, where a place draws it
     if (P.P.dunes) {      // the line: the mapped Sand Highway solid, the way over open sand after it in dashes
       const w = this.game.world, n = w.px.length, m = Math.round(w.meta.dunes.mapped / w.meta.pathStep); x.lineJoin = x.lineCap = "round"; x.lineWidth = 2.5; x.strokeStyle = "#d9480f";
       for (const [a, b, dash] of [[0, m, []], [m, n - 1, [3, 6]]]) { x.setLineDash(dash); x.beginPath(); for (let i = a; i <= b; i += 4) x[i > a ? "lineTo" : "moveTo"](PX(w.px[i]), PZ(w.pz[i])); x.stroke(); } x.setLineDash([]);

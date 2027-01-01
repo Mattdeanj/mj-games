@@ -21,6 +21,7 @@ export const ICON = {
   chase: "M4 17v-4l2-4h12l2 4v4z M9 9V6h6v3 M7 20v-3 M17 20v-3 M3 5l2 1 M21 5l-2 1 M12 3V1.5",
   hunted: "M2 12c2-3.5 4.5-3.5 7 0-2.500 3-5 3-7 0z M15 12c2.500-3.500 5-3.500 7 0-2 3-4.500 3-7 0z M5.500 11v2 M18.500 11v2",
   claws: "M7 3c2 6 1 11-2 17 M13 3c2 7 1 12-2 18 M19 3c2 6 1 11-2 17",
+  castle: "M3 21V9h3v3h3V9h6v3h3V9h3v12z M10 21v-4a2 2 0 0 1 4 0v4 M12 9V3l4 1.500-4 1.500",
   settings: "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M16 5v4 M8 15v4"
 };
 const NS = "http://www.w3.org/2000/svg";

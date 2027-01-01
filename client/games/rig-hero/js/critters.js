@@ -12,10 +12,10 @@ export class Body {
   constructor() { this.p = []; this.c = []; this.s = []; this.b = []; this.i = []; }
   _v(x, y, z, c, s, b) { this.p.push(x, y, z); this.c.push(c.r, c.g, c.b); this.s.push(...s); this.b.push(...b); }
   // rings: [x, y, z, half width, half height]; colour(k, up): from end to end (0 to 1) and from belly to back (-1 to 1)
-  tube(rings, sides, colour, { swing = [0, 0, 0, 0], bend = () => [0, 0, 0] } = {}) {
+  tube(rings, sides, colour, { swing = [0, 0, 0, 0], bend = () => [0, 0, 0], level = false } = {}) {      // level: for a body that curls round on the ground, its back always up
     const n = rings.length, o = this.p.length / 3, V = rings.map(r => new THREE.Vector3(r[0], r[1], r[2])), D = new THREE.Vector3(), S = new THREE.Vector3(), U = new THREE.Vector3();
-    const side = k => { D.copy(V[Math.min(n - 1, k + 1)]).sub(V[Math.max(0, k - 1)]).normalize(); if (Math.abs(D.x) > 0.9) S.set(0, 0, 1); else S.set(1, 0, 0).addScaledVector(D, -D.x).normalize(); U.crossVectors(D, S).normalize(); };
-    let lean = 0; for (let k = 0; k < n; k++) { side(k); lean += U.y + 0.3 * U.z; } const flip = lean < 0 ? -1 : 1;      // the back is up, and behind on a neck
+    const side = k => { D.copy(V[Math.min(n - 1, k + 1)]).sub(V[Math.max(0, k - 1)]).normalize(); if (level) S.set(-D.z, 0, D.x).normalize(); else if (Math.abs(D.x) > 0.9) S.set(0, 0, 1); else S.set(1, 0, 0).addScaledVector(D, -D.x).normalize(); U.crossVectors(D, S).normalize(); if (level && U.y < 0) U.negate(); };
+    let lean = 0; for (let k = 0; k < n; k++) { side(k); lean += U.y + 0.3 * U.z; } const flip = lean < 0 && !level ? -1 : 1;      // the back is up, and behind on a neck
     for (let k = 0; k < n; k++) {
       side(k); U.multiplyScalar(flip);
       for (let j = 0; j <= sides; j++) { const a = j / sides * Math.PI * 2, x = Math.cos(a), y = Math.sin(a); this._v(V[k].x + S.x * x * rings[k][3] + U.x * y * rings[k][4], V[k].y + S.y * x * rings[k][3] + U.y * y * rings[k][4], V[k].z + S.z * x * rings[k][3] + U.z * y * rings[k][4], colour(k / (n - 1), y), swing, bend(k / (n - 1))); }
@@ -88,7 +88,7 @@ function fish(low) {
 }
 
 // neck: where the bend turns from, [y, z]; down: how far it goes, rad; sway: how far the tail end goes from side to side, m, and at what share of the step
-const KINDS = {
+export const KINDS = {
   runner: { make: runner, neck: [1.4, -0.7], down: 2.15, sway: 0.1, rough: 0.9, grain: 0.3 }, giant: { make: giant, neck: [3.9, -2.9], down: 0.85, sway: 0.9, rough: 0.95, grain: 0.8 },
   ptero: { make: l => flyer(l, false), neck: [0, 0], down: 0, sway: 0, rough: 0.8, grain: 0.5 }, bird: { make: l => flyer(l, true), neck: [0, 0], down: 0, sway: 0, rough: 0.8, grain: 0.9, deep: 0.9 }, fish: { make: fish, neck: [0, 0], down: 0, sway: 0.1, rough: 0.35, grain: 0.14, deep: 0.8 }
 };

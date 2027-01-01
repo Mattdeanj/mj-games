@@ -5787,6 +5787,25 @@ It is in the Demolition menu (owner, 2027-01-01), as a key beside the freestyle 
 - **Check:** `node tests/habitat.mjs` (parts can be named and run side by side). Simple drivers finish each run inside its goal time and catch a runner or a fish.
 - **Not done:** the herds are not shared online; nothing there hunts the player ("Hunted" is its own mode); the sounds were not listened to; not tried on a real phone.
 
+## The Kingdom of Rosemere (`p3`; `js/kingdom.js`, `js/kingdom-build.js`, `tools/rig-hero/kingdom.mjs`; owner, 2027-01-01: "I need you to create a kingdom map in line with the princess. Should go in crawl")
+
+The princess's home: a round green valley 560 m across with a castle on an island in a lake. It is in the crawling menu (Ways to play, and Other places). It is a made-up place and our own design: no castle, village or creature out of a film or a storybook. Any rig can go there.
+
+- **The ground** is made by `tools/rig-hero/kingdom.mjs`: `node tools/rig-hero/kingdom.mjs && node tools/rig-hero/catalog.mjs && node tools/rig-hero/relief.mjs p3`. The layout is the constants at the top (pool, lake, castle, bridge, square, lists, steeplechase, maze, mill, glade, mountain) and the same numbers go into `meta.play`.
+  `tools/rig-hero/made-place.mjs` has what this tool and Lost Basin's share: smoothing a line, writing the ground's tiles, the route and the index entry.
+- **The class** is `Kingdom extends Habitat`: the waterfall, the rings, the runs against the clock and the underwater view are Lost Basin's. `js/game.js` fetches it only when `meta.play.kingdom` is set.
+- **The buildings** (`js/kingdom-build.js`) are made in code. `Mason` gathers boxes, towers, roofs, arches and flags into one shape for each site, and one material (`masonry`) draws every stone, tile, timber, window, hedge and cobble by a number at each corner (`aKind`), so there are no picture files. `U.lit` is 1 at night: windows, lanterns and toadstools glow.
+  Walls and posts that stop a rig are given as each thing is built (`T.wall`, `T.post`). `Kingdom.sight` brings the camera in when a wall comes between it and the rig.
+  The cobbles are a skin 3.5 cm over the ground (`_cobbles`); `w.walkY` tells the rig's model how high they are.
+- **Runs** (best times in `hab-<id>`, goals in `kingDone`): Queen's Gallop round the valley, under 1:30; the joust, twelve straw knights, under 40 s (the princess's stars knock one down from a distance, one a throw); the steeplechase, ten fences, under 45 s, where a rail knocked down costs two seconds; the rose maze, under 50 s; Dragonback, foot to summit, under 4:00.
+- **Dragonback** is the crawl: 350 m of rock trail up the mountain with four obstacles, difficulty 3, 3, 4 and 4. Measured with a simple driver: a Wrangler with lockers on 37s climbs it in about two minutes without backing up once; on its stock setup it cleared three of the four and did not reach the top in 330 s. The princess's horse walks up in 71 s.
+- **The dragon** sleeps on its gold at the top. Come within 11.5 m and it wakes, flies round the castle for about a minute breathing fire, and comes home. It harms nobody and nobody can hurt it. It sleeps on until you have gone 22 m away and come back.
+- **Who lives there** (`KINDS` added to `js/critters.js`'s `Herd`): townsfolk who look at you, step out of any rig's way and go back to where they were; a crowd at the joust that jumps about when you win; deer that bolt from speed and let a slow walker come close; swans.
+- **Magic:** eight fallen stars to find (`kingStars` in the save) and fireworks when the last is found; three times round the fairy ring lifts you; the castle at night.
+- **Weight:** 1.0 MB of ground, no pictures but its card. On Medium it draws fewer triangles and calls than Lost Basin from the same kind of view.
+- **Check:** `node tests/kingdom.mjs` (parts can be named and run side by side).
+- **Not done:** people, deer, fences, knights and the dragon are each player's own, not shared online; Kid controls have no button of their own for the jump there; the sounds were not listened to; not tried on a real phone.
+
 ## The riders (`js/rider-data.js`, `js/rider-pose.js`; owner, 2027-01-01: "I want you to build to horseback riders. 1 a princess and 1 a cowboy.")
 Two more animals, `princess` and `cowboy`, under Heroes and beasts: a horse with somebody in the saddle. Everything in "The animals" holds for them; this is what is different. Both are our own: nobody out of a film or a storybook.
 - **One skeleton** for both (`joints` in `js/rider-data.js`): the horse's bones, and the rider's, whose names start with a small r. `rider: true` on the entry in `BEASTS` is what the rest of the code asks for.
