@@ -11,7 +11,7 @@
 import { DERBY_LEVELS, rotors } from "./derby-core.js";
 
 export const BACK = 6, HILL = { r: 8, win: 30, most: 300 }, FLAG = { win: 3, most: 360, take: 3.4, home: 5, lies: 15, both: 25 }, WAVE = { rest: 7, first: 3, mend: 40 };
-const FOR_GOOD = /^(Left|Lost|Watching)/, WAITING = "Waiting", near = (c, x, z) => Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z), up = c => !c.gone && !c.dmg.dead, low = c => !rotors(c.veh) || c.veh.tracks.clear < 2.6;
+const FOR_GOOD = /^(Left|Lost|Watching)/, WAITING = "Waiting", near = (c, x, z) => Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z), up = c => !c.gone && !c.dmg.dead, low = c => rotors(c.veh) ? c.veh.tracks.clear < 2.6 : !c.veh.rig.slinger || c.veh.p[1] - c.veh.cgH - c.veh.world.height(c.veh.p[0], c.veh.p[2]) < 2.6;      // (nor do Kestrel and Meridian hold a hill from the air)
 
 class Game {
   constructor(heat) { this.h = heat; this.cars = heat.cars; this.pit = heat.pit; for (const c of this.cars) { c.job = () => this.job(c); } this.cars.calm = true; this.back = true; }

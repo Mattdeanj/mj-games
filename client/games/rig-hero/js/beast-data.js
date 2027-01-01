@@ -5,6 +5,8 @@
 // `tail`, `spine`: the bones of the back from the hips out; each one carries the skin from its own joint to the next. `tip`, `nose`: where the two ends are.
 // `legs`, `arms`: the right one, hip to toe; the left is its mirror image (x turned round, L for R).
 // `gape`: how far open the jaw is sculpted, rad. `at`: where the middle of the mass is, ahead of the hips (the physics' own z = 0).
+import { RIDERS } from "./rider-data.js";
+
 const mirror = q => { const o = { ...q }; for (const k in q) if (k.endsWith("R")) o[k.slice(0, -1) + "L"] = [-q[k][0], q[k][1], q[k][2]]; return o; };
 
 // The giants are sculpted at the size of an ordinary animal and grown `k` times: every joint and every length of the pose with them. `sketch` is the small one
@@ -156,5 +158,6 @@ export const BEASTS = {
         { id: "tail", name: "Tail", code: "KeyB", title: "Swing the tail at whoever is behind or beside you", T: 1.5, hit: [0.32, 0.68], wait: 3.2, power: 1.3 },
         { id: "charge", name: "Surge", code: "KeyG", title: "Surge forward through whoever is there", T: 2.6, hit: [0.03, 0.99], wait: 8, lasts: 2.6, gain: 1.6, near: 1.6, try: 16 }
       ] }
-  }, 4.6)
+  }, 4.6),
+  ...RIDERS      // (a princess and a cowboy, each on a horse)
 };

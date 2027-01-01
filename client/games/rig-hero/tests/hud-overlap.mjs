@@ -29,6 +29,7 @@ const SCENES = [
   ["coppersmith", "?trail=t34&rig=coppersmith&gear=winch,nitrous,drone-survey&convoy=ford-bronco"],      // the truck, with its Transform key, and stood up
   ["robot", "?trail=t34&rig=coppersmith&gear=winch,nitrous,drone-survey&convoy=ford-bronco"],
   ["beast", "?trail=t34&rig=crocodile&convoy=ford-bronco"],
+  ["riders", "?trail=t34&rig=cowboy&convoy=princess"],
   ["delorean", "?trail=t34&rig=delorean&gear=nitrous"],
   ["lever", "?trail=t34&rig=red-bull-rb1&gear=nitrous,thrusters"],
   ["drag", "?trail=k3&rig=porsche-gt3-rs&gear=nitrous"],
@@ -42,6 +43,8 @@ const SCENES = [
   ["derby", "?trail=k4&mode=derby&rig=tumbler&gear=nitrous"],      // the damage picture, how many are left, and the weapons
   ["kestrel", "?trail=k20&rig=kestrel&gear=tow-strap&convoy=ford-bronco"],      // his own keys stand where the pedals would
   ["kestrel-derby", "?trail=k4&mode=derby&rig=kestrel"],
+  ["ranger", "?trail=k20&rig=meridian&convoy=ford-bronco"],      // the same spots, with Jump, Down, Boost, Laser and the jetpack readout
+  ["ranger-derby", "?trail=k4&mode=derby&rig=meridian"],
   ["damage", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,nitrous,thrusters,tow-strap&hurt"],      // the Damage switch on, and the rig hurt: the damage picture and the Repair key
   ["damage-arena", "?trail=k4&rig=grave-digger&gear=nitrous&hurt"],
   ["raceday", "?trail=k7&rig=audi-quattro-s1&gear=nitrous"],

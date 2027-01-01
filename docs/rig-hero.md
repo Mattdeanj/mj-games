@@ -5796,6 +5796,19 @@ It is in the Demolition menu (owner, 2027-01-01), as a key beside the freestyle 
 - **Check:** `node tests/habitat.mjs` (parts can be named and run side by side). Simple drivers finish each run inside its goal time and catch a runner or a fish.
 - **Not done:** the herds are not shared online; nothing there hunts the player ("Hunted" is its own mode); the sounds were not listened to; not tried on a real phone.
 
+## The riders (`js/rider-data.js`, `js/rider-pose.js`; owner, 2027-01-01: "I want you to build to horseback riders. 1 a princess and 1 a cowboy.")
+Two more animals, `princess` and `cowboy`, under Heroes and beasts: a horse with somebody in the saddle. Everything in "The animals" holds for them; this is what is different. Both are our own: nobody out of a film or a storybook.
+- **One skeleton** for both (`joints` in `js/rider-data.js`): the horse's bones, and the rider's, whose names start with a small r. `rider: true` on the entry in `BEASTS` is what the rest of the code asks for.
+- **Gaits** (`js/paws.js`, `gait.gallop`): a four-beat walk, a trot with opposite corners together, and a gallop from 6 to 8.5 m/s: hind feet, then front, then a moment with none down. `tracks.gal` is how much of a gallop it is and `tracks.ph` how far through the stride.
+- **The rider** is posed after the horse, every frame: rising to the trot, off the saddle at a gallop, upright on a hill, feet in the stirrups, left hand on the reins, head where the driver looks. The reins, the rope and the stars are meshes made there (`Cord`).
+- **Moves.** Both: Kick (R, behind), Jump (B), Gallop (G, 4.5 s). Cowboy: Rope (F, 12.5 m): thrown, round whoever is ahead, and four hauls that turn and drag it. Princess: Stars (F, 15.5 m): a hit and a shove, and gold dust behind her at a gallop. Derby weapons `rope`, `star`, `kick`.
+- **Kid controls.** The one button throws the rope or the stars, kicks if somebody is only behind, and jumps or gallops while that is not ready (`Hunt.act`).
+- **Models.** `node tools/rig-hero/beasts/cowboy.mjs` and `princess.mjs`; the horse is `horse.mjs`, a face, a hand and how clothes follow the body are `rider.mjs`. About 70,000 and 76,000 triangles in the file, 58,000 and 63,000 up close; `tests/models.mjs` allows a rider 80,000. Hide kind `coat` in `js/beast-skin.js` tells hair, cloth, skin and metal apart by roughness: 0.1 to 0.24 is metal.
+  No wounds show on them, only dust.
+- **Balance**, by computer drivers only (6 heats a pair, medium): both beat a Bronco 6 to 0, they are level with each other 3 to 3, and the hippo beat the princess 6 to 0.
+- **Checks.** `tests/beasts.mjs cowboy`, `tests/beast-derby.mjs cowboy princess`, `tests/riders-online.mjs`, `tests/hud-overlap.mjs riders`, `tests/models.mjs`.
+- **Not done:** the sounds (whinny, snort, hooves, star chimes) have not been listened to; nobody has ridden them on a real phone; the riders do not fall off.
+
 ## The helicopter (`js/chopper.js`, `js/chopper-model.js`, `js/cannon.js`; owner, 2026-12-28: "I think I'd like a helicopter", "Think about how you're going to display those in the garage too", and of its controls, "Give good options both for the phone and for remotes")
 An AH-64D Apache, `apache`, under More: chin gun and rockets, thin skin, a rival to the tank. Size, weight, power and top speed are the real one's (sources in its row in `js/rigs.js`).
 - **Flight** (`Chopper`, a driving model of its own beside `Tracks` and `Legs`; `tracks.rotor` in the row). The stick asks for a speed over the ground, whichever way it is pushed; the rotor leans to get
@@ -5957,6 +5970,28 @@ at 3 mph; in 4 Low in mud it reached fourth without moving.
 - Pavement is the same to the figure. Floored for ten seconds on deep sand in 4 Low a Wrangler now gets 85 m, against 15.
 - Less wheelspin climbs better, so the obstacles that moved were resized with `FIX=1 node tools/rig-hero/obstacles-grade.mjs`.
 - Check: `node tests/loose-gears.mjs` ("Loose ground gear check passed.").
+## The space ranger (`js/ranger.js`, `js/ranger-model.js`, `js/ranger-play.js`; owner, 2027-01-01: "a Space Ranger that can run and has a laser on his wrist to shoot things. He has his own space helmet and a jetpack with wings that allow him to fly")
+
+Meridian (rig id `meridian`, under Heroes and beasts) is our own design: marigold suit, charcoal shell, a faceted helmet with a gold
+visor, two pairs of dragonfly wings. Keep him so. He must not take on the suit, colors, badge, clear dome, wing shape, name or lines of
+any film or toy ranger.
+
+- **On foot** he is a `Slinger` (`js/slinger.js`) without webs: `rig.slinger` and `rig.ranger` are both set, and `Ranger extends Slinger`.
+  Full stick or Shift sprints, 12 m/s. He stands on roofs as Kestrel does, and has no wall run or perch.
+- **In the air.** Jump again in the air, or keep Jump held, and the wings open. Let go of everything and he hovers. Forward follows the view, so looking up
+  climbs. 24 m/s, 46 with Boost. Up and Down keys; Down at the ground lands and the wings fold down his back. No ceiling. In a derby or brawl
+  the pack runs 8 s (`AIR`), then cools on the ground and works again from half full.
+- **The laser** is `STREAM.wrist` in `js/cannon.js` and `WEAPONS.wrist` in `js/derby-core.js`: 40 pulses, 3 s to recharge. A finger held on the
+  view shoots there; the Laser key shoots at the ring; holding it and sliding aims. Six pulses stop a city car. `tools/rig-hero/ranger-check.mjs` prints how
+  long each rig lasts under it: about 10 s (front) to 21 s (side) for a light car, 63 s for the tank's side.
+- **Keys**: WASD, Shift, Space (again: wings; held: up), Q down, F laser. Controller: left stick, left trigger boost, A up, B down, right trigger
+  or bumper laser. Kid controls: sides turn, Go, Fly lifts, letting go sinks gently, the horn is the laser.
+- **Online** he has his own packing in `js/remote.js` (bytes 38 to 42). "wrist" is at the end of KINDS in `js/derby-link.js` and `js/harm.js`: add new kinds after it.
+- **Computer driven** in a derby he runs on foot and shoots in 2 s bursts; he does not fly.
+
+Checks: `node tools/rig-hero/ranger-check.mjs` (movement, wall, roof, jetpack limit, online pose, damage), `tests/same-spot.mjs` with `ONLY=ranger`,
+`tests/hud-overlap.mjs ranger`. Model from nine sides: `node tools/rig-hero/ranger-shot.mjs out.png`.
+
 ## The driver (`js/driver.js`, `js/driver-pose.js`, `tools/rig-hero/driver.mjs`; owner, 2026-12-28: "have me drive whatever I'm driving")
 
 The owner is at the wheel of every rig on the trail, and for now so is everyone else: friends online, split screen, rivals,

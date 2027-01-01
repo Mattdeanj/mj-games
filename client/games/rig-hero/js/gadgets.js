@@ -349,7 +349,7 @@ export class Gadgets {
     // the moving parts
     this.slashK = ease(this.slashK, this.on.slash, 5);
     for (const s of this.slashers) { s.visible = this.slashK > 0.02; s.position.x = -(1 - this.slashK) * 0.3; }
-    if (this.on.slash) for (const o of this.others()) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], fw = dx * -m[6] + dz * -m[8], side = dx * m[0] + dz * m[2]; if (Math.abs(fw) < 2.6 && Math.abs(side) < 2.5) { const s = Math.sign(side) || 1; if (g.heist) g.heist.round("slash", o); if (g.hunted) g.hunted.round("slash", o); if (g.harm) g.harm.slash(v, o, s, dt); if (g.derby) g.derby.slash(v, o, s, dt); else {
+    if (this.on.slash) for (const o of this.others()) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], fw = dx * -m[6] + dz * -m[8], side = dx * m[0] + dz * m[2]; if (Math.abs(fw) < 2.6 && Math.abs(side) < 2.5) { const s = Math.sign(side) || 1; if (g.heist) g.heist.round("slash", o); if (g.hunted) g.hunted.shot("slash", o); if (g.harm) g.harm.slash(v, o, s, dt); if (g.derby) g.derby.slash(v, o, s, dt); else {
       o.v[0] += m[0] * s * 6 * dt; o.v[2] += m[2] * s * 6 * dt; } const a = this.at(s * 1.0, 0.34, 0); for (let i = 0; i < 3; i++) P.emit(a[0], a[1], a[2], m[0] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1 + R() * 3, m[2] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1, 0.8, 0.35, 1, 0.05, 0.35, 9.8, 0); if (R() < 0.2) this._burst(3200, "bandpass", 4, 0.2, 0.08); } }
     // the passenger, and the roof panel that went first; both are back a few seconds later
     if (this.seat) {

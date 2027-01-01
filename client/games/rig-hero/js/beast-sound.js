@@ -3,12 +3,14 @@
 // nearest living kin, crocodiles and big birds, boom with the mouth shut, so there is a boom under the roar that is felt more than heard.
 const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 // f: the pitch over the call (points from 0 to 1 of it), Hz · rings: [Hz, how narrow, how loud] · rough: how much it growls · growl: how fast, Hz · air: breath in it · boom: [Hz, how loud] · env: loudness over the call
+// a horse's: a whinny that starts high, shakes and runs down the scale; a snort through the nose; a squeal
+const horse = k => ({
+  roar: { T: 1.7, f: [[0, 560 * k], [0.08, 980 * k], [0.22, 1060 * k], [0.55, 760 * k], [0.8, 520 * k], [1, 330 * k]], rings: [[1050, 5, 1], [1900, 6, 0.7], [3100, 7, 0.35]], rough: 0.5, growl: 13, air: 0.28, boom: [90, 0], env: [[0, 0], [0.05, 0.9], [0.5, 1], [0.8, 0.55], [1, 0]] },
+  grunt: { T: 0.55, f: [[0, 95], [0.3, 120], [1, 70]], rings: [[420, 2, 0.7], [1300, 2, 0.6], [2600, 2, 0.35]], rough: 0.75, growl: 24, air: 1.5, boom: [70, 0.1], env: [[0, 0], [0.08, 1], [0.35, 0.75], [1, 0]] },
+  pain: { T: 0.6, f: [[0, 900 * k], [0.2, 1380 * k], [1, 760 * k]], rings: [[1250, 6, 1], [2500, 6, 0.6]], rough: 0.35, growl: 31, air: 0.35, boom: [90, 0.05], env: [[0, 0], [0.07, 1], [0.5, 0.7], [1, 0]] }
+});
 export const CALLS = {
-  "t-rex": {
-    roar: { T: 2.3, f: [[0, 62], [0.18, 108], [0.5, 96], [0.8, 64], [1, 40]], rings: [[210, 5, 1], [520, 6, 0.8], [1150, 7, 0.42], [2300, 6, 0.16]], rough: 0.6, growl: 27, air: 0.5, boom: [38, 0.55], env: [[0, 0], [0.05, 0.7], [0.2, 1], [0.6, 0.9], [0.85, 0.4], [1, 0]] },
-    grunt: { T: 0.42, f: [[0, 74], [0.3, 88], [1, 46]], rings: [[180, 4, 1], [420, 5, 0.6], [900, 6, 0.2]], rough: 0.5, growl: 31, air: 0.45, boom: [44, 0.4], env: [[0, 0], [0.1, 1], [0.5, 0.6], [1, 0]] },
-    pain: { T: 0.7, f: [[0, 120], [0.2, 170], [1, 70]], rings: [[300, 5, 1], [760, 6, 0.8], [1700, 6, 0.35]], rough: 0.55, growl: 36, air: 0.5, boom: [50, 0.2], env: [[0, 0], [0.08, 1], [0.5, 0.7], [1, 0]] }
-  },
+  "cowboy": horse(0.9), "princess": horse(1.06),
   // a long hollow call that climbs, breaks and booms across a valley
   "tamarack": {
     roar: { T: 2.4, f: [[0, 58], [0.25, 84], [0.5, 132], [0.62, 150], [0.7, 92], [1, 48]], rings: [[170, 7, 1], [390, 7, 0.8], [820, 7, 0.3]], rough: 0.35, growl: 13, air: 0.3, boom: [33, 0.6], env: [[0, 0], [0.1, 0.5], [0.45, 0.9], [0.62, 1], [0.7, 0.6], [0.85, 0.4], [1, 0]] },
@@ -20,6 +22,11 @@ export const CALLS = {
     roar: { T: 2.5, f: [[0, 88], [0.2, 74], [0.45, 52], [0.5, 96], [0.75, 60], [1, 34]], rings: [[130, 9, 1], [290, 9, 0.9], [1900, 2, 0.16]], rough: 0.25, growl: 9, air: 0.55, boom: [28, 0.7], env: [[0, 0], [0.08, 0.9], [0.4, 0.7], [0.47, 0.2], [0.53, 1], [0.8, 0.6], [1, 0]] },
     grunt: { T: 0.6, f: [[0, 50], [1, 36]], rings: [[140, 6, 1], [2400, 1.6, 0.4]], rough: 0.3, growl: 11, air: 0.9, boom: [31, 0.5], env: [[0, 0], [0.15, 1], [0.6, 0.6], [1, 0]] },
     pain: { T: 0.9, f: [[0, 130], [0.3, 88], [1, 46]], rings: [[220, 8, 1], [540, 7, 0.7], [2200, 2, 0.3]], rough: 0.35, growl: 14, air: 0.6, boom: [34, 0.35], env: [[0, 0], [0.08, 1], [0.5, 0.7], [1, 0]] }
+  },
+  "t-rex": {
+    roar: { T: 2.3, f: [[0, 62], [0.18, 108], [0.5, 96], [0.8, 64], [1, 40]], rings: [[210, 5, 1], [520, 6, 0.8], [1150, 7, 0.42], [2300, 6, 0.16]], rough: 0.6, growl: 27, air: 0.5, boom: [38, 0.55], env: [[0, 0], [0.05, 0.7], [0.2, 1], [0.6, 0.9], [0.85, 0.4], [1, 0]] },
+    grunt: { T: 0.42, f: [[0, 74], [0.3, 88], [1, 46]], rings: [[180, 4, 1], [420, 5, 0.6], [900, 6, 0.2]], rough: 0.5, growl: 31, air: 0.45, boom: [44, 0.4], env: [[0, 0], [0.1, 1], [0.5, 0.6], [1, 0]] },
+    pain: { T: 0.7, f: [[0, 120], [0.2, 170], [1, 70]], rings: [[300, 5, 1], [760, 6, 0.8], [1700, 6, 0.35]], rough: 0.55, growl: 36, air: 0.5, boom: [50, 0.2], env: [[0, 0], [0.08, 1], [0.5, 0.7], [1, 0]] }
   },
   // the wheezing honks a hippo laughs with, deep and dry
   "hippo": {
@@ -62,6 +69,10 @@ export function call(s, id, what, loud = 1, far = 0) {
 export function snap(s, hard, far = 0) { const c = s && s.ctx; if (!c || !s.buf || s.on === false) return; const t = c.currentTime, v = (0.1 + 0.3 * hard) / (1 + far * 0.07); if (v < 0.02) return; for (const [f0, f1, T, a, q] of [[1500, 500, 0.05, 1, 1.4], [320, 110, 0.12, 1.3, 1]]) { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = s.buf; f.type = "bandpass"; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + T); g.gain.setValueAtTime(v * a, t); g.gain.exponentialRampToValueAtTime(0.0006, t + T); n.connect(f); f.connect(g); g.connect(s.master); n.start(t, Math.random()); n.stop(t + T + 0.02); } }
 // A jet of steam, T seconds of it
 export function hiss(s, T, far = 0) { const c = s && s.ctx; if (!c || !s.buf || s.on === false) return; const t = c.currentTime, v = 0.3 / (1 + far * 0.03); if (v < 0.02) return; for (const [f0, q, a] of [[2600, 0.7, 1], [240, 0.8, 1.3]]) { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = s.buf; n.loop = true; f.type = "bandpass"; f.Q.value = q; f.frequency.setValueAtTime(f0 * 0.6, t); f.frequency.linearRampToValueAtTime(f0, t + 0.3); g.gain.setValueAtTime(0.0006, t); g.gain.linearRampToValueAtTime(v * a, t + 0.16); g.gain.setValueAtTime(v * a, t + T * 0.85); g.gain.linearRampToValueAtTime(0.0006, t + T); n.connect(f); f.connect(g); g.connect(s.master); n.start(t, Math.random()); n.stop(t + T + 0.05); } }
+// A hoof on the ground: a hollow knock, sharper on rock and road, duller in the soft. hard: 0 to 1
+export function clop(s, hard, firm, far = 0) { const c = s && s.ctx; if (!c || !s.buf || s.on === false) return; const t = c.currentTime, v = (0.05 + 0.16 * hard) / (1 + far * 0.08); if (v < 0.012) return; const f0 = (firm ? 1050 : 300) * (0.9 + Math.random() * 0.2); for (const [f, T, a, q] of firm ? [[f0, 0.045, 1, 7], [f0 * 2.3, 0.02, 0.5, 4], [170, 0.06, 0.8, 1.2]] : [[f0, 0.07, 0.8, 2], [110, 0.1, 1.2, 1]]) { const n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); n.buffer = s.buf; b.type = "bandpass"; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f * 0.7, t + T); g.gain.setValueAtTime(v * a * (q > 3 ? 3 : 1), t); g.gain.exponentialRampToValueAtTime(0.0005, t + T); n.connect(b); b.connect(g); g.connect(s.master); n.start(t, Math.random()); n.stop(t + T + 0.02); } }
+// Stars off a sceptre: a handful of small bells, climbing (or falling, when they land)
+export function chime(s, loud, up, far = 0) { const c = s && s.ctx; if (!c || !s.master || s.on === false) return; const v = 0.07 * loud / (1 + far * 0.05); if (v < 0.006) return; const t0 = c.currentTime, N = [1319, 1568, 1976, 2349, 2637]; if (!up) N.reverse(); N.forEach((f, i) => { for (const [k, a] of [[1, 1], [2.76, 0.35]]) { const o = c.createOscillator(), g = c.createGain(), t = t0 + i * 0.045; o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * a, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5 / k); o.connect(g); g.connect(s.master); o.start(t); o.stop(t + 0.55); } }); }
 export function whoosh(s, k, far = 0) { const c = s && s.ctx; if (!c || !s.buf || s.on === false) return; const t = c.currentTime, v = 0.22 * k / (1 + far * 0.07), n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = s.buf; n.loop = true; f.type = "bandpass"; f.Q.value = 1.1; f.frequency.setValueAtTime(160, t); f.frequency.linearRampToValueAtTime(620, t + 0.28); f.frequency.linearRampToValueAtTime(180, t + 0.55); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.27); g.gain.linearRampToValueAtTime(0.0001, t + 0.58); n.connect(f); f.connect(g); g.connect(s.master); n.start(t, Math.random()); n.stop(t + 0.6); }
 // Breathing: in and out, faster and louder the harder it works. One for the driver's own.
 export class Breath {
