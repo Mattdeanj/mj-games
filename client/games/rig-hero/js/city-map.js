@@ -18,7 +18,7 @@ export class CityMap {
     const el = this.el = document.createElement("div");
     el.style.cssText = "position:fixed;inset:0;z-index:60;background:rgba(14,15,17,.94);display:flex;flex-direction:column;touch-action:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
     const bar = document.createElement("div"); bar.style.cssText = "display:flex;align-items:center;gap:10px;padding:8px 10px;color:#f1e8d6;font:600 15px/1.2 var(--display, sans-serif);letter-spacing:.04em";
-    const t = document.createElement("div"); t.style.flex = "1"; t.textContent = this.game.heist ? "RED: POLICE · AMBER: GOLD · PINCH TO ZOOM" : "TAP A SPOT TO GO THERE · PINCH TO ZOOM";
+    const t = document.createElement("div"); t.style.flex = "1"; t.textContent = this.game.heist ? "RED: POLICE · AMBER: THE JOB · PINCH TO ZOOM" : "TAP A SPOT TO GO THERE · PINCH TO ZOOM";
     const x = document.createElement("button"); x.className = "key"; x.type = "button"; x.textContent = "Close"; x.onclick = () => this.toggle();
     bar.append(t, x);
     const wrap = document.createElement("div"); wrap.style.cssText = "flex:1;min-height:0;position:relative;overflow:hidden";

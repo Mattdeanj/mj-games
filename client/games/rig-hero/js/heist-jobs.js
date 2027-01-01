@@ -40,7 +40,7 @@ export const CREW = {
 export const QUILL = "Detective Quill";
 export const TRICKS = {
   paint: { name: "paint shops", said: "She has a car watching the paint shops." }, garage: { name: "parking garages", said: "She has the garage exits covered. They will be waiting." }, alley: { name: "alleys", said: "She has spikes in the alleys." },
-  leap: { name: "jumps", said: "She has the ramps closed." }, scaffold: { name: "scaffolding", said: "She had the scaffolding taken down." }, swap: { name: "swapping rigs", said: "She found your second rig." },
+  leap: { name: "jumps", said: "She has a roadblock waiting past the ramps." }, scaffold: { name: "scaffolding", said: "She had the scaffolding taken down." }, swap: { name: "swapping rigs", said: "She found your second rig." },
   gadget: { name: "gadgets", said: "Her drivers keep their distance from your gadgets." }, safe: { name: "the safe house", said: "She is watching the safe house. Lose them the old way." }
 };
 export const learned = habits => Object.entries(habits || {}).filter(([k, n]) => TRICKS[k] && n >= 1.5).sort((a, b) => b[1] - a[1]).map(([k]) => k);
@@ -57,13 +57,13 @@ class Job {
   marks() { const c = this.c; return this.piles.filter(s => s.left > 0 && (s.first || c.on)); }
   get bodies() { return []; }
   drives() { return []; }
-  step() {} place() {}
+  step() {} place() {} calm() {}
   // stopped beside a pile: one after another, each a little slower than the last
   stand(dt, x, z, sp, up) {
     let at = null; for (const s of this.marks()) if (Math.hypot(s.x - x, s.z - z) < s.r) at = s; if (at !== this.at) { this.at = at; this.load = 0; }
     if (!at || sp > 1.8 || up > 4) { this.load = Math.max(0, this.load - dt); return; }
     this.load += dt / (this.def.slow * (1 + 0.06 * (at.n - at.left))); if (this.load < 1) return; this.load = 0; at.left--; this.take(at); }
-  take(at) { const side = at.side ? "side" : null, i = side ? 0 : this.got; if (!side) this.got++; this.c.bag(this.worth(i, side), this.def.kg, at); }
+  take(at) { const side = at.extra ? "side" : null, i = side ? 0 : this.got; if (!side) this.got++; this.c.bag(this.worth(i, side), this.def.kg, at); }
   update(dt, x, z, sp, up) { this.stand(dt, x, z, sp, up); }
   text() { const c = this.c, s = this.at; if (s && s.left > 0) return this.load > 0 ? { text: "Loading " + this.def.bag[0] + " " + (c.bars + 1), k: this.load, cls: "gold" } : { text: "Stop here to load it", k: 0, cls: "gold" }; return null; }
   goal() { return this.marks()[0] || null; }
@@ -71,7 +71,7 @@ class Job {
   resume(k) { this.got = k.got; this.piles.forEach((s, i) => { s.left = k.left[i] == null ? s.left : k.left[i]; }); if (k.cond != null) this.cond = k.cond; }
 }
 class Bank extends Job {
-  constructor(c, lay) { super(c, lay); this.piles = [standing(lay.target, 8, true), ...lay.sides.map(s => Object.assign(standing(s, 1), { side: true }))]; }
+  constructor(c, lay) { super(c, lay); this.piles = [standing(lay.target, 8, true), ...lay.sides.map(s => Object.assign(standing(s, 1), { extra: true }))]; }
 }
 // Three rooms of it, and what is on board breaks: a knock is a change of speed no engine or brake could make.
 class Museum extends Job {
@@ -82,20 +82,20 @@ class Museum extends Job {
   }
 }
 // The truck: a heavy thing that keeps to the streets on its round, and runs for it once it is hit.
-export const TRUCK = Object.assign({}, COPS.heavy, { id: "armored-truck", name: "Armored truck", mass: 5200, wb: 3.9, track: 1.9, tire: 36, kw: 260, hp: 349, tq: 21000, pave: 0.85, cg: 0.95, travel: 0.2, clr: 0.28, fo: 1.0, ro: 1.5, w: 2.3, hood: 1.5, belt: 1.6, roof: 2.75, vmax: 24, kind: "truck", hp100: 330 });
+export const TRUCK = Object.assign({}, COPS.heavy, { id: "armored-truck", name: "Armored truck", mass: 5200, wb: 3.9, track: 1.9, tire: 36, kw: 260, hp: 349, tq: 21000, pave: 0.85, cg: 0.95, travel: 0.2, clr: 0.28, fo: 1.0, ro: 1.5, w: 2.3, hood: 1.5, belt: 1.6, roof: 2.75, vmax: 24, kind: "truck", hp100: 240 });
 class Truck extends Job {
   constructor(c, lay) { super(c, lay); this.hurt = 0; this.open = false; this.path = []; this.look = 0; this.k = 0; this.back = 0; this.stuck = 0; this.stun = 0; this.veh = new Vehicle(TRUCK, new Set(), c.world, {}); this.veh.wideOwn = true; this.veh.loot = this; this.inp = { drive: 0, brake: 1, steer: 0 }; }
   place() { const s = this.lay.target, off = s.off || 0; this.veh.place(s.x - s.tz * off, s.z + s.tx * off, Math.atan2(s.tx, -s.tz)); this.veh.events.length = 0; }
   get bodies() { return [this.veh]; }
   drives() { return [this.veh]; }
   marks() { if (this.open) return super.marks(); const p = this.veh.p; return [{ x: p[0], z: p[2], name: "the truck", first: true, moving: true, left: 1, n: 1, r: 0 }]; }
-  take_(k) { if (this.open) return; if (!this.hurt) this.c.alarm({ name: "the truck", moving: true }); this.hurt += k; this.stun = Math.max(this.stun, Math.min(0.9, k * 0.012)); this.c.tell("dent", Math.max(0, 1 - this.hurt / TRUCK.hp100));
+  take_(k) { if (this.open) return; if (this.c.state === "go") this.c.alarm({ name: "the truck", moving: true }); this.hurt += k; this.stun = Math.max(this.stun, Math.min(0.9, k * 0.012)); this.c.tell("dent", Math.max(0, 1 - this.hurt / TRUCK.hp100));
     if (this.hurt >= TRUCK.hp100) { this.open = true; const p = this.veh.p, m = this.veh.m, z = this.veh.tailZ + 1.6; this.spill = true; this.piles = [Object.assign(standing({ name: "the truck", x: p[0] + m[6] * z, z: p[2] + m[8] * z, tx: -m[6], tz: -m[8] }, 6, true), { r: 8 })]; this.c.tell("open"); } }
   step(dt) { const v = this.veh; this.inp = this.drive(dt); v.step(dt, this.inp); trunks(v, this.c.world); if (this.open) { const s = this.piles[0], m = v.m, z = v.tailZ + 1.6; if (Math.hypot(v.v[0], v.v[2]) > 0.4) { s.x = v.p[0] + m[6] * z; s.z = v.p[2] + m[8] * z; } } }
   drive(dt) {
     const c = this.c, v = this.veh, m = v.m, fl = Math.hypot(m[6], m[8]) || 1, fx = -m[6] / fl, fz = -m[8] / fl, sp = v.fwdSpeed, x = v.p[0], z = v.p[2]; if (this.open || c.over) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; if (this.stun > 0) { this.stun -= dt; return { drive: 0, brake: 0.3, steer: this.inp.steer, reverse: false, handbrake: false }; }
     const stops = this.lay.round; if (Math.hypot(stops[this.k].x - x, stops[this.k].z - z) < 24) { this.k = (this.k + 1) % stops.length; this.look = 0; } if ((this.look -= dt) <= 0) { this.look = 0.9; c.go(stops[this.k], x, z, fx, fz, this.path, 3000); }
-    if (!this.path.length) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false }; const q = c.along(v, this.path, this.hurt ? 17 : 9.5, 4.2), err = Math.atan2(Math.sin(Math.atan2(q.x - x, -(q.z - z)) - v.heading()), Math.cos(Math.atan2(q.x - x, -(q.z - z)) - v.heading())); let want = Math.abs(err) > 0.7 ? Math.min(q.want, 5) : q.want;
+    if (!this.path.length) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false }; const q = c.along(v, this.path, this.hurt ? 14.5 : 9, 4.2), err = Math.atan2(Math.sin(Math.atan2(q.x - x, -(q.z - z)) - v.heading()), Math.cos(Math.atan2(q.x - x, -(q.z - z)) - v.heading())); let want = Math.abs(err) > 0.7 ? Math.min(q.want, 5) : q.want;
     if (this.back > 0) { this.back -= dt; return { drive: sp > 1 ? 0 : -1, brake: sp > 1 ? 1 : 0, steer: -Math.sign(err || 1), reverse: sp <= 1, handbrake: false }; } if (Math.abs(sp) < 0.7 && want > 2) { if ((this.stuck += dt) > 1.6) { this.stuck = 0; this.back = 1.6; } } else this.stuck = 0; return c.steerTo(v, err, Math.hypot(q.x - x, q.z - z), want);
   }
   text() { if (this.open) return super.text(); if (this.hurt) return { text: "Ram it open", k: this.hurt / TRUCK.hp100, cls: "gold" }; return null; }
@@ -125,6 +125,7 @@ class Tram extends Job {
 // The prison bus: a searchlight goes round it, and one at a time they run for your rig. In the light for a moment too long, and the alarm goes.
 export const LIGHT = { r: 4.3, near: 7, far: 21, run: 3.4, see: 17 };
 class Prison extends Job {
+  calm() { this.caught = this.count = 0; }
   constructor(c, lay) { super(c, lay); this.bus = Object.assign({}, lay.target, { r: LIGHT.see }); this.left = 3; this.t = 0; this.caught = 0; this.runner = null; this.count = 0; this.beam = { x: this.bus.x, z: this.bus.z }; const s = lay.target, k = c.side(s), off = k * Math.max(1.5, s.w / 2 - 1.6); this.bx = s.x - s.tz * off; this.bz = s.z + s.tx * off; this.dx = s.x - s.tz * (off - k * 2.2); this.dz = s.z + s.tx * (off - k * 2.2);
     this.body = { tram: true, p: [this.bx, c.world.coarse(this.bx, this.bz) + 1.2, this.bz], v: [0, 0, 0], w: [0, 0, 0], yaw: Math.atan2(s.tx, -s.tz), m: [1, 0, 0, 0, 1, 0, 0, 0, 1], body: [5, 5, 1.25], L: 10, halfTrack: 1.1, cgH: 1.2, a: 9, b: 9, rig: { id: "prison-bus", roof: 3.1, w: 2.5 }, noseZ: -5, tailZ: 5, mass: 30000, inv: 1 / 30000, Iy: 4e5, wheels: [] }; c._turn(this.body); this._p = this.body.p.slice(); }
   get bodies() { return [this.body]; }

@@ -554,6 +554,7 @@ export class Vehicle {
       if (wh.flat) mu *= wh.gone ? 0.35 : 0.55;      // (gone: a derby can take the whole wheel off, and the corner rides on its hub)
       // an oil slick on the ground (js/gadgets.js): next to no grip for any tyre on it
       if (world.slicks && world.slicks.length) for (const sl of world.slicks) { const dx = wh.px - sl.x, dz = wh.pz - sl.z; if (dx * dx + dz * dz < sl.r * sl.r) { mu *= 0.28; break; } }
+      if (world.spill && world.spill.length) for (const sl of world.spill) { const dx = wh.px - sl.x, dz = wh.pz - sl.z; if (dx * dx + dz * dz < sl.r * sl.r) { mu *= 0.28; break; } }      // (a heist's oil: js/heist-core.js)
       if (wh.surf === ASPHALT && !wh.board) mu *= this.pave;
       else if (wh.surf === SAND && this.rig.sand && this.tread.id === "sand") mu *= this.rig.sand / 1.7;      // the buggy's paddles are bigger than the catalogue's
       else if (this.rig.loose && (wh.surf === DIRT || wh.surf === GRAVEL)) mu *= this.rig.loose;      // gravel rally tyres

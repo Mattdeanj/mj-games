@@ -1,12 +1,16 @@
 // The police chase: its rules, the city's streets as a map to find the way on, and the computer's police drivers. No pictures here
 // (js/heist.js draws it), so tests/heist.mjs plays whole chases without a browser.
 //
-// How one goes: drive to the gold and stop beside it while it is loaded. The alarm goes, and the police come. They know where you are
-// for as long as any of them can see you; out of everyone's sight they go to where you were last seen and search from there, and a bar
-// fills. Full, and you are away. Stopped with a police car beside you, another bar fills: full, and you are busted.
+// How one goes: drive to the job (js/heist-jobs.js) and get something on board. The alarm goes, and the police come. They know where you
+// are for as long as any of them can see you; out of everyone's sight they go to where you were last seen and search from there, and a bar
+// fills. Full, and you are away; so are you at the safe house, if nobody sees you reach it (js/heist-ways.js). Stopped with a police car
+// beside you, another bar fills: full, and you are busted, and all of it goes back.
 import { Vehicle } from "./physics.js";
 import { touch, trunks } from "./contact.js";
 import { COPS, HEAT, HEAT_SAID, POLICE_LEVELS } from "./police.js";
+import { RIG } from "./rigs.js";
+import { GADGETS, learned, makeJob, QUILL, TRICKS } from "./heist-jobs.js";
+import { layout, NARROW, Ways } from "./heist-ways.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const CELL = 16, KEY = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);      // (the city's grid of walls, js/city.js)
@@ -40,6 +44,13 @@ export class Roads {
     const shut = this.edges.filter(e => e.room < half); for (const e of shut) for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { const A = this.adj[a]; for (let k = 0; k < A.length; k += 2) if (A[k] === b) { A.splice(k, 2); break; } }
     this.edges = this.edges.filter(e => e.room >= half); this._net(); return shut.length;
   }
+  // A street nobody can drive any more. False, and nothing done, where that would leave a part of the city with no way to it.
+  cut(e) { const was = this.edges, adj = this.adj, off = this._unlink(e); this.edges = was.filter(q => q !== e); const n = this.edges.length; this._net(); if (this.edges.length < n * 0.97) { off(); this.edges = was; this._net(); return false; } return true; }
+  _unlink(e) { const back = []; for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { const A = this.adj[a]; for (let k = 0; k < A.length; k += 2) if (A[k] === b) { A.splice(k, 2); back.push([A, b]); break; } } return () => { for (const [A, b] of back) A.push(b, e.len); }; }
+  // Shut for a while: still a street, but a long way round is quicker.
+  _cost(e, d) { for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { const A = this.adj[a]; for (let k = 0; k < A.length; k += 2) if (A[k] === b) { A[k + 1] = d; break; } } }
+  block(e) { e.shut = true; this._cost(e, e.len + 900); }
+  reopen(e) { e.shut = false; this._cost(e, e.len); }
   // The nearest street to a spot: { e, u (0 at a, 1 at b), x, z, d }. `way`: a heading, and the streets that run that way are preferred.
   near(x, z, way = null) {
     const cx = Math.floor(x / 32), cz = Math.floor(z / 32); let best = null, bd = Infinity;
@@ -110,23 +121,23 @@ export function steerTo(v, err, ld, want) {
 // ---------------------------------------------------------------- one police car
 const IDLE = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
 export class Cop {
-  constructor(chase, kind) {
-    this.c = chase; this.rig = COPS[kind]; this.kind = kind; this.cpu = true; this.gear = new Set(); this.veh = new Vehicle(this.rig, this.gear, chase.world, {}); this.veh.wideOwn = true; this.veh.cop = this; this.inp = IDLE; this.path = [];
+  constructor(chase, kind, rig) {
+    this.c = chase; this.rig = rig || COPS[kind]; this.kind = kind; this.cpu = true; this.gear = new Set(); this.veh = new Vehicle(this.rig, this.gear, chase.world, {}); this.veh.wideOwn = true; this.veh.cop = this; this.inp = IDLE; this.path = [];
     this.out = true; this.n = Cop.N = (Cop.N || 0) + 1; this.reset();
   }
   reset() { this.hurt = 0; this.wreck = 0; this.stun = 0; this.back = 0; this.stuck = 0; this.down = 0; this.look = 0; this.sees = false; this.seenT = 0; this.goal = null; this.far = 0; this.slot = 0; this.side = this.c.R() < 0.5 ? 1 : -1; this.ease = 0; this.lag = null; }
   get on() { return !this.out; }
-  place(x, z, h) { this.reset(); this.out = false; this.veh.place(x, z, h); this.veh.events.length = 0; const s = this.c.entry || 0; this.veh.v[0] = Math.sin(h) * s; this.veh.v[2] = -Math.cos(h) * s; this.veh._wall = null; }
+  place(x, z, h) { this.reset(); this.out = false; this.veh.place(x, z, h); this.veh.events.length = 0; this.flat = 0; this.tight = false; const s = this.c.entry || 0; this.veh.v[0] = Math.sin(h) * s; this.veh.v[2] = -Math.cos(h) * s; this.veh._wall = null; }
   // A hit, in hundredths of a patrol car: past what this car takes it is out of the chase. The officers inside are fine.
   take(k, by) { if (this.out || this.wreck) return false; this.hurt += k; if (this.hurt < this.rig.hp100) return false; this.wreck = 0.01; this.c.wrecked(this, by); return true; }
   // What the driver does now. T: what is chased: { x, z, vx, vz, v, r } or null (nobody in sight: `goal`, a place to go and look)
   drive(dt) {
     const v = this.veh, c = this.c, L = c.L, m = v.m; let fx = -m[6], fz = -m[8]; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl; const sp = v.fwdSpeed, x = v.p[0], z = v.p[2];
     if (this.wreck) { this.wreck += dt; return IDLE; } if (this.stun > 0) { this.stun -= dt; return { drive: 0, brake: 0.25, steer: this.inp.steer * 0.95, reverse: false, handbrake: false }; }
-    const P = c.known, tx = P.x, tz = P.z, d = Math.hypot(tx - x, tz - z), hunt = c.state === "chase";
+    if (this.flat > 0) this.flat -= dt; const P = c.known, tx = P.x, tz = P.z, d = Math.hypot(tx - x, tz - z), hunt = c.state === "chase" && !(c.jam > 0 && !this.sees);
     // the way there, looked up a few times a second; nearer than 45 m with nothing between them it drives straight at you
-    if ((this.look -= dt) <= 0) { this.look = 0.22 + 0.06 * (this.n % 3); this.direct = hunt && d < 45 && this._open(x, z, tx, tz) || d < 9; if (!this.direct) { if (hunt || !this.goal) this.far = c.roads.way(x, z, fx, fz, 130, this.path); else { const g = this.goal; if (Math.hypot(g.x - x, g.z - z) < 16) { this.goal = null; } this.far = d; this._to(g, x, z, fx, fz); } } else this.far = d; }
-    let ax, az, want, ld; const top = Math.min(c.pace, this.rig.vmax);
+    if ((this.look -= dt) <= 0) { this.look = 0.22 + 0.06 * (this.n % 3); this.direct = hunt && d < 45 && this._open(x, z, tx, tz) || d < 9; if (this.rig.w > 1.95) { const q = c.roads.near(x, z); this.tight = !!q && q.e.w <= NARROW; } if (!this.direct) { const cut = hunt && this.slot === 1 && c.level >= 3 && d > 45 && P.v > 9 && c.cutOff(); if (cut && Math.hypot(cut.x - x, cut.z - z) > 18) { this.far = d; this._to(cut, x, z, fx, fz); } else if (hunt || !this.goal) this.far = c.roads.way(x, z, fx, fz, 130, this.path); else { const g = this.goal; if (Math.hypot(g.x - x, g.z - z) < 16) { this.goal = null; } this.far = d; this._to(g, x, z, fx, fz); } } else this.far = d; }
+    let ax, az, want, ld, want0 = 99; const top = Math.min(c.pace, this.rig.vmax);
     if (this.direct) {
       // beside you, behind you, or in front of you: each car has a place to be, and once you are stopped they close in
       const T = P, tl = Math.hypot(T.fx, T.fz) || 1, ux = T.fx / tl, uz = T.fz / tl, slow = T.v < 5, half = T.r + this.rig.w / 2, S = this.slot, lead = clamp(d / 30, 0, 0.9) * (0.4 + 0.6 * L.ram);
@@ -137,7 +148,8 @@ export class Cop {
       else { ox = -T.L * 0.1; oz = (S & 1 ? -1 : 1) * half * 0.9; }
       ax = tx + ux * ox - uz * oz + T.vx * lead; az = tz + uz * ox + ux * oz + T.vz * lead;
       const gx = ax - x, gz = az - z, gap = gx * ux + gz * uz, gd = Math.hypot(gx, gz); ld = Math.max(3, gd);
-      want = slow ? Math.min(12, gd * 1.1 - 0.5) : clamp(T.v + gap * 0.55 * (0.4 + 0.6 * L.ram) + 1.5, 4, T.v + 4 + 9 * L.ram); if (slow && gd < 1.6) want = 0;
+      if (S === 1 && c.level >= 4 && !slow && (x - tx) * ux + (z - tz) * uz > T.L * 0.5) want0 = T.v * 0.78;      // (from level 4 on the one in front slows you down while the others close the box)
+      want = slow ? Math.min(12, gd * 1.1 - 0.5) : clamp(T.v + gap * 0.55 * (0.4 + 0.6 * L.ram) + 1.5, 4, T.v + 4 + 9 * L.ram); want = Math.min(want, want0); if (slow && gd < 1.6) want = 0;
       if (T.v > 6 && ux * fx + uz * fz < -0.4 && (tx - x) * fx + (tz - z) * fz > 0) want = Math.min(want, 2 + d * 0.16);      // you are coming straight at it: it slows and stands in your way, it does not meet you head on
       const e = Math.abs(wrap(Math.atan2(gx, -gz) - v.heading())); if (e > 0.5) want = Math.min(want, 4 + 10 / (0.3 + e));
     } else {
@@ -148,6 +160,7 @@ export class Cop {
       // what is in the lane ahead: go by on the side with more room
       const o = c.inWay(this, x, z, fx, fz, clamp(sp * 1.1, 8, 30)); if (o) { const s = o.side > 0 ? -1 : 1, k = o.w + this.rig.w / 2 + 0.5 - Math.abs(o.side), j = Math.min(1, ld / Math.max(4, o.f)); if (k > 0) { ax += -fz * s * k * j; az += fx * s * k * j; } if (o.v < sp && o.f < 4 + (sp - o.v) * 0.8 && Math.abs(o.side) < 1) want = Math.min(want, o.v + 4); }
     }
+    if (this.tight) want = Math.min(want, 6.5); if (this.flat > 0) want = Math.min(want, 8);      // (the big ones creep through an alley)
     // steering: the circle that goes through the point
     const err = wrap(Math.atan2(ax - x, -(az - z)) - v.heading()); let inp;
     if (this.back > 0) { this.back -= dt; return { drive: sp > 1 ? 0 : -1, brake: sp > 1 ? 1 : 0, steer: -Math.sign(err || 1) * (sp > 1 ? -1 : 1), reverse: sp <= 1, handbrake: false }; }
@@ -162,98 +175,126 @@ export class Cop {
 }
 
 // ---------------------------------------------------------------- the chase
-export const GOLD = { first: 1000000, more: 500000 }, LOAD_S = 2.6, LOAD_M = 7, LOST_S = 4, SPIKED_S = 14;
+export const LOST_S = 4, SPIKED_S = 14;
 const NEAR_M = 7.5, CHOP_S = 70, CHOP_OFF = 45, CHOP_UP = 42;
 export class Chase {
-  // o: { level, city (its grid of walls, sight, collide), world, data (streets, sights), seed, most (how many police cars at once), me() (the rig chased: a Vehicle), say(kind, text), safe (a child's drive: no arrest) }
+  // o: { level, city (its grid of walls, sight, collide), world, data (streets, sights), seed, most (how many police cars at once), me() (the rig chased: a Vehicle), say(kind, thing), safe (a child's drive: no arrest),
+  //   job, gadget, crew (ids, js/heist-jobs.js), habits (what the detective knows), plan: { door, exit, swap, second } (the planning table) }
   constructor(o) {
-    Object.assign(this, { city: o.city, world: o.world, me: o.me, tell: o.say || (() => {}), safe: !!o.safe, most: o.most || 5 }); this.L = POLICE_LEVELS[o.level] || POLICE_LEVELS.medium; this.R = rnd(o.seed || (Math.random() * 1e9)); this.roads = o.roads || new Roads(o.data.streets); if (!o.roads) this.roads.clear(o.city, o.world);
-    this.sights = (o.data.sights || []).map(s => ({ name: s[0], x: s[1], z: s[2] })); this.state = "go"; this.t = 0; this.heat = 0; this.top = 0; this.take = 0; this.bars = 0; this.load = 0; this.cool = 0; this.bust = 0; this.cops = []; this.blocks = []; this.wrecks = 0; this.hits = 0; this.pace = 20; this.fast = 0; this.unseen = 0; this.calls = []; this.blockT = 14; this.chop = null; this.chopT = 0; this.spiked = 0; this.known = { x: 0, z: 0, y: 0, vx: 0, vz: 0, v: 0, fx: 0, fz: -1, r: 1, L: 4.5 }; this.fieldT = 0; this.stash = []; this._w = []; this.entry = 0; this.lostAt = 0; this.escaped = 0;
+    Object.assign(this, { city: o.city, world: o.world, me: o.me, tell: o.say || (() => {}), safe: !!o.safe, most: o.most || 5, plan: Object.assign({ door: 1, exit: 0, swap: -1, second: "" }, o.plan) }); this.L = POLICE_LEVELS[o.level] || POLICE_LEVELS.medium; this.seed = o.seed || 1 + Math.floor(Math.random() * 1e6); this.R = rnd(this.seed);
+    this.sights = (o.data.sights || []).map(s => ({ name: s[0], x: s[1], z: s[2] })); this.jobId = o.job || "bank"; this.lay = o.lay || layout(new Roads(o.data.streets), this.sights, this.jobId, this.seed); this.roads = new Roads(o.data.streets); this.roads.clear(o.city, o.world);
+    this.state = "go"; this.t = 0; this.heat = 0; this.top = 0; this.take = 0; this.bars = 0; this.cool = 0; this.bust = 0; this.cops = []; this.mates = []; this.blocks = []; this.wrecks = 0; this.hits = 0; this.pace = 20; this.fast = 0; this.unseen = 0; this.calls = []; this.blockT = 14; this.chop = null; this.chopT = 0; this.spiked = 0; this.known = { x: 0, z: 0, y: 0, vx: 0, vz: 0, v: 0, fx: 0, fz: -1, r: 1, L: 4.5 }; this.fieldT = 0; this._w = []; this.entry = 0; this.lostAt = 0; this.escaped = 0;
+    this.used = {}; this.bonus = 0; this.masked = 0; this.tip = null; this.clouds = []; this.tacks = []; this.oil = this.world.spill = []; this.jam = 0; this.gadget = GADGETS[o.gadget] || GADGETS.none; this.shots = this.gadget.n; this.hold = 0; this.puff = 0; this.crew = (o.crew || []).slice(); this.quill = new Quill(this, o.habits); this.along = along; this.steerTo = steerTo;
+    this.ways = new Ways(this, this.lay, this.plan); this.job = makeJob(this, this._stand(this.lay)); const D = this.lay.doors[this.plan.door]; this.late = D ? D.late || 0 : 0;
   }
-  // Somewhere to begin: on a street by one of the sights, another each time. { x, z, h }, or null.
-  from() {
-    const R = this.roads, S = this.sights.map(s => ({ s, q: R.near(s.x, s.z) })).filter(a => a.q && a.q.e.w >= 6.5 && a.q.e.len >= 8 && this._open(a.q)); if (S.length < 3) return null; const { q } = S[Math.floor(this.R() * S.length)], e = q.e, dx = (R.x[e.b] - R.x[e.a]) / e.len, dz = (R.z[e.b] - R.z[e.a]) / e.len, k = q.u < 0.5 ? 1 : -1; return { x: q.x - dz * e.off, z: q.z + dx * e.off, h: Math.atan2(dx * k, -dz * k) };
+  // the job's places, moved onto streets that are clear
+  _stand(l) { const R = this.roads, W = this.world, go = (s, curb) => { const q = R.near(s.x, s.z); if (!q) return s; const e = q.e, far = Math.hypot(q.x - s.x, q.z - s.z), o = Object.assign({}, s, { off: e.off }); if (far > e.w / 2 + 3) { o.tx = (R.x[e.b] - R.x[e.a]) / e.len; o.tz = (R.z[e.b] - R.z[e.a]) / e.len; o.w = e.w; o.x = q.x; o.z = q.z; if (curb) { o.x -= o.tz * s.side * (e.w / 2 - 1.8); o.z += o.tx * s.side * (e.w / 2 - 1.8); } } if (curb && this.city.clear) { const p = this.city.clear(o.x, o.z, W.coarse(o.x, o.z) + 0.6, 1, 4); o.x = p[0]; o.z = p[1]; } return o; }; const shop = this.jobId === "bank" || this.jobId === "museum"; return Object.assign({}, l, { target: go(l.target, shop), sides: l.sides.map(s => go(s, true)), round: l.round.map(s => go(s)) }); }
+  side(s) { return s.side || 1; }
+  // the way from a spot to a place, without losing the police's own map of the way to you
+  go(g, x, z, fx, fz, path, far) { const R = this.roads, D = R.D, to = R.to, at = R.at; R.D = R._D2 || (R._D2 = new Float64Array(R.n)); R.to = R._t2 || (R._t2 = new Int32Array(R.n)); R.field(g.x, g.z, far); const d = R.way(x, z, fx, fz, 130, path); R.D = D; R.to = to; R.at = at; return d; }
+  // a closed way round through a list of places: flat [x, z, …], the first point again at the end, and nowhere straight back on itself
+  loop(L) {
+    const R = this.roads, N = [], used = new Set(); for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; R.field(b.x, b.z, 4000); const q = R.near(a.x, a.z); if (!q) continue; let k = R.D[q.e.a] < R.D[q.e.b] ? q.e.a : q.e.b; for (let n = 0; n < 400 && k >= 0; n++) { const l = N[N.length - 1]; if (l !== k) { const g = l === undefined ? null : R._by.get(l * 65536 + k); if (g && !used.has(g)) { used.add(g); R._cost(g, g.len * 7); } N.push(k); } k = R.to[k]; } }
+    for (const g of used) R._cost(g, g.len);      // (each leg keeps off the streets of the ones before, so that it goes round and not there and back)
+    for (let go = true; go && N.length > 4;) { go = false; for (let i = 0; i < N.length; i++) { const n = N.length, a = N[i], c = N[(i + 2) % n]; if (a === N[(i + 1) % n]) { N.splice((i + 1) % n, 1); go = true; break; } if (a === c) { const d = [(i + 1) % n, (i + 2) % n].sort((p, q) => q - p); for (const k of d) N.splice(k, 1); go = true; break; } } }
+    const P = []; N.forEach((k, i) => { const b = N[(i + 1) % N.length], g = R._by.get(k * 65536 + b), o = g ? g.a === k ? g.off : -g.off : 0, l = Math.hypot(R.x[b] - R.x[k], R.z[b] - R.z[k]) || 1; P.push(R.x[k] - (R.z[b] - R.z[k]) / l * o, R.z[k] + (R.x[b] - R.x[k]) / l * o); }); P.push(P[0], P[1]); return P;
   }
-  // enough streets round a place for the police to come down (not at the end of one nobody can reach: no police, no chase)
-  _open(q) { const R = this.roads; R.field(q.x, q.z, 400); let k = 0; for (const e of R.edges) { const d = Math.hypot(R.x[e.a] - q.x, R.z[e.a] - q.z); if (d > 60 && d < 215 && e.w >= 6.5 && e.len >= 8 && R.D[e.a] < 340) k++; } return k >= 24; }
-  // Where the gold is: beside a street near one of the city's sights, a few hundred metres off by road.
-  hide(n = 3) {
-    const v = this.me(), x = v.p[0], z = v.p[2], R = this.roads; R.field(x, z, 3000); const all = [];
-    for (const s of this.sights) { const q = R.near(s.x, s.z); if (!q) continue; const d = Math.min(R.D[q.e.a] + q.u * q.e.len, R.D[q.e.b] + (1 - q.u) * q.e.len); if (isFinite(d)) all.push({ s, q, d }); }
-    for (const a of all.slice()) if (all.length > 4 && !this._open(a.q)) all.splice(all.indexOf(a), 1);
-    const first = all.filter(a => a.d > 240 && a.d < 850), pool = first.length ? first : all.filter(a => a.d > 120).sort((a, b) => a.d - b.d).slice(0, 2), A = pool[Math.floor(this.R() * pool.length)] || all[0]; if (!A) return false;
-    const list = [A]; for (const a of all.filter(a => a !== A && a.d > 100).sort(() => this.R() - 0.5)) { if (list.length >= n) break; if (list.every(b => Math.hypot(a.q.x - b.q.x, a.q.z - b.q.z) > 170)) list.push(a); }
-    this.stash = list.map((a, k) => { const e = a.q.e, tx = (R.x[e.b] - R.x[e.a]) / e.len, tz = (R.z[e.b] - R.z[e.a]) / e.len, side = (a.s.x - a.q.x) * -tz + (a.s.z - a.q.z) * tx > 0 ? 1 : -1, off = side > 0 ? Math.max(0.5, e.hi - 1.6) : Math.min(-0.5, e.lo + 1.6), p = this.city.clear ? this.city.clear(a.q.x - tz * off, a.q.z + tx * off, this.world.coarse(a.q.x, a.q.z) + 0.6, 1, 4) : [a.q.x, a.q.z]; return { name: a.s.name, x: p[0], z: p[1], tx, tz, got: false, first: !k, worth: k ? GOLD.more : GOLD.first }; });
-    return true;
-  }
-  get gold() { return this.stash.find(s => !s.got) || null; }
+  // Where you begin: the way in that was planned. { x, z, h }, or null.
+  from() { const s = this.lay.doors[this.plan.door] || this.lay.doors[0]; if (!s) return null; const R = this.roads, q = R.near(s.x, s.z), e = q.e, dx = (R.x[e.b] - R.x[e.a]) / e.len, dz = (R.z[e.b] - R.z[e.a]) / e.len, T = this.job.goal() || this.lay.target; R.field(T.x, T.z, 4000); const k = R.D[e.b] < R.D[e.a] ? 1 : -1, u = clamp(q.u, 0.2, 0.8), x = R.x[e.a] + dx * e.len * u, z = R.z[e.a] + dz * e.len * u; return { x: x - dz * e.off, z: z + dx * e.off, h: Math.atan2(dx * k, -dz * k) }; }
+  begin() { this.job.place(); if (this.crew.includes("blocker")) this.mates.push(new Mate(this)); for (const m of this.mates) m.join(); }
   get on() { return this.state === "chase" || this.state === "search"; }
   get over() { return this.state === "away" || this.state === "busted"; }
   get level() { return Math.max(0, Math.min(5, Math.floor(this.heat))); }
-  // the next stash to show: the nearest one left
-  next() { const v = this.me(); let b = null, bd = Infinity; for (const s of this.stash) if (!s.got) { const d = Math.hypot(s.x - v.p[0], s.z - v.p[2]); if (d < bd) { bd = d; b = s; } } return b; }
+  get bags() { return this.bars; }
+  // ---- what the job tells
+  alarm(at) {
+    if (this.state !== "go") return; const v = this.me(), x = v.p[0], z = v.p[2]; this.state = "chase"; this.heat = this.L.start; this.top = this.level; this.t = 0; this.unseen = 0; this.lostAt = 0; this.seen = false; const K = this.known; K.x = x; K.z = z; this.roads.field(x, z); this.calls = []; this._callAll(2.5 + this.late); this.tell("alarm", at);
+  }
+  // Something is on board: worth so much, and so heavy. Each one makes them angrier.
+  bag(worth, kg, at) {
+    this.take += worth; this.bars++; const v = this.me(); weigh(v, kg); this.kg = (this.kg || 0) + kg; this.tell("bag", { worth, at }); if (this.state === "go") { if (!at.quiet) this.alarm(at); return; } if (!this.on) return;
+    this.heat = Math.min(this.L.most + 0.99, this.heat + 0.15); this.top = Math.max(this.top, this.level); this.unseen = Math.min(this.unseen, 0); if (this.state === "search") { this.state = "chase"; this.known.x = v.p[0]; this.known.z = v.p[2]; }
+  }
+  // Lost them with nothing on board: they give up, and the job is still there.
+  _calm() { this.state = "go"; this.heat = 0; this.cool = this.bust = 0; this.calls = []; for (const c of this.cops) c.out = true; this.blocks = []; this.tip = null; if (this.chop) this.chop.home = true; this.job.calm(); this.tell("calm"); }
+  mark(k) { this.used[k] = (this.used[k] || 0) + 1; }
+  // Gone from under their noses: a new color, another rig. They look for what you were.
+  _vanish(k) { const K = this.known, v = this.me(); K.x = v.p[0]; K.z = v.p[2]; K.v = 0; this.state = "search"; this.cool = Math.min(0.9, this.cool + k); this.searchT = 0; this.unseen = 5; this.seen = false; this._eye = 1; this.masked = 30; for (const c of this.cops) { c.sees = false; c.goal = null; } }
+  // A spot ahead of you on the street you are on, for the car that means to be there first.
+  cutOff() { if (this._ct === undefined || this.t - this._ct > 0.8) { const v = this.me(), s = Math.hypot(v.v[0], v.v[2]); this._ct = this.t; const A = s > 6 ? this.roads.ahead(v.p[0], v.p[2], v.v[0] / s, v.v[2] / s, clamp(s * 5, 60, 140), 20) : []; this._cut = A.length ? A[A.length - 1] : null; } return this._cut; }
+  // ---- the gadget
+  use() {
+    if (!this.shots || this.hold > 0 || this.over || this.safe && !this.on) return false; const g = this.gadget.id, v = this.me(), m = v.m, at = k => [v.p[0] + m[6] * (v.tailZ + k), v.p[2] + m[8] * (v.tailZ + k)]; this.shots--; this.hold = this.gadget.hold; this.mark("gadget");
+    if (g === "smoke") this.puff = 1.3; else if (g === "oil") { const p = at(1.6); this.oil.push({ x: p[0], z: p[1], r: 2.8, t: 45 }); } else if (g === "tacks") { const p = at(1.4); this.tacks.push({ x: p[0], z: p[1], h: v.heading(), r: 2.5, t: 40, n: 3 }); } else if (g === "jammer") { this.jam = 12; this.calls = this.calls.map(t => t + 12); } this.tell("gadget", g); return true;
+  }
+  _gadgets(dt) {
+    const v = this.me(), wise = this.quill.on("gadget"); if (this.hold > 0) this.hold -= dt; if (this.jam > 0 && (this.jam -= dt) <= 0) this.tell("radio"); if (this.puff > 0) { this.puff -= dt; if ((this._pf = (this._pf || 0) - dt) <= 0) { this._pf = 0.16; this.clouds.push({ x: v.p[0] + v.m[6] * (v.tailZ + 1), y: v.p[1], z: v.p[2] + v.m[8] * (v.tailZ + 1), r: 1.5, t: 11 }); } }
+    for (const q of this.clouds) { q.t -= dt; q.r = Math.min(5.2, q.r + dt * 3.5) * (q.t < 2 ? 1 - dt * 0.4 : 1); } this.clouds = this.clouds.filter(q => q.t > 0); for (const q of this.tacks) q.t -= dt; this.tacks = this.tacks.filter(q => q.t > 0 && q.n > 0); for (let i = this.oil.length - 1; i >= 0; i--) if ((this.oil[i].t -= dt) <= 0) this.oil.splice(i, 1);
+    for (const c of this.cops) { if (c.out || c.wreck) continue; const x = c.veh.p[0], z = c.veh.p[2], sp = Math.abs(c.veh.fwdSpeed), met = (q, r, k) => { if (Math.hypot(q.x - x, q.z - z) > r) return false; const S = c.met || (c.met = new Set()); if (S.has(q)) return false; S.add(q); if (S.size > 40) S.clear(); return !(wise && this.R() < 0.6) && sp > k; };
+      for (const q of this.clouds) if (q.r > 3 && met(q, q.r * 0.8, 6)) { c.stun = Math.max(c.stun, 0.55); c.inp = Object.assign({}, c.inp, { steer: (this.R() - 0.5) * 0.9 }); } for (const q of this.oil) if (met(q, q.r + 0.8, 5)) { c.stun = Math.max(c.stun, 1.5); c.veh.w[1] += (this.R() < 0.5 ? -1 : 1) * 2.4; this.tell("slip", c); } for (const q of this.tacks) if (met(q, q.r + 0.6, 2)) { q.n--; c.flat = 14; c.stun = Math.max(c.stun, 0.4); c.take(45, "tacks"); this.tell("tacked", c); } }
+  }
+  // smoke between two points
+  foggy(ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1; for (const q of this.clouds) { const u = clamp(((q.x - ax) * dx + (q.z - az) * dz) / l2, 0, 1); if (Math.hypot(q.x - ax - dx * u, q.z - az - dz * u) < q.r * 0.75) return true; } return false; }
 
   // Every physics step, after the chased rig has moved.
   step(dt) {
-    const v = this.me(); if (!this.cops.length && !this.blocks.length) return; const W = this._w; W.length = 0; W.push(v); for (const c of this.cops) if (!c.out) { c.inp = c.drive(dt); c.veh.step(dt, c.inp); trunks(c.veh, this.world); W.push(c.veh); }
+    const v = this.me(), J = this.job; this.ways.step(dt); J.step(dt); const W = this._w; W.length = 0; W.push(v, ...J.bodies, ...this.ways.junk); for (const q of J.drives()) this.city.collide(q, q.rig.w * 0.5); for (const c of this.mates) if (!c.out) { c.inp = c.drive(dt); c.veh.step(dt, c.inp); trunks(c.veh, this.world); W.push(c.veh); } for (const c of this.cops) if (!c.out) { c.inp = c.drive(dt); c.veh.step(dt, c.inp); trunks(c.veh, this.world); W.push(c.veh); }
     for (const b of this.blocks) for (const q of b.cars) { const a = q.v; q.p[0] += a[0] * dt; q.p[2] += a[2] * dt; q.yaw += q.w[1] * dt; const s = Math.hypot(a[0], a[2]), k = s > 1e-3 ? Math.max(0, s - 7 * dt) / s : 0; a[0] *= k; a[2] *= k; a[1] = 0; q.w[1] *= Math.exp(-dt * 3.2); this._turn(q); }
-    for (let i = 0; i < W.length; i++) { const a = W[i]; for (let j = i + 1; j < W.length; j++) { const h = touch(a, W[j]); if (h > 1.5) this._met(a, W[j], h); } for (const b of this.blocks) for (const q of b.cars) { const h = touch(a, q); if (h > 2) { b.hit = true; if (a === v) { this.hits++; a._hit((h - 1.5) * 3, "rig"); this.tell("crash", h); } else if (a.cop) a.cop.stun = Math.max(a.cop.stun, 0.5); } } }
-    for (const c of this.cops) if (!c.out) { const q = c.veh; this.city.collide(q, c.rig.w * 0.55); for (const e of q.events) if (e.type === "hit" && e.kind !== "rig" && e.amount > 22) c.take((e.amount - 22) * 0.9, "wall"); q.events.length = 0; if (!isFinite(q.p[0] + q.p[1] + q.p[2])) { c.out = true; q.place(0, 0, 0); } }
+    for (let i = 0; i < W.length; i++) { const a = W[i]; if (a.scrap) continue; for (let j = i + 1; j < W.length; j++) { if (a.tram && (W[j].tram || W[j].scrap)) continue; const h = touch(a, W[j]); if (h > 1.5) this._met(a, W[j], h); } for (const b of this.blocks) for (const q of b.cars) { const h = touch(a, q); if (h > 2) { b.hit = true; if (a === v) { this.hits++; a._hit((h - 1.5) * 3, "rig"); this.tell("crash", h); } else if (a.cop && !a.cop.mate) a.cop.stun = Math.max(a.cop.stun, 0.5); } } }
+    for (const c of [...this.cops, ...this.mates]) if (!c.out) { const q = c.veh; this.city.collide(q, c.rig.w * 0.55); for (const e of q.events) if (e.type === "hit" && e.kind !== "rig" && e.amount > 22) c.take((e.amount - 22) * 0.9, "wall"); q.events.length = 0; if (!isFinite(q.p[0] + q.p[1] + q.p[2])) { c.out = true; q.place(0, 0, 0); } }
     if (this.blocks.length) this._spikes(v);
   }
   _turn(q) { const s = Math.sin(q.yaw), k = Math.cos(q.yaw); q.m[0] = k; q.m[2] = s; q.m[6] = -s; q.m[8] = k; }
   // Two rigs met: what it does to the police car in it, by how hard it was and who is heavier.
   _met(a, b, h) {
-    const v = this.me(), mine = a === v ? b : b === v ? a : null;
+    const v = this.me(), mine = a === v ? b : b === v ? a : null, L = a.loot ? a : b.loot ? b : null; if (L) { const q = L === a ? b : a; if (q === v) { L.loot.take_(Math.max(0, h - 1.5) * 11 * clamp(v.mass / 2600, 0.75, 2.2)); v._hit((h - 1.5) * 2, "rig"); this.hits++; this.tell("crash", h); } else if (q.cop && q.cop.mate) L.loot.take_(Math.max(0, h - 2) * 8); return; }
+    if (a.tram || b.tram || a.scrap || b.scrap) { const q = a.tram || a.scrap ? b : a; if (q === v) { v._hit((h - 1.5) * 3, "rig"); this.hits++; this.tell("crash", h); } else if (q.cop && !q.cop.mate) { q.cop.take(Math.max(0, h - 3) * 5, "own"); q.cop.stun = Math.max(q.cop.stun, 0.5); } return; }
+    { const A = a.cop, B = b.cop, M = A && A.mate ? A : B && B.mate ? B : null; if (M) { const q = M === A ? B : A; if (q && !q.mate) { q.take(Math.max(0, h - 1.5) * 7, "mate"); q.stun = Math.max(q.stun, Math.min(1.6, 0.25 + h * 0.13)); this.tell("block!", q); } return; } }
     if (mine && mine.cop) { const c = mine.cop, k = clamp(v.mass / mine.mass, 0.55, 4); c.take(Math.max(0, h - 2.5) * 5.5 * k, "ram"); if (h * k > 5) c.stun = Math.max(c.stun, Math.min(1.8, h * k * 0.11)); v._hit((h - 1.5) * 3, "rig"); this.hits++; this.tell("crash", h); if (this.on && h > 4) this.heat = Math.min(this.L.most + 0.99, this.heat + 0.02); return; }
     for (const q of [a, b]) if (q.cop && h > 5) { q.cop.take((h - 5) * 3, "own"); q.cop.stun = Math.max(q.cop.stun, 0.3); }
   }
   wrecked(c, by) { c.by = by; if (by !== "wall" && by !== "roll" && by !== "own") this.wrecks++; if (this.on && by !== "wall" && by !== "own") this.heat = Math.min(this.L.most + 0.99, this.heat + 0.2); this.tell("wreck", c); this.calls.push(9 + this.R() * 7); }
   // A weapon's hit on one of ours (js/heist.js hands it over): k in hundredths of a patrol car.
-  struck(veh, k) { const c = veh && veh.cop; if (c) { if (!c.out && !c.wreck) { c.stun = Math.max(c.stun, 0.35); c.take(k, "gun"); } return true; } const h = this.chop; if (h && veh === h.body) { h.hurt += k; if (h.hurt > 220 && !h.home) { h.home = true; this.tell("chopdown"); } return true; } return false; }
+  struck(veh, k) { if (veh && veh.loot) { veh.loot.take_(k * 0.8); return true; } const c = veh && veh.cop; if (c && c.mate) return true; if (c) { if (!c.out && !c.wreck) { c.stun = Math.max(c.stun, 0.35); c.take(k, "gun"); } return true; } const h = this.chop; if (h && veh === h.body) { h.hurt += k; if (h.hurt > 220 && !h.home) { h.home = true; this.tell("chopdown"); } return true; } return false; }
 
   // Once a frame of the game's clock.
   update(dt) {
-    const v = this.me(), x = v.p[0], z = v.p[2], sp = Math.hypot(v.v[0], v.v[2]), ground = this.world.coarse(x, z), up = v.p[1] - v.cgH - ground; if (this.over) { this.endT = (this.endT || 0) + dt; this._chopper(dt); return; }
+    const v = this.me(), x = v.p[0], z = v.p[2], sp = Math.hypot(v.v[0], v.v[2]), ground = this.world.coarse(x, z), up = v.p[1] - v.cgH - ground; this._gadgets(dt); if (this.masked > 0) this.masked -= dt; if (this.over) { this.endT = (this.endT || 0) + dt; this._chopper(dt); return; }
     this.fast = Math.max(sp, this.fast - dt * 1.1); this.flying = up > 5 ? (this.flying || 0) + dt : 0;
-    if (this.state === "go" || this.on) this._loading(dt, x, z, sp, up); if (!this.on) return;
+    if (!(this.ways.inGarage > 8)) this.job.update(dt, x, z, sp, up); this.ways.update(dt, x, z, sp, up); if (!this.on) return;
     this.t += dt; const L = this.L;
     // how hot it is: it climbs with the time they have you in sight
-    const was = this.level; if (this.state === "chase") this.heat = Math.min(L.most + 0.99, this.heat + dt / (L.climb * (0.8 + 0.2 * this.heat))); if (this.level > was) { this.tell("heat", HEAT_SAID[this.level]); } this.top = Math.max(this.top, this.level);
+    const was = this.level; if (this.state === "chase") this.heat = Math.min(L.most + 0.99, this.heat + dt / (L.climb * (0.8 + 0.2 * this.heat))); if (this.level > was) { this.tell("heat", HEAT_SAID[this.level]); } this.top = Math.max(this.top, this.level); this.quill.update(dt, x, z, sp); this.inAlley = this.ways.alley(x, z);
     // who can see you
-    if ((this._eye = (this._eye || 0) - dt) <= 0) { this._eye = 0.2; let any = false; const still = sp < 1.2 && !this.flying, R = this.state === "chase" ? L.see * 1.25 : still ? Math.min(34, L.see * 0.42) : L.see, ty = v.p[1] - v.cgH + Math.min(1.5, v.rig.roof * 0.8);
+    if ((this._eye = (this._eye || 0) - dt) <= 0) { this._eye = 0.2; let any = false; const still = sp < 1.2 && !this.flying, dim = (this.inAlley ? 0.6 : 1) * (this.masked > 0 && this.state === "search" ? 0.4 : 1), R = dim * (this.state === "chase" ? L.see * 1.25 : still ? Math.min(34, L.see * 0.42) : L.see), ty = v.p[1] - v.cgH + Math.min(1.5, v.rig.roof * 0.8);
       for (const c of this.cops) { c.sees = false; if (c.out || c.wreck) continue; const d = Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z); if (d > R * (up > 5 ? 1.5 : 1)) continue; if (this.state === "search" && d > 14) { const m = c.veh.m, k = ((x - c.veh.p[0]) * -m[6] + (z - c.veh.p[2]) * -m[8]) / d; if (k < 0.1) continue; }      // (searching, they look where they are going)
-        c.sees = sees(this.city, c.veh.p[0], c.veh.p[1] + 0.7, c.veh.p[2], x, ty, z); any = any || c.sees; }
-      const h = this.chop; if (h) { h.sees = false; const d = Math.hypot(h.p[0] - x, h.p[2] - z); if (!h.home && d < (this.state === "chase" ? 110 : still ? 34 : 60)) { h.sees = sees(this.city, h.p[0], h.p[1], h.p[2], x, ty, z); any = any || h.sees; } } this.seen = any; }
-    if (this.seen) { this.unseen = 0; this.lostAt = this.t; if (this.state === "search") { this.state = "chase"; this.cool = 0; this.tell("spotted"); for (const c of this.cops) c.goal = null; } } else this.unseen += dt; if (this.t < this.L.hot) this.unseen = Math.min(this.unseen, 0);      // (right after the alarm everybody in the street is on the phone: no slipping away unseen before they are even there)
-    if (this.state === "chase" && this.unseen > LOST_S) { this.state = "search"; this.cool = 0; this.searchT = 0; this.tell("lost"); for (const c of this.cops) c.goal = null; }
+        c.sees = !this.foggy(c.veh.p[0], c.veh.p[2], x, z) && sees(this.city, c.veh.p[0], c.veh.p[1] + 0.7, c.veh.p[2], x, ty, z); any = any || c.sees; }
+      const h = this.chop; if (h) { h.sees = false; const d = Math.hypot(h.p[0] - x, h.p[2] - z); if (!h.home && d < (this.state === "chase" ? 110 : still ? 34 : 60)) { h.sees = !(this.jam > 0) && !this.foggy(x, z, x, z) && sees(this.city, h.p[0], h.p[1], h.p[2], x, ty, z); any = any || h.sees; } } this.seen = any; }
+    if (this.tip && (this.tip.t -= dt) <= 0) { const K = this.known; if (this.state === "search") { K.x = this.tip.x; K.z = this.tip.z; this.searchT = 0; for (const c of this.cops) c.goal = null; this.tell("tip"); } this.tip = null; }
+    if (this.seen) { this.masked = 0; this.unseen = 0; this.lostAt = this.t; if (this.state === "search") { this.state = "chase"; this.cool = 0; this.tell("spotted"); for (const c of this.cops) c.goal = null; } } else this.unseen += dt; if (this.t < this.L.hot) this.unseen = Math.min(this.unseen, 0);      // (right after the alarm everybody in the street is on the phone: no slipping away unseen before they are even there)
+    if (this.state === "chase" && this.unseen > (this.jam > 0 ? 1.6 : LOST_S)) { this.state = "search"; this.cool = 0; this.searchT = 0; this.tell("lost"); for (const c of this.cops) c.goal = null; }
     // what they know: where you are while you are in sight (a moment late), then where you were
     { const K = this.known, lag = Math.min(1, dt / Math.max(dt, L.slow * 0.5)); if (this.state === "chase") { K.x += (x - K.x) * (Math.abs(x - K.x) + Math.abs(z - K.z) > 30 ? 1 : lag); K.z += (z - K.z) * (Math.abs(x - K.x) + Math.abs(z - K.z) > 30 ? 1 : lag); K.vx = v.v[0]; K.vz = v.v[2]; K.v = sp; K.y = v.p[1]; K.fx = sp > 3 ? v.v[0] : -v.m[6]; K.fz = sp > 3 ? v.v[2] : -v.m[8]; K.r = Math.max(v.halfTrack + 0.12, v.rig.w / 2); K.L = v.L; } else { K.vx = K.vz = K.v = 0; } }
     if ((this.fieldT -= dt) <= 0) { this.fieldT = this.state === "chase" ? 0.45 : 2; this.roads.field(this.known.x, this.known.z); }
     // nobody's car is given more than it has, but they drive to your pace: a little quicker than you have lately gone
     this.pace = clamp(Math.max(13, this.fast) * L.pace + (this.state === "chase" ? 4 : 0), 15, 72);
-    if (this.state === "search") { this.searchT += dt; const still = sp < 1.2 && !this.flying; this.hiding = still; this.cool += dt * (still ? 1.5 : 1) / (L.cool * (0.72 + 0.14 * this.heat)); this.seek = this.searchT < 6 ? "go" : "near"; if (this.cool >= 1) return this._end("away"); this._search(); }
+    if (this.state === "search") { this.searchT += dt; const still = sp < 1.2 && !this.flying; this.hiding = still; this.cool += dt * (still ? 1.5 : 1) * (this.crew.includes("lookout") ? 1.12 : 1) / (L.cool * (0.72 + 0.14 * this.heat)); this.seek = this.searchT < 6 ? "go" : "near"; if (this.cool >= 1) return this.bars ? this._end("away") : this._calm(); this._search(); }
     this._units(dt, x, z); this._slots(x, z); this._blocks(dt, x, z, sp, v); this._chopper(dt);
     // the arrest
     let n = 0; for (const c of this.cops) if (!c.out && !c.wreck && Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z) < NEAR_M + v.L / 2 - 2) n++; this.close = n;
     if (n && sp < 2 && up < 2.5 && !this.safe) this.bust += dt / L.bust * (1 + 0.3 * (n - 1)); else this.bust = Math.max(0, this.bust - dt / 2); if (this.bust >= 1) return this._end("busted");
     if (this.spiked > 0 && (this.spiked -= dt) <= 0) { for (const w of v.wheels) if (w.spk) { w.spk = false; w.flat = false; } this.tell("air"); }
   }
-  _end(how) { this.state = how; this.endT = 0; for (const w of this.me().wheels) if (w.spk) { w.spk = false; w.flat = false; } this.tell(how); }
-  _loading(dt, x, z, sp, up) {
-    let at = null; for (const s of this.stash) if (!s.got && (s.first || this.on) && Math.hypot(s.x - x, s.z - z) < LOAD_M) at = s; this.at = at; if (!at || sp > 1.8 || up > 4) { this.load = Math.max(0, this.load - dt); return; }
-    this.load += dt / (at.first ? LOAD_S : LOAD_S * 0.75); if (this.load < 1) return; this.load = 0; at.got = true; this.take += at.worth; this.bars++;
-    if (this.state === "go") { this.state = "chase"; this.heat = this.L.start; this.top = this.level; this.t = 0; this.unseen = 0; this.lostAt = 0; this.seen = false; const K = this.known; K.x = x; K.z = z; this.roads.field(x, z); this.calls = []; this._callAll(1.2); this.tell("alarm", at); } else { this.heat = Math.min(this.L.most + 0.99, this.heat + 0.6); this.unseen = Math.min(this.unseen, 0); if (this.state === "search") { this.state = "chase"; this.known.x = x; this.known.z = z; } this.tell("more", at); this.top = Math.max(this.top, this.level); }
-  }
+  _end(how) { if (this.over) return; this.state = how; this.endT = 0; weigh(this.me(), -(this.kg || 0)); this.kg = 0; const C = this.job.cond; this.haul = this.take; if (C != null) this.take *= C; this.take *= 1 + this.bonus; this.cut = this.take * 0.1 * this.crew.length; this.take = Math.round((this.take - this.cut) / 1000) * 1000; for (const w of this.me().wheels) if (w.spk) { w.spk = false; w.flat = false; } this.tell(how); }
   // ---- who is out
-  _roster() { const H = HEAT[Math.max(1, this.level)]; let a = H.cars.slice(0, Math.max(1, Math.min(this.most, H.cars.length - (this.level > 1 ? this.L.fewer : 0)))); if (this.L.fewer && this.level >= 4) a = [...a.slice(0, -1), "heavy"]; return a; }
+  _roster() { const H = HEAT[Math.max(1, this.level)]; let a = H.cars.slice(0, Math.max(1, Math.min(this.most, H.cars.length - (this.level > 1 ? this.L.fewer : 0)))); if (this.L.fewer && this.level >= 4) a = [...a.slice(0, -1), "heavy"]; for (let k = Math.floor((this.bars - 1) / 3) - this.L.fewer; k > 0 && a.length < this.most; k--) a.push("pursuit"); return a; }      // (and one more for every three things after the first)
   _callAll(t) { const n = this._roster().length; for (let i = 0; i < n; i++) this.calls.push(t + i * 2.2); }
   _units(dt, x, z) {
     const R = this._roster(), live = this.cops.filter(c => !c.out); for (let i = this.calls.length - 1; i >= 0; i--) this.calls[i] -= dt;
     // one that is out of it, or left far behind, goes home; its place is taken by another
     for (const c of live) { const d = Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z); c.down = c.veh.upY < 0.35 ? c.down + dt : 0; if (c.down > 2.2 && !c.wreck) c.take(999, "roll"); if (c.wreck) { if (c.wreck > 8 && d > 70 || c.wreck > 30 && d > 25) c.out = true; } else if (d > 330 || d > 150 && this.state === "chase" && !c.sees && (c.gone = (c.gone || 0) + dt) > 6) { c.out = true; c.gone = 0; } else if (d < 150) c.gone = 0; }
     const up = live.filter(c => !c.wreck && !c.out); if (up.length + this.calls.length < R.length) this.calls.push(2 + this.R() * 3);
-    if (up.length >= R.length) { this.calls = this.calls.filter(t => t > 0); return; } const k = this.calls.findIndex(t => t <= 0); if (k < 0) return;
+    if (this.jam > 0) return; if (up.length >= R.length) { this.calls = this.calls.filter(t => t > 0); return; } const k = this.calls.findIndex(t => t <= 0); if (k < 0) return;
     const have = {}; for (const c of up) have[c.kind] = (have[c.kind] || 0) + 1; const want = R.find(q => { if (have[q] > 0) { have[q]--; return false; } return true; }) || R[0];
     let c = this.cops.find(c => c.out && c.kind === want); if (!c) { if (this.cops.filter(c => c.out === false).length >= this.most + 2) return; this.cops.push(c = new Cop(this, want)); this.tell("unit", c); } if (this._send(c, x, z)) this.calls.splice(k, 1); else this.calls[k] = 0.7;
   }
@@ -274,18 +315,18 @@ export class Chase {
   // Anything in the lane ahead of a police car: { f how far, side (+ right), w half its width, v its speed along }, the nearest.
   inWay(c, x, z, fx, fz, far) {
     let best = null; const take = (ox, oz, w, vx, vz) => { const dx = ox - x, dz = oz - z, f = dx * fx + dz * fz; if (f < 2 || f > far || best && f > best.f) return; const s = -dx * fz + dz * fx; if (Math.abs(s) > w + c.rig.w / 2 + 0.4) return; best = { f, side: s, w, v: vx * fx + vz * fz }; };
-    for (const q of this.cops) if (q !== c && !q.out) take(q.veh.p[0], q.veh.p[2], 1, q.veh.v[0], q.veh.v[2]); const T = this.city.traffic; if (T) for (const q of T.cars) if (q.on) take(q.x, q.z, 1, q.tx * q.v, q.tz * q.v); for (const b of this.blocks) for (const q of b.cars) take(q.p[0], q.p[2], 1.9, 0, 0); return best;
+    for (const q of this.cops) if (q !== c && !q.out) take(q.veh.p[0], q.veh.p[2], 1, q.veh.v[0], q.veh.v[2]); const T = this.city.traffic; if (T) for (const q of T.cars) if (q.on) take(q.x, q.z, 1, q.tx * q.v, q.tz * q.v); for (const b of this.blocks) for (const q of b.cars) take(q.p[0], q.p[2], 1.9, 0, 0); for (const q of this.job.bodies) take(q.p[0], q.p[2], 1.4, q.v[0], q.v[2]); for (const q of this.ways.junk) take(q.p[0], q.p[2], 2.2, 0, 0); return best;
   }
   // ---- roadblocks and spike strips: across the street you are on, far enough ahead to do something about it
   _blocks(dt, x, z, sp, v) {
     for (let i = this.blocks.length - 1; i >= 0; i--) { const b = this.blocks[i]; b.t += dt; const d = Math.hypot(b.x - x, b.z - z), behind = (b.x - x) * v.v[0] + (b.z - z) * v.v[2] < 0; if (d > 260 || d > 90 && behind && b.t > 8) { this.blocks.splice(i, 1); this.tell("unblock", b); } }
-    const H = HEAT[Math.max(1, this.level)]; if (!H.block || this.state !== "chase" || sp < 7 || this.flying || (this.blockT -= dt) > 0 || this.blocks.length > 1) return;
-    const far = clamp(sp * 6.5, 85, 190), A = this.roads.ahead(x, z, v.v[0] / sp, v.v[2] / sp, far + 30, 10).filter(a => a.d > far * 0.72 && a.end > 7 && a.w > 6.4); if (!A.length) { this.blockT = 1.5; return; }
-    const a = A[Math.floor(this.R() * A.length)], spikes = !!H.spikes && this.R() < 0.55, gap = this.R() < 0.5 ? 1 : -1; this.blockT = 17 + this.R() * 12 - this.level; const room = a.hi - a.lo, mid = (a.lo + a.hi) / 2, L = 4.96, cars = [], b = { x: a.x, z: a.z, tx: a.tx, tz: a.tz, t: 0, cars, strip: null, hit: false, spikes };
+    const H = HEAT[Math.max(1, this.level)]; if (!H.block && !this.trap || this.jam > 0 || this.state !== "chase" || sp < 7 || this.flying || (this.blockT -= dt) > 0 || this.blocks.length > 1) return;
+    const far = clamp(sp * 6.5, 85, 190) * (this.crew.includes("lookout") ? 1.15 : 1), A = this.roads.ahead(x, z, v.v[0] / sp, v.v[2] / sp, far + 30, 10).filter(a => a.d > far * 0.72 && a.end > 7 && (a.w > NARROW || this.trap && a.w > 5)); if (!A.length) { this.blockT = 1.5; return; }
+    const a = A[Math.floor(this.R() * A.length)], slim = a.w <= NARROW, spikes = slim || !!H.spikes && this.R() < 0.55, gap = this.R() < 0.5 ? 1 : -1; this.blockT = 17 + this.R() * 12 - this.level; const room = a.hi - a.lo, mid = (a.lo + a.hi) / 2, L = 4.96, cars = [], b = { x: a.x, z: a.z, tx: a.tx, tz: a.tz, t: 0, cars, strip: null, hit: false, spikes };
     // one car across a narrow street, two across a wide one; always room to squeeze by on one side
     const spot = (off, turn) => { const px = a.x - a.tz * off, pz = a.z + a.tx * off, heavy = this.level >= 4 && !cars.length; cars.push(this._parked(px, pz, Math.atan2(a.tx, -a.tz) + Math.PI / 2 + turn, heavy)); };
     if (!spikes) { const w = Math.max(2.6, room * 0.24), side = gap; if (room > 13) { spot(mid - side * (room / 2 - L / 2 - 0.3), 0.18 * side); spot(mid - side * (room / 2 - L * 1.5 - 0.9), -0.14 * side); } else spot(mid - side * Math.max(0.2, room / 2 - L / 2 - 0.1), 0.15 * side); b.gap = w; }
-    else { spot(mid - gap * (room / 2 - 1.2), Math.PI / 2 + 0.1); const len = Math.min(room * 0.62, 9), c = mid + gap * (room / 2 - len / 2 - 0.6) * 0.55; b.strip = { ax: a.x - a.tz * (c - len / 2) - a.tx * 6, az: a.z + a.tx * (c - len / 2) - a.tz * 6, bx: a.x - a.tz * (c + len / 2) - a.tx * 6, bz: a.z + a.tx * (c + len / 2) - a.tz * 6 }; }
+    else { if (!slim) spot(mid - gap * (room / 2 - 1.2), Math.PI / 2 + 0.1); this.trap = false; const len = Math.min(room * (slim ? 0.75 : 0.62), 9), c = mid + gap * (room / 2 - len / 2 - 0.6) * 0.55; b.strip = { ax: a.x - a.tz * (c - len / 2) - a.tx * 6, az: a.z + a.tx * (c - len / 2) - a.tz * 6, bx: a.x - a.tz * (c + len / 2) - a.tx * 6, bz: a.z + a.tx * (c + len / 2) - a.tz * 6 }; }
     this.blocks.push(b); this.tell("block", b);
   }
   _parked(x, z, yaw, heavy) { const kind = heavy ? "heavy" : Math.floor(x + z) & 1 ? "suv" : "patrol", r = COPS[kind], L = r.wb + r.fo + r.ro, q = { block: true, kind, p: [x, this.world.coarse(x, z) + 0.6, z], v: [0, 0, 0], w: [0, 0, 0], yaw, m: [1, 0, 0, 0, 1, 0, 0, 0, 1], body: [L / 2, L / 2, r.w / 2], L, halfTrack: 0.85, cgH: 0.6, a: 9, rig: { roof: r.roof, w: r.w }, noseZ: -L / 2, tailZ: L / 2, mass: r.mass, inv: 1 / r.mass, Iy: r.mass * 2.3 }; this._turn(q); return q; }
@@ -309,5 +350,37 @@ export class Chase {
   }
   // put them out of reach of a rig that has been set back on its wheels: nobody is stood on top of it
   spread() { const v = this.me(); for (const c of this.cops) if (!c.out && Math.hypot(c.veh.p[0] - v.p[0], c.veh.p[2] - v.p[2]) < 7) { c.stun = 1.5; c.back = 1; } }
-  result() { return { how: this.state, gold: this.state === "away" ? this.take : 0, had: this.take, bars: this.bars, time: this.t, heat: this.top, wrecks: this.wrecks, level: this.L.id }; }
+  result() { return { how: this.state, gold: this.state === "away" ? this.take : 0, had: this.haul == null ? this.take : this.haul, cut: this.cut || 0, bonus: this.bonus, cond: this.job.cond, job: this.jobId, used: Object.assign({}, this.used), bars: this.bars, time: this.t, heat: this.top, wrecks: this.wrecks, level: this.L.id }; }
+  // ---- changing rigs in the middle of it: the city is loaded again with the other one, and this is what goes along
+  save() { return { seed: this.seed, heat: this.heat, top: this.top, t: this.t, take: this.take, bars: this.bars, kg: this.kg || 0, wrecks: this.wrecks, cool: this.cool, used: this.used, shots: this.shots, job: this.job.save(), paint: this.ways.paint.map(s => s.cool), said: [...this.quill.said] }; }
+  resume(k) { this.job.resume(k.job); Object.assign(this, { heat: k.heat, top: k.top, t: k.t, take: k.take, bars: k.bars, wrecks: k.wrecks, used: k.used, shots: k.shots }); this.ways.swap = null; this.ways.paint.forEach((s, i) => { s.cool = k.paint[i] || 0; }); for (const q of k.said) this.quill.said.add(q); weigh(this.me(), k.kg); this.kg = k.kg; this.calls = []; this._callAll(6); this._vanish(0); this.cool = k.cool; }
+  dispose() { this.ways.dispose(); this.world.spill = null; }
+}
+// What is on board makes the rig heavier: slower away, longer to stop, harder to turn.
+function weigh(v, kg) { if (!kg || !v.mass) return; const k = (v.mass + kg) / v.mass; v.mass += kg; v.inv = 1 / v.mass; v.Ix *= k; v.Iy *= k; v.Iz *= k; }
+
+// ---------------------------------------------------------------- the detective: what you did on earlier jobs, she is ready for on this one
+class Quill {
+  constructor(c, habits) { this.c = c; this.list = learned(habits).slice(0, 3); this.said = new Set(); this.sly = 0; }
+  // has she an answer to that, at this point of the chase? One from level 3, two from level 4, all she knows at level 5; a level sooner on Hard.
+  on(k) { const i = this.list.indexOf(k); return i >= 0 && this.c.top + (this.c.L.id === "hard" ? 1 : 0) - 2 > i; }
+  update(dt) {
+    for (const k of this.list) if (this.on(k) && !this.said.has(k)) { this.said.add(k); this.c.tell("quill", TRICKS[k].said); if (k === "scaffold") this.c.ways.scaffolds.forEach((s, i) => { if (i % 2 === 0 && s.t < 0) s.gone = true; }); return; }
+    if (this.c.inAlley && this.on("alley") && this.c.state === "chase" && (this.sly -= dt) <= 0) { this.sly = 20; this.c.trap = true; this.c.blockT = 0; }
+  }
+  get name() { return QUILL; }
+}
+
+// ---------------------------------------------------------------- a computer driver on your side, who gets in their way
+class Mate extends Cop {
+  constructor(c) { super(c, "suv", RIG["ford-bronco"]); this.mate = true; this.pt = 0; this.foe = null; }
+  join() { const c = this.c, v = c.me(), R = c.roads, h = v.heading(), x = v.p[0] - Math.sin(h) * 14, z = v.p[2] + Math.cos(h) * 14, q = R.near(x, z, [Math.sin(h), -Math.cos(h)]); if (q) this.place(q.x - (R.z[q.e.b] - R.z[q.e.a]) / q.e.len * q.e.off, q.z + (R.x[q.e.b] - R.x[q.e.a]) / q.e.len * q.e.off, h); }
+  take() { return false; }
+  drive(dt) {
+    const c = this.c, v = this.veh, m = v.m, me = c.me(), fl = Math.hypot(m[6], m[8]) || 1, fx = -m[6] / fl, fz = -m[8] / fl, x = v.p[0], z = v.p[2], sp = v.fwdSpeed, d = Math.hypot(me.p[0] - x, me.p[2] - z), spd = Math.hypot(me.v[0], me.v[2]); if (v.upY < 0.3) { this.down += dt; if (this.down > 2) { this.down = 0; this.join(); } } if (this.stun > 0) this.stun -= dt;
+    if (d > 190) { this.far2 = (this.far2 || 0) + dt; if (this.far2 > 5 && c._send(this, me.p[0], me.p[2])) this.far2 = 0; } else this.far2 = 0;
+    if ((this.pt -= dt) <= 0) { this.pt = 0.3; let b = null, bd = 60; for (const q of c.cops) if (!q.out && !q.wreck) { const a = Math.hypot(q.veh.p[0] - x, q.veh.p[2] - z), k = Math.hypot(q.veh.p[0] - me.p[0], q.veh.p[2] - me.p[2]); if (k < 70 && a < bd && this._open(x, z, q.veh.p[0], q.veh.p[2])) { bd = a; b = q; } } this.foe = b; if (!b) c.go({ x: me.p[0], z: me.p[2] }, x, z, fx, fz, this.path, 1500); }
+    let ax, az, want; const f = this.foe; if (f && !f.out && !f.wreck) { const q = f.veh, t = clamp(Math.hypot(q.p[0] - x, q.p[2] - z) / 25, 0, 0.9); ax = q.p[0] + q.v[0] * t; az = q.p[2] + q.v[2] * t; want = Math.hypot(q.v[0], q.v[2]) + 6; } else { if (d < 13) { ax = x + fx * 9; az = z + fz * 9; want = Math.min(spd, d - 6); } else { if (!this.path.length) return IDLE; const q = along(v, this.path, Math.min(38, spd + 4 + d * 0.15), 5.8); ax = q.x; az = q.z; want = q.want; } const o = c.inWay(this, x, z, fx, fz, clamp(sp * 1.1, 8, 26)); if (o) { const s = o.side > 0 ? -1 : 1, k = o.w + this.rig.w / 2 + 0.5 - Math.abs(o.side), j = Math.min(1, Math.hypot(ax - x, az - z) / Math.max(4, o.f)); if (k > 0) { ax += -fz * s * k * j; az += fx * s * k * j; } } }
+    const err = wrap(Math.atan2(ax - x, -(az - z)) - v.heading()); if (Math.abs(err) > 0.7) want = Math.min(want, 7); if (this.back > 0) { this.back -= dt; return { drive: sp > 1 ? 0 : -1, brake: sp > 1 ? 1 : 0, steer: -Math.sign(err || 1), reverse: sp <= 1, handbrake: false }; } if (Math.abs(sp) < 0.8 && want > 2) { if ((this.stuck += dt) > 1) { this.stuck = 0; this.back = 1.2; } } else this.stuck = 0; return steerTo(v, err, Math.hypot(ax - x, az - z), want);
+  }
 }

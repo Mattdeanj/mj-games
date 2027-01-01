@@ -25,7 +25,7 @@ export const COPS = {
 //   climb s of chase to the next heat level · start, most the heat levels · fewer cars than the full table
 export const POLICE_LEVELS = {
   easy: { id: "easy", name: "Easy", lat: 5, slow: 0.6, ram: 0.3, see: 75, bust: 9, cool: 14, hot: 24, climb: 62, start: 1, most: 4, fewer: 1, pace: 0.94 },
-  medium: { id: "medium", name: "Medium", lat: 6.3, slow: 0.3, ram: 0.6, see: 95, bust: 6, cool: 15, hot: 34, climb: 52, start: 1, most: 5, fewer: 0, pace: 1 },
+  medium: { id: "medium", name: "Medium", lat: 6.3, slow: 0.3, ram: 0.6, see: 95, bust: 7, cool: 15, hot: 34, climb: 58, start: 1, most: 5, fewer: 0, pace: 1 },
   hard: { id: "hard", name: "Hard", lat: 7.8, slow: 0.12, ram: 1, see: 115, bust: 4.5, cool: 19, hot: 45, climb: 36, start: 2, most: 5, fewer: 0, pace: 1.06 }
 };
 // Who is out at each heat level (index 1 to 5). block: roadblocks; spikes: strips laid across the street; chopper: the helicopter.

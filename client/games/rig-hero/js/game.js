@@ -1221,7 +1221,7 @@ export class Game {
   }
   // Night and day, whenever the driver likes. The Playground has lamps of its own to switch with it.
   setNight(on) { if (this.hunted) return; if (this.play) this.play.night(on); else { this.night.set(on); this.hud.sync(); } }
-  toggleNight() { if (this.hunted) return this.hunted.press(); if (!this.arena) this.setNight(!this.night.on); }
+  toggleNight() { if (this.hunted) return this.hunted.press(); if (this.heist && this.heist.press()) return; if (!this.arena) this.setNight(!this.night.on); }
   // The traction control switch (On, Sport, Off) and launch control: the driver's choice, kept between runs and rigs.
   _aids(veh) { veh.aidMode = Math.max(0, Math.min(2, this.settings.aids | 0)); veh.launchOn = !this.settings.launchOff; }
   // The drag strip or a lap circuit: traction and launch control have keys of their own on the driving screen there (hud.js).
