@@ -5850,6 +5850,15 @@ Estimated, no road test found: K5 with the 350 (12.5, from 11.9 for the 400 V8),
 Batpod, RB1, Delta S4. The Cybertruck's quarter mile and the redline of some rigs are from memory. The DB5's and Grenadier's low `PULL` shares stand for
 gross ratings and losses together. Consequences of real gearing: the Grave Digger is out of revs at 72 mph (it did 156; low range still runs to its old 90), the Unimog at 66, the Humvee at 76.
 
+Climbing (owner, 2026-12-30, a Land Cruiser on a hill in first or second: "with full throttle, was not letting me get up to redline"). Altitude was
+already in (`altK`: about a quarter less at 8,000 ft without a turbo, 6% with one). Two things were wrong. The box changed on speed alone, so on a
+climb it held a tall gear at 2,200 rpm where a real automatic kicks down; now, floored in high range, the driving model tells it what holding the speed takes
+(`box.need`) and it takes the lower gear when that pulls harder, and does not change up into one that could not hold the speed (`CLIMB_*`
+in `js/gearbox.js`). And the power share set for 0 to 60 also cut the pull on steep hills: leaning on a climb nothing is being spun up, so half of what
+it holds back returns as the hill takes more of the push (`CLIMB_EFF` in `js/physics.js`). Floored up a 12% dirt grade at sea level the 80 Series
+went from 34 mph in second at 2,260 rpm to 43 mph in first at 5,200. In high range a steep hill at altitude still bogs these rigs down: that is what 4L is
+for. Low range is untouched. Check: `tests/climb.mjs` (nine rigs, four grades, sea level and 8,000 ft).
+
 Checks: `tests/acceleration.mjs` holds every rig to the table (5% or 0.2 s) and checks that no gear is taken back, revs do not sag and changes come near the redline.
 `tests/engine-output.mjs` allows for `PULL`; `tests/loose-gears.mjs` expects the G-Class in third at about 58 mph on pavement (its real second); `tests/tuning.mjs` times
 deeper gears to 15 mph, since by 30 the FJ40 on 5.29s has had to change twice.
