@@ -7,6 +7,7 @@ export const TUNNEL_H = 5.6;      // road to ceiling, m
 import * as THREE from "../vendor/three.module.min.js";
 import { Street } from "./street.js";
 import { Speedway } from "./speedway.js";
+import { Airfield } from "./airfield.js";
 
 function canvas(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
 
@@ -15,7 +16,7 @@ export class Track {
     this.high = view && view.full;
     this.world = world; const P = world.meta.paved, n0 = world.lapN, RO = P.rail ?? 3.3;
     // Keep the asphalt clear of the terrain mesh. Rig visuals share this offset on the road.
-    world.trackLift = 0.07;
+    world.trackLift = P.flush ? 0.04 : 0.07;      // (`flush`: the course is laid out on an airfield's own paving, which is the ground)
     // A public road over a mountain (`road`, the Transfăgărășan): a centre line, no kerbs and no start line, a barrier
     // only on the side the bake found a drop (`rails`: 1 left, 2 right at each path point), none drawn under cover.
     const RD = this.road = !!P.road, WALL = RD && !P.raceday, RM = P.rails || null, cover = new Uint8Array(n0 + 1);
@@ -28,6 +29,9 @@ export class Track {
     const g = this.group = new THREE.Group(); scene.add(g);
     let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const road = canvas(512, 512, x => {
+      if (P.flush) {      // only the rubber laid down along it, and the grit swept to its edges: the paving under it shows
+        const g = x.createLinearGradient(0, 0, 512, 0); [[0, 0], [0.16, 0.03], [0.34, 0.3], [0.5, 0.2], [0.66, 0.3], [0.84, 0.03], [1, 0]].forEach(([u, a]) => g.addColorStop(u, "rgba(16,16,18," + a + ")")); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 26; i++) { const u = 90 + R() * 320, w = 3 + R() * 7; x.fillStyle = "rgba(10,10,12," + (0.04 + R() * 0.09) + ")"; x.fillRect(u, 0, w, 512); } return; }
       x.fillStyle = RD ? "#5f6062" : "#313236"; x.fillRect(0, 0, 512, 512);      // a mountain road: sun-bleached, pale grey
       for (let i = 0; i < 5200; i++) { const v = (RD ? 74 : 34) + R() * 40 | 0; x.fillStyle = "rgba(" + v + "," + v + "," + (v + 3) + ",.55)"; x.fillRect(R() * 512, R() * 512, 1 + R() * 2, 1 + R() * 2); }
       // the darker band tyres have laid down, patches, and the white lines at each edge
@@ -49,7 +53,7 @@ export class Track {
     if (stone) stone.wrapS = stone.wrapT = THREE.RepeatWrapping;
     const off = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 };
     this.mats = [
-      new THREE.MeshStandardMaterial({ map: road, roughness: 0.86, metalness: 0, ...off }),
+      new THREE.MeshStandardMaterial({ map: road, roughness: 0.86, metalness: 0, ...off, ...(P.flush ? { transparent: true, depthWrite: false } : {}) }),
       new THREE.MeshStandardMaterial({ map: kerb, roughness: 0.7, ...off, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }),
       new THREE.MeshStandardMaterial({ map: rail, roughness: 0.45, metalness: 0.7, side: THREE.DoubleSide }),
       new THREE.MeshStandardMaterial({ color: 0x5d6166, roughness: 0.6, metalness: 0.5 }),
@@ -99,8 +103,8 @@ export class Track {
     { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.84, 0.09), this.mats[3], posts.length / 3), M = new THREE.Matrix4();
       for (let i = 0; i < posts.length / 3; i++) { M.makeTranslation(posts[i * 3], posts[i * 3 + 1], posts[i * 3 + 2]); im.setMatrixAt(i, M); } im.frustumCulled = false; g.add(im); this.posts = im; }
     // the start and finish line: a chequered band across the road
-    if (!RD) { const t = canvas(256, 32, x => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? "#111" : "#f2f2ee"; x.fillRect(i * 16, j * 16, 16, 16); } });
-      const i = world.startS ? Math.round(world.startS / world.meta.pathStep) : 3, m = new THREE.Mesh(new THREE.PlaneGeometry(HW(i) * 2, 1.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
+    if (!RD) { const t = canvas(256, 32, x => { if (P.flush) { x.fillStyle = "#e9e8e2"; x.fillRect(0, 0, 256, 32); return; } for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? "#111" : "#f2f2ee"; x.fillRect(i * 16, j * 16, 16, 16); } });
+      const i = world.startS ? Math.round(world.startS / world.meta.pathStep) : 3, m = new THREE.Mesh(new THREE.PlaneGeometry(HW(i) * 2, P.flush ? 0.5 : 1.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
       m.position.set(px[i], Y(i) + 0.085, pz[i]); m.rotation.y = Math.atan2(tx[i], tz[i]); g.add(m); this.mats.push(m.material); }
     if (P.tunnel) for (const [s0, s1] of P.tunnel) this._tunnel(px, pz, ps, tx, tz, Y, n, s0, s1, HW);
     if (P.bores && view) for (const b of P.bores) this._lid(b, view, px, pz, tx, tz, Y);
@@ -112,7 +116,7 @@ export class Track {
     if (P.sea != null) this._sea(P.sea, world);
     if (P.pools) this._pools(P.pools, world);
     if (P.boats && P.boats.length) this._boats(P.boats, P.sea || 0);
-    if (P.stands || P.speedway) this.street = new (P.speedway ? Speedway : Street)(this, world, { px, pz, ps, tx, tz, Y, n, HW, RO, bank });
+    if (P.stands || P.speedway) this.street = new (P.speedway ? P.speedway.airfield ? Airfield : Speedway : Street)(this, world, { px, pz, ps, tx, tz, Y, n, HW, RO, bank });
     else if (P.side && P.side.length && !P.raceday) this._side(P.side, world);      // a hill climb's buildings are drawn with the rest of its race day (js/raceday.js)
   }
   // A gravel road (`paved.gravel`): graded stone worn pale and smooth where the wheels go, loose between them and at the
