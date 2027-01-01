@@ -22,4 +22,9 @@ const at = (v, d, secs, x = {}) => { let m = [0, 0]; for (let t = 0; t < secs; t
   const a = at(lo, 1, 4)[0], b = at(hi, 1, 4)[0], c = at(n, 1, 4)[0]; check(b < a * 0.85 && b > a * 0.5, `at 13,100 ft ${b.toFixed(0)} hp against ${a.toFixed(0)}`); check(c > a * 1.2, `with Nitrous ${c.toFixed(0)} hp`); }
 { const v = rig("jeep-wrangler-jl", ASPHALT, 20); at(v, 1, 1); v.stalled = 2; at(v, 1, 0.2); v.output(o); check(o[0] === 0, "stalled: " + o[0] + " hp"); }
 { const v = rig("jeep-wrangler-jl", ASPHALT, 0); v.setTC("4H"); let m = 0; for (let t = 0; t < 4; t += DT) { v.step(DT, { drive: -1, brake: 0, steer: 0, reverse: true, handbrake: false }); v.output(o); m = Math.max(m, o[0]); } check(m > 100, "in reverse up to " + m.toFixed(0) + " hp"); }
+// Where the maker's own rpm for peak power is known (hpAt in js/rigs.js) the curve peaks there, and it never peaks far below where it could.
+{ const { curveOf } = await import("../js/powertrain.js"), { engineOf, SWAPS } = await import("../js/rigs.js");
+  for (const [n, e] of [...Object.keys(RIG).map(id => [id, engineOf(RIG[id], [])]), ...SWAPS.map(s => [s.id, engineOf(RIG.humvee, ["eng-" + s.id])])]) if (e.hpAt) {
+    const c = curveOf(e); let top = 0, at = 0; for (let x = 0.1; x <= 1.0001; x += 0.005) if (c.pn(x) > top + 1e-4) { top = c.pn(x); at = x; }
+    check(Math.abs(at * e.red - e.hpAt) < e.red * 0.035 && Math.abs(c.xP * e.red - e.hpAt) < 1 && top > 0.998, `${n.padEnd(20)} peak power at ${Math.round(at * e.red)} rpm (real ${e.hpAt}), redline ${e.red}`); } }
 if (bad) { console.log(bad + " failed."); process.exit(1); } console.log("Engine output check passed.");

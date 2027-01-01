@@ -186,6 +186,7 @@ export class PadUI {
       if (i === p.yes) { const f = this._at(); if (f && scope.contains(f)) f.click(); else this._move(scope, "down"); }
       else if (i === p.no || i === 9) this._back(scope);
       else if ((i === 4 || i === 5) && scope === this.app.menu && scope.querySelector(".places")) { const P = [...scope.querySelectorAll(".place")], at = P.findIndex(b => b.hasAttribute("aria-current")), b = P[at + (i === 5 ? 1 : -1)]; if (b) b.click(); return; }      // from one main menu to the next
+      else if ((i === 4 || i === 5) && scope.classList.contains("at-lot")) { const t = [...scope.querySelectorAll(".lot-tab")], k = t.findIndex(e => e.getAttribute("aria-pressed") === "true"); if (t.length) t[(k + (i === 5 ? 1 : -1) + t.length) % t.length].click(); }      // the garage's tabs
       else if (i === 4 || i === 5) this._scroller(scope).scrollBy({ top: (i === 5 ? 0.7 : -0.7) * innerHeight });
     }
     // the D-pad or the left stick, with a repeat while it is held
