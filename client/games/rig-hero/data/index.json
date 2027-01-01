@@ -466,5 +466,17 @@
   "biome": "prairie",
   "elevMax": 284,
   "approx": false
+ },
+ "p2": {
+  "id": "p2",
+  "length": 1356,
+  "gain": 0,
+  "lidar": 0,
+  "bytes": 876437,
+  "lat": -1.35,
+  "lon": -77.9,
+  "biome": "jungle",
+  "elevMax": 701,
+  "approx": false
  }
 }
