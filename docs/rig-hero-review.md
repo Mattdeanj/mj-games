@@ -720,3 +720,12 @@ Tried: a police chase in both cities with the blocks around the start flattened 
 Left as it is: "Try again" after a chase is the same drive, so what was broken stays broken; Painted Gap's buildings and the arenas cannot be broken.
 Seen on the way, older than this and live: with Stock capability (the default since 2026-12-28, `f78f75e9`) Grave Digger has both axles locked and turns at 1.1 rad/s at most,
 so the arena never counts a donut or a cyclone (it asks for 1.5), and `tests/arena.mjs` fails at that one line. Either freer axles for it or a lower limit in `js/arena.js`: the owner's choice.
+
+## 2027-01-01, 10:45 Denver: breakable traffic (1a97b060) and the heist menu's music (PR 204, 4ac609a4)
+
+PR 204: read, loudness and loops measured against the older tunes, six menu checks. Clear as it was.
+Traffic, mended:
+- Kestrel punching a car to pieces before any shot had been fired stopped the game with an error: the ruins had not yet looked up what stands where (`Ruin.struck`).
+- Going round a wreck, cars went through parked cars in Boston and through those coming the other way. `Traffic._past` now looks for room first; they wait if there is none.
+  Three minutes with twelve wrecks in Boston: a car inside something solid in 493 of 15,000 looks before, 0 after; inside another car 4 before, 0 after; inside a wreck 312 before, 12 after. Salt Lake City: 13 inside another before, 0 after.
+Left: in Salt Lake City a car still brushes a wreck that lies askew (70 of 15,000 looks, 129 before).

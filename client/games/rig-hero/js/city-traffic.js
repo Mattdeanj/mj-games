@@ -60,6 +60,16 @@ export class Traffic {
 
   // Every car there is to drive round: those that drive, and the burnt ones that stand where they were hit
   get all() { return this.wrecks.length ? this.cars.concat(this.wrecks) : this.cars; }
+  // Is there room beside the wreck q for c, `off` from its lane? now: how far to the right of the car the wreck is. Nothing solid there, and nobody coming the other way through it
+  _past(c, q, now, off) {
+    const k = off - c.off, G = this.city.grid;      // (swinging out and back in takes some ten metres at either end)
+    for (let e = -11; e <= 11; e += 2) { const w = off * Math.min(1, (13 - Math.abs(e)) / 8) - c.off - now, x = q.x - c.tz * w + c.tx * e, z = q.z + c.tx * w + c.tz * e;
+      for (let i = -1; i <= 1; i += 2) for (let j = -1; j <= 1; j += 2) { const g = G.get((Math.floor((x + i * 1.2) / 16) + 32768) * 65536 + Math.floor((z + j * 1.2) / 16) + 32768); if (!g) continue;
+        for (let n = 0; n < g.dot.length; n += 4) if (Math.hypot(g.dot[n] - x, g.dot[n + 1] - z) < g.dot[n + 2] + 0.85 && Math.hypot(g.dot[n] - q.x, g.dot[n + 1] - q.z) > 1.5) return false;
+        for (let n = 0; n < g.seg.length; n += 7) { const a = g.seg[n + 2] - g.seg[n], b = g.seg[n + 3] - g.seg[n + 1], t = Math.max(0, Math.min(1, ((x - g.seg[n]) * a + (z - g.seg[n + 1]) * b) / (a * a + b * b || 1))); if (Math.hypot(g.seg[n] + a * t - x, g.seg[n + 1] + b * t - z) < 1) return false; } } }
+    if (Math.abs(k) > 0.6) for (const o of this.cars) if (o !== c && o.on && o.tx * c.tx + o.tz * c.tz < -0.5) { const dx = o.x - c.x, dz = o.z - c.z, f = dx * c.tx + dz * c.tz; if (f > 0 && f < 34 && Math.abs(dz * c.tx - dx * c.tz - k) < 2) return false; }
+    return true;
+  }
   // A car is gone from the street; its place among the cars is free for another, somewhere out of sight
   drop(c) { this._free(c); c.on = false; c.lane = c.link = null; c.hit = null; }
   // where a lane is at s (s runs the way the lane drives), with the way it points
@@ -155,10 +165,12 @@ export class Traffic {
         const f = dx * c.tx + dz * c.tz, side = Math.abs(dx * c.tz - dz * c.tx), hl = (q.L || 4.6) / 2;
         if (f > (c.wait > 5 ? hl + 1.5 : 0) && f < 34 && side < (c.wait > 5 ? 1.5 : 2.3)) { const away = Math.max(0, q.v[0] * c.tx + q.v[2] * c.tz); room = Math.min(room, f - hl + 2.4 + away * 1.2); if (f < hl + 5.5 && away < 1) { room = 0; c.rig = true; } } }
       // a wreck in its lane: slow down and go round it, on the side with more room
-      let round = null; for (const q of this.wrecks) { const dx = q.x - c.x, dz = q.z - c.z; if (Math.abs(dx) > 28 || Math.abs(dz) > 28) continue;
+      let round = null; c.stuck = false; for (const q of this.wrecks) { const dx = q.x - c.x, dz = q.z - c.z; if (Math.abs(dx) > 28 || Math.abs(dz) > 28) continue;
         const f = dx * c.tx + dz * c.tz, now = dz * c.tx - dx * c.tz, l = now + c.off; if (f < -6 || f > 28 || Math.abs(l) > 2.4) continue;
-        round = l >= 0 ? l - 2.5 : l + 2.5; want = Math.min(want, 4.5); if (f > 0 && f < 11 && Math.abs(now) < 1.8) room = Math.min(room, f); }
-      if (round !== null && c.still > 14 && dR > 30) { this.drop(c); continue; }
+        const a = l >= 0 ? l - 2.5 : l + 2.5, b = l >= 0 ? l + 2.5 : l - 2.5, go = this._past(c, q, now, a) ? a : this._past(c, q, now, b) ? b : null;
+        want = Math.min(want, f > 0 && f < 14 && Math.abs(now) < 2 ? 2.6 : 4.5); if (go === null) { if (f > 0) room = Math.min(room, f); } else { round = go; if (f > 0 && f < 11 && Math.abs(now) < 1.8) room = Math.min(room, f); }
+        if (f > 0) c.stuck = true; }
+      if (c.stuck && c.still > 14 && dR > 30) { this.drop(c); continue; }
       if (c.hold > 0) { c.hold -= dt; if (c.wait < 5) room = 0; }
       // held up by the rig for a while: pull over to the right to let it by, and swing back once it has gone
       // (after five seconds it drives on unless the rig is square in front; after 25 it gives up and is taken away)

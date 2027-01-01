@@ -86,7 +86,7 @@ export class Ruin {
   // A giant puts its weight on whatever is under it. way: which way it goes.
   tread(p, r, way) { if (this.off) return; for (const o of this._near(p[0], p[2], r)) if (o.r && Math.hypot(o.x - p[0], o.z - p[2]) < r + o.r && p[1] < o.y + o.h + 2) this._break(o, way, { flat: true }); for (const c of this._cars(p[0], p[2], r + 1.5)) if (p[1] < this._moving(c).y + 2) this._wreck(c, way, true); this._trunks(p[0], p[2], r, (t, L, i) => this._tree(t, L[i], L[i + 1], 999, way)); }
   // A car that drives was struck by something that found it by itself (a fist, a pulse of Meridian's laser).
-  struck(c, k, way, by) { if (this.off || this._theirs(by) || !c.on) return; this._hurt(this._moving(c), k, way); }
+  struck(c, k, way, by) { if (!this.cells) this._index(); if (this.off || this._theirs(by) || !c.on) return; this._hurt(this._moving(c), k, way); }
 
   hit(p, dmg, r, way = null, solid = false) {
     const [x, y, z] = p, out = (X, Z) => { const a = X - x, b = Z - z, l = Math.hypot(a, b); return l > 0.3 ? [a / l, 0, b / l] : way || [1, 0, 0]; }, k = d => 1 - 0.75 * clamp(d / r, 0, 1); let walls = [];
