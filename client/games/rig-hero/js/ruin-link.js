@@ -2,7 +2,7 @@
 // driver who has been here longest sends all there is. It goes over the relay that the digging uses (js/earth-link.js), under a number of its own.
 import { trailNo } from "./remote.js";
 export const RUIN = -11;      // (-8 digging, -9 Hunted, -10 a heist: js/net.js)
-const NEWS = 0, ASK = 1, ALL = 2, MOST = 380, GAP = 0.2, LONG = { 0: 1, 1: 6, 2: 6, 3: 2, 4: 2 }, no = id => +String(id).replace(/\D/g, "") || 0;      // LONG: how many numbers each kind of news has
+const NEWS = 0, ASK = 1, ALL = 2, MOST = 380, GAP = 0.2, LONG = { 0: 1, 1: 6, 2: 6, 3: 2, 4: 2, 5: 5 }, no = id => +String(id).replace(/\D/g, "") || 0;      // LONG: how many numbers each kind of news has
 
 export class RuinLink {
   constructor(game, ruin) { this.g = game; this.r = ruin; this.net = game.net; const w = game.world; this.place = trailNo(w.meta.place || w.meta.id); this.out = []; this.t = 0; this.net.onRuin = this._on = (from, a) => { try { this.take(from, a); } catch (e) { console.error(e); } }; this.asks = this.net.drivers.length ? 4 : 0; this.wait = 0; this.got = new Set(); this._ask(); }
