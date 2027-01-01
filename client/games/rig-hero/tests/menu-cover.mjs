@@ -27,10 +27,13 @@ const VIEWS = [
 ];
 const POSTERS = "a.save.arenaList = false; a.goTo('derby'); tap('Arena'); await until(() => a.eventView && a.eventView.stage && a.eventView.stage.up && a.eventView.stage.settled);", DRUM = "document.querySelector('.bill-post').click(); await until(() => a.menu.dataset.step === 'land' && a.eventView.stage.settled);", GATE = "tap('To the gate');";
 // name -> what opens it, run in the page with a = the game, tap(words) = press the key that says so
+// a made-up Logitech G920: its page is another one than a controller's
+const RIM = "const G = { id: 'Logitech G920 Driving Force Racing Wheel USB (Vendor: 046d Product: c262)', index: 0, connected: true, mapping: '', axes: [0, 1, 1, 0, 0, 1, 0, 0, 0, 1.2857], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) }, was = navigator.getGamepads.bind(navigator); window.padsBack = () => { navigator.getGamepads = was; window.padsBack = null; }; navigator.getGamepads = () => [G]; ";
 const MENU = {
   "camp": "a.goTo('crawl')", "racing": "a.goTo('race')", "demolition": "a.goTo('derby')",
   "ways to play": "a.goTo('crawl'); tap('Ways to play')",
   "how to drive": "a.how()", "settings": "a.home(); a.settingsSheet()", "controller": "a.home(); a.settingsSheet(); a.padUI.sheet()", "friends": "a.home(); a.onlineSheet()", "friends online": "a.home(); a.params.set('server', 'http://127.0.0.1:9'); a.onlineSheet(); a.params.delete('server')", "logbook": "a.home(); a.logbook()",
+  "steering wheel": RIM + "a.home(); a.settingsSheet(); await until(() => a.padUI.pads.poll() && a.padUI.pads.rim); a.padUI.sheet(); await until(() => document.querySelector('.pad-test') && /Clutch/.test(a.sheet.textContent))",
   "garage lot": "a.garage()", "garage lot, long name": "a.save.rig = 'ford-bronco-raptor' in RIG ? 'ford-bronco-raptor' : a.save.rig; a.save.fav = ['jeep-wrangler-jl', 'kestrel', 'm1-abrams']; a.garage()",
   "garage lot, heavy": "a.save.rig = 'm1-abrams'; a.garage(false, null, null, null, 'heavy')", "garage shop": "a.garage(); tap('Mods')", "garage shop, gear": "a.garage(); tap('Gear')", "garage shop, reset": "a.garage(); tap('Mods'); tap('Reset to factory')",
   "garage from racing": "a.goTo('race'); tap('Garage')", "garage from demolition": "a.goTo('derby'); tap('Garage')",
@@ -114,7 +117,7 @@ const check = async (page, touch, list, before) => {
     await page.setViewportSize({ width: w, height: h }); await page.evaluate(([sa, pad]) => { const r = document.documentElement.style; ["t", "r", "b", "l"].forEach((k, i) => r.setProperty("--safe-" + k, sa[i] + "px")); window.__rh.padUI.show && 0; document.body.classList.toggle("pad", !!pad); }, [safe, pad]);
     for (const [name, code] of Object.entries(list)) {
       if (!want(name)) continue; let out; screens++;
-      try { await page.evaluate(before); await page.evaluate(([c, pad]) => new (Object.getPrototypeOf(async function () {}).constructor)("a", "g", "RIG", c + "; await new Promise(r => setTimeout(r, 60)); document.body.classList.toggle('pad', " + !!pad + ");")(window.__rh, window.__rh.game, window.__RIG), [code, pad]); await page.waitForTimeout(80); out = await page.evaluate(process.env.WORDS ? words : measure); } catch (e) { out = ["did not open: " + String(e.message).split("\n")[0]]; }
+      try { await page.evaluate(() => window.padsBack && window.padsBack()); await page.evaluate(before); await page.evaluate(([c, pad]) => new (Object.getPrototypeOf(async function () {}).constructor)("a", "g", "RIG", c + "; await new Promise(r => setTimeout(r, 60)); document.body.classList.toggle('pad', " + !!pad + ");")(window.__rh, window.__rh.game, window.__RIG), [code, pad]); await page.waitForTimeout(80); out = await page.evaluate(process.env.WORDS ? words : measure); } catch (e) { out = ["did not open: " + String(e.message).split("\n")[0]]; }
       if (SHOTS && (out.length || process.env.SHOTS_ALL)) await page.screenshot({ path: SHOTS + "/" + (name + "_" + view).replace(/[^a-z0-9_-]+/gi, "-") + ".png" });
       if (out.length) bad++; for (const o of out) { const k = name + " | " + o; if (!seen.has(k)) seen.set(k, []); seen.get(k).push(view); }
     }
