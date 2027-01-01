@@ -737,6 +737,8 @@ body.pad .d-hero, body.pad .d-crawl, body.pad .acts-fold { position: relative; }
 body.pad .acts-fold { position: sticky; } .acts-fold .pad-tag { top: -7px; right: -3px; }
 .d-tc .pad-tag { top: 44%; right: auto; left: 2px; }      /* over the 4L mark, clear of the lever */
 .shifter > .pad-tag { top: -9px; right: 4px; } .nosb .pad-tag { top: -4px; right: -4px; }
+.nosb.fireb .pad-tag { top: -9px; left: 50%; right: auto; transform: translateX(-50%); }      /* above the ring, so the weapon's name stays readable */
+.key:not(.acts-fold) .pad-tag { position: static; margin-left: 5px; }      /* the gear and gadget keys: after the name */
 .pad-toast { position: fixed; left: 50%; top: calc(10px + var(--safe-t, 0px)); transform: translate(-50%, -8px); z-index: 60; max-width: calc(100% - 24px); padding: 7px 14px; border-radius: 8px; background: rgba(20, 17, 13, .94); border: 1px solid var(--amber); color: var(--bone); font: 500 14px var(--body); text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
 .pad-toast.show { opacity: 1; transform: translate(-50%, 0); }
 /* focus you can see from the couch */
@@ -761,6 +763,7 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .sheet-box h3 { margin: 4px 0 0; font: 700 20px var(--display); letter-spacing: .04em; text-transform: uppercase; }
 .pad-binds { display: grid; gap: 4px; }
 .pad-bind { appearance: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(24, 20, 15, .6); color: var(--bone); font: 500 15px var(--body); text-align: left; cursor: pointer; }
+.pad-bind small { display: block; margin-top: 1px; font-size: 13px; color: var(--amber); }
 .pad-bind kbd { font: 700 13px var(--body); background: rgba(241, 232, 214, .14); border-radius: 5px; padding: 3px 8px; min-width: 30px; text-align: center; color: var(--bone); }
 .pad-bind.changed kbd { background: var(--amber); color: #1b1408; } .pad-bind.learn { border-color: var(--amber); }
 .pad-bind:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }

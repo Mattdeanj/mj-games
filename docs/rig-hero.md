@@ -83,6 +83,7 @@ of 1 m lidar tiles. Hosts used: `overturemaps-us-west-2`, `prd-tnm`, `elevation-
 node client/games/rig-hero/tests/mechanics.mjs      # lockers, sway bar, airing down and low range each change the outcome
 node client/games/rig-hero/tests/all-trails.mjs     # an autopilot tries every built trail; on real ground it may need a spot of help
 node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one trail, with a log
+node client/games/rig-hero/tests/pad-map.mjs            # what every controller button does on each kind of rig (all: every rig)
 node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made-up pads: feel, buttons, rig wheel, menus
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
@@ -576,6 +577,14 @@ phone-grip controllers in one "standard" layout, so buttons are named by positio
   is on the rig wheel, beside its pace), right face button nitrous
   or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead, or where the right stick has slid the view), upper face
   button camera, left stick click turn assist, right stick click look behind, Start pause.
+- **Each rig has its own layout** (`js/pad-map.js`; owner, 2027-01-01: "If a rig under stock capability doesn't have lockers and all that other stuff, then those
+  buttons should be remapped to what makes most sense"). A button whose job the rig has keeps it. One whose job it lacks (Stock capability, tracks, legs) is given
+  the next thing it does have, in this order: Nitrous, its gadgets, rear steering, 4 Low or tire pressure where a weapon has the bumper, the horn (left stick click), Repair, traction and
+  launch control, Retry, gear cards, the convoy, shifting by hand. Weapons: on a rig with pedals the bumpers; on two sticks without pedals right trigger, left
+  trigger, right bumper, left bumper; the helicopter keeps its triggers for up and down. Kestrel's own layout is `SLING`. The keys on the screen, the pause menu
+  (`helpRows`) and the Controller sheet all read the same `layout(game)`. It follows what is fitted, never the moment, so a button does not change while driving.
+  A new rig needs nothing here if its abilities are weapons (`Crosshair`) or gadget keys; anything else goes in `game.padJobs`. Which spare button gets what is my choice, except the walker's.
+  `node client/games/rig-hero/tests/pad-map.mjs [all]` prints every rig's buttons and checks them: "Pad map check passed."
 - **The rig wheel** (Select, Create or Minus): every other control in a ring, built from the range, tire pressure,
   trail control and whatever gear keys are on screen. Hold, point the right stick, let go; or tap it and use the D-pad.
 - **Menus**: the D-pad or left stick moves the focus to the nearest control that way, the lower face button picks
@@ -5787,8 +5796,8 @@ The Imperial AT-ST appears under More. Its grey armour, hinged shutters, cheek w
   physics has it, knees to the front. Where the front is rock (a steep climb) the knee swings round the outside to the back, and home again once there is room (`choose`); hooves settle on what is under
   their toes and heel (`Legs._rest`). `tests/walker-legs.mjs` walks the real model over slopes, ledges and gullies and feels every piece for ground above it (owner: "it's legs are sticking through the rock").
   Taking a picture somewhere far along a trail: load the ground first (`world.loadAll()`, then `view.update` until it returns 0), or the rough far ground is drawn there and swallows the legs. `tracks.falls` lists hooves set down; `footfalls` makes the thud (`sound.step`) and dust of them.
-- **Three weapons**, his exception to two on a rig: green lasers on its left (left bumper, R), the big red laser from the middle gun under the cab (right bumper, F), and a grenade launcher on its right
-  ("I want it to be on its right"; right trigger, B). Which button is which is my choice. The launcher is built in code by `fit()` in `js/walker-model.js`, in place of the right gun of whatever model is loaded, and the Ibex
+- **Three weapons**, his exception to two on a rig: green lasers on its left (left trigger, R), the big red laser from the middle gun under the cab (right trigger, F), and a grenade launcher on its right
+  ("I want it to be on its right"; right bumper, B). "Those triggers should both be weapons, and probably the bumper should be the third weapon" (owner, 2027-01-01). The launcher is built in code by `fit()` in `js/walker-model.js`, in place of the right gun of whatever model is loaded, and the Ibex
   gets a gun under its chin there too. `js/grenade.js` works out the arc (`lob`) and draws the round; `Cannon.toss`/`lob`/`_nades` fire, fly and burst it, as "rocket" to the derby and the Damage switch: same blast, same wait.
 - **Lasers** (`beams: true`; his words: light "green lasers ... pretty comparable to the cannons on the Batmobile", heavy "a heavy, thicker red laser ... comparable to like the tank's cannon"). The same keys, aim and
   counter as the tank (above), in `js/cannon.js`: `BEAMS` has the muzzles and how far the guns swing. Light: STREAM `lasers`, the Tumbler's cannons' rate (five a second, one barrel and then the other), damage and magazine (100, `MAGS.cannons`), without the burst on each round.
@@ -5810,7 +5819,7 @@ A long-nose sleeper cab that stands up as a robot about 24 ft tall. Our own desi
 - **Two rows, one id.** `RIG.coppersmith` is the truck (`morph: true`). `BOT` is the robot (legs, a cannon), never listed: garage, saves and friends' games all begin with the truck. `inForm(rig, bot)` gives the other.
 - **The change** (`js/coppersmith.js`, `Forms`): 2.1 s, by key, on the move. Halfway the physics are swapped inside the same `Vehicle` object (`turn`), so the camera, derby and network keep hold of it. While it changes its weapons are dead and hits count 1.35 times. Damage carries over (`Damage.reform`).
 - **The robot** (`js/coppersmith-body.js`): walks on the walker's legs code and controls. Cannon from the right forearm, a punch (12), and a grab that lifts a rig overhead and then throws it. What it can hurt, and how: `_spar` in `js/derby-core.js`, which also serves the Damage switch outside the derby.
-- **Controls.** Phone: a round Transform key that is always on screen (never one of the keys that fold away; owner, 2027-01-01), then two sticks and three weapon keys. Keys: E changes, F cannon, R punch, B grab and throw. Controller: the special button changes, right bumper cannon, left bumper punch, right trigger grab and throw.
+- **Controls.** Phone: a round Transform key that is always on screen (never one of the keys that fold away; owner, 2027-01-01), then two sticks and three weapon keys. Keys: E changes, F cannon, R punch, B grab and throw. Controller: the special button changes, right trigger cannon, left trigger punch, right bumper grab and throw.
 - **Online.** Two bits in the report's flags say which way it is going and which physics are under it; the derby link carries the form too, so someone who joins late finds the right one.
 - **Balance**, by computer drivers only: about 6 wins in 10 against the tank one on one. In a crowd with the tank it seldom wins. Armor 0.5.
 - **Measured.** Its drawing cost is that of an ordinary rig (444,000 triangles in the whole Hell's Revenge view on Low, 397,000 with the 4Runner). Nobody has listened to it: the change peaks at 0.38 of full scale.
@@ -6198,7 +6207,7 @@ The blade is held to a grade that follows the ground slowly, so it cuts flat. `j
 | | phone | controller | keyboard |
 |---|---|---|---|
 | Bulldozer | steering and pedals; Raise and Lower | the same as other rigs; right bumper raises, left lowers | R, F |
-| Excavator | left stick drives any way, right stick (or a drag) aims the arm; Dig, Smash | sticks the same; right trigger digs, left dumps; bumpers Dig and Smash | W A S D, arrows; F, R |
+| Excavator | left stick drives any way, right stick (or a drag) aims the arm; Dig, Smash | sticks the same; right trigger digs, left dumps or lets go; right bumper smashes | W A S D, arrows; F, R |
 
 A tap on Raise or Lower is the next height (up, level, 8 in, 16 in down), a hold moves it. Dig becomes Dump with a load, Grab with a rig in
 reach and Throw with one in the bucket. The house follows the view, and tilting the view down brings the bucket nearer. Kid controls: the

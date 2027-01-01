@@ -1,21 +1,21 @@
 // The driver's side of the animals (js/beasts.js is what they can do): the keys, who a move lands on, the dust, the sound, and the camera's shake.
 //  - The left stick walks it any way it is pushed, the right one (or a drag) looks round, and the head follows the look. A rig near the middle of the view is its prey.
-//  - One key for each move, four at most: F, R, B and G; on a controller the right and left bumpers and the right and left triggers.
+//  - One key for each move, four at most: F, R, B and G; on a controller the right and left triggers, then the right and left bumpers (js/pad-map.js).
 // It sees to everybody's animals, whoever drives them: the computer's in a derby, and friends' (which are moved by their own games).
 import { Crosshair } from "./crosshair.js";
 import { BEASTS } from "./beast-data.js";
 import { blow, struck } from "./beasts.js";
 import { call, snap, whoosh, clop, chime, hiss, Breath } from "./beast-sound.js";
 import { buildBeast } from "./beast-model.js";
+import { gunLabel } from "./pad-map.js";
 import { SURFACES, MUD, ROCK, ASPHALT, ICE } from "./surfaces.js";
 
 const R = Math.random, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const HUGE_SEES = 55, SEES = 24, WIDE = 0.5;      // how far off a rig is prey, m, and how far off the middle of the view, rad
-const TRIGGERS = ["squeezeR", "squeezeL"];
 
 export class Hunt {
   constructor(game) {
-    this.g = game; this.sight = null; this.t = 0; this.said = {}; this.pull = [false, false]; this.hurt = new Map(); const T = this.T; if (!T) return; const B = BEASTS[game.rig.id]; this.breath = new Breath(game.sound, B.size || 1);
+    this.g = game; this.sight = null; this.t = 0; this.said = {}; this.hurt = new Map(); const T = this.T; if (!T) return; const B = BEASTS[game.rig.id]; this.breath = new Breath(game.sound, B.size || 1);
     this.sight = new Crosshair(game, T.moves.map((M, i) => ({ id: M.id, name: M.name, code: M.code, title: M.title, press: () => this.go(M.id), state: () => { const w = Math.max(0, T.cool[i]), on = T.act === M; return { text: on ? "now" : w > 0.05 ? w < 9.95 ? w.toFixed(w < 3 ? 1 : 0) + " s" : Math.ceil(w) + " s" : "ready", wait: w > 0.05 || on, fill: 1 - w / M.wait }; } })), { work: true }); this.sight.row.classList.add("beast"); game.guns();
   }
   get T() { const T = this.g.veh.tool; return T && T.kind === "beast" ? T : null; }
@@ -25,13 +25,12 @@ export class Hunt {
   _ours(o) { const g = this.g; return !g.net || o === g.veh || !!g.derby && !(g.derby.cars || []).some(c => c.veh === o && c.far); }
   _say(k, text) { if (this.t - (this.said[k] || -99) < 8) return; this.said[k] = this.t; this.g.hud.say(text, 2.5); }
   _car(v) { for (const D of [this.g.derby, this.g.brawl && this.g.brawl.on && this.g.brawl, this.g.harm]) if (D && D.cars) { const c = D.cars.find(c => c.veh === v && c.dmg); if (c) return c; } return null; }
-  // Before the physics, once a frame: what the head turns to, and a controller's triggers.
+  // Before the physics, once a frame: what the head turns to.
   before(dt) {
     for (const v of this._all()) if (v.tool.far) { if (!v.tool.near) { v.tool.near = () => this._others(v); v.tool.sees = (a, b) => this._clear(a, b); } v.tool.step(dt); }      // (a friend's: no physics here moves it on)
     this.t += dt; const g = this.g, T = this.T, S = this.sight; if (!T || !S) return; S.update(); const v = g.veh, view = g.kid ? v.heading() : g.sightLine(); let best = null, top = 1e9;
     for (const o of this._others(v)) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], L = Math.hypot(dx, dz); if (L > (v.rig.huge ? HUGE_SEES : SEES) || Math.abs(o.p[1] - v.p[1]) > (v.rig.huge ? 14 : 7)) continue; const a = Math.abs(wrap(Math.atan2(dx, -dz) - view)) - 1.1 / Math.max(1.5, L), k = a + L * 0.02; if (a < (g.kid ? WIDE * 2 : WIDE) && k < top) { top = k; best = o; } }
     this.prey = best; const far = 18; T.aim = best ? [best.p[0], best.p[1], best.p[2], best] : g.kid ? null : [v.p[0] + Math.sin(view) * far, v.p[1] + 0.8 - (g.camPitch || 0) * 9, v.p[2] - Math.cos(view) * far, null];
-    const P = g.input.pads, on = !!P && P.connected && !g.kid && S.live && !P.wheelOpen; TRIGGERS.forEach((k, i) => { const down = on && P[k] > 0.4; if (down && !this.pull[i] && T.moves[2 + i]) this.go(T.moves[2 + i].id); this.pull[i] = down; });
   }
   // Every step of the physics, after the rigs have moved.
   step() {
@@ -111,6 +110,6 @@ export class Hunt {
   // The one big button of Kid controls: whatever there is to do about whoever is there
   act() { const T = this.T; if (!T) return; if (T.B.rider) { const A = T.near ? T._ahead(T.moves[0].reach) : null, B = T.near ? T._others().some(o => { const q = T._on(o, 0, 1.45); return q.gap < 1.2 && q.z > 0.3; }) : false; if (!A && B && this.go("kick")) return; for (const id of [T.moves[0].id, "leap", "sprint"]) if (this.go(id)) return; return; }
     const P = T._prey(6); if (P && P.z < 0 && this.go(T.moves[0].id)) return; if (P && T.moves[1] && this.go(T.moves[1].id)) return; for (const M of [...T.moves].reverse()) if (this.go(M.id)) return; }
-  tip(P, keys) { const W = BEASTS[this.g.rig.id].words, M = this.T.moves, L = P && [P.label("up"), P.label("down"), P.label("gas"), P.label("brake")]; return P ? "Left stick walks any way you push it, right stick looks. " + M.map((m, i) => L[i] + " " + m.name.toLowerCase()).join(", ") + "." : keys ? "W A S D walks, any direction; the arrow keys or a drag look round. " + M.map(m => m.code.slice(3) + " " + m.name.toLowerCase()).join(", ") + "." : "Left stick walks any way you push it. The right one looks round, or drag the screen. " + W.tip; }
+  tip(P, keys) { const W = BEASTS[this.g.rig.id].words, M = this.T.moves, L = P && M.map((m, i) => gunLabel(this.g, P, i)); return P ? "Left stick walks any way you push it, right stick looks. " + M.map((m, i) => L[i] + " " + m.name.toLowerCase()).join(", ") + "." : keys ? "W A S D walks, any direction; the arrow keys or a drag look round. " + M.map(m => m.code.slice(3) + " " + m.name.toLowerCase()).join(", ") + "." : "Left stick walks any way you push it. The right one looks round, or drag the screen. " + W.tip; }
   dispose() { if (this.breath) this.breath.dispose(); if (this.sight) this.sight.dispose(); this.sight = null; }
 }
