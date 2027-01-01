@@ -15,6 +15,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = seed => { let s = (seed >>> 0) || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 export const NARROW = 7.7;      // m: a street no wider than this is an alley
 export const LEAP = { ramp: 9, up: 1.75, gap: 11 };      // m: how long and how high a ramp is, and what lies between the two
+// How far off the safe houses are, by the streets (owner, 2027-01-01: "the safe houses are way too close"): this much of the way to the far
+// end of town, and never more than `most` in a big one.
+export const AWAY = { from: 0.77, to: 1, least: 2000, most: 3000 };      // (least: what `from` is cut off at, m)
 export const PAINT_COST = 50000, SAFE_BONUS = 0.15;
 const SAFE = ["the ice house", "the old cannery", "the print works"], HIDE = ["behind the laundry", "under the billboard", "by the loading dock", "in the coal yard"];
 export const DOORS = [{ id: "front", name: "Front door", note: "Closest, and the first patrol car is close too.", late: 0 }, { id: "side", name: "Side street", note: "A short drive in. The police take a little longer.", late: 4 }, { id: "back", name: "Back way", note: "The long way round. Nobody notices for a good while.", late: 9 }];
@@ -33,9 +36,14 @@ export function layout(R, sights, job, seed) {
   const sides = []; for (const a of S.slice().sort(() => r() - 0.5)) { if (sides.length > 1) break; const d = Math.hypot(a.q.x - T.x, a.q.z - T.z); if (d < 150 || d > 1100 || sides.some(b => Math.hypot(b.x - a.q.x, b.z - a.q.z) < 120)) continue; const q = toward(curb(a.q, a.s.name), a.s); sides.push(q); used.push(q); } while (sides.length < 2) { const q = find(T.x, T.z, 180, 600, wide); if (!q) break; q.name = "the depot"; sides.push(q); }
   // round the target, in a circle of directions, so that there is always something the way you run
   const turn = r() * 6.283, doors = [[120, 210], [260, 420], [480, 760]].map(([a, b], i) => { const q = find(T.x, T.z, a, b, e => e.w >= 7 && e.len >= 12, 40); if (q) Object.assign(q, DOORS[i]); return q; });
-  const exits = [0, 1, 2].map(i => { const q = find(T.x, T.z, 520, 1100, wide, 120, turn + i * 2.094); if (q) q.name = SAFE[i]; return q; });
+  // the safe houses: the other end of town by the streets, and not all at the same end
+  R.field(T.x, T.z, 20000); const ends = E.filter(e => wide(e) && R.D[e.a] < 1e9), reach = ends.reduce((m, e) => Math.max(m, R.D[e.a]), 0), lo = Math.min(AWAY.least, reach * AWAY.from), hi = Math.min(AWAY.most, reach * AWAY.to), mid = e => [(R.x[e.a] + R.x[e.b]) / 2, (R.z[e.a] + R.z[e.b]) / 2], exits = [];
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 12; k++) { const gap = hi * 0.5 * (1 - k * 0.085), L = ends.filter(e => { const d = R.D[e.a], [x, z] = mid(e); return d > lo * (1 - k * 0.015) && d < hi && Math.hypot(x - T.x, z - T.z) > lo * 0.5 && exits.every(q => Math.hypot(q.x - x, q.z - z) > gap) && used.every(q => Math.hypot(q.x - x, q.z - z) > 90); }); if (!L.length) continue; const q = spot(L[Math.floor(r() * L.length)]); q.name = SAFE[i]; exits.push(q); used.push(q); break; }
+  // halfway to each, for what helps you on the longer run there (the field is still the way to the target)
+  const half = exits.map(q => { let k = R.near(q.x, q.z).e.a; const d = R.D[k] / 2; for (let n = 0; n < 900 && R.to[k] >= 0 && R.D[k] > d; n++) k = R.to[k]; return { x: R.x[k], z: R.z[k] }; });
   const paint = [0, 1, 2].map(i => find(T.x, T.z, 190, 620, wide, 110, turn + 0.6 + i * 2.094)), garages = [0, 1].map(i => { const a = find(T.x, T.z, 150, 480, wide, 90, turn + 1.2 + i * 3.14), b = a && find(a.x, a.z, 190, 420, wide, 90); return a && b ? [a, b] : null; });
   const scaffolds = [0, 1, 2, 3].map(i => find(T.x, T.z, 110, 560, e => e.w >= 7 && e.w <= 17 && e.len >= 14, 70, turn + 0.3 + i * 1.571));
+  for (const m of half) { const a = find(m.x, m.z, 0, 230, wide, 100), b = find(m.x, m.z, 60, 330, e => e.w >= 7 && e.w <= 17 && e.len >= 14, 90); if (a) paint.push(a); if (b) scaffolds.push(b); }
   const swaps = HIDE.map((name, i) => { const q = find(T.x, T.z, 230, 700, e => e.len >= 12, 80, turn + 0.9 + i * 1.571); if (q) q.name = name; return q; });
   const straight = 2 * LEAP.ramp + LEAP.gap + 14, leaps = [0, 1].map(i => find(T.x, T.z, 120, 800, e => e.len >= straight && e.w >= 7 && e.w <= 20, 100, turn + i * 3.14));
   // the round the truck or the tram makes: four corners about the target
@@ -50,7 +58,7 @@ export class Ways {
     const R = c.roads, W = c.world, city = c.city; this.c = c; this.lay = lay; this.cool = 0; this.at = null; this.k = 0; this.spray = 0; this.inGarage = 0;
     // onto the nearest street that is clear, at its curb or in its lane
     const stand = (s, curb) => { if (!s) return null; const q = R.near(s.x, s.z, [s.tx, s.tz]); if (!q) return null; const e = q.e, tx = (R.x[e.b] - R.x[e.a]) / e.len, tz = (R.z[e.b] - R.z[e.a]) / e.len, u = clamp(q.u, Math.min(0.5, 7 / e.len), Math.max(0.5, 1 - 7 / e.len)), o = { ...s, tx, tz, e, w: e.w, x: R.x[e.a] + tx * e.len * u, z: R.z[e.a] + tz * e.len * u, mx: 0, mz: 0 }; o.mx = o.x; o.mz = o.z; let off = e.off; if (curb) { const k = s.side; off = k > 0 ? Math.max(0.3, Math.min(e.w / 2, e.hi) - 1.9) : Math.min(-0.3, Math.max(-e.w / 2, e.lo) + 1.9); } o.x -= tz * off; o.z += tx * off; if (city.clear) { const p = city.clear(o.x, o.z, W.coarse(o.x, o.z) + 0.6, 1.3, 3); o.x = p[0]; o.z = p[1]; } return o; };
-    const all = (l, curb) => l.map(s => stand(s, curb)).filter(Boolean);
+    this.stand = stand; const all = (l, curb) => l.map(s => stand(s, curb)).filter(Boolean);
     this.paint = all(lay.paint, true); this.exits = all(lay.exits, true); this.swaps = lay.swaps.map(s => stand(s, true)); this.garages = lay.garages.map(g => all(g, true)).filter(g => g.length === 2); this.scaffolds = all(lay.scaffolds, true).map(s => Object.assign(s, { t: -1, down: false }));
     this.exit = plan && this.exits[plan.exit] || this.exits[0] || null; this.swap = plan && plan.swap >= 0 && plan.second ? this.swaps[plan.swap] || null : null; for (const s of this.paint) s.cool = 0;
     this.leaps = []; for (const s of lay.leaps) { const q = this._leap(s); if (q) this.leaps.push(q); } this.junk = []; if (this.leaps.length) { const was = W.props, me = this; this.was = was; W.props = { leap: true, add: (x, z) => me.height(x, z) + (was ? was.add(x, z) : 0), surf: (x, z) => me.height(x, z) > 0.01 ? ASPHALT : was ? was.surf(x, z) : -1 }; this.hill = W.props; }
@@ -86,14 +94,14 @@ export class Ways {
     if (!c.on) return; const quiet = !c.seen && c.unseen > 0.4, near = (s, r) => Math.hypot(s.x - x, s.z - z) < r, still = sp < 2.2 && up < 3, nag = k => { if (!(this.nag > 0)) { this.nag = 5; c.tell(k); } };
     if (c.take > 0 || c.bars) for (const s of this.paint) { if (!near(s, 5.5) || s.cool > 0) continue; this.at = { kind: "paint", s }; if (!still) { this.k = 0; continue; } if (!quiet) { this.k = 0; nag("paintseen"); continue; } if ((this.k += dt / 2) >= 1) { this.k = 0; s.cool = 75; this._painted(s); } return; }
     for (const g of this.garages) for (let i = 0; i < 2; i++) { const s = g[i]; if (!near(s, 2.9) || this.inGarage > 0 || sp > 12 || up > 2.5) continue; return this._garage(s, g[1 - i]); }
-    if (this.swap && near(this.swap, 6.5)) { this.at = { kind: "swap", s: this.swap }; if (!still) { this.k = 0; return; } if (!quiet) { this.k = 0; return nag("swapseen"); } if ((this.k += dt / 1.3) >= 1) { const s = this.swap; this.k = 0; this.swap = null; c.mark("swap"); if (c.quill.on("swap")) { c.tell("swapgone", s); return; } c._vanish(0.6); c.tell("swap", s); } return; }
+    if (this.swap && near(this.swap, 6.5)) { this.at = { kind: "swap", s: this.swap }; if (!still) { this.k = 0; return; } if (!quiet) { this.k = 0; return nag("swapseen"); } if ((this.k += dt / 1.3) >= 1) { const s = this.swap; this.k = 0; this.swap = null; c.mark("swap"); if (c.quill.on("swap") && !s.brought) { c.tell("swapgone", s); return; } c._vanish(0.6); c.tell("swap", s); } return; }
     if (this.exit && c.bars > 0 && near(this.exit, 7.5)) { this.at = { kind: "safe", s: this.exit }; if (!quiet) return nag("safeseen"); if (!still) { this.k = 0; return; } if ((this.k += dt / 1.2) >= 1) { c.mark("safe"); c.bonus = SAFE_BONUS; c._end("away"); } return; }
     this.k = 0;
   }
   _painted(s) { const c = this.c; c.mark("paint"); const cost = Math.min(c.take, PAINT_COST); c.take -= cost; if (c.quill.on("paint")) { c.tell("paintknown", s); return; } c._vanish(0.55); c.tell("painted", s); }
   _garage(a, b) {
     const c = this.c, v = c.me(), sp = Math.min(9, Math.max(5, Math.hypot(v.v[0], v.v[2]))), R = c.roads, K = c.known; let h = Math.atan2(b.tx, -b.tz); R.field(a.x, a.z, 1600); if (R.D[b.e.b] < R.D[b.e.a]) h += Math.PI;      // (out on the side that leads away from the door you went in by)
-    const watched = c.seen || c.unseen < 1.5; v.place(b.mx - b.tz * b.e.off, b.mz + b.tx * b.e.off, h); v._wall = null; v.events.length = 0; v.v[0] = Math.sin(h) * sp; v.v[2] = -Math.cos(h) * sp; this.inGarage = 9; c.mark("garage"); K.x = a.x; K.z = a.z; K.v = 0; c.seen = false; c._eye = 1; c.state = "search"; c.cool = 0; c.searchT = 0; c.unseen = 5; for (const q of c.cops) q.goal = null; c.tip = watched ? { t: c.quill.on("garage") ? 1 : 8, x: b.x, z: b.z } : null; c.tell("garage", b);
+    const watched = c.seen || c.unseen < 1.5; v.place(b.mx - b.tz * b.e.off, b.mz + b.tx * b.e.off, h); v._wall = null; v.events.length = 0; v.v[0] = Math.sin(h) * sp; v.v[2] = -Math.cos(h) * sp; this.inGarage = 9; c.mark("garage"); K.x = a.x; K.z = a.z; K.v = 0; c.seen = false; c._eye = 1; c.state = "search"; c.cool = 0; c.searchT = 0; c.unseen = 5; for (const q of c.cops) q.goal = null; c.tip = watched && !(c.wiped = c.R() < c.sk("hacker")) ? { t: c.quill.on("garage") ? 1 : 8, x: b.x, z: b.z } : null; c.tell("garage", b);
   }
   text() { const a = this.at; if (!a) return null; const k = this.k; return a.kind === "paint" ? { text: k ? "New paint" : "Stop for new paint", k, cls: "cool" } : a.kind === "swap" ? { text: k ? "Changing rigs" : "Stop to change rigs", k, cls: "cool" } : { text: k ? "You made it" : "Stop: this is the place", k, cls: "cool" }; }
   // what the radar and the map show: [kind, x, z, open]

@@ -80,7 +80,7 @@ export class Traffic {
     out.x = P[i * 3 - 3] + dx * u; out.z = P[i * 3 - 2] + dz * u; out.tx = dx / l; out.tz = dz / l; return out;
   }
   // green for a lane's direction? the same clock as City._lights: each set is green 9 s, amber 2 s, red 11 s
-  _green(axis) { return (this.city.t + axis * 11) % 22 < 9; }
+  _green(axis) { const h = this.city.hold; return h != null ? h === axis : (this.city.t + axis * 11) % 22 < 9; }
   _pick(l) {
     const K = l.links; if (!K.length) return null;
     let sum = 0; const w = K.map(k => { const v = (k.kind === 0 ? 6 : k.kind === 1 ? 2 : l.to.sig ? 0.3 : 1.2) * (k.to.s1 - k.to.s0 > 8 ? 1 : 0.2); sum += v; return v; });

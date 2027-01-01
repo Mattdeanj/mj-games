@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { serve } from "./serve.mjs";
+import { CITIES } from "../js/heist-cities.js";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw, SHOT = process.env.SHOT; if (SHOT) fs.mkdirSync(SHOT, { recursive: true });
 const s = await serve(), browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const open = async (width, height, touch, quality, more = {}) => {
@@ -37,7 +38,7 @@ const PARTS = {
     await page.keyboard.press("ArrowRight"); assert.equal(await at(page), "derby,Demolition"); await page.keyboard.press("ArrowRight"); assert.equal(await at(page), "heist,Heist"); await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowLeft"); assert.equal(await at(page), "crawl,Crawling");
     // every map in one menu, and each of them somewhere
     const maps = await page.evaluate(async () => { const out = {}; __rh.save.tripList = true; for (const p of ["crawl", "race", "derby", "heist"]) { __rh.goTo(p); __rh.pickTrail(); const ids = new Set(); for (const b of [...document.querySelectorAll(".states button")].map((b, i) => i)) { document.querySelectorAll(".states button")[b].click(); for (const h of document.querySelectorAll(".trail h3")) ids.add(__rh.catalog.trails.find(t => t.name === h.textContent).id); } out[p] = [...ids]; } out.all = __rh.catalog.trails.filter(t => t.built).map(t => t.id); return out; });
-    assert.deepEqual(maps.race.slice().sort(), ["k1", "k11", "k12", "k2", "k3", "k5", "k50", "k6", "k7"]); assert.deepEqual(maps.derby, ["k4", "p2"]); assert.deepEqual(maps.heist, ["k20", "k21"]); assert.ok(maps.crawl.includes("t8") && maps.crawl.includes("k8") && !maps.crawl.includes("k2")); assert.deepEqual([...maps.crawl, ...maps.race, ...maps.derby, ...maps.heist].sort(), maps.all.sort());
+    assert.deepEqual(maps.race.slice().sort(), ["k1", "k11", "k12", "k2", "k3", "k5", "k50", "k6", "k7"]); assert.deepEqual(maps.derby, ["k4", "p2"]); assert.deepEqual(maps.heist.slice().sort(), Object.keys(CITIES).sort()); assert.ok(maps.crawl.includes("t8") && maps.crawl.includes("k8") && !maps.crawl.includes("k2")); assert.deepEqual([...maps.crawl, ...maps.race, ...maps.derby, ...maps.heist].sort(), maps.all.sort());
     await page.evaluate(() => { __rh.save.tripList = false; window.__heard = []; addEventListener("rh-place", e => __heard.push(e.detail.from + ">" + e.detail.to)); __rh.goTo("crawl"); __rh.goTo("race"); }); assert.deepEqual(await page.evaluate(() => __heard), ["heist>crawl", "crawl>race"]); await page.waitForSelector(".camp-still[data-key]"); await page.waitForFunction(() => !__rh.eventView); assert.ok(await page.evaluate(() => !__rh.kept.race && !document.querySelector(".camp-live")), "Low lets the 3D go");
     await page.evaluate(() => __rh.home()); await page.waitForTimeout(900); assert.ok(await page.evaluate(() => !__rh.eventView && document.querySelector(".camp-still").src.startsWith("data:")), "and does not draw it again");
     await page.evaluate(() => __rh.persist()); await page.go(); assert.equal(await at(page), "crawl,Crawling", "opened, it is always the camp");
