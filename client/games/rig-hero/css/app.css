@@ -1122,3 +1122,7 @@ button.side-key { appearance: none; min-height: 44px; cursor: pointer; touch-act
 .is-hands .dash, .is-hands .steer, .is-hands .tele, .is-hands .actions .key, .is-hands .nosb, .is-hands .pedals > :not(:last-child), .is-hands:not(.is-loud) .hud-msg { visibility: hidden !important; pointer-events: none !important; }
 @media (orientation: portrait) and (max-width: 699px) { .in-hands { bottom: 142px; } } @media (orientation: landscape) and (max-height: 520px) { .in-hands { left: auto; right: 104px; bottom: 9px; transform: none; width: 282px; } } @media (orientation: landscape) and (max-height: 375px) { .in-hands { width: 258px; } }
 .is-indoors .hud-top button { background: rgba(12, 13, 15, .78); }
+/* Play offline (js/offline.js) */
+.off-box > * { flex: none; } .off-list { display: flex; flex-direction: column; } .off-list .set-head { margin-top: 10px; }
+.off-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; border-bottom: 1px solid var(--line); } .off-row > div { flex: 1; min-width: 0; } .off-row b, .off-row span { display: block; } .off-row .key { flex: none; min-width: 88px; } .off-row.saved b::after { content: " \2713"; color: var(--amber); }
+.off-strip { position: sticky; z-index: 4; top: -20px; display: flex; align-items: center; gap: 12px; min-height: 40px; margin: 0 -20px; padding: 8px 64px 8px 20px; background: var(--ink); border-bottom: 1px solid var(--line); } .off-strip[hidden] { display: none; } .off-strip b { white-space: nowrap; } .off-strip .meter { flex: 1; }
