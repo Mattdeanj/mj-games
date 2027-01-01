@@ -694,3 +694,14 @@ buttons and controllers; physics (smooth road, hairpins, terrain modes); derby, 
 split screen; `hud-overlap`, `menu-cover` (533 screens), `stands-on`, `same-spot`. All pass. Stopped first, and passed when repeated with less beside them: `workshop`, `opening`, `menus`, `camp`.
 Put right in the checks themselves: `driver-seat` (giants), `camp` (the kingdom's key), `kid-moves` (a laid mine), `together` (waits for the host's message instead of looking once).
 Not done: a real phone, real friends, the sounds by ear. The breakable surroundings (later commits on PR 194) and the heist menu (201) are not in this version.
+
+## 2027-01-01, 05:00 Denver: the heist as a menu of its own (PR 201)
+
+The version above went live at 04:40 (`628114fa`). This one is PR 201 on top of it, and nothing else.
+
+Read: `heist-core.js`, `heist-jobs.js`, `heist-net.js`, `heist.js`, and what it touches in `slicks.js` (a heist's oil slides like the DB5's), `physics.js`, `police.js`, `app.js`, `game.js`. Nothing to mend in the game.
+Salt Lake City and Boston move from the racing menu to the heist menu; cruising and street races in both are under More there.
+In the checks: `heist-online` gives a page a minute to open instead of 15 s (three games at once on one machine).
+
+Seen on the way, older than tonight: in the Boston race a rival sometimes leans on a stopped city car in the narrow part about 750 to 780 m in for up to 9 s, so `city-race k21`
+fails one run in three, on the old `main` too. For an hourly run to mend.
