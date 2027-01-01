@@ -242,6 +242,7 @@ export class Combat {
       }
       const force=power*2150;
       impulse(c,dir[0]*force,force*.16,dir[2]*force);
+      if(c.traffic)s.veh.world.ruin?.struck(c.traffic,power*8,dir,s.veh);
       derby?.link?.webKick(c,dir,force);
       this.land(c,"fist",point(c,p),dir,launch?min(1.1,power*.2):.6);
       s.emit("impact");s.web.fill(null);this.swung=false;

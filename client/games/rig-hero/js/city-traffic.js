@@ -15,7 +15,7 @@ const rnd = seed => { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ 
 export class Traffic {
   // `Line` is the city's polyline class; `draw` puts a car on the screen (js/city-cars.js: Moving), `paints` the cars' colours
   constructor(city, Line, draw, paints) {
-    this.city = city; this.R = rnd(90210); this.o = {}; this.last = null;
+    this.city = city; this.R = rnd(90210); this.o = {}; this.last = null; this.wrecks = [];      // (wrecks: what weapons have left standing in the street, js/ruin.js)
     const D = city.data, slimPark = !!D.narrow, fast = D.narrow ? 7.5 : 11;
     const nodes = this.nodes = new Map(), lanes = this.lanes = [];
     const node = (x, z) => { const k = x + "," + z; let n = nodes.get(k); if (!n) nodes.set(k, n = { x: x / 10, z: z / 10, inn: [], out: [], sig: false, n: 0 }); return n; };
@@ -58,6 +58,10 @@ export class Traffic {
     this._walkSignals();
   }
 
+  // Every car there is to drive round: those that drive, and the burnt ones that stand where they were hit
+  get all() { return this.wrecks.length ? this.cars.concat(this.wrecks) : this.cars; }
+  // A car is gone from the street; its place among the cars is free for another, somewhere out of sight
+  drop(c) { this._free(c); c.on = false; c.lane = c.link = null; c.hit = null; }
   // where a lane is at s (s runs the way the lane drives), with the way it points
   _at(l, s, out) { const o = l.L.at(l.dir > 0 ? s : l.len - s, l.off, out); if (l.dir < 0) { o.tx = -o.tx; o.tz = -o.tz; } return o; }
   _onLink(k, d, out) {
@@ -91,8 +95,9 @@ export class Traffic {
       const s = l.s0 + 2 + R() * (l.s1 - l.s0 - 11); this._at(l, s, o);
       const d = Math.hypot(o.x - px, o.z - pz); if (d > far - 15 || d < near) continue;
       let clear = true; for (const q of this.cars) if (q.on && Math.hypot(q.x - o.x, q.z - o.z) < 13) { clear = false; break; }
+      for (const q of this.wrecks) if (Math.hypot(q.x - o.x, q.z - o.z) < 13) clear = false;
       if (!clear) continue;
-      c.on = true; c.ox = c.oz = c.yaw = c.kx = c.kz = c.kw = 0; c.lane = l; c.link = null; c.s = s; c.v = l.vmax * (0.5 + 0.4 * R()); c.lock = null; c.still = 0; c.hold = 0; c.off = 0; c.wait = 0; c.next = this._pick(l); c.x = o.x; c.z = o.z; c.tx = o.tx; c.tz = o.tz; return true;
+      c.on = true; c.hit = null; c.smoke = 0; c.hits = 0; c.ox = c.oz = c.yaw = c.kx = c.kz = c.kw = 0; c.lane = l; c.link = null; c.s = s; c.v = l.vmax * (0.5 + 0.4 * R()); c.lock = null; c.still = 0; c.hold = 0; c.off = 0; c.wait = 0; c.next = this._pick(l); c.x = o.x; c.z = o.z; c.tx = o.tx; c.tz = o.tz; return true;
     }
     return false;
   }
@@ -149,12 +154,17 @@ export class Traffic {
       for (const q of rigs) { const dx = q.p[0] - c.x, dz = q.p[2] - c.z; if (Math.abs(dx) > 40 || Math.abs(dz) > 40 || Math.abs(q.p[1] - this.city.Y(q.p[0], q.p[2])) >= 5) continue;
         const f = dx * c.tx + dz * c.tz, side = Math.abs(dx * c.tz - dz * c.tx), hl = (q.L || 4.6) / 2;
         if (f > (c.wait > 5 ? hl + 1.5 : 0) && f < 34 && side < (c.wait > 5 ? 1.5 : 2.3)) { const away = Math.max(0, q.v[0] * c.tx + q.v[2] * c.tz); room = Math.min(room, f - hl + 2.4 + away * 1.2); if (f < hl + 5.5 && away < 1) { room = 0; c.rig = true; } } }
+      // a wreck in its lane: slow down and go round it, on the side with more room
+      let round = null; for (const q of this.wrecks) { const dx = q.x - c.x, dz = q.z - c.z; if (Math.abs(dx) > 28 || Math.abs(dz) > 28) continue;
+        const f = dx * c.tx + dz * c.tz, now = dz * c.tx - dx * c.tz, l = now + c.off; if (f < -6 || f > 28 || Math.abs(l) > 2.4) continue;
+        round = l >= 0 ? l - 2.5 : l + 2.5; want = Math.min(want, 4.5); if (f > 0 && f < 11 && Math.abs(now) < 1.8) room = Math.min(room, f); }
+      if (round !== null && c.still > 14 && dR > 30) { this.drop(c); continue; }
       if (c.hold > 0) { c.hold -= dt; if (c.wait < 5) room = 0; }
       // held up by the rig for a while: pull over to the right to let it by, and swing back once it has gone
       // (after five seconds it drives on unless the rig is square in front; after 25 it gives up and is taken away)
       if (c.rig) c.wait += dt; else if (dR > 16) c.wait = 0;
       if (c.wait > 25) { this._free(c); c.on = false; c.lane = c.link = null; continue; }
-      { const aim = c.wait > 2.5 ? Math.max(c.off, 1.9) : dR > 9 ? 0 : c.off; c.off += Math.max(-1.1 * dt, Math.min(1.1 * dt, aim - c.off)); }
+      { const aim = round !== null ? round : c.wait > 2.5 ? Math.max(c.off, 1.9) : dR > 9 ? 0 : c.off; c.off += Math.max(-1.1 * dt, Math.min(1.1 * dt, aim - c.off)); }
       const gap = room - CAR - GAP; want = Math.min(want, gap > 0 ? Math.sqrt(2 * BRAKE * gap) : 0);
       const acc = Math.max(-7, Math.min(1.9, (want - c.v) * (want < c.v ? 9 : 2.5))); { const b = acc < -0.5 || want < 0.3 && c.v < 1 ? 1 : 0; c.brake += (b - c.brake) * Math.min(1, dt * 12); } c.v = Math.max(0, c.v + acc * dt); if (want === 0 && c.v < 0.25) c.v = 0;
       c.s += c.v * dt; c.roll = (c.roll + c.v * dt) % 1000; c.still = c.v < 0.2 ? c.still + dt : 0;
@@ -179,7 +189,7 @@ export class Traffic {
   along(w) {
     const out = this._al || (this._al = []), now = this.city.t; if (this._alT === now) return out; this._alT = now; out.length = 0;
     const ns = w.ns, nd = w.nd, o = this._ao || (this._ao = {});
-    for (const c of this.cars) {
+    for (const c of this.all) {
       if (!c.on) { c.al = null; continue; }
       const a = c.al || (c.al = { car: true, s: 0, at: -9, nd: 99, veh: { p: [0, 0, 0], L: CAR, halfTrack: 0.95, fwdSpeed: 0 } });
       if (now - a.at > 0.25 || now < a.at) { w.nearestOnPath(c.x, c.z); w.pathAt(w.ns, o); a.at = now; a.nd = w.nd; a.s0 = w.ns + (c.x - o.x) * o.hx + (c.z - o.z) * o.hz; a.k = c.tx * o.hx + c.tz * o.hz; }
@@ -189,20 +199,24 @@ export class Traffic {
     w.ns = ns; w.nd = nd; return out;
   }
   _draw(px, pz) {
-    const D = this.draw, Y = this.city.Y, M = this._M || (this._M = new THREE.Matrix4()), e = M.elements; D.begin();
+    const D = this.draw, M = this._M || (this._M = new THREE.Matrix4()), e = M.elements; D.begin();
     for (const c of this.cars) {
       if (!c.on) continue;
       // nose and tail each on the street, so a car lies along a hill
-      const cs = c.yaw ? Math.cos(c.yaw) : 1, sn = c.yaw ? Math.sin(c.yaw) : 0, tx = c.tx * cs - c.tz * sn, tz = c.tz * cs + c.tx * sn;
-      const ya = Y(c.x + tx * 1.5, c.z + tz * 1.5), yb = Y(c.x - tx * 1.5, c.z - tz * 1.5), sl = (ya - yb) / 3, n = 1 / Math.hypot(1, sl);
+      const cs = c.yaw ? Math.cos(c.yaw) : 1, sn = c.yaw ? Math.sin(c.yaw) : 0;
+      this.pose(e, c.x, c.z, c.tx * cs - c.tz * sn, c.tz * cs + c.tx * sn);
+      D.put(c.shape, M, c.paint, Math.hypot(c.x - px, c.z - pz), c.roll, c.brake);
+    }
+    D.end();
+  }
+  // A car standing at (x, z) with its nose toward (tx, tz), as the numbers of a matrix
+  pose(e, x, z, tx, tz) {
+      const Y = this.city.Y, ya = Y(x + tx * 1.5, z + tz * 1.5), yb = Y(x - tx * 1.5, z - tz * 1.5), sl = (ya - yb) / 3, n = 1 / Math.hypot(1, sl);
       const fx = tx * n, fy = sl * n, fz = tz * n;      // forward
       const rx = -tz, rz = tx;                          // right (level)
       const ux = -(fy * rz), uy = fx * rz - fz * rx, uz = fy * rx;      // up = forward x right, turned to point up
       // the shapes are built nose toward -z
-      e[0] = rx; e[1] = 0; e[2] = rz; e[3] = 0; e[4] = ux; e[5] = uy; e[6] = uz; e[7] = 0; e[8] = -fx; e[9] = -fy; e[10] = -fz; e[11] = 0; e[12] = c.x; e[13] = (ya + yb) / 2; e[14] = c.z; e[15] = 1;
-      D.put(c.shape, M, c.paint, Math.hypot(c.x - px, c.z - pz), c.roll, c.brake);
-    }
-    D.end();
+      e[0] = rx; e[1] = 0; e[2] = rz; e[3] = 0; e[4] = ux; e[5] = uy; e[6] = uz; e[7] = 0; e[8] = -fx; e[9] = -fy; e[10] = -fz; e[11] = 0; e[12] = x; e[13] = (ya + yb) / 2; e[14] = z; e[15] = 1;
   }
 
   // A rig against the cars near it, as two rigs meet anywhere (js/contact.js): a car that is rammed is thrown and turned by its weight,
