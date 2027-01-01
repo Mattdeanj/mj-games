@@ -73,7 +73,7 @@ export class Ways {
       else if (!s.down) { s.t += dt; if (s.t >= 1.15) this._fall(s); } else if ((s.t += dt) > 27) { s.gone = true; c.roads.reopen(s.e); this.junk = this.junk.filter(q => q.s !== s); c.tell("swept", s); } }
     for (const q of this.junk) { for (let k = 0; k < 3; k++) q.v[k] = 0; q.w[1] = 0; q.p[0] = q.at[0]; q.p[2] = q.at[1]; }
   }
-  drop(s) { s.t = 0; this.c.me()._hit && this.c.me()._hit(6, "post"); this.c.mark("scaffold"); this.c.tell("scaffold", s); }
+  drop(s) { s.t = 0; this.c.mark("scaffold"); this.c.tell("scaffold", s); }
   _fall(s) {
     const c = this.c, W = c.world; s.down = true; c.roads.block(s.e); c.fieldT = 0; const half = s.w / 2; for (const k of [-1, 1]) { const px = s.mx - s.tz * k * half / 2, pz = s.mz + s.tx * k * half / 2, q = { s, scrap: true, at: [px, pz], p: [px, W.coarse(px, pz) + 0.6, pz], v: [0, 0, 0], w: [0, 0, 0], yaw: Math.atan2(s.tx, -s.tz) + Math.PI / 2, m: [1, 0, 0, 0, 1, 0, 0, 0, 1], body: [half / 2, half / 2, 1.3], L: half, halfTrack: 1, cgH: 0.6, a: 9, b: 9, rig: { id: "scrap", roof: 1.1, w: 2.6 }, noseZ: -half / 2, tailZ: half / 2, mass: 20000, inv: 1 / 20000, Iy: 2e5, wheels: [] }; c._turn(q); this.junk.push(q); }
     let n = 0; for (const q of c.cops) { if (q.out || q.wreck) continue; const dx = q.veh.p[0] - s.mx, dz = q.veh.p[2] - s.mz; if (Math.abs(dx * s.tx + dz * s.tz) < 5 && Math.abs(-dx * s.tz + dz * s.tx) < half + 1.5) { q.take(260, "scaffold"); n++; } } c.tell("crash down", { s, n });

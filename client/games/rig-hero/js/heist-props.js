@@ -30,7 +30,7 @@ export class PropKit {
   dispose() { for (const t of this.things) t.dispose(); this.things.length = 0; }
 }
 const plane = (kit, w, h, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(kit.keep(new THREE.PlaneGeometry(w, h)), mat); m.position.set(x, y, z); m.rotation.y = ry; return m; };
-const words = (kit, text, ink, back, w = 512, h = 96, o) => kit.tex(w, h, (x, W, H) => { x.fillStyle = back; x.fillRect(0, 0, W, H); x.fillStyle = ink; x.font = "800 " + Math.round(H * 0.74) + "px " + FONT; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, W / 2, H / 2 + H * 0.05, W - 20); }, o);
+const words = (kit, text, ink, back, w = 512, h = 96, o) => kit.tex(w, h, (x, W, H) => { x.fillStyle = back; x.fillRect(0, 0, W, H); x.fillStyle = ink; x.font = "800 " + Math.round(H * 0.74) + "px " + FONT; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, W / 2, H / 2 + H * 0.05, W - 20); }, { side: THREE.FrontSide, ...o });
 
 // ---------------------------------------------------------------- the jobs
 // The armored truck, on its springs like the police cars (js/police-model.js): a cab, a box, and two doors at the back that fly open.
