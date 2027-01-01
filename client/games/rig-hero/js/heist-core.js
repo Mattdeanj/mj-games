@@ -210,7 +210,8 @@ export class Chase {
   get bags() { return this.bars; }
   // ---- what the job tells
   alarm(at) {
-    if (this.state !== "go") return; const v = this.me(), x = v.p[0], z = v.p[2]; this.state = "chase"; this.heat = this.L.start; this.top = this.level; this.t = 0; this.unseen = 0; this.lostAt = 0; this.seen = false; const K = this.known; K.x = x; K.z = z; this.roads.field(x, z); this.calls = []; this._callAll(2.5 + this.late); this.tell("alarm", at);
+    if (this.state !== "go") return; const v = this.me(), x = v.p[0], z = v.p[2]; this.state = "chase"; this.heat = this.L.start; this.top = this.level; this.t = 0; this.unseen = 0; this.lostAt = 0; this.seen = false; const K = this.known; K.x = x; K.z = z; this.roads.field(x, z); this.calls = []; this._callAll(2.5 + this.late + (this.job.id === "truck" && !this.job.open ? 7 : 0));      // (a truck still has to be opened, in the middle of the street)
+    this.tell("alarm", at);
   }
   // Something is on board: worth so much, and so heavy. Each one makes them angrier.
   bag(worth, kg, at) {
