@@ -337,9 +337,13 @@ device. A phone's browser pays for every draw call, so a change that saves trian
   then. If the smallest picture is no faster, pixels are not the limit (Low Power Mode caps the screen at 30; a slow
   processor) and the full picture goes back. Where a device settled is kept in `settings.pace` for the next drive.
   `node client/games/rig-hero/tests/pace.mjs` runs it against made-up devices. The HUD is page elements and stays sharp.
-- Trail data is unpacked by a worker (`js/decode-worker.js`, used by `decode()` in `js/world.js`); the tiles of a pack are
-  then cut out a few milliseconds at a time. Without a worker (Node, a page that may not start one, a worker that fails
-  or does not answer in 10 s) the same work is done on the main thread, as before.
+- Trail data is unpacked by two workers (`js/decode-worker.js`, handed out by `js/work.js`): the files are read, the tiles of a
+  pack cut out and, on pavement and bare sand, evened out there (`js/unpack.js`), and the ground's and leaves' photos turned
+  into pixels. Without a worker (Node, a page that may not start one, one that fails or does not answer in 10 s) the page
+  does the same work itself, the tiles a few milliseconds at a time.
+- The mirrored picture in pools and wet ground (`js/reflect.js`) is the whole scene drawn again. It is drawn every other
+  frame: the one between uses the last, found by the matrix it was drawn with, unless the view jumped or swung over a degree.
+  On the Amazon road (wet all the way) that is a fifth fewer draw calls over a drive.
 - Ground (`js/terrain-view.js`): the sheet to the horizon is drawn as 4 by 4 pieces so the ones out of view are skipped
   (`_pieces`; the pieces share one set of points). Lowering the 16 m sheet under detailed ground (`_depress`) works a
   point out once and leaves it alone once it is settled. The picture's colours come from a table (`linT`).
@@ -387,9 +391,16 @@ filled the phone. Counted on Medium at a phone's size, in a headless browser (wh
   side and kept in memory (`file` in `js/rig-model.js`), and the menus ask for the chosen rig's ahead of time (`warmRig`).
 - Measured from the menu in the headless browser on a 20 Mbit/s link with 80 ms delay and a CPU slowed three times:
   forest trail 4.4 to 2.9 s (again in the same visit: 3.4 to 2.1 s), Pikes Peak 5.3 to 3.9 s, Salt Lake City 6.6 to 5.4 s.
-- Tried and dropped: handing every shader to the driver before the first frame (`compileAsync`). The rig's materials
-  change on their first view, so each was built twice. Not measured on a real phone: how long its graphics driver takes to
-  build the 34 or so shaders a scene needs, which on iPhones and iPads may be the larger part of the wait.
+- **Shaders are asked for together, before the loading screen goes** (`_ask` and `_shaders` in `js/game.js`, 2027-01-01). The first
+  picture used to ask for its 35 to 45 one at a time and wait for each. An earlier try built each twice; they must be asked for as
+  they will be drawn: into the finishing pass's picture (`post.rt`), and with the dirt already on the rigs' paint (`grime._scan`).
+  RULE: a new material that changes itself on its first frame has to do that before `_ask`. Check: `tests/ready.mjs`.
+- The website's trail files are packed by `tools/rig-hero/grid.mjs` (the phone copy's way, to the bit the same): 169 MB became
+  116. The names stay `.png`; the reader is added to the built copy only. It adds about a minute and a half to the site's build.
+- Built site, 20 Mbit/s, 80 ms, CPU slowed three times, menu to driving (headless browser, 2027-01-01): Rubicon 5.2 to 4.2 s,
+  Salt Lake City 8.1 to 6.1 s, Amazon 4.5 to 4.2 s; the longest freeze as the drive opens 158 to 310 ms before, 76 to 94 after.
+  Not measured on a real phone, where building shaders takes a larger share.
+- Left, largest first: building the ground round the start (`_grid`, `_buildNear`), a city's pavements (`_walks`), drawing the signs.
 
 ### Opening the game (owner, 2026-12-28: "when you first open the game ... sometimes that takes awhile")
 - The screen used to stay blank until 93 script files were there, each found only once the one before it had been read.

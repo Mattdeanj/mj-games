@@ -6,6 +6,7 @@ import { DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT, ICE } from ".
 import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
 import { EarthView } from "./earth-view.js";
 import { NATURAL, NATURAL_GLSL } from "./natural.js";
+import { photo } from "./work.js";
 import { REFL_GLSL, reflUniforms } from "./reflect.js";
 import { HIGH_GLSL, HIGH_EDGE, HIGH_TRACE, HIGH_GRAIN, HIGH_CLIFF, highTexture } from "./ground-high.js";
 
@@ -209,17 +210,14 @@ const PHOTO_N = 512, PHOTO_LAYERS = 8;
 function photoTexture(file = "ground.jpg", aniso = 4) {
   const t = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1);
   t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
-  const img = new Image();
-  img.onload = () => {
-    if (t.gone || img.width !== PHOTO_N || img.height !== PHOTO_N * PHOTO_LAYERS) return;
-    const c = document.createElement("canvas"); c.width = PHOTO_N; c.height = PHOTO_N * PHOTO_LAYERS;
-    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
-    const full = new THREE.DataArrayTexture(new Uint8Array(x.getImageData(0, 0, c.width, c.height).data.buffer), PHOTO_N, PHOTO_N, PHOTO_LAYERS);
+  const url = new URL("../textures/" + file, import.meta.url).href;
+  photo(fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), "image/jpeg").then(p => {      // (its pixels are read by a worker: js/work.js)
+    if (t.gone || p.w !== PHOTO_N || p.h !== PHOTO_N * PHOTO_LAYERS) return;
+    const full = new THREE.DataArrayTexture(new Uint8Array(p.data.buffer), PHOTO_N, PHOTO_N, PHOTO_LAYERS);
     full.format = THREE.RGBAFormat; full.wrapS = full.wrapT = THREE.RepeatWrapping; full.generateMipmaps = true;
     full.minFilter = THREE.LinearMipmapLinearFilter; full.magFilter = THREE.LinearFilter; full.anisotropy = aniso; full.needsUpdate = true;
     t.swap && t.swap(full);
-  };
-  img.src = new URL("../textures/" + file, import.meta.url).href;
+  }).catch(() => {});      // no connection: the ground goes without its grain
   return t;
 }
 

@@ -144,6 +144,8 @@ export class Post {
     this.rt.setSize(w, h); const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2); this.b1.setSize(bw, bh); this.b2.setSize(bw, bh); this.g1.setSize(bw, bh); if (this.shade) { this.shade.size(w, h); this.air.size(w, h); this.wide.forEach((t, i) => t.setSize(Math.max(2, w >> (i < 2 ? 3 : 5)), Math.max(2, h >> (i < 2 ? 3 : 5)))); }
     this.final.uniforms.px.value.set(1 / w, 1 / h);
   }
+  // Its own shaders asked for ahead of the first picture (js/game.js, `_ask`)
+  ask() { for (const [mat, to] of [[this.bright, this.b1], [this.blur, this.b1], [this.shaft, this.b2], [this.final, null]]) { this.quad.material = mat; this.r.setRenderTarget(to); this.r.compile(this.scene, this.cam); } }
   render(scene, camera) {
     const r = this.r, s = r.getDrawingBufferSize(this._s || (this._s = new THREE.Vector2())); this.size(s.x, s.y);
     r.setRenderTarget(this.rt); r.render(scene, camera);
