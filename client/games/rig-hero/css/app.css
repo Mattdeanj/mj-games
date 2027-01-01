@@ -127,10 +127,18 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .lot-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .lot-figs div { display: flex; flex-direction: column; gap: 3px; padding-left: 9px; border-left: 2px solid var(--amber); } .lot-figs b { font: 700 21px/1 var(--display); font-variant-numeric: tabular-nums; } .lot-figs span { font: 600 12px/1.1 var(--display); letter-spacing: .07em; text-transform: uppercase; color: #cdbf9f; }
 .lot-acts { display: flex; gap: 8px; } .lot-acts .key { flex: 1 1 0; min-height: 50px; min-width: 0; white-space: normal; background-color: #2a241b; } .lot-acts .key-amber { flex-grow: 1.25; font-size: 17px; padding: 8px 10px; background-color: var(--amber); }
 .lot-rail { background: #14110d; border-top: 1px solid var(--line); padding: 8px 0 calc(10px + var(--safe-b)); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.lot-keys, .lot .rig-grid { display: flex; overflow-x: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x; scrollbar-width: none; padding: 2px calc(14px + var(--safe-r)) 2px calc(14px + var(--safe-l)); scroll-padding: 0 40px; } .lot-keys::-webkit-scrollbar, .lot .rig-grid::-webkit-scrollbar { display: none; }
-.lot-keys { gap: 6px; } .lot-keys .key { flex: none; min-height: 38px; } .lot .rig-grid { gap: 8px; } .lot-none { margin: 0; min-height: 96px; display: flex; align-items: center; } .lot-none[hidden] { display: none; }
-.lot .card-pick { position: relative; flex: 0 0 118px; } .lot .card-pick[hidden] { display: none; } .lot .card-pick span { font-size: 13px; min-height: 42px; }
-.lot .card-pick[data-tag]::after { content: attr(data-tag); position: absolute; left: 4px; top: 4px; padding: 2px 6px; border-radius: 5px; background: rgba(16, 13, 10, .88); color: #f3c469; font: 600 12px/1.2 var(--display); letter-spacing: .05em; text-transform: uppercase; }
+.lot-mine, .lot .rig-grid { display: flex; overflow-x: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x; scrollbar-width: none; padding: 2px calc(14px + var(--safe-r)) 2px calc(14px + var(--safe-l)); scroll-padding: 0 40px; } .lot-mine::-webkit-scrollbar, .lot .rig-grid::-webkit-scrollbar { display: none; }
+.lot .rig-grid { gap: 8px; }
+.lot-top { display: flex; flex-direction: column; gap: 7px; min-width: 0; } .lot-mine { gap: 6px; } .lot-mine[hidden] { display: none; }
+.lot-lab { flex: none; align-self: center; font: 600 12px/1 var(--display); letter-spacing: .07em; text-transform: uppercase; color: #cdbf9f; }
+.mini-pick { appearance: none; position: relative; flex: 0 0 78px; height: 44px; padding: 0; border: 2px solid rgba(241, 232, 214, .16); border-radius: 7px; overflow: hidden; background: #1d1812; cursor: pointer; touch-action: manipulation; } .mini-pick img { display: block; width: 100%; height: 100%; object-fit: cover; } .mini-pick[aria-pressed="true"] { border-color: var(--amber); } .mini-pick:focus-visible, .lot-tab:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.mini-pick b { position: absolute; right: 2px; top: 2px; padding: 1px 4px; border-radius: 4px; background: rgba(16, 13, 10, .82); color: #f3c469; font-size: 11px; line-height: 1.2; }
+.lot-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 0 calc(10px + var(--safe-r)) 0 calc(10px + var(--safe-l)); }
+.lot-tab { appearance: none; min-width: 0; min-height: 44px; padding: 4px 3px; border: 1px solid var(--line); border-bottom: 3px solid color-mix(in srgb, var(--tone) 55%, #14110d); border-radius: 7px 7px 4px 4px; background: #1d1913; color: #cdbf9f; font: 600 13px/1.1 var(--display); letter-spacing: .03em; text-transform: uppercase; text-wrap: balance; cursor: pointer; touch-action: manipulation; }
+.lot-tab[aria-pressed="true"] { background: color-mix(in srgb, var(--tone) 34%, #17130e); border-color: var(--tone); color: #fff6e2; }
+.lot .card-pick { position: relative; flex: 0 0 118px; } .lot .card-pick[hidden] { display: none; } .lot .card-pick img { aspect-ratio: 16 / 9; } .lot .card-pick span { font-size: 13px; min-height: 42px; }
+/* a short phone: the rig keeps its room */
+@media (orientation: portrait) and (max-height: 740px) { .lot-worn { display: none; } .lot-info { gap: 6px; padding-top: 4px; padding-bottom: 8px; } .lot-name { font-size: 25px; } .lot-acts .key { min-height: 46px; } .lot-top, .lot-rail { gap: 5px; } .lot-rail { padding-top: 6px; } .mini-pick { flex-basis: 70px; height: 40px; } .lot .card-pick span { min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 5px 7px; } }
 @media (min-width: 700px) and (orientation: portrait) { .lot-info { padding-left: 24px; padding-right: 24px; } .lot-name { font-size: 40px; } .lot .card-pick { flex-basis: 156px; } .lot-figs b { font-size: 28px; } .shop .bay-key { font-size: 18px; } .shop .shop-sheet { padding-left: 24px; padding-right: 24px; } }
 @media (orientation: landscape) {
   #menu.shop { --side: clamp(330px, 42%, 470px); } .rig-pic img { width: calc(100% - var(--side)); height: 100%; }
@@ -138,6 +146,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .lot { top: 0; background: none; padding: 0; pointer-events: none; justify-content: flex-end; } .lot-rail, .lot-info { pointer-events: auto; }
   .lot-info { position: absolute; right: 0; top: 0; width: clamp(250px, 30%, 360px); border-radius: 0 0 0 12px; padding: calc(12px + var(--safe-t)) calc(14px + var(--safe-r)) 12px 14px; background: rgba(20, 17, 13, .9); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   #menu.at-lot .shop-bar { right: clamp(250px, 30%, 360px); }
+  .lot-top { flex-direction: row-reverse; align-items: center; justify-content: flex-end; } .lot-tabs { flex: 0 0 auto; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: max-content; padding-right: 0; } .lot-tab { padding: 4px 14px; font-size: 15px; } .lot-mine { flex: 1 1 0; min-width: 0; padding-left: 8px; border-left: 1px solid var(--line); }
   .shop .shop-bar { right: var(--side); padding-right: 10px; } .shop .bays { left: auto; right: 0; top: 0; bottom: auto; width: var(--side); padding: calc(5px + var(--safe-t)) calc(6px + var(--safe-r)) 5px 6px; border-top: 0; border-left: 1px solid var(--line); }
   .shop .shop-sheet { left: auto; top: calc(55px + var(--safe-t)); height: auto; width: var(--side); border-left: 1px solid var(--line); padding-left: 14px; }
   .shop .fit-keys.fit-eng { grid-template-columns: repeat(3, minmax(0, 1fr)); } .shop .fit-keys.fit-tread { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -459,7 +468,6 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .arenacard .sub { opacity: .75; font-size: 12px; }
 @media (min-width: 700px) { .arenacall { top: calc(64px + var(--safe-t)); } }
 @media (max-height: 500px) { .arenacall { top: calc(100px + var(--safe-t)); } .arenacard { top: calc(52px + var(--safe-t)); } }
-.more-rigs { grid-column: 1 / -1; min-height: 40px; justify-content: center; text-align: center; letter-spacing: .08em; }
 .card-pick[hidden] { display: none; }
 
 /* Home: the rig across the top, one big Drive key, then a tile for each place to go. */
@@ -760,7 +768,7 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .race-row { margin-bottom: 8px; }
 .race-cars { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; margin-bottom: 12px; }
 .race-car { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; }
-.race-car img { width: 112px; height: 84px; object-fit: cover; border-radius: 8px; background: #14110d; }
+.race-car img { width: 128px; height: 72px; object-fit: cover; border-radius: 8px; background: #14110d; }
 .race-car .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: flex-start; }
 .race-car h3, .race-car .kicker { margin: 0; } .race-car .sub { overflow-wrap: anywhere; }
 .garage-foot { gap: 8px; flex-wrap: wrap; }
@@ -951,9 +959,8 @@ button.t-room:focus-visible { outline: 2px solid var(--amber); outline-offset: 1
 /* a phone on its side, or half of a stacked split screen: the lot's row and figures at their smallest */
 @media (orientation: landscape) and (max-height: 520px) {
   .lot-info { gap: 5px; padding-top: calc(8px + var(--safe-t)); padding-bottom: 8px; } .lot-name { font-size: 21px; } .lot-worn { display: none; } .lot-figs b { font-size: 17px; } .lot-figs span { font-size: 11px; } .lot-star { min-height: 40px; min-width: 40px; } .lot-acts .key { min-height: 42px; font-size: 14px; padding: 6px; }
-  .lot-rail { flex-direction: row; align-items: stretch; padding: 6px 0 calc(6px + var(--safe-b)); gap: 0; } .lot-keys { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, auto); align-content: center; gap: 5px; padding-right: 8px; } .lot-keys .key { min-height: 40px; font-size: 12px; padding: 2px 7px; } .lot .rig-grid { flex: 1 1 0; min-width: 0; padding-left: 4px; } .lot .card-pick { flex-basis: 96px; align-self: flex-start; } .lot .card-pick img { aspect-ratio: 16 / 9; } .lot .card-pick span { font-size: 12px; min-height: 36px; padding: 4px 6px; }
+  .lot-rail { padding: 6px 0 calc(5px + var(--safe-b)); gap: 5px; } .lot-tab { min-height: 38px; font-size: 12px; padding: 2px 8px; } .mini-pick { flex-basis: 64px; height: 38px; } .lot .card-pick { flex-basis: 104px; } .lot .card-pick img { aspect-ratio: 2 / 1; } .lot .card-pick span { font-size: 12px; min-height: 0; padding: 4px 6px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
-.lot-keys .more-rigs { grid-column: auto; margin: 0; width: auto; }
 .home-hero .opening { margin: 0; font-size: 16px; color: #f1e8d6; text-shadow: 0 1px 8px rgba(0, 0, 0, .9); }
 
 /* ---- the demolition derby (js/derby.js): your rig from above, what is broken, how many are left */
