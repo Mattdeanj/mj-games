@@ -1,35 +1,12 @@
 // One trail's ground: heights, surfaces and the route. No rendering here, so the physics tests can load it in Node.
-import { decodePNG } from "./png.js";
+import { clock, cutPack, decode, pause, SLICE_MS } from "./work.js";
+export { decode };
 import { ASPHALT } from "./surfaces.js";
 import { Crossings } from "./crossings.js";
 
 const PLOWS = 1.25;      // the biggest rock a blade shifts: half of it across, m
 const KEY = (tx, tz) => (tx + 32768) * 65536 + (tz + 32768);
 
-// Unpacking a file of heights takes 10 to 20 ms, long enough to drop a frame, so in a browser it is done by a worker
-// (js/decode-worker.js). Where there is no worker (Node, or a page that may not start one) or it fails, it is done here.
-let worker = null, workerOff = typeof Worker === "undefined", jobId = 0;
-const jobs = new Map();
-function workerFail() {
-  workerOff = true; if (worker) { try { worker.terminate(); } catch (e) { /* ignore */ } worker = null; }
-  for (const j of jobs.values()) { clearTimeout(j.timer); try { j.ok(decodePNG(j.buf)); } catch (e) { j.no(e); } }
-  jobs.clear();
-}
-export function decode(buf) {
-  if (workerOff) return Promise.resolve().then(() => decodePNG(buf));
-  if (!worker) {
-    try {
-      worker = new Worker(new URL("./decode-worker.js", import.meta.url), { type: "module" });
-      worker.onmessage = e => { const j = jobs.get(e.data.id); if (!j) return; jobs.delete(e.data.id); clearTimeout(j.timer); if (e.data.img) j.ok(e.data.img); else { try { j.ok(decodePNG(j.buf)); } catch (err) { j.no(err); } } };
-      worker.onerror = e => { if (e && e.preventDefault) e.preventDefault(); workerFail(); };
-    } catch (e) { workerOff = true; return Promise.resolve().then(() => decodePNG(buf)); }
-  }
-  return new Promise((ok, no) => { const id = ++jobId; jobs.set(id, { ok, no, buf, timer: setTimeout(workerFail, 10000) }); worker.postMessage({ id, buf }); });
-}
-// Lets the page draw a frame when a long job has held the thread for a few milliseconds.
-const pause = typeof MessageChannel === "undefined" ? () => new Promise(r => setTimeout(r, 0)) : () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
-const clock = () => (typeof performance === "undefined" ? Date.now() : performance.now());
-const SLICE_MS = 4;
 // How much of an obstacle shape is cut below the ground instead of standing on it.
 const CARVE = 0.42;
 
@@ -48,7 +25,6 @@ function evenLine(cm, loop) {
   return y.map(v => v / 100);
 }
 const ROAM_IN = 620, ROAM_OUT = 1100;    // m: ground this near a rig is brought in · past this it is let go (the view reaches 540 m)
-const EVEN_PASSES = 12;                  // how many times over the stored steps are evened out on pavement
 export const SHELF_HALF = 1.6;      // half of the level part of a one lane shelf road, m
 const STAY_NEAR = 10, STAY_BY = 4, STAY_MAX = 12;      // stayOnPath: route points either side that are the same stretch · m nearer another has to be · m off the route where any stretch will do
 export class World {
@@ -370,43 +346,18 @@ export class World {
   async _loadPack(i) {
     const p = this.meta.near.packs[i];
     const [hb, sb] = await Promise.all([this.load(p.h), this.load(p.s)]);
-    const [img, simg] = await Promise.all([decode(hb), decode(sb)]), n = this.NN, q = this.meta.near.q;
-    // the tiles are cut out a few at a time: a pack of them is too much work for one frame
+    // the tiles are cut out, and on pavement and bare sand (where every stored step shows in a low sun) evened out, by a worker
+    const paved = this.meta.paved && this.meta.paved.y, cut = await cutPack(hb, sb, { n: this.NN, q: this.meta.near.q, cols: p.cols, base: p.tiles.map(t => t[2]), even: (this.meta.dunes ? 1 : 0) + (paved ? 1 : 0) });
     let t0 = clock();
     for (let k = 0; k < p.tiles.length; k++) {
-      const t = p.tiles[k];
-      const r = Math.floor(k / p.cols), c = k % p.cols, h = new Float32Array(n * n), s = new Uint8Array(n * n * 3);
-      for (let j = 0; j < n; j++) {
-        const o = (r * n + j) * img.w + c * n;
-        for (let i = 0; i < n; i++) h[j * n + i] = t[2] + img.data[o + i] * q;
-        s.set(simg.data.subarray(o * 3, (o + n) * 3), j * n * 3);
-      }
-      const tile = { tx: t[0], tz: t[1], h, s };
-      if (this.meta.dunes) this._evenTile(h, q);      // (bare sand shows every stored step in a low sun)
-      if (this.meta.paved && this.meta.paved.y) { this._evenTile(h, q); if (!this.meta.city && !this.meta.paved.flush) this._roadTile(tile); }
+      const t = p.tiles[k], tile = { tx: t[0], tz: t[1], h: cut[k].h, s: cut[k].s };
+      if (paved && !this.meta.city && !this.meta.paved.flush) this._roadTile(tile);
       if (this.bank) this._bankTile(tile); else if (this.shelves) this._shelfTile(tile);
       this.near.set(KEY(t[0], t[1]), tile);
       if (this.onTile) this.onTile("near", t[0], t[1], tile);
       if (clock() - t0 > SLICE_MS) { await pause(); t0 = clock(); }
     }
     this.packState[i] = 2; this._lk = undefined;      // nearTile may have remembered "no ground here" for a tile that has just come in
-  }
-
-  // Heights are stored in steps of q (2 cm), 1 m apart. On pavement those steps are a washboard: at 40 mph a stiff tyre
-  // meeting one loses a third of its load, and the grip with it. This finds the evenest ground that would have been stored
-  // as the same numbers: each height is drawn toward its neighbours, never more than half a step from what was stored. Kerbs,
-  // crests and dips are larger than that and stay. The outermost row is evened along itself only, so that two tiles that
-  // share it agree on it. Not used on the trails, whose obstacles are rated on the ground as stored.
-  _evenTile(h, q) {
-    const n = this.NN, was = h.slice(), lim = q / 2, m = n - 1, next = new Float32Array(h.length);
-    for (let pass = 0; pass < EVEN_PASSES; pass++) {
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const o = j * n + i, ei = i === 0 || i === m, ej = j === 0 || j === m;
-        const a = ei && ej ? h[o] : ei ? (h[o - n] + h[o + n]) / 2 : ej ? (h[o - 1] + h[o + 1]) / 2 : (h[o - 1] + h[o + 1] + h[o - n] + h[o + n]) / 4;
-        const d = h[o] + (a - h[o]) * 0.8 - was[o]; next[o] = was[o] + (d > lim ? lim : d < -lim ? -lim : d);
-      }
-      h.set(next);
-    }
   }
 
   // A track's road lies on its line's own profile (paved.y) as far as ROAD_VERGE past its edges, as the bake means it to. The

@@ -39,7 +39,7 @@ const heard = (f, name) => f.evaluate(n => { const p = [...window.__rh.voice.pee
 try {
   // ---- a sleeping server
   const A = await open("Ann", "", { ctx: PHONE }); await A.waitForSelector("#menu .tile"); check(await wait(A, () => true) && knocks > 0, "the server is woken as the game opens, for someone who has a name");
-  await A.locator(".tile", { hasText: "Drive with friends" }).tap(); check(await wait(A, () => /Waking the game server/.test(document.querySelector(".server-line").textContent), null, 5000), "the sheet says it is waking"); await shot(A, "waking");
+  await A.locator("#menu .tile", { hasText: "Friends" }).tap(); check(await wait(A, () => /Waking the game server/.test(document.querySelector(".server-line").textContent), null, 5000), "the sheet says it is waking"); await shot(A, "waking");
   asleep = false; check(await wait(A, () => /ready/.test(document.querySelector(".server-line").textContent), null, 8000), "and then that it is ready"); check(await fits(A), "the sheet fits the phone");
   const N = await open("new", ""); await N.waitForSelector("#menu .tile"); await N.close();
   // ---- the host's QR code

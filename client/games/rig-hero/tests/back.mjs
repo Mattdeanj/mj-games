@@ -41,12 +41,12 @@ const PATHS = [
   ["the shop", async () => { await garage(); await mods(); }, ["garage lot", "home"]],
   ["trails by way of the garage", async () => { await list(true); await garage(); await tap("Continue to trails"); }, ["garage lot", "home"]],
   ["trails", async () => { await list(true); await tile("Trails"); }, ["home"]],
-  ["a rival's shop", async () => { await menu("Racing"); await tile("Rivals"); await tap("Change rig and setup"); await mods(); }, ["garage lot", "Race", "racing", "home"]],
+  ["a rival's shop", async () => { await menu("Racing"); await tile("Opponents"); await tap("Change rig and setup"); await mods(); }, ["garage lot", "Race", "racing", "home"]],
   ["the events", async () => { await menu("Racing"); await tile("Events"); }, ["racing", "home"]],
   ["the rivals, from the events", async () => { await menu("Racing"); await tile("Events"); await page.locator(".event-say .key").tap(); }, ["Pick your event", "racing", "home"]],
   ["the racing menu's garage", async () => { await menu("Racing"); await tile("Garage"); await reach("garage lot"); }, ["racing", "home"]],
   ["the arenas", async () => { await menu("Demolition"); await tile("Arena"); }, ["demolition", "home"]],
-  ["your rig for the derby", async () => { await menu("Demolition"); await tile("Rivals"); await tap("Change your rig"); }, ["Demolition derby", "demolition", "home"]],
+  ["your rig for the derby", async () => { await menu("Demolition"); await tile("Opponents"); await tap("Change your rig"); }, ["Demolition derby", "demolition", "home"]],
   ["the convoy rig", async () => { await garage(); await mods(); await page.selectOption(".convoy-pick select", { index: 2 }); await tap("Gear and mods"); }, ["garage shop", "garage lot", "home"]],
 ];
 if (process.env.LIVE) PATHS.push(["a trail's board", async () => { await list(false); await tile("Trails"); await reach("trip map"); await page.locator('.trip-card[data-id="t34"]').tap(); await reach("trip land"); await tap("To the trailhead"); await reach("trip board"); }, ["trip land", "trip map", "home"]]);

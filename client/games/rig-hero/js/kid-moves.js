@@ -6,6 +6,7 @@
 //  - Nothing has to be aimed: `aim` picks who is meant, and the guns, the turret and the arm turn to them.
 // A move: { id, name, icon, down(), up(), state() -> { name, wait, fill } }.
 const S = (d, w = "") => '<svg viewBox="0 0 48 48" aria-hidden="true">' + (d ? '<path d="' + d + '"/>' : "") + (w ? '<path class="w" d="' + w + '"/>' : "") + "</svg>";
+import { hidden } from "./slicks.js";
 const TEETH = S("M6 14h36l-4 8-4-5-4 6-4-6-4 6-4-6-4 5zM9 36h30l-3-8-4 5-4-6-4 6-4-6-4 6-4-5z"), SHOTS = S("M30 9h12v6H30zM20 21h12v6H20zM30 33h12v6H30z", "M6 12h14M4 24h9M6 36h14"), ROAR = S("M6 16l16-7v30L6 32z", "M29 17c3 4 3 10 0 14M35 12c6 7 6 17 0 24"), BOMB = S("M20 17a13 13 0 1 0 .1 0zM17 11h9v6h-9z", "M26 11c3-6 8-6 11-2M39 5l2-2M41 10h3"), TAIL = S("", "M6 38c14 2 30-2 28-15-1-9-12-9-12-2 0 5 7 6 12 1l7-10M37 8l5 3-2 6"), CLAW = S("M10 6c6 8 6 24 1 36 9-9 11-26-1-36zM22 6c6 8 6 24 1 36 9-9 11-26-1-36zM34 6c6 8 6 24 1 36 9-9 11-26-1-36z"), BUCKET = S("M8 12h32l-3 17c-1 7-6 11-13 11S12 36 11 29z", "M12 12l3-7M24 12V5M36 12l-3-7"), RUN = S("M28 6l14 18-14 18V31H18V17h10z", "M5 17h7M3 24h9M5 31h7"), HAND = S("M14 24V11a3 3 0 0 1 6 0v9h1V7a3 3 0 0 1 6 0v13h1V9a3 3 0 0 1 6 0v13h1v-7a3 3 0 0 1 5 0v15c0 8-6 13-13 13-7 0-10-4-13-9L8 26c-2-4 2-6 4-4z"), FIST = S("M9 17c0-4 5-5 7-2 1-4 7-4 8 0 1-4 7-4 8 0 2-3 8-2 8 3v10c0 8-6 13-15 13S9 36 9 28z", "M17 16v8M25 16v8M32 17v7"), SPIN = S("M33 4l9 9-12 3z", "M36 12A16 16 0 1 0 40 27"), UP = S("M24 5l16 17H30v20H18V22H8z");
 export const ICONS = {
   horn: S("M6 19h9l17-9v28l-17-9H6z", "M37 17c3 4 3 10 0 14M41 12c6 7 6 17 0 24"), other: S("M24 4l6 13 14 2-10 10 3 14-13-7-13 7 3-14L4 19l14-2z"),
@@ -34,7 +35,7 @@ export function movesOf(g) {
   if (g.rig.jet && !g.derby) L.push(g.pod ? { id: "back", name: "Car", down: () => g.resetTumbler() } : { id: "eject", name: "Bike", down: () => g.ejectPod() });
   if (G && !g.heat) {
     const armed = new Set(K ? K.list.map(w => w.id) : []), has = id => G.list.some(q => q[0] === id) && !armed.has(id);
-    for (const [id, name] of [["seat", "Eject"], ["smoke", "Smoke"], ["oil", "Oil"], ["slash", "Slash"], ["grapple", "Grapple"]]) if (has(id)) L.push({ id, name, down: () => G.use(id), state: () => ({ wait: id === "seat" ? !!G.seat : id === "oil" ? G.oilT > 0 : id === "smoke" ? G.smokeT > 0 : false, on: !!G.on[id] }) });
+    for (const [id, name] of [["seat", "Eject"], ["smoke", "Smoke"], ["oil", "Oil"], ["slash", "Slash"], ["grapple", "Grapple"]]) if (has(id)) L.push({ id, name, down: () => G.use(id), state: () => ({ wait: id === "seat" ? !!G.seat : id === "oil" ? G.tail.oil > 0 : id === "smoke" ? G.tail.smoke > 0 : false, on: !!G.on[id] }) });
     if (has("jump")) { let n = 0; L.push({ id: "jump", name: "Jump", down: () => G.use("jump") }, { id: "trick", name: "Trick", down: () => { const m = v.man, a = v.v[1]; G.use(TRICKS[n]); if (v.man !== m || v.man && v.man.ang === 0 || v.v[1] !== a) n = (n + 1) % TRICKS.length; } }); }      // (a different one each time)
     if (G.time) L.push({ id: "time", name: "Time", down: () => G.leapNow(), state: () => ({ wait: !!G.tj && G.tj.state !== "idle" }) });
   }
@@ -65,7 +66,7 @@ export function aim(g, wide = 1) {
   for (const o of g.guns().targets(v)) {
     if (g.pal(o)) continue; const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], L = Math.hypot(dx, dz); if (L > SEES || L < 2.5 || Math.abs(o.p[1] - v.p[1]) > 40) continue;
     const a = Math.atan2(dx, -dz) - hd, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (off > wide) continue;
-    if (g.city && g.city.sight(v.p[0], v.p[2], o.p[0], o.p[2], v.p[1]) < 1) continue;
+    if (g.city && g.city.sight(v.p[0], v.p[2], o.p[0], o.p[2], v.p[1]) < 1 || hidden(w, v.p[0], v.p[2], o.p[0], o.p[2], v)) continue;      // (behind a house, or in the DB5's smoke)
     const k = L * (1 + off) * (o === g._kidPrey ? 0.7 : 1); if (k < top) { top = k; best = o; }
   }
   g._kidPrey = best; if (best) return [best.p[0], best.p[1], best.p[2], best];

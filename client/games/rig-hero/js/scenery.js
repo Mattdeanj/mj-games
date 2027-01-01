@@ -10,6 +10,7 @@ import { PALETTES, isTrail } from "./terrain-view.js";
 import { SHADE_GLSL, STIR_GLSL, shadeUniforms } from "./hill-shade.js";
 import { NATURAL, NATURAL_GLSL } from "./natural.js";
 import { highPlants, highPlantMaterial, highPlantDepth } from "./plants-high.js";
+import { photo } from "./work.js";
 import { REFL_GLSL, reflUniforms } from "./reflect.js";
 
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
@@ -181,14 +182,11 @@ function leafAtlas() {
   const t = LEAVES = new THREE.DataTexture(new Uint8Array(d.buffer), n, nh, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   // The drawing above stands in until the photos arrive (textures/leaves.webp, the same cells from pictures of real
   // leaves, needles and bark: tools/rig-hero/leaf-atlas.py), and stays if they never do.
-  const im = new Image();
-  im.onload = () => {
-    if (im.width !== n || im.height !== nh) return;
-    g.clearRect(0, 0, n, nh); g.drawImage(im, 0, 0); const p = g.getImageData(0, 0, n, nh).data;
+  photo(fetch(new URL("../textures/leaves.webp", import.meta.url).href).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), "image/webp").then(im => {
+    if (im.w !== n || im.h !== nh) return; const p = im.data;
     for (let i = 0; i < p.length; i += 4) if (p[i + 3] < 8) { p[i] = 150; p[i + 1] = 150; p[i + 2] = 138; p[i + 3] = 0; }
     t.image = { data: new Uint8Array(p.buffer), width: n, height: nh }; t.needsUpdate = true; LEAF_PHOTO.value = 1;
-  };
-  im.src = new URL("../textures/leaves.webp", import.meta.url).href;
+  }).catch(() => {});
   return t;
 }
 // A bough of a conifer (or a fern's frond): rooted at height y, reaching out along yaw and drooping (droop below 0 rises).

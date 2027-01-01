@@ -6,14 +6,13 @@
 // down the middle into a deep lagoon. West of the river: the Crags, a mesa with stone pillars to leap up. East: open plains.
 // South-west: a mud wallow and smoking rocks. South-east: a field of bones. Woods between them, and a worn path round it all.
 // What lives and stands there is client/games/rig-hero/js/habitat.js, which reads `meta.play`.
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { sm, lin, vn, fbm, ridged, rng, png, png16 } from "./playground.mjs";
+import { sm, lin, vn, fbm, ridged, rng } from "./playground.mjs";
+import { smooth, segD, writeGround, walk, writeMeta } from "./made-place.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), repo = path.resolve(here, "../..");
 const OUT = path.join(repo, "client/games/rig-hero/data"), ID = "p2";
-const NEAR = 128, MID = 2048, MIDRES = 8, HQ = 0.02, PACK = 18;
 const DIRT = 0, ROCK = 1, SAND = 2, MUD = 3, GRASS = 5, GRAVEL = 6, BED = 7;
 
 // ---------------------------------------------------------------- the layout (metres; x east, z south)
@@ -37,14 +36,6 @@ const TRACKS = [
   [[-150, 128], [-112, 92], [-96, 40], [-96, -34]], [[150, 150], [150, 84], [140, -14]], [[-196, -74], [-216, -76], [-232, -78]]
 ];
 
-const segD = (x, z, a, b) => { const ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez))); return [Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t), t]; };
-// a smooth line through the points, a few metres at a time
-function smooth(P, loop = false, step = 6) {
-  const n = P.length, out = [], at = i => loop ? P[(i + n) % n] : P[Math.max(0, Math.min(n - 1, i))];
-  for (let i = 0; i < (loop ? n : n - 1); i++) { const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2), m = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / step));
-    for (let k = 0; k < m; k++) { const t = k / m, t2 = t * t, t3 = t2 * t; out.push(b.map((_, e) => 0.5 * (2 * b[e] + (c[e] - a[e]) * t + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * t2 + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * t3))); } }
-  if (!loop) out.push(P[n - 1]); return out;
-}
 const river = smooth(RIVER), ring = []; for (let i = 0; i < 240; i++) { const t = i / 240 * 2 * Math.PI, r = ringR(t), x = Math.cos(t) * r, z = Math.sin(t) * r; ring.push([x, z]); }
 const tracks = TRACKS.map(t => smooth(t));
 const wallR = t => 292 + 20 * Math.sin(3 * t + 1) + 9 * Math.sin(7 * t + 2) + 5 * Math.sin(13 * t);
@@ -140,56 +131,22 @@ const nests = [[NESTHILL.x, NESTHILL.z, 2.6, "Tyrant's hill"], [MESA.x - 14, MES
 
 export { ground, L, B, river, ring, spots, PILLARS, MESA };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const out = process.env.OUT || path.join(OUT, ID); fs.mkdirSync(out, { recursive: true }); for (const f of fs.readdirSync(out)) fs.unlinkSync(path.join(out, f));
-  const n1 = NEAR + 1, tiles = []; for (let tz = -3; tz <= 2; tz++) for (let tx = -3; tx <= 2; tx++) tiles.push([tx, tz]);
-  const packs = [];
-  for (let pi = 0; pi < tiles.length; pi += PACK) {
-    const part = tiles.slice(pi, pi + PACK), cols = 6, rows = Math.ceil(part.length / cols), H = new Uint16Array(rows * n1 * cols * n1), S = Buffer.alloc(rows * n1 * cols * n1 * 3), list = [];
-    part.forEach(([tx, tz], k) => {
-      const g = new Array(n1 * n1); let lo = Infinity;
-      for (let j = 0; j < n1; j++) for (let i = 0; i < n1; i++) { const q = g[j * n1 + i] = ground(tx * NEAR + i, tz * NEAR + j); if (q.h < lo) lo = q.h; }
-      const base = Math.floor(lo), r = Math.floor(k / cols), c = k % cols;
-      for (let j = 0; j < n1; j++) for (let i = 0; i < n1; i++) { const q = g[j * n1 + i], o = (r * n1 + j) * cols * n1 + c * n1 + i;
-        H[o] = Math.max(0, Math.min(65535, Math.round((q.h - base) / HQ))); S[o * 3] = q.cls; S[o * 3 + 1] = Math.round(q.tread * 255); S[o * 3 + 2] = Math.round(Math.max(0, Math.min(1, q.veg)) * 255); }
-      list.push([tx, tz, base]);
-    });
-    const name = "near-" + String(pi / PACK).padStart(2, "0") + ".png", sname = "surf-" + String(pi / PACK).padStart(2, "0") + ".png";
-    fs.writeFileSync(path.join(out, name), png16(cols * n1, rows * n1, H)); fs.writeFileSync(path.join(out, sname), png(cols * n1, rows * n1, S, 8, 2));
-    packs.push({ h: name, s: sname, cols, tiles: list, s0: 0 });
-  }
-  const n2 = MID / MIDRES + 1, midTiles = [[-1, -1], [0, -1], [-1, 0], [0, 0]], cols = 4, MH = new Uint16Array(n2 * cols * n2), mlist = [];
-  midTiles.forEach(([tx, tz], k) => {
-    const g = new Float32Array(n2 * n2); let lo = Infinity;
-    for (let j = 0; j < n2; j++) for (let i = 0; i < n2; i++) { const h = g[j * n2 + i] = ground(tx * MID + i * MIDRES, tz * MID + j * MIDRES).h; if (h < lo) lo = h; }
-    const base = Math.floor(lo); for (let j = 0; j < n2; j++) for (let i = 0; i < n2; i++) MH[j * cols * n2 + k * n2 + i] = Math.min(65535, Math.round((g[j * n2 + i] - base) / 0.1)); mlist.push([tx, tz, base]);
-  });
-  fs.writeFileSync(path.join(out, "mid-00.png"), png16(cols * n2, n2, MH));
-  const fn = 257, fx0 = -MID - 14000, fsize = 2 * MID + 28000, fres = fsize / (fn - 1), FH = new Uint16Array(fn * fn), fh = new Float32Array(fn * fn); let fbase = Infinity;
-  for (let j = 0; j < fn; j++) for (let i = 0; i < fn; i++) { const h = fh[j * fn + i] = ground(fx0 + i * fres, fx0 + j * fres).h; if (h < fbase) fbase = h; }
-  fbase = Math.floor(fbase); for (let i = 0; i < fn * fn; i++) FH[i] = Math.min(65535, Math.round((fh[i] - fbase) / 0.1));
-  fs.writeFileSync(path.join(out, "far.png"), png16(fn, fn, FH));
+  const out = process.env.OUT || path.join(OUT, ID), land = writeGround(out, ground);
   // the route is once round the worn path, clockwise from the east, closed to within a step
   const fine = []; for (let i = 0; i < 20000; i++) { const t = i / 20000 * 2 * Math.PI, r = ringR(t); fine.push([Math.cos(t) * r, Math.sin(t) * r]); }
-  const pts = [[Math.round(fine[0][0] * 10), Math.round(fine[0][1] * 10)]]; let run = 0, len = 0; for (let i = 1; i < fine.length; i++) { const q = Math.hypot(fine[i][0] - fine[i - 1][0], fine[i][1] - fine[i - 1][1]); run += q; len += q; if (run >= 2) { run -= 2; pts.push([Math.round(fine[i][0] * 10), Math.round(fine[i][1] * 10)]); } }
-  const r1 = q => Math.round(q * 10) / 10, gy = (x, z) => +ground(x, z).h.toFixed(2);
+  const { pts, len } = walk(fine);
+  const r1 = q => Math.round(q * 10) / 10;
   const meta = {
     id: ID, name: "Lost Basin", state: "TRK", difficulty: 4, stages: [], length: Math.round(len), gain: 0, elevMin: Math.round(L - LAGOON.d), elevMax: Math.round(B + 58),
     origin: { lat: -1.35, lon: -77.9, utmZone: 18, e: 0, n: 0 }, biome: "jungle", lidar: 0, pathStep: 2, path: pts, startHeading: +S0.toFixed(4),
-    near: { size: NEAR, n: n1, q: HQ, packs }, mid: { size: MID, n: n2, res: MIDRES, q: 0.1, packs: [{ h: "mid-00.png", cols, tiles: mlist }] }, far: { file: "far.png", x0: fx0, z0: fx0, size: fsize, n: fn, base: fbase, q: 0.1 }, color: null,
+    near: land.near, mid: land.mid, far: land.far, color: null,
     water: [{ x: 0, z: 0, rx: 300, rz: 300, rot: 0, level: L, lay: true }],      // one level: wherever the ground is under it (`lay`: its shore is the ground's own, js/scenery.js)
     obstacles: [], feats: [], rocks: kept.map(r => [Math.round(r[0] * 10), Math.round(r[1] * 10), Math.round(r[2] * 100), Math.round(r[3] * 100)]), zones: [], free: true,
     play: { habitat: true, title: "Lost Basin", base: B, level: L, box: [-330, -330, 330, 330], river: river.map(q => q.map(r1)), pool: POOL, lagoon: LAGOON, isle: ISLE, wallow: WALLOW, mesa: MESA, vents: VENTS, bones: BONES, hill: NESTHILL, pillars: PILLARS, arches: [{ name: "The Gateway", x: -66, z: -36, hd: E0, half: 8, rise: 11, y: +ground(-66, -36).h.toFixed(2) }], runs, smash, nests,
       spots: spots.map(s => Object.assign({}, s, { hd: +s.hd.toFixed(4) })) },
     source: { route: "Not a real place: built for this game by tools/rig-hero/habitat.mjs", named: 1, note: "A home for the animals: a walled crater with plains, a river, a lagoon, crags and mud." }
   };
-  fs.writeFileSync(path.join(out, "meta.json"), JSON.stringify(meta));
-  const bytes = fs.readdirSync(out).reduce((a, f) => a + fs.statSync(path.join(out, f)).size, 0);
-  if (!process.env.OUT) {      // (index.json is bake.py's file: this entry goes in as text, as in playground.mjs)
-    const ip = path.join(OUT, "index.json"), entry = { id: ID, length: meta.length, gain: 0, lidar: 0, bytes, lat: meta.origin.lat, lon: meta.origin.lon, biome: meta.biome, elevMax: meta.elevMax, approx: false };
-    const text = JSON.stringify({ [ID]: entry }, null, 1).slice(2, -2), raw = fs.readFileSync(ip, "utf8"), at = raw.indexOf('\n "' + ID + '": {');
-    fs.writeFileSync(ip, at < 0 ? raw.replace(/\n}\s*$/, ",\n" + text + "\n}") : raw.slice(0, at + 1) + text + raw.slice(raw.indexOf("\n }", at) + 3));
-  }
-  console.log("wrote " + ID + ": " + (bytes / 1e6).toFixed(2) + " MB, " + tiles.length + " near tiles, " + kept.length + " rocks, " + spots.length + " places, " + smash.length + " to smash");
+  const bytes = writeMeta(out, meta, !process.env.OUT);
+  console.log("wrote " + ID + ": " + (bytes / 1e6).toFixed(2) + " MB, " + land.tiles + " near tiles, " + kept.length + " rocks, " + spots.length + " places, " + smash.length + " to smash");
   for (const s of [...spots, ...nests.map(n => ({ name: "nest " + n[3], x: n[0], z: n[1] }))]) { const g = ground(s.x, s.z); if (g.h < L + 0.3 && !["rapids"].includes(s.id) || g.veg > 0.4) console.log("  look at " + s.name + ": " + (g.h - L).toFixed(1) + " m over the water, woods " + g.veg.toFixed(2)); }
-  void gy;
 }
