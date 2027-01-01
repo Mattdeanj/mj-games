@@ -236,7 +236,8 @@ export class Cannon {
   }
   // The point the middle of the view is on: the ground, or a rig close to that line.
   look(cam) {
-    const g = this.g, v = g.veh, d = this.v.set(0, g.kid ? 0.1 : 0.24, 0.5).unproject(cam).sub(cam.position).normalize(), c = cam.position, w = g.world, skip = Math.hypot(c.x - v.p[0], c.y - v.p[1], c.z - v.p[2]) + 5; let best = null, off = ASSIST;
+    if (this.g.kid) return this.g.kid.aim(this.mine ? 2.4 : 1);      // (Kid controls aim for the child)
+    const g = this.g, v = g.veh, d = this.v.set(0, 0.24, 0.5).unproject(cam).sub(cam.position).normalize(), c = cam.position, w = g.world, skip = Math.hypot(c.x - v.p[0], c.y - v.p[1], c.z - v.p[2]) + 5; let best = null, off = ASSIST;
     for (const o of this.targets(v)) { const x = o.p[0] - c.x, y = o.p[1] - c.y, z = o.p[2] - c.z, L = Math.hypot(x, y, z); if (L > 320 || L < skip) continue; const a = Math.acos(clamp((x * d.x + y * d.y + z * d.z) / L, -1, 1)) - 1.2 / L; if (a < off) { off = a; best = o; } }
     if (best) return [best.p[0], best.p[1], best.p[2], best];
     for (let t = skip, s = 1.5; t < 700; t += s, s = Math.min(8, s * 1.05)) { const x = c.x + d.x * t, y = c.y + d.y * t, z = c.z + d.z * t; if (y < w.height(x, z)) return [x, w.height(x, z), z, null]; }

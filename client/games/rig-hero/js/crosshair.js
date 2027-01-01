@@ -82,8 +82,9 @@ export class Crosshair {
   }
   // Once a frame, before the weapons are worked: which are being held.
   update() {
-    const g = this.g, I = g.input, P = I && I.pads, on = this.live && !g.kid, B = on && P && P.connected && !P.wheelOpen ? this.buttons() : null;
-    this.list.forEach((w, i) => { w.down = on && (w.touch || !!(I && I.keys && I.keys.has(this.codes[i]))); }); if (B) for (const a in B) if (typeof B[a] === "number" && P.held[a]) this.list[B[a]].down = true;
+    const g = this.g, I = g.input, P = I && I.pads, on = this.live, B = on && !g.kid && P && P.connected && !P.wheelOpen ? this.buttons() : null;
+    this.list.forEach((w, i) => { w.down = on && (w.touch || !g.kid && !!(I && I.keys && I.keys.has(this.codes[i]))); });      // (w.touch: a finger on its key, or on its button in Kid controls, js/kid-moves.js)
+    if (B) for (const a in B) if (typeof B[a] === "number" && P.held[a]) this.list[B[a]].down = true;
   }
   // After the camera has moved. aim: the point the view is on ([x, y, z, the rig there or null]), lay: where a round would go; wait: not loaded, off: it cannot turn that far
   draw(aim, lay, { on = true, wait = false, off = false } = {}) {

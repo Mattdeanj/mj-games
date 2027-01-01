@@ -29,7 +29,7 @@ export class Hunt {
   before(dt) {
     for (const v of this._all()) if (v.tool.far) { if (!v.tool.near) v.tool.near = () => this._others(v); v.tool.step(dt); }      // (a friend's: no physics here moves it on)
     this.t += dt; const g = this.g, T = this.T, S = this.sight; if (!T || !S) return; S.update(); const v = g.veh, view = g.kid ? v.heading() : g.sightLine(); let best = null, top = 1e9;
-    for (const o of this._others(v)) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], L = Math.hypot(dx, dz); if (L > SEES || Math.abs(o.p[1] - v.p[1]) > 7) continue; const a = Math.abs(wrap(Math.atan2(dx, -dz) - view)) - 1.1 / Math.max(1.5, L), k = a + L * 0.02; if (a < WIDE && k < top) { top = k; best = o; } }
+    for (const o of this._others(v)) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], L = Math.hypot(dx, dz); if (L > SEES || Math.abs(o.p[1] - v.p[1]) > 7) continue; const a = Math.abs(wrap(Math.atan2(dx, -dz) - view)) - 1.1 / Math.max(1.5, L), k = a + L * 0.02; if (a < (g.kid ? WIDE * 2 : WIDE) && k < top) { top = k; best = o; } }
     this.prey = best; const far = 18; T.aim = best ? [best.p[0], best.p[1], best.p[2], best] : g.kid ? null : [v.p[0] + Math.sin(view) * far, v.p[1] + 0.8 - (g.camPitch || 0) * 9, v.p[2] - Math.cos(view) * far, null];
     const P = g.input.pads, on = !!P && P.connected && !g.kid && S.live && !P.wheelOpen; TRIGGERS.forEach((k, i) => { const down = on && P[k] > 0.4; if (down && !this.pull[i] && T.moves[2 + i]) this.go(T.moves[2 + i].id); this.pull[i] = down; });
   }
