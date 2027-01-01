@@ -24,5 +24,6 @@ const ends = []; for (let i = 1; i <= ROUNDS; i++) { for (const q of ["race", "d
 for (let i = 0; i < 2; i++) for (const q of ["race", "derby", "heist", "crawl"]) { await go(q); await nap(450); } if (quality !== "low") await there("crawl").catch(() => errs.push("crawl never came")); await nap(2500); const fast = await look("after eight quick taps");
 console.table(rows); await b.close(); s.close();
 const bad = []; if (errs.length) bad.push("errors: " + errs.slice(0, 3).join(" | "));
-const A = ends[0], Z = fast; for (const k of ["graphics", "sound", "objects", "arrays"]) if (Z[k] - A[k] > 15) bad.push(k + " grew from " + A[k] + " to " + Z[k] + " MB"); if (Z.pictures > 3) bad.push(Z.pictures + " 3D pictures open at once");
+const A = ends[0], Z = fast; for (const r of [A, Z]) r["graphics and screens"] = r.graphics + r.screens;      // (a picture being warmed up out of sight has its screen for a moment, and less on it)
+for (const k of ["graphics and screens", "sound", "objects", "arrays"]) if (Z[k] - A[k] > 15) bad.push(k + " grew from " + A[k] + " to " + Z[k] + " MB"); if (Z.pictures > 3) bad.push(Z.pictures + " 3D pictures open at once");
 if (bad.length) { console.error(bad.join("; ")); process.exit(1); } console.log("Menu memory check passed.");
