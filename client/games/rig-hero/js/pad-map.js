@@ -16,11 +16,13 @@ const SPARE = ["winch", "sway", "turn", "front", "rear", "terrain"];      // (fo
 const FLIGHT = { fly: ["down"], jump: ["winch"], kick: ["sway"], spin: ["terrain"], back: ["rear"] };      // a thruster rig's tricks: where the hand would look for them
 const TWIN = ["gas", "brake", "up", "down"];
 const legs = g => !!(g.sticks || g.veh.tracks || g.sling);      // nothing about it goes round on tires
+// The bumpers change gear: shifting by hand, and not with a steering wheel's own lever (rim-drive.js), which leaves the paddles their other jobs.
+const byHand = g => !!(g.hud.shifter && g.hud.shifter.on && !(g.input && g.input.pads && g.input.pads.lever));
 const text = b => ((b.firstChild && b.firstChild.textContent) || b.textContent || "").trim();
 
 // Which weapon is on which button: { button: its number in the rig's list }.
 export function gunSlots(g, free = null) {
-  const S = g.sight, out = {}; if (!S) return out; if (g.rig.ranger) return { gas: 0, up: 0 }; const n = S.list.length, hand = !!(g.hud.shifter && g.hud.shifter.on);
+  const S = g.sight, out = {}; if (!S) return out; if (g.rig.ranger) return { gas: 0, up: 0 }; const n = S.list.length, hand = byHand(g);
   if (g.sticks && !g.flies) {
     if (g.rig.arm) { out.gas = 0; if (n > 1) out.up = 1; return out; }      // the excavator: one trigger digs, the other lets go (below), the bumper smashes
     for (let i = 0; i < n && i < TWIN.length; i++) out[TWIN[i]] = i;
@@ -45,7 +47,7 @@ const RANGER = { brake: "Boost", handbrake: "Jump; again in the air, fly; held, 
 
 // { button: { id, name, gun: a weapon's number, run(), held: worked for as long as it is down, key(): the key on the screen it is the button for } }
 export function layout(g) {
-  const H = g.hud, act = H.act || {}, hand = !!(H.shifter && H.shifter.on), now = [g.rig, g.sight, hand, g.veh.kit, g.gadgets && g.gadgets.keys, g.harm && g.harm.key, !!g.convoy, act, act.rearSteer, g.padJobs, g.pod, g.gear.size, g.heat, g.kid, !!(g.brawl && g.brawl.on), g.drag], was = g._pads;
+  const H = g.hud, act = H.act || {}, hand = byHand(g), now = [g.rig, g.sight, hand, g.veh.kit, g.gadgets && g.gadgets.keys, g.harm && g.harm.key, !!g.convoy, act, act.rearSteer, g.padJobs, g.pod, g.gear.size, g.heat, g.kid, !!(g.brawl && g.brawl.on), g.drag, !!(g.input && g.input.pads && g.input.pads.lever)], was = g._pads;
   if (was && now.every((q, i) => q === was.now[i])) return was.out;
   let moved = null; const out = {}; g._pads = { now, out }; if (g.kid) return out;      // (Kid controls have their own: js/gamepad.js)
   const K = g.veh.kit, open = vacant(g), put = (slot, job) => { out[slot] = job; open.delete(slot); }, el = id => () => act[id];
@@ -89,7 +91,7 @@ export function layout(g) {
   if (act.eject && !g.derby) add({ id: "eject", name: g.pod ? "Reset Tumbler" : "Eject Batpod", run: () => (g.pod ? act.untumble : act.eject).click(), key: el(g.pod ? "untumble" : "eject") }, PAD, true);
   if (!g.drag && g.convoy) { if (act.strap && !g.sticks) add({ id: "strap", name: "Tow strap", run: () => g.toggleStrap(), key: el("strap") }, ["rear", "sway"]);
     if (act.convoy) add({ id: "convoy", name: "Convoy rig: ahead or behind", run: () => g.toggleConvoy(), key: el("convoy") }, ["down", "front"]); }
-  if (act.manual && !g.rig.bot && !g.sticks && !g.sling) add({ id: "manual", name: "Shift by hand: on and off", run: () => H.shifter.toggle(), key: el("manual") }, PAD, true);
+  if (act.manual && !(g.input && g.input.pads && g.input.pads.lever) && !g.rig.bot && !g.sticks && !g.sling) add({ id: "manual", name: "Shift by hand: on and off", run: () => H.shifter.toggle(), key: el("manual") }, PAD, true);
   if (hand && moved) moved();
   return out;
 }

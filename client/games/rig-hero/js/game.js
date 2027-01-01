@@ -103,6 +103,7 @@ import { rigStats } from "./stats.js";
 import { INDEX } from "./indexes.js";
 import { menuOf } from "./menu-parts.js";
 import { Kid } from "./kid-ui.js";
+import { RimDrive } from "./rim-drive.js";
 const DRY_LIGHT = ["slickrock", "desert"];      // pale rock and sand (and a city's concrete) throw the light back: the brighter sun of High would bleach them
 import { Regroup, ReadyCheck } from "./together.js";
 import { POCKET } from "./quality.js";
@@ -165,7 +166,7 @@ export class Game {
     this.convoyGear = app.convoyGear && RIG[convoyId] && app.convoyGear() ? new Set([...app.convoyGear(), ...(RIG[convoyId].comes || [])]) : null;                                  // the convoy rig's own gear and mods, when it has been given any
     this.convoyRig = net || this.cruise || this.jobsMode || this.raceSetup || this.derbySetup || this.heistSetup || this.huntSetup ? null : RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set([...gearIds, ...(this.rig.comes || [])]);      // and what the rig comes with
     this.settings = app.settings; shareFiles = app.seat ? (url, get) => app.seat.split.file(url, get) : null;
-    this.input = app.input; this.sound = app.sound; this.feel = new Feel(app.settings);
+    this.input = app.input; this.sound = app.sound; this.feel = new Feel(app.settings); this.rim = new RimDrive(this);
     this.running = false; this.paused = false; this.done = false;
     this.clock = 0; this.penalty = 0; this.points = 0; this.resets = 0; this.started = false;
     this.card = new TrailScore(0);      // the trail score (trail-score.js): kept whether or not it is shown
@@ -470,6 +471,7 @@ export class Game {
     const v = this.veh, w = this.world;
     if (!this.paused) for (const code of this.input.take()) if(!this.sling || !/^(Space|Key[QEBXYFGC]|Arrow.*)$/.test(code)) this._key(code);
     const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying); this.input.paved = !!(this.arena || this.drag) || v.wheels.some(k => k.contact && k.surf === ASPHALT); this.input.bends = v.aidMode === 0 && !this.arena && !this.drag; this.input.sticks = this.sticks; this.input.rotor = this.flies;
+    this.rim.step(dt); this.input.lockK = v.lockK || 1;      // a steering wheel, if one is plugged in (js/rim-drive.js)
     let inp = this.input.read(dt, v.fwdSpeed, this.kid || v.crawl || v.man || v.winch || v.strap || v.strap2 || v.airborne > 0.1 || v.upY < 0.5); const own = inp;
     if (inp.way) { if (this.flies) this._pilot(dt, inp); else if (this.roams) { this._walk(dt, inp); if (this.rig.arm) this.digs.drive(inp, this.way.to, this.way.m); } this.hud.aimBy(dt); } this.digs.before(dt); this.hunt.before(dt);
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
@@ -579,6 +581,7 @@ export class Game {
             else if (e.type === "launch") this.hud.say(e.go ? "Launch!" : this.race && this.race.holding || this.rally && this.rally.holding ? "Launch control ready. Keep the gas down: it goes on the green." : "Launch control ready. Let go of the brake.", e.go ? 1.2 : 3);
             else if (e.type === "sway-auto") { this.hud.say("Sway bar reconnected at speed.", 3); this.hud.sync(); }
             // a clutch box leant on at a standstill; and, once a drive, how much the height is costing this engine
+            else if (e.type === "stall" && e.why === "clutch") this.hud.say("Stalled. Clutch in to start it again.", 3);
             else if (e.type === "stall" && e.why === "lug") this.hud.say("Stalled it. Less load or more revs: back off and take a run, or use a lower gear.", 3.5);
             else if (e.type === "thin-air") this.hud.tip("Thin air at " + (this.settings.units === "km" ? (Math.round(e.ft / 328.1) * 100).toLocaleString("en-US") + " m" : (Math.round(e.ft / 100) * 100).toLocaleString("en-US") + " ft") + ": the engine is down " + Math.round(e.loss * 100) + "%.", 4);
     }
