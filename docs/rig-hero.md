@@ -2603,7 +2603,7 @@ about 35 mph, which is about right for the real thing. No rig left its wheels up
 Owner, 2026-12-24: the announcements were "way too much in your face", wanted "smaller and higher up", and they stayed too
 long. The banner (trail name, obstacle name, track section) is now a small plate under the top row (15 to 21 px type,
 2.2 s) instead of up to 68 px type across the middle for 3.6 s, and a hint is a slim 13 px line under it that stays
-`min(asked, 3.5, 1.2 + length / 28)` seconds (`Hud.say`). The rules are at the end of `css/app.css`.
+`min(asked, 3.5, 1.2 + length / 28)` seconds (`Hud.say`). A message too long for that comes a sentence or two at a time (`pages`, 74 characters), so write long ones as short sentences. The rules are at the end of `css/app.css`.
 
 ## The camera at speed, and phone steering again
 
