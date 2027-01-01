@@ -1,4 +1,5 @@
 import { buildKestrel } from "./sling-model.js";
+import { buildRanger } from "./ranger-model.js";
 import { detailedRig } from "./wrangler.js";
 // Bind one self-contained glTF to the simulation. Ground-space Body and four
 // axle-centred wheel nodes use metres, right/up/back, just like Vehicle.
@@ -351,6 +352,7 @@ function liveAxles(shell, wheels, track, independentFront = false) {
 const LIFT_RATE = 8; // how quickly (per second) a wheel settles between the drawn road or pavement and the ground beside it
 const LIFT_RUN = 0.12; // and over how many metres of travel it does so when the rig is moving
 export function buildRig(rig, veh, gear, scene) {
+  if (rig.ranger) return buildRanger(veh, scene?.low);
   if (rig.slinger) return buildKestrel(veh, scene?.low);
   if (rig.morph) return buildCoppersmith(rig, veh, scene);
   if (rig.tracks) return rig.beast ? buildBeast(rig, veh, scene) : rig.tracks.legs ? buildWalker(rig, veh, scene) : rig.tracks.rotor ? buildChopper(rig, veh, scene) : buildTank(rig, veh, scene);
