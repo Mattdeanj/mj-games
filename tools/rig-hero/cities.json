@@ -48,6 +48,7 @@
     "difficulty": 1,
     "city": true,
     "cache": "bos",
+    "heist": {"z0": -1515},
     "bbox": [-71.0685, 42.3525, -71.0505, 42.3785],
     "trail": "Freedom Trail",
     "paved": "brick",

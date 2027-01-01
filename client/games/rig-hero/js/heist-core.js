@@ -19,10 +19,13 @@ export const rnd = seed => { let s = (seed >>> 0) || 1; return () => { s = (s + 
 
 // ---------------------------------------------------------------- the streets
 // Every corner and junction is a point; `D` after field(): how far each is from the target by road, `to`: the next point on the way there.
-// The streets a job is laid out on, the same in the menu (which has no walls to go by) as in the city. In Boston that is this side of the river:
-// a fence stands across the bridge to Charlestown, so neither the police nor a planned way could get over it.
-export function townRoads(data) { const R = new Roads(data.streets); if (!(data.sights || []).some(s => s[0] === "Bunker Hill Monument")) return R; R.edges = R.edges.filter(e => Math.min(R.z[e.a], R.z[e.b]) > RIVER); R.adj.forEach((A, i) => { for (let k = A.length - 2; k >= 0; k -= 2) if (!(Math.min(R.z[i], R.z[A[k]]) > RIVER)) A.splice(k, 2); }); R._net(); return R; }
-const RIVER = -1515;
+// The streets a job is laid out on, the same in the menu (which has no walls to go by) as in the city. `heist` in city.json (from
+// tools/rig-hero/cities.json) can leave out what nobody can drive to: { x0, x1, z0, z1 } in metres. In Boston that is the far side of the
+// river: a fence stands across the bridge to Charlestown, so neither the police nor a planned way could get over it.
+export function townRoads(data) {
+  const R = new Roads(data.streets), B = data.heist; if (!B) return R; const { x0 = -1e9, x1 = 1e9, z0 = -1e9, z1 = 1e9 } = B, in_ = i => R.x[i] > x0 && R.x[i] < x1 && R.z[i] > z0 && R.z[i] < z1;
+  R.edges = R.edges.filter(e => in_(e.a) && in_(e.b)); R.adj.forEach((A, i) => { for (let k = A.length - 2; k >= 0; k -= 2) if (!(in_(i) && in_(A[k]))) A.splice(k, 2); }); R._net(); return R;
+}
 export class Roads {
   constructor(streets, least = 5.4) {
     const at = new Map(), X = [], Z = [], adj = [], E = this.edges = [];

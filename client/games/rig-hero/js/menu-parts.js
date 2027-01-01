@@ -1,5 +1,6 @@
 // What the main menus share: crawling (js/home.js, the camp), racing, demolition and the heists (js/menus.js). The owner, 2027-01-01: "we have
 // crawling, we have racing, and we have demolition ... a separate type of main menu" for each.
+import { CITIES, HEISTS } from "./heist-cities.js";
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
 export const ICON = {
@@ -40,8 +41,8 @@ export const tile = (id, title, sub, go, cls) => { const b = el("button", "tile"
 export const PLACES = [["crawl", "Crawling"], ["race", "Racing"], ["derby", "Demolition"], ["heist", "Heist"]];
 // Every map belongs to one menu (the owner, 2027-01-01: "maps I want to be unique to that menu"); any rig goes in all of them. What is not
 // named here, a new trail among them, is crawling's.
-const MAPS = { race: ["k1", "k2", "k3", "k5", "k6", "k7", "k11", "k12", "k50"], derby: ["k4", "p2"], heist: ["k20", "k21"] };
-export const menuOf = id => MAPS.race.includes(id) ? "race" : MAPS.derby.includes(id) ? "derby" : MAPS.heist.includes(id) || id === "k96" || id === "k97" ? "heist" : "crawl";
+const MAPS = { race: ["k1", "k2", "k3", "k5", "k6", "k7", "k11", "k12", "k50"], derby: ["k4", "p2"], heist: Object.keys(CITIES) };
+export const menuOf = id => MAPS.race.includes(id) ? "race" : MAPS.derby.includes(id) ? "derby" : CITIES[id] || HEISTS[id] ? "heist" : "crawl";
 // Those of them that the menu you are in has. All of them where that leaves nothing (split screen opened from a menu without a map for what is played).
 export const mapsOf = (app, list) => { const own = list.filter(t => menuOf(t.id) === app.place); return own.length ? own : list; };
 

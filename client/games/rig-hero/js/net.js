@@ -8,13 +8,15 @@
 // different copy, while a socket stays on one.
 // The rooms may run on their own small server (Render's free plan), which sleeps after 15 quiet minutes and takes about
 // a minute to wake: the first connection is given that long, and the sheet says what is going on meanwhile.
+import { HEISTS } from "./heist-cities.js";
+
 const TIMEOUT = 8000, WAKE = 90000, SLOW = 4000, TRIP_MS = 3000;
 const FULL_AGAIN = 5000, FULL_TRIES = 14;      // coming back to a full room: how often, and how many times, to ask again
 // the places a room can be on (TRAIL_ID in server/rigRooms.ts)
 export const canHost = id => /^[tkp]\d/.test(id);
 // The demolition derby as a place for a room (js/derby.js): the pit is on the freestyle arena's ground (k4), but the two are not the same place.
 // Hunted (js/hunted.js) is the Amazon mud road (k10) in the same way, and the heists with friends (js/heist-net.js) the two cities.
-export const PIT = "k99", HUNT = "k98", HEISTS = { k97: ["k20", "Heist in Salt Lake City"], k96: ["k21", "Heist in Boston"] }, groundOf = id => id === PIT ? "k4" : id === HUNT ? "k10" : HEISTS[id] ? HEISTS[id][0] : id;
+export const PIT = "k99", HUNT = "k98", groundOf = id => id === PIT ? "k4" : id === HUNT ? "k10" : HEISTS[id] ? HEISTS[id][0] : id;
 export const placeIn = (catalog, id) => { const t = catalog.trails.find(x => x.id === groundOf(id) && x.built); return t && id === PIT ? Object.assign({}, t, { id: PIT, name: "Demolition derby" }) : t && id === HUNT ? Object.assign({}, t, { id: HUNT, name: "Hunted" }) : t && HEISTS[id] ? Object.assign({}, t, { id, name: HEISTS[id][1] }) : t; };
 // where a driver stands among everyone in the room, 0 to 3, the same on every screen: the order the seats were taken
 export function slotOf(you, ids) { const n = x => +String(x).replace(/\D/g, "") || 0; return ids.filter(i => i !== you && n(i) < n(you)).length; }

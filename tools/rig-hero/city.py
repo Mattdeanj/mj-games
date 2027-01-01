@@ -798,6 +798,7 @@ def bake(cid):
     if C.get("line"): cityj["line"] = C["line"]
     if PAVED: cityj["paved"] = PAVED
     if C.get("narrow"): cityj["narrow"] = 1
+    if C.get("heist"): cityj["heist"] = C["heist"]      # the part of town a heist keeps to (townRoads, js/heist-core.js)
     if C.get("traffic"): cityj["traffic"] = 1      # moving cars and walk signals (js/city-traffic.js)
     if TRAIL:           # what the route runs over, every 2 m: 0 a street, 1 a square or a path, 2 a pavement (drawn a kerb higher)
         jj = np.clip(np.round(pz[pidx] - Z0).astype(int), 0, GH - 1); ii_ = np.clip(np.round(px[pidx] - X0).astype(int), 0, GW - 1)

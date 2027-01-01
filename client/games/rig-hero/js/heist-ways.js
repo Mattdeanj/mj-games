@@ -15,6 +15,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = seed => { let s = (seed >>> 0) || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 export const NARROW = 7.7;      // m: a street no wider than this is an alley
 export const LEAP = { ramp: 9, up: 1.75, gap: 11 };      // m: how long and how high a ramp is, and what lies between the two
+// How far off the safe houses are, by the streets (owner, 2027-01-01: "the safe houses are way too close"): this much of the way to the far
+// end of town, and never more than `most` in a big one.
+export const AWAY = { from: 0.77, to: 1, least: 2000, most: 3000 };      // (least: what `from` is cut off at, m)
 export const PAINT_COST = 50000, SAFE_BONUS = 0.15;
 const SAFE = ["the ice house", "the old cannery", "the print works"], HIDE = ["behind the laundry", "under the billboard", "by the loading dock", "in the coal yard"];
 export const DOORS = [{ id: "front", name: "Front door", note: "Closest, and the first patrol car is close too.", late: 0 }, { id: "side", name: "Side street", note: "A short drive in. The police take a little longer.", late: 4 }, { id: "back", name: "Back way", note: "The long way round. Nobody notices for a good while.", late: 9 }];
@@ -33,9 +36,14 @@ export function layout(R, sights, job, seed) {
   const sides = []; for (const a of S.slice().sort(() => r() - 0.5)) { if (sides.length > 1) break; const d = Math.hypot(a.q.x - T.x, a.q.z - T.z); if (d < 150 || d > 1100 || sides.some(b => Math.hypot(b.x - a.q.x, b.z - a.q.z) < 120)) continue; const q = toward(curb(a.q, a.s.name), a.s); sides.push(q); used.push(q); } while (sides.length < 2) { const q = find(T.x, T.z, 180, 600, wide); if (!q) break; q.name = "the depot"; sides.push(q); }
   // round the target, in a circle of directions, so that there is always something the way you run
   const turn = r() * 6.283, doors = [[120, 210], [260, 420], [480, 760]].map(([a, b], i) => { const q = find(T.x, T.z, a, b, e => e.w >= 7 && e.len >= 12, 40); if (q) Object.assign(q, DOORS[i]); return q; });
-  const exits = [0, 1, 2].map(i => { const q = find(T.x, T.z, 520, 1100, wide, 120, turn + i * 2.094); if (q) q.name = SAFE[i]; return q; });
+  // the safe houses: the other end of town by the streets, and not all at the same end
+  R.field(T.x, T.z, 20000); const ends = E.filter(e => wide(e) && R.D[e.a] < 1e9), reach = ends.reduce((m, e) => Math.max(m, R.D[e.a]), 0), lo = Math.min(AWAY.least, reach * AWAY.from), hi = Math.min(AWAY.most, reach * AWAY.to), mid = e => [(R.x[e.a] + R.x[e.b]) / 2, (R.z[e.a] + R.z[e.b]) / 2], exits = [];
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 12; k++) { const gap = hi * 0.5 * (1 - k * 0.085), L = ends.filter(e => { const d = R.D[e.a], [x, z] = mid(e); return d > lo * (1 - k * 0.015) && d < hi && Math.hypot(x - T.x, z - T.z) > lo * 0.5 && exits.every(q => Math.hypot(q.x - x, q.z - z) > gap) && used.every(q => Math.hypot(q.x - x, q.z - z) > 90); }); if (!L.length) continue; const q = spot(L[Math.floor(r() * L.length)]); q.name = SAFE[i]; exits.push(q); used.push(q); break; }
+  // halfway to each, for what helps you on the longer run there (the field is still the way to the target)
+  const half = exits.map(q => { let k = R.near(q.x, q.z).e.a; const d = R.D[k] / 2; for (let n = 0; n < 900 && R.to[k] >= 0 && R.D[k] > d; n++) k = R.to[k]; return { x: R.x[k], z: R.z[k] }; });
   const paint = [0, 1, 2].map(i => find(T.x, T.z, 190, 620, wide, 110, turn + 0.6 + i * 2.094)), garages = [0, 1].map(i => { const a = find(T.x, T.z, 150, 480, wide, 90, turn + 1.2 + i * 3.14), b = a && find(a.x, a.z, 190, 420, wide, 90); return a && b ? [a, b] : null; });
   const scaffolds = [0, 1, 2, 3].map(i => find(T.x, T.z, 110, 560, e => e.w >= 7 && e.w <= 17 && e.len >= 14, 70, turn + 0.3 + i * 1.571));
+  for (const m of half) { const a = find(m.x, m.z, 0, 230, wide, 100), b = find(m.x, m.z, 60, 330, e => e.w >= 7 && e.w <= 17 && e.len >= 14, 90); if (a) paint.push(a); if (b) scaffolds.push(b); }
   const swaps = HIDE.map((name, i) => { const q = find(T.x, T.z, 230, 700, e => e.len >= 12, 80, turn + 0.9 + i * 1.571); if (q) q.name = name; return q; });
   const straight = 2 * LEAP.ramp + LEAP.gap + 14, leaps = [0, 1].map(i => find(T.x, T.z, 120, 800, e => e.len >= straight && e.w >= 7 && e.w <= 20, 100, turn + i * 3.14));
   // the round the truck or the tram makes: four corners about the target
