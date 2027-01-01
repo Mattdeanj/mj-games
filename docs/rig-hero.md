@@ -1729,11 +1729,18 @@ The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in 
 - Kept between screens like the other pictures (`kept.model`), let go for a drive. Low: no shadows, no trees, half the ground picture. New York (11,500 houses) is built in about 0.2 s on a computer.
 - Checks: `tests/heist-ui.mjs`, `tests/menu-cover.mjs "heist model"`.
 
-**A hand in the inside job** (`js/heist-hands.js` the rules, `js/heist-hands-ui.js` the panel; owner, 2027-01-01: "shouldn't be crazy hard or like have crazy results ... The primary thing that should determine success versus failure is, I guess, your greed ... And then also your driving skills. The actual heist part should just kind of be like a fun detail").
+**Heat, 1 to 5** (`js/heist-core.js`; owner, 2027-01-01: "if you leave earlier, you start at a lower heat level ... If you crash a bunch of cop cars or you take too long to get away, the heat levels start to rise. As you start to get away, the heat level decreases until it goes away").
 
-- **Standing rule: greed and driving decide a heist.** What is done inside has no clock, no penalty and no effect on the chase. Keep it so for anything new in there.
-- One small thing a stop, a few seconds long: the bank has the wire to the bell or the safe's dial (by the job's seed), the museum a different one at each piece (wires, dial, glass cutter). After that, and at the truck, you can tap the bags to throw them in, which makes each a tenth quicker and no more.
-- Nobody touches it for 5 s (`WAIT`) and the crew does it. "Leave it to the crew" is remembered (`save.heist.crewOnly`); "Do it yourself" brings it back. Keys and controllers: steer and handbrake.
+- It starts at 1 with the first bag (2 on Hard). Every bag after it adds `hot` (js/heist-jobs.js, half a level at the bank, a whole one at the museum), a wrecked police car a third, and time in their sight the rest (`climb`, js/police.js).
+- Out of sight for four seconds it falls, a light at a time (`peak`, `_fade`), and at nothing you are away. Seen again, it goes on from where it had come down to.
+
+**Play, watch or skip** (`js/heist-hands.js` the rules, `js/heist-hands-ui.js` the panel, `js/heist-visit.js` the picture; owner, 2027-01-01: "3 options that you're given when you pull up and drop off your crew ... You can either play, watch, or skip"). At the bank, the big score and the museum, once a job, while nobody has called the police yet.
+
+- **Play**: two small things, a few seconds each (`TASKS`): the wire to the bell and then the safe's dial, or the glass cutter at the museum. **Watch**: you are inside for four seconds while they do it. **Skip**: done at once, and you stay in the street.
+- All three come to one number, -1 to 1, for `Chase.settle`: 0.6 and up is 15% more money and a level less heat (the first level the bags would add doesn't count), -0.5 and down is 10% less and a level more, and between them nothing changes. Played, it is how well you did (wrong wires, going past the spot on the dial, off the line with the cutter). Watched or skipped, it is a bell curve, about 7 in 10 ordinary; an insider, a hacker or a safe cracker makes the good ones likelier.
+- Still the owner's rule: "not as stressful as the driving", "still not like tedious or annoying". No clock, and greed and driving decide. Keep it so for anything new in there.
+- The truck has no choice at the door, because the alarm has gone by the time it is open; the tram and the prison bus have nothing inside. At the truck and the bank, whoever plays can tap the bags to throw them in.
+- In a room with somebody inside, they are asked and not the driver, and it counts for both.
 
 **A friend inside, and a second getaway car** (`js/heist-second.js`; owner, 2027-01-01: "you can be one of the inside job guys and have a second getaway vehicle"). Online, from two people up: role 5, dealt in turn, on the jobs with an inside (`hasInside`).
 

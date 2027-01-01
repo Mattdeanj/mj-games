@@ -9,7 +9,7 @@ export class Second {
   get veh() { return this.ride || this.out ? null : this._veh(); }
   get hot() { return !this.ride && !this.out && this.bars > 0 && this.c.on && this.cool < 1; }
   // is the crew at s waiting: for the friend to get there, or while they work
-  holds(s, dt) { const c = this.c, v = this.veh; if (!v || c.state !== "go") return false; if (this.at === s) return this.held; if ((this.wait -= dt) <= 0) return false; return Math.hypot(v.p[0] - s.x, v.p[2] - s.z) < 500; }
+  holds(s, dt) { const c = this.c, v = this.veh; if (!v || c.state !== "go") return false; if (this.at === s) return this.held && (this.busy = (this.busy || 0) + dt) < 60; if ((this.wait -= dt) <= 0) return false; return Math.hypot(v.p[0] - s.x, v.p[2] - s.z) < 500; }
   // both there: one for each, in turn
   turn(s) { if (this.at !== s || this.out) return false; if (this.c.job.at !== s) return true; return !!(this.flip = !this.flip); }
   update(dt) {
