@@ -54,7 +54,7 @@ export function tabs(app, place) {
 }
 // A finger drawn sideways along the top or the keys goes to the next menu. Not over the picture: there it turns the camera.
 export function swipes(app, ...parts) {
-  let from = null, slid = 0; for (const e of parts) {
+  let from = null, slid = -1e4; for (const e of parts) {
     e.addEventListener("pointerdown", q => { from = q.pointerType === "mouse" ? null : [q.pointerId, q.clientX, q.clientY]; });
     e.addEventListener("pointerup", q => { if (!from || q.pointerId !== from[0]) return; const dx = q.clientX - from[1], dy = q.clientY - from[2]; from = null; if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 2) { slid = performance.now(); setTimeout(() => step(app, dx < 0 ? 1 : -1), 0); } });
     e.addEventListener("pointercancel", () => { from = null; }); e.addEventListener("click", q => { if (performance.now() - slid < 400) { q.stopPropagation(); q.preventDefault(); } }, true);

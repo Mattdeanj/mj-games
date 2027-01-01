@@ -157,7 +157,8 @@ class App {
     const ask = () => { if (!g.stopped || this.game !== g) return; if (document.hidden) { this._lostT = setTimeout(ask, 2000); return; } this.loading.hidden = true; const d = Box.drive; this.openSheet(el("h2", null, "The picture stopped"), el("p", "sub", "This device ran short of graphics memory. Open the game again" + (d && d.trail === g.trailId ? " and you can carry on from where you were." : " to go on.")), btn("Open again", "key-amber", () => location.reload())); }; this._lostT = setTimeout(ask, 6000);
   }
   async _foundPicture() {
-    clearTimeout(this._lostT); const g = this.game; if (this._loading) { this._again = true; return; } if (!g || !g.stopped) return;      // (while a trail loads: once it is in) g.stopped = false; g.last = performance.now(); this.loading.hidden = true; this.closeSheet();
+    clearTimeout(this._lostT); const g = this.game; if (this._loading) { this._again = true; return; } if (!g || !g.stopped) return;      // (while a trail loads: once it is in)
+    g.stopped = false; g.last = performance.now(); this.loading.hidden = true; this.closeSheet();
     if (g.canRedraw) return this.redraw(true);      // what was drawn on the chip itself (reflections, baked light) is gone: built again
     if (g.paused && !g.net) this.paused(true);
   }
