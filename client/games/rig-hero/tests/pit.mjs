@@ -61,5 +61,6 @@ const PARTS = {
   },
   lagunaLaps: drive("k11"), monacoLaps: drive("k5")
 };
-const bad = []; try { await Promise.all(Object.entries(PARTS).filter(([n]) => !process.env.VIEW || process.env.VIEW.split(",").includes(n)).map(async ([n, f]) => { try { await f(); console.log(n + " ok"); } catch (e) { bad.push(n); console.log("FAIL " + n + ": " + e.message); } })); } finally { await browser.close(); s.close(); }
+const bad = []; const todo = Object.entries(PARTS).filter(([n]) => !process.env.VIEW || process.env.VIEW.split(",").includes(n)), one = async () => { for (let p; (p = todo.shift());) { const [n, f] = p; try { await f(); console.log(n + " ok"); } catch (e) { bad.push(n); console.log("FAIL " + n + ": " + e.message); } } };
+try { await Promise.all([one(), one(), one()]); }      // three at a time: more and the software 3D starves finally { await browser.close(); s.close(); }
 if (bad.length) process.exit(1); console.log("Pit wall check passed.");
