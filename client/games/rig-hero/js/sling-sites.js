@@ -164,13 +164,15 @@ export class Sites {
     const offer=(point,obj,mode,car)=>{
       if(other && (other.obj===obj || distance(point,other.point)<4))return;
       const x=point[0]-p[0],z=point[2]-p[2],y=point[1]-p[1],r=hypot(x,z),d=hypot(r,y);
-      if(d<2 || d>90 || r<.5)return;
+      if(d<2 || d>90 || r<.5 || !aim && !car && y<-1)return;
       const ahead=(x*fx+z*fz)/r, lateral=(z*fx-x*fz)/r*hand;
       const error=Math.abs(Math.atan2(y,r)-pitch);
       if(ahead<(aim?.87:.23) || (car && ahead<.88) || (other && lateral<.06))return;
       const momentum=(v[0]*x+v[2]*z)/r;
       const clearance=aim||car?0:min(1.65,y*.094)-max(0,Math.abs(momentum)*.55-r)*.1;
-      const score=clearance+ahead*3-error*(aim?5:1.4)+lateral*(car?0:aim?.1:1.25)+min(.5,y/44)-Math.abs(d-31)*.019+momentum*.009+(car?(u.strike?6:3.15)-.035*d-2*Math.abs(lateral):0);
+      const score=clearance+ahead*3-error*(aim?5:1.4)+lateral*(car?0:aim?.1:lateral<0?4:1.25)+min(.5,y/44)-Math.abs(d-31)*.019+momentum*.009
+        // To swing, something well overhead: a web tied level with him cannot hold him up, and a wall ahead only stops him.
+        -(aim||car?0:max(0,7-y)*.22+(mode==="pull"?1.2:0))+(car?(u.strike?6:3.15)-.035*d-2*Math.abs(lateral):0);
       choices.push({point,obj,mode,car,score});
     };
     if(aim?.car && !other && targets.includes(aim.car) && !(aim.car.m?.[4]<.65)){
