@@ -40,12 +40,24 @@ export function shapeOf(e) {
   return e.red > 7400 ? "rev" : "na";
 }
 const lerp = (pts, x) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const a = pts[i - 1], b = pts[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return pts[pts.length - 1][1]; };
+// The curve with its power peak where the maker puts it (`hpAt` in rigs.js): `t` of the peak torque is left at `xP`, and past it the power eases off
+// to the redline. Torque leaves its plateau early enough that no earlier point makes more power. Null if the figures cannot be met.
+function pinned(base, t, xP) {
+  if (t > 0.995 || xP > 1) return null;
+  const top = t * xP, tail = xP < 0.995 ? [[1, top * Math.max(0.85, 1 - 0.6 * (1 - xP))]] : [], first = base.find(p => p[1] >= 0.999)[0];
+  for (let end = Math.min(base[base.length - 1][0], xP - 0.05); end > 0.15; end -= 0.01) {
+    const low = base.filter(p => p[0] < end - 0.001 && p[1] < 0.999), pts = low.concat(end > first ? [[first, 1]] : [], [[end, 1], [xP, t]], tail); let ok = true;
+    for (let x = 0.1; x < 1 && ok; x += 0.01) if (lerp(pts, x) * x > top * 1.0003) ok = false;
+    if (ok) return pts;
+  }
+  return null;
+}
 const cache = new Map();
 // e: the engine (engineOf in rigs.js), with its hp, lbft and redline.
 export function curveOf(e) {
   const kind = shapeOf(e);
   if (kind === "ev") return { kind, ev: true, tn: () => 1, pn: () => 1, xT: 0, xP: 1, k: 1 };
-  const hp = e.hp || 300, lbft = e.lbft || 300, red = e.red || 6000, key = kind + "|" + hp + "|" + lbft + "|" + red;
+  const hp = e.hp || 300, lbft = e.lbft || 300, red = e.red || 6000, key = kind + "|" + hp + "|" + lbft + "|" + red + "|" + (e.hpAt || "");
   if (cache.has(key)) return cache.get(key);
   // what the two published peaks ask for: peak power over (peak torque x redline), in the curve's own units
   const want = Math.max(0.45, Math.min(0.99, hp * 5252 / (lbft * red))), base = SHAPE[kind].pts;
@@ -53,7 +65,8 @@ export function curveOf(e) {
   // fit the torque left at the redline so that the best of torque x revs is the published power
   let lo = 0.2, hi = 1;
   for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (peak(build(mid))[0] < want) lo = mid; else hi = mid; }
-  const pts = build((lo + hi) / 2), [k, xP] = peak(pts);
+  let pts = build((lo + hi) / 2), [k, xP] = peak(pts);
+  if (e.hpAt) { const at = pinned(SHAPE[kind].pts, hp * 5252 / (lbft * e.hpAt), e.hpAt / red); if (at) { pts = at; xP = e.hpAt / red; k = lerp(pts, xP) * xP; } }
   let xT = pts[0][0]; for (const p of pts) if (p[1] >= 0.999) { xT = p[0]; break; }
   const c = { kind, ev: false, pts, k, xT, xP, tn: x => lerp(pts, Math.max(0, Math.min(1.02, x))), pn: x => { const q = Math.max(0, Math.min(1.02, x)); return Math.min(1, lerp(pts, q) * q / k); } };
   cache.set(key, c); return c;
