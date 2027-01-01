@@ -1,21 +1,21 @@
 // The driver's side of the animals (js/beasts.js is what they can do): the keys, who a move lands on, the dust, the sound, and the camera's shake.
 //  - The left stick walks it any way it is pushed, the right one (or a drag) looks round, and the head follows the look. A rig near the middle of the view is its prey.
-//  - One key for each move, four at most: F, R, B and G; on a controller the right and left bumpers and the right and left triggers.
+//  - One key for each move, four at most: F, R, B and G; on a controller the right and left triggers, then the right and left bumpers (js/pad-map.js).
 // It sees to everybody's animals, whoever drives them: the computer's in a derby, and friends' (which are moved by their own games).
 import { Crosshair } from "./crosshair.js";
 import { BEASTS } from "./beast-data.js";
 import { blow, struck } from "./beasts.js";
-import { call, snap, whoosh, clop, chime, Breath } from "./beast-sound.js";
+import { call, snap, whoosh, clop, chime, hiss, Breath } from "./beast-sound.js";
 import { buildBeast } from "./beast-model.js";
+import { gunLabel } from "./pad-map.js";
 import { SURFACES, MUD, ROCK, ASPHALT, ICE } from "./surfaces.js";
 
 const R = Math.random, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-const SEES = 24, WIDE = 0.5;      // how far off a rig is prey, m, and how far off the middle of the view, rad
-const TRIGGERS = ["squeezeR", "squeezeL"];
+const HUGE_SEES = 55, SEES = 24, WIDE = 0.5;      // how far off a rig is prey, m, and how far off the middle of the view, rad
 
 export class Hunt {
   constructor(game) {
-    this.g = game; this.sight = null; this.t = 0; this.said = {}; this.pull = [false, false]; this.hurt = new Map(); const T = this.T; if (!T) return; const B = BEASTS[game.rig.id]; this.breath = new Breath(game.sound, B.size || 1);
+    this.g = game; this.sight = null; this.t = 0; this.said = {}; this.hurt = new Map(); const T = this.T; if (!T) return; const B = BEASTS[game.rig.id]; this.breath = new Breath(game.sound, B.size || 1);
     this.sight = new Crosshair(game, T.moves.map((M, i) => ({ id: M.id, name: M.name, code: M.code, title: M.title, press: () => this.go(M.id), state: () => { const w = Math.max(0, T.cool[i]), on = T.act === M; return { text: on ? "now" : w > 0.05 ? w < 9.95 ? w.toFixed(w < 3 ? 1 : 0) + " s" : Math.ceil(w) + " s" : "ready", wait: w > 0.05 || on, fill: 1 - w / M.wait }; } })), { work: true }); this.sight.row.classList.add("beast"); game.guns();
   }
   get T() { const T = this.g.veh.tool; return T && T.kind === "beast" ? T : null; }
@@ -25,28 +25,33 @@ export class Hunt {
   _ours(o) { const g = this.g; return !g.net || o === g.veh || !!g.derby && !(g.derby.cars || []).some(c => c.veh === o && c.far); }
   _say(k, text) { if (this.t - (this.said[k] || -99) < 8) return; this.said[k] = this.t; this.g.hud.say(text, 2.5); }
   _car(v) { for (const D of [this.g.derby, this.g.brawl && this.g.brawl.on && this.g.brawl, this.g.harm]) if (D && D.cars) { const c = D.cars.find(c => c.veh === v && c.dmg); if (c) return c; } return null; }
-  // Before the physics, once a frame: what the head turns to, and a controller's triggers.
+  // Before the physics, once a frame: what the head turns to.
   before(dt) {
-    for (const v of this._all()) if (v.tool.far) { if (!v.tool.near) v.tool.near = () => this._others(v); v.tool.step(dt); }      // (a friend's: no physics here moves it on)
+    for (const v of this._all()) if (v.tool.far) { if (!v.tool.near) { v.tool.near = () => this._others(v); v.tool.sees = (a, b) => this._clear(a, b); } v.tool.step(dt); }      // (a friend's: no physics here moves it on)
     this.t += dt; const g = this.g, T = this.T, S = this.sight; if (!T || !S) return; S.update(); const v = g.veh, view = g.kid ? v.heading() : g.sightLine(); let best = null, top = 1e9;
-    for (const o of this._others(v)) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], L = Math.hypot(dx, dz); if (L > SEES || Math.abs(o.p[1] - v.p[1]) > 7) continue; const a = Math.abs(wrap(Math.atan2(dx, -dz) - view)) - 1.1 / Math.max(1.5, L), k = a + L * 0.02; if (a < (g.kid ? WIDE * 2 : WIDE) && k < top) { top = k; best = o; } }
+    for (const o of this._others(v)) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], L = Math.hypot(dx, dz); if (L > (v.rig.huge ? HUGE_SEES : SEES) || Math.abs(o.p[1] - v.p[1]) > (v.rig.huge ? 14 : 7)) continue; const a = Math.abs(wrap(Math.atan2(dx, -dz) - view)) - 1.1 / Math.max(1.5, L), k = a + L * 0.02; if (a < (g.kid ? WIDE * 2 : WIDE) && k < top) { top = k; best = o; } }
     this.prey = best; const far = 18; T.aim = best ? [best.p[0], best.p[1], best.p[2], best] : g.kid ? null : [v.p[0] + Math.sin(view) * far, v.p[1] + 0.8 - (g.camPitch || 0) * 9, v.p[2] - Math.cos(view) * far, null];
-    const P = g.input.pads, on = !!P && P.connected && !g.kid && S.live && !P.wheelOpen; TRIGGERS.forEach((k, i) => { const down = on && P[k] > 0.4; if (down && !this.pull[i] && T.moves[2 + i]) this.go(T.moves[2 + i].id); this.pull[i] = down; });
   }
   // Every step of the physics, after the rigs have moved.
   step() {
-    const g = this.g; for (const v of this._all()) { const T = v.tool; if (!T.near) T.near = () => this._others(v); if (v !== g.veh && T.events.length > 40) T.events.length = 0; while (T.events.length) this._happened(v, T.events.shift()); }
+    const g = this.g; for (const v of this._all()) { const T = v.tool; if (!T.near) { T.near = () => this._others(v); T.sees = (a, b) => this._clear(a, b); } if (v !== g.veh && T.events.length > 40) T.events.length = 0; while (T.events.length) this._happened(v, T.events.shift()); }
   }
+  // Is there nothing solid between two points? (a city's walls, and what stands in an arena)
+  _clear(a, b) { const g = this.g, Y = g.derby && g.derby.yard; return !(g.city && g.city.sight(a[0], a[2], b[0], b[2], Math.max(a[1], b[1])) < 1) && !(Y && Y.blocked(a, b)); }
   _happened(v, E) {
     const g = this.g, T = v.tool, me = v === g.veh, s = g.sound, o = E.veh, id = v.rig.id, d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]), near = 1 / (1 + d / 20), shake = (k, all) => { if (me || o === g.veh || all) { const q = k * (me || o === g.veh ? 1 : near); g.feel.tap(Math.min(1, q), true); if (g.input.pads) g.input.pads.pulse(Math.min(1, q), 200); if (!CALM) this.jolt = Math.max(this.jolt || 0, q); } };
-    if (!v.wild) { if (o && !T.far) { const B = blow(v, E); if (B && g.strike) g.strike(B); if (B && me && g.hunted) g.hunted.strike(B); if (B && me && g.heist) g.heist.strike(B); } if (o && this._ours(o)) struck(v, E); if (T.far && o === g.veh && g.hunted) g.hunted.bitten(E); }      // (a wild one's own rules see to that: js/hunted-core.js)
+    if (!v.wild) { if (o && !T.far) { const B = blow(v, E); const H = g.heist ? g.heist.sling : g; if (B && H.strike) H.strike(B); if (B && me && g.hunted) g.hunted.strike(B); } if (o && this._ours(o)) struck(v, E); if (T.far && o === g.veh && g.hunted) g.hunted.bitten(E); }      // (a wild one's own rules see to that: js/hunted-core.js)
     switch (E.e) {
+      case "swing-go": whoosh(s, 1, d); case "toss-go": case "pound-go": case "leap-go": if (v.rig.huge) call(s, id, E.e === "pound-go" ? "roar" : "grunt", 0.9, d); break;
+      case "scald-go": call(s, id, "grunt", 1, d); hiss(s, E.T || 2.6, d); shake(0.3); break;
+      case "maul": s.thump(10 * near); s.knock && s.knock(near); shake(1); this._bits(E.p, 18, 5); if (me && g.sight) g.sight.hit(2, o); break;
+      case "scald": if (me && g.sight) g.sight.hit(1, o); if (o === g.veh) { this._say("scald", "Scalding! Get out of its breath!"); shake(0.25); } break;
       case "bite-go": case "pounce-go": case "lunge-go": call(s, id, "grunt", 0.55, d); break;
       case "bite": snap(s, 1, d); s.thump(4 * near); shake(0.7); this._bits(E.p, 10, 3.2); if (me && g.sight) g.sight.hit(2, o); if (o === g.veh) this._say("bit", "Something has its teeth in you!"); break;
       case "snap": snap(s, 0.7, d); break;
       case "tail-go": whoosh(s, 1, d); break;
       case "tail": s.thump(7 * near); s.knock && s.knock(near); shake(0.9); this._bits(E.p, 8, 3); if (me && g.sight) g.sight.hit(1, o); break;
-      case "boom": s.thump(9 * near); s.step(1.4 * near); shake(0.8, true); this._ring(E.p, E.surf); break;
+      case "boom": s.thump(9 * near); s.step(1.4 * near); shake(E.big ? 1.3 : 0.8, true); this._ring(E.p, E.surf); if (E.big) { this._ring(E.p, E.surf, 2.2); this._bits(E.p, 22, 7); } break;
       case "stomp": if (me && g.sight) g.sight.hit(E.power > 0.9 ? 2 : 1, o); if (o === g.veh) shake(1); break;
       case "sprint-go": case "charge-go": call(s, id, "roar", 0.75, d); break;
       case "toss": case "butt": s.thump(8 * near); s.knock && s.knock(near); shake(1); this._bits(E.p, 12, 3.8); if (me && g.sight) g.sight.hit(2, o); break;
@@ -75,7 +80,7 @@ export class Hunt {
   // A horse's feet knock; and behind the princess at a gallop the gold dust flies.
   _hooves(v, dt) { const g = this.g, T = v.tool, L = v.tracks, d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]); if (d > 60) return; const on = this.down || (this.down = new Map()), was = on.get(v) || []; const now = L.feet.map(f => f.on); now.forEach((q, i) => { if (q && was[i] === false) { const s = L.feet[i].surf; clop(g.sound, Math.min(1, 0.35 + v.speed / 16), s === ASPHALT || s === ROCK || s === ICE, d); } }); on.set(v, now); if (v.rig.id === "princess" && T.rush > 0 && (this.gold = (this.gold || 0) - dt) < 0) { this.gold = 0.03; const m = v.m; this._sparkle([v.p[0] + m[6] * 1.1, v.p[1] - 0.3 + R() * 0.9, v.p[2] + m[8] * 1.1], 2, 0.7, v.v); } }
   // A ring of dust that runs out from where the foot came down
-  _ring(p, surf) { const g = this.g, c = g.view.pal.cls[surf] || [0.4, 0.35, 0.3], q = i => Math.pow(c[i], 0.45), n = g.settings.quality === "low" ? 14 : 34, mud = surf === MUD, dust = (SURFACES[surf] || {}).dust || 0; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R() * 0.2, s = 5 + R() * 3.5; if (i % 2 || mud) g.parts.emit(p[0] + Math.cos(a) * 0.5, p[1] + 0.1, p[2] + Math.sin(a) * 0.5, Math.cos(a) * s * 0.5, 2 + R() * 2.6, Math.sin(a) * s * 0.5, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8, 0.95, 0.05 + R() * 0.1, 0.9, 9.8, 0); else g.parts.emit(p[0] + Math.cos(a) * 0.6, p[1] + 0.12, p[2] + Math.sin(a) * 0.6, Math.cos(a) * s, 0.5 + R() * 0.6, Math.sin(a) * s, q(0), q(1), q(2), 0.14 + 0.2 * Math.min(1, dust), 0.6 + R() * 0.5, 1 + R() * 0.7, -0.1, 2.2); } }
+  _ring(p, surf, big = 1) { const g = this.g, c = g.view.pal.cls[surf] || [0.4, 0.35, 0.3], q = i => Math.pow(c[i], 0.45), n = g.settings.quality === "low" ? 14 : 34, mud = surf === MUD, dust = (SURFACES[surf] || {}).dust || 0; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R() * 0.2, s = (5 + R() * 3.5) * big; if (i % 2 || mud) g.parts.emit(p[0] + Math.cos(a) * 0.5, p[1] + 0.1, p[2] + Math.sin(a) * 0.5, Math.cos(a) * s * 0.5, 2 + R() * 2.6, Math.sin(a) * s * 0.5, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8, 0.95, 0.05 + R() * 0.1, 0.9, 9.8, 0); else g.parts.emit(p[0] + Math.cos(a) * 0.6, p[1] + 0.12, p[2] + Math.sin(a) * 0.6, Math.cos(a) * s, 0.5 + R() * 0.6, Math.sin(a) * s, q(0), q(1), q(2), 0.14 + 0.2 * Math.min(1, dust), 0.6 + R() * 0.5, 1 + R() * 0.7, -0.1, 2.2); } }
   // After the physics, once a frame: how hurt each one is, its breath, and the shake dying away.
   // In the water: foam where it breaks the surface, and bubbles over one that is under it.
   _wake(dt) {
@@ -83,8 +88,16 @@ export class Hunt {
     if (under) { const a = (R() - 0.5) * 0.7; g.parts.emit(v.p[0] - m[6] * half + a, top + 0.02, v.p[2] - m[8] * half + a * n, a * 0.3, 0.12, a * 0.3, 0.78, 0.74, 0.66, 0.6, 0.06 + n * 0.1, 0.7 + n * 0.5, 0, 1); return; } if (s < 0.5) return;
     for (const q of [-1, 1]) { const z = half * (R() * 1.5 - 1), x = q * v.rig.w * 0.42; g.parts.emit(v.p[0] + m[0] * x + m[6] * z, top + 0.04, v.p[2] + m[2] * x + m[8] * z, m[0] * q * 0.5 + v.v[0] * 0.15, 0.25 * s * 0.3, m[2] * q * 0.5 + v.v[2] * 0.15, 0.84, 0.81, 0.74, 0.34, 0.07 + n * 0.11, 0.6 + R() * 0.5, 0.8, 1); }
   }
+  // The giants: every footfall is felt by whoever is near, and the sea monster's breath is drawn from its mouth to where it ends.
+  _giant(v, dt) {
+    const g = this.g, T = v.tool, L = v.tracks, d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]), near = 1 / (1 + d / 20); if (!v.beat) v.beat = L.feet.map(() => true);
+    L.feet.forEach((f, i) => { if (f.on && !v.beat[i] && v.speed > 1) { g.sound.thump(2.4 * near); if (!CALM) this.jolt = Math.max(this.jolt || 0, (v === g.veh ? 0.34 : 0.75) * near); if (d < 40 && f.wet < 0.1) this._ring([f.x, f.y, f.z], f.surf, 0.45); } v.beat[i] = f.on; });
+    const M = T.act; if (!M || M.id !== "scald" || !g.parts) return; const u = T.t / M.T; if (u < M.hit[0] || u > M.hit[1]) return;
+    const S = T.B.jet || T.B.mouth, yw = T.yaw, m = v.m, x = -Math.sin(yw) * S.out, z = S.neck - Math.cos(yw) * S.out, a = T.spot(x, z, (S.y || T.B.nose[1]) - v.cgH), b = T.spot(x - Math.sin(yw) * 20, z - Math.cos(yw) * 20, 0.8 - v.cgH), l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1, w = [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l];
+    let n = (g.settings.quality === "low" ? 130 : 300) * dt + (v.spray || 0); v.spray = n % 1; for (n = Math.floor(n); n > 0; n--) { const q = R(), core = q < 0.45, s = 34 + R() * 8, e = core ? 1.2 : 4.2, k = R() * dt * s; g.parts.emit(a[0] + w[0] * k, a[1] + w[1] * k, a[2] + w[2] * k, w[0] * s + (R() - 0.5) * e + v.v[0], w[1] * s + (R() - 0.5) * e + (core ? 0 : 1.2), w[2] * s + (R() - 0.5) * e + v.v[2], 1, core ? 0.8 : 0.93, core ? 0.5 : 0.88, core ? 0.75 : 0.34, core ? 0.7 + R() * 0.5 : 1.3 + R() * 1.1, 0.75 + R() * 0.35, core ? 1 : -1.5, core ? 1.4 : 4.5); }
+  }
   after(dt) {
-    this._wake(dt);
+    this._wake(dt); for (const v of this._all()) if (v.rig.huge && dt) this._giant(v, dt);
     const g = this.g; for (const v of this._all()) { if (v.tool.B.rider) this._hooves(v, dt); const T = v.tool, c = this._car(v), h = c ? c.dmg.health / 100 : 1, was = this.hurt.get(v); T.hurt = 1 - h; const out = !!(c && c.dmg.dead); if (out !== T.out) { T.out = out; for (let i = 0; i < v.tracks.thrown.length; i++) v.tracks.thrown[i] = out; }
       if (was !== undefined && was - h > 0.07 || out && was > 0) { const d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]); if (this.t - (this.cry || -9) > 1.2) { this.cry = this.t; call(g.sound, v.rig.id, "pain", 0.8, d); } this.hurt.set(v, out ? 0 : h); } else if (was === undefined || h > was || was - h > 0.07) this.hurt.set(v, h); }
     if (this.breath) { const v = g.veh, sp = Math.hypot(v.v[0], v.v[2]); this.work = (this.work || 0) + (Math.min(1, sp / v.rig.vmax) - (this.work || 0)) * Math.min(1, dt * 0.35); if (g.paused || this.T && this.T.out) this.breath.hush(); else this.breath.step(dt, this.work); }
@@ -97,6 +110,6 @@ export class Hunt {
   // The one big button of Kid controls: whatever there is to do about whoever is there
   act() { const T = this.T; if (!T) return; if (T.B.rider) { const A = T.near ? T._ahead(T.moves[0].reach) : null, B = T.near ? T._others().some(o => { const q = T._on(o, 0, 1.45); return q.gap < 1.2 && q.z > 0.3; }) : false; if (!A && B && this.go("kick")) return; for (const id of [T.moves[0].id, "leap", "sprint"]) if (this.go(id)) return; return; }
     const P = T._prey(6); if (P && P.z < 0 && this.go(T.moves[0].id)) return; if (P && T.moves[1] && this.go(T.moves[1].id)) return; for (const M of [...T.moves].reverse()) if (this.go(M.id)) return; }
-  tip(P, keys) { const W = BEASTS[this.g.rig.id].words, M = this.T.moves, L = P && [P.label("up"), P.label("down"), P.label("gas"), P.label("brake")]; return P ? "Left stick walks any way you push it, right stick looks. " + M.map((m, i) => L[i] + " " + m.name.toLowerCase()).join(", ") + "." : keys ? "W A S D walks, any direction; the arrow keys or a drag look round. " + M.map(m => m.code.slice(3) + " " + m.name.toLowerCase()).join(", ") + "." : "Left stick walks any way you push it. The right one looks round, or drag the screen. " + W.tip; }
+  tip(P, keys) { const W = BEASTS[this.g.rig.id].words, M = this.T.moves, L = P && M.map((m, i) => gunLabel(this.g, P, i)); return P ? "Left stick walks any way you push it, right stick looks. " + M.map((m, i) => L[i] + " " + m.name.toLowerCase()).join(", ") + "." : keys ? "W A S D walks, any direction; the arrow keys or a drag look round. " + M.map(m => m.code.slice(3) + " " + m.name.toLowerCase()).join(", ") + "." : "Left stick walks any way you push it. The right one looks round, or drag the screen. " + W.tip; }
   dispose() { if (this.breath) this.breath.dispose(); if (this.sight) this.sight.dispose(); this.sight = null; }
 }

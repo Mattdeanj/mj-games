@@ -49,5 +49,7 @@ export const BODY = {
   "cowboy": [1.3, 0.95, 0.35],
   "hippo": [1.95, 1.4, 0.62],
   "crocodile": [1.7, 1.9, 0.36],
+  "tamarack": [4.1, 3.1, 2.6],      // (by hand, as the T-Rex: shoulders and hips; the arms swing outside it)
+  "undertow": [3, 3.1, 2.1],      // (by hand: chest to the root of the tail; its neck and the rest of its tail pass over)
   "t-rex": [2.6, 1.9, 0.9],      // (by hand: the chest and the hips; its neck and its tail pass over whoever is there)
 };

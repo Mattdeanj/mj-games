@@ -212,7 +212,7 @@ export class Race {
     if (this.state === "lights") {
       if (!this._clock(dt)) return; if (!this._hi && this.setup && this.lead) this._hello(); const k = this.t >= 0 ? 3 : this.t > -LIGHTS ? Math.min(2, Math.floor((this.t + LIGHTS) / (LIGHTS / 3))) : -1;
       if (k !== this.count) { this.count = k; this._lamps(k); if (k >= 0) k === 3 ? g.sound.clunk() : g.sound.click(); }
-      if (this.t >= 0) { this.state = "run"; g.started = true; g.clock = this.t; g.hud.call("Go!", this.setup ? LEVELS[this.setup.level].name + " · " + (this.pair ? this.pair.other + " and " : "") + this.cars.length + (this.cars.length > 1 ? " rivals" : " rival") : "First to the finish"); }
+      if (this.t >= 0) { this.state = "run"; g.started = true; g.clock = this.t; g.hud.call("Go!", this.setup ? LEVELS[this.setup.level].name + " · " + (this.pair ? this.pair.other + " and " : "") + this.cars.length + (this.cars.length > 1 ? " opponents" : " opponent") : "First to the finish"); }
       return;
     }
     this._clock(dt); if (this.pair && this.state === "run") g.clock = this.t;      // (two drivers, one race: a pause is not time off)

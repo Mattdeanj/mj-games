@@ -83,7 +83,7 @@ export const spoken = label => SPOKEN[label] || label;
 // What a button can do while driving: [id, name, button by default]. Gas and brake read how far the button is pulled.
 export const ACTIONS = [
   ["gas", "Gas", 7], ["brake", "Brake and reverse", 6], ["handbrake", "Handbrake", 0],
-  ["up", "Tire pressure or heavier weapon (gear up in manual)", 5], ["down", "4 Low or lighter weapon (gear down in manual)", 4],
+  ["up", "Tire pressure, or the heavier weapon", 5], ["down", "4 Low, or the lighter weapon", 4],
   ["front", "Front locker", 12], ["rear", "Rear locker", 13], ["sway", "Sway bar", 14], ["terrain", "Terrain mode", 15],
   ["special", "Nitrous, jet, thrusters or gadget", 1], ["winch", "Winch", 2], ["camera", "Camera", 3],
   ["turn", "Turn assist", 10], ["lookback", "Look behind", 11], ["rig", "Rig and gear controls", 8], ["pause", "Pause", 9],

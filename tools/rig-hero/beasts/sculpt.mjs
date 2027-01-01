@@ -40,6 +40,8 @@ export function sweep(rows, n = 6) {
     const s = find(p[1], p[2]), dy = p[1] - G(s, 1), dz = p[2] - G(s, 2), ty = W(s, 0), tz = W(s, 1), l = hypot(ty, tz), up = (dz * ty - dy * tz) / l, end = s <= 1e-3 || s >= N - 1 - 1e-3, lay = end ? (dy * ty + dz * tz) / l : 0, w = G(s, 3), h = up > 0 ? G(s, 4) : G(s, 5), e = G(s, 6);
     const o = pow(pow(abs(p[0] - G(s, 0)) / w, e) + pow(abs(up) / h, e), 1 / e), m = min(w, (G(s, 4) + G(s, 5)) / 2), q = lay ? hypot(o, lay / m) : o; return (q - 1) * m;      // the two ends are rounded off
   }; f.at = p => { const s = find(p[1], p[2]), i = min(N - 2, s | 0); return at[i] + (s - i) * L[i + 1]; };
+  f.rel = p => { const s = find(p[1], p[2]), i = min(N - 2, s | 0), ty = W(s, 0), tz = W(s, 1), up = ((p[1] - G(s, 1)) * tz - (p[2] - G(s, 2)) * ty) / hypot(ty, tz); return [at[i] + (s - i) * L[i + 1], up, up / (up > 0 ? G(s, 5) : G(s, 4))]; };      // how far along the axis, how far to the back of it (or the belly, less than 0), and that as a share of the body there. For an axis from the head to the tail, whose rows have the belly's side before the back's
+  f.axis = d => { let i = 0; while (i < N - 2 && at[i + 1] < d) i++; const t = clamp((d - at[i]) / L[i + 1]), s = i + t, l = hypot(W(s, 0), W(s, 1)); return { y: G(s, 1), z: G(s, 2), up: [W(s, 1) / l, -W(s, 0) / l], back: G(s, 5), belly: G(s, 4) }; };      // the point of the axis that far along it, and which way the back is there (y, z)
   return f;
 }
 
@@ -109,7 +111,7 @@ export const follow = (p, pts, names) => { let best = 1e9, s = 0, A = 0; const a
   const o = []; for (let i = 0; i < names.length; i++) { const L = at[i + 1] - at[i], r = i ? 0.5 * min(L, at[i] - at[i - 1]) : 0, q = i < names.length - 1 ? 0.5 * min(L, at[i + 2] - at[i + 1]) : 0, w = (r ? step(at[i] - r, at[i] + r, s) : 1) * (q ? 1 - step(at[i + 1] - q, at[i + 1] + q, s) : 1); if (w > 0) o.push([names[i], w]); } return o; };
 export const other = n => n.endsWith("R") ? n.slice(0, -1) + "L" : n, turned = p => [-p[0], p[1], p[2]];
 export function weigher(id, { body, leg, arm, soft = 0.1, jaw }) {
-  const B = BEASTS[id], J = B.joints, trunk = [...[...B.tail].reverse(), "pelvis", ...B.spine], pts = [B.tip, ...[...B.tail].reverse().map(n => J[n]), ...B.spine.map(n => J[n]), B.nose];
+  const B = BEASTS[id].sketch || BEASTS[id], J = B.joints, trunk = [...[...B.tail].reverse(), "pelvis", ...B.spine], pts = [B.tip, ...[...B.tail].reverse().map(n => J[n]), ...B.spine.map(n => J[n]), B.nose];
   const limbs = [...(B.arms && arm ? [{ names: B.arms, pts: [...B.arms.map(n => J[n]), B.armEnd], f: arm, soft: soft * 0.5 }] : []), ...B.legs.map((names, i) => ({ names, pts: [...names.map(n => J[n]), B.ends[i]], f: p => leg(p, i), soft }))];
   return p => {
     const right = p[0] >= 0, q = right ? p : turned(p), out = new Map(), put = (n, w) => w > 0 && out.set(n, (out.get(n) || 0) + w); let left = 1; const b = body(q);
@@ -121,11 +123,11 @@ export function weigher(id, { body, leg, arm, soft = 0.1, jaw }) {
 // ------------------------------------------------------------------------------------------------ put together
 // skins: [{ f, lo, hi, paint, weigh, near: [cell, error, most], far: [...] }], bits: [{ mesh, colour: [r, g, b, roughness], bone (or weigh(p): [[bone, share], ...]), far: also in the far one }]
 export async function cast(id, skins, bits) {
-  const B = BEASTS[id], J = B.joints, NAMES = Object.keys(J), root = new T.Group(), out = process.env.OUT || fileURLToPath(new URL("../../../client/games/rig-hero/models/" + id + ".glb", import.meta.url)); root.name = id;
+  const B = BEASTS[id], K = B.grow || 1, J = B.joints, NAMES = Object.keys(J), root = new T.Group(), out = process.env.OUT || fileURLToPath(new URL("../../../client/games/rig-hero/models/" + id + ".glb", import.meta.url)); root.name = id;
   const bones = NAMES.map((n) => { const b = new T.Bone(); b.name = n; b.position.fromArray(J[n]); root.add(b); return b; }); root.updateMatrixWorld(true); const skeleton = new T.Skeleton(bones);
   for (const [level, name] of ["Near", "Far"].entries()) {
     const pos = [], nor = [], col = [], ind = [], si = [], sw = [], push = ({ P, N, I, C }, paint, weigh) => { const base = pos.length / 3;
-      for (let i = 0; i < P.length; i += 3) { const p = [P[i], P[i + 1], P[i + 2]], nn = [N[i], N[i + 1], N[i + 2]]; pos.push(...p); nor.push(...nn); col.push(...(C ? C.slice(i / 3 * 4, i / 3 * 4 + 4) : paint(p, nn))); const w = weigh(p).filter((e) => e[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = w.reduce((a, e) => a + e[1], 0) || 1; if (!w.length) throw new Error("no bone at " + p); while (w.length < 4) w.push([w[0][0], 0]); si.push(...w.map((e) => NAMES.indexOf(e[0]))); sw.push(...w.map((e) => e[1] / sum)); } for (const i of I) ind.push(base + i); };
+      for (let i = 0; i < P.length; i += 3) { const p = [P[i], P[i + 1], P[i + 2]], nn = [N[i], N[i + 1], N[i + 2]]; pos.push(...p.map(v => v * K)); nor.push(...nn); col.push(...(C ? C.slice(i / 3 * 4, i / 3 * 4 + 4) : paint(p, nn))); const w = weigh(p).filter((e) => e[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = w.reduce((a, e) => a + e[1], 0) || 1; if (!w.length) throw new Error("no bone at " + p); while (w.length < 4) w.push([w[0][0], 0]); si.push(...w.map((e) => NAMES.indexOf(e[0]))); sw.push(...w.map((e) => e[1] / sum)); } for (const i of I) ind.push(base + i); };
     for (const s of skins) { const lod = level ? s.far : s.near; if (!lod) continue; const t = Date.now(), m = thin(net(s.f, s.lo, s.hi, lod[0], s.slack), lod[1], lod[2], s.paint, s.tint); push(m, s.paint, s.weigh); console.log(name, s.name, m.I.length / 3, "triangles", Date.now() - t, "ms"); }
     let n = 0; for (const b of bits) if (!level || b.far) { push(faced(b.mesh), () => b.colour, b.weigh || (() => [[b.bone, 1]])); n += b.mesh.I.length / 3; } console.log(name, "bits", n);
     const g = new T.BufferGeometry(), A = (a, n, K = Float32Array) => new T.BufferAttribute(K.from(a), n); g.setAttribute("position", A(pos, 3)); g.setAttribute("normal", A(nor, 3)); g.setAttribute("color", A(col.map((v) => clamp(v)), 4)); g.setAttribute("skinIndex", A(si, 4, Uint16Array)); g.setAttribute("skinWeight", A(sw, 4)); g.setIndex(ind);

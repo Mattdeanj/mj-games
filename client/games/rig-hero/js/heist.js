@@ -8,6 +8,7 @@ import { GADGETS, jobOf, JOBS } from "./heist-jobs.js";
 import { bag, cart, garageDoor, hiddenRig, leapRamps, paintShop, piece, PrisonBus, PropKit, safeHouse, scaffold, sign, spot, tip, tramCar, TruckModel } from "./heist-props.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { RIG } from "./rigs.js";
+import { WEAPONS } from "./derby-core.js";
 import { HEAT, POLICE_LEVELS } from "./police.js";
 import { CopCar, PoliceChopper, PoliceKit, spikeStrip } from "./police-model.js";
 import { wheelSpray } from "./scenery.js";
@@ -21,9 +22,8 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");
 const RADAR = 150;      // m from the middle of the radar to its edge
 // what each kind of hit from a weapon is worth, in hundredths of a patrol car (js/heist-core.js: struck)
-const ROUND = { wrist: 9, mini: 0.7, gun: 1.6, cannon: 11, laser: 16, slash: 3, fire: 3, smash: 60, crush: 50, thrown: 40 };
-// and each blow struck by hand: Kestrel's (js/sling-combat.js; a punch down through the roof, a part torn off, a car swung and let go) and the Coppersmith's (js/coppersmith-body.js)
-const BLOW = { fist: 40, rip: 12, toss: 20, punch: 30, bite: 45, tail: 25, stomp: 50, claw: 25, roll: 12, tusk: 40, rope: 12, star: 24, kick: 42 };      // (and the animals', js/beasts.js)
+const ROUND = { wrist: 9, mini: 0.7, gun: 1.6, cannon: 11, laser: 16, slash: 12, fire: 3, smash: 60, crush: 50, thrown: 40 };
+// A blow struck by hand, tooth or claw is worth what it is in a demolition, 1.8 times over (WEAPONS, js/derby-core.js).
 
 export class Heist {
   constructor(game, setup) { this.g = game; this.setup = setup; this.w = game.world; this.things = []; this.models = new Map(); this.parked = new Map(); this.strips = new Map(); this.siren = null; this._r = 0; }
@@ -111,8 +111,10 @@ export class Heist {
   // the gadget's key, or 0. False where there is none, and 0 is the lights as ever
   press() { const c = this.chase; if (!c || c.gadget.id === "none") return false; c.use(); return true; }
   // A hit from a weapon: one round of a stream, or a blast (js/cannon.js, js/sling-combat.js)
-  round(kind, veh) { return veh && this.chase.struck(veh, ROUND[kind] || 2); }
-  strike(s) { if (!s.veh || s.veh === this.g.veh) return; const k = s.kind === "shell" ? 150 : s.kind === "cannon" ? 9 : BLOW[s.kind] || ROUND[s.kind] || 110; this.chase.struck(s.veh, k * (s.power == null ? 1 : s.power)); }
+  round(kind, veh) { return veh && this.chase.struck(veh, ROUND[kind] || (WEAPONS[kind] ? WEAPONS[kind].dmg * 1.8 : 2)); }
+  strike(s) { if (!s.veh || s.veh === this.g.veh) return; const k = s.kind === "shell" ? 150 : s.kind === "cannon" ? 9 : WEAPONS[s.kind] ? WEAPONS[s.kind].dmg * 1.8 : 30; this.chase.struck(s.veh, k * (s.power == null ? 1 : s.power)); }
+  // Hands, teeth and buckets (js/sling-combat.js, js/beast-ui.js, js/digger-ui.js) tell one place: it counts here and, with the Damage switch on, there.
+  get sling() { return this._hands || (this._hands = { strike: s => { this.strike(s); if (this.g.strike) this.g.strike(s); } }); }
   // Back on the street: on its wheels, on the nearest street, pointing along it. The police do not wait.
   upright() {
     const g = this.g, v = g.veh, c = this.chase, R = c.roads, s = R.near(v.p[0], v.p[2], [-v.m[6], -v.m[8]]); if (!s || g.done || g.busy > 0) return; const e = s.e, dx = (R.x[e.b] - R.x[e.a]) / e.len, dz = (R.z[e.b] - R.z[e.a]) / e.len, w = v.m[6] * dx + v.m[8] * dz < 0 ? 1 : -1, h = Math.atan2(dx * w, -dz * w);

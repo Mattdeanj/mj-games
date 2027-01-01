@@ -16,10 +16,10 @@ import { drivable } from "./trip.js";
 const KIND = { k3: "drag", k50: "rally", k6: "hill", k7: "hill" }, kindOf = id => KIND[id] || "circuit";
 const EVENTS = [
   { id: "circuit", name: "Circuit", icon: "tracks", note: "Lights, then wheel to wheel round a lap or through the streets.", go: "Race" },
-  { id: "hill", name: "Hill climb", icon: "trails", note: "Up a mountain road against your rivals, all the way to the top.", go: "Race" },
+  { id: "hill", name: "Hill climb", icon: "trails", note: "Up a mountain road against the others, all the way to the top.", go: "Race" },
   { id: "drag", name: "Drag", icon: "drag", note: "Two lanes, one tree, and the quickest to the end.", go: "Line up" },
   { id: "rally", name: "Rally", icon: "race", note: "You, a gravel stage and the clock, with pace notes.", go: "Start the stage" },
-  { id: "free", name: "Free drive", icon: "free", note: "No clock and no rivals. Just you and the road.", go: "Drive" }
+  { id: "free", name: "Free drive", icon: "free", note: "No clock and nobody to beat. Just you and the road.", go: "Drive" }
 ];
 const feet = m => Math.round(m * 3.28084 / 10) * 10, miles = m => (m / 1609.34).toFixed(1) + " mi";
 
@@ -50,7 +50,7 @@ export function eventScreen(app, pick) {
   const kinds = el("div", "events"); kinds.setAttribute("role", "radiogroup"); kinds.setAttribute("aria-label", "Kind of event");
   for (const e of list) { const n = of(e).length; if (!n) continue; const b = el("button", "event-card"); b.type = "button"; b.dataset.id = e.id; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(e === now)); b.append(icon(e.icon), el("b", null, e.name), el("small", null, n + (n === 1 ? " map" : " maps")));
     b.onclick = () => { eventScreen(app, e.id); const q = app.menu.querySelector('.event-card[data-id="' + e.id + '"]'); if (q) q.focus({ preventScroll: true }); }; kinds.append(b); }
-  const races = now.id === "circuit" || now.id === "hill", say = el("div", "event-say"); say.append(el("p", null, now.note)); if (races) say.append(btn(R.n + (R.n === 1 ? " rival" : " rivals") + " · " + LEVELS[R.level].name, "key-small", () => app.raceScreen("", () => eventScreen(app, now.id))));
+  const races = now.id === "circuit" || now.id === "hill", say = el("div", "event-say"); say.append(el("p", null, now.note)); if (races) say.append(btn(R.n + (R.n === 1 ? " opponent" : " opponents") + " · " + LEVELS[R.level].name, "key-small", () => app.raceScreen("", () => eventScreen(app, now.id))));
   const cards = el("div", "track-cards"); for (const t of of(now)) {
     const c = el("article", "panel track"), map = el("div", "outline"), body = el("div", "body"), facts = el("div", "facts"); c.dataset.id = t.id; body.append(el("h3", null, t.name)); facts.append(el("b", null, miles(t.built.length)), t.built.gain > 60 ? " · " + feet(t.built.gain).toLocaleString("en-US") + " ft of climbing" : ""); body.append(facts);
     const rec = record(app, t, now.id); for (const [what, q, by] of rec) { const p = el("p", "rec"); p.append(el("span", null, what + " "), el("b", null, q), by ? el("i", null, by) : ""); body.append(p); } if (!rec.length) body.append(el("p", "rec none", "No time here yet"));
