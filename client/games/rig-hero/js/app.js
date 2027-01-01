@@ -43,7 +43,7 @@ import { sides, seatKeys, setMode, move as moveSide, modes, noteFor, roster, tid
 import { guard, releaseAll, full, taps } from "./touch.js";
 import { Split, mySeat } from "./split.js";
 import { mend } from "./save.js";
-import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, shellOf, POCKET, Trial, CALMED } from "./quality.js";
+import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, shellOf, startOn, POCKET, Trial, CALMED } from "./quality.js";
 import { drivable, openTrip } from "./trip.js";
 import { CITIES, HEISTS } from "./heist-cities.js";
 import { heistDone, heistSave, heistSetup, heistSwap, jobs, planned } from "./heist-menu.js";
@@ -123,6 +123,7 @@ class App {
       if (!this.params.has("hook")) this.renderer.debug.checkShaderErrors = false;      // asking makes the browser wait for each one (the checks still ask)
       this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.82;
     } catch (e) { this.noGL = true; }
+    if (this.renderer && !coarse && !this.seat && !navigator.webdriver && !(s.settings && s.settings.quality) && this.settings.quality === "medium") this.settings.quality = startOn(chipOf(this.renderer.getContext()));      // a computer's first time: what its chip can run
     const refit = () => { this._fitKey = ""; scrollTo(0, 0); };
     addEventListener("pagehide", () => this._keepMud()); addEventListener("resize", refit); addEventListener("orientationchange", () => { refit(); setTimeout(refit, 350); });
     if (window.visualViewport) visualViewport.addEventListener("resize", refit);
@@ -175,9 +176,10 @@ class App {
   // A gaming laptop has two chips, and Windows gives browsers the small one unless it is told otherwise; a page can't change that.
   // Said once for each chip, on Windows only (a Mac's or a tablet's own chip is all it has).
   _smallChip(c) {
-    if (!c.weak || this.seat || this.settings.chipTold === c.name || !/Windows/.test(navigator.userAgent)) return; this.settings.chipTold = c.name; this.persist(); const s = this._shell(), who = s.name || "your browser";
-    this.openSheet(el("h2", null, "Have a gaming graphics card?"), el("p", "sub", "The game is running on " + c.name + ", the small chip built into the processor. If this computer also has a gaming card, Windows can use that instead, and the game runs much faster."),
-      el("p", "sub", "Open Windows Settings, then System, Display, Graphics. Add " + who + ", choose High performance, then close every " + (s.name || "browser") + " window and open the game again." + (s.app ? " The Rig Hero app runs inside " + who + ", so " + who + " is the one to add." : "")), el("p", "sub", "These steps are also in Settings, Picture."), btn("OK", "key-amber", () => this.closeSheet()));
+    const own = window.rigHeroApp; if (!c.weak || this.seat || own && own.chips < 2 || this.settings.chipTold === c.name || !/Windows/.test(navigator.userAgent)) return;      // (the Windows app knows when this is the only chip there is)
+    this.settings.chipTold = c.name; this.persist(); const s = this._shell(), who = s.name || "your browser";
+    this.openSheet(el("h2", null, "Two graphics chips?"), el("p", "sub", "The game is running on " + c.name + ", the chip built into the processor. If that is the only one in this computer, you are all set. If it also has a gaming card, the game runs much faster on that."),
+      el("p", "sub", "To switch, open Windows Settings, then System, Display, Graphics. Add " + who + ", choose High performance, then close every " + (s.name || "browser") + " window and open the game again." + (s.app ? " The Rig Hero app runs inside " + who + ", so " + who + " is the one to add." : "")), el("p", "sub", "These steps are also in Settings, Picture."), btn("OK", "key-amber", () => this.closeSheet()));
   }
   _shell() { const u = navigator.userAgentData; return shellOf(navigator.userAgent, u && u.brands || [], full.app()); }
   async _foundPicture() {
@@ -1003,7 +1005,7 @@ class App {
       if (this.calmed && this.settings.quality === "medium") rows.push(el("p", "sub kid-note", CALMED));
       if (this.game && !this.game.done && !this.seat) rows.push(el("p", "sub kid-note", this.game.canRedraw ? "A change loads the trail again, with you right where you are." : "A change shows on your next drive: this one can't stop to load it."));
       const chip = !this.seat && !matchMedia("(pointer: coarse)").matches && this.renderer ? chipOf(this.renderer.getContext()) : null;
-      if (chip) { const c = el("div", "row"); c.append(el("span", "lab", "Graphics chip"), el("span", null, chip.name)); if (chip.weak) c.append(el("span", "sub", WEAK_NOTE)); rows.push(c); 
+      if (chip) { const c = el("div", "row"); c.append(el("span", "lab", "Graphics chip"), el("span", null, chip.name)); if (chip.weak && !(window.rigHeroApp && window.rigHeroApp.chips < 2)) c.append(el("span", "sub", window.rigHeroApp ? WEAK_NOTE.replace("your browser", "Rig Hero").replace("every browser window and start it", "the game and open it") : WEAK_NOTE)); rows.push(c); 
         const o = el("div", "row"), s = this._shell(); o.append(el("span", "lab", "Opened in"), el("span", null, s.text)); if (s.app) o.append(el("span", "sub", "The installed app runs inside " + (s.name || "your browser") + ", with the same graphics chip and settings. Close the game's browser tab while you play in the app.")); rows.push(o); }
       // how it has been running, so a device trying High out can be told apart from one that is struggling (phones too)
       const g = this.game; if (!this.seat && this.renderer && highOpen(this.params)) { const c = el("div", "row"), n = this.renderer.domElement, P = g && g.pace;
