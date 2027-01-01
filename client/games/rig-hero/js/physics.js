@@ -1,4 +1,5 @@
 import { Slinger } from "./sling.js";
+import { BASE_GAS } from "./bite.js";
 import { Ranger } from "./ranger.js";
 // Rig Hero driving model. Plain numbers only (no three.js), so it also runs in Node for the tests.
 //
@@ -22,7 +23,8 @@ export const LOCK_STEER = [0.7, 0.86];  // share of full steering lock a locked 
 const SCRUB_HELD = 0.9;                 // how much of that gives way once the wheel is held hard over on even ground: the inside tyres have broken loose and go on scrubbing
 const SCRUB_TILT = [0.985, 0.995];      // and only near level (nothing past 10 degrees of lean or climb, all of it below 6): on a climb a locked rig holds its line
 export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn: front, rear (share of its tyre grip times half the track)
-export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
+export { BASE_GAS };
+export const BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 const SWAY_FREE_MS = 8.9, SWAY_BACK_MS = 11.2;      // 20 and 25 mph
 import { SURFACES, MODES, DIRT, GRAVEL, GRASS, ROCK, SAND, MUD, SNOW, BED, ASPHALT, ICE, PACKED } from "./surfaces.js";
@@ -350,10 +352,11 @@ export class Vehicle {
     // range, which the obstacles were graded in, nothing changes).
     const backing = this.box.backing = !!input.reverse && this.tc !== "4L" && this.fwdSpeed < -REV_FREE;
     if (backing) { const sp = -this.fwdSpeed, mu = ((this.wheels[0].muNow || 1) + (this.wheels[1].muNow || 1)) / 2; maxSteer = Math.min(maxSteer, Math.max(REV_LEAST, Math.atan((this.a + this.b) * REV_G * mu * G / (sp * sp)))); }
+    { const k = this.rig.steer * (clay ? clay.lock : 1) * Math.PI / 180 / Math.max(0.005, maxSteer); this.lockK = this.lockK ? this.lockK + (k - this.lockK) * Math.min(1, dt * 6) : k; }      // all of its lock over what it has at this speed, for a steering wheel (rim.js)
     // a locked front axle loads the steering up: the wheel is slower to come round
     // Per rig (this.sharp): a loose rig's steering has a soft centre and answers a beat late, more so the faster it goes
     // (nothing is held back at a crawl, where the tyre must go exactly where it is pointed); a sharp one is direct.
-    const loose = (1 - this.sharp) * (clay ? clay.slack : 1), spK = Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - 5) / 9));
+    const loose = this.direct ? 0 : (1 - this.sharp) * (clay ? clay.slack : 1), spK = Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - 5) / 9));
     const ask = Math.sign(input.steer) * Math.pow(Math.abs(input.steer), 1 + STEER_SOFT * loose * spK), tau = (STEER_LAG0 + STEER_LAG * loose) * spK;
     this.steerIn += (ask - this.steerIn) * (tau > 0 ? Math.min(1, dt / tau) : 1);
     const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, this.steerIn)) * maxSteer, rate = Math.min(this.frontLock ? 0.9 : 1.6, Math.max(0.35 * (1 - spK), maxSteer / (STEER_T0 + STEER_T * loose * spK))) * dt;      // centre to full lock: STEER_T0 s in anything at a crawl, up to STEER_T more in a loose rig at speed
@@ -687,6 +690,7 @@ export class Vehicle {
     // a change down that put the engine past its redline (manual mode, gearbox.js): it holds the rig back hard until the
     // speed is down to the top of that gear
     if (this.box.over > 0 && Math.abs(fwd) > 0.5) Fd = -Math.sign(fwd) * this.mass * G * OVER_REV_G * this.box.over;
+    if (this.box.e < 1) Fd *= this.box.e;      // the clutch pedal: as much as it grips, either way
     if (this.launch === 1) Fd = 0;      // held for a launch: the engine is on its launch revs and nothing reaches the wheels yet
     // trail control (Crawl Control on a Toyota): low range only. It holds a walking pace up hill and down with no
     // pedal, and brakes each wheel that starts to slip so the drive goes to the tyres that still have grip.
@@ -875,6 +879,12 @@ export class Vehicle {
     if (!this.ev && this.box.K && (this.box.kind === "manual" || (this.box.manual && this.box.gate)) && this.stalled <= 0 && thr > 0.02 && Fd * dir > 0 && this.load > 0.9 && fwd * sgn < 0.3 && excess < 1 && !crawling && !this.box.neutral) {      // (stopped or being pushed back, and the tyres are holding all of it)
       this.lug += h; if (this.lug > STALL_T) { this.lug = 0; this.stalled = 2.2; this.events.push({ type: "stall", why: "lug" }); }
     } else this.lug = Math.max(0, this.lug - 2 * h);
+    // A real clutch (a steering wheel's pedal, rim-drive.js): let out in gear with the road turning slower than the engine can, it stalls, and it stays
+    // stalled until the pedal is down or the lever is in neutral. First and reverse pull away on some gas, as a slipped clutch does; a taller gear takes more.
+    // (let out gently, `bite` seconds of slipping, it only has to be moving.)
+    { const bx = this.box; this.bite = bx.e < 0.02 ? 0 : (this.bite || 0) + (bx.e < 0.8 ? h : 0); if (bx.real && bx.g && bx.e > 0.8 && !crawling && !this.winch && !this.strap && !this.strap2 && (this.stalled > 0 || Math.abs(vd) / bx.vr(bx.g, boxTop) < bx.idle / bx.red * (this.bite > 0.3 ? 0.08 : 0.3) && thr < (bx.g > (tcLow ? 1 : bx.lo) ? 0.7 : 0.12))) {
+        if (this.stalled > 0) { if (this.clutchOut) this.stalled = Math.max(this.stalled, 0.3); } else if ((this.slow = (this.slow || 0) + h) > 0.3) { this.slow = 0; this.stalled = 0.6; this.clutchOut = true; this.events.push({ type: "stall", why: "clutch" }); }
+      } else { this.slow = 0; if (!(this.stalled > 0) || bx.e <= 0.8 || !bx.g) this.clutchOut = false; } }
 
     // ---- 4. tyre forces
     const autoHold = brake < 0.05 && thr < 0.02 && Math.abs(fwd) < 0.25 && this.stalled > 0;
