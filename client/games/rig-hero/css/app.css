@@ -1002,3 +1002,15 @@ button.side-key { appearance: none; min-height: 44px; cursor: pointer; touch-act
 @media (orientation: portrait) and (max-width: 699px) { .touch .chop { grid-area: pedals; justify-self: end; align-self: end; } }
 @media (min-width: 700px) and (min-height: 521px) { .climb button { width: 68px; height: 64px; font-size: 14px; } }
 #hud:is([data-tight="2"], [data-tight="3"]) .climb button { height: 46px; }
+/* ---- the police chase (js/heist.js): the radar, the heat and what to do now, where the trail's progress box stands otherwise */
+.is-chase .trailbox { display: none !important; }
+.chasebar { display: flex; align-items: center; gap: 9px; padding: 5px 11px 5px 5px; }
+.chasebar .c-radar { width: 84px; height: 84px; flex: none; display: block; }
+.chasebar .c-read { display: flex; flex-direction: column; gap: 6px; width: 148px; min-width: 0; }
+.chasebar .c-heat { display: flex; gap: 4px; } .chasebar .c-heat i { flex: 0 1 18px; height: 8px; border-radius: 2px; background: rgba(255, 255, 255, .16); transform: skewX(-14deg); }
+.chasebar .c-heat i.on { background: var(--amber); } .chasebar .c-heat i.on:nth-child(n+3) { background: #ff8a3c; } .chasebar .c-heat i.on:nth-child(n+5) { background: #ff5a44; }
+.chasebar .c-line { font-size: 14px; font-weight: 600; line-height: 1.15; min-height: 2.3em; display: flex; align-items: center; color: var(--bone); }
+.chasebar .c-meter { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .16); overflow: hidden; } .chasebar .c-meter i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--amber); }
+.chasebar[data-now="bust"] .c-meter i { background: #ff5a44; } .chasebar[data-now="bust"] .c-line { color: #ffb3a8; } .chasebar[data-now="cool"] .c-meter i { background: #6fc3ff; } .chasebar[data-now="lose"] .c-meter i { background: #6fc3ff; }
+@media (orientation: portrait) and (max-width: 600px) { .touch .chasebar .c-radar { width: 76px; height: 76px; } .touch .chasebar .c-read { width: 92px; } .touch .chasebar .c-line { font-size: 13px; } }
+@media (orientation: landscape) and (max-height: 520px) { .touch .chasebar { padding: 3px 9px 3px 3px; } .touch .chasebar .c-radar { width: 70px; height: 70px; } .touch .chasebar .c-read { width: 122px; gap: 4px; } .touch .chasebar .c-line { font-size: 12px; } }

@@ -1600,6 +1600,24 @@ it is a switch (next section). `game.derby` is not there in any other mode.
 - Checks: `tests/brawl-split.mjs [trail]` (run on t34, p1, k20, k4, k6), `tests/brawl-online.mjs [trail]` (three drivers, real room server), both with computers and teams at the end; `ONLY=spot tests/teams.mjs` (alone, from the menu).
 - Not covered: four players, a real network, real phones; two people calling at the same moment is only the ready check's own rule. Ring size and times are a guess, not played by a person.
 
+## The police chase (`js/heist.js`, `js/heist-core.js`, `js/police.js`, `js/police-model.js`; owner, 2027-01-01: "Heist sounds fun, but we should make that a CPU cop chase, right? ... I want to be able to be in any rig I want, not just a truck")
+
+In Salt Lake City (k20) or Boston (k21), alone, in any rig. `app.heistScreen()` picks the city and how sharp the police are (`save.heist`); `app.mode` is `"chase"`, `game.heist` is there only then.
+
+**How one goes.** You start by one of the city's sights, the gold is by another one 240 to 850 m off. Stand within 7 m for 2.6 seconds and it is loaded. The alarm goes, and for the first 24 to 45 seconds the police always know where you are. After that, four seconds without a police car or the helicopter seeing you (real lines of sight between the buildings) makes them search round where you were last, and a bar fills: 14 to 19 seconds, more at a high heat, a half faster while you stand still. Full is away. Two more piles are about the city; each one adds to the haul and to the heat. Under 2 m/s with a police car within reach fills the arrest bar (7, 6 or 3.5 seconds, faster with more of them).
+
+**Heat** (`HEAT` in `js/police.js`) climbs with time, wrecked cars and more gold: patrol cars; a faster pursuit car; roadblocks; heavy SUVs and spike strips; the helicopter. Easy stops at 4, so it never has the helicopter, except when you fly, which brings it at any heat. The helicopter has 70 seconds of fuel, flies over the roofs, and can be sent home by weapons. Spikes take the air out of the tires for a while; tracks, legs and rotors do not mind them.
+
+**How the police drive.** Each car is a real `Vehicle` with the same physics as yours, on the city's own street graph (`Roads`, from `data/<city>/city.json`; `clear` finds which side of a street is free of posts and trees). They take places round you (behind, ahead, the sides), tap the back corner, stand in the way head-on, slow for bends by their level, and back out when stuck. One that is wrecked, or left well behind, is replaced by another from a street you cannot see. Levels differ in the drivers, not in the cars' physics.
+
+**Any rig.** Weapons, nitrous, flying and the web slinger all work, and count on police cars, roadblocks and the helicopter (`Heist.round`, `strike`; `Chase.struck`). Off in a chase: the convoy rig, skips, retries, jumping about on the map (it shows the police and the gold instead), Change rig, kid controls (with them on nobody is arrested). Back to street stands you on the nearest street. Not online and not on a split screen.
+
+**What it costs.** About 0.2 ms of physics a step for each car (Node). Low draws and drives at most three cars at a time, phones four. `dispose` lets go of all of it.
+
+The cars, badges and departments ("Wasatch Metro", "Harbor District") are made up; nothing is taken from another game or a real department.
+
+Checks: `node tests/heist.mjs [cities] [rigs]` runs whole chases without a browser with a stand-in driver (`N=3 LEVEL=easy,medium,hard`); `node tests/heist-ui.mjs [phone|short|side|desk]` plays it on phone and desktop screens. The stand-in knows the streets but no tricks: over 36 chases it got away from every one on Easy, from about three in five that ended on Medium, and from about one in five on Hard. It is a guess at an ordinary player.
+
 ## Damage anywhere, and trail repair (`js/harm.js`, `js/damage-ui.js`; owner, 2026-12-28: "a selectable option anywhere in the game that is normally off", "when you hold trail repair, let's have me get out of the car and fix whatever's broken")
 
 The derby's damage as a switch: Damage in Settings and in the pause menu, off until it is turned on. The rules (`Damage`) and the metal (`Wreck`)

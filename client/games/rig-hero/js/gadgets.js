@@ -133,7 +133,7 @@ export class Gadgets {
   }
   // A point on the rig, in the world: x right, y up from the ground under the rig, z back, in metres.
   at(x, y, z, out = []) { const v = this.g.veh, m = v.m, p = v.p; y -= v.cgH; out[0] = p[0] + m[0] * x + m[3] * y + m[6] * z; out[1] = p[1] + m[1] * x + m[4] * y + m[7] * z; out[2] = p[2] + m[2] * x + m[5] * y + m[8] * z; return out; }
-  others() { const g = this.g, o = []; if (g.derby) return g.derby.targets(g.veh); if (g.net) { for (const r of g.remotes.values()) if (r && r.veh) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); if (g.brawl && g.brawl.on) { o.push(...g.brawl.vehs); return o.filter(v => !g.pal(v)); } return o; }
+  others() { const g = this.g, o = []; if (g.derby) return g.derby.targets(g.veh); if (g.net) { for (const r of g.remotes.values()) if (r && r.veh) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); if (g.brawl && g.brawl.on) { o.push(...g.brawl.vehs); return o.filter(v => !g.pal(v)); } if (g.heist) o.push(...g.heist.targets); return o; }
   set(id, on) { this.on[id] = on; const b = this.keys[id]; if (b) b.setAttribute("aria-pressed", String(!!on)); }
   // Can this rig fly (its own thrusters or hover conversion, or the Thrusters card)?
   get canFly() { return !!this.keys.fly && !this.g.heat; }
@@ -349,7 +349,7 @@ export class Gadgets {
     // the moving parts
     this.slashK = ease(this.slashK, this.on.slash, 5);
     for (const s of this.slashers) { s.visible = this.slashK > 0.02; s.position.x = -(1 - this.slashK) * 0.3; }
-    if (this.on.slash) for (const o of this.others()) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], fw = dx * -m[6] + dz * -m[8], side = dx * m[0] + dz * m[2]; if (Math.abs(fw) < 2.6 && Math.abs(side) < 2.5) { const s = Math.sign(side) || 1; if (g.harm) g.harm.slash(v, o, s, dt); if (g.derby) g.derby.slash(v, o, s, dt); else {
+    if (this.on.slash) for (const o of this.others()) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], fw = dx * -m[6] + dz * -m[8], side = dx * m[0] + dz * m[2]; if (Math.abs(fw) < 2.6 && Math.abs(side) < 2.5) { const s = Math.sign(side) || 1; if (g.heist) g.heist.round("slash", o); if (g.harm) g.harm.slash(v, o, s, dt); if (g.derby) g.derby.slash(v, o, s, dt); else {
       o.v[0] += m[0] * s * 6 * dt; o.v[2] += m[2] * s * 6 * dt; } const a = this.at(s * 1.0, 0.34, 0); for (let i = 0; i < 3; i++) P.emit(a[0], a[1], a[2], m[0] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1 + R() * 3, m[2] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1, 0.8, 0.35, 1, 0.05, 0.35, 9.8, 0); if (R() < 0.2) this._burst(3200, "bandpass", 4, 0.2, 0.08); } }
     // the passenger, and the roof panel that went first; both are back a few seconds later
     if (this.seat) {

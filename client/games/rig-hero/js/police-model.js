@@ -1,0 +1,115 @@
+// What the police of a chase look like (js/heist.js puts them in the city): the patrol car, the pursuit car, the heavy SUV, the spike strip
+// and the helicopter. All of it is drawn here from a handful of cross-sections, in this game's own colours and with made-up departments'
+// names; nothing is copied from a real force or another game. Noses toward -z, wheels on y = 0.
+import * as THREE from "../vendor/three.module.min.js";
+import { cityCar } from "./city-cars.js";
+import { COPS } from "./police.js";
+
+const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const NAVY = [0.012, 0.022, 0.06], WHITE = [0.82, 0.83, 0.84], GOLD = [0.75, 0.42, 0.03], BLACK = [0.018, 0.018, 0.02], STEEL = [0.2, 0.21, 0.22];
+// [z, bottom, top, half width], front to back; cab and the rest as in js/city-cars.js. mid: where halfway between the axles is; doors: from, to
+const LOOK = {
+  patrol: { like: "saloon", ax: 1.42, mid: 0, r: 0.355, doors: [-0.62, 1.0], st: [[-2.42, 0.38, 0.7, 0.78], [-2.34, 0.27, 0.8, 0.89], [-2.1, 0.21, 0.88, 0.94], [-1.6, 0.2, 0.94, 0.955], [-0.95, 0.2, 0.985, 0.96], [0.2, 0.2, 1.0, 0.96], [1.2, 0.2, 1.02, 0.96], [1.95, 0.22, 1.04, 0.94], [2.4, 0.28, 1.02, 0.89], [2.56, 0.44, 0.9, 0.79]], cab: [-0.96, -0.08, 1.0, 1.86, 0.97, 1.5, 0.84, 0.64] },
+  pursuit: { like: "coupe", flip: true, ax: 1.37, mid: 0, r: 0.345, doors: [-0.5, 0.92], st: [[-2.33, 0.34, 0.6, 0.8], [-2.24, 0.24, 0.72, 0.9], [-1.95, 0.18, 0.83, 0.955], [-1.4, 0.17, 0.89, 0.97], [-0.7, 0.17, 0.925, 0.955], [0.3, 0.17, 0.94, 0.95], [1.0, 0.17, 0.98, 0.97], [1.7, 0.19, 1.01, 0.97], [2.25, 0.27, 0.99, 0.91], [2.42, 0.45, 0.9, 0.82]], cab: [-0.6, 0.34, 0.78, 2.02, 0.91, 1.31, 0.83, 0.57] },
+  heavy: { like: "suv", ax: 1.55, mid: 0, r: 0.42, doors: [-0.72, 1.02], st: [[-2.55, 0.5, 1.02, 0.9], [-2.46, 0.4, 1.14, 0.99], [-2.15, 0.34, 1.21, 1.02], [-1.1, 0.33, 1.26, 1.03], [0.3, 0.33, 1.28, 1.03], [1.7, 0.33, 1.3, 1.02], [2.5, 0.38, 1.29, 0.99], [2.72, 0.54, 1.18, 0.9]], cab: [-1.15, -0.52, 2.24, 2.6, 1.23, 1.94, 0.94, 0.78] }
+};
+const canvas = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+
+// Everything the police cars share, made once a drive and let go of with it.
+export class PoliceKit {
+  constructor(o) {
+    this.low = !!o.low; this.things = []; const keep = t => (this.things.push(t), t), L = this.L = {}; this.name = o.name || "CITY POLICE"; this.unit = 11;
+    this.paint = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.25 })); this.night = { value: o.night || 0 };
+    this.paint.onBeforeCompile = sh => { sh.uniforms.uNight = this.night; sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float own;\nvarying float vOwn;").replace("#include <color_vertex>", "#include <color_vertex>\nvOwn = own;"); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vOwn;\nuniform float uNight;").replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nif (vOwn > 1.5) roughnessFactor = 0.12; else if (vOwn > 0.5) roughnessFactor = 0.75;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nif (vOwn > 2.5) totalEmissiveRadiance += vColor.rgb * (0.2 + 1.8 * uNight);"); };
+    for (const k in LOOK) { const B = LOOK[k], heavy = k === "heavy", body = { st: B.st, cab: B.cab, ax: B.ax, r: B.r }, [d0, d1] = B.doors, top = B.cab[5], n0 = B.st[0][0];
+      const geo = cityCar(B.like, this.low, { bare: true, body, tint: (y, z) => z > d0 && z < d1 && y < top + 0.1 && y > 0.3 ? (B.flip ? NAVY : WHITE) : B.flip ? WHITE : NAVY, more: t => {
+        // the push bar on the nose, the light bar's foot on the roof, a spot lamp by the screen, aerials
+        const y0 = B.st[1][1] + 0.05, y1 = B.st[1][2] + (heavy ? 0.1 : 0.02); for (const x of [-0.34, 0.34]) { t.box(x, (y0 + y1) / 2, n0 - 0.15, 0.07, y1 - y0, 0.1, BLACK); t.box(x, y0 + 0.1, n0 - 0.05, 0.06, 0.07, 0.2, BLACK); } t.box(0, y1 - 0.05, n0 - 0.16, 0.84, 0.07, 0.08, BLACK); t.box(0, (y0 + y1) / 2, n0 - 0.16, 0.84, 0.06, 0.08, BLACK); if (heavy) { t.box(0, y0 + 0.02, n0 - 0.18, 1.7, 0.2, 0.16, STEEL); for (const x of [-0.72, 0.72]) t.box(x, (y0 + y1) / 2 + 0.05, n0 - 0.12, 0.05, y1 - y0 - 0.1, 0.07, BLACK); }
+        const zb = (B.cab[1] + B.cab[2]) / 2 - 0.12; this.barAt = this.barAt || {}; this.barAt[k] = [top + 0.085, zb]; t.box(0, top + 0.055, zb, 1.06, 0.04, 0.22, BLACK); t.box(0, top + 0.1, zb, 0.14, 0.09, 0.24, STEEL); t.box(-(B.cab[6] + 0.07), B.cab[4] + 0.12, B.cab[0] + 0.36, 0.11, 0.11, 0.12, BLACK); t.box(-(B.cab[6] + 0.07), B.cab[4] + 0.12, B.cab[0] + 0.295, 0.09, 0.09, 0.02, [0.9, 0.9, 0.85], 3);
+        for (const x of [-0.3, 0.25]) t.box(x, top + 0.2, B.cab[2] + 0.05, 0.012, 0.36, 0.012, BLACK);
+        // a gold line along the body under the windows
+        if (!this.low) for (const sx of [-1, 1]) for (let i = 1; i < B.st.length - 2; i++) { const a = B.st[i], b = B.st[i + 1], f = q => [sx * (q[3] * 0.985 + 0.006), q[1] + (q[2] - q[1]) * 0.72, q[0]], g = q => [sx * (q[3] * 0.977 + 0.007), q[1] + (q[2] - q[1]) * 0.765, q[0]], Q = [f(a), g(a), g(b), f(b)]; sx > 0 ? t.quad(Q[0], Q[1], Q[2], Q[3], GOLD, 1) : t.quad(Q[3], Q[2], Q[1], Q[0], GOLD, 1); } } });
+      L[k] = { geo: keep(geo), B, out: Math.max(...B.st.map(q => q[3])) + 0.03 - 0.34 * 0.36 }; }
+    // tires and wheels: one shape, four to a car
+    { const P = [], C = [], N = this.low ? 12 : 26, add = (x0, r0, x1, r1, col) => { for (let i = 0; i < N; i++) { const a = i / N * 6.2832, b = (i + 1) / N * 6.2832, q = (x, r, t) => [x, Math.cos(t) * r, Math.sin(t) * r], A = q(x0, r0, a), B = q(x0, r0, b), D = q(x1, r1, a), E = q(x1, r1, b); P.push(...A, ...D, ...B, ...B, ...D, ...E); for (let k = 0; k < 6; k++) C.push(...col); } };
+      const T = [0.02, 0.02, 0.021], M = [0.1, 0.105, 0.11], W = 0.34; add(-W, 0.8, -W, 1, T); add(-W * 1, 1, W * 0.86, 1, T); add(W * 0.86, 1, W, 0.93, T); add(W, 0.93, W, 0.68, T); add(W, 0.68, W * 0.55, 0.62, M); add(W * 0.55, 0.62, W * 0.4, 0, [0.03, 0.03, 0.032]);
+      if (!this.low) for (let i = 0; i < 10; i++) { const a = i * 0.62832, ca = Math.cos(a), sa = Math.sin(a), wd = 0.055, q = (r, s, x) => [x, ca * r - sa * s, sa * r + ca * s], A = q(0.12, wd * 1.2, W * 0.82), B = q(0.12, -wd * 1.2, W * 0.82), D = q(0.64, wd, W * 0.74), E = q(0.64, -wd, W * 0.74); P.push(...A, ...D, ...B, ...B, ...D, ...E); for (let k = 0; k < 6; k++) C.push(0.16, 0.165, 0.175); } add(W * 0.84, 0.16, W * 0.9, 0, [0.22, 0.23, 0.24]);
+      const g = keep(new THREE.BufferGeometry()); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); this.wheel = g; this.rubber = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15, side: THREE.DoubleSide })); }
+    // the lights: two bars of red and blue, and a glow round each that can be seen down a street
+    this.lens = keep(new THREE.BoxGeometry(0.44, 0.085, 0.2)); this.red = keep(new THREE.MeshBasicMaterial({ color: 0xff1a10, toneMapped: false })); this.blue = keep(new THREE.MeshBasicMaterial({ color: 0x1540ff, toneMapped: false })); this.dark = [keep(new THREE.MeshBasicMaterial({ color: 0x3a0503 })), keep(new THREE.MeshBasicMaterial({ color: 0x050b38 }))];
+    const halo = keep(canvas(64, 64, (x, w) => { const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.18, "rgba(255,255,255,.5)"); g.addColorStop(0.5, "rgba(255,255,255,.12)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, w, w); })); this.halo = [0xff2a1c, 0x2a5cff].map(color => keep(new THREE.SpriteMaterial({ map: halo, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false })));
+    // the lettering: POLICE along the doors, the department under it, and a number on the roof
+    const word = (ink) => canvas(512, 128, (x, w, h) => { x.textAlign = "center"; x.fillStyle = ink; x.font = "italic 800 84px Archivo, Arial, sans-serif"; x.fillText("POLICE", w / 2, 78, w - 20); x.font = "700 24px Archivo, Arial, sans-serif"; x.fillText(this.name, w / 2, 114, w - 40); });
+    const tail = ink => canvas(256, 64, (x, w, h) => { x.textAlign = "center"; x.fillStyle = ink; x.font = "800 50px Archivo, Arial, sans-serif"; x.fillText("POLICE", w / 2, 50, w - 10); }); this.words = [word("#0b1638"), tail("#e9ebef"), word("#eceef2"), tail("#0b1638")].map(keep).map(map => keep(new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+    this.plane = keep(new THREE.PlaneGeometry(1, 1)); this.t = 0;
+  }
+  // The lights go side to side, twice a second (slowly, and without the glow's beat, for who asks for less motion).
+  tick(dt) { this.t += dt; const s = (this.t * (CALM ? 0.5 : 1.9)) % 1; this.lit = s < 0.5 ? 0 : 1; const k = CALM ? 0.6 : 0.55 + 0.45 * Math.sin((s % 0.5) * 2 * Math.PI); this.halo[0].opacity = this.lit === 0 ? k : 0.05; this.halo[1].opacity = this.lit ? k : 0.05; }
+  dispose() { for (const t of this.things) t.dispose(); this.things.length = 0; }
+}
+
+// One car. veh: what it stands on (a Vehicle), or a parked body of a roadblock ({ p, yaw, cgH }).
+export class CopCar {
+  constructor(kit, kind, scene, shadow) {
+    const L = kit.L[kind], B = L.B, rig = COPS[kind]; this.kit = kit; this.kind = kind; this.scene = scene; const root = this.root = new THREE.Group(), body = this.body = new THREE.Group(); root.add(body); this.rig = rig; const shell = new THREE.Mesh(L.geo, kit.paint); shell.castShadow = shadow; shell.receiveShadow = true; body.add(shell);
+    this.wheels = [0, 1, 2, 3].map(i => { const w = new THREE.Mesh(kit.wheel, kit.rubber); w.castShadow = shadow; root.add(w); return w; }); this.r = B.r; this.hub = L.out;
+    const [by, bz] = kit.barAt[kind]; this.lamps = [-1, 1].map((s, i) => { const m = new THREE.Mesh(kit.lens, i ? kit.blue : kit.red); m.position.set(s * 0.3, by + 0.03, bz); body.add(m); const h = new THREE.Sprite(kit.halo[i]); h.position.set(s * 0.34, by + 0.06, bz); h.scale.setScalar(2.3); body.add(h); m.userData.halo = h; return m; });
+    // POLICE, both sides and the tail
+    const at = (B.doors[0] + B.doors[1]) / 2, i = B.st.findIndex(q => q[0] > at), q = B.st[i], y = q[1] + (q[2] - q[1]) * 0.46; for (const s of [-1, 1]) { const m = new THREE.Mesh(kit.plane, kit.words[B.flip ? 2 : 0]); m.scale.set(Math.min(1.5, B.doors[1] - B.doors[0] - 0.1), 0.36, 1); m.position.set(s * (q[3] + 0.012), y, at); m.rotation.y = s * Math.PI / 2; body.add(m); }
+    { const e = B.st[B.st.length - 1], m = new THREE.Mesh(kit.plane, kit.words[B.flip ? 3 : 1]); m.scale.set(0.62, 0.14, 1); m.position.set(0, e[2] - 0.13, e[0] + 0.02); m.rotation.y = 0; body.add(m); }
+    this.M = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = new THREE.Quaternion(); this.turn = 0; scene.add(root); this.stand = [0, 0, 0, 0]; this.light(true);
+  }
+  light(on) { this.on = on; for (const m of this.lamps) m.userData.halo.visible = on; if (!on) this.lamps.forEach((m, i) => { m.material = this.kit.dark[i]; }); }
+  blink() { if (!this.on) return; const k = this.kit; this.lamps[0].material = k.lit === 0 ? k.red : k.dark[0]; this.lamps[1].material = k.lit === 1 ? k.blue : k.dark[1]; }
+  // a car that drives: the body on its springs, each wheel where it is
+  sync(v, dt) {
+    const m = v.m, p = v.p, w = v.world, Y = new THREE.Vector3(0, 1, 0); this.M.set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1); this.q.setFromRotationMatrix(this.M); let up = 0;
+    v.wheels.forEach((wh, i) => { const want = w.shown ? w.shown(wh.cx, wh.cz, wh.surf) : 0; this.stand[i] += (want - this.stand[i]) * (1 - Math.exp(-14 * dt)); up += this.stand[i] / 4; });
+    const dz = (v.b - v.a) / 2, dy = -v.cgH; this.body.position.set(p[0] + m[3] * dy + m[6] * dz, p[1] + m[4] * dy + m[7] * dz + up, p[2] + m[5] * dy + m[8] * dz); this.body.quaternion.copy(this.q);
+    v.wheels.forEach((wh, i) => { const g = this.wheels[i], out = wh.left ? -1 : 1; const k = out * (this.hub - v.halfTrack); g.position.set(wh.cx + m[0] * k, wh.cy + m[1] * k + this.stand[i], wh.cz + m[2] * k); this.s.setFromAxisAngle(Y, -wh.steer + (wh.left ? Math.PI : 0)); g.quaternion.copy(this.q).multiply(this.s); this.s.setFromAxisAngle(this._x || (this._x = new THREE.Vector3(1, 0, 0)), wh.left ? wh.roll : -wh.roll); g.quaternion.multiply(this.s); g.scale.set(0.36, v.r, v.r); }); this.blink();
+  }
+  // a car that stands across a street: on the ground under its two ends
+  park(q, w) {
+    const s = Math.sin(q.yaw), c = Math.cos(q.yaw), L = 1.5, h = (x, z) => w.coarse(x, z) + (w.shown ? w.shown(x, z, 8) : 0), ya = h(q.p[0] + s * L, q.p[2] - c * L), yb = h(q.p[0] - s * L, q.p[2] + c * L); this.body.position.set(q.p[0], (ya + yb) / 2, q.p[2]); this.body.rotation.set(Math.atan2(ya - yb, 2 * L), -q.yaw, 0, "YXZ"); this.q.copy(this.body.quaternion); const B = this.kit.L[this.kind].B, ht = this.hub, o = new THREE.Vector3();
+    this.wheels.forEach((g, i) => { const left = i % 2 === 0; o.set(left ? -ht : ht, B.r, i < 2 ? -B.ax : B.ax).applyQuaternion(this.q).add(this.body.position); g.position.copy(o); this.s.setFromAxisAngle(new THREE.Vector3(0, 1, 0), left ? Math.PI : 0); g.quaternion.copy(this.q).multiply(this.s); g.scale.set(0.36, B.r, B.r); }); this.blink();
+  }
+  show(on) { if (this.root.visible !== on) this.root.visible = on; }
+  dispose() { this.scene.remove(this.root); }
+}
+
+// The strip: a folded lattice laid across the lane with its spikes up, and two small flags at the ends so that it can be seen in time.
+export function spikeStrip(kit, scene, s, w) {
+  const dx = s.bx - s.ax, dz = s.bz - s.az, L = Math.hypot(dx, dz), P = [], C = [], n = Math.round(L / 0.3), y = u => w.coarse(s.ax + dx * u, s.az + dz * u) + (w.shown ? w.shown(s.ax + dx * u, s.az + dz * u, 8) : 0) + 0.02, nx = -dz / L, nz = dx / L, at = (u, o, h) => [s.ax + dx * u + nx * o, y(u) + h, s.az + dz * u + nz * o], tri = (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); };
+  for (let i = 0; i < n; i++) { const u = i / n, v = (i + 1) / n; for (const k of [1, -1]) { const a = at(u, -0.17 * k, 0), b = at(u, -0.17 * k + 0.07, 0), c = at(v, 0.17 * k, 0), d = at(v, 0.17 * k - 0.07, 0), col = i % 2 ? [0.55, 0.5, 0.06] : [0.05, 0.05, 0.05]; tri(a, b, c, col); tri(b, d, c, col); tri(a, c, b, col); tri(b, c, d, col); } for (const o of [-0.13, 0, 0.13]) { const m = (u + v) / 2, a = at(m - 0.025 / L, o - 0.02, 0), b = at(m + 0.025 / L, o - 0.02, 0), c = at(m, o + 0.025, 0), t = at(m, o, 0.085); for (const q of [[a, b], [b, c], [c, a]]) { tri(q[0], q[1], t, [0.55, 0.57, 0.6]); tri(q[1], q[0], t, [0.55, 0.57, 0.6]); } } }
+  for (const u of [0, 1]) { const a = at(u, 0, 0), t = at(u, 0, 0.75); for (const o of [0.018, -0.018]) tri([a[0] + o, a[1], a[2]], [a[0], a[1], a[2] + o], t, BLACK); const b = at(u, 0, 0.45), c = at(u, 0.36, 0.6); tri(b, t, c, [0.9, 0.16, 0.02]); tri(t, b, c, [0.9, 0.16, 0.02]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, kit.rubber); scene.add(m); return { m, dispose() { scene.remove(m); g.dispose(); } };
+}
+
+// The helicopter: a light four-seater with a glass nose, a slim boom and skids, and its lamp on you.
+export class PoliceChopper {
+  constructor(kit, scene, low) {
+    this.scene = scene; this.kit = kit; const root = this.root = new THREE.Group(), keep = this.keep = [], K = t => (keep.push(t), t); const P = [], C = [], F = [], N = low ? 12 : 22, tri = (a, b, c, col, f) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { C.push(...col); F.push(f); } };
+    // [z, middle height, half height, half width]
+    const hull = [[-2.75, 1.02, 0.02, 0.02], [-2.6, 1.05, 0.3, 0.34], [-2.2, 1.13, 0.55, 0.62], [-1.6, 1.24, 0.74, 0.78], [-0.8, 1.32, 0.84, 0.84], [0.1, 1.36, 0.84, 0.83], [0.8, 1.42, 0.72, 0.7], [1.4, 1.56, 0.48, 0.46], [1.9, 1.66, 0.3, 0.27], [3.4, 1.78, 0.17, 0.15], [5.1, 1.9, 0.11, 0.09], [5.2, 1.9, 0.02, 0.02]], ring = q => Array.from({ length: N }, (_, j) => { const a = j / N * 6.2832; return [Math.sin(a) * q[3], q[1] + Math.cos(a) * q[2], q[0]]; });
+    for (let i = 0; i + 1 < hull.length; i++) { const A = ring(hull[i]), B = ring(hull[i + 1]); for (let j = 0; j < N; j++) { const k = (j + 1) % N, a = (j + 0.5) / N * 6.2832, y = Math.cos(a), side = Math.abs(Math.sin(a)), z = (hull[i][0] + hull[i + 1][0]) / 2, glass = z < -1.1 && y > -0.35 || z < 0.1 && z > -1.1 && y > 0.12 && side > 0.45, col = glass ? [0.018, 0.024, 0.032] : z > -1.1 && z < 1.1 && y > -0.55 && y < 0.25 ? WHITE : NAVY; tri(A[j], B[j], B[k], col, glass ? 2 : 0); tri(A[j], B[k], A[k], col, glass ? 2 : 0); } }
+    const box = (x, y, z, w, h, d, col, f = 1) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed().attributes.position; for (let i = 0; i < g.count; i += 3) tri(...[0, 1, 2].map(q => [g.getX(i + q) + x, g.getY(i + q) + y, g.getZ(i + q) + z]), col, f); g.array && 0; };
+    for (const s of [-1, 1]) { box(s * 0.98, 0.07, -0.3, 0.08, 0.08, 3.3, BLACK); box(s * 0.98, 0.13, -2, 0.07, 0.07, 0.24, BLACK); for (const z of [-1.1, 0.6]) { tri([s * 0.5, 0.72, z - 0.05], [s * 0.98, 0.1, z - 0.05], [s * 0.98, 0.1, z + 0.05], BLACK, 1); tri([s * 0.5, 0.72, z - 0.05], [s * 0.98, 0.1, z + 0.05], [s * 0.5, 0.72, z + 0.05], BLACK, 1); tri([s * 0.98, 0.1, z - 0.05], [s * 0.5, 0.72, z - 0.05], [s * 0.98, 0.1, z + 0.05], BLACK, 1); tri([s * 0.98, 0.1, z + 0.05], [s * 0.5, 0.72, z - 0.05], [s * 0.5, 0.72, z + 0.05], BLACK, 1); } }
+    box(0, 2.34, -0.05, 0.62, 0.34, 1.5, NAVY, 0); box(0, 2.72, 0, 0.14, 0.5, 0.14, STEEL); box(0, 2.35, 5, 0.07, 1.15, 0.5, NAVY, 0); box(0, 1.6, 4.95, 0.06, 0.5, 0.4, NAVY, 0); box(0, 2, 4.2, 1.5, 0.05, 0.36, NAVY, 0); box(0, 0.42, -1.5, 0.34, 0.26, 0.34, STEEL); box(0, 0.42, -1.69, 0.24, 0.2, 0.05, [0.95, 0.95, 0.85], 3);
+    const g = K(new THREE.BufferGeometry()); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.setAttribute("own", new THREE.Float32BufferAttribute(F, 1)); g.computeVertexNormals(); smooth(g); const body = new THREE.Mesh(g, kit.paint); body.castShadow = !low; root.add(body);
+    const dark = K(new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.6, side: THREE.DoubleSide })), blade = K(new THREE.BoxGeometry(4.9, 0.03, 0.19)); blade.translate(2.55, 0, 0); this.main = new THREE.Group(); this.main.position.set(0, 2.98, 0); for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(blade, dark); b.rotation.y = i * 2.0944; this.main.add(b); } root.add(this.main); const tb = K(new THREE.BoxGeometry(0.03, 1.3, 0.09)); this.tail = new THREE.Group(); this.tail.position.set(0.14, 1.92, 5); for (let i = 0; i < 2; i++) { const b = new THREE.Mesh(tb, dark); b.rotation.x = i * Math.PI / 2; this.tail.add(b); } root.add(this.tail);
+    const haze = K(new THREE.MeshBasicMaterial({ color: 0x14181c, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })), disc = new THREE.Mesh(K(new THREE.CircleGeometry(5, 32)), haze); disc.rotation.x = -Math.PI / 2; disc.position.y = 3; root.add(disc);
+    for (const s of [-1, 1]) { const m = new THREE.Mesh(kit.plane, kit.words[0]); m.scale.set(1.45, 0.36, 1); m.position.set(s * 0.855, 1.12, 0); m.rotation.y = s * Math.PI / 2; root.add(m); }
+    this.glow = new THREE.Sprite(kit.halo[0]); this.glow.position.set(0, 0.3, 0.6); this.glow.scale.setScalar(2.4); root.add(this.glow); this.glow2 = new THREE.Sprite(kit.halo[1]); this.glow2.position.set(0, 2.1, 4.6); this.glow2.scale.setScalar(2); root.add(this.glow2);
+    // the lamp: a faint cone and a pool of light where it falls
+    const cone = K(new THREE.CylinderGeometry(0.05, 1, 1, 20, 1, true)); cone.translate(0, -0.5, 0); this.beam = new THREE.Mesh(cone, K(new THREE.MeshBasicMaterial({ color: 0xf4f6ff, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))); this.pool = new THREE.Mesh(K(new THREE.CircleGeometry(1, 28)), K(new THREE.MeshBasicMaterial({ map: kit.halo[0].map, color: 0xf4f6ff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))); this.pool.rotation.x = -Math.PI / 2; this.pool.renderOrder = 3; scene.add(this.beam, this.pool); scene.add(root); this.aim = [0, 0, 0]; this.spin = 0;
+  }
+  // h: the chase's helicopter; to: where its lamp is pointed; night: how dark it is, 0 to 1
+  sync(h, to, w, dt, night) {
+    const r = this.root; r.position.set(h.p[0], h.p[1] - 1.5, h.p[2]); r.rotation.set(h.tilt, -h.yaw, h.lean, "YXZ"); this.spin += dt; this.main.rotation.y = CALM ? this.spin * 3 : this.spin * 31; this.tail.rotation.x = this.spin * 47;
+    const on = !h.home && !!to; this.beam.visible = this.pool.visible = on; if (!on) return; const A = this.aim, k = Math.min(1, dt * 3.5); if (Math.hypot(A[0] - to[0], A[2] - to[2]) > 90) { A[0] = to[0]; A[2] = to[2]; } A[0] += (to[0] - A[0]) * k; A[2] += (to[2] - A[2]) * k; A[1] = w.height(A[0], A[2]) + (w.shown ? w.shown(A[0], A[2], 8) : 0);
+    const a = new THREE.Vector3(0, -1.05, -1.5).applyEuler(r.rotation).add(new THREE.Vector3(h.p[0], h.p[1], h.p[2])), b = new THREE.Vector3(...A), d = a.distanceTo(b); this.beam.position.copy(a); this.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), b.clone().sub(a).normalize()); this.beam.scale.set(5, d, 5); this.beam.material.opacity = 0.007 + 0.09 * night; this.pool.position.set(A[0], A[1] + 0.06, A[2]); this.pool.scale.setScalar(7.5); this.pool.material.opacity = 0.3 + 0.55 * night;
+  }
+  dispose() { this.scene.remove(this.root, this.beam, this.pool); for (const t of this.keep) t.dispose(); }
+}
+// one normal where faces of a kind meet gently
+function smooth(g) { const p = g.attributes.position, n = g.attributes.normal, own = g.attributes.own, at = new Map(); for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(q => Math.round(q * 400)).join() + "|" + (own.getX(i) === 2 || own.getX(i) === 0 ? 0 : 1); let l = at.get(k); if (!l) at.set(k, l = []); l.push(i); } const N = n.array.slice(); for (const l of at.values()) for (const i of l) { let x = 0, y = 0, z = 0; for (const j of l) if (N[i * 3] * N[j * 3] + N[i * 3 + 1] * N[j * 3 + 1] + N[i * 3 + 2] * N[j * 3 + 2] > 0.7) { x += N[j * 3]; y += N[j * 3 + 1]; z += N[j * 3 + 2]; } const d = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / d, y / d, z / d); } }

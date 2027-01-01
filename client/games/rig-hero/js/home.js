@@ -22,6 +22,7 @@ const ICON = {
   logbook: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M9 9h6 M9 13h6",
   race: "M5 21V3 M5 4h4v4h4V4h4v4h-4v4h4v-4 M9 8v4H5 M9 12h4",
   derby: "M2 16h7l-2-5H2 M22 16h-7l2-5h5 M12 4v4 M8.5 5.5l1.5 3 M15.5 5.5l-1.5 3 M5 18.5a1.5 1.5 0 1 0 0-.01 M19 18.5a1.5 1.5 0 1 0 0-.01",
+  chase: "M3 17v-4l3-1 2-4h8l2 4 3 1v4z M7 17.5a1.5 1.5 0 1 0 0-.01 M17 17.5a1.5 1.5 0 1 0 0-.01 M10 5h4v3 M10 5v3 M6 4 4 2 M18 4l2-2",
   jobs: "M3 15h6l2-5h6l3 5h1v3H3z M7 18.5a1.5 1.5 0 1 0 0-.01 M17 18.5a1.5 1.5 0 1 0 0-.01 M9 10l3-6 M12 4l2 2",
   split: "M3 5h18v14H3z M12 5v14 M6 12h3 M15 12h3",
   settings: "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M16 5v4 M8 15v4"
@@ -40,6 +41,7 @@ function waysToPlay(app, places, states) {
   const go = fn => () => { app.closeSheet(); fn(); }, grid = el("div", "ways");
   grid.append(tile("race", "Race", "Beat one to three rivals to the finish", go(() => app.raceScreen())),
     ...(app.derbyScreen ? [tile("derby", "Demolition derby", "Last rig running wins", go(() => app.derbyScreen()))] : []),
+    tile("chase", "Police chase", "Grab the gold, lose the cops", go(() => app.heistScreen())),
     tile("jobs", "Recovery jobs", "Pull stuck rigs out for a score", go(() => { app.mode = "jobs"; app.pickTrail(states()); })),
     ...(app.canSplit() ? [tile("split", "Split screen", "Two drivers on one screen", go(() => app.splitScreen()))] : []),
     ...(places ? [tile("tracks", "Tracks and places", "Race circuits, the drag strip, cities and more", go(() => app.pickTrail("TRK", true)))] : []));
