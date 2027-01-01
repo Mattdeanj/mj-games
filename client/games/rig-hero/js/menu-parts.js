@@ -19,6 +19,7 @@ export const ICON = {
   records: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M12 13V9 M10 2h4 M12 2v3 M18.5 6.5l1.5-1.5",
   drag: "M9 3h6v18H9z M12 6v0.01 M12 10v0.01 M12 14v0.01 M12 18v0.01 M5 21h14",
   chase: "M4 17v-4l2-4h12l2 4v4z M9 9V6h6v3 M7 20v-3 M17 20v-3 M3 5l2 1 M21 5l-2 1 M12 3V1.5",
+  hunted: "M2 12c2-3.5 4.5-3.5 7 0-2.500 3-5 3-7 0z M15 12c2.500-3.500 5-3.500 7 0-2 3-4.500 3-7 0z M5.500 11v2 M18.500 11v2",
   settings: "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M16 5v4 M8 15v4"
 };
 const NS = "http://www.w3.org/2000/svg";
