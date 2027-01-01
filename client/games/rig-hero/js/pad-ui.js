@@ -110,6 +110,7 @@ export class PadUI {
   // The rig's own party piece: the nitrous bottle if it has one, else the first key of its gadget panel.
   _special() {
     const g = this.app.game;
+    if (g.rig.morph) return g.forms.press();
     if (g.gear.has("nitrous")) return g.useGear("nitrous");
     const armed = g.sight ? g.sight.list.map(w => w.id) : [], k = g.gadgets && g.gadgets.keys && Object.entries(g.gadgets.keys).filter(q => !armed.includes(q[0])).map(q => q[1])[0];
     if (k) return k.click();
@@ -255,7 +256,7 @@ export class PadUI {
     else out.push(["Left stick", "Steer"], [L("gas"), "Gas: a light pull holds a walking pace, more adds power"], [L("brake"), "Brake; hold it at a stop to reverse"]);
     if (p.stickPedals) out.push(["Right stick \u2191 \u2193", "Gas and brake, as far as you push it"]);
     const rest = [...(legs ? [[L("handbrake"), flies ? "Stop and hover" : "Stand still"]] : [[p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"]]), ...(legs ? [] : guns ? guns : [[L("down"), "4 Low on and off"], [L("up"), "Tire pressure"]]), ...(legs ? [] : [[L("down") + "  " + L("up"), "In manual: gear down and up (" + (guns ? "the weapons move, see their keys" : "4 Low and tires move to the rig wheel") + ")"]]),
-      ["front", "Front locker"], ["rear", "Rear locker"], ["sway", "Sway bar"], [L("terrain"), "Terrain mode: next"], ["turn", "Turn assist"], ["special", "Nitrous or the rig's special gear"],
+      ["front", "Front locker"], ["rear", "Rear locker"], ["sway", "Sway bar"], [L("terrain"), "Terrain mode: next"], ["turn", "Turn assist"], ["special", g && g.rig.morph ? "Transform: truck or robot" : "Nitrous or the rig's special gear"],
       ["winch", "Winch (then " + L("handbrake") + " hooks it ahead, or where the right stick puts the view)"], [L("camera"), "Camera"], [L("lookback"), "Look behind"], [L("rig"), "Hold: every other rig and gear control"], [L("pause"), "Pause"]];
     for (const [k, t] of rest) if (["front", "rear", "sway", "turn", "special", "winch"].includes(k)) { if (!slots.includes(k) && !(legs && ["front", "rear", "sway", "turn"].includes(k))) out.push([L(k), t]); } else out.push([k, t]);
     return out;

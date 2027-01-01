@@ -108,6 +108,7 @@ export class Derby extends Arena {
 
   // ------------------------------------------------------------ driving
   hold(inp) { if (this.state === "grid" || this.g.paused) return HOLD; return this.me ? this.me.dmg.drive(inp) : inp; }
+  armed(rig) { return armsOf(rig); }
   // One physics step for everybody else, then who met whom.
   step(dt) {
     if(this.link?.snared)this.link.strands(dt);

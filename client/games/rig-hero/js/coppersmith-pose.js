@@ -50,11 +50,12 @@ for (const k in PARTS) { const P = PARTS[k]; P.P = V(P.p); P.Q = V(P.q); P.R = n
 export function bones(pose = {}, out = {}) {
   for (const s of ["", "L"]) for (const b in BONES) {
     if (s && !PAIRED.has(b)) continue; const [par, x, y, z] = BONES[b], sx = s ? -1 : 1, a = pose[b + s] || [0, 0, 0], m = out[b + s] || (out[b + s] = new THREE.Matrix4());
-    m.makeRotationFromEuler(new THREE.Euler(a[0] * D, a[1] * D, a[2] * D, "YXZ")); m.setPosition(x * sx, y, z); m.multiply(new THREE.Matrix4().makeTranslation(-x * sx, -y, -z));
-    if (par) m.premultiply(out[PAIRED.has(par) ? par + s : par]); else if (pose.at) m.premultiply(new THREE.Matrix4().makeTranslation(...pose.at));
+    m.makeRotationFromEuler(E1.set(a[0] * D, a[1] * D, a[2] * D, "YXZ")); m.setPosition(x * sx, y, z); m.multiply(M1.makeTranslation(-x * sx, -y, -z));
+    if (par) m.premultiply(out[PAIRED.has(par) ? par + s : par]); else if (pose.at) m.premultiply(M1.makeTranslation(pose.at[0], pose.at[1], pose.at[2]));
   }
   return out;
 }
+const E1 = new THREE.Euler(), M1 = new THREE.Matrix4();
 const MIR = new THREE.Matrix4().makeScale(-1, 1, 1), ONE = new THREE.Vector3(1, 1, 1), Qt = new THREE.Quaternion(), to = new THREE.Vector3(), back = new THREE.Matrix4(), mine = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, hosts = [0, 1].map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() }));
 // Where a piece's pivot is and how it is turned, k of the way.
 function spot(P, k, B, left, out, deep = 0) {
@@ -68,3 +69,8 @@ function spot(P, k, B, left, out, deep = 0) {
 const turn = new THREE.Quaternion();
 // One piece, k of the way from truck (0) to robot (1), as the matrix its drawing takes. B: from bones().
 export function place(name, k, B, left, out) { const P = PARTS[name]; spot(P, k, B, left, mine); out.compose(mine.p, mine.q, ONE); if (left) out.multiply(MIR); return out.multiply(back.makeTranslation(-P.P.x, -P.P.y, -P.P.z)); }
+// When each piece locks home on the way up, [how far through, its name], for the sound and the sparks.
+export const LATCHES = Object.keys(PARTS).filter(n => !/^(Mirror|WheelF|WheelM|WheelR|SleeperLow|ToeOut|Hood)$/.test(n)).map(n => [PARTS[n].t[1], n]);
+// The cannon on the right forearm: the elbow it swings about at rest (the robot's own axes, from the ground), how the upper arm is held to shoot (degrees forward), and how far along the
+// forearm and above it the muzzle is once that lies level. js/cannon.js sends the shell from there, js/coppersmith-model.js lays the arm there.
+export const SHOOT = { shoulder: [1.72, 5.85], upper: 1.258, lift: 38, out: 1.35, over: 0.72, in: -0.24, drop: 0.22 };

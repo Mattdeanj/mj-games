@@ -112,6 +112,7 @@ export class Hud {
     }
     if (game.rig.jet) { const ej = this.act.eject = key("Eject Batpod", "Self-destruct the Tumbler and ride on with its front wheels. The Batpod cannot roll over. In a demolition it goes by itself when the Tumbler is finished: guns only, and it breaks far sooner", "E"); ej.onclick = () => game.ejectPod(); acts.append(ej);
       const rt = this.act.untumble = key("Reset Tumbler", "Trade the Batpod back for a whole Tumbler, right here", ""); rt.onclick = () => game.resetTumbler(); rt.hidden = true; acts.append(rt); }
+    if (game.rig.morph) { const f = this.act.form = key("Transform", "Stand up as a robot, or fold back down into the truck. It takes two seconds, and a hit in the middle of it does more harm", "E"); f.onclick = () => game.forms.press(); acts.append(f); }
     const rt = this.act.retry = key("Retry obstacle", "Start this obstacle again from its beginning. No time added.", "Y"); rt.onclick = () => game.retry(); rt.hidden = true; acts.append(rt);
     const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
     // manual shifting (shifter.js, the sound and gearbox thread's): the key puts the shifter on screen and takes it off
@@ -178,6 +179,8 @@ export class Hud {
     // A rig on legs has neither: one round stick walks it, whichever way it is pushed, and where the pedals were is a second one that aims (the owner,
     // 2026-12-28: "He's going to have an actual thing to drag"). The view can be dragged as well. (Kid controls have a pad of their own.)
     this.touchEls = game.rig.sticks || game.rig.tracks && game.rig.tracks.legs ? this._sticks() : [pad, peds]; left.append(this.touchEls[0]); feet.append(this.touchEls[1]); if (this.touchEls[0] !== pad) this.pad = null;
+    // (the Coppersmith has both sets, and the one on screen goes with its form: js/coppersmith.js)
+    if (game.rig.morph) { this.sets = [[pad, peds], game.rig.bot ? this.touchEls : this._sticks(true)]; this.padOf = pad; left.append(this.sets[1][0]); feet.append(this.sets[1][1]); for (const e of this.sets[1]) e.style.display = "none"; }
     // Nitrous has its own small round key at the right, always in reach and outside the gear menu (Matt: "its own
     // dedicated button ... off to the right side and reasonably sized"). The ring around it is the gauge.
     this.nos = null;
@@ -233,7 +236,11 @@ export class Hud {
     const tip = { off: "Voice chat is off. Press to talk with your friends", wait: "Your browser is asking for the microphone", on: "Your friends can hear you. Press to mute", muted: "You are muted. Press to talk", listen: "Listening only: no microphone" }[s]; if (b._tip !== tip) { b._tip = tip; b.title = tip + " (J)"; b.setAttribute("aria-label", tip); }
   }
   // Driven by touch or a controller: hints leave the letter keys out.
-  _sticks() {
+  form(bot) {
+    const S = this.sets; if (!S) return; for (const h of this.holds) h.drop(); const was = S[bot ? 0 : 1], now = S[bot ? 1 : 0]; this.aimAt = [0, 0]; for (const e of was) e.style.display = "none"; for (const e of now) e.style.display = ""; this.touchEls = now; this.pad = bot ? null : this.padOf;
+    const T = this.g.input.touch; T.gas = T.brake = T.steer = T.climb = T.wayX = T.wayY = 0; T.hand = false; const f = this.act.form; f.firstChild.textContent = bot ? "Truck" : "Transform"; const m = this.act.manual; if (m) { if (bot && this.shifter.on) this.shifter.toggle(); m.hidden = bot; } this.fit();
+  }
+  _sticks(walks = this.g.walks) {
     const g = this.g, T = g.input.touch, make = (cls, inner, label, on) => {
       const e = $("div", "wstick " + cls); e.innerHTML = inner + "<i></i>"; e.setAttribute("aria-label", label); const knob = e.lastChild; let x0 = 0, y0 = 0;
       // the thumb's landing near the middle is the middle; from there the knob goes with it, and stops at the rim
@@ -241,7 +248,7 @@ export class Hud {
       this.holds.push(hold(e, { down: ev => { e.classList.add("down"); to(ev, true); }, move: ev => to(ev), up: () => { e.classList.remove("down"); knob.style.transform = ""; on(0, 0, false); } })); return e;
     }, bent = (x, y, dead, exp) => { const m = Math.hypot(x, y); if (m < dead) return [0, 0]; const k = Math.pow(Math.min(1, (m - dead) / (0.94 - dead)), exp) / m; return [x * k, y * k]; };
     const arrows = "<b class='n'>\u25B2</b><b class='e'>\u25B6</b><b class='s'>\u25BC</b><b class='w'>\u25C0</b>";
-    this.aimAt = [0, 0]; const flies = g.rig.tracks && g.rig.tracks.rotor, two = [make("go", arrows, flies ? "Fly" : g.walks ? "Walk" : "Drive", (x, y) => { [T.wayX, T.wayY] = bent(x, y, 0.1, 1.35); }),
+    this.aimAt = [0, 0]; const flies = g.rig.tracks && g.rig.tracks.rotor, two = [make("go", arrows, flies ? "Fly" : walks ? "Walk" : "Drive", (x, y) => { [T.wayX, T.wayY] = bent(x, y, 0.1, 1.35); }),
       make("sights", "<svg viewBox='0 0 100 100' aria-hidden='true'><circle cx='50' cy='50' r='33'/><path d='M50 4v20M50 76v20M4 50h20M76 50h20'/></svg>", "Aim", (x, y, on) => { this.aimAt = bent(x, y, 0.06, 1.7); const S = g.sight; if (S && S.swipes) if (on) S.swipes.add(this); else S.swipes.delete(this); })];
     // A helicopter goes up and down as well: a pair of keys beside the stick that aims, held for as long as it should climb or sink. Either thumb reaches them.
     if (flies) {

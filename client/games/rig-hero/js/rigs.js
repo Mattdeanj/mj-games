@@ -145,7 +145,7 @@ export const RIGS = [
   // The semi-truck that turns into a robot (the owner, 2026-12-31: "a semi-truck that transforms into a robot fighter", "Black and copper should be fine"). Our own design. This row is the truck;
   // where every piece of it goes in the robot is js/coppersmith-pose.js.
   R("coppersmith", "Coppersmith", "Semi-truck that turns into a fighter", { mass: 9000, wb: 5.98, track: 2.06, tire: 41, tq: 62000, kw: 450, low: 1, travel: 0.2, clr: 0.3, steer: 40,
-    type: "semi", vmax: 45, cg: 1.05, cd: 0.8, color: "#0c0d0f", fo: 1.3, ro: 1.0, w: 2.5, hood: 2.3, belt: 2.05, roof: 3.45, ws: 1.0, rake: 0.3, tail: 0.3, ev: false, art: true, armor: 0.9 }),
+    type: "semi", vmax: 45, cg: 1.05, cd: 0.8, color: "#0c0d0f", fo: 1.3, ro: 1.0, w: 2.5, hood: 2.3, belt: 2.05, roof: 3.45, ws: 1.0, rake: 0.3, tail: 0.3, ev: false, art: true, armor: 0.9, morph: true }),
   // The bulldozer and the excavator (the owner, 2026-12-28: "I'd like a helicopter, an excavator, and a bulldozer ... actually move terrain around"). Both are this
   // game's own machines, sized like the big real ones (50 to 60 tonnes), and much quicker on their tracks than any real one, so that a trail can be driven.
   // `blade`: how wide and high it is, how far ahead of the front roller, how far it lifts, what it holds (m3). `arm`: what the bucket holds, and where the house turns.
@@ -363,13 +363,18 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
-  "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "kestrel"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
+  "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "kestrel", "coppersmith"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 // The owner's rule: the garage's main list is the off-road rigs. Every other vehicle added since (film cars, track cars)
 // sits under "More", so it is there when looked for and out of the way otherwise. The Grenadier stays in the main list.
-export const MORE = ["chevy-c10", "cherry-bomb", "hitch", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "kestrel"];
+export const MORE = ["chevy-c10", "cherry-bomb", "hitch", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "kestrel", "coppersmith"];
 for (const r of RIGS) r.more = MORE.indexOf(r.id) >= 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
+// What the Coppersmith is while it stands up: the same rig, by the same id, on legs (js/coppersmith.js changes one into the other). Never listed and never found by id: whoever asks RIG gets the truck,
+// so a garage, a saved drive and a friend's game all begin with the truck. hip and the rest: as the walker's above, from the joints in js/coppersmith-pose.js, with the knees a little bent.
+export const BOT = Object.assign({}, RIG.coppersmith, { bot: true, wb: 1.4, track: 1.72, tire: 24, tq: 60000, travel: 0.5, clr: 2.95, body: [1.0, 1.0, 1.5], steer: 46, vmax: 12.5, cg: 3.55, cd: 1.0, sharp: 0.7, hNose: 5, hTail: 5, fo: 0.75, ro: 0.75, w: 3.4, hood: 6.2, belt: 5, roof: 7.25,
+  ws: 0.6, back: 5.4, cannon: true, tracks: { legs: true, hip: 3.62, hipX: 0.72, thigh: 1.55, shin: 1.88, ankle: 0.42 } });
+export const inForm = (rig, bot) => bot ? BOT : rig.bot ? RIG[rig.id] : rig;
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
 
 // What cannot go on a tank: anything for tires, axles, wheel springs or another engine. It carries the rest.

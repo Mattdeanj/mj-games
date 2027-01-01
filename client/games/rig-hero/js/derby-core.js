@@ -51,6 +51,7 @@ export const WEAPONS = {
   smash: { name: "Bucket", dmg: 30, tire: 30, wait: 0, steel: true },
   crush: { name: "Bucket", dmg: 20, tire: 10, wait: 0, steel: true },
   thrown: { name: "Thrown", dmg: 16, tire: 12, wait: 0, steel: true },
+  punch: { name: "Fists", dmg: 21, tire: 16, wait: 0, steel: true },
   chin: { name: "Chin gun", dmg: 1.1, tire: 2.6, wait: 0, pierce: 0.4 },
   hydra: { name: "Rockets", dmg: 5, tire: 9, wait: 0, reach: 3.2, pierce: 0.15 }
 };
@@ -100,6 +101,13 @@ export class Damage {
   // The driver goes on in another rig, a whole one, and keeps what they have dealt out so far (the Tumbler's rides on with the Batpod).
   // Nothing hurts it until it is clear of the old one: `safe`, by the clock its hits are timed with.
   become(rig, veh, t = 0) { this.locks = null; this._of(rig, veh); this.spare = false; this.safe = t + CLEAR; this.reset(); }
+  // The Coppersmith in its other form (js/coppersmith.js): the same damage, on other legs. A truck's rear wheels ride on the robot's shins: one of them gone is a leg out, and the
+  // leg is as hurt as the wheel. The front wheels ride on its arms, and wait there as they were.
+  reform(rig, veh) {
+    const was = this.wheels.slice(), v = veh; if (this.locks && !this.tracks) this.locks = null; this._of(rig, v);
+    if (rig.bot) { this.rest = was; this.wheels = [was[2], was[3], was[2], was[3]]; } else { const r = this.rest || [100, 100, 100, 100]; this.wheels = [r[0], r[1], Math.min(r[2], was[0], was[2]), Math.min(r[3], was[1], was[3])]; }
+    if (this.tracks) { for (let i = 0; i < 2; i++) v.tracks.thrown[i] = this.wheels[i] <= 0; } else { for (let i = 0; i < 4; i++) { v.wheels[i].flat = this.wheels[i] <= 50; v.wheels[i].gone = this.wheels[i] <= 0; } if (this.lost) { this.locks = [v.rearLock, v.frontLock]; v.rearLock = true; } } this._apply();
+  }
   // Like new: every number it starts with.
   reset() {
     this.side = { ...SIDE_HP }; this.engine = 100; this.gearbox = 100; this.rad = 100; this.arms = 100; this.steer = 0; this.heat = 0;
@@ -128,7 +136,7 @@ export class Damage {
   // Something lands on it. h: { dmg (before armor), at: [x, y, z] in the rig's axes from its centre, dir: the way it was going, same axes, kind, by: whose doing, tire }
   // Returns what got through the armor.
   take(h, t = 0) {
-    const v = this.v, shrug = h.pierce && this.shrug > 1 ? 1 + (this.shrug - 1) * h.pierce : this.shrug, d = h.dmg / shrug * (v.tool ? v.tool.guard(h.at, h.dir, h.kind) : 1); if (!(d > 0) || this.bail || t < this.safe) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
+    const v = this.v, shrug = h.pierce && this.shrug > 1 ? 1 + (this.shrug - 1) * h.pierce : this.shrug, d = h.dmg / shrug * (v.tool ? v.tool.guard(h.at, h.dir, h.kind) : 1) * (v.form && v.form.open || 1); if (!(d > 0) || this.bail || t < this.safe) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
     if (this.rig.slinger) {
       // One health pool in the existing network health slot. A bumper and
       // the subsequent wall bounce count as one hit, even from a heavy rig.
@@ -364,12 +372,14 @@ export class DerbyDriver {
   // A bulldozer's blade and an excavator's bucket, once a step: the blade is carried where it stops a shell and still meets a body, the bucket takes hold of whoever
   // is in reach and throws them, or comes down on what is too heavy to lift.
   work(dt, me, all) {
-    const T = me.veh.tool; if (!T) return; if (T.kind === "blade") { T.want = T.up * 0.5; return; } if (me.dmg.dead) { T.drop(); return; }
+    const T = me.veh.tool; if (!T) return; if (T.kind === "blade") { T.want = T.up * 0.5; return; } if (me.dmg.dead) { T.drop(); return; } if (T.fists) return this._box(dt, T);
     let g = null, top = 10.6; for (const c of all) { if (c === me || c.gone || c.dmg.dead || mates(me, c)) continue; const d = Math.hypot(c.veh.p[0] - me.veh.p[0], c.veh.p[2] - me.veh.p[2]) - (c === this.goal ? 1.5 : 0); if (d < top) { top = d; g = c; } }
     if (T.mode === "hold") { const o = all.find(c => c !== me && !c.gone && !c.dmg.dead && c.veh !== T.prey && Math.hypot(c.veh.p[0] - me.veh.p[0], c.veh.p[2] - me.veh.p[2]) > 9); T.aim = o ? [...o.veh.p, null] : null; if (T.t > 1.4 + 1.2 * (1 - this.L.shoot)) T.scoop(); return; }
     const a = g || this.goal; T.aim = a ? [a.veh.p[0], a.veh.p[1], a.veh.p[2], a.veh] : null; if ((this.dip = (this.dip || 0) - dt) > 0 || !g || T.busy) return; this.dip = 0.3; if (this.r() > this.L.shoot) return;
     if (g.veh.mass < LIFTS && this.r() < 0.6) T.scoop(); else T.smash(); this.dip = 1.2 + (1 - this.L.shoot) * 3 + this.r() * 1.2;
   }
+  // The Coppersmith's fists: a throw once it has somebody over its head, else a punch or a grab at whoever is in reach.
+  _box(dt, T) { if (T.mode === "hold") { if (T.t > 0.9 + 1.4 * (1 - this.L.shoot)) T.scoop(); return; } if ((this.dip = (this.dip || 0) - dt) > 0 || T.busy) return; const q = T.within; if (!q) { this.dip = 0.12; return; } this.dip = 0.25 + (1 - this.L.shoot) * 2 + this.r() * 0.5; if (q.o.mass < 20000 && this.r() < 0.3) T.scoop(); else T.punch(); }
   // A helicopter: round whoever it is after, at a distance its guns like, nose to them; and when it has to come down, away from everybody.
   _fly(dt, me, g, all, pit) {
     const v = me.veh, L = this.L, T = g.veh, low = v.tracks.low, near = all.filter(c => c !== me && !c.dmg.dead && !c.gone && !mates(me, c)), dx = T.p[0] - v.p[0], dz = T.p[2] - v.p[2], d = Math.hypot(dx, dz) || 1, want = 12, k = L.top / 16; let x = 0, z = 0;
