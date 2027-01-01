@@ -15,6 +15,7 @@ import { GRABS as LIFTS } from "./diggers.js";
 import { touch, bodyOf, HIT } from "./contact.js";
 import { Tangles } from "./tangle.js";
 import { loaded } from "./mags.js";
+import { hidden, smokeAt, cuts } from "./slicks.js";
 import { makeGame } from "./derby-games.js";
 import { PILLAR } from "./derby-arenas.js";
 
@@ -48,7 +49,7 @@ export const WEAPONS = {
   rocket: { name: "Rockets", dmg: 34, tire: 40, wait: 7, reach: 7 },
   mine: { name: "Mines", dmg: 32, tire: 70, wait: 6, reach: 6 },
   shell: { name: "Cannon", dmg: 55, tire: 70, wait: 9 },
-  slash: { name: "Tire slashers", dmg: 2, tire: 60, wait: 0 },
+  slash: { name: "Tire slashers", dmg: 24, tire: 165, wait: 0 },
   fire: { name: "Fire", dmg: 3, tire: 1, wait: 0 },
   // steel, not ammunition: an excavator's bucket (js/diggers.js). It counts with weapons off too, as a bumper does.
   smash: { name: "Bucket", dmg: 30, tire: 30, wait: 0, steel: true },
@@ -93,6 +94,7 @@ export const PARTS = [
   { id: "doorL", name: "Door", at: [-1, 0, 0], hold: 1 }, { id: "doorR", name: "Door", at: [1, 0, 0], hold: 1 },
   { id: "fenderRL", name: "Rear fender", at: [-1, 0, 0.62], hold: 1.05 }, { id: "fenderRR", name: "Rear fender", at: [1, 0, 0.62], hold: 1.05 }
 ];
+const RIM = 0.3;        // what a tire slasher does to the bare rim, for what it does to the tire: the tire goes at once, the wheel takes a while longer
 const LOOSE = 48;      // a panel hangs loose below this much of its 100, and is off at nothing
 const SIDES = ["front", "rear", "left", "right", "top"];
 const SIDE_HP = { front: 100, rear: 115, left: 90, right: 90, top: 100 };
@@ -206,7 +208,7 @@ export class Damage {
     for (let i = 0; i < 4; i++) {
       const wh = v.wheels[i], dx = at[0] - wh.lx, dz = at[2] - wh.lz, r = Math.hypot(dx * 0.8, dz), reach = WHEEL_NEAR + v.r * 0.5; if (r > reach) continue;
       const near = crash ? this.legs ? LEG : 1 : at[1] < v.r * 1.6 - v.cgH ? 1 : 0.25, k = (1 - r / reach) * near;
-      this.wheel(i, (h.tire != null ? h.tire / this.shrug : d * 2.3) * k * this.pop, h);
+      this.wheel(i, (h.tire != null ? h.tire / this.shrug : d * 2.3) * k * this.pop * (h.kind === "slash" && this.wheels[i] <= 50 ? RIM : 1), h);
       if (wh.front && crash && d > 5) this.bend(d * k, at[0] < 0 ? -1 : 1);
     }
     // the panels round it
@@ -355,6 +357,10 @@ export function blasted(cars, kind, by, x, y, z, hit) {
   const W = WEAPONS[kind];
   for (const c of cars) { if (c.gone) continue; const v = c.veh, dx = v.p[0] - x, dz = v.p[2] - z, high = rotors(v) ? Math.max(0, v.p[1] - v.cgH - y, y - v.p[1] - v.rig.roof + v.cgH) : 0, off = Math.hypot(Math.max(0, Math.hypot(dx, dz) - v.L * 0.35), high); if (off > W.reach) continue; const l = Math.hypot(dx, dz) || 1, near = off < 0.9, at = local(v, x, y, z); at[0] = clamp(at[0], -v.rig.w / 2, v.rig.w / 2); at[2] = clamp(at[2], -v.L / 2, v.L / 2); hit({ kind, by, veh: v, power: (near ? 1 : 0.62 * (1 - off / W.reach)) * (v === by ? 0.5 : 1), at, dir: [dx / l, 0.1, dz / l] }); }
 }
+// The cutters in the wheel hubs (the DB5's) against a rig beside them, `dt` seconds of it: each cuts the tire it is next to, or else the metal. Returns where they met.
+export function slashed(by, veh, dt, hit) {
+  const C = cuts(by, veh); for (const c of C) hit({ kind: "slash", by, veh, power: dt, at: c.at, dir: [by.m[0] * c.s, 0, by.m[2] * c.s] }); return C;
+}
 // A weapon has met a rig. s is what js/cannon.js and js/gadgets.js report: { kind, by: vehicle, veh: vehicle, power: 0 to 1, at, dir (world) }.
 export function strike(cars, s, t) {
   const c = cars.find(q => q.veh === s.veh), w = WEAPONS[s.kind]; if (!c || !w || !c.dmg || c.far) return 0; const by = cars.find(q => q.veh === s.by), k = (s.power == null ? 1 : s.power) * (by && by.wild ? WILD.bite : 1); if (mates(by, c)) return 0;
@@ -400,9 +406,9 @@ export class DerbyDriver {
     let g = this.goal; const J = me.job ? me.job() : null; if (J && J.car && J.car !== g && !J.car.dmg.dead) g = this.goal = J.car;      // (a way to win that is not wrecking everybody: js/derby-games.js says what there is to do)
     const P = J && !J.car ? J : null; if (!g) { if (!P) return rest; g = this.goal = all.find(c => c !== me && !c.gone) || me; }
     if (rotors(v)) return this._fly(dt, me, g, all, pit); if (v.rig.bot) return this._spar(dt, me, g, all, P, pit);
-    const hd = v.heading(), fx = Math.sin(hd), fz = -Math.cos(hd), sp = v.fwdSpeed, T = P ? { v: [0, 0, 0], L: 0, heading: () => 0 } : g.veh, S = P ? [P.x, P.z] : this._saw(g), dx0 = S[0] - v.p[0], dz0 = S[1] - v.p[2], dist = Math.hypot(dx0, dz0);
+    const hd = v.heading(), fx = Math.sin(hd), fz = -Math.cos(hd), sp = v.fwdSpeed, T = P ? { v: [0, 0, 0], L: 0, heading: () => 0 } : g.veh, fog = smokeAt(v.world, v.p[0], v.p[1], v.p[2], v); this.blind = !P && hidden(v.world, v.p[0], v.p[2], T.p[0], T.p[2], v); const S = P ? [P.x, P.z] : this._saw(g), dx0 = S[0] - v.p[0], dz0 = S[1] - v.p[2], dist = Math.hypot(dx0, dz0);
     // where it will be by the time I get there; the wheels it drives on are worth more than its middle
-    const lead = L.lead * clamp(dist / Math.max(6, Math.abs(sp) + 4), 0, 1.4), tf = T.heading(), bias = !this.weak ? 0 : g.dmg.eng === "rear" ? -0.3 : 0.3; let tx = S[0] + T.v[0] * lead + Math.sin(tf) * T.L * bias, tz = S[1] + T.v[2] * lead - Math.cos(tf) * T.L * bias;
+    const lead = (this.blind ? 0 : L.lead) * clamp(dist / Math.max(6, Math.abs(sp) + 4), 0, 1.4), tf = T.heading(), bias = !this.weak ? 0 : g.dmg.eng === "rear" ? -0.3 : 0.3; let tx = S[0] + T.v[0] * lead + Math.sin(tf) * T.L * bias, tz = S[1] + T.v[2] * lead - Math.cos(tf) * T.L * bias;
     if (v.rig.pod && dist < 11 && this.back <= 0) { const s = this.wing || (this.wing = this.r() < 0.5 ? -1 : 1); tx -= dz0 / (dist || 1) * s * 9; tz += dx0 / (dist || 1) * s * 9; } else this.wing = 0;      // on the Batpod: shoot on the way in, and past them, not into them
     // round what stands in the way
     const turn = pit.yard && this.back <= 0 ? pit.yard.round(v.p[0], v.p[2], tx, tz, Math.max(v.rig.w / 2, v.halfTrack), pit) : null; if (turn) { tx = turn[0]; tz = turn[1]; }
@@ -428,7 +434,7 @@ export class DerbyDriver {
       if (circling && Math.abs(errR) > 0.7 && this.stuck < 0.3) this.away(1 + this.r() * 0.7, true); else if (Math.abs(errR) > 1.9 && dist < 12) { reverse = false; steer = clamp(wrap(bear + Math.PI - hd) * 1.8, -1, 1); drive = L.gas * 0.7; }
       if (this.stuck > 1.3) { this.stuck = 0; reverse = false; this.away(0.9 + this.r()); }
     } else {
-      steer = clamp(errF * 2.4, -1, 1); const want = Math.abs(errF) > 1.1 ? 5 : Math.abs(errF) > 0.5 ? 7.5 : P && P.slow && dist < P.r ? 2 : P ? L.top : turn ? Math.min(L.top, 9) : L.top * (g.you || g.man ? L.soft : 1); drive = clamp((want - sp) * 0.5, 0, 1) * L.gas; if (sp > want + 2) brake = 0.4; if (this.shy && !P && dist < 9 && sp > 5) { drive = 0; brake = Math.max(brake, 0.3); }      // loses its nerve just before the hit
+      steer = clamp(errF * 2.4, -1, 1); const want = fog > 0.5 ? 4.5 : Math.abs(errF) > 1.1 ? 5 : Math.abs(errF) > 0.5 ? 7.5 : P && P.slow && dist < P.r ? 2 : P ? L.top : turn ? Math.min(L.top, 9) : L.top * (g.you || g.man ? L.soft : 1); drive = clamp((want - sp) * 0.5, 0, 1) * L.gas; if (sp > want + 2) brake = 0.4; if (this.shy && !P && dist < 9 && sp > 5) { drive = 0; brake = Math.max(brake, 0.3); }      // loses its nerve just before the hit
       if (!(P && P.slow && dist < P.r) && (circling && Math.abs(errF) > 0.7 && this.stuck < 0.3 || Math.abs(errF) > 1.9 && dist < 13 && sp < 3)) this.away(1 + this.r() * 0.8, true);      // it is behind me and close: back up and swing the nose round
       const look = 3 + Math.max(0, sp) * L.walls * (Y && Y.id === "lake" ? 1.8 : 1), ax = v.p[0] + fx * look, az = v.p[2] + fz * look, off = Y ? shun(ax, az) : -99;
       if (off > -1) { const s = shun(ax - fz * 2, az + fx * 2) > shun(ax + fz * 2, az - fx * 2) ? 1 : -1; steer = -s; if (sp > 3.5) { drive = 0; brake = 0.9; } }      // (a hole, lava, an edge or deep water ahead: off the gas, and to the better side of it)
@@ -462,7 +468,7 @@ export class DerbyDriver {
   // On two feet: up to whoever it is after, no closer than an arm, facing them; a little to one side and the other so that it is not an easy thing to drive at.
   // P: somewhere to go instead of somebody (js/derby-games.js). Round what stands in the way, and no step into a hole, lava, deep water or over an edge.
   _spar(dt, me, g, all, P, pit) {
-    const v = me.veh, T = g.veh, L = this.L, S = P ? [P.x, P.z] : this._saw(g), lead = P ? 0 : L.lead * 0.5, Y = pit.yard, tx = S[0] + T.v[0] * lead, tz = S[1] + T.v[2] * lead, turn = Y ? Y.round(v.p[0], v.p[2], tx, tz, v.rig.w / 2, pit) : null, dx = (turn ? turn[0] : tx) - v.p[0], dz = (turn ? turn[1] : tz) - v.p[2], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, hold = v.tool && v.tool.mode === "hold";
+    const v = me.veh, T = g.veh, L = this.L; this.blind = !P && hidden(v.world, v.p[0], v.p[2], T.p[0], T.p[2], v); const S = P ? [P.x, P.z] : this._saw(g), lead = P ? 0 : L.lead * 0.5, Y = pit.yard, tx = S[0] + T.v[0] * lead, tz = S[1] + T.v[2] * lead, turn = Y ? Y.round(v.p[0], v.p[2], tx, tz, v.rig.w / 2, pit) : null, dx = (turn ? turn[0] : tx) - v.p[0], dz = (turn ? turn[1] : tz) - v.p[2], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, hold = v.tool && v.tool.mode === "hold";
     if (this.t > (this.turnAt || 0)) { this.round = this.r() < 0.5 ? -1 : 1; this.turnAt = this.t + 1.5 + this.r() * 2.5; } const f = turn ? 1 : P ? clamp(d * 0.45, 0, 1) : clamp((d - (hold ? 9 : 3.3)) * 0.45, -0.5, 1), s = d < 9 && !P && !turn ? this.round * 0.35 : 0, k = Math.min(1, L.gas + 0.1); let x = (ux * f - uz * s) * k, z = (uz * f + ux * s) * k;
     if (Y) { const at = (a, b) => Y.shun(v.p[0] + a, v.p[2] + b), here = at(0, 0), sp = 3 + Math.hypot(v.v[0], v.v[2]) * 0.6, l = Math.hypot(x, z); if (here > -1.5 || l > 0.05 && at(x / l * sp, z / l * sp) > -1) { let low = Infinity; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, c = Math.cos(a), e = Math.sin(a), q = Math.max(at(c * 2, e * 2), at(c * 4, e * 4), pit.out(v.p[0] + c * 4, v.p[2] + e * 4)) * (here > -1.5 ? 1 : 0.3) - (c * ux + e * uz) * 1.2; if (q < low) { low = q; x = c * k; z = e * k; } } } }
     return { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false, go: { x, z, face: Math.atan2(dx, -dz) + this.err * 0.5 } };
@@ -478,11 +484,12 @@ export class DerbyDriver {
   }
   // Where it takes the other rig to be: where that was a moment ago.
   _saw(g) {
-    const T = g.veh, n = Math.round(this.L.see * 60), q = this.seen && this.seenOf === g ? this.seen : (this.seenOf = g, this.seen = []); q.push(T.p[0], T.p[2]); if (q.length > n * 2 + 2) q.splice(0, 2); return q;
+    const T = g.veh, n = Math.round(this.L.see * 60), q = this.seen && this.seenOf === g ? this.seen : (this.seenOf = g, this.seen = []); if (this.blind && q.length) return q;      // (through smoke: where it was last)
+    q.push(T.p[0], T.p[2]); if (q.length > n * 2 + 2) q.splice(0, 2); return q;
   }
   // Which weapon to use now, or "". arms: what it has; ready(id): is it.
   trigger(dt, me, arms, ready) {
-    this.trig -= dt; if (this.trig > 0 || !this.goal || me.dmg.armsOut || me.veh.tool && me.veh.tool.handsFull || me.veh.form && me.veh.form.k !== me.veh.form.to) return ""; const v = me.veh, T = this.goal.veh, dx = T.p[0] - v.p[0], dz = T.p[2] - v.p[2], d = Math.hypot(dx, dz), high = rotors(this.goal.veh) && !this.goal.veh.tracks.low, off = v.rig.beams || v.rig.ranger || rotors(v) ? 0 : Math.abs(wrap(Math.atan2(dx, -dz) - v.heading()));      // (a walker's cab is already on it)
+    this.trig -= dt; if (this.trig > 0 || !this.goal || this.blind || me.dmg.armsOut || me.veh.tool && me.veh.tool.handsFull || me.veh.form && me.veh.form.k !== me.veh.form.to) return ""; const v = me.veh, T = this.goal.veh, dx = T.p[0] - v.p[0], dz = T.p[2] - v.p[2], d = Math.hypot(dx, dz), high = rotors(this.goal.veh) && !this.goal.veh.tracks.low, off = v.rig.beams || v.rig.ranger || rotors(v) ? 0 : Math.abs(wrap(Math.atan2(dx, -dz) - v.heading()));      // (a walker's cab is already on it)
     this.trig = 0.35; const wide = Math.atan2(T.L * 0.35, d);
     for (const id of arms) {
       if (!ready(id)) continue; let go = false;
