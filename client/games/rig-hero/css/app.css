@@ -1086,3 +1086,15 @@ button.side-key { appearance: none; min-height: 44px; cursor: pointer; touch-act
 #hud .ranger-keys .fires .nosb { width: 72px; height: 72px; margin: 0; } .ranger-keys > .ranger-status { grid-area: say; position: static; transform: none; justify-self: end; }
 .ranger-status { position: absolute; bottom: calc(5% + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); padding: 5px 10px; border-radius: 10px; background: rgba(13, 24, 28, .8); color: #fff; font: 600 13px/1 var(--display); font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
 @media (orientation: landscape) and (max-height: 520px) { .ranger-keys > button, .ranger-keys > .r-jump, .ranger-keys > .r-down { height: 46px; width: 66px; } #hud .ranger-keys .fires .nosb { width: 60px; height: 60px; } .ranger-status { bottom: 2%; } }
+/* A thumb is wider than the smallest keys on the driving screen: Menu, Full screen and the two folding arrows take a touch a little outside
+   their own box, into room nothing else uses (tests/thumb-room.mjs). */
+.touch .pause, .touch .fullk, .touch .acts-fold, .touch .d-hide { position: relative; }
+.touch .pause::after, .touch .fullk::after, .touch .acts-fold::after, .touch .d-hide::after { content: ""; position: absolute; }
+.touch .pause::after { inset: -8px -4px -6px -6px; } .touch .fullk::after { inset: -8px -8px -6px -4px; }
+.touch .acts-fold::after { inset: -4px -8px -9px -3px; } @media (orientation: landscape) { .touch .acts-fold::after { inset: -11px -8px -2px -3px; } } .touch .d-hide::after { inset: -2px -14px -2px 0; }
+/* Words that could not be read on a small phone (WORDS=1 node tests/menu-cover.mjs): a rig's whole name, on two lines where it needs them,
+   the shop's labels at 11 px or more, and gear that is switched off greyed in its picture, not in its words. */
+.fit-key small { font-size: 11px; letter-spacing: .03em; }
+@media (orientation: landscape) and (max-height: 520px) { .shop .fit-key small, .shop .fit-susp .fit-key small, .shop .fit-tread .fit-key small { font-size: 11px; letter-spacing: 0; } }
+@media (orientation: portrait) and (max-height: 740px), (orientation: landscape) and (max-height: 520px) { .lot .card-pick span { display: flex; align-items: center; flex: 1; white-space: normal; text-overflow: clip; font-size: 12px; line-height: 1.05; letter-spacing: .01em; min-height: 32px; padding: 3px 6px; } }
+.gear-pick.off, .card-pick.off { opacity: 1; filter: none; } .gear-pick.off img, .card-pick.off img { opacity: .42; filter: grayscale(1); } .gear-pick.off > :not(img), .card-pick.off > :not(img) { opacity: .75; }

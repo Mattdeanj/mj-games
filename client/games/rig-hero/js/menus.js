@@ -23,8 +23,9 @@ import { place as nth } from "./race-core.js";
 import { fmtStage } from "./rally.js";
 import { RIG } from "./rigs.js";
 import { drivable } from "./trip.js";
+import { miles } from "./units.js";
 
-const LOOK = 1, KEPT = p => "rig-hero-still-" + p, miles = m => (m / 1609.34).toFixed(1) + "\u00a0mi";      // LOOK: one more each time a picture is drawn differently
+const LOOK = 1, KEPT = p => "rig-hero-still-" + p;      // LOOK: one more each time a picture is drawn differently
 const many = (n, one) => n + " " + one + (n === 1 ? "" : "s");
 
 // ---------------------------------------------------------------- what each menu offers
@@ -34,7 +35,7 @@ function racing(app) {
   const S = app.save, R = app._raceSave(), T = id => app.catalog.trails.find(t => t.id === id && t.built), was = app.mode; app.mode = "race"; const last = S.race.trail && T(S.race.trail), t = last && drivable(app, last) ? last : T("k5") || app.catalog.trails.find(t => drivable(app, t)); app.mode = was;
   const won = Object.values(S.raceBest || {}).filter(b => b.pos === 1).length;
   return {
-    drive: t && { art: app.trailSrc(t), kicker: last === t ? "Race again" : "Lights out", name: t.name, sub: many(R.n, "opponent") + " · " + LEVELS[R.level].name.toLowerCase() + " · " + (R.end === "full" ? miles(t.built.length) : R.end + "\u00a0race"), go: "Race", fn: () => { app.mode = "race"; app.drive(t.id); } },
+    drive: t && { art: app.trailSrc(t), kicker: last === t ? "Race again" : "Lights out", name: t.name, sub: many(R.n, "opponent") + " · " + LEVELS[R.level].name.toLowerCase() + " · " + (R.end === "full" ? miles(t.built.length, { gap: "\u00a0" }) : R.end + "\u00a0race"), go: "Race", fn: () => { app.mode = "race"; app.drive(t.id); } },
     spots: [["tracks", "Events", "Pick how and where to race", () => eventScreen(app)], ["rivals", "Opponents", many(R.n, "computer rig") + ", " + LEVELS[R.level].name.toLowerCase(), () => app.raceScreen()], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("race", () => app.home())],
       ["friends", "Friends", "Online or split screen", () => { if (t && canHost(t.id)) app.hostPick = t.id; app.onlineSheet(); }], ["records", "Records", won ? many(won, "win") : "Nothing won yet", () => records(app)]],
     more: [["free", "Free drive", "No clock, nobody to beat", () => eventScreen(app, "free")]], moreName: "More ways to race"

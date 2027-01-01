@@ -2640,7 +2640,7 @@ about 35 mph, which is about right for the real thing. No rig left its wheels up
 Owner, 2026-12-24: the announcements were "way too much in your face", wanted "smaller and higher up", and they stayed too
 long. The banner (trail name, obstacle name, track section) is now a small plate under the top row (15 to 21 px type,
 2.2 s) instead of up to 68 px type across the middle for 3.6 s, and a hint is a slim 13 px line under it that stays
-`min(asked, 3.5, 1.2 + length / 28)` seconds (`Hud.say`). The rules are at the end of `css/app.css`.
+`min(asked, 3.5, 1.2 + length / 28)` seconds (`Hud.say`). A message too long for that comes a sentence or two at a time (`pages`, 74 characters), so write long ones as short sentences. The rules are at the end of `css/app.css`.
 
 ## The camera at speed, and phone steering again
 
@@ -6372,3 +6372,12 @@ The rules are `js/slicks.js` (plain numbers, no drawing); `js/qbranch.js` lays a
 the game of whoever laid it, and the blast goes out like any other. The city's own cars take no notice of oil: they follow a line, not physics.
 
 Checks: `tests/db5-gadgets.mjs` (the rules), `db5-gadgets-ui.mjs [dir]` (in the game, with pictures), `db5-online.mjs` (two players), and the mine in `blasts.mjs`.
+
+## Words for distances and for what you drive on
+A distance a player reads in a menu or on an end screen comes from `miles()` and `feet()` in `js/units.js`, which follow Settings (mph or km/h). On the driving screen, `game.wayWord` is "road" on paved maps and "trail" elsewhere: use it instead of writing "trail". `tests/end-words.mjs` looks for both.
+
+## What is in the save
+The save is read once, through `mend()` in `js/save.js`. Anything new kept there by trail, rig or name goes in its `BOOKS` list, with what an entry needs to be worth keeping; a new setting with a few choices goes in `CHOICES`. `tests/old-saves.mjs` opens the game with old, foreign and damaged saves.
+
+## Downloads on a weak connection
+A file the game cannot do without is fetched with `steady(url)` (bytes) or `steadyJson(url)` from `js/steady.js`, never with a bare `fetch`: it asks again when the connection drops it or goes silent. Sounds and decoration may still use `fetch`, as they have something to fall back on. `tests/weak-connection.mjs` drops, stalls and refuses every data and model file.

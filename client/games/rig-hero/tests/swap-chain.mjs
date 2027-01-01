@@ -1,0 +1,30 @@
+// node tests/swap-chain.mjs [trail] [rig,rig] : Change rig in the middle of a drive, through every rig in the garage, one after another in one
+// sitting, each left in whatever it was doing (flying, standing up as a robot, reeling in, on its web). After each change the driving screen must
+// be the one that rig has when it is opened fresh: the same keys, nothing of the rig before; the clock and the place are kept, and it stands.
+// PAD=1 on a computer screen. Ends "Swap chain check passed."
+import assert from "node:assert/strict";
+import { serve } from "./serve.mjs";
+import { RIGS } from "../js/rigs.js";
+const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw, s = await serve(), bad = [];
+const [trail = "t10", list = ""] = process.argv.slice(2), rigs = list ? list.split(",") : RIGS.filter(r => !r.off).map(r => r.id), desk = process.env.PAD === "1";
+const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), look = {};
+const open = async who => { const c = await browser.newContext(desk ? { viewport: { width: 1280, height: 720 } } : { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true }), page = await c.newPage(); page.at = ""; page.on("pageerror", e => bad.push(who + " " + page.at + ": " + e.message + " " + (e.stack || "").split("\n")[1]));
+  await page.addInitScript(() => localStorage.setItem("rig-hero-v1", JSON.stringify({ rig: "jeep-wrangler-jl", settings: { quality: "low" } }))); await page.goto(s.url + "?hook=1&trail=" + trail + "&rig=" + rigs[0]); await up(page);
+  await page.evaluate(() => { window.__go = (n, inp) => { const g = window.__rh.game; g.running = false; window.__rh.hooks = inp ? { input: () => inp } : null; for (let i = 0; i < n; i++) { g.tick(1 / 60); g._camera(1 / 60); } window.__rh.hooks = null; g.hud.sync(); };
+    window.__look = () => { const a = window.__rh, g = a.game, H = a.hudEl, v = e => e.offsetParent !== null && getComputedStyle(e).visibility !== "hidden";
+      return { keys: [...H.querySelectorAll("button")].filter(v).map(b => (b.getAttribute("aria-label") || b.firstChild && b.firstChild.textContent || b.className || "").trim()).filter(t => !/^\d+$/.test(t)).sort().join(" | "), cls: [...H.classList].sort().join(" "), body: [...document.body.classList].sort().join(" "), up: +g.veh.upY.toFixed(2), s: Math.round(g.s), clock: Math.round(g.clock), rig: g.rig.id, paused: g.paused, sheet: !a.sheet.hidden, menu: !a.menu.hidden, hud: !H.hidden }; }; }); return page; };
+const up = page => page.waitForFunction(() => { const a = window.__rh, g = a && a.game; return g && g.hud && g.veh && a.state === "drive" && !a._loading && !a._swapBusy && g.busy <= 0; }, null, { timeout: 120000 });
+// each rig opened fresh
+const fresh = async () => { const page = await open("fresh"); for (const id of rigs) { page.at = id; await page.evaluate(([t, r]) => { window.__rh.save.rig = r; window.__rh.drive(t); }, [trail, id]); await page.waitForFunction(r => window.__rh.game && window.__rh.game.rig.id === r, id, { timeout: 120000 }); await up(page); look[id] = await page.evaluate(() => { __go(90); return __look(); }); } await page.context().close(); };
+const chained = {}; const chain = async () => { const page = await open("chain"); let last = null, was = "";
+  for (const id of [...rigs.slice(1), rigs[0]]) { page.at = (was || rigs[0]) + " to " + id;
+    // the one before is caught in the act
+    last = await page.evaluate(() => { __go(60, { drive: 0.4, brake: 0, steer: 0, reverse: false, handbrake: false }); const g = window.__rh.game, b = [...window.__rh.hudEl.querySelectorAll("button")].filter(b => b.offsetParent && /transform|fly|take off|stand|hang|climb|web|jump|winch|drone|armou?r|aim/i.test(b.getAttribute("aria-label") || b.textContent)); for (const k of b.slice(0, 3)) { try { k.click(); } catch (e) { /* its own check looks at that */ } } __go(25, { drive: 0.4, brake: 0, steer: 0, reverse: false, handbrake: false }); return { ...__look(), busy: g.busy, did: b.slice(0, 3).map(x => x.textContent.slice(0, 20)) }; });
+    await page.evaluate(() => { const g = window.__rh.game; let n = 0; while (g.busy > 0 && n++ < 1200) __go(1); });
+    const ok = await page.evaluate(async r => { const a = window.__rh; a.game.paused = false; a.swap(); if (!a._swap) return "the garage did not open"; a.save.rig = r; await a.swapDone(); return a.game && a.game.rig.id === r ? "" : "still in " + (a.game && a.game.rig.id); }, id); if (ok) { bad.push(page.at + ": " + ok); continue; }
+    await up(page); chained[id] = await page.evaluate(() => { __go(90); return __look(); }); chained[id].from = last; was = id; } await page.context().close(); };
+await Promise.all([fresh(), chain()]);
+for (const id of rigs) { const a = look[id], b = chained[id]; if (!b) continue; const at = b.from.rig + " (" + b.from.did.join(", ") + ") to " + id, diff = (x, y) => { const X = x.split(" | "), Y = y.split(" | "); return "missing [" + X.filter(q => !Y.includes(q)) + "] extra [" + Y.filter(q => !X.includes(q)) + "]"; };
+  if (a.keys !== b.keys) bad.push(at + ": keys " + diff(a.keys, b.keys)); if (a.cls !== b.cls) bad.push(at + ": screen class " + a.cls + " / " + b.cls); if (a.body !== b.body) bad.push(at + ": page class " + a.body + " / " + b.body);
+  if (b.paused || b.sheet || b.menu || !b.hud) bad.push(at + ": " + JSON.stringify(b)); if (b.up < 0.5 && a.up >= 0.5) bad.push(at + ": lies on its side"); if (b.clock < b.from.clock) bad.push(at + ": the clock went back " + b.from.clock + " to " + b.clock); if (Math.abs(b.s - b.from.s) > 40) bad.push(at + ": moved from " + b.from.s + " to " + b.s + " m"); }
+await browser.close(); s.close(); for (const b of bad) console.log("  " + b.slice(0, 420)); console.log(rigs.length + " rigs, " + Object.keys(chained).length + " changes."); assert.equal(bad.length, 0, bad.length + " wrong"); console.log("Swap chain check passed.");

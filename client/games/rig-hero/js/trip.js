@@ -13,10 +13,10 @@ import { serverBase } from "./net.js";
 import { place } from "./race-core.js";
 import { LEVELS as RIVALS } from "./race.js";
 import { RIG } from "./rigs.js";
+import { feet, miles } from "./units.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
-const miles = m => (m / 1609.34).toFixed(1) + " mi", feet = m => Math.round(m * 3.281).toLocaleString("en-US") + " ft";
 const NO_RACE = t => t.drag || t.arena || t.free || t.rally || t.ferry || t.id === "p1";
 // what the drive is for: a split screen has its own choice of race or jobs (js/split.js `play`), and does not race in the town
 const purpose = app => app.mode === "split" ? app.split.play : app.mode;
@@ -66,7 +66,7 @@ export function openTrip(app, want, places) {
     acts.append(drive, btn("To the trailhead", "key-amber", () => toBoard(t))); go("land", () => acts.lastChild); info.replaceChildren(line, more, acts); more.textContent = t.blurb || "Bringing up the land…";
     if (!view) return; if (from === "board") view.toMap(HOME);
     const show = () => view.pick(t.id).then(L => { if (!L || step !== "land" || trail !== t) return; const N = L.stops.length, rated = L.stops.some(s => s.rating); if (!t.blurb || N) more.textContent = N ? (rated ? N + (N === 1 ? " obstacle" : " obstacles") + (clean ? ", " + clean + " driven clean" : "") + ". Tap one, or turn the land with your finger." : N + " places along the way. Tap one, or turn the land with your finger.") : t.blurb || "Turn the land with your finger."; if (jobs) more.prepend("Rigs are stuck beside this trail: pull each one clear with your strap or winch. "); if (t.built.approx) more.append(" This trail isn't named on the open map, so you drive a run of the park's mapped tracks.");
-      over.innerHTML = ""; stops = L.stops.map((s, i) => { const b = el("button", "stop"); b.type = "button"; b.setAttribute("aria-label", s.name + (s.rating ? ", rated " + s.rating + " of 5" : "")); b.onclick = () => mark(i); b.append(Object.assign(el("i", null, s.rating ? String(s.rating) : ""), { style: "background:" + (s.rating ? RATED[s.rating] : "#f1e8d6") })); over.append(b); return b; }); over.classList.toggle("plain", !rated); over.classList.toggle("tight", N > 8); view.dirty = true; }).catch(e => { console.error(e); if (step === "land" && trail === t) more.textContent = "The land didn't load. You can still drive it."; });
+      over.innerHTML = ""; stops = L.stops.map((s, i) => { const b = el("button", "stop"); b.type = "button"; b.setAttribute("aria-label", s.name + (s.rating ? ", rated " + s.rating + " of 5" : "")); b.onclick = () => mark(i); b.append(Object.assign(el("i", null, s.rating ? String(s.rating) : ""), { style: "background:" + (s.rating ? RATED[s.rating] : "#f1e8d6") + (s.rating === 5 ? ";color:#fff" : "") })); over.append(b); return b; }); over.classList.toggle("plain", !rated); over.classList.toggle("tight", N > 8); view.dirty = true; }).catch(e => { console.error(e); if (step === "land" && trail === t) more.textContent = "The land didn't load. You can still drive it."; });
     if (from === "board") setTimeout(() => { if (step === "land" && trail === t && here()) show(); }, 190); else show();
     const mark = i => { const s = view.land && view.land.stops[i]; if (!s) return; stop = i; view.land.mark(i); view.dirty = true; const b = el("b", null, s.name); more.replaceChildren(b); if (s.rating) { const d = el("span", "diamonds", "◆".repeat(s.rating) + "◇".repeat(5 - s.rating)); d.style.color = RATED[s.rating]; d.setAttribute("aria-label", "rated " + s.rating + " of 5"); more.append(d); if (log && log.clean[s.name]) more.append(el("span", "ok", "✓ driven clean")); } if (s.note) more.append(el("span", "note", s.note)); stops.forEach((q, k) => q.setAttribute("aria-pressed", k === i)); }; pickStop = mark;
   };
