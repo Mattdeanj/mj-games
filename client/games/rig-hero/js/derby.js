@@ -8,7 +8,7 @@ import { Arena } from "./arena.js";
 import { CrowdSound } from "./crowd-sound.js";
 import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, HELD, IDLE, WARN, armsOf, grid, ray, blasted, strike, ceiling, rotors, score, local, turnIn, mates, seats, TEAMS } from "./derby-core.js";
 import { Scrap, wreckReady } from "./wreck.js";
-import { SAY, CORNERS, takeApart, diagram, paint, looks, shade, smoke, crunch, plate, setPlate } from "./damage-ui.js";
+import { SAY, CORNERS, takeApart, diagram, paint, looks, shade, smoke, crunch, groan, plate, setPlate } from "./damage-ui.js";
 import { Husk, Fall, leave, pod } from "./batpod.js";
 import { Gadgets } from "./gadgets.js";
 import { Vehicle } from "./physics.js";
@@ -21,6 +21,8 @@ import { DerbyLink, LEFT } from "./derby-link.js";
 import { RemoteRig } from "./remote.js";
 import { RIG, POD } from "./rigs.js";
 import { tally } from "./teams.js";
+import { Impact } from "./impact.js";
+import { Replay } from "./replay.js";
 
 const PIT = [38, 25, 13];                 // half its length, half its width, the round of its corners, m
 const LIGHTS = 3.4;                       // seconds from the first call to the start
@@ -56,6 +58,7 @@ export class Derby extends Arena {
       add(c, k + 1); c.drv = new DerbyDriver(this.setup.level, (this.setup.seed || 1) + k * 13); if (c.rig.cannon && this.setup.weapons) aimGun(c.veh); else if (c.arms.length && this.setup.weapons) { c.armed = true; } c.tag = plate(c); g.scene.add(c.tag);
     }
     g.strike = s => this.strike(s); this.heat = new Heat(this, this.cars, (e, h) => this._told(e, h)); this.me = this.cars[0];
+    if (!g.sling) { g.impact = new Impact(g); g.replay = new Replay(g, { scrap: this.scrap, out: (x, z) => this.out(x, z), floor: () => this.y0, hide: on => { for (const c of this.cars) if (c.tag) c.tag.visible = !on; } }); g.replay.done = () => { this.overT = 2.9; }; }
   }
   // A Batpod ready for each Tumbler.
   async _bikes(ids) { const n = ids.filter(id => RIG[id] && RIG[id].jet).length; if (n) await this.g.stock.fill(POD, n); }
@@ -176,8 +179,11 @@ export class Derby extends Arena {
       const k = Math.min(1, h.vn / 13), v = you.veh, far = Math.hypot(h.x - v.p[0], h.z - v.p[2]); this.crunch(k, mine ? 0 : far); this.hot = Math.min(1, this.hot + k * 0.35);
       if (g.parts) { const n = Math.round(3 + k * 9); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = 1 + Math.random() * 3 * k; g.parts.emit(h.x, this.y0 + 0.3 + Math.random() * 0.8, h.z, Math.cos(a) * s, 0.8 + Math.random() * 1.6, Math.sin(a) * s, 0.42, 0.33, 0.25, 0.4, 0.5 + Math.random() * 0.6, 0.8 + Math.random(), 0.4, 1.6); } }
       if (mine) { if (g.input.pads) g.input.pads.pulse(Math.min(1, 0.2 + k), 110 + k * 160); g.feel.tap(0.25 + k * 0.75, true); } if (this.crowd && h.vn > 6) this.crowd.cheer(0.1 + k * 0.5);
+      if (mine && !h.pals && g.impact) g.impact.hit(Math.max(h.da || 0, h.db || 0), !!(h.a && h.a.dmg.dead || h.b && h.b.dmg.dead));
       const got = h.a === you ? h.db : h.da; if (what === "hit" && mine && !h.pals && got > 9) this._call(got > 26 ? "Massive hit" : got > 16 ? "Big hit" : "Solid hit", got > 16, true);
-    } else if (what === "up") { if (h.a === you) g.hud.say("Back on your wheels. The roof took a beating.", 3); }
+    } else if (what === "hook") { if (h.a === you || h.b === you) { this.crunch(0.45, 0); if (!you.dmg.dead) { this._call("Hooked together", false, true); g.hud.say("Your bumpers are locked. Pull away to tear loose.", 3); } } }
+    else if (what === "free") { const near = h.a === you || h.b === you; if (h.torn) this.crunch(0.5, near ? 0 : 12); if (near && h.torn && !you.dmg.dead) g.hud.say((h.torn === "bumperF" ? "A front" : "A rear") + " bumper tore off. You're loose.".replace("You're", "You are"), 2.5); }
+    else if (what === "up") { if (h.a === you) g.hud.say("Back on your wheels. The roof took a beating.", 3); }
     else if (what === "idle") { if (h.a === you) g.hud.say("Counted out: no hits for " + (IDLE + WARN) + " seconds.", 5); }
     else if (what === "out") {
       const c = h.a, by = c.dmg.last; this.crunch(0.9, 12); if (this.crowd) this.crowd.cheer(0.8); if (c === you) { this.outAt = this.heat.t; this._call("You're out", true); g.hud.say(c.pod && !/Counted|Lost/.test(c.dmg.dead) ? "The Batpod is finished. You are off it and in one piece." : c.dmg.dead + ".", 4); } else if (by === you.dmg) this._call(c.name + " wrecked", true, true); else this._call(c.name + (c.dmg.dead === LEFT ? " left" : " is out"), false, true);
@@ -212,7 +218,7 @@ export class Derby extends Arena {
     const g = this.g, H = this.heat; if (!H) return; if (this.link) { this._beside(dt); if (this.held) return this._board(); }
     if (this.state === "grid") { const was = Math.ceil(-this.t); this.t += dt; const n = Math.ceil(-this.t); if (n !== was && n > 0 && n < 4) { this._call(String(n)); g.sound.click && g.sound.click(); } if (this.t >= 0) { this.state = "run"; this._call("Go", true); if (g.sound.clunk) g.sound.clunk(); if (this.crowd) this.crowd.cheer(0.7); } }
     for (const c of this.cars) {      // what the damage has written down since the last frame
-      const L = c.dmg.log; for (let guard = 0; c.seen < L.length && guard < 40; guard++) { const e = L[c.seen++]; if (this.link && !c.far) this.link.log(c, e); if (c.gone) continue; c.wreck.play(e); this._note(c, e); } if (c.seen > 400) { L.splice(0, c.seen); c.seen = 0; }
+      const L = c.dmg.log; for (let guard = 0; c.seen < L.length && guard < 40; guard++) { const e = L[c.seen++]; if (this.link && !c.far) this.link.log(c, e); if (c.gone) continue; c.wreck.play(e); this._note(c, e); if (g.replay) g.replay.note(c, e); } if (c.seen > 400) { L.splice(0, c.seen); c.seen = 0; }
       if (c.gone) continue; this._smoke(c, dt); if (c.arm) { if (c.far && c.r && c.r.firing) for (const id in STREAM) if (c.r.firing & STREAM[id].bit && id in c.arm.fire) { if (!c.arm.on[id]) c.arm.use(id); c.arm.fire[id] = 0.2; }      // (a friend's guns, for as long as they say they are firing)
         if (c.far) for (const m of c.arm.mines) if (!m.boom && m.t < 1.5) m.t = 1.5; c.arm.update(dt); } if (c.pod && c.dmg.dead && !c.fall) c.fall = new Fall(g, c); if (!c.you && !(c.far && c.man) && g.settings.quality !== "low") { if (g.tracks) g.tracks.update(c.veh, false); if (c.inp) wheelSpray(g.parts, c.veh, g.view.pal, dt, g.q * 0.4); }
     }
@@ -224,6 +230,11 @@ export class Derby extends Arena {
     const S = g.sound; if (!this.crowd && S && S.ctx && S.buf && S.master && S.on !== false) { try { this.crowd = new CrowdSound(S.ctx, S.master, S.buf, this.crowdLoops); } catch (e) { this.crowd = null; } } this.hot = Math.max(0, this.hot - dt * 0.25); if (this.crowd) this.crowd.update(dt, 0.1 + this.hot * 0.7);
     if (this.flash) { const P = this.flash.geometry.attributes.position, T = this.flashT, Q = this.seats, n = T.length; for (let i = 0; i < n; i++) if (T[i] > 0 && (T[i] -= dt) <= 0) P.setY(i, -9999); if (Math.random() < (6 + this.hot * 30) * dt) { const i = (Math.random() * n) | 0, j = ((Math.random() * Q.length / 3) | 0) * 3; P.setXYZ(i, Q[j], Q[j + 1], Q[j + 2]); T[i] = 0.07; } P.needsUpdate = true; }
     this._hud(); this._board();
+    { const h = H.hooks.of(me); if (h && h.load > 0.25) groan(g.sound, h.load); }
+    // the last knockout once more, if there was one (js/replay.js), and then the results
+    if (g.replay && this.state === "run") {
+      if (!H.done) g.replay.record(dt, this.cars, H.left.length); else if (!this.replayed) { this.koT = (this.koT || 0) + dt; if (this.koT < 1.05) g.replay.record(dt, this.cars, H.left.length, true); else { this.replayed = true; const c = H.out[H.out.length - 1], by = c && c.dmg.last && this.cars.find(q => q.dmg === c.dmg.last); if (!H.game && c && H.t - (c.outT ?? -9) < 0.5 && !(this.carded && !this.watching) && !/^(Counted|Lost|Left)/.test(c.dmg.dead)) { if (g.replay.play(c, by && by !== c ? (by.you ? "You" : by.name) + " finished " + (c.you ? "you" : c.name) : (c.you ? "You" : c.name) + (c.you ? " are out" : " is out"))) return; } } }
+    }
     // the card: a few seconds after you are out, or after you have won
     if (!this.carded && (H.done && H.t - (this.wonAt || 0) >= 0 && (this.overT = (this.overT || 0) + dt) > 3.2 || this.outAt >= 0 && H.t - this.outAt > 3.5)) this._card();
     else if (this.carded === "early" && H.done && (this.watching || this.link) && (this.overT = (this.overT || 0) + dt) > 3) { this.watching = false; this._card(); }
@@ -255,7 +266,7 @@ export class Derby extends Arena {
     const H = this.heat, n = this.cars.length, live = H.done ? null : H.left, order = H.done ? H.places : [...live.slice().sort((a, b) => b.dmg.health - a.dmg.health), ...H.out.slice().reverse()];
     const rows = order.map((c, i) => ({ me: !!c.you, name: c.you ? "You" : c.name, rig: c.pod ? "tumbler" : c.rig.id, pos: live && live.includes(c) ? 0 : i + 1, dealt: Math.round(c.dmg.given), wrecks: c.dmg.wrecks, why: c.dmg.dead || "Still running", t: c.outT || H.t, team: c.team || 0, won: H.done && H.won(c), score: score(c.dmg, i + 1, n, H.done && H.won(c)) })), me = rows.find(r => r.me); return { rows, me, of: n, level: this.setup.level, weapons: this.setup.weapons, link: this.link, watched: this.watch, teams: H.teams, winner: H.done ? H.winner.team || 0 : 0, side: this.watch ? 0 : this.me.team || 0, t: H.t, done: H.done, best: Math.round(this.me.dmg.best) };
   }
-  _card() { const early = !this.heat.done, again = this.carded; this.carded = early ? "early" : "full"; this.g.app.derbyDone(this.result(), { again: !!again, watch: early ? () => { this.watching = true; } : null }); }
-  dispose() { this.link?.netFx?.dispose(); for (const h of (this.g.husks || []).slice()) h.clear(); for (const c of this.cars) { if (c.gone) continue; if (c.fall) c.fall.dispose(); if (c.arm) c.arm.dispose(); c.wreck.dispose(); if (c.r) { if (!c.man) { this.g.scene.remove(c.model.root); c.r.dispose(); } } else if (!c.you) { this.g.scene.remove(c.model.root); c.model.dispose(); } if (c.tag) { c.tag.material.map.dispose(); c.tag.material.dispose(); } } if (this.scrap) this.scrap.dispose(); if (this.link) { this.link.dispose(); this.g.app.derbyWait(null); } this.g.derby = null; super.dispose(); }
+  _card() { if (this.g.replay) this.g.replay.dispose(); const early = !this.heat.done, again = this.carded; this.carded = early ? "early" : "full"; this.g.app.derbyDone(this.result(), { again: !!again, watch: early ? () => { this.watching = true; } : null }); }
+  dispose() { if (this.g.replay) { this.g.replay.dispose(); this.g.replay = this.g.impact = null; } this.link?.netFx?.dispose(); for (const h of (this.g.husks || []).slice()) h.clear(); for (const c of this.cars) { if (c.gone) continue; if (c.fall) c.fall.dispose(); if (c.arm) c.arm.dispose(); c.wreck.dispose(); if (c.r) { if (!c.man) { this.g.scene.remove(c.model.root); c.r.dispose(); } } else if (!c.you) { this.g.scene.remove(c.model.root); c.model.dispose(); } if (c.tag) { c.tag.material.map.dispose(); c.tag.material.dispose(); } } if (this.scrap) this.scrap.dispose(); if (this.link) { this.link.dispose(); this.g.app.derbyWait(null); } this.g.derby = null; super.dispose(); }
 }
 export { place, turnIn, ROUND_OF };

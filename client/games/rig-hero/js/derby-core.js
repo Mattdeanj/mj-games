@@ -12,7 +12,8 @@
 //  - ARMOR, 0 to 1, is how much a rig shrugs off: bullets and blasts as well as bumpers.
 //  - A rig is out when its engine dies or nothing drives it any more. Last one running wins.
 import { GRABS as LIFTS } from "./diggers.js";
-import { touch, HIT } from "./contact.js";
+import { touch, bodyOf, HIT } from "./contact.js";
+import { Tangles } from "./tangle.js";
 import { loaded } from "./mags.js";
 
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -90,6 +91,10 @@ export const CLAY = { grip: 1.2, lock: 1.25, slack: 0.3 };
 const LOW = 0.3, LEG = 1, KICK = 1.5, heft = v => v.rig.tracks && v.rig.tracks.legs ? v.mass * KICK : v.mass;
 const WHEEL_NEAR = 0.75;     // metres from a hub within which a crash reaches the wheel
 
+// How far a crash of d (after armor) folds the metal in, m. The same for what is drawn (js/wreck.js) and for where the end of the body then is: DENT, m at most,
+// and never back to the tires.
+export const folds = d => Math.min(0.5, 0.022 * Math.pow(d, 0.95));
+const DENT = 0.34;
 const CLEAR = 1.4;           // seconds
 const RIP_OPEN = 55;         // what a panel torn off takes from the side it covered: the next punch there goes deeper
 const FLUNG = 2.2;           // seconds for which what a thrown rig does, and what is done to it, is the thrower's doing
@@ -111,7 +116,7 @@ export class Damage {
   reset() {
     this.side = { ...SIDE_HP }; this.engine = 100; this.gearbox = 100; this.rad = 100; this.arms = 100; this.steer = 0; this.heat = 0;
     this.wheels = [100, 100, 100, 100]; this.parts = Object.fromEntries(PARTS.map(p => [p.id, 100])); this.bias = 0; this.brake = 1;
-    this.nextImpact = -Infinity;
+    this.nextImpact = -Infinity; this.lives = (this.lives || 0) + 1; this.dent = { front: 0, rear: 0 }; this.shape();
     this.slung = null; this.flung = 0; this.dead = this.bail = ""; this.last = null; this.lastAt = -99; this.cut = 1; this.armsOut = false; const v = this.v, was = this.locks;
     v.tq = this.tq0; v.power = this.power0; v.brakeN = this.brake0; for (const w of v.wheels) w.flat = w.gone = false; if (v.tracks && v.tracks.thrown) v.tracks.thrown[0] = v.tracks.thrown[1] = false; if (was) { v.rearLock = was[0]; v.frontLock = was[1]; this.locks = null; }
   }
@@ -119,6 +124,9 @@ export class Damage {
   get health() { return this.dead ? 0 : Math.max(1, Math.min(this.engine, 30 + 0.7 * this.gearbox)); }
   get flats() { let n = 0; for (const w of this.wheels) if (w <= 50) n++; return n; }
   get lost() { let n = 0; for (const w of this.wheels) if (w <= 0) n++; return n; }
+  // An end that has been folded in (a line of the log, here or from another game): the body is that much shorter, in so far as the blow was as wide as the rig.
+  fold(e) { if (e.kind !== "ram" && e.kind !== "wall" || e.side !== "front" && e.side !== "rear" || this.tracks || this.rig.pod || this.rig.slinger) return; this.dent[e.side] = Math.min(DENT, this.dent[e.side] + folds(e.d) * Math.min(1, (e.wide || 1) / this.rig.w) * 0.8); this.shape(); }
+  shape() { const v = this.v, D = this.dent; if (!D.front && !D.rear) { v.body = null; return; } const S = bodyOf(v), room = (len, axle) => Math.max(0, len - axle - v.r * 0.9); v.body = [S[0] - Math.min(D.front, room(S[0], v.a)), S[1] - Math.min(D.rear, room(S[1], v.b)), S[2]]; }
   // The things that no longer work, in a few words each, worst first.
   get faults() {
     const o = []; if (this.dead) return [this.dead];
@@ -179,7 +187,7 @@ export class Damage {
       const now = this.parts[p.id] = Math.max(0, hp - d * PANEL / p.hold * (1 - r / 0.95) * (p.id === "hood" && !crash ? 0.8 : 1));
       if (now <= 0) this.log.push({ t: "part", id: p.id, s: 2, dir: f, hard: d }); else if (now < LOOSE && hp >= LOOSE) this.log.push({ t: "part", id: p.id, s: 1, dir: f, hard: d });
     }
-    this.log.push({ t: "crush", at: at.slice(), dir: f.slice(), d, kind: h.kind, side, by: h.by && h.by !== this ? h.by : null });
+    { const e = { t: "crush", at: at.slice(), dir: f.slice(), d, kind: h.kind, side, by: h.by && h.by !== this ? h.by : null }; if (crash) e.wide = h.wide || (Math.max(Math.abs(f[0]), Math.abs(f[2])) > 0.97 ? this.rig.w : 1); this.log.push(e); this.fold(e); }
     this._apply();
     if (this.engine <= 0) this.kill("Engine dead"); else if (this.gearbox <= 0) this.kill("Gearbox dead");
     if (h.by && h.by !== this) { h.by.given += d; h.by.best = Math.max(h.by.best, d); }
@@ -256,8 +264,8 @@ export function clash(cars, t, told, ram, only) {
     // each pair is one crash at a time: the grinding after it is not twenty more
     if (e && t - e.t < (apart ? FAR_PAIR : 0.25) && vn < e.vn * 1.3) continue; C.set(key, { t, vn });
     const nx = HIT.nx, nz = HIT.nz, ia = Math.max(0, -(va[0] * nx + va[1] * nz)), ib = Math.max(0, vb[0] * nx + vb[1] * nz), sum = ia + ib || 1, y = (Math.max(a.p[1] - a.cgH + 0.65, b.p[1] - b.cgH + 0.65));
-    const hit = (X, Y, into, sx) => { const d = crash(vn, X.veh.mass, heft(Y.veh), into) * tired(t) * (Y.veh.tool ? Y.veh.tool.hits : 1); if (!d || !X.dmg) return 0; if (X.far) return d / X.dmg.shrug; return X.dmg.take({ dmg: d, kind: "ram", by: Y.dmg, at: local(X.veh, HIT.px, y, HIT.pz), dir: turnIn(X.veh, nx * sx, 0, nz * sx) }, t); };
-    const pals = mates(A, B), da = pals ? 0 : hit(A, B, ia / sum, 1), db = pals ? 0 : hit(B, A, ib / sum, -1); if (apart && ram) ram(A, B, { vn, into: ib / sum, at: local(b, HIT.px, y, HIT.pz), dir: turnIn(b, -nx, 0, -nz) }); if (told && (da || db || pals)) told({ a: A, b: B, vn, da, db, pals, x: HIT.px, y, z: HIT.pz, nx, nz });
+    const hit = (X, Y, into, sx) => { const d = crash(vn, X.veh.mass, heft(Y.veh), into) * tired(t) * (Y.veh.tool ? Y.veh.tool.hits : 1); if (!d || !X.dmg) return 0; if (X.far) return d / X.dmg.shrug; return X.dmg.take({ dmg: d, kind: "ram", wide: HIT.wide, by: Y.dmg, at: local(X.veh, HIT.px, y, HIT.pz), dir: turnIn(X.veh, nx * sx, 0, nz * sx) }, t); };
+    const pals = mates(A, B), da = pals ? 0 : hit(A, B, ia / sum, 1), db = pals ? 0 : hit(B, A, ib / sum, -1); if (apart && ram) ram(A, B, { vn, wide: HIT.wide, into: ib / sum, at: local(b, HIT.px, y, HIT.pz), dir: turnIn(b, -nx, 0, -nz) }); if (told && (da || db || pals)) told({ a: A, b: B, vn, da, db, pals, x: HIT.px, y, z: HIT.pz, nx, nz });
   }
 }
 
@@ -268,7 +276,7 @@ export function rammed(cars, mine, other, hit, t) {
   const C = cars.last || (cars.last = new Map()), key = pairKey(cars.indexOf(mine), cars.indexOf(other)), e = C.get(key), had = e && t - e.t < FAR_PAIR ? e.vn : 0; if (hit.vn < had * 1.6) return 0;
   C.set(key, { t, vn: hit.vn }); const v = mine.veh, m = v.m, M = other.veh.mass, k = (hit.vn - had) * 1.08 * M / (v.mass + M), d = hit.dir, x = m[0] * d[0] + m[3] * d[1] + m[6] * d[2], z = m[2] * d[0] + m[5] * d[1] + m[8] * d[2];
   v.v[0] += x * k; v.v[2] += z * k; const rx = m[0] * hit.at[0] + m[6] * hit.at[2], rz = m[2] * hit.at[0] + m[8] * hit.at[2]; v.w[1] += Math.max(-2, Math.min(2, (rz * x - rx * z) * 0.6 * k * v.mass / v.Iy));
-  if (mates(mine, other)) return 0; const H = heft(other.veh), dmg = (crash(hit.vn, v.mass, H, hit.into) - crash(had, v.mass, H, hit.into)) * tired(t) * (other.veh.tool ? other.veh.tool.hits : 1); return dmg ? mine.dmg.take({ dmg, kind: "ram", by: other.dmg, at: hit.at, dir: d }, t) : 0;
+  if (mates(mine, other)) return 0; const H = heft(other.veh), dmg = (crash(hit.vn, v.mass, H, hit.into) - crash(had, v.mass, H, hit.into)) * tired(t) * (other.veh.tool ? other.veh.tool.hits : 1); return dmg ? mine.dmg.take({ dmg, kind: "ram", wide: hit.wide, by: other.dmg, at: hit.at, dir: d }, t) : 0;
 }
 
 // The pit: a rounded floor with a concrete wall round it that nobody gets over.
@@ -432,16 +440,16 @@ export class DerbyDriver {
 // In teams it is the last side with a rig running, and everybody on it has won, wrecked or not.
 export const OVER = 4, IDLE = 40, WARN = 15;
 export class Heat {
-  constructor(pit, cars, told = () => {}) { this.pit = pit; this.cars = cars; this.told = told; this.t = 0; this.out = []; this.done = false; for (const c of cars) { c.idle = 0; c.over = 0; } }
+  constructor(pit, cars, told = () => {}) { this.pit = pit; this.cars = cars; this.told = told; this.t = 0; this.out = []; this.done = false; this.hooks = new Tangles(c => c.k || 0, null, cars.reduce((n, c) => n * 31 + Math.round(c.veh.mass), 7) % 99991); this.hooks.told = (e, h) => this.told(e, h); for (const c of cars) { c.idle = 0; c.over = 0; } }
   get left() { return this.cars.filter(c => !c.dmg.dead); }
   get teams() { return this.cars.some(c => c.team); }
   // Nobody left to hit.
   get settled() { const l = this.left; return l.length < 2 || !!l[0].team && l.every(c => c.team === l[0].team); }
   won(c) { return c === this.winner || mates(c, this.winner); }
   step(dt) {
-    if (this.done) { clash(this.cars, this.t, null, this.ram); for (const c of this.cars) if (!c.far) wall(this.pit, c, this.t); return; }
+    if (this.done) { clash(this.cars, this.t, null, this.ram); this.hooks.step(dt); for (const c of this.cars) if (!c.far) wall(this.pit, c, this.t); return; }
     this.t += dt; const t = this.t, C = this.cars;
-    clash(C, t, h => { for (const c of [h.a, h.b]) { if (!h.pals) c.idle = 0; if (c.drv) c.drv.bumped(h.vn); } this.told("hit", h); }, this.ram);
+    clash(C, t, h => { for (const c of [h.a, h.b]) { if (!h.pals) c.idle = 0; if (c.drv) c.drv.bumped(h.vn); } this.told("hit", h); this.hooks.met(h); }, this.ram); this.hooks.step(dt);
     for (const c of C) if (!c.far) wall(this.pit, c, t, h => this.told("wall", h));
     for (const c of C) {
       if (c.dmg.dead || c.far) continue; const v = c.veh;
