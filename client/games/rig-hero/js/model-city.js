@@ -193,7 +193,7 @@ export class ModelCity {
   go(look, now) { this.goal = look; this.nudge = [0, 0, 1]; if (!this.look || now || calm()) { this.look = { ...look }; this._lids(9); } this.dirty = true; }
   // the whole town: with its long side whichever way the screen is long. cork: with the photographs too
   whole(now) {
-    const w = this.w2 + 0.3, h = this.h2 + 0.3, box = () => [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, z]) => V(x, 0, z)), pose = t => { const yaw = t ? PI / 2 : 0, a = this._see(box(t), yaw, 0.9), b = this._see(box(t).concat(this._corkPts(t)), yaw, 0.7); return b.dist < a.dist * 1.12 ? b : a; }, A = pose(0), B = pose(1), t = B.dist < A.dist * 0.86 ? 1 : 0; if (t !== this.turn) { this._stand(t); for (const o of Object.values(this.open)) this._lid(o); } this.near = false; this.at = "town"; this.go(t ? B : A, now);
+    const w = this.w2 + 0.3, h = this.h2 + 0.3, box = () => [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, z]) => V(x, 0, z)), pose = t => { const yaw = t ? PI / 2 : 0, a = this._see(box(t), yaw, 0.9, 110), b = this._see(box(t).concat(this._corkPts(t)), yaw, 0.7, 110); return b.dist < a.dist * 1.12 ? b : a; }, A = pose(0), B = pose(1), t = B.dist < A.dist * 0.86 ? 1 : 0; if (t !== this.turn) { this._stand(t); for (const o of Object.values(this.open)) this._lid(o); } this.near = false; this.at = "town"; this.go(t ? B : A, now);
   }
   _corkPts(t) { const d = (t ? this.w2 : this.h2) + 1.5, c = this.corkW / 2 + 0.2, H = this.corkH; return [[-c, 0.4], [c, 0.4], [-c, H], [c, H]].map(([u, y]) => t ? V(-d - y * 0.2, y - 0.3, -u) : V(u, y - 0.3, -d - y * 0.2)); }
   board(now) { this.near = false; this.at = "board"; this.go(this._see(this._corkPts(this.turn), this.turn ? PI / 2 : 0, 0.3), now); }

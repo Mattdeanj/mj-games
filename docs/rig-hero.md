@@ -1742,6 +1742,7 @@ In the heist menu only, room `k95`. Midtown from the south end of Central Park t
 - **Landmarks** are by eye in code, standing where and as large as the map says; most are lit at night, and the Eiffel Tower twinkles (not with reduced motion). You can drive under the Eiffel Tower and through the Arc. All shops, posters and boats are made up.
 - **What weapons break**: landmarks (`b.k`) take holes and stand. A house that falls bares the walls of the ones it stood against (`_gone`). Walls share corners only within one wall (`weldRuns` in `js/city-buf.js`), so that each can still be taken down alone.
 - **Cost**: about 616 MB in `TRAILS=k24 node tests/memory.mjs` (New York 604 in the same run), 2.6 to 4.7 million triangles on Medium, 1.1 to 1.7 on Low. Not tried on a real phone.
+- **Checks**: `heist-layout`, `heist`, `stands-on`, `city-race`, `ruin` with `k24`; `heist-ui.mjs paris`. Now and then an Easy computer racer leans on a car stopped ahead of it in a one-lane street for a few seconds (`city-race k24`, about one Easy run in three); races are not offered in the heist cities. The planning table's camera stands back further for a town this wide (`whole` in `js/model-city.js`).
 - **Left out on purpose**: the lower quays and the tunnels along the river; footbridges. Sacré-Cœur, the Panthéon and the towers of La Défense are only scenery in the distance.
 
 ### Los Angeles (trail `k23`, friends' room `k94`; owner, 2027-01-01: "Let's do LA as well")
