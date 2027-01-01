@@ -7,7 +7,7 @@
 // renderer: a picture shared by every menu (the leaves of the trees) so held every camp there had ever been, about 15 MB a time, until
 // the phone closed the page. A context that is used again can hold only itself.
 //
-// RULE: a menu picture never calls new THREE.WebGLRenderer. It takes `borrow()`, and in its dispose calls `sweep` first, lets go of its own
+// RULE: a menu picture never calls new THREE.WebGLRenderer. It takes `borrow(name)`, and in its dispose calls `sweep` first, lets go of its own
 // things, and calls `giveBack` last. Check: tests/menu-memory.mjs.
 import * as THREE from "../vendor/three.module.min.js";
 
@@ -16,10 +16,11 @@ const spare = [], KEEP = new Set(["width", "height", "data-engine"]);
 let made = 0, thrown = 0;
 const lost = r => { try { return r.getContext().isContextLost(); } catch (e) { return true; } };
 
-// A renderer on a canvas of its own (`renderer.domElement`). Throws where there is no WebGL. What is listened for on the canvas ends with the loan.
-export function borrow() {
+// A renderer on a canvas of its own (`renderer.domElement`), of class `name`. Throws where there is no WebGL for it (tests/ turn it off by that name). What is listened for on the canvas ends with the loan.
+export function borrow(name) {
   let r = null; while (spare.length && !r) { const q = spare.pop(); if (lost(q)) away(q); else r = q; }
-  if (!r) { r = new THREE.WebGLRenderer({ canvas: document.createElement("canvas"), antialias: true, powerPreference: "low-power" }); made++; }
+  if (r) { r.domElement.className = name; if (!r.domElement.getContext("webgl2")) { away(r); throw new Error("No WebGL"); } }
+  if (!r) { const c = document.createElement("canvas"); c.className = name; r = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" }); made++; }
   const c = r.domElement, heard = []; c.addEventListener = (type, f, o) => { heard.push([type, f, o]); EventTarget.prototype.addEventListener.call(c, type, f, o); }; r._heard = heard;
   r.setRenderTarget(null); r.info.reset(); return r;
 }

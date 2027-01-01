@@ -4,6 +4,7 @@ import { AIR } from "./ranger.js";
 import { tilt } from "./kid-ui.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { clearAway } from "./easel.js";
+import { Box, driveNote, line as boxLine, undo } from "./black-box.js";
 import { GarageView } from "./garage-view.js";
 import { BEASTS } from "./beast-data.js";
 import { RIGS, RIG, GEAR, GEAR_BY_ID, GEAR_IN, gearArt, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices, TREADS, TREAD_BY_ID, stockTread, TUNES, INDUCTIONS, IND_BY_ID, stockInd, fitsRig, TABS } from "./rigs.js";
@@ -72,6 +73,7 @@ const DERBY_WHO = {
   pick: { name: "Your pick", small: "choose each", note: "Choose for each of them, below: an exact rig, or any rig of a class." }
 };
 
+const PLACES = { crawl: "crawling", race: "racing", derby: "demolition", heist: "heists" };
 const FAST = ["porsche-gt3-rs", "corvette-zr1x", "toyota-supra-mk4", "audi-quattro-s1", "lancia-delta-s4", "aston-db5", "delorean", "red-bull-rb1"];      // the race screen's "Sports cars"
 class App {
   constructor() {
@@ -125,31 +127,65 @@ class App {
     const refit = () => { this._fitKey = ""; scrollTo(0, 0); };
     addEventListener("pagehide", () => this._keepMud()); addEventListener("resize", refit); addEventListener("orientationchange", () => { refit(); setTimeout(refit, 350); });
     if (window.visualViewport) visualViewport.addEventListener("resize", refit);
+    if (!this.seat) {      // the black box (js/black-box.js)
+      setInterval(() => this._note(), 5000); addEventListener("pagehide", () => this._note()); addEventListener("error", e => Box.error(e.message));
+    }
     this.boot();
   }
   // The player went to another tab or app, locked the phone or closed the page (leave.js): the drive is paused, and nothing is
   // heard, said, felt or listened to until they are back. They come back to the pause menu.
   _gone(sure) {
+    if (!this.seat) { this._note(); Box.out(true); }
     if (!sure) return this.sound.leave(false);
     const g = this.game; if (g && g.running && !g.paused && !g.done && !this._shut) g.togglePause();
     if (!this.seat) this.voice.leave(); this.sound.leave();
     try { if (window.speechSynthesis) speechSynthesis.cancel(); if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(0); } catch (e) { /* not on this browser */ }
   }
-  _back() { if (this._shut) return; this.sound.back(); if (!this.seat) this.voice.back(); if (this.game) this.game.last = performance.now(); }
+  _back() { if (this._shut) return; if (!this.seat) Box.out(false); this.sound.back(); if (!this.seat) this.voice.back(); if (this.game) this.game.last = performance.now(); }
+  // The drive, written down to carry on with. Only a plain one: nothing else is overwritten or thrown away by it.
+  _note() { const g = this.game; if (!g || this._loading) return; if (g.done) { Box.drive = null; return; } try { const d = driveNote(g); if (d) Box.drive = d; } catch (e) { console.warn("The drive was not written down", e); } }
+  // Closed in the middle of something a moment ago: a phone runs lighter for a day (`light`, set in boot), and a drive can be picked up again.
+  _closedBefore(was) {
+    const d = Box.drive, drive = was.doing === "driving" || was.doing === "loading"; if (!drive) return;
+    const calm = this.settings.quality !== "low" && Box.lately("drive") > 1, go = low => () => { this.closeSheet(); if (low) { this.settings.quality = "low"; this.persist(); } if (d) this.carryOn(); else this.home(); };
+    if (!d && !calm) return;
+    this.openSheet(el("h2", null, "Your drive was cut short"), el("p", "sub", "The game closed by itself " + (was.doing === "loading" ? "while loading " : "on ") + was.what + "." + (d ? " You can carry on from where you were." : "") + (calm ? " It has happened more than once today. Low graphics asks much less of this device." : "")),
+      ...(d ? [btn("Carry on", "key-amber", go(false))] : []), ...(calm ? [btn(d ? "Carry on with Low graphics" : "Use Low graphics", "", go(true))] : []), btn("Not now", "", () => this.closeSheet()));
+  }
+  carryOn() { const d = Box.drive; if (!d || !RIG[d.rig] || RIG[d.rig].off || !this.catalog.trails.some(t => t.built && t.id === d.trail)) { Box.drive = null; return this.home(); } this.mode = ""; return this.drive(d.trail, d.rig, d.gear, undefined, false, { ...undo(d.k), carry: true }); }
   // The device took the drive's graphics away: phones do it to a game left in the background, a computer when its graphics chip starts
   // over. The drive waits in the pause menu. Given back, three.js sends everything again that the page still holds, but not what was
   // only ever drawn on the chip: the sky as paint, glass and shade see it, without which a drive stayed dark to its end.
   _dark() {
-    if (this._shut) return; this._blind = true; if (this._loading) this._cut = true; const g = this.game; if (g && g.running && !g.paused && !g.done) g.togglePause();
+    if (this._shut) return; this._blind = true; if (this._loading) this._cut = true; const g = this.game; if (this.seat && g && g.running && !g.paused && !g.done) g.togglePause();
+    if (!this.seat && g && !this._loading) return this._lostPicture();      // (what is left here: half a split screen, and a load)
     const ask = () => { if (!this._blind || this._shut) return; if (document.hidden || !this.game && !this._once) { this._darkT = setTimeout(ask, 4000); return; }      // (away: nobody to tell yet)
       this._told = true; this.openSheet(el("h2", null, "The picture is gone"), el("p", "sub", "This device took the game's graphics away and has not given them back. Load the game again to carry on. This drive starts over."), btn("Load again", "key-amber", () => location.reload())); };
     clearTimeout(this._darkT); this._darkT = setTimeout(ask, 6000);
   }
   _light() {
-    clearTimeout(this._darkT); if (this._shut) return; this._blind = false; const g = this.game, told = this._told, once = this._once; this._told = false; if (once) { this._once = null; if (told) this.closeSheet(); return once(); } if (this._loading) { this._mend = true; return; } if (!g) return;
+    clearTimeout(this._darkT); if (this._shut) return; this._blind = false; const g = this.game, told = this._told, once = this._once; this._told = false; if (once) { this._once = null; if (told) this.closeSheet(); return once(); } if (!this.seat) return this._foundPicture(); if (this._loading) { this._mend = true; return; } if (!g) return;
     if (told) { this.closeSheet(); if (g.paused) this.paused(true); }
     if (POCKET && g.drawn === "high") { if (g.canRedraw) return this.redraw(true); g.hud.say("Some of the picture was lost. Start over from the menu to get it back.", 8); }      // (there the page has let its own copies go: js/quality.js)
     g.setHour(); this._fitKey = "";
+  }
+  // The graphics chip let go of the drive's picture (a phone short of memory does this before it closes the page). The drive
+  // stands still until it is back, and is then built again where it was. If it does not come back, the page is opened again.
+  _lostPicture() {
+    const g = this.game; Box.error("The picture was lost"); if (!g || this._loading || g.stopped) return; g.stopped = true; clearTimeout(this._darkT); if (g.running && !g.paused && !g.done && !g.net) g.togglePause(); this._note(); this.closeSheet();
+    document.getElementById("load-title").textContent = "One moment"; document.getElementById("load-text").textContent = "Bringing the picture back"; this.loading.hidden = false; clearTimeout(this._lostT);
+    const ask = () => { if (!g.stopped || this.game !== g) return; if (document.hidden) { this._lostT = setTimeout(ask, 2000); return; } this.loading.hidden = true; const d = Box.drive; this.openSheet(el("h2", null, "The picture stopped"), el("p", "sub", "This device ran short of graphics memory. Open the game again" + (d && d.trail === g.trailId ? " and you can carry on from where you were." : " to go on.")), btn("Open again", "key-amber", () => location.reload())); }; this._lostT = setTimeout(ask, 6000);
+  }
+  async _foundPicture() {
+    clearTimeout(this._lostT); const g = this.game; if (this._loading) { this._again = true; return; } if (!g || !g.stopped) return;      // (while a trail loads: once it is in)
+    g.stopped = false; g.last = performance.now(); this.loading.hidden = true; this.closeSheet();
+    if (g.canRedraw) return this.redraw(true);      // what was drawn on the chip itself (reflections, baked light) is gone: built again
+    g.setHour(); this._fitKey = ""; if (g.paused && !g.net) this.paused(true);      // (the sky as paint, glass and shade see it was only ever on the chip: without it the drive stays dark to its end)
+  }
+  // A drive that fails at every picture would stand frozen for good.
+  stuck() {
+    const g = this.game; if (!g || this.seat) return; g.running = false; const d = Box.drive, mine = d && d.trail === g.trailId;
+    this.openSheet(el("h2", null, "The game got stuck"), el("p", "sub", mine ? "Load the trail again and you carry on from where you were." : "This drive can't go on. Sorry about that."), ...(mine ? [btn("Carry on", "key-amber", () => { this.closeSheet(); this.carryOn(); })] : []), btn("Back to the menu", mine ? "" : "key-amber", () => { this.closeSheet(); this.quit(); }));
   }
   get main() { return this.seat ? this.seat.split.app : this; }
   // Every game this page runs: itself, or the two halves of its split screen.
@@ -260,7 +296,7 @@ class App {
     }
     // The sharpest the picture is drawn on each setting, and how much sharper it gets when the rig is going slowly and
     // the device has shown it has room (resExtra, 0 to 1, from js/pace.js)
-    const w = this._box[0], h = this._box[1], q = this.settings.quality, cap = (q === "low" ? 1 : 2) + (q === "low" ? 0.25 : 0.5) * (this.resExtra || 0);
+    const w = this._box[0], h = this._box[1], q = this.settings.quality, cap = (q === "low" ? 1 : this.light ? 1.5 : 2) + (q === "low" ? 0.25 : 0.5) * (this.resExtra || 0);
     if (!w || !h) this._box = null;
     // resScale: js/pace.js draws fewer pixels on a device that cannot keep up
     const pr = Math.min(window.devicePixelRatio || 1, cap) * (this.resScale || 1), key = w + "x" + h + "@" + pr;
@@ -270,6 +306,7 @@ class App {
 
   _bare() { if (window.RH_OPENING) window.RH_OPENING.end(); if (window.RH_EARLY) window.RH_EARLY.done(); this.menu.classList.remove("camp"); this.loading.hidden = true; this.menu.innerHTML = ""; }      // clear away the picture of the home screen shown while opening
   async boot() {
+    const closed = this.seat ? null : await Box.open({ quality: this.settings.quality }); this.light = POCKET && !this.seat && Box.lately() > 0;
     try { this.catalog = await steadyJson(new URL("../data/catalog.json", import.meta.url)); }
     catch (e) { this._bare(); this.menu.append(el("p", "lede", "Couldn't load the trail list. Check your connection, then try again."), btn("Try again", "key-amber", () => location.reload())); return; }
     if (this.noGL) { this._bare(); this.menu.append(el("p", "lede", "This browser can't show 3D graphics (WebGL is off), so the game can't run here.")); return; }
@@ -282,9 +319,9 @@ class App {
     if (this.params.get("room")) { this.home(); this.onlineSheet("Joining room " + this.params.get("room").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) + "…"); return this.joinRoom(this.params.get("room")).catch(e => this.onlineSheet(e.message, this.params.get("room"))); }
     if (t && this.params.get("host") && placeIn(this.catalog, t)) { this.home(); this.onlineSheet("Opening a room…"); return this.hostRoom(t).catch(e => this.onlineSheet(e.message)); }
     if (t && placeIn(this.catalog, t)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build(null, placeFor(t)).join(",")).split(",").filter(Boolean));
-    this.home();
+    this.home(); if (closed) this._closedBefore(closed);
   }
-  show(...nodes) { this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "pit", "bill", "flat", "going", "tabletop", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
+  show(...nodes) { if (!this.seat) Box.doing("menu", PLACES[this.place], { quality: this.settings.quality }); this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "pit", "bill", "flat", "going", "tabletop", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
   // A long screen scrolled down: its Back key and its name come along, on a slim bar at the top. They went off with the heading, and
   // on a phone held sideways that was a dozen swipes back up to leave (there is no browser back in the home-screen app).
   _stickBack(s) {
@@ -295,7 +332,7 @@ class App {
   // The menus' 3D pictures: the camp (js/camp.js), which is also the trail menu's map, and the garage (js/garage-view.js). Building
   // one takes seconds, so between the menus one of each is kept, still and off the page, and the next screen that wants it has it at
   // once. A drive lets both go (`_letGo`), and Low, which is for a device short of everything, keeps none.
-  keeps() { return this.settings.quality !== "low" && !this.game && !this.seat && !this._loading && !(navigator.deviceMemory < 4) && !navigator.connection?.saveData; }
+  keeps() { return this.settings.quality !== "low" && !this.light && !this.game && !this.seat && !this._loading && !(navigator.deviceMemory < 4) && !navigator.connection?.saveData; }
   _keep(name, v) { const was = this.kept[name]; this.kept[name] = null; if (was && was !== v) was.dispose(); if (this.keeps() && v.q === this.settings.quality && v.put()) this.kept[name] = v; else v.dispose(); }
   _take(name) { const v = this.kept[name]; this.kept[name] = null; if (v && (v.dead || v.lost || v.q !== this.settings.quality)) { v.dispose(); return null; } return v; }
   _putAway() {
@@ -994,6 +1031,9 @@ class App {
       if (full.can()) { const r = el("div", "row"), b = btn(full.on() ? "On" : "Off", "key-small", () => { full.toggle(); setTimeout(() => { b.textContent = full.on() ? "On" : "Off"; b.setAttribute("aria-pressed", full.on()); }, 300); }); b.setAttribute("aria-pressed", full.on()); r.append(el("span", "lab", "Full screen"), b); rows.push(r); }
       else if (!window.RH_STANDALONE && matchMedia("(pointer: coarse)").matches) { const r = el("div", "row"); r.append(el("span", "lab", "Full screen"), el("span", "sub", "In Safari tap Share, then Add to Home Screen. Opened from there, the game fills the screen with no browser bars.")); rows.push(r); }
     }
+    { const log = this.seat ? [] : Box.log(); if (log.length) {      // (js/black-box.js)
+      const all = log.map(boxLine).reverse(), r = el("div", "row"); r.append(el("span", "lab", "Closed by itself"), btn("Copy", "key-small", e => { const k = e.currentTarget; Promise.resolve().then(() => navigator.clipboard.writeText(all.join("\n"))).then(() => { k.textContent = "Copied"; }, () => { k.textContent = "Can't copy here"; }); }), btn("Forget", "key-small", e => { Box.clear(); for (const n of [...list, r]) n.remove(); })); const list = all.slice(0, 3).map(t => el("p", "sub kid-note", t)); rows.push(r, ...list);
+    } }
     const jump = el("nav", "set-jump"), out = [jump]; jump.setAttribute("aria-label", "Parts of the settings");
     for (const [name, list] of Object.entries(parts)) { if (!list.length) continue; const h = el("h3", "set-head", name), k = el("button", "set-to", name); k.type = "button"; k.onclick = () => h.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); jump.append(k); out.push(h, ...list); }
     return out;
@@ -1188,7 +1228,7 @@ class App {
   // Another Graphics setting, picked in the pause menu: the trail is loaded again as it is drawn now and the drive put back as it
   // was, still paused, with the menu open where it was (js/same-spot.js).
   async redraw(again) {
-    const g = this.game; if (!g || this._loading || !again && g.drawn === this.settings.quality || !g.canRedraw) return;
+    const g = this.game; if (!g || this._loading || g.drawn === this.settings.quality && !again || !g.canRedraw) return;
     const kept = g.snapshot(true); this.closeSheet(); await this.drive(g.trailId, g.rig.id, kept.gear, undefined, false, kept);
   }
   // kept: a drive to carry on (redraw).
@@ -1208,6 +1248,7 @@ class App {
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
     if (this.place === "crawl" && this.mode !== "jobs" && this.mode !== "derby" && this.mode !== "chase" && trailId !== PIT && trailId !== HUNT) this.save.last = trailId; else if (this.place === "race" && this.mode === "race") this._raceSave().trail = trailId; this.persist();      // what the big key of that menu offers next time
     this.fit(); this._loading = true; this._cut = this._blind; let made = null; const joined = !!(net && net.joined), trial = POCKET && !this.seat && this.settings.quality === "high"; if (trial) Trial.begin();
+    if (!this.seat) { if (!kept) Box.drive = null; Box.doing("loading", t.name, { quality: this.settings.quality, rig: rigId || this.save.rig }); }
     onWeak(n => { text.textContent = n > 1 ? "Still waiting for the connection" : "Weak connection, asking again"; });
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId, placeFor(trailId)), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
@@ -1217,8 +1258,9 @@ class App {
       if (this.seat && !gone()) await this.seat.together(() => { text.textContent = "Waiting for " + this.seat.other; });
       if (this._shut) return;
       this._loading = false; if (gone()) { g.dispose(); return this.moved(net); }
-      this._cuts = 0; this.game = g; this.loading.hidden = true; if (trial) Trial.running(); if (this._mend) { this._mend = false; setTimeout(() => { if (this.game === g) this._light(); }, 0); }
+      this._cuts = 0; this.game = g; this.loading.hidden = true; if (trial) Trial.running(); if (!this.seat) { Box.doing("driving", t.name); if (this._again || this.renderer.getContext().isContextLost()) setTimeout(() => { if (this.game !== g) return; const back = this._again; this._again = false; if (back) this.redraw(true); else this._lostPicture(); }, 0); } if (this._mend) { this._mend = false; setTimeout(() => { if (this.game === g) this._light(); }, 0); }
       this.sound.start(engineOf(g.rig, g.gear));
+      if (kept && kept.carry) { g.start(true); g.resume(kept); g.kept = null; this.state = "drive"; g.hud.flash("Carrying on", t.name); return; }
       if (kept) { g.paused = true; g.start(true); g.resume(kept); g.kept = null; kept.at = null; this.state = "drive"; this.sound.update(g.veh, true); this.paused(true); const b = this.sheet.querySelector('[data-set="quality"] [aria-pressed="true"]'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "center" }); } return; }
       g.start(); this.state = "drive"; if (this.calmed && !this._toldCalm) { this._toldCalm = true; setTimeout(() => { if (this.game === g) g.hud.say(CALMED, 8); }, 6000); } if (this.trip && this.trip.id === trailId && this.trip.night) g.setNight(true);      // night, chosen on the trailhead's board
     } catch (e) {
@@ -1226,7 +1268,7 @@ class App {
       // the graphics went away while it loaded (the phone was locked, or another app opened): not the trail's fault. Once more, as soon as they are back
       const off = !!this.renderer && this.renderer.getContext().isContextLost();      // (the load can fail before the browser has said so)
       if ((this._cut || off) && !e.lost && !this._shut && (this._cuts = (this._cuts || 0) + 1) < 4) {
-        this._cut = this._mend = false; if (made) try { made.dispose(); } catch (q) { /* half built */ } text.textContent = "Loading again"; const go = () => { if (net) net.joined = joined; this.drive(trailId, rigId, gear, net, together, kept); };
+        this._cut = this._mend = this._again = false; if (made) try { made.dispose(); } catch (q) { /* half built */ } text.textContent = "Loading again"; const go = () => { if (net) net.joined = joined; this.drive(trailId, rigId, gear, net, together, kept); };
         if (this._blind || off) { this._loading = false; this._once = go; } else go(); return;
       }
       console.error(e); const was = this.net, mode = this.mode;
@@ -1257,6 +1299,8 @@ class App {
   leave() { if (this.seat && !this.seat.mayEnd()) return this.padUI.say(this.seat.other + " is still driving. Press again to end it for both."); this.closeSheet(); this.quit(); }
   // This half is closing: give the graphics memory and the sound back at once, not when the browser gets round to it.
   shut() { this._shut = true; this._letGo(); if (this.game) { this.game.dispose(); this.game = null; } if (this.sound.card) this.sound.card.close().catch(() => {}); if (this.sound.keep) this.sound.keep.pause(); this.persist(); if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); } }
-  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; const pit = !!this.game.derby, chase = !!this.game.heist, hunt = !!this.game.hunted; this._keepMud(); this.game.dispose(); this.game = null; this.renderer.clear(); if (pit) this._in("derby"); if (chase) { this._in("heist"); return this.home(); } if (hunt) return this.huntScreen(); if (this.place !== "crawl") return this.home(); this.pickTrail(s); } this.state = "menu"; }
+  // No drive: its picture is off the page, and a sheet of a phone's screen in there is 45 MB for nothing.
+  _smallView() { this.renderer.clear(); this._fitKey = ""; this.renderer.setPixelRatio(1); this.renderer.setSize(1, 1, false); }
+  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; const pit = !!this.game.derby, chase = !!this.game.heist, hunt = !!this.game.hunted; this._keepMud(); this.game.dispose(); this.game = null; Box.drive = null; this._smallView(); if (pit) this._in("derby"); if (chase) { this._in("heist"); return this.home(); } if (hunt) return this.huntScreen(); if (this.place !== "crawl") return this.home(); this.pickTrail(s); } this.state = "menu"; }
 }
 new App();

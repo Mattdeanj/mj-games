@@ -62,7 +62,7 @@ export class TripView {
   // onpins(groups): pins gathered or spread anew: [{ ids, key }]. onframe(): after each picture. ontap(): a tap on the picture.
   constructor(host, { quality = "medium", clear, onpins, onframe, ontap } = {}) {
     this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear; this.onpins = onpins || (() => {}); this.onframe = onframe || (() => {}); this.ontap = ontap || (() => {});
-    const r = this.renderer = borrow(), c = this.canvas = r.domElement; c.className = "trip-live"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "A trail map spread on your rig");
+    const r = this.renderer = borrow("trip-live"), c = this.canvas = r.domElement; c.className = "trip-live"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "A trail map spread on your rig");
     r.debug.checkShaderErrors = false; /* asking makes the browser wait for each one */ r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.82; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(36, 1, 0.08, 2400); this.place = new Trailhead(this.scene, { lite: this.lite });
     this.at = "map"; this.view = { x: WIDE / 2, y: TALL / 2, w: WIDE }; this.now = null; this.turn = 0; this.tilt = 0; this.zoom = 1; this.idle = 0; this.rise = 0; this.trails = []; this.groups = []; this.dirty = this.shade = true; this.token = 0; this.top = null; this._v = new THREE.Vector3(); this._w = new THREE.Vector3();
