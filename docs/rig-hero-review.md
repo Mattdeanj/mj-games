@@ -762,3 +762,17 @@ Mended where they meet:
 
 Read: the computer's drivers see laps as one long road (`LapRoad`); with one lap nothing differs from before. `PitWall.leave` puts back sky, fog, sun and floor. The fight is the one on the card (`app.bout`, used once).
 Looked at on a phone screen: table, track and board; wall, drum and gate.
+
+## 2027-01-01, 13:00 Denver: the model city (PR 210 at 1dfde381), the gear tab (PR 214, 3f684709), Hunted in the heist menu (PR 215, 67d88748)
+
+Covered by the owner's card answers of 12:29 and 12:52 and, for the gear tab, "Yes, everything can go live once the review's done." (10:39).
+
+Mended where they meet:
+- The planning table took its distances from a function that was gone since the units setting came (`miles` in js/heist-menu.js, now `near`): the table would not have opened at all.
+- Gear belongs to a menu, and Hunted has moved to the heist menu, so it lost the winch and the traction boards on a mud road by night. It keeps the trail gear: in its garage, on the drive and in a room (`placeFor`, `_gearPlace`; tests/gear-menus.mjs).
+- Police Scanner and Fake Plates now count on top of the lookout's skill.
+
+Left as proposals for the owner: how strong the nine new cards are.
+
+Memory, going round the four menus with sound on, phone size, Medium: what is live leaves 17 MB behind a round on the page's own side (the camp's picture, held by textures the whole page shares).
+This join leaves the same, no more. Its new pictures hold at most 73 MB of graphics memory while they are open (52 for those menus before, 67 for the camp).
