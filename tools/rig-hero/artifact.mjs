@@ -24,7 +24,7 @@ if (fs.existsSync(path.join(OUT, "sounds"))) {
 // under the same name, behind eight letters that say so. The scripts that read them open them again. So do the plants of High.
 {
   const open = `(b => new TextDecoder().decode(new Uint8Array(b, 0, Math.min(8, b.byteLength))) === "RHPACKED" ? new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : b)`;
-  for (const [f, read, now] of [["rig-model.js", "return r.arrayBuffer(); });", `return r.arrayBuffer(); }).then${open};`], ["wrangler.js", "parseAsync(await res.arrayBuffer(), ", `parseAsync(await ${open}(await res.arrayBuffer()), `], ["plants-high.js", 'fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })', `fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then${open}`]]) {
+  for (const [f, read, now] of [["rig-model.js", "  p = steady(url);\n", `  p = steady(url).then${open};\n`], ["wrangler.js", "parseAsync(await res.arrayBuffer(), ", `parseAsync(await ${open}(await res.arrayBuffer()), `], ["plants-high.js", 'fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })', `fetch(at("plants.bin")).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then${open}`]]) {
     const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"); if (was.split(read).length !== 2) throw new Error("js/" + f + " no longer reads a model as it did: look at how the packed ones are opened"); fs.writeFileSync(js, was.replace(read, () => now));
   }
   { const f = path.join(OUT, "textures/high/plants.bin"); fs.writeFileSync(f, Buffer.concat([Buffer.from("RHPACKED"), gzipSync(fs.readFileSync(f), { level: 9 })])); }
@@ -50,7 +50,7 @@ for (const t of fs.readdirSync(path.join(OUT, "data"))) {
   const pics = fs.readdirSync(d).filter(f => f.endsWith(".png")); for (let i = 0; i < pics.length; i += 6) await Promise.all(pics.slice(i, i + 6).map(async f => fs.writeFileSync(path.join(d, f), await grid(fs.readFileSync(path.join(d, f)), decodePNG))));
   const meta = JSON.parse(fs.readFileSync(path.join(d, "meta.json"), "utf8")), map = {};
   const names = fs.readdirSync(d).filter(f => f !== "meta.json").sort(), groups = {}, per = names.filter(f => f.startsWith("near-")).length > 24 ? 12 : 6;      // (Antarctica alone has 119 stretches)
-  for (const f of names) { const m = /^(near|surf)-(\d+)\./.exec(f); const g = m ? "n" + String(Math.floor(+m[2] / per)).padStart(2, "0") : "base"; (groups[g] = groups[g] || []).push(f); }
+  for (const f of names) { const m = /^(near|surf)-(\d+)\./.exec(f); const g = f === "city.json" ? "city" : m ? "n" + String(Math.floor(+m[2] / per)).padStart(2, "0") : "base"; (groups[g] = groups[g] || []).push(f); }
   for (const g in groups) {
     const head = Buffer.from("RHBUNDLE"), parts = [head]; let off = head.length;   // a name first, so no host takes a bundle for the picture it starts with
     for (const f of groups[g]) { const b = fs.readFileSync(path.join(d, f)); map[f] = [g + ".bin", off, b.length]; off += b.length; parts.push(b); fs.rmSync(path.join(d, f)); }
@@ -59,15 +59,18 @@ for (const t of fs.readdirSync(path.join(OUT, "data"))) {
   meta.bundles = map; fs.rmSync(path.join(d, "meta.json")); fs.writeFileSync(path.join(d, "meta.bin"), Buffer.concat([Buffer.from("RHPACKED"), gzipSync(JSON.stringify(meta), { level: 9 })]));      // (gzipped too, for the room: 6 MB becomes 2)
 }
 {
-  const js = path.join(OUT, "js/game.js"), was = fs.readFileSync(js, "utf8"), read = '(await fetch(dir + "meta.json")).json()'; if (was.split(read).length !== 3 || was.split("meta.json").length !== 3) throw new Error("js/game.js no longer reads meta.json as it did: look at how the packed ones are opened");
-  fs.writeFileSync(js, was.replaceAll(read, () => 'fetch(dir + "meta.bin").then(r => { if (!r.ok) throw new Error("meta " + r.status); return r.arrayBuffer(); }).then(b => new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).json())'));
+  const js = path.join(OUT, "js/game.js"), was = fs.readFileSync(js, "utf8"), read = 'steadyJson(dir + "meta.json")'; if (was.split(read).length !== 3 || was.split("meta.json").length !== 3) throw new Error("js/game.js no longer reads meta.json as it did: look at how the packed ones are opened");
+  fs.writeFileSync(js, was.replaceAll(read, () => 'steady(dir + "meta.bin").then(b => new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).json())'));
+  // the heist menu's map reads a city's streets by themselves: they have a bundle of their own, after its eight letters
+  const menu = path.join(OUT, "js/heist-menu.js"), had = fs.readFileSync(menu, "utf8"), town = 'steadyJson(new URL(id + "/city.json", HERE).href)'; if (had.split(town).length !== 2) throw new Error("js/heist-menu.js no longer reads city.json as it did: look at how the bundled one is opened");
+  fs.writeFileSync(menu, had.replace('import { steadyJson }', 'import { steady }').replace(town, () => 'steady(new URL(id + "/city.bin", HERE).href).then(b => JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8))))'));
 }
 // The little landscapes under the menu's places (js/land.js) go eight to a file, for the same reason.
 {
   const d = path.join(OUT, "art/land"), js = path.join(OUT, "js/land.js"), at = {}, was = fs.readFileSync(js, "utf8"), read = /async function bytes\(id\) \{.*\}\n/; if (!read.test(was)) throw new Error("js/land.js no longer reads its files as it did: look at how the bundled ones are opened");
   fs.readdirSync(d).filter(f => f.endsWith(".bin")).sort().forEach((f, i, all) => { if (i % 8) return; const name = "lands-" + i / 8 + ".bin", parts = [Buffer.from("RHBUNDLE")]; let off = 8; for (const q of all.slice(i, i + 8)) { const b = fs.readFileSync(path.join(d, q)); at[q.slice(0, -4)] = [name, off, b.length]; off += b.length; parts.push(b); fs.rmSync(path.join(d, q)); } fs.writeFileSync(path.join(d, name), Buffer.concat(parts)); });
   fs.writeFileSync(js, was.replace(read, () => `const AT = ${JSON.stringify(at)}, packs = new Map();
-async function bytes(id) { const [f, off, n] = AT[id]; let p = packs.get(f); if (!p) { p = fetch(new URL(f, HERE).href).then(r => { if (!r.ok) throw new Error("land " + r.status); return r.arrayBuffer(); }); packs.set(f, p); p.catch(() => packs.delete(f)); } return new Uint8Array(await p).slice(off, off + n); }
+async function bytes(id) { const [f, off, n] = AT[id]; let p = packs.get(f); if (!p) { p = steady(new URL(f, HERE).href); packs.set(f, p); p.catch(() => packs.delete(f)); } return new Uint8Array(await p).slice(off, off + n); }
 `));
 }
 await pack(OUT);
