@@ -28,6 +28,7 @@ const SCENES = [
   ["walker", "?trail=t34&rig=ibex-walker&gear=winch,shovel,drone-survey&convoy=ford-bronco"],
   ["coppersmith", "?trail=t34&rig=coppersmith&gear=winch,nitrous,drone-survey&convoy=ford-bronco"],      // the truck, with its Transform key, and stood up
   ["robot", "?trail=t34&rig=coppersmith&gear=winch,nitrous,drone-survey&convoy=ford-bronco"],
+  ["beast", "?trail=t34&rig=crocodile&convoy=ford-bronco"],
   ["delorean", "?trail=t34&rig=delorean&gear=nitrous"],
   ["lever", "?trail=t34&rig=red-bull-rb1&gear=nitrous,thrusters"],
   ["drag", "?trail=k3&rig=porsche-gt3-rs&gear=nitrous"],

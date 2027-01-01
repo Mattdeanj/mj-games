@@ -11,12 +11,13 @@ import { Driver, loadDriver, slideSeat } from "./driver.js";
 import { buildTank } from "./tank-model.js";
 import { buildWalker } from "./walker-model.js";
 import { buildCoppersmith } from "./coppersmith-model.js";
+import { buildBeast } from "./beast-model.js";
 import { buildChopper } from "./chopper-model.js";
 import { lighten } from "./lighter.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 // Rigs rebuilt on tools/rig-hero/detail.mjs: compressed like the five above and lit by the same studio probe.
-const kitIds = new Set(["coppersmith", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch"]);
+const kitIds = new Set(["coppersmith", "m1-abrams", "ibex-walker", "t-rex", "utahraptor", "hippo", "crocodile", "bulldozer", "excavator", "apache", "cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch"]);
 
 // A model's file is kept after its first download (the last few rigs; the studio probe for good), and the menu asks for
 // the chosen rig's ahead of time (`warmRig`), so picking a trail does not wait for 1 to 3 MB that never change.
@@ -67,7 +68,7 @@ export async function loadRig(rig, { empty = false, showroom = false, low = fals
   ]);
   const { scene } = sceneData;
   scene.userData.driver = await driverP; slideSeat(rig.id, scene.getObjectByName("Body"));
-  if (low && !detailedIds.has(rig.id)) await lighten(scene).catch((e) => console.warn("Rig not thinned", e));
+  if (rig.beast) scene.userData.low = low; else if (low && !detailedIds.has(rig.id)) await lighten(scene).catch((e) => console.warn("Rig not thinned", e));
   if (probe) {
     if (!kit) scene.userData.probe = probe;      // (a shared one goes with the drive, not with this rig)
     scene.traverse((mesh) => {
@@ -352,7 +353,7 @@ const LIFT_RUN = 0.12; // and over how many metres of travel it does so when the
 export function buildRig(rig, veh, gear, scene) {
   if (rig.slinger) return buildKestrel(veh, scene?.low);
   if (rig.morph) return buildCoppersmith(rig, veh, scene);
-  if (rig.tracks) return rig.tracks.legs ? buildWalker(rig, veh, scene) : rig.tracks.rotor ? buildChopper(rig, veh, scene) : buildTank(rig, veh, scene);
+  if (rig.tracks) return rig.beast ? buildBeast(rig, veh, scene) : rig.tracks.legs ? buildWalker(rig, veh, scene) : rig.tracks.rotor ? buildChopper(rig, veh, scene) : buildTank(rig, veh, scene);
   const has = (id) => (gear.has ? gear.has(id) : gear.includes(id));
   const r = veh.r,
     a = veh.a,

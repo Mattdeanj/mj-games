@@ -128,12 +128,14 @@ export class Jungle {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx);
     const time = this.time = { value: 0 }, m = this.water = this.low ? new THREE.MeshLambertMaterial({ color: "#6a5436" }) : new THREE.MeshStandardMaterial({ color: "#4a3520", roughness: 0.14, metalness: 0, envMapIntensity: 0.8 });
-    if (!this.low && bump) m.onBeforeCompile = sh => {
+    const see = this.see = { value: new THREE.Vector4(0, 0, 0, 0) };      // (an animal under the water is seen through it, dimly, where it is: x, z, how far round, how clear)
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uSee = see; if (this.low || !bump) { sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWp = position;"); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec4 uSee; varying vec3 vWp;").replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.a *= 1.0 - uSee.w * (1.0 - smoothstep(0.3, 1.0, length(vWp.xz - uSee.xy) / uSee.z));"); return; }
       sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWp = position;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump; uniform float uTime; varying vec3 vWp;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump; uniform float uTime; uniform vec4 uSee; varying vec3 vWp;")
         .replace("#include <color_fragment>", `#include <color_fragment>
-          { float a = texture2D(uBump, vWp.xz * 0.011 + uTime * vec2(0.0015, 0.0006)).b, b = texture2D(uBump, vWp.xz * 0.05 + uTime * vec2(0.006, 0.002)).a; diffuseColor.rgb *= 0.72 + 0.55 * a + 0.18 * b; }`)
+          { float a = texture2D(uBump, vWp.xz * 0.011 + uTime * vec2(0.0015, 0.0006)).b, b = texture2D(uBump, vWp.xz * 0.05 + uTime * vec2(0.006, 0.002)).a; diffuseColor.rgb *= 0.72 + 0.55 * a + 0.18 * b; diffuseColor.a *= 1.0 - uSee.w * (1.0 - smoothstep(0.3, 1.0, length(vWp.xz - uSee.xy) / max(0.1, uSee.z))); }`)
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           { float rd = length(vWp - cameraPosition), calm = 1.0 - smoothstep(30.0, 220.0, rd);
             vec2 n = (texture2D(uBump, vWp.xz * 0.035 + uTime * vec2(0.011, 0.005)).ba - 0.5) * 1.3 + (texture2D(uBump, vWp.xz * 0.16 + uTime * vec2(0.02, -0.013)).ba - 0.5) * 0.8 * calm;
@@ -146,6 +148,11 @@ export class Jungle {
     K.quad([-0.35, 0.24, 0], [0.15, 0.3, 0], [0.05, 0.42, 0], [-0.3, 0.36, 0], skin, 0); K.quad([-1.0, 0.02, 0], [-1.3, 0.02, -0.3], [-1.18, 0.02, 0], [-1.3, 0.02, 0.3], skin, 0);
     for (const s of [-1, 1]) K.quad([0.4, 0, s * 0.15], [0.2, -0.1, s * 0.5], [0.08, -0.1, s * 0.48], [0.18, 0, s * 0.17], skin, 0);
     this.fish = [0, 1].map(i => { const f = K.mesh(this.steel, false); f.visible = false; f.userData.t = 2 + i * 1.7; this.root.add(f); return f; });
+  }
+  // Through the water to an animal that is down in it. The spot is where the line of sight to it meets the surface.
+  _through(dt) {
+    const v = this.g.veh, S = this.see && this.see.value, L = v && v.tracks; if (!S) return; const on = v.rig.beast && L && L.deep > v.rig.roof, k = Math.min(1, dt * 4); S.w += ((on ? 0.62 : 0) - S.w) * k; if (!on && S.w < 0.02) { S.w = 0; if (this.water.transparent) { this.water.transparent = false; this.water.needsUpdate = true; } return; }
+    if (!this.water.transparent) { this.water.transparent = true; this.water.needsUpdate = true; } const c = this.g.camera.position, h = this.w.sea, t = c.y > h && v.p[1] < h ? (c.y - h) / (c.y - v.p[1]) : 1; S.x = c.x + (v.p[0] - c.x) * t; S.y = c.z + (v.p[2] - c.z) * t; S.z = v.rig.wb / 2 + v.rig.fo + 2.6;
   }
   // They surface, roll over and go down again, now one and now the other, while the ferry is out on the water.
   _swim(dt) {
@@ -285,7 +292,7 @@ export class Jungle {
     const h = w.meta.jungle.houses[0]; if (h && !this.homes && Math.hypot(h.p[0][0] - x, h.p[0][1] - z) < VILLAGE_NEAR && w.nearTile(h.p[0][0], h.p[0][1])) this._village();
   }
   update(dt) {
-    this.t += dt; if (!still) this.time.value += dt; if ((this.seek -= dt) <= 0) { this.seek = 0.5; this._lay(); }
+    this.t += dt; if (!still) this.time.value += dt; this._through(dt); if ((this.seek -= dt) <= 0) { this.seek = 0.5; this._lay(); }
     if (this.g.veh && (this.wait = (this.wait || 0) - dt) <= 0) this.wait = this._roof() ? 0.04 : 1;      // one square at a time
     if (this.boat) { this._float(dt); this._swim(dt); }
   }

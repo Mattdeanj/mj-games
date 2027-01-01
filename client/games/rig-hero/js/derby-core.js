@@ -33,7 +33,7 @@ export const rotors = v => !!(v.rig.tracks && v.rig.tracks.rotor);
 export function ceiling(v, dmg, weapons) { const C = v.tracks; C.low = !weapons || dmg.armsOut || dmg.dead || !loaded(v, "chin") || !loaded(v, "hydra"); if (C.cap > 99) C.cap = CEILING; C.cap += clamp((C.low ? LOWERED : CEILING) - C.cap, -0.07, 0.04); v.topOut = FLAT_OUT; return C.low; }
 // Where the engine sits: a hit there kills it soonest.
 const REAR_ENGINE = new Set(["porsche-gt3-rs", "delorean", "dune-buggy", "tumbler", "red-bull-rb1", "lancia-delta-s4", "corvette-zr1x", "m1-abrams", "ibex-walker", "excavator", "apache"]);
-export const engineAt = rig => rig.ev ? "floor" : REAR_ENGINE.has(rig.id) ? "rear" : "front";
+export const engineAt = rig => rig.beast ? "floor" : rig.ev ? "floor" : REAR_ENGINE.has(rig.id) ? "rear" : "front";
 // What a rig can shoot, lay or cut with in a derby. (The Batpod has its lighter gun only: js/batpod.js.)
 export const armsOf = rig => rig.id === "tumbler" ? ["cannons", "rocket"] : rig.pod ? ["guns"] : rig.bond ? ["minis", "slash", "oil", "mine"] : rig.arms || (rig.tracks && rig.tracks.rotor ? ["hydra", "chin"] : rig.beams ? ["shell", "rocket", "cannons"] : rig.cannon ? ["shell"] : []);
 
@@ -57,6 +57,13 @@ export const WEAPONS = {
   rip: { name: "Torn off", dmg: 12, tire: 60, wait: 0, steel: true },
   toss: { name: "Thrown", dmg: 6, tire: 4, wait: 0, steel: true },
   punch: { name: "Fists", dmg: 12, tire: 16, wait: 0, steel: true },
+  // teeth, tails and feet (js/beasts.js): steel too, as far as the Weapons switch goes
+  bite: { name: "Teeth", dmg: 30, tire: 34, wait: 0, steel: true, pierce: 0.55 },
+  tail: { name: "Tail", dmg: 17, tire: 14, wait: 0, steel: true, pierce: 0.6 },
+  stomp: { name: "Foot", dmg: 26, tire: 50, wait: 0, steel: true, pierce: 0.6 },
+  claw: { name: "Claws", dmg: 16, tire: 30, wait: 0, steel: true, pierce: 0.5 },
+  roll: { name: "Death roll", dmg: 8, tire: 45, wait: 0, steel: true, pierce: 0.5 },
+  tusk: { name: "Tusks", dmg: 24, tire: 12, wait: 0, steel: true, pierce: 0.55 },
   chin: { name: "Chin gun", dmg: 1.1, tire: 2.6, wait: 0, pierce: 0.4 },
   hydra: { name: "Rockets", dmg: 5, tire: 9, wait: 0, reach: 3.2, pierce: 0.15 }
 };
@@ -96,6 +103,8 @@ const WHEEL_NEAR = 0.75;     // metres from a hub within which a crash reaches t
 // and never back to the tires.
 export const folds = d => Math.min(0.5, 0.022 * Math.pow(d, 0.95));
 const DENT = 0.34;
+// An animal: the share of a hit it feels, in the body, on the shins (which step over and give), and from a round, teeth or a blast; and how long a leg stays lame, s. (Mine: set by tests/derby-sim.mjs.)
+const BODY = 0.34, SHINS = 0.2, WOUND = 0.45, LAME = 7;
 const CLEAR = 1.4;           // seconds
 const RIP_OPEN = 55;         // what a panel torn off takes from the side it covered: the next punch there goes deeper
 const FLUNG = 2.2;           // seconds for which what a thrown rig does, and what is done to it, is the thrower's doing
@@ -124,9 +133,9 @@ export class Damage {
   reset() {
     this.side = { ...SIDE_HP }; this.engine = 100; this.gearbox = 100; this.rad = 100; this.arms = 100; this.steer = 0; this.heat = 0;
     this.wheels = [100, 100, 100, 100]; this.parts = Object.fromEntries(PARTS.map(p => [p.id, 100])); this.bias = 0; this.brake = 1;
-    this.nextImpact = -Infinity; this.lives = (this.lives || 0) + 1; this.dent = { front: 0, rear: 0 }; this.shape();
+    this.nextImpact = -Infinity; this.lives = (this.lives || 0) + 1; this.dent = { front: 0, rear: 0 }; this.shape(); this.lame = [0, 0, 0, 0];
     this.slung = null; this.flung = 0; this.dead = this.bail = ""; this.last = null; this.lastAt = -99; this.cut = 1; this.armsOut = false; const v = this.v, was = this.locks;
-    v.tq = this.tq0; v.power = this.power0; v.brakeN = this.brake0; for (const w of v.wheels) w.flat = w.gone = false; if (v.tracks && v.tracks.thrown) v.tracks.thrown[0] = v.tracks.thrown[1] = false; if (was) { v.rearLock = was[0]; v.frontLock = was[1]; this.locks = null; }
+    v.tq = this.tq0; v.power = this.power0; v.brakeN = this.brake0; for (const w of v.wheels) w.flat = w.gone = false; if (v.tracks && v.tracks.thrown) v.tracks.thrown.fill(false); if (was) { v.rearLock = was[0]; v.frontLock = was[1]; this.locks = null; }
   }
   // 0 to 100: how close it still is to running as it did.
   get health() { return this.dead ? 0 : Math.max(1, Math.min(this.engine, 30 + 0.7 * this.gearbox)); }
@@ -139,6 +148,7 @@ export class Damage {
   get faults() {
     const o = []; if (this.dead) return [this.dead];
     if (this.rig.slinger) return [Math.ceil(this.health) + " HP"];
+    if (this.rig.beast) { if (this.lost1()) o.push("Limping"); if (this.engine < 30) o.push("Badly hurt"); else if (this.engine < 60) o.push("Hurt"); return o; }
     if (this.gearbox < 45) o.push("Gearbox slipping"); if (this.rad <= 0) o.push(this.heat > 0.7 ? "Overheating" : "Radiator leaking");
     if (Math.abs(this.bias) > 0.05) o.push("Steering bent"); if (this.engine < 45) o.push("Engine misfiring"); if (this.arms <= 0) o.push("Weapons out");
     if (this.lost) o.push(this.tracks ? this.rotor ? "Tail rotor hit" : this.legs ? "Leg out" : "Track thrown" : this.lost + (this.lost > 1 ? " wheels gone" : " wheel gone")); if (this.flats > this.lost) o.push(this.flats - this.lost + (this.flats - this.lost > 1 ? " flat tires" : " flat tire")); return o;
@@ -171,6 +181,7 @@ export class Damage {
       return loss;
     }
     if (h.by && h.by !== this) { this.last = h.by; this.lastAt = t; }
+    if (this.rig.beast) return this._flesh(h, d, side, crash);
     this.taken += d;
     // the side it lands on, and what gets past it: more and more as it is beaten flat
     const left = this.side[side], thin = 1 - Math.max(0, left) / SIDE_HP[side]; this.side[side] = Math.max(0, left - d);
@@ -212,6 +223,13 @@ export class Damage {
     else { const side = Math.abs(best.at[0]) > 0.5 ? best.at[0] < 0 ? "left" : "right" : best.at[2] < 0 ? "front" : "rear"; this.parts[best.id] = 0; this.side[side] = Math.max(0, this.side[side] - RIP_OPEN); this.log.push({ t: "part", id: best.id, s: 2, dir: out, hard: 20 }, { t: "crush", at: [best.at[0] * W, 0, best.at[2] * L], dir: [-x, 0, -z], d: 2, kind: "rip", side, by: null }); }
     this._apply(); return d;
   }
+  // An animal has no engine to lose and no panels: one measure of how much it can take (kept where the engine is, which the room already passes round), and legs that go lame for a while.
+  _flesh(h, d, side, crash) {
+    if (this.dead) return 0; const at = h.at, v = this.v, low = at[1] < -v.cgH * 0.35, loss = d * (crash ? low ? SHINS : BODY : WOUND); this.taken += d; this.engine -= loss; this.side[side] = Math.max(0, this.side[side] - d * 0.8);
+    if (low || h.kind === "mine" || h.kind === "rocket" || h.kind === "slash") { const L = v.tracks.feet; let k = 0, best = 9; L.forEach((f, i) => { const p = local(v, f.x, f.y, f.z), r = Math.hypot(p[0] - at[0], p[2] - at[2]); if (r < best) { best = r; k = i; } }); const was = this.wheels[k]; this.wheels[k] = Math.max(0, was - Math.min(45, (h.tire != null ? h.tire / this.shrug : d) * 0.9)); if (was > 0 && this.wheels[k] <= 0 && !this.lost1()) { v.tracks.thrown[k] = true; this.lame[k] = LAME; this.log.push({ t: "track", side: k }); } else if (this.wheels[k] <= 0 && !this.lame[k]) this.wheels[k] = 20; if (L.length < 4) this.wheels[k + 2] = this.wheels[k]; }
+    this.log.push({ t: "crush", at: at.slice(), dir: h.dir.slice(), d, kind: h.kind, side, by: h.by && h.by !== this ? h.by : null }); if (this.engine <= 0) this.kill("Beaten"); this._apply(); if (h.by && h.by !== this) { h.by.given += d; h.by.best = Math.max(h.by.best, d); } return d;
+  }
+  lost1() { return this.lame.some(t => t > 0); }      // (one leg at a time)
   wheel(i, d, h) {
     const was = this.wheels[i]; if (was <= 0 || !(d > 0) || this.bail) return; const now = this.wheels[i] = Math.max(0, was - d), v = this.v;
     if (this.tracks) { if (now <= 0) { const k = i % 2; if (v.tracks && v.tracks.thrown) v.tracks.thrown[k] = true; this.wheels[k] = this.wheels[k + 2] = 0; this.log.push({ t: "track", side: k }); if (this.legs && this.lost > 3) this.kill("Legs gone"); } return; }
@@ -235,10 +253,12 @@ export class Damage {
   // Each step: a leaking radiator, an engine that is failing.
   step(dt, gas) {
     if (this.dead || this.bail) return;
+    if (this.rig.beast) { this.lame.forEach((q, k) => { if (q > 0 && (this.lame[k] = q - dt) <= 0) { this.lame[k] = 0; this.wheels[k] = 60; const T = this.v.tracks; if (T.feet.length < 4) this.wheels[k + 2] = 60; T.thrown[k] = false; } }); return; }
     if (this.rad <= 0) { const was = this.heat; this.heat = Math.min(1.2, this.heat + dt * (0.008 + 0.022 * Math.abs(gas))); if (this.heat > 1) { this.engine -= dt * 1.1; if (was <= 1) this._fail("heat"); if (this.engine <= 0) { this.kill("Overheated"); } } this._apply(); }
   }
   // What the wreck does to the driver's hands: a bent axle pulls to one side and will not turn all the way.
   drive(inp) {
+    if (this.rig.beast && !this.dead) return inp;
     if (this.dead) return { drive: 0, brake: 0.25, steer: inp.steer * 0.4, reverse: false, handbrake: false };
     if (!this.bias && !this.lost) return inp;
     const lim = this.bias ? 0.88 : 1, W = this.wheels; let pull = this.bias; if (!this.tracks) pull += (W[0] <= 0 ? -PULL : 0) + (W[1] <= 0 ? PULL : 0);
@@ -409,7 +429,9 @@ export class DerbyDriver {
   // A bulldozer's blade and an excavator's bucket, once a step: the blade is carried where it stops a shell and still meets a body, the bucket takes hold of whoever
   // is in reach and throws them, or comes down on what is too heavy to lift.
   work(dt, me, all) {
-    const T = me.veh.tool; if (!T) return; if (T.kind === "blade") { T.want = T.up * 0.5; return; } if (me.dmg.dead) { T.drop(); return; } if (T.fists) return this._box(dt, T);
+    const T = me.veh.tool; if (!T) return;
+    if (T.kind === "beast") { T.out = !!me.dmg.dead; if ((this.dip = (this.dip || 0) - dt) > 0 || me.dmg.dead) return; const near = all.filter(c => c !== me && !c.gone && !c.dmg.dead && !mates(me, c)).map(c => c.veh); this.dip = 0.12; if (this.r() > 0.25 + 0.75 * this.L.shoot) { this.dip = 0.5; return; } if (T.think(near, this.goal && !this.goal.dmg.dead ? this.goal.veh : null, this.L.shoot, () => this.r())) this.dip = (1 - this.L.shoot) * 2.2 + this.r() * 0.4; return; }
+    if (T.kind === "blade") { T.want = T.up * 0.5; return; } if (me.dmg.dead) { T.drop(); return; } if (T.fists) return this._box(dt, T);
     let g = null, top = 10.6; for (const c of all) { if (c === me || c.gone || c.dmg.dead || mates(me, c)) continue; const d = Math.hypot(c.veh.p[0] - me.veh.p[0], c.veh.p[2] - me.veh.p[2]) - (c === this.goal ? 1.5 : 0); if (d < top) { top = d; g = c; } }
     if (T.mode === "hold") { const o = all.find(c => c !== me && !c.gone && !c.dmg.dead && c.veh !== T.prey && Math.hypot(c.veh.p[0] - me.veh.p[0], c.veh.p[2] - me.veh.p[2]) > 9); T.aim = o ? [...o.veh.p, null] : null; if (T.t > 1.4 + 1.2 * (1 - this.L.shoot)) T.scoop(); return; }
     const a = g || this.goal; T.aim = a ? [a.veh.p[0], a.veh.p[1], a.veh.p[2], a.veh] : null; if ((this.dip = (this.dip || 0) - dt) > 0 || !g || T.busy) return; this.dip = 0.3; if (this.r() > this.L.shoot) return;
