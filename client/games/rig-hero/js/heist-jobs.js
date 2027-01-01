@@ -5,23 +5,25 @@ import { Vehicle } from "./physics.js";
 import { trunks } from "./contact.js";
 import { COPS } from "./police.js";
 import { more, quiet } from "./heist-crew.js";
+import { CITIES } from "./heist-cities.js";
 import { bigOf, PAY } from "./heist-big.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-// icon: js/menu-parts.js · goal: the line under "Get to it" · bag: what is carried, one and many · kg of each · slow: s to load one
+// icon: js/menu-parts.js · goal: the line under "Get to it" · bag: what is carried, one and many · kg of each · hot: how much heat each one after the first adds, in levels · slow: s to load one
 export const JOBS = {
-  bank: { id: "bank", name: "The bank", small: "push your luck", icon: "bank", bag: ["bag", "bags"], kg: 55, slow: 2.3, most: 8, note: "Eight bags, and each is worth more than the last. Every one makes you heavier and brings more police. Leave whenever you like." },
-  truck: { id: "truck", name: "Armored truck", small: "ram it open", icon: "truck", bag: ["bag", "bags"], kg: 45, slow: 1.3, most: 6, note: "It is out on its round. Ram it until the doors give, then grab what falls out before the police get there." },
-  museum: { id: "museum", name: "The museum", small: "drive gently", icon: "vase", bag: ["piece", "pieces"], kg: 90, slow: 4, most: 3, note: "Three pieces, all of them fragile. Every knock takes something off the price, so a clean getaway pays best." },
-  tram: { id: "tram", name: "Night freight", small: "match its speed", icon: "tram", bag: ["crate", "crates"], kg: 50, slow: 1.7, most: 7, note: "A freight tram that does not stop. Pull alongside, hold its speed, and the crates come across one at a time." },
-  prison: { id: "prison", name: "Prison pickup", small: "stay out of the light", icon: "light", bag: ["passenger", "passengers"], kg: 85, slow: 1, most: 3, note: "A prison bus has broken down. Park near it and stay out of the searchlight while your friends run for it." }
+  bank: { id: "bank", name: "The bank", small: "push your luck", icon: "bank", bag: ["bag", "bags"], kg: 55, hot: 0.5, slow: 2.3, most: 8, note: "Eight bags, and each is worth more than the last. Every one makes you heavier and brings more police. Leave whenever you like." },
+  truck: { id: "truck", name: "Armored truck", small: "ram it open", icon: "truck", bag: ["bag", "bags"], kg: 45, hot: 0.4, slow: 1.3, most: 6, note: "It is out on its round. Ram it until the doors give, then grab what falls out before the police get there." },
+  museum: { id: "museum", name: "The museum", small: "drive gently", icon: "vase", bag: ["piece", "pieces"], kg: 90, hot: 1, slow: 4, most: 3, note: "Three pieces, all of them fragile. Every knock takes something off the price, so a clean getaway pays best." },
+  tram: { id: "tram", name: "Night freight", small: "match its speed", icon: "tram", bag: ["crate", "crates"], kg: 50, hot: 0.4, slow: 1.7, most: 7, note: "A freight tram that does not stop. Pull alongside, hold its speed, and the crates come across one at a time." },
+  prison: { id: "prison", name: "Prison pickup", small: "stay out of the light", icon: "light", bag: ["passenger", "passengers"], kg: 85, hot: 0.8, slow: 1, most: 3, note: "A prison bus has broken down. Park near it and stay out of the searchlight while your friends run for it." }
 };
 const WORTH = { bank: i => 150000 + 50000 * i, truck: () => 300000, museum: () => 850000, tram: i => 200000 + 25000 * i, prison: () => 600000, side: () => 250000 };
 export const LEVEL_PAY = { easy: 0.8, medium: 1, hard: 1.5 };
+const payIn = city => (CITIES[city] || {}).pay || 1;
 export const jobOf = id => JOBS[id] || JOBS.bank;
-export const mostOf = (id, level) => { let n = 0; for (let i = 0; i < jobOf(id).most; i++) n += WORTH[jobOf(id).id](i); return n * (LEVEL_PAY[level] || 1); };
-export const mostBig = (level, have = []) => { let n = 0; for (let i = 0; i < 8 + (have.includes("prison") ? 2 : 0); i++) n += WORTH.bank(i); return n * PAY * (LEVEL_PAY[level] || 1); };
+export const mostOf = (id, level, city) => { let n = 0; for (let i = 0; i < jobOf(id).most; i++) n += WORTH[jobOf(id).id](i); return n * (LEVEL_PAY[level] || 1) * payIn(city); };
+export const mostBig = (level, have = [], city) => { let n = 0; for (let i = 0; i < 8 + (have.includes("prison") ? 2 : 0); i++) n += WORTH.bank(i); return n * PAY * (LEVEL_PAY[level] || 1) * payIn(city); };
 
 // One of these goes along on a job, in any rig. n: how many times · hold: s between two goes
 export const GADGETS = {
@@ -52,7 +54,7 @@ export function remember(habits, used) { const H = Object.assign({}, habits); fo
 const standing = (s, n, first) => Object.assign({}, s, { n, left: n, first: !!first, r: 7 });
 class Job {
   constructor(c, lay) { this.c = c; this.def = jobOf(c.jobId); this.id = this.def.id; if (c.big) { const B = bigOf(c.big.city); this.def = { ...this.def, name: B.name, bag: B.bag, small: "the big score", slow: this.def.slow * (c.big.have.includes("tram") ? 0.8 : 1) }; this.hush0 = c.big.have.includes("truck") ? 2 : 0; } this.lay = lay; this.load = 0; this.at = null; this.got = 0; this.piles = []; this.extra = c.sk("muscle") ? more(c.sk("muscle")) : 0; this.hush = (c.sk("inside") ? quiet(c.sk("inside")) : 0) + (this.hush0 || 0); this.hushT = 0; }
-  worth(i, kind) { return WORTH[kind || this.id](i) * (this.c.big ? PAY : 1) * (LEVEL_PAY[this.c.L.id] || 1); }
+  worth(i, kind) { return WORTH[kind || this.id](i) * (this.c.big ? PAY : 1) * (this.c.form ? this.c.form.pay : 1) * (LEVEL_PAY[this.c.L.id] || 1) * (this.c.town.pay || 1); }
   can(s) { return s.left > 0 && (s.first || this.c.on || this.got > 0); }
   marks() { return this.piles.filter(s => this.can(s)); }
   get bodies() { return []; }
@@ -68,7 +70,7 @@ class Job {
   soft(at) { if (this.hush <= 0 || this.c.state !== "go") return at; this.hush--; this.hushT = this.hushT || 40; this.hx = this.c.me().p[0]; this.hz = this.c.me().p[2]; return Object.assign({}, at, { quiet: true, soft: true }); }
   hushed(dt, x, z) { if (this.hushT > 0 && this.c.state === "go" && ((this.hushT -= dt) <= 0 || !this.cars && Math.hypot(x - this.hx, z - this.hz) > 90)) { this.hushT = 0; this.c.alarm({ name: "the job", found: true }); } }
   update(dt, x, z, sp, up) { this.stand(dt, x, z, sp, up); this.hushed(dt, x, z); }
-  text() { const c = this.c, s = this.at; if (s && s.left > 0) return this.load > 0 ? { text: "Loading " + this.def.bag[0] + " " + (c.bars + 1), k: this.load, cls: "gold" } : { text: "Stop here to load it", k: 0, cls: "gold" }; return null; }
+  text() { const c = this.c, s = this.at; if (s && s.left > 0) return this.load > 0 ? { text: "Loading " + this.def.bag[0] + " " + (c.bars + 1), k: this.load, cls: "gold" } : { text: this.held ? "The crew is inside" : "Stop here to load it", k: 0, cls: "gold" }; return null; }
   goal() { return this.marks()[0] || null; }
   save() { return { got: this.got, left: this.piles.map(s => s.left), cond: this.cond }; }
   resume(k) { this.got = k.got; this.piles.forEach((s, i) => { s.left = k.left[i] == null ? s.left : k.left[i]; }); if (k.cond != null) this.cond = k.cond; }
