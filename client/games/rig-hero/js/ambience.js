@@ -30,9 +30,10 @@ const SCENES = {
 const PLACES = {
   k5: [[["city-1", 0.4, "town", { two: 1 }], ["birds-3", 0.24, "bird", few], ["wind-1", 0.2, "wind"], ...SHORE], []],      // Monaco: closed streets, a harbour
   k8: [wind(0.58, 0.45), []],                                 // open dunes: nothing to sing in
-  k21: [[...TOWN, ...SHORE], []]                            // Boston, whose walk ends at the harbour
+  k21: [[...TOWN, ...SHORE], []],                           // Boston, whose walk ends at the harbour
+  k23: [[...TOWN, ...SHORE], []]                            // Los Angeles, with the beach along one side
 };
-const SEA = { k5: [[295, -36, 330]], k21: [[600, -1880, 420], [330, -1480, 260]] };      // where the shore is: x, z, how far it carries (m)
+const SEA = { k5: [[295, -36, 330]], k21: [[600, -1880, 420], [330, -1480, 260]], k23: [[-1345, 1100, 420], [-1345, 620, 420], [-1345, 140, 420], [-1420, -330, 360]] };      // where the shore is: x, z, how far it carries (m)
 const TREES = { k6: 1650, k7: 3500, t9: 3500, t10: 3450 };      // the tree line (m), where a road climbs past it
 // Is there anything to hear here? The arena has its crowd.
 export function sceneOf(meta) { return meta.arena ? null : PLACES[meta.id] || SCENES[meta.biome] || SCENES.prairie; }

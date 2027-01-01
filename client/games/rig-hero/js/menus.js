@@ -7,7 +7,7 @@
 // picture. Low keeps the still and lets the 3D go. Elsewhere the picture is kept between menus (App._putAway).
 import { arenaOf, ARENAS, gameOf, GAMES } from "./derby-picks.js";
 import { DERBY_LEVELS } from "./derby-core.js";
-import { jobOf, mostOf } from "./heist-jobs.js";
+import { jobOf, JOBS, mostOf } from "./heist-jobs.js";
 import { friendsScreen, heistSave, jobScreen, planScreen, start, stash, wallScreen, warmTown } from "./heist-menu.js";
 import { CITIES, money } from "./heist.js";
 import { DOORS } from "./heist-ways.js";
@@ -52,12 +52,12 @@ function demolition(app) {
 }
 // The heists: a warehouse, with the job on the table, the posters on the wall and what you got away with in the middle of the floor
 function heists(app) {
-  const S = app.save, H = heistSave(app), j = jobOf(H.job), best = H.best[H.city + ":" + H.job], n = Object.keys(H.best).length, to = (id, name) => ["free", name, "No police, no clock", () => { app.mode = ""; app.cruise = true; app.trip = null; app.drive(id); }], race = (id, name) => ["race", "Race " + name, "Through the streets against the others", () => { app.mode = "race"; app.trip = null; app.drive(id); }];
+  const S = app.save, H = heistSave(app), j = jobOf(H.job), best = H.best[H.city + ":" + H.job], n = Object.keys(H.best).length, towns = Object.entries(CITIES).filter(([id]) => app.catalog.trails.some(t => t.id === id && t.built)), to = (id, name) => ["free", name, "No police, no clock", () => { app.mode = ""; app.cruise = true; app.trip = null; app.drive(id); }], race = (id, name) => ["race", "Race " + name, "Through the streets against the others", () => { app.mode = "race"; app.trip = null; app.drive(id); }];
   return {
     drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === H.city)), kicker: best ? "Your best: " + money(best.gold) : "Up to " + money(mostOf(H.job, H.level)), name: j.name, sub: CITIES[H.city].name + " · " + POLICE_LEVELS[H.level].name.toLowerCase() + " · " + DOORS[H.plan.door].name.toLowerCase(), go: "Go", fn: () => start(app) },
-    spots: [["board", "Jobs", j.name, () => jobScreen(app)], ["plan", "Plan it", "Ways in, ways out, gadgets, crew", () => planScreen(app)], ["wanted", "Wanted", n ? n + " of 10 jobs done" : "Nobody knows you yet", () => wallScreen(app)], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("heist", () => app.home())],
+    spots: [["board", "Jobs", j.name, () => jobScreen(app)], ["plan", "Plan it", "Ways in, ways out, gadgets, crew", () => planScreen(app)], ["wanted", "Wanted", n ? n + " of " + Object.keys(CITIES).length * Object.keys(JOBS).length + " jobs done" : "Nobody knows you yet", () => wallScreen(app)], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("heist", () => app.home())],
       ["friends", "Friends", "One crew, or cops and robbers", () => friendsScreen(app)]],
-    more: [to("k20", "Cruise Salt Lake City"), to("k21", "Cruise Boston"), race("k20", "Salt Lake City"), race("k21", "Boston")], moreName: "More to do in town"
+    more: [...towns.map(([id, c]) => to(id, "Cruise " + c.name)), ...towns.map(([id, c]) => race(id, c.name))], moreName: "More to do in town"
   };
 }
 

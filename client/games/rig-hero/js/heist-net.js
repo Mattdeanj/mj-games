@@ -1,5 +1,5 @@
 // A heist with friends (the owner, 2027-01-01: "Go ahead and build all of those", of which "crew up with friends ... one drives the loot, one blocks
-// police, one flies lookout" and "play as the police ... friends split into crew and cops, then switch sides"). A room on one of HEISTS (js/net.js).
+// police, one flies lookout" and "play as the police ... friends split into crew and cops, then switch sides"). A room on one of HEISTS (js/heist-cities.js).
 //  - The host's game deals the parts and starts each round. Whoever drives the loot has the whole chase in their own game (js/heist-core.js) and tells
 //    the others about it some ten times a second; everybody else has a Shadow of it, which shows the same police, job and roadblocks.
 //  - One crew: the wheel goes round. Cops and robbers: the sides switch after every round. What you get away with adds up by the name of who was in the crew.

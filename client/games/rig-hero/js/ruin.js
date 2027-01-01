@@ -57,7 +57,7 @@ export class Ruin {
     const over = this._over = (o, x0, z0, x1, z1) => { for (let i = Math.floor((x0 - 1) / CELL); i <= Math.floor((x1 + 1) / CELL); i++) for (let j = Math.floor((z0 - 1) / CELL); j <= Math.floor((z1 + 1) / CELL); j++) put(KEY(i, j), o); };
     for (const o of C.loose || []) { o.hp = HOLDS[o.kind]; const e = o.dots ? 1.3 : -0.5; over(o, o.x - e, o.z - e, o.x + e, o.z + e); }
     (C.fences || []).forEach((o, i) => { o.kind = "fence"; o.i = i; o.hp = HOLDS.fence; over(o, Math.min(o.ax, o.bx), Math.min(o.az, o.bz), Math.max(o.ax, o.bx), Math.max(o.az, o.bz)); });
-    (C.blocks || []).forEach((o, i) => { o.kind = "block"; o.i = i; o.full = o.hp = holds(o.area, o.eave - Math.max(o.base, o.g1)); o.holes = new Map(); o.acc = 0; over(o, o.x0, o.z0, o.x1, o.z1); });
+    (C.blocks || []).forEach((o, i) => { o.kind = "block"; o.i = i; o.full = o.hp = holds(o.area, o.eave - Math.max(o.base, o.g1)) * (o.keep ? 1e6 : 1);      /* (a landmark takes holes and stands: js/city-la.js) */ o.holes = new Map(); o.acc = 0; over(o, o.x0, o.z0, o.x1, o.z1); });
   }
   _near(x, z, r) { if (!this.cells) this._index(); const out = new Set(); for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const c = this.cells.get(KEY(i, j)); if (c) for (const o of c) if (!o.gone) out.add(o); } return out; }
   // The trees of a trail that stand within r of a spot: [tile, its list, where in the list]
