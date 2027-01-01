@@ -262,7 +262,7 @@ export class Harm {
   _play(c, L) { while (c.seen < L.length) { const e = L[c.seen++]; this._show(c, e); if (this.g.replay) this.g.replay.note(c, e); if (!c.of) this._note(c, e); } }
   // The body is taken apart the first time there is something to show, not before: until then the rig is drawn as fine as ever.
   _show(c, e, quiet = false) {
-    if (e.t === "fail" || e.t === "dead" || e.t === "crush" && e.d < 0.6 && !/mini|gun|cannon|chin/.test(e.kind)) return; if (!c.wreck) { if (!this.ready) return; c.wreck = takeApart(c, this.scrap, this.g.settings.quality, !!c.you, this.g.scene.environment); } c.wreck.play(e, quiet);
+    if (e.t === "fail" || e.t === "dead" || e.t === "crush" && e.d < 0.6 && !/mini|gun|cannon|chin|wrist/.test(e.kind)) return; if (!c.wreck) { if (!this.ready) return; c.wreck = takeApart(c, this.scrap, this.g.settings.quality, !!c.you, this.g.scene.environment); } c.wreck.play(e, quiet);
   }
   _note(c, e) {
     const g = this.g, far = c.you ? 3 : Math.hypot(c.veh.p[0] - g.veh.p[0], c.veh.p[2] - g.veh.p[2]); if (e.t === "part" && e.s === 2) crunch(g.sound, 0.35, far); if (e.t === "tire" && g.gadgets && far < 30) g.gadgets.hiss(0.7); if (!c.you) return;

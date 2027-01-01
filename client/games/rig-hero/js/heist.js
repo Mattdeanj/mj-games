@@ -16,7 +16,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");
 const RADAR = 150;      // m from the middle of the radar to its edge
 // what each kind of hit from a weapon is worth, in hundredths of a patrol car (js/heist-core.js: struck)
-const ROUND = { mini: 0.7, gun: 1.6, cannon: 11, laser: 16, slash: 3, fire: 3, smash: 60, crush: 50, thrown: 40 };
+const ROUND = { wrist: 9, mini: 0.7, gun: 1.6, cannon: 11, laser: 16, slash: 3, fire: 3, smash: 60, crush: 50, thrown: 40 };
 // and each blow struck by hand: Kestrel's (js/sling-combat.js; a punch down through the roof, a part torn off, a car swung and let go) and the Coppersmith's (js/coppersmith-body.js)
 const BLOW = { fist: 40, rip: 12, toss: 20, punch: 30, bite: 45, tail: 25, stomp: 50, claw: 25, roll: 12, tusk: 40 };      // (and the animals', js/beasts.js)
 
