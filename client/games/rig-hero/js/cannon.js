@@ -295,10 +295,11 @@ export class Cannon {
   }
   // Move a shell on by h seconds in steps short enough to miss nothing. Returns what stopped it: { p, veh, at } or null.
   _fly(s, h) {
-    const w = this.g.world, city = this.g.city, n = Math.max(1, Math.ceil(h * SPEED / 2.2)), k = h / n, list = this.targets(s.by);
+    const w = this.g.world, city = this.g.city, g1 = this.g.ruin, n = Math.max(1, Math.ceil(h * SPEED / 2.2)), k = h / n, list = this.targets(s.by);
     for (let i = 0; i < n; i++) {
       const a = [s.p[0], s.p[1], s.p[2]]; s.v[1] -= 9.81 * k; for (let j = 0; j < 3; j++) s.p[j] += s.v[j] * k; s.far += SPEED * k; const [x, y, z] = s.p;
       for (const o of list) if (Math.abs(o.p[0] - x) < 8 && Math.abs(o.p[2] - z) < 8) for (const u of [0.25, 0.5, 0.75, 1]) { const q = [a[0] + (x - a[0]) * u, a[1] + (y - a[1]) * u, a[2] + (z - a[2]) * u], at = inside(o, q[0], q[1], q[2]); if (at) return { p: q, veh: o, at }; }
+      if (g1) { const l = Math.hypot(x - a[0], y - a[1], z - a[2]), q = l > 1e-3 && g1.along(a, [(x - a[0]) / l, (y - a[1]) / l, (z - a[2]) / l], l); if (q) return { p: [a[0] + (x - a[0]) * q.t / l, a[1] + (y - a[1]) * q.t / l, a[2] + (z - a[2]) * q.t / l], veh: null }; }      // a trunk, a post, a parked car
       if (city && city.sight(a[0], a[2], x, z, y) < 1) return { p: a, veh: null };
       const g = w.height(x, z); if (y < g) { let lo = 0, hi = 1; for (let q = 0; q < 6; q++) { const u = (lo + hi) / 2, X = a[0] + (x - a[0]) * u, Z = a[2] + (z - a[2]) * u; if (a[1] + (y - a[1]) * u < w.height(X, Z)) hi = u; else lo = u; } const X = a[0] + (x - a[0]) * hi, Z = a[2] + (z - a[2]) * hi; return { p: [X, w.height(X, Z), Z], veh: null }; }
       if (w.waters.length || w.sea != null) { const deep = w.waterDepth(x, z, g); if (deep > 0.3 && y < g + deep) return { p: [x, g + deep, z], veh: null, water: true }; }
@@ -335,7 +336,7 @@ export class Cannon {
       if (!met) for (let i = 0; i < (heavy ? 5 : 3); i++) P.emit(x, y, z, -d[0] * 3 + (R() - 0.5) * 7, 1 + R() * 4, -d[2] * 3 + (R() - 0.5) * 7, 1, 0.8, 0.35, 1, 0.05, 0.3, 9.8, 0);
     } else if (h.water) for (let i = 0; i < 4; i++) P.emit(x, y + 0.05, z, (R() - 0.5), 2 + R() * 3, (R() - 0.5), 0.86, 0.92, 0.95, 0.7, 0.12 + R() * 0.12, 0.6, 9.8, 0.4);
     else for (let i = 0; i < (heavy ? 5 : 3); i++) P.emit(x, y + 0.05, z, (R() - 0.5) * 2, 1.5 + R() * 3, (R() - 0.5) * 2, 0.6, 0.48, 0.36, 0.7, 0.2 + R() * 0.25, 0.8, 2, 1.4);
-    h.d = d; return h;
+    if (!h.veh && g.ruin) g.ruin.chip(h, S.kind, d, by); h.d = d; return h;
   }
   // The flash at a muzzle, for every gun there is, whoever fires it (the owner, 2026-12-29: "a little bit more machine gun fire from ones that don't already show it").
   // One sprite a barrel, lit again by the next round, and it goes along with the rig.
@@ -350,6 +351,10 @@ export class Cannon {
   }
   // What lies on a straight line from `a` along `d`: the nearest rig, building, water or ground. { p, t metres off, veh, at, water } or null.
   trace(by, a, d, far = 350) {
+    const h = this._reach(by, a, d, far), q = this.g.ruin && this.g.ruin.along(a, d, h ? h.t : far); if (!q) return h;
+    return { t: q.t, veh: null, p: [a[0] + d[0] * q.t, a[1] + d[1] * q.t, a[2] + d[2] * q.t], loose: q.o, tree: q.tree };      // (a trunk, a post or a parked car is in the way: js/ruin.js)
+  }
+  _reach(by, a, d, far) {
     const g = this.g, w = g.world, city = g.city; let best = null, end = far;
     for (const v of this.targets(by)) {
       const m = v.m, q = [a[0] - v.p[0], a[1] - v.p[1], a[2] - v.p[2]], o = [0, 3, 6].map(k => q[0] * m[k] + q[1] * m[k + 1] + q[2] * m[k + 2]), u = [0, 3, 6].map(k => d[0] * m[k] + d[1] * m[k + 1] + d[2] * m[k + 2]), lo = [-v.rig.w / 2, 0.15 - v.cgH, v.noseZ], hi = [v.rig.w / 2, v.rig.roof - v.cgH, v.tailZ]; let s = 0, e = end;
@@ -445,6 +450,7 @@ export class Cannon {
   }
   // K: how big (1: a tank's round)
   _land(s, e, K = 1) {
+    if (this.g.ruin && !e.water) this.g.ruin.blast(e.p, K, s.v, s.by);      // (what it does to trees, walls and parked cars: js/ruin.js)
     const g = this.g, w = g.world, P = g.parts, sc = this.scale() * K, q1 = Math.sqrt(K), [x, y, z] = e.p, gy = w.height(x, z), low = y - gy < 1.2, sd = SURFACES[w.surface(x, z)] || {}, soft = sd.soft || 0;
     if (s.m) g.scene.remove(s.m);
     // the driver's own: did it land on a rig, or near enough to one to hurt it?
