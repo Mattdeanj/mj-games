@@ -16,6 +16,7 @@
 //  - Computer rigs are hurt the same way. One that dies is patched up by its own driver after PATCH seconds.
 //  - A demolition called on the spot (js/brawl.js) is this with everybody's switch on, and rules of its own for the time it lasts.
 //  - With friends each game works out what happens to its own rig, by its own switch, and tells the others (HarmLink). The computer rigs of a demolition go the derby's way, by the game that drives them.
+import { BEASTS } from "./beast-data.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { Damage, PARTS, HELD, crash, ray, blasted, strike, local, turnIn } from "./derby-core.js";
 import { DerbyLink } from "./derby-link.js";
@@ -90,6 +91,7 @@ export function jobsOf(c) {
   const D = c.dmg, v = c.veh, r = v.rig, W = r.w / 2, Y = y => y - v.cgH, o = [], less = x => x < 99.5, aside = 0.5, nose = v.noseZ != null ? v.noseZ : -v.L / 2, tail = v.tailZ != null ? v.tailZ : v.L / 2;
   const from = (get, put) => { let a = null; return p => { if (a == null) a = Math.max(0, get()); put(a + (100 - a) * p); }; };
   const add = (id, name, share, at, stand, pose, set, done) => o.push({ id, name, secs: TIME[id] * (0.35 + 0.65 * clamp(share, 0, 1)), at, stand, pose, set: set || (() => {}), done: done || (() => {}) }), lost = x => 1 - Math.max(0, x) / 100;
+  if (r.beast) { if (less(D.engine)) add("engine", "Wounds", lost(D.engine), [W, Y((r.belt || 1) * 0.7), 0], [W + aside, 0], "stand", from(() => D.engine, x => { D.engine = x; })); for (let i = 0; i < v.tracks.feet.length; i++) if (less(D.wheels[i])) add(D.wheels[i] <= 0 ? "wheel" : "tire", (i % 2 ? "Right" : "Left") + (v.tracks.feet.length > 2 ? i > 1 ? " back leg" : " front leg" : " leg"), lost(D.wheels[i]), [(i % 2 ? 1 : -1) * W, Y(0.5), 0], [(i % 2 ? 1 : -1) * (W + aside), 0], "crouch", null, () => { D.wheels[i] = 100; D.lame[i] = 0; v.tracks.thrown[i] = false; if (v.tracks.feet.length < 4) D.wheels[i + 2] = 100; }); for (const s in D.side) D.side[s] = Math.max(D.side[s], 90); o.drivable = o.length; return o; }
   const end = D.eng === "rear" ? [tail - 0.45, tail + aside] : D.eng === "floor" ? null : [nose + 0.45, nose - aside];
   if (less(D.engine)) add("engine", r.ev ? "Motors" : "Engine", lost(D.engine), end ? [0.2, Y((r.hood || 1) - 0.1), end[0]] : [W * 0.8, Y(0.45), 0], end ? [0.25, end[1]] : [W + aside, 0], end ? "stand" : "crouch", from(() => D.engine, x => { D.engine = x; }));
   if (less(D.rad) || D.heat > 0) { const h = D.heat; add("radiator", "Radiator", lost(D.rad), [-0.2, Y(0.7), nose + 0.15], [-0.25, nose - aside], "stand", (f => p => { f(p); D.heat = Math.min(D.heat, h * (1 - p)); })(from(() => D.rad, x => { D.rad = x; }))); }
@@ -229,7 +231,7 @@ export class Harm {
   keep() { const c = this.me; if (!c || c.of || !this.live || this.brawl || !(c.dmg.taken > 0)) return null; const D = c.dmg, o = { rig: c.rig.id, marks: c.marks.map(e => Object.assign({}, e, { by: null })), D: {} }; for (const k of KEPT) o.D[k] = structuredClone(D[k]); return o; }
   give(o) {
     this.sync(); const c = this.me; if (!o || !c || c.of || !this.live || c.rig.id !== o.rig) return; const D = c.dmg, v = c.veh; Object.assign(D, structuredClone(o.D));
-    if (D.tracks) { if (v.tracks && v.tracks.thrown) for (let i = 0; i < 2; i++) v.tracks.thrown[i] = D.wheels[i] <= 0; }
+    if (D.tracks) { if (v.tracks && v.tracks.thrown) for (let i = 0; i < v.tracks.thrown.length; i++) v.tracks.thrown[i] = D.wheels[i] <= 0; }
     else { for (let i = 0; i < 4; i++) { v.wheels[i].flat = D.wheels[i] <= 50; v.wheels[i].gone = D.wheels[i] <= 0; } if (D.lost && !D.locks) { D.locks = [v.rearLock, v.frontLock]; v.rearLock = true; } }
     D._apply(); c.marks = o.marks.slice(); this.replay = c.marks.slice(); if (this.link) { this.link.rec(NEW, 0); for (const e of c.marks) this.link.log(c, e); this.link.status(c); } this._bar();
   }
@@ -268,7 +270,7 @@ export class Harm {
 
   // ---------------------------------------------------------------- the driving screen
   ui() {
-    const hud = this.g.hud, bar = this.bar = el("div", "arenabar derbybar harmbar"); bar.hidden = true; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Damage to your rig"); this.svg = diagram(bar, this.me ? this.me.dmg.eng : "front");
+    const hud = this.g.hud, bar = this.bar = el("div", "arenabar derbybar harmbar"); bar.hidden = true; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Damage to your rig"); this.svg = diagram(bar, this.me ? this.me.dmg.eng : "front", this.g.rig.beast && BEASTS[this.g.rig.id]);
     const read = el("div", "d-read"); this.word = el("span", "d-fault"); this.word.setAttribute("role", "status"); this.line = el("i", "d-health"); this.line.append(el("u")); this.top = el("div", "d-top"); this.top.hidden = true; this.top.append(el("b", "d-left"), el("span", "d-time")); read.append(this.top, this.word, this.line); bar.append(read); hud.top.prepend(bar);
     const b = this.key = el("button", "key repair-key"); b.type = "button"; b.innerHTML = "<span>Repair</span><kbd>8</kbd>"; b.title = "Stop, then hold: you get out and fix what is broken, the worst first"; b.hidden = true; const up = () => { if (this.held.btn) this.hold(false); };
     b.addEventListener("pointerdown", e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* a made-up press has no pointer to hold */ } this.hold(true); }); for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(t, up); b.addEventListener("contextmenu", e => e.preventDefault());
@@ -278,9 +280,9 @@ export class Harm {
   _key() { if (!this.key) return; const show = this.broken || !!this.fix, on = !!this.fix && this.fix.phase !== "in"; if (this.key.hidden === show) { this.key.hidden = !show; if (this.g.hud.fit) this.g.hud.fit(true); } this.key.setAttribute("aria-pressed", String(on)); }
   _bar(force) {
     if (!this.bar) return; const D = this.me && this.me.dmg, f = this.fix, B = this.brawl, show = !!D && (this.broken || !!f || !!B), top = B ? B.line() : "", k = show ? top + looks(D) + (f ? f.phase + f.i + Math.round(f.p * 25) : "") : "-"; if (!force && k === this._bk) return; this._bk = k; this._key();
-    if (this.bar.hidden === show) { this.bar.hidden = !show; if (this.g.hud.fit) this.g.hud.fit(true); } if (!show) return; if (this.eng !== D.eng) { this.eng = D.eng; const s = this.bar.querySelector("svg"), t = el("div"); this.svg = diagram(t, D.eng); s.replaceWith(t.firstChild); } paint(this.svg, D);
+    if (this.bar.hidden === show) { this.bar.hidden = !show; if (this.g.hud.fit) this.g.hud.fit(true); } if (!show) return; if (this.eng !== D.eng) { this.eng = D.eng; const s = this.bar.querySelector("svg"), t = el("div"); this.svg = diagram(t, D.eng, this.g.rig.beast && BEASTS[this.g.rig.id]); s.replaceWith(t.firstChild); } paint(this.svg, D);
     if (this.top.hidden === !!B) { this.top.hidden = !B; if (this.g.hud.fit) this.g.hud.fit(true); } if (B) { [this.top.firstChild.textContent, this.top.lastChild.textContent] = top.split("|"); if (B.sided && B.phase !== "set") tally(this.top.firstChild, B.standing.map(id => B.team(id)), B.team(B.you)); }
-    const say = f ? f.phase === "out" ? "Getting out" : f.phase === "in" ? "Getting back in" : f.name : D.faults[0] || (B && D.health > 97 ? "All systems good" : D.health > 90 ? "Scuffed" : "Still running"), w = f && f.phase === "work" ? f.p * 100 : D.health; if (this.word.textContent !== say) this.word.textContent = say; const u = this.line.firstChild.style; u.width = w + "%"; u.background = f ? "var(--amber)" : shade(D.health / 100);
+    const say = f ? f.phase === "out" ? "Getting out" : f.phase === "in" ? "Getting back in" : f.name : D.faults[0] || (B && D.health > 97 ? this.g.rig.beast ? "Unhurt" : "All systems good" : D.health > 90 ? "Scuffed" : this.g.rig.beast ? "Hurt" : "Still running"), w = f && f.phase === "work" ? f.p * 100 : D.health; if (this.word.textContent !== say) this.word.textContent = say; const u = this.line.firstChild.style; u.width = w + "%"; u.background = f ? "var(--amber)" : shade(D.health / 100);
   }
   dispose() { for (const c of this.cars) this._drop(c); this.scrap.dispose(); if (this.link) this.link.dispose(); if (this.g.strike === this._strike) this.g.strike = null; this.off = true; }
 }
@@ -308,7 +310,7 @@ export class HarmLink extends DerbyLink {
     const bot = (what === LOG || what === STATUS) && r[0] >= 900, c = bot ? this.car(r[0]) : this.car(), me = this.h.me; if (bot && (!c || !c.far)) return; if (what === HI) { if (r[0]) { this.rec(HI, 0); const B = this.h.brawl; if (B) B.back(this.no(from)); } if (me && me.dmg.taken > 0 && this.h.on) { this.rec(NEW, 0); for (const e of me.marks) this.log(me, e); this.status(me); this.note(me, { t: "fix" }); } return; }
     if (what === RAM) { const B = this.h.brawl, a = this.car(r[0]), by = this.car(r[1]); if (B && a && !a.far && by && this.no(from) !== this.seat) B.rammed(a, by, { vn: r[2] / 100, into: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100) }); return; }
     if (what === WHERE) { if (this.h.brawl) this.placed(r); return; }
-    if (what === STRIKE) { const hit = r[1] === this.seat ? me : r[1] >= 900 ? this.car(r[1]) : null; if (hit && !hit.far) this.h.strike({ kind: ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire", "smash", "crush", "thrown", "chin", "hydra"][r[2]], by: c ? c.veh : null, veh: hit.veh, power: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100) }); return; }
+    if (what === STRIKE) { const hit = r[1] === this.seat ? me : r[1] >= 900 ? this.car(r[1]) : null; if (hit && !hit.far) this.h.strike({ kind: ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire", "smash", "crush", "thrown", "chin", "hydra", "bite", "tail", "stomp", "claw", "roll", "toss"][r[2]], by: c ? c.veh : null, veh: hit.veh, power: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100) }); return; }
     if (!c) { if (this.late.length < 600) this.late.push([from, what, r]); return; }      // (said before their rig is here to show it on: kept until it is)
     if (what === LOG) { if (r[1] === 0) c.hot = Math.max(c.hot || 0, r[8] / 10); this.logged(c, r); c.dmg.taken = Math.max(1, c.dmg.taken); } else if (what === STATUS) this.stated(c, r); else if (what === NEW) { this.h.fresh(c); c.fix = null; } else if (what === MEND) { const p = PARTS[r[0]]; if (p) { c.dmg.parts[p.id] = 100; if (c.wreck) c.wreck.mend(p.id); } }
     else if (what === FIX) c.fix = r[0] ? { phase: PHASES[r[0]], id: FIXES[r[1]], secs: r[2] / 100, walk: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), stand: r.slice(7, 9).map(x => x / 100), pose: r[9] ? "crouch" : "stand", t: 0, k: 0 } : null;

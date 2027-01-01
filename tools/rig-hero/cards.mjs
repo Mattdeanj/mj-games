@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../client/games/rig-hero"), out = process.env.OUT ? path.resolve(process.env.OUT) : path.join(here, "art/rigs"), book = path.join(here, "art/rigs/taken.json");
 const { RIGS, TABS } = await import(pathToFileURL(path.join(here, "js/rigs.js")));
 // What a rig looks like comes from: its model file, the module that builds it if code does, its tab's colour and its stock size.
-const built = (r) => r.slinger ? "sling-model.js" : !r.tracks ? "" : r.tracks.rotor ? "chopper-model.js" : r.tracks.legs ? "walker-model.js" : r.blade || r.arm ? "digger-model.js" : "tank-model.js";
+const built = (r) => r.slinger ? "sling-model.js" : !r.tracks ? "" : r.beast ? "beast-model.js" : r.tracks.rotor ? "chopper-model.js" : r.tracks.legs ? "walker-model.js" : r.blade || r.arm ? "digger-model.js" : "tank-model.js";
 const look = (r) => { const h = crypto.createHash("sha1"); for (const f of ["models/" + r.id + ".glb", built(r) && "js/" + built(r)]) if (f && fs.existsSync(path.join(here, f))) h.update(fs.readFileSync(path.join(here, f))); return h.update(r.tab + JSON.stringify([r.tire, r.clr, r.wheelScale])).digest("hex").slice(0, 12); };
 const taken = fs.existsSync(book) ? JSON.parse(fs.readFileSync(book, "utf8")) : {};
 export const stale = () => RIGS.filter((r) => !r.off && (taken[r.id] !== look(r) || !fs.existsSync(path.join(here, "art/rigs", r.id + ".webp")))).map((r) => r.id);

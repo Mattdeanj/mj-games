@@ -21,6 +21,7 @@ function hill(id, g) {      // up the hill, both feet off for eight seconds, the
 }
 for (const id in RIG) {
   if (RIG[id].tracks && RIG[id].tracks.rotor) continue;      // (a helicopter is flown, not backed up with a wheel: tests/chopper.mjs)
+  if (RIG[id].beast) continue;      // (an animal steps back a little and would rather turn round: tests/beasts.mjs)
   const t = top(id), l = [["asphalt", ASPHALT], ["gravel", GRAVEL], ["snow", SNOW]].map(([n, s]) => [n, Math.max(lock(id, s, 12), lock(id, s, 20), lock(id, s, 34))]), h = [0.15, 0.3].map(g => hill(id, g));
   const slow = RIG[id].blade || RIG[id].arm || RIG[id].tracks && RIG[id].tracks.legs;      // (a bulldozer and an excavator are slow both ways, and a walker steps backward at 12)
   const ok = t > (slow ? 7 : 12) && t < 40 && l.every(q => q[1] < 35) && h.every(q => q.held < 0.4 && q.on > (slow ? 2 : 3)); if (!ok) bad++;
