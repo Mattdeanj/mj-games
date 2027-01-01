@@ -70,6 +70,9 @@ export const WEAPONS = {
   rope: { name: "Rope", dmg: 6, tire: 8, wait: 0, steel: true, pierce: 0.5 },
   star: { name: "Stars", dmg: 10, tire: 6, wait: 0, steel: true, pierce: 0.5 },
   kick: { name: "Hooves", dmg: 20, tire: 22, wait: 0, steel: true, pierce: 0.55 },
+  // the giants': a fist as big as a car, and a breath that is counted five times a second
+  maul: { name: "Fist", dmg: 42, tire: 40, wait: 0, steel: true, pierce: 0.55 },
+  scald: { name: "Breath", dmg: 5.5, tire: 5, wait: 0, steel: true, pierce: 0.35 },
   chin: { name: "Chin gun", dmg: 1.1, tire: 2.6, wait: 0, pierce: 0.4 },
   hydra: { name: "Rockets", dmg: 5, tire: 9, wait: 0, reach: 3.2, pierce: 0.15 },
   wrist: { name: "Wrist laser", dmg: 3.6, tire: 4, wait: 0, pierce: 0.5 }
@@ -112,7 +115,7 @@ const WHEEL_NEAR = 0.75;     // metres from a hub within which a crash reaches t
 export const folds = d => Math.min(0.5, 0.022 * Math.pow(d, 0.95));
 const DENT = 0.34;
 // An animal: the share of a hit it feels, in the body, on the shins (which step over and give), and from a round, teeth or a blast; and how long a leg stays lame, s. (Mine: set by tests/derby-sim.mjs.)
-const BODY = 0.34, SHINS = 0.2, WOUND = 0.45, LAME = 7;
+const BODY = 0.34, SHINS = 0.2, WOUND = 0.45, LAME = 7, TOUGH = 0.55;      // (TOUGH: the share of that which a giant feels, but not of a tank shell)
 const CLEAR = 1.4;           // seconds
 const RIP_OPEN = 55;         // what a panel torn off takes from the side it covered: the next punch there goes deeper
 const FLUNG = 2.2;           // seconds for which what a thrown rig does, and what is done to it, is the thrower's doing
@@ -233,7 +236,7 @@ export class Damage {
   }
   // An animal has no engine to lose and no panels: one measure of how much it can take (kept where the engine is, which the room already passes round), and legs that go lame for a while.
   _flesh(h, d, side, crash) {
-    if (this.dead) return 0; const at = h.at, v = this.v, low = at[1] < -v.cgH * 0.35, loss = d * (crash ? low ? SHINS : BODY : WOUND); this.taken += d; this.engine -= loss; this.side[side] = Math.max(0, this.side[side] - d * 0.8);
+    if (this.dead) return 0; const at = h.at, v = this.v, low = at[1] < -v.cgH * 0.35, loss = d * (crash ? low ? SHINS : BODY : WOUND) * (this.rig.huge && h.kind !== "shell" ? TOUGH : 1); this.taken += d; this.engine -= loss; this.side[side] = Math.max(0, this.side[side] - d * 0.8);
     if (low || h.kind === "mine" || h.kind === "rocket" || h.kind === "slash") { const L = v.tracks.feet; let k = 0, best = 9; L.forEach((f, i) => { const p = local(v, f.x, f.y, f.z), r = Math.hypot(p[0] - at[0], p[2] - at[2]); if (r < best) { best = r; k = i; } }); const was = this.wheels[k]; this.wheels[k] = Math.max(0, was - Math.min(45, (h.tire != null ? h.tire / this.shrug : d) * 0.9)); if (was > 0 && this.wheels[k] <= 0 && !this.lost1()) { v.tracks.thrown[k] = true; this.lame[k] = LAME; this.log.push({ t: "track", side: k }); } else if (this.wheels[k] <= 0 && !this.lame[k]) this.wheels[k] = 20; if (L.length < 4) this.wheels[k + 2] = this.wheels[k]; }
     this.log.push({ t: "crush", at: at.slice(), dir: h.dir.slice(), d, kind: h.kind, side, by: h.by && h.by !== this ? h.by : null }); if (this.engine <= 0) this.kill("Beaten"); this._apply(); if (h.by && h.by !== this) { h.by.given += d; h.by.best = Math.max(h.by.best, d); } return d;
   }

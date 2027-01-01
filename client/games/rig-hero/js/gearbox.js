@@ -61,7 +61,7 @@ const BOX = {
   "apache": ["auto", 1, [1]],                                                      // the rotor turns at one speed
   "coppersmith": ["auto", 10, [7.2, 5.1, 3.8, 2.85, 2.15, 1.65, 1.28, 1, 0.8, 0.66]],      // a heavy truck's ten-speed automatic, closer than a real one
   "ibex-walker": ["auto", 1, [1]],                                                 // no gears: pumps and rams
-  "utahraptor": ["auto", 1, [1]], "hippo": ["auto", 1, [1]], "crocodile": ["auto", 1, [1]], "princess": ["auto", 1, [1]], "cowboy": ["auto", 1, [1]], "t-rex": ["auto", 1, [1]],
+  "utahraptor": ["auto", 1, [1]], "hippo": ["auto", 1, [1]], "crocodile": ["auto", 1, [1]], "princess": ["auto", 1, [1]], "cowboy": ["auto", 1, [1]], "tamarack": ["auto", 1, [1]], "undertow": ["auto", 1, [1]], "t-rex": ["auto", 1, [1]],
   "batpod": ["seq", 6, [2.6, 1.9, 1.5, 1.25, 1.1, 1], 6]                           // estimated: a motorcycle box
 };
 BOX["chevy-c10"] = BOX["jeep-wrangler-jl"];
