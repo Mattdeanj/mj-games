@@ -1,6 +1,6 @@
 // The demolition derby in a real browser: the set-up screen, the pit, metal that bends and comes off, weapons on their
 // keys, the results card, and that the freestyle arena is what it was.
-//   node client/games/rig-hero/tests/derby-ui.mjs        ("Derby screens check passed.")      SHOTS=dir keeps pictures, ONLY=screens|hit|arms|tank|wall|pod|freestyle runs one part
+//   node client/games/rig-hero/tests/derby-ui.mjs        ("Derby screens check passed.")      SHOTS=dir keeps pictures, ONLY=screens|ways|hit|arms|tank|wall|pod|freestyle runs one part
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { serve } from "./serve.mjs";
@@ -16,11 +16,24 @@ const run = (p, secs, inp = K) => p.evaluate(([secs, inp]) => { const a = window
 if (part("screens")) for (const [view, W, H] of [["phone", 393, 852], ["phone-side", 852, 393]]) {      // the set-up screen, by hand
   const p = await open(W, H, ""); const tap = t => p.locator("#menu button:visible, #sheet button:visible", { hasText: t }).first().tap();
   if (await p.locator(".ways-key:visible").count()) await p.locator(".ways-key").tap(); await tap("Demolition derby"); await p.waitForSelector(".race-car");
-  await p.getByRole("radiogroup", { name: "Rivals" }).getByRole("radio").nth(2).tap(); await p.getByRole("radiogroup", { name: "Difficulty" }).getByRole("radio").nth(0).tap(); await p.getByRole("radiogroup", { name: "Who you face" }).getByRole("radio").nth(3).tap();
+  await p.getByRole("radiogroup", { name: "Rivals" }).getByRole("radio").nth(2).tap(); await p.getByRole("radiogroup", { name: "Difficulty" }).getByRole("radio").nth(0).tap(); await p.getByRole("radiogroup", { name: "Who you face" }).getByRole("radio").filter({ hasText: "Your pick" }).tap();
   assert.equal(await p.locator(".race-car").count(), 4, view + ": you and the three you picked"); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), view + ": nothing wider than the screen"); await shot(p, "setup-" + view);
   const D = await p.evaluate(() => JSON.parse(JSON.stringify(window.__rh.save.derby))); assert.deepEqual([D.n, D.level, D.who], [3, "easy", "pick"]);
   await tap("Into the pit"); await pit(p); const st = await p.evaluate(() => { const g = window.__rh.game; return { n: g.derby.cars.length, lvl: g.derby.setup.level, ids: g.derby.cars.map(c => c.rig.id) }; }); assert.equal(st.n, 4); assert.equal(st.lvl, "easy"); assert.deepEqual(st.ids.slice(1), D.cars.slice(0, 3).map(c => c.rig), view + ": the rivals picked are the rivals met");
   await run(p, 2); assert.equal(await p.evaluate(() => window.__rh.game.derby.state), "grid"); await run(p, 3); assert.equal(await p.evaluate(() => window.__rh.game.derby.state), "run"); await shot(p, "start-" + view); assert.deepEqual(p.errs, []); console.log(view.padEnd(11) + "set-up screen, rivals, the start"); await p.context().close();
+}
+if (part("ways")) {      // the arenas, the ways to win and the classes: picked by hand, met in the pit, told on the card
+  const p = await open(393, 852, "&rig=toyota-older"); await p.evaluate(() => { const a = window.__rh; if (a.game) a.quit(); a.save.rig = "toyota-older"; a.derbyScreen(); }); await p.waitForSelector(".race-car"); const radio = (g, t) => p.getByRole("radiogroup", { name: g, exact: true }).getByRole("radio").filter({ hasText: t });
+  const plain = await radio("Arena", "The pit").count(), cls = id => p.evaluate(async id => { const m = await import("./js/derby-picks.js"), r = await import("./js/rigs.js"); return m.classOf(r.RIG[id || window.__rh.save.rig]); }, id);
+  if (plain) { await radio("Arena", "Rooftop").tap(); await radio("Ways to win", "Capture").tap(); } else await p.evaluate(() => { const a = window.__rh; Object.assign(a.save.derby, { arena: "roof", game: "flag" }); a.derbyScreen(); });
+  assert.equal(await radio("Teams", "Off").count(), 0, "the flag always has two sides"); assert.equal(await p.locator(".side").count(), 2);
+  await radio("Your class", "Giants").tap(); assert.equal(await cls(), "giant"); await radio("Your class", "Trucks").tap(); assert.equal(await p.evaluate(() => window.__rh.save.rig), "toyota-older", "back in the rig you had of that class");
+  await radio("Who you face", "Small cars").tap(); let S = await p.evaluate(() => window.__rh.derbySetup()); for (const c of S.cars) assert.equal(await cls(c.rig), "small"); assert.deepEqual([S.arena, S.game, new Set(S.teams).size], ["roof", "flag", 2]);
+  await p.waitForTimeout(500); await radio("Who you face", "Your pick").tap(); await p.waitForTimeout(300); assert.deepEqual(p.errs, []); assert.equal(await p.evaluate(() => window.__rh.save.derby.who), "pick"); await p.waitForSelector(".race-car select"); await p.locator(".race-car select").nth(1).selectOption("armed"); S = await p.evaluate(() => window.__rh.derbySetup()); assert.equal(await cls(S.cars[1].rig), "armed"); assert.equal(S.cars[0].rig, await p.evaluate(() => window.__rh.save.derby.cars[0].rig)); await shot(p, "ways-setup"); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  const done = async (game, arena, act, want) => { await p.evaluate(([game, arena]) => { const a = window.__rh; if (a.game) a.quit(); Object.assign(a.save.derby, { n: 2, arena, game, who: "truck" }); a.mode = "derby"; a.drive("k4"); }, [game, arena]); await pit(p); await run(p, 4); await p.evaluate(act); await run(p, 5); await p.waitForSelector("#sheet:not([hidden])"); const t = await p.locator("#sheet").innerText(); for (const w of want) assert.match(t, w, game + ": " + t); await shot(p, "ways-" + game); };
+  await done("hill", "mud", () => { const D = window.__rh.game.derby, H = D.heat.rules; for (const c of D.cars.slice(1)) { c.drv.input = () => ({ drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }); c.veh.place(30, c.k * 8 - 12, 0); } D.me.veh.place(0, 0, 0); H.pts.set(H.side(D.me), 29.5); }, [/king of the hill/i, /on the hill/i]);
+  await done("waves", "crusher", () => { window.__rh.game.derby.me.dmg.kill("Engine dead"); }, [/you made it to wave/i]); assert.equal(await p.locator("#sheet .result dt").count(), 1, "only the people are listed"); assert.ok(await p.evaluate(() => window.__rh.save.derby.waves.medium >= 1), "the best wave is kept");
+  assert.deepEqual(p.errs, []); console.log("arena, way to win, classes, and their cards"); await p.context().close();
 }
 if (part("hit")) {      // a hit, seen on the metal; then out, watching, the end
   const p = await open(393, 852, "&mode=derby&trail=k4&rig=toyota-older"); await pit(p); await run(p, 4);
