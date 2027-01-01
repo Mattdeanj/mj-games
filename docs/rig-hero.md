@@ -1718,6 +1718,17 @@ The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in 
 
 **The cars** are Dodge Chargers and Ford Explorers (owner, 2027-01-01: "these cop cars should be Dodge Chargers and the Ford Explorers"): `js/cop-cars.js` draws both at their real sizes, by eye; `js/police-model.js` adds the lights, wheels and lettering and picks the livery. Sizes and weights are in `COPS`. The departments are made up.
 
+**The model city** (`js/model-city.js` the picture, `js/heist-table.js` the words and keys; owner, 2027-01-01, of the trail menu's map: "What can we do that's similar for the other menus?", and "I'm great with all those"). "Jobs" and "Plan it" in the hideout open a card model of the town on a table under a lamp, built from `city.json` alone: its own houses (1.3 times as tall as life), streets, water and trees.
+
+- Three steps, `data-step` on `#menu`: `town` (five jobs, each somewhere else in town), `job` (the camera goes in, the roof comes off) and `plan` (yellow string in, green string out by way of the second rig, the crew's photographs on the corkboard). Same keys in all of them: a tap on the model or on a card below it.
+- Each job has a seed of its own, kept in `save.heist.board`; the one picked becomes `heist.seed`, so the open house is where the job is. `layout(..., true)` gives just the target.
+- The open house is the nearest one to the curb you stop at with room for a vault (`_house`); the truck, the tram and the bus are toys with a lid (`TOYS`). Houses in the way sink (`uF`, in the shader of walls, roofs and their shadows).
+- "List" goes to the plain screens (`jobScreen`, `planScreen`) and is remembered (`save.heist.list`); "Model" comes back. Without a second WebGL picture, or without the map, the lists open by themselves.
+- The van's doors (`vanDoors`) shut on the menu, the city loads behind them and they open on it. With less motion asked for they fade, and the camera and lids jump.
+- The same town stands very small on the table in the hideout (`tinyTown`).
+- Kept between screens like the other pictures (`kept.model`), let go for a drive. Low: no shadows, no trees, half the ground picture. New York (11,500 houses) is built in about 0.2 s on a computer.
+- Checks: `tests/heist-ui.mjs`, `tests/menu-cover.mjs "heist model"`.
+
 **A new city for the heists.** Build the map first ("Cities"), then:
 
 1. One line in `CITIES` (`js/heist-cities.js`): name, its room's id (a free `k` number from k99 down, no map has it: k99 derby, k98 Hunted, k97 Salt Lake City, k96 Boston, k95 New York, k94 Los Angeles), the made-up police department, a few words on its streets. The job board, the planning table, the posters, friends' rooms, Cruise and Race in "More", the street signs and which menu the map is in all follow. Don't add it to `MAPS`.

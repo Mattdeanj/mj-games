@@ -95,8 +95,10 @@ export function openTable(app, step = "town", tab) {
 
 // ---------------------------------------------------------------- the doors of the van
 // They shut on the menu, the town is loaded behind them, and they open on it. then(): what is loaded, a promise.
+let busy = false;
 export function vanDoors(then) {
-  if (document.querySelector(".van")) return; const van = el("div", "van"), leaf = s => { const d = el("div", "leaf " + s); d.append(el("i", "pane"), el("i", "ribs"), el("i", "bar")); return d; }; van.setAttribute("aria-hidden", "true"); van.append(leaf("left"), leaf("right")); document.body.append(van); document.body.classList.add("in-van"); const soft = calm();
-  const open = () => { document.body.classList.remove("in-van"); van.classList.remove("shut"); van.classList.add("open"); setTimeout(() => van.remove(), soft ? 350 : 1150); };
-  void van.offsetWidth; van.classList.add("shut"); setTimeout(() => { Promise.resolve().then(then).catch(e => console.error(e)).then(() => requestAnimationFrame(() => requestAnimationFrame(open))); setTimeout(() => { if (van.isConnected && !document.body.classList.contains("in-van")) van.remove(); }, 60000); }, soft ? 200 : 430);
+  if (busy) return; busy = true; for (const old of document.querySelectorAll(".van")) old.remove();      // (a second tap while it loads)
+  const van = el("div", "van"), leaf = s => { const d = el("div", "leaf " + s); d.append(el("i", "pane"), el("i", "ribs"), el("i", "bar")); return d; }; van.setAttribute("aria-hidden", "true"); van.append(leaf("left"), leaf("right")); document.body.append(van); document.body.classList.add("in-van"); const soft = calm();
+  const open = () => { if (!van.isConnected) return; document.body.classList.remove("in-van"); van.classList.remove("shut"); van.classList.add("open"); setTimeout(() => van.remove(), soft ? 350 : 1150); };
+  void van.offsetWidth; van.classList.add("shut"); setTimeout(() => { Promise.resolve().then(then).catch(e => console.error(e)).then(() => { busy = false; requestAnimationFrame(() => requestAnimationFrame(open)); }); }, soft ? 200 : 430);
 }
