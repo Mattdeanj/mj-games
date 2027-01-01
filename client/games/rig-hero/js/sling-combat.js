@@ -73,8 +73,7 @@ export class Combat {
     }
   }
   // arena: whoever counts the hits, the derby or the Damage switch and a demolition on the spot (js/derby.js, js/harm.js).
-  // A police chase counts hits on its own cars (js/heist.js).
-  land(c,kind,at,dir,power=1){const h={kind,by:this.s.veh,veh:c,at,dir,power};this.heist?.strike(h);this.arena?.strike?.(h);}
+  land(c,kind,at,dir,power=1){this.arena?.strike?.({kind,by:this.s.veh,veh:c,at,dir,power});}
   // How well he holds on to the roof: what throws the car about loosens it, a quiet moment gives it back.
   hold_on(dt){
     const s=this.s,c=s.ride;s.shaken=max(0,s.shaken-dt);
@@ -140,7 +139,7 @@ export class Combat {
   }
   step(dt,u,derby,game){
     const s=this.s,{p,v}=s.veh;
-    this.derby=derby;this.arena=derby||game;this.heist=game?.heist;
+    this.derby=derby;this.arena=derby||game;
     if(this.state!==s.web){this.state=s.web;this.hit=0;this.lines.length=0;this.lock=this.ball=null;this.hold=0;this.solid=false;this.press=this.stood=0;}
     this.cool-=dt;this.reload-=dt;this.hit-=dt;s.punch-=dt;s.kick-=dt;s.fire-=dt;s.throwTime-=dt;s.rip-=dt;s.hurt=max(0,s.hurt-dt);
     if(s.loose&&(this.looseFor-=dt)<=0)s.loose=null;

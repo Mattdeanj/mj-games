@@ -118,7 +118,7 @@ export class Damage {
   reform(rig, veh) {
     const was = this.wheels.slice(), v = veh; if (this.locks && !this.tracks) this.locks = null; this._of(rig, v);
     if (rig.bot) { this.rest = was; this.wheels = [was[2], was[3], was[2], was[3]]; } else { const r = this.rest || [100, 100, 100, 100]; this.wheels = [r[0], r[1], Math.min(r[2], was[0], was[2]), Math.min(r[3], was[1], was[3])]; }
-    if (this.tracks) { for (let i = 0; i < 2; i++) v.tracks.thrown[i] = this.wheels[i] <= 0; } else { for (let i = 0; i < 4; i++) { v.wheels[i].flat = this.wheels[i] <= 50; v.wheels[i].gone = this.wheels[i] <= 0; } if (this.lost) { this.locks = [v.rearLock, v.frontLock]; v.rearLock = true; } } this._apply();
+    if (this.tracks) { for (let i = 0; i < 2; i++) v.tracks.thrown[i] = this.wheels[i] <= 0; } else { for (let i = 0; i < 4; i++) { v.wheels[i].flat = this.wheels[i] <= 50; v.wheels[i].gone = this.wheels[i] <= 0; } if (this.lost) { this.locks = [v.rearLock, v.frontLock]; v.rearLock = true; } } this.shape(); this._apply();
   }
   // Like new: every number it starts with.
   reset() {
@@ -134,7 +134,7 @@ export class Damage {
   get lost() { let n = 0; for (const w of this.wheels) if (w <= 0) n++; return n; }
   // An end that has been folded in (a line of the log, here or from another game): the body is that much shorter, in so far as the blow was as wide as the rig.
   fold(e) { if (e.kind !== "ram" && e.kind !== "wall" || e.side !== "front" && e.side !== "rear" || this.tracks || this.rig.pod || this.rig.slinger) return; this.dent[e.side] = Math.min(DENT, this.dent[e.side] + folds(e.d) * Math.min(1, (e.wide || 1) / this.rig.w) * 0.8); this.shape(); }
-  shape() { const v = this.v, D = this.dent; if (!D.front && !D.rear) { v.body = null; return; } const S = bodyOf(v), room = (len, axle) => Math.max(0, len - axle - v.r * 0.9); v.body = [S[0] - Math.min(D.front, room(S[0], v.a)), S[1] - Math.min(D.rear, room(S[1], v.b)), S[2]]; }
+  shape() { const v = this.v, D = this.dent; if (!D || !D.front && !D.rear || this.tracks) { v.body = null; return; } const S = bodyOf(v), room = (len, axle) => Math.max(0, len - axle - v.r * 0.9); v.body = [S[0] - Math.min(D.front, room(S[0], v.a)), S[1] - Math.min(D.rear, room(S[1], v.b)), S[2]]; }
   // The things that no longer work, in a few words each, worst first.
   get faults() {
     const o = []; if (this.dead) return [this.dead];

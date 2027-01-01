@@ -16,8 +16,9 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");
 const RADAR = 150;      // m from the middle of the radar to its edge
 // what each kind of hit from a weapon is worth, in hundredths of a patrol car (js/heist-core.js: struck)
-const HANDS = { fist: 55, rip: 45, toss: 20 };      // the web slinger's (js/sling-combat.js): two roof punches stop a patrol car
 const ROUND = { mini: 0.7, gun: 1.6, cannon: 11, laser: 16, slash: 3, fire: 3, smash: 60, crush: 50, thrown: 40 };
+// and each blow struck by hand: Kestrel's (js/sling-combat.js; a punch down through the roof, a part torn off, a car swung and let go) and the Coppersmith's (js/coppersmith-body.js)
+const BLOW = { fist: 40, rip: 12, toss: 20, punch: 30 };
 
 export class Heist {
   constructor(game, setup) { this.g = game; this.setup = setup; this.w = game.world; this.models = new Map(); this.parked = new Map(); this.strips = new Map(); this.siren = null; this._r = 0; }
@@ -66,7 +67,7 @@ export class Heist {
   }
   // A hit from a weapon: one round of a stream, or a blast (js/cannon.js, js/sling-combat.js)
   round(kind, veh) { return veh && this.chase.struck(veh, ROUND[kind] || 2); }
-  strike(s) { if (!s.veh || s.veh === this.g.veh) return; const k = s.kind === "shell" ? 150 : s.kind === "cannon" ? 9 : HANDS[s.kind] || 110; this.chase.struck(s.veh, k * (s.power == null ? 1 : s.power)); }
+  strike(s) { if (!s.veh || s.veh === this.g.veh) return; const k = s.kind === "shell" ? 150 : s.kind === "cannon" ? 9 : BLOW[s.kind] || ROUND[s.kind] || 110; this.chase.struck(s.veh, k * (s.power == null ? 1 : s.power)); }
   // Back on the street: on its wheels, on the nearest street, pointing along it. The police do not wait.
   upright() {
     const g = this.g, v = g.veh, c = this.chase, R = c.roads, s = R.near(v.p[0], v.p[2], [-v.m[6], -v.m[8]]); if (!s || g.done || g.busy > 0) return; const e = s.e, dx = (R.x[e.b] - R.x[e.a]) / e.len, dz = (R.z[e.b] - R.z[e.a]) / e.len, w = v.m[6] * dx + v.m[8] * dz < 0 ? 1 : -1, h = Math.atan2(dx * w, -dz * w);

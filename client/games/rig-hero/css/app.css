@@ -1005,6 +1005,14 @@ button.side-key { appearance: none; min-height: 44px; cursor: pointer; touch-act
 @media (orientation: portrait) and (max-width: 699px) { .touch .chop { grid-area: pedals; justify-self: end; align-self: end; } }
 @media (min-width: 700px) and (min-height: 521px) { .climb button { width: 68px; height: 64px; font-size: 14px; } }
 #hud:is([data-tight="2"], [data-tight="3"]) .climb button { height: 46px; }
+/* the last knockout once more (js/replay.js): the picture to itself, two dark bands, what it is, and a way past it */
+#hud.is-replay { visibility: hidden; }
+.replay { position: fixed; inset: 0; z-index: 30; display: flex; flex-wrap: wrap; align-content: space-between; align-items: center; justify-content: space-between; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; }
+.replay > i { flex: 0 0 100%; height: calc(5.5vh + var(--safe-t)); background: #0b0a09; } .replay > i:last-child { height: calc(5.5vh + var(--safe-b)); }
+.replay-say { position: absolute; left: calc(16px + var(--safe-l)); right: calc(108px + var(--safe-r)); bottom: calc(5.5vh + 14px + var(--safe-b)); display: flex; flex-direction: column; gap: 2px; text-shadow: 0 1px 3px #000, 0 0 12px rgba(0, 0, 0, .8); }
+.replay-say b { font: 700 14px/1.1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--amber); } .replay-say span { font: 700 24px/1.1 var(--display); color: var(--bone); }
+.replay .key { position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(5.5vh + 14px + var(--safe-b)); min-height: 44px; min-width: 76px; }
+.replay .key { background: rgba(20, 18, 16, .88); color: var(--bone); border-color: rgba(255, 255, 255, .28); }
 /* ---- the police chase (js/heist.js): the radar, the heat and what to do now, where the trail's progress box stands otherwise */
 .is-chase .trailbox { display: none !important; }
 .chasebar { display: flex; align-items: center; gap: 9px; padding: 5px 11px 5px 5px; }
@@ -1017,11 +1025,3 @@ button.side-key { appearance: none; min-height: 44px; cursor: pointer; touch-act
 .chasebar[data-now="bust"] .c-meter i { background: #ff5a44; } .chasebar[data-now="bust"] .c-line { color: #ffb3a8; } .chasebar[data-now="cool"] .c-meter i { background: #6fc3ff; } .chasebar[data-now="lose"] .c-meter i { background: #6fc3ff; }
 @media (orientation: portrait) and (max-width: 600px) { .touch .chasebar .c-radar { width: 76px; height: 76px; } .touch .chasebar .c-read { width: 92px; } .touch .chasebar .c-line { font-size: 13px; } }
 @media (orientation: landscape) and (max-height: 520px) { .touch .chasebar { padding: 3px 9px 3px 3px; } .touch .chasebar .c-radar { width: 70px; height: 70px; } .touch .chasebar .c-read { width: 122px; gap: 4px; } .touch .chasebar .c-line { font-size: 12px; } }
-/* the last knockout once more (js/replay.js): the picture to itself, two dark bands, what it is, and a way past it */
-#hud.is-replay { visibility: hidden; }
-.replay { position: fixed; inset: 0; z-index: 30; display: flex; flex-wrap: wrap; align-content: space-between; align-items: center; justify-content: space-between; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; }
-.replay > i { flex: 0 0 100%; height: calc(5.5vh + var(--safe-t)); background: #0b0a09; } .replay > i:last-child { height: calc(5.5vh + var(--safe-b)); }
-.replay-say { position: absolute; left: calc(16px + var(--safe-l)); right: calc(108px + var(--safe-r)); bottom: calc(5.5vh + 14px + var(--safe-b)); display: flex; flex-direction: column; gap: 2px; text-shadow: 0 1px 3px #000, 0 0 12px rgba(0, 0, 0, .8); }
-.replay-say b { font: 700 14px/1.1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--amber); } .replay-say span { font: 700 24px/1.1 var(--display); color: var(--bone); }
-.replay .key { position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(5.5vh + 14px + var(--safe-b)); min-height: 44px; min-width: 76px; }
-.replay .key { background: rgba(20, 18, 16, .88); color: var(--bone); border-color: rgba(255, 255, 255, .28); }

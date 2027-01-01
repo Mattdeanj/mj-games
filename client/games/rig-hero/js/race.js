@@ -30,7 +30,7 @@ const LIGHTS = 3.3, SEEN = 450;      // seconds from the first red light to the 
 const FULL = POCKET ? [2, 28] : [5, 55], TAGS = 5, TAG_FAR = 140, TRACES = 4;      // how many names show, how far off, m; how many leave dust and tracks
 const NEWS = 130, BLAME = 5, GAP = 7;      // m within which you hear what happened to a rival; s after a hit from you in which going off is your doing; s between two things said
 // What the rig itself is known by stays on these: a racing livery, bare steel, a face.
-const OWN_PAINT = new Set(["red-bull-rb1", "grave-digger", "delorean", "cybertruck", "tumbler", "batpod", "tesla-roadster", "aston-db5"]);
+const OWN_PAINT = new Set(["red-bull-rb1", "grave-digger", "delorean", "cybertruck", "tumbler", "batpod", "tesla-roadster", "aston-db5", "coppersmith"]);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const V = new THREE.Vector3(), num = id => +String(id).replace(/\D/g, "") || 0;      // a driver's id as a number, as a message carries it
 const COLORS = ["#ff7a59", "#5fc8ff", "#c79bff"];
