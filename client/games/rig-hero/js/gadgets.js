@@ -249,6 +249,8 @@ export class Gadgets {
       if (k < 0.02) return;
       const n = c.createBufferSource(), lo = c.createBiquadFilter(), hi = c.createBiquadFilter(), gl = c.createGain(), gh = c.createGain(), sub = c.createOscillator(), gs = c.createGain(), out = c.createGain(), lfo = c.createOscillator(), ld = c.createGain();
       n.buffer = s.buf; n.loop = true; lo.type = "lowpass"; lo.Q.value = 0.6; hi.type = "bandpass"; hi.frequency.value = 1500; hi.Q.value = 0.5; sub.type = "sine"; sub.frequency.value = 70; out.gain.value = 0;
+      // Start under pressure without a one-frame unity-gain blast on first use.
+      if (this.g.rig.rocket) { gl.gain.value = 0.5; gh.gain.value = 0.12; gs.gain.value = 0.1; }
       lfo.frequency.value = 0.23; ld.gain.value = 45; lfo.connect(ld); ld.connect(lo.frequency);
       n.connect(lo); lo.connect(gl); gl.connect(out); n.connect(hi); hi.connect(gh); gh.connect(out); sub.connect(gs); gs.connect(out); out.connect(s.master);
       n.start(0, Math.random() * 0.5); sub.start(); lfo.start(); this.th = { n, lo, gl, gh, sub, gs, out, lfo }; this.thC = c;
@@ -256,7 +258,17 @@ export class Gadgets {
     const w = this.th, t = c.currentTime, on = this.g.paused ? 0 : k;
     w.lo.frequency.setTargetAtTime(320 + k * 520, t, 0.2); w.gl.gain.setTargetAtTime(0.5, t, 0.2); w.gh.gain.setTargetAtTime(0.05 + k * 0.07, t, 0.2);
     w.sub.frequency.setTargetAtTime(62 + k * 26, t, 0.25); w.gs.gain.setTargetAtTime(0.1, t, 0.2);
-    w.out.gain.setTargetAtTime(on > 0.01 ? 0.5 + on * 1.1 : 0, t, on > 0.01 ? 0.12 : 0.25);      // comes up quickly, dies away a little slower
+    // A brief valve opening, then let the motors through the sustained jet.
+    // The Roadster chassis owns this. A motor swap alone never opens it.
+    const cold = this.g.rig.rocket;
+    if (cold && on > 0.01 && !w.active) {
+      w.opened = t;
+      w.gh.gain.setValueAtTime(0.38, t);
+      w.gh.gain.setTargetAtTime(0.05 + k * 0.07, t, 0.085);
+    }
+    w.active = on > 0.01;
+    const level = cold ? 0.47 + 0.41 * Math.exp(-(t - (w.opened ?? t)) / 0.23) : 1;
+    w.out.gain.setTargetAtTime(w.active ? level * (0.5 + on * 1.1) : 0, t, w.active ? (cold ? 0.042 : 0.12) : 0.25);      // comes up quickly, dies away a little slower
   }
   // The Roadster's fans (the owner, 2026-12-26: "the fan noise is a little annoying ... a little bit more pleasant").
   // They were two saw waves through a narrow band, climbing to near a kilohertz: a whine. Now it is mostly the air

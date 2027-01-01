@@ -1,3 +1,4 @@
+import { sportsBank, warmSports } from "./sports-six.js";
 import { SlingPlay } from "./sling-play.js";
 // One run of one trail: loads the ground, puts the rig at the trailhead, runs the physics and the rules.
 import { BrakeHelp } from "./brake-line.js";
@@ -10,6 +11,8 @@ import { Rubs } from "./rub.js";
 import { Ambience } from "./ambience.js";
 import { TrailScore, lineFor, added } from "./trail-score.js";
 import { RockMarks } from "./rock-marks.js";
+import { is392, warm392 } from "./wrangler-sound.js";
+import { warmV6, isRaptorV6 } from "./raptor-sound.js";
 import { RIG, PRESSURES, engineOf } from "./rigs.js";
 import { MODES, MUD, ASPHALT } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
@@ -222,6 +225,12 @@ export class Game {
     if (this.gear.has("spotter")) this.spotter = new Spotter(scene, world);
     if (this.gear.has("drone-survey")) this.droneModel = new Drone(scene);
     // the rig
+    if (this.app.settings.sound) {
+      const engine = engineOf(this.rig, this.gear);
+      if (is392(engine)) warm392();
+      else if (!engine.swap && isRaptorV6(this.rig.id)) warmV6();
+      else warmSports(sportsBank(engine));
+    }
     const veh = this.veh = new Vehicle(this.rig, this.gear, world, { rockMu: meta.biome === "slickrock" ? 1.16 : 1 });
     veh.rain = this.rain; this._aids(veh);
     this.model = buildRig(this.rig, veh, this.gear, asset); scene.add(this.model.root);
@@ -530,7 +539,7 @@ export class Game {
     if (this.alive) this.alive.update(dt, this.camera, CALM);
     this.hud.frame(dt);
     if (this.play) this.play.update(dt);
-    this.sound.update(v, false);
+    this.sound.update(v, false, Math.abs(inp.drive || 0), inp.brake || 0);
   }
 
   // How far round the lap a rig in the pit lane counts as being (-1: it is not in the lane). The lane passes the start
