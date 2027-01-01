@@ -10,7 +10,7 @@
 //  - In the first two a wrecked rig is back, whole, after BACK seconds.
 import { DERBY_LEVELS, rotors } from "./derby-core.js";
 
-export const BACK = 6, HILL = { r: 8, win: 30, most: 300 }, FLAG = { win: 3, most: 360, take: 3.4, home: 5, lies: 15 }, WAVE = { rest: 7, first: 3, mend: 40 };
+export const BACK = 6, HILL = { r: 8, win: 30, most: 300 }, FLAG = { win: 3, most: 360, take: 3.4, home: 5, lies: 15, both: 25 }, WAVE = { rest: 7, first: 3, mend: 40 };
 const FOR_GOOD = /^(Left|Lost|Watching)/, WAITING = "Waiting", near = (c, x, z) => Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z), up = c => !c.gone && !c.dmg.dead, low = c => !rotors(c.veh) || c.veh.tracks.clear < 2.6;
 
 class Game {
@@ -54,6 +54,8 @@ export class Hill extends Game {
 
 export class Flag extends Game {
   constructor(h) { super(h); this.id = "flag"; this.score = [0, 0, 0]; this.flags = [null, { at: 0 }, { at: 0 }]; for (const i of [1, 2]) this._home(i); }
+  // Both flags away for long: neither side could ever score, so from then on theirs counts without your own at home.
+  step(dt) { const both = this.flags[1].at === 1 && this.flags[2].at === 1, was = this.free; this.both = both ? (this.both || 0) + dt : 0; this.free = this.both > FLAG.both || both && was; if (this.free && !was) this.say("free"); super.step(dt); }
   base(i) { return [(i === 1 ? -1 : 1) * (this.pit.a - 7), 0]; }
   _home(i) { const F = this.flags[i], b = this.base(i); F.at = 0; F.by = null; F.x = b[0]; F.z = b[1]; F.t = 0; }      // at: 0 at its base, 1 carried, 2 lying on the ground
   _end(c, q) { return c.team === 1 ? q.x < -2 : q.x > 2; }
@@ -65,7 +67,7 @@ export class Flag extends Game {
       if (F.at === 2 && (F.t += dt) > FLAG.lies) { this._home(i); this.say("home", { side: i }); }
       if (F.at !== 1) for (const c of this.cars) if (up(c) && low(c) && near(c, F.x, F.z) < FLAG.take) { if (c.team !== i) { F.at = 1; F.by = c; this.say("taken", { side: i, a: c }); break; } if (F.at === 2) { this._home(i); this.say("home", { side: i, a: c }); break; } }
     }
-    for (const i of [1, 2]) { const F = this.flags[i], mine = this.flags[3 - i], b = this.base(3 - i); if (F.at === 1 && mine.at === 0 && near(F.by, b[0], b[1]) < FLAG.home) { const c = F.by; this.score[3 - i]++; c.caps = (c.caps || 0) + 1; this._home(i); this.say("scored", { side: 3 - i, a: c }); } }
+    for (const i of [1, 2]) { const F = this.flags[i], mine = this.flags[3 - i], b = this.base(3 - i); if (F.at === 1 && (mine.at === 0 || this.free) && near(F.by, b[0], b[1]) < FLAG.home) { const c = F.by; this.score[3 - i]++; c.caps = (c.caps || 0) + 1; this._home(i); this.say("scored", { side: 3 - i, a: c }); } }
     if (Math.max(...this.score) >= FLAG.win || this.t > FLAG.most) this.end();
   }
   state() { return [this.score[1], this.score[2], ...[1, 2].flatMap(i => { const F = this.flags[i]; return [F.at, F.by ? F.by.k : -1, Math.round(F.x * 10), Math.round(F.z * 10)]; })]; }
@@ -77,7 +79,7 @@ export class Flag extends Game {
   follow() { for (const i of [1, 2]) { const F = this.flags[i]; if (F.at === 1 && F.by && !F.by.gone) { F.x = F.by.veh.p[0]; F.z = F.by.veh.p[2]; } else if (F.at === 0) this._home(i); } }
   // One of a side stays back to mind the flag, the rest go for the other one. Whoever has theirs is everybody's business.
   job(c) {
-    const own = this.flags[c.team], theirs = this.flags[3 - c.team], side = this.cars.filter(q => q.team === c.team && !q.gone), i = side.filter(q => q.drv).indexOf(c), guard = side.length > 1 && i === 0 && side.length > 2; if (theirs.by === c) { const b = this.base(c.team); if (own.at !== 0 && (near(c, ...b) < 9 || !side.some(q => q !== c && up(q)))) return own.by ? { car: own.by } : { x: own.x, z: own.z }; return { x: b[0], z: b[1] }; }
+    const own = this.flags[c.team], theirs = this.flags[3 - c.team], side = this.cars.filter(q => q.team === c.team && !q.gone), i = side.filter(q => q.drv).indexOf(c), guard = side.length > 1 && i === 0 && side.length > 2; if (theirs.by === c) { const b = this.base(c.team); if (own.at !== 0 && !this.free && (near(c, ...b) < 9 || !side.some(q => q !== c && up(q)))) return own.by ? { car: own.by } : { x: own.x, z: own.z }; return { x: b[0], z: b[1] }; }
     if (own.at === 1 && (guard || near(c, own.x, own.z) < 22 || theirs.at === 1)) return { car: own.by }; if (own.at === 2 && near(c, own.x, own.z) < 25) return { x: own.x, z: own.z }; if (theirs.at === 1) return null;
     if (guard) { const foe = this.cars.filter(q => q.team !== c.team && up(q)).sort((a, b) => near(a, own.x, own.z) - near(b, own.x, own.z))[0]; if (foe && near(foe, own.x, own.z) < 26) return { car: foe }; return { x: own.x * 0.7, z: 0, r: 7, slow: true }; } return { x: theirs.x, z: theirs.z };
   }
