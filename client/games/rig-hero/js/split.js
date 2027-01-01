@@ -17,7 +17,8 @@
 //    drives alone). Each driver has a seat of their own in the room, so the server and the friends see nothing new; the two
 //    on this computer still talk to each other directly.
 import { mend } from "./save.js";
-import { pull, padType, TYPE_NAME } from "./gamepad.js";
+import { pull, padType, nameOf } from "./gamepad.js";
+import { isLever } from "./rim.js";
 import { Net, serverBase, slotOf, canHost, PIT, placeIn } from "./net.js";
 import { serverLine } from "./friends.js";
 import { GRAPHICS, HIGH_NOTE, highOpen, settle, chipOf } from "./quality.js";
@@ -50,7 +51,7 @@ export class SeatPads {
     }
     this.down = now; return JSON.stringify(this.seats) !== was;
   }
-  _any(p) { for (const b of p.buttons) if (pull(b) > 0.5) return true; return false; }
+  _any(p) { for (let i = 0; i < p.buttons.length; i++) if (pull(p.buttons[i]) > 0.5 && !isLever(p, i)) return true; return false; }
   // The controller of seat n (1 or 2) as it is this moment; null when it has none.
   pad(n) { const s = this.seats[n - 1]; if (!s || s.keys || s.lost || s.wait) return null; return this._all().find(p => p.index === s.index) || null; }
   has(n) { const s = this.seats[n - 1]; return !!(s && !s.lost); }
@@ -228,7 +229,7 @@ export class Split {
     this.draw = () => {
       if (!seats.isConnected) { this.draw = null; return; }
       { const at = document.activeElement; if (at && at.disabled) at.blur(); } const full = this.pads.has(1) && this.pads.has(2), was = go.disabled;
-      cards.forEach(([d, b, s, kid, board], i) => { kid.textContent = "Kid controls: " + (c.kid[i] ? "On" : "Off"); kid.setAttribute("aria-pressed", c.kid[i]); const n = i + 1, on = this.pads.has(n), q = this.pads.seats[i], K = this.pads.keys(n); board.textContent = K ? "Leave the keyboard" : "Play on the keyboard"; board.setAttribute("aria-pressed", K); board.hidden = on && !K; d.classList.toggle("in", on); b.textContent = K ? "Keyboard" : on ? TYPE_NAME[padType(q.id)] : "Press any button"; s.textContent = on ? (c.layout === "stack" ? (n === 1 ? "Top half" : "Bottom half") : n === 1 ? "Left half" : "Right half") : this.pads.lost(n) ? "This controller dropped out. Press a button on it, or on another one." : this.pads.has(3 - n) && !this.pads.keys(3 - n) ? "on the other controller" : "on a controller"; });
+      cards.forEach(([d, b, s, kid, board], i) => { kid.textContent = "Kid controls: " + (c.kid[i] ? "On" : "Off"); kid.setAttribute("aria-pressed", c.kid[i]); const n = i + 1, on = this.pads.has(n), q = this.pads.seats[i], K = this.pads.keys(n); board.textContent = K ? "Leave the keyboard" : "Play on the keyboard"; board.setAttribute("aria-pressed", K); board.hidden = on && !K; d.classList.toggle("in", on); b.textContent = K ? "Keyboard" : on ? nameOf({ type: padType(q.id), id: q.id }) : "Press any button"; s.textContent = on ? (c.layout === "stack" ? (n === 1 ? "Top half" : "Bottom half") : n === 1 ? "Left half" : "Right half") : this.pads.lost(n) ? "This controller dropped out. Press a button on it, or on another one." : this.pads.has(3 - n) && !this.pads.keys(3 - n) ? "on the other controller" : "on a controller"; });
       go.textContent = this.online === "join" ? "Join the room" : c.play === "derby" && !this.online ? "Into the pit" : "Pick a trail"; pit.hidden = this.online !== "host"; pit.disabled = !full; const can = full && (this.online !== "join" || this.code.length === 4);
       go.disabled = !can; swap.disabled = !full; if (can && was) go.focus({ preventScroll: true });
     };
