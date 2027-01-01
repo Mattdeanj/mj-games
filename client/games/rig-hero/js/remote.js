@@ -49,7 +49,7 @@ export function pack(veh, s, inp, t, ms = 0) {
   if(veh.rig?.slinger) {
     const k=veh.tracks;
     while(gun.length<17)gun.push(0);
-    let bits=(k.wall?4:0)|(k.ground?8:0)|(k.ride?16:0)|((Math.round(Math.max(0,k.punch)*100)||0)<<5)|(k.brace?2048:0)|(k.rip>0?4096:0)|(k.haul?8192:0);
+    let bits=(k.wall?4:0)|(k.ground?8:0)|(k.ride?16:0)|((Math.round(Math.max(0,k.punch)*100)||0)<<5)|(k.brace?2048:0)|(k.rip>0?4096:0)|(k.haul?8192:0)|(k.wallrun?(k.wallrun.nx*Math.cos(k.yaw)+k.wallrun.nz*Math.sin(k.yaw)<0?32768:16384):0)|(k.dive?65536:0)|(k.perch&&!(k.perch.t<1)?131072:0);
     (k.haul?[{point:k.haul.p},{point:k.haul.p}]:k.web).forEach((web,i)=>{
       if(!web)return;
       bits|=1<<i;
@@ -172,7 +172,7 @@ export class RemoteRig {
         const k=v.tracks,bits=B[38];k.onRoof=!!(bits&16);k.punch=Math.min(.41,(bits>>>5&63)*.01);
         // Braced, he stops their car in their own game too.
         if(!!k.brace!==!!(bits&2048))plant(v,k.brace=!!(bits&2048));
-        k.rip=bits&4096?k.rip>0?Math.max(.05,k.rip-1/60):.5:0;k.swinging=!!(bits&8192);k.ground=!!(bits&8);k.wall=bits&4?{}:null;
+        k.rip=bits&4096?k.rip>0?Math.max(.05,k.rip-1/60):.5:0;k.swinging=!!(bits&8192);k.ground=!!(bits&8);k.wallrun=bits&49152?{side:bits&32768?1:-1}:null;k.dive=!!(bits&65536);k.perch=bits&131072?{}:null;k.wall=bits&4?{}:null;
         k.charge=B[39];k.burst=B[40];k.kick=B[41];k.flip=B[42];k.fire=B[43];k.throwTime=-B[43];
         for(let i=0;i<2;i++)k.web[i]=bits&(1<<i)?{point:B.slice(27+i*3,30+i*3)}:null;
       }

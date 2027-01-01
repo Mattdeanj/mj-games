@@ -176,7 +176,8 @@ export class Hunted {
     if (this.rex) {
       this.cutT = Math.max(0, (this.cutT || 0) - dt); this.hurt = Math.max(0, (this.hurt || 0) - dt * 0.02); if (this.key) { const t = this.cutT > 0 ? Math.ceil(this.cutT) + " s" : "ready"; if (this.key.lastChild.textContent !== t) this.key.lastChild.textContent = t; }
       const p = this._prey(), v = g.veh; this.loud = 0; if (p) { const d = Math.hypot(p.p[0] - v.p[0], p.p[2] - v.p[2]), sp = Math.hypot(p.v[0], p.v[2]), R = (sp < 0.7 ? 8 : 40 + 9 * sp) * (this.G.inCreek(p.p[0], p.p[2]) ? 0.45 : 1); this.loud = d < R * 1.6 ? clamp(1.25 - d / (R * 1.6)) : 0; }
-      const L = this._runners().filter(([id]) => this.others.has(id)); if (L.length && L.every(([id]) => (this.others.get(id) || {}).over) && !this.ended) this._end([...this.others.values()].filter(o => o.over === 2).length, L.length);
+      const L = this._runners().filter(([id]) => this.others.has(id)); this.alone = L.length ? 0 : (this.alone || 0) + dt; if (this.alone > 7 && !this.ended) { this.alone = 0; this.state = "wait"; this.wait = 5; this._tell(); }      // (everyone it was after has left the room: wait for somebody new)
+      else if (L.length && L.every(([id]) => (this.others.get(id) || {}).over) && !this.ended) this._end([...this.others.values()].filter(o => o.over === 2).length, L.length);
     } else if (this.core.over && !this.ended) { const L = this._runners().filter(([id]) => this.others.has(id)); if (L.every(([id]) => (this.others.get(id) || {}).over)) { const got = [...this.others.values()].filter(o => o.over === 2).length + (this.core.state === "caught" ? 1 : 0); this._end(got, L.length + 1); } }
     if (this.ended && (this.endIn -= dt) < 0) { this.state = "wait"; this.wait = 5; this.ended = false; this._tell(); }
   }

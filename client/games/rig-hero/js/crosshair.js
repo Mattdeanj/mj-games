@@ -45,7 +45,7 @@ export class Crosshair {
       b.onclick = e => { if (!e.detail) this.press(i); };      // (the Enter key on it, or a click with no finger behind it)
       row.prepend(b);      // the heavier ends up at the right, over the gas, as on the bumpers
     });
-    if (hud.nos) row.prepend(hud.nos); hud.feet.prepend(row);
+    if (hud.rounds || hud.nos) row.prepend(hud.rounds || hud.nos); hud.feet.prepend(row);
     this.want = el("div", "gun-want"); this.lay = el("div", "gun-lay"); for (const e of [this.want, this.lay]) { e.setAttribute("aria-hidden", "true"); e.hidden = true; hud.root.append(e); }
     this.tick = el("i", "gun-hit", '<svg viewBox="-14 -14 28 28"><path d="M4 4 8 8M-4 4-8 8M4-4 8-8M-4-4-8-8"/></svg>'); this.want.append(this.tick);
     game.sight = this;
@@ -94,5 +94,5 @@ export class Crosshair {
     const W = g.hud.root.clientWidth, H = g.hud.root.clientHeight, put = (e, p) => { const q = this.v.set(p[0], p[1], p[2]).project(g.camera), ok = q.z < 1 && Math.abs(q.x) < 0.97 && Math.abs(q.y) < 0.97; e.hidden = !ok; if (ok) e.style.transform = "translate(" + ((q.x + 1) / 2 * W).toFixed(1) + "px," + ((1 - q.y) / 2 * H).toFixed(1) + "px)"; };
     put(this.want, aim); const pal = !!aim[3] && g.pal(aim[3]); this.want.classList.toggle("on", !!aim[3] && !pal); this.want.classList.toggle("pal", pal); if (lay) put(this.lay, lay); else this.lay.hidden = true; this.lay.classList.toggle("wait", !!wait); this.want.classList.toggle("off", !!off);
   }
-  dispose() { for (const r of this.recs) forget(r); if (this.g.hud.nos && this.g.hud.nos.parentNode === this.row) this.g.hud.feet.prepend(this.g.hud.nos); this.row.remove(); this.want.remove(); this.lay.remove(); if (this.g.sight === this) this.g.sight = null; }
+  dispose() { for (const r of this.recs) forget(r); const own = this.g.hud.rounds || this.g.hud.nos; if (own && own.parentNode === this.row) this.g.hud.feet.prepend(own); this.row.remove(); this.want.remove(); this.lay.remove(); if (this.g.sight === this) this.g.sight = null; }
 }

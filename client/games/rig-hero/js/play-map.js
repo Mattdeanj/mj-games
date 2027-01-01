@@ -4,13 +4,15 @@
 // red rock country (the town on Route 66): the same nine surfaces, in its colours
 const RED = [[176, 124, 92], [214, 160, 126], [222, 170, 124], [92, 64, 46], [236, 240, 244], [150, 140, 92], [186, 150, 122], [128, 100, 78], [64, 64, 68]];
 const COL = [[124, 96, 66], [128, 124, 118], [214, 190, 132], [74, 56, 40], [236, 240, 244], [84, 128, 62], [150, 144, 132], [140, 132, 120], [58, 60, 64]];
+// the crater: red clay and green
+const CLAY = COL.slice(); CLAY[0] = [168, 104, 66]; CLAY[3] = [96, 56, 34]; CLAY[5] = [92, 124, 56];
 const DUNE = [226, 190, 140], LOW = [176, 152, 122];      // the dunes: open sand, and the hard flats between and round them
 const BOX0 = [-540, -410, 470, 470];      // the Playground; another place gives its own (`meta.play.box`)
 export class PlayMap {
   constructor(game, play) {
     this.game = game; this.play = play; this.open = false; this.box = play.P.box || BOX0;
     const acts = game.app.hudEl.querySelector(".actions"); if (!acts) return;
-    const b = this.key = document.createElement("button"); b.className = "key"; b.type = "button"; b.title = "See " + (play.P.town ? play.title : "the Playground") + " from above. Tap a spot to be set down there."; b.textContent = "Map";
+    const b = this.key = document.createElement("button"); b.className = "key"; b.type = "button"; b.title = "See " + (play.P.town || play.P.habitat ? play.title : "the Playground") + " from above. Tap a spot to be set down there."; b.textContent = "Map";
     const k = document.createElement("kbd"); k.textContent = "Q"; b.append(k); b.onclick = () => this.toggle();
     acts.insertBefore(b, acts.querySelector(".acts-fold"));
     addEventListener("keydown", this._kd = e => { if (e.code === "KeyQ" && !e.repeat && !game.done) this.toggle(); else if (e.code === "Escape" && this.open) { e.stopPropagation(); this.toggle(); } }, true);
@@ -64,7 +66,7 @@ export class PlayMap {
   _base() {
     if (this.base) return; if (this.play.P.dunes) return this._baseDunes();
     const w = this.game.world, [X0, Z0, X1, Z1] = this.box, S = (X1 - X0) * (Z1 - Z0) > 1.2e6 ? 4 : 2, W = (X1 - X0) / S, H = (Z1 - Z0) / S, c = this.base = document.createElement("canvas"); c.width = W; c.height = H;
-    const x = c.getContext("2d"), im = x.createImageData(W, H), d = im.data, hgt = w._baseHeight || w.height.bind(w), town = !!this.play.P.town, PAL = town ? RED : COL;
+    const x = c.getContext("2d"), im = x.createImageData(W, H), d = im.data, hgt = w._baseHeight || w.height.bind(w), town = !!this.play.P.town, PAL = town ? RED : this.play.P.habitat ? CLAY : COL;
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const px = X0 + i * S, pz = Z0 + j * S, t = w.nearTile(px, pz), o = (j * W + i) * 4, h = w.height(px, pz);
       let col = PAL[town ? 0 : 5], veg = 0;
