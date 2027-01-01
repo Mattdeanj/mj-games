@@ -3324,6 +3324,22 @@ It is listed under More, difficulty 4, with 230 m of pit road below the start li
 - Not there: marshals, pit crews and cars in the garages, advertising, pavement kerbs, the casino's real carving.
   Not seen on a real phone.
 
+## Laguna Seca (trail `k11`; owner, 2026-12-31: "And yes, build Laguna Seca")
+
+WeatherTech Raceway Laguna Seca, Monterey, California: 2.24 miles, 11 corners, 180 ft between its lowest and highest points, and the Corkscrew. `tools/rig-hero/laguna.py measure` turns a laser survey and the map into `laguna.json`, `laguna-ground.png` and the `k11` entry of `tracks.json`; `bake.py k11` bakes it. Its docstring names the three files `measure` needs.
+
+**Measured** (USGS airborne lidar, 2018, about 12 points a square metre): the line and width of the road (9 to 14 m), its rise and fall, how far each metre of it is tilted (`paved.bank`, mm in each metre, in place of the rule in `_bankInit`), the paved run-offs and gravel, 1,815 trees each at its height, buildings and bridges. The lap comes out 3,592 m (the circuit says 3,602), the climb 55 m, the Corkscrew 18% at its steepest: all three agree with what the circuit publishes.
+**From the map** (OpenStreetMap): barriers and tyre walls, buildings, grandstands, bridges, pit lane, lakes, corner names. Where a mapped barrier lay on the measured road it is set half a metre off the edge.
+**Newer than the survey**: the steel start and finish bridge of 2023, drawn from its published size.
+**Rules, not facts**: where kerbs stand and that they are red and white, the colour of the new bridge, gates across gaps in the barriers, lorries in the paddock, corner numbers and 3-2-1 boards.
+
+- **The line overlaps itself.** It starts 110 m before the start line, so the grid stands on it (20 slots two abreast, painted from `gridSlot`), and runs 40 m past the finish. `paved.lap` is the number of points in one lap; `world.lapN` and `world.lapL` are a lap's points and metres. Anything that wraps round a loop uses `lapL`, not `length` (on other tracks they are the same). `meta.rounds` ties the two copies of the overlap together.
+- **Barriers stand where they really do** (`js/walls.js`, `paved.speedway.walls`), up to 90 m from the road, instead of at a fixed distance. The run-offs are open to drive on. Computer rivals are not held by them, as on the other tracks.
+- **`js/speedway.js`** draws it all (it builds on Monaco's `Street`). `meta.look: "golden"` gives the land its dry-hill colours while the biome stays `prairie`; the oaks come from `paved.speedway.trees`.
+- The Map key opens the fast-travel map (`paved.speedway`).
+
+Checks: `tests/barriers.mjs` (28 runs flat out into the barriers), `tests/lap.mjs k11 [rig] [grip] [pit]`, `race.mjs k11 porsche-gt3-rs`, and `k11` in the lists of `brake-line`, `guide-line`, `stands-on` and `split-places`.
+
 ## Split times on the circuits
 
 A circuit's `meta.paved.sections` are the named parts of its lap. `Game._split(j)` runs as the rig leaves part `j`: it

@@ -10,7 +10,7 @@ export const AMBER = 0.94, RED = 1.1;    // the rig's speed as a share of what t
 
 export class BrakeLine {
   constructor(world) { this.w = world; this.loop = !!(world.meta.paved && world.meta.paved.loop); this.v = new Float32Array(POINTS); this.s = new Float32Array(POINTS); this.step = 1.5; this.dir = 1; this.n = 0; this._a = {}; this._b = {}; }
-  _at(s, o) { const L = this.w.length; if (this.loop) s = (s % L + L) % L; return this.w.pathAt(s, o); }
+  _at(s, o) { const L = this.w.lapL || this.w.length; if (this.loop) s = (s % L + L) % L; return this.w.pathAt(s, o); }
   // Read the road ahead of a rig that is `s` metres along it. The faster it goes the further the line reaches.
   read(veh, s) {
     const a = this._a, b = this._b, sp = Math.abs(veh.fwdSpeed), L = this.w.length; this._at(s, a);

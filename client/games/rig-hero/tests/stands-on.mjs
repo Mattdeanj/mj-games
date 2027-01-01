@@ -10,7 +10,7 @@
 import { serve } from "./serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 const { chromium } = pw.default || pw;
-const trails = (process.argv[2] || "k20,k21,k1,k2,k3,k5,k6,k7,p1,k4").split(","), rig = process.argv[3] || "toyota-supra-mk4";
+const trails = (process.argv[2] || "k20,k21,k1,k2,k3,k5,k6,k7,k11,p1,k4").split(","), rig = process.argv[3] || "toyota-supra-mk4";
 const SINK = 0.045, FLOAT = 0.045;      // m a drawn surface may stand over, or under, where the model's tyres are put
 const SHARE = 0.03;                     // the share of spots that may be out by more (a kerb's own face, a road's edge, a rock)
 const WORST = 0.12;                     // m: and none of them by more than this

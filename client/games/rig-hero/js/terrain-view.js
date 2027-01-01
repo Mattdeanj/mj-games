@@ -32,6 +32,8 @@ export const PALETTES = {
   boreal:    { cls: [L(98, 84, 60), L(132, 130, 124), L(186, 166, 128), L(66, 50, 36), L(242, 244, 250), L(96, 128, 62), L(172, 158, 138), L(98, 90, 76), L(54, 55, 58)], far: L(58, 88, 58), cliff: L(120, 118, 112), veg: L(42, 74, 42), tint: 0.5, band: 0.05 },      // pale granite gravel
   pine:      { cls: [L(128, 104, 74), L(132, 124, 112), L(214, 196, 152), L(70, 52, 36), L(242, 244, 250), L(104, 132, 66), L(160, 148, 126), L(110, 100, 82), L(54, 55, 58)], far: L(84, 110, 66), cliff: L(126, 116, 104), veg: L(58, 92, 48), tint: 0.5, band: 0.1 },
   prairie:   { cls: [L(120, 96, 66), L(140, 130, 116), L(196, 172, 128), L(68, 50, 34), L(242, 244, 250), L(128, 140, 70), L(156, 142, 120), L(104, 94, 78), L(54, 55, 58)], far: L(124, 136, 78), cliff: L(134, 122, 106), veg: L(76, 104, 50), tint: 0.55, band: 0.2 },
+  // the hills behind Monterey in a dry summer (`meta.look`, Laguna Seca): straw-gold grass, pale sandy earth
+  golden:    { cls: [L(176, 150, 112), L(150, 138, 118), L(206, 184, 144), L(84, 64, 46), L(242, 244, 250), L(190, 162, 100), L(178, 166, 146), L(104, 94, 78), L(70, 71, 74)], far: L(176, 156, 102), cliff: L(150, 132, 106), veg: L(88, 96, 56), tint: 0.5, band: 0.1 },
   // Ross Island, Antarctica: dark volcanic gravel and lava, white snow, bare blue ice (the tenth colour)
   polar:     { cls: [L(134, 117, 103), L(116, 102, 92), L(150, 136, 122), L(90, 76, 66), L(250, 250, 250), L(236, 239, 243), L(142, 126, 112), L(120, 111, 104), L(54, 55, 58), L(140, 186, 212)], far: L(246, 247, 250), cliff: L(96, 84, 76), veg: L(108, 99, 91), tint: 0.12, band: 0.35 },
   // a city (js/city.js): open ground is concrete, lawns are kept green
@@ -228,7 +230,7 @@ export class TerrainView {
     this.scene = scene; this.world = world; this.meta = world.meta;
     this.polar = this.meta.biome === "polar"; this.trailDetail = !bare && (isTrail(this.meta) || this.polar);
     this.layer = this.trailDetail ? COVERAGE : MAT; this.classes = this.trailDetail ? CLASSES : KLS;
-    this.pal = PALETTES[this.meta.dunes ? "dunes" : this.meta.biome] || PALETTES.forest;
+    this.pal = PALETTES[this.meta.dunes ? "dunes" : this.meta.look || this.meta.biome] || PALETTES.forest;
     if (this.meta.clay) { const c = this.pal.cls.slice(); c[DIRT] = L(196, 152, 108); this.pal = { ...this.pal, cls: c, tint: 0 }; }      // the derby's pit: dry clay, not the arena's dark, damp floor
     // A mountain road baked with a graded summer picture (`paved.summer`): the ground takes nearly all its hue and its
     // light and dark from that picture, so meadows, scree, rock ribs and old snow show as they lie, near and far.
