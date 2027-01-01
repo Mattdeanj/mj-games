@@ -113,7 +113,7 @@ export class Hud {
     if (game.rig.jet) { const ej = this.act.eject = key("Eject Batpod", "Self-destruct the Tumbler and ride on with its front wheels. The Batpod cannot roll over. In a demolition it goes by itself when the Tumbler is finished: guns only, and it breaks far sooner", "E"); ej.onclick = () => game.ejectPod(); acts.append(ej);
       const rt = this.act.untumble = key("Reset Tumbler", "Trade the Batpod back for a whole Tumbler, right here", ""); rt.onclick = () => game.resetTumbler(); rt.hidden = true; acts.append(rt); }
     const rt = this.act.retry = key("Retry obstacle", "Start this obstacle again from its beginning. No time added.", "Y"); rt.onclick = () => game.retry(); rt.hidden = true; acts.append(rt);
-    const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
+    const rst = key("Back to " + game.wayWord, "Put the rig back on the " + game.wayWord + ". Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
     // manual shifting (shifter.js, the sound and gearbox thread's): the key puts the shifter on screen and takes it off
     const man = this.act.manual = game.veh.ev || game.veh.tracks ? null : key("Manual", "Shift the gears yourself: the shifter comes on screen. The clutch works itself.", "I"); if (man) { man.onclick = () => this.shifter.toggle(); acts.prepend(man); }      // first in the row, so it is always in reach on a phone
     // Traction control, launch control, Night and Change rig are in the pause menu (App.settingsRows, App.paused), to keep
@@ -227,7 +227,7 @@ export class Hud {
       this.room.classList.toggle("alone", n < (g.net.pair ? 3 : 2) && !g.net.local); this.room.classList.toggle("down", !g.net.up);
     }
     this.voice();
-    if (this.act.reset && !this.g.arena && !this.g.heist && !this.g.hunted) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail";
+    if (this.act.reset && !this.g.arena && !this.g.heist && !this.g.hunted) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to " + this.g.wayWord : "Back to " + this.g.wayWord;
   }
   // The Voice key says what the microphone is doing: lit while it is open.
   voice() {
@@ -298,7 +298,7 @@ export class Hud {
     this.speed.textContent = Math.round((g.flies ? Math.hypot(v.v[0], v.v[2]) : Math.abs(v.fwdSpeed)) * (km ? 3.6 : 2.237));
     { const r = g.rig.beast ? this._gait(v) : g.flies ? Math.round(Math.max(0, v.tracks.clear) * (km ? 1 : 3.281) / (v.tracks.clear > 30 ? 10 : 1)) * (v.tracks.clear > 30 ? 10 : 1) + (km ? " m up" : " ft up") : (v.kit.ranges.length > 1 ? v.tc : v.tc === "2H" ? "RWD" : "AWD") + (v.stalled > 0 ? " · stalled" : ""); if (r !== this._range) { this._range = r; this.range.textContent = r; } }      // the gear is on the rev readout under it
     if (g.cruise) this.time.hidden = true; else this.time.textContent = fmtTime(g.clock);
-    const left = Math.max(0, g.world.length - g.s) / 1609.34; if (!g.jobs && !g.heist && !g.hunted) this.dist.textContent = g.cruise ? "Free drive" : g.race && g.race.state !== "idle" ? g.race.line(km) : g.rally ? g.rally.line(km) : (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
+    const left = Math.max(0, g.world.length - g.s) / (km ? 1000 : 1609.34); if (!g.jobs && !g.heist && !g.hunted) this.dist.textContent = g.cruise ? "Free drive" : g.race && g.race.state !== "idle" ? g.race.line(km) : g.rally ? g.rally.line(km) : (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + (km ? " km" : " mi") + " to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";
     const secs = g.world.sections, obs = secs || g.world.obstacles;
     if (g.heist || g.hunted) { /* their own bars (js/heist.js, js/hunted.js) */ }
