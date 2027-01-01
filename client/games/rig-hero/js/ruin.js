@@ -6,7 +6,7 @@
 // js/beast-ui.js) and `tread` (a giant walking). What is drawn and what is solid belong to js/city.js and js/scenery.js, which say where each thing is kept; this file
 // takes it out of there, and puts what is left of it in the scene. js/ruin-link.js tells friends.
 import * as THREE from "../vendor/three.module.min.js";
-import { Buf, STYLE_ROOF } from "./city-buf.js";
+import { Buf, STYLE_ROOF, cut } from "./city-buf.js";
 import { ROOF, STREET, cityCar } from "./city-cars.js";
 
 const CELL = 16, KEY = (x, z) => (x + 32768) * 65536 + z + 32768, R = Math.random, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -228,7 +228,7 @@ export class Ruin {
   _collapse(o, { quiet = false, told = false } = {}) {
     if (o.gone) return; o.gone = true; o.hp = 0; this.hurt.set(o.i, o); const g = this.g, C = g.city; if (!told) this._tell([3, o.i]); C.down.add(o.b); this.fires = this.fires.filter(f => f.o !== o);
     // what is left of it goes into a mesh of its own, and that is what goes down
-    const P = o.mesh.geometry.attributes, geo = new THREE.BufferGeometry(); if (!quiet) for (const k of ["position", "normal", "color", "aUv", "aSt"]) geo.setAttribute(k, new THREE.BufferAttribute(P[k].array.slice(o.v0 * P[k].itemSize, o.v1 * P[k].itemSize), P[k].itemSize));
+    const P = o.mesh.geometry.attributes, geo = new THREE.BufferGeometry(); if (!quiet) for (const k of ["position", "normal", "color", "aUv", "aSt"]) geo.setAttribute(k, cut(P[k], o.v0, o.v1));
     this._hide(o.mesh, o.v0, o.v1); this._unwall(o); if (o.gilt) { this._hide(C.gilt, ...o.gilt); } if (o.figure) o.figure.visible = false; if (C.detail && C.detail.raze) C.detail.raze(o.i); C._room = null;
     const ground = !(o.b.m > 2.5), top = clamp(0.8 + (o.eave - o.g1) * 0.06, 0.9, 2.6); let heap = null; if (ground) { heap = this._heap(o, top); heap.k = quiet ? 1 : 0.02; this._shape(heap); const W = g.world; if (!W.heaps) W.heaps = new Heaps(); W.heaps.add(heap); }
     // whatever was built on top of it comes down with it, and what is mapped twice over in the same place, if it is no taller
