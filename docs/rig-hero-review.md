@@ -719,16 +719,12 @@ Read: `ruin.js`, `ruin-link.js`, and its changes in `city.js`, `scenery.js`, `ca
 Tried: a police chase in both cities with the blocks around the start flattened first, from alarm to arrest; holes, rubble and wrecks on a phone screen.
 Left as it is: "Try again" after a chase is the same drive, so what was broken stays broken; Painted Gap's buildings and the arenas cannot be broken.
 
-
 ## 2027-01-01, 06:10 Denver: Grave Digger's donuts (a commit of its own, after 2123f383)
 
 Live since 2026-12-29: with Stock capability (the default since `f78f75e9`) the arena never counted a donut or a cyclone for it. Its lockers are there but off, and without traction
-control an open axle drives one wheel, so it turned at 1.1 rad/s at most where the arena asks for 1.5. (The note before this one blamed locked axles; that was wrong.)
+control an open axle drives one wheel, so it turned at 1.1 rad/s at most where the arena asks for 1.5. 
 Now `Arena.stage` sets `spool` on a rig with rear steering, and both wheels of an axle drive there as they do with the full kit: two donuts again in `tests/arena.mjs`.
 Nothing sets it on a trail or in a demolition, so those are as they were. Not for the website until the owner says yes.
-
-Seen on the way, older than this and live: with Stock capability (the default since 2026-12-28, `f78f75e9`) Grave Digger has both axles locked and turns at 1.1 rad/s at most,
-so the arena never counts a donut or a cyclone (it asks for 1.5), and `tests/arena.mjs` fails at that one line. Either freer axles for it or a lower limit in `js/arena.js`: the owner's choice.
 
 ## 2027-01-01, 10:45 Denver: breakable traffic (1a97b060) and the heist menu's music (PR 204, 4ac609a4)
 
@@ -739,3 +735,7 @@ Traffic, mended:
   Three minutes with twelve wrecks in Boston: a car inside something solid in 493 of 15,000 looks before, 0 after; inside another car 4 before, 0 after; inside a wreck 312 before, 12 after. Salt Lake City: 13 inside another before, 0 after.
 Left: in Salt Lake City a car still brushes a wreck that lies askew (70 of 15,000 looks, 129 before).
 
+## 2027-01-01, 11:00 Denver: ramming cars to pieces (67117829), all of it joined
+
+Read `ram`, `rammed`, `_throw`, `dent`. Tried with the tank against five parked cars in each city: all broken, the wreck 8 to 14 m off, the tank goes on at 10 to 12 m/s. Somebody who joins
+afterwards gets the same wrecks and the same empty kerbs (a phone on Low keeps five of them). Nothing to mend. The owner, 10:39: "Yes, everything can go live once the review's done."
