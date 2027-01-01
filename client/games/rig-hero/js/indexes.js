@@ -99,3 +99,4 @@ export const INDEX = {
   derby: { name: "Battle Index", rows: BATTLE_ROWS, stats: (rig, gear) => whole(make("derby", rig, gear)), ahead: (rig, gear, breath) => ahead("derby", rig, gear, breath), tip: "One score for the whole build in a demolition: toughness, weight, weapons and how hard it rams. Winning with a low score is the bigger flex.",
     note: "Toughness is how many times the punishment of an ordinary car it takes. Weapons is the damage it can deal in a minute, by gun, tooth or fist, and counts as if Weapons are on. Ramming is what it does to a parked truck from across the pit." }
 };
+INDEX.heist = INDEX.race;      // (getting away is done on streets: the same numbers count)
