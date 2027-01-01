@@ -205,12 +205,12 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 90000);
     // the arena is a night show under its lights unless a time of day has been chosen in Settings
     const [tod, weather] = this._hour();
-    this.sky = buildSky(scene, r, meta.biome, tod, weather, this.settings.quality === "low");
+    this.sky = buildSky(scene, r, meta.sky || meta.biome, tod, weather, this.settings.quality === "low");
     if (this.settings.quality === "high") this.between = new Between();
-    if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.biome, CALM, +this.app.params.get("clouds") || (POCKET ? 1024 : 2048));
+    if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.sky || meta.biome, CALM, +this.app.params.get("clouds") || (POCKET ? 1024 : 2048));
     this._fall();
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(4096); { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
-    if (this.settings.quality === "medium") { const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(4096, 4096, Object.assign(near, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm): 96 MB, not 128, and the shadows it draws are the same
+    if (this.settings.quality === "medium") { const near = { format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(4096, 4096, Object.assign(near, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm) and holding the same 16 bits (js/sun-cascade.js): 64 MB, not 128, and the shadows it draws are the same
     NATURAL.value = this.settings.quality === "high" ? 1 : 0; r.toneMappingExposure = this.settings.quality === "high" ? 1.0 : 0.82;
     if (this.settings.quality === "high") { this.cascade = new SunCascade(scene, this.sky); this._bright(); }      // more sun and less sky than the other settings: the shade under things is drawn here, so it need not be faked
     this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0", this.settings.quality === "low", this.settings.quality === "high");
@@ -436,9 +436,14 @@ export class Game {
     requestAnimationFrame(this._frame);
   }
 
+  // A picture that fails is tried again at the next; a second's worth in a row, and the player is asked (App.stuck).
   _frame(now) {
     if (!this.running) return;
-    requestAnimationFrame(this._frame);
+    requestAnimationFrame(this._frame); if (this.stopped) { this.last = now; return; }      // (stopped: the chip has let go of the picture)
+    this.bad = (this.bad || 0) + 1; if (this.bad > 60) { this.bad = 0; return this.app.stuck(); }
+    this._one(now); this.bad = 0;
+  }
+  _one(now) {
     let dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now;      // (a frame can carry a time from before start() ran: the rig then stood dead until it was made up)
     if (this.app.hooks && this.app.hooks.dt) dt = this.app.hooks.dt;
     if (this.replay && this.replay.on && this._again(dt, now)) return;      // the last knockout once more: everything else stands still
@@ -521,7 +526,7 @@ export class Game {
     // turned round and driving the trail back: how far, up to BACK_M (Back to trail then sets the rig down facing that way)
     if (off < 8 && !this.play && v.fwdSpeed > 0.5) { const o = w.pathAt(this.s, this._bo || (this._bo = {})), h = v.heading(), on = Math.sin(h) * o.hx - Math.cos(h) * o.hz; if (Math.abs(on) > 0.5) this.backM = Math.max(0, Math.min(BACK_M, this.backM - Math.sign(on) * v.fwdSpeed * dt)); }
     if (w.pit) { const o = this._pitS(); if (o >= 0) { this.s = o; this.pi = Math.min(w.px.length - 1, Math.round(o / w.meta.pathStep)); off = 0; } }
-    if (w.meta.roam) w.roam(this.convoy ? [[this.veh.p[0], this.veh.p[2]], [this.convoy.veh.p[0], this.convoy.veh.p[2]]] : [[this.veh.p[0], this.veh.p[2]]]); else w.want(this.s);
+    w.nap(); if (w.meta.roam) w.roam(this.convoy ? [[this.veh.p[0], this.veh.p[2]], [this.convoy.veh.p[0], this.convoy.veh.p[2]]] : [[this.veh.p[0], this.veh.p[2]]]); else w.want(this.s);
     // a circuit: name each part of the lap as the rig comes into it
     if (w.sections && !this.heist && !this.done && !brawl) { const i = this.secNext || 0, q = w.sections[i]; if (q && this.s >= q.s0 - 5) { this.secNext = i + 1; if (this.cruise) this.hud.flash(q.name, ""); else if (i && !this.rally) { const sp = this._split(i - 1); this.hud.flash(q.name, sp.indexOf("vs best") > 0 ? sp.slice(3) : "Part " + (i + 1) + " of " + w.sections.length + sp); } } }
     // the body on the rock: for the sound, the marks and how cleanly an obstacle was driven (rub.js)
@@ -1291,7 +1296,7 @@ export class Game {
     if (this.paused) return;
     if (this.sight && this.sight.code(code)) return;      // a weapon's key (js/crosshair.js)
     const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
-      KeyQ: () => !this.play && this.toggleRearSteer && this.toggleRearSteer(), KeyE: () => this.rig.morph ? this.forms.press() : this.ejectPod(), Digit0: () => this.toggleNight(), Digit4: () => this.cycleAids(), Digit5: () => this.toggleLaunch(), KeyG: () => this.gear.has("nitrous") ? this.useGear("nitrous") : this.hud.showDash(), Digit7: () => this.hud.showDash(), KeyL: () => this.jumpToConvoy(), Digit6: () => this.regroup && this.regroup.press(), Enter: () => { if (document.activeElement && document.activeElement.tagName === "BUTTON") return; if (this.check && this.check.open) this.check.answer(1); else if (this.drag && !this.kid && !this.drag.racing()) this.drag.press(); }, KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.net ? this.pressVoice() : this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry(), KeyI: () => this.hud.shifter.toggle(), Period: () => this.hud.shifter.by(1), Comma: () => this.hud.shifter.by(-1) };
+      KeyQ: () => !this.play && this.toggleRearSteer && this.toggleRearSteer(), KeyE: () => this.rig.morph ? this.forms.press() : this.ejectPod(), Digit0: () => this.toggleNight(), Digit9: () => this.heist && this.heist.askCrew(true), Digit4: () => this.cycleAids(), Digit5: () => this.toggleLaunch(), KeyG: () => this.gear.has("nitrous") ? this.useGear("nitrous") : this.hud.showDash(), Digit7: () => this.hud.showDash(), KeyL: () => this.jumpToConvoy(), Digit6: () => this.regroup && this.regroup.press(), Enter: () => { if (document.activeElement && document.activeElement.tagName === "BUTTON") return; if (this.check && this.check.open) this.check.answer(1); else if (this.drag && !this.kid && !this.drag.racing()) this.drag.press(); }, KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.net ? this.pressVoice() : this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry(), KeyI: () => this.hud.shifter.toggle(), Period: () => this.hud.shifter.by(1), Comma: () => this.hud.shifter.by(-1) };
     if (m[code]) m[code]();
   }
 

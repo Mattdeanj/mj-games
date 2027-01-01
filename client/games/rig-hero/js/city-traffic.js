@@ -20,7 +20,7 @@ export class Traffic {
     const nodes = this.nodes = new Map(), lanes = this.lanes = [];
     const node = (x, z) => { const k = x + "," + z; let n = nodes.get(k); if (!n) nodes.set(k, n = { x: x / 10, z: z / 10, inn: [], out: [], sig: false, n: 0 }); return n; };
     for (const st of D.streets) {
-      if (st.w < 6) continue;
+      if (st.w < 6 || st.q || st.x) continue;
       const L = new Line(st.p), w = st.w, n = st.p.length, A = node(st.p[0], st.p[1]), B = node(st.p[n - 2], st.p[n - 1]);
       const ra = Math.min(st.a, L.len * 0.45), rb = Math.min(st.b, L.len * 0.45); if (L.len - ra - rb < 3) continue;
       // the room between the parked cars: one lane down the middle of it, or one each way
@@ -29,7 +29,8 @@ export class Traffic {
       const lo = k0 + (wide && !st.o ? 2.4 : 0.3), hi = k1 - (wide || room && slimPark && w >= 8.4 ? 2.4 : 0.3), mid = (lo + hi) / 2, q = Math.min((hi - lo) / 4, 1.9);
       if (hi - lo < 2.4) continue;
       const lane = (dir, off, from, to, r0, r1) => { const l = { L, dir, off, from, to, s0: r0, s1: L.len - r1, len: L.len, cross: r1 > 0, vmax: w < 9 ? Math.min(fast, 6.5) : fast, links: [], id: lanes.length }; lanes.push(l); from.out.push(l); to.inn.push(l); };
-      if (st.o) lane(1, mid, A, B, ra, rb);
+      if (st.o && D.cabs && hi - lo >= 6.4) { const n = Math.min(3, Math.floor((hi - lo) / 3.1)), g = (hi - lo) / n; for (let i = 0; i < n; i++) lane(1, lo + g * (i + 0.5), A, B, ra, rb); }      // an avenue: as many lanes as it has room for
+      else if (st.o) lane(1, mid, A, B, ra, rb);
       else if (hi - lo >= 4.4) { lane(1, mid + q, A, B, ra, rb); lane(-1, mid - q, B, A, rb, ra); }
     }
     // which junctions have lights: a mapped signal head within reach

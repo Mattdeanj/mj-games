@@ -602,6 +602,7 @@ export function streetSigns(city,Line) {
   if(!CITIES[world.meta.id]) return;
   const spots=[], installed=[];
   for(const st of data.streets) {
+    if(st.x) continue;
     const line=new Line(st.p);
     for(let s=st.a+5;s<line.len-st.b-4;s+=6) for(const side of [-1,1])
       spots.push({...line.at(s,side*(st.w/2+1.12),{}),side,one:st.o});

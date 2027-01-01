@@ -272,7 +272,7 @@ export class RemoteRig {
   }
   // Each physics step of our own rig: the strap's far end follows them, and two rigs that touch.
   step() {
-    const v = this.veh, me = this.g.veh; let note = null; if (!this.seen) return null;
+    const v = this.veh, me = this.g.veh; let note = null; if (!this.seen || this.ghost || this.g.heist && this.g.heist.riding === this) return null;      // (ghost: in with somebody else, js/heist-net.js)
     if (this.strap && me.strap) {
       const a = me.hook(me.strap.end, this._a), b = v.hook(this.far, this._b);
       me.strap.ax = b[0]; me.strap.ay = b[1]; me.strap.az = b[2];
@@ -287,7 +287,7 @@ export class RemoteRig {
     this.own *= 0.97; const hit = real ? touch(me, real) : this._ram(); if (hit > 1.5) { me._hit((hit - 1.5) * 3, "rig"); if (real) real._hit((hit - 1.5) * 3, "rig"); }
     return note;
   }
-  sync() { if (this.seen) this.model.sync(this.inp); if(this.fibres){this.fibres.lines.visible=this.seen;if(this.seen)this.fibres.draw(this.model,this.veh.tracks);} }
+  sync() { if (this.ghost) { this.model.root.visible = false; this.tag.visible = false; } if (this.seen) this.model.sync(this.inp); if(this.fibres){this.fibres.lines.visible=this.seen;if(this.seen)this.fibres.draw(this.model,this.veh.tracks);} }
   dispose() {
     for (const h of this.g.husks ? this.g.husks.slice() : []) if (h.of === this) h.clear();
     if (this.strap) this.unstrap(false); this.unwinch(false); this.untie(false);

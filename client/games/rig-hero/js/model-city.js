@@ -6,6 +6,7 @@
 // This is the picture; what is said and pressed is js/heist-table.js.
 //
 // One unit is K metres of town. x and z as on the map, the table's top at 0. The camera goes by a look: { x, z, y, dist, yaw, pitch }.
+import { borrow, giveBack, shrink, sweep } from "./easel.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { Bits, drawn } from "./camp.js";
 
@@ -91,8 +92,8 @@ export class ModelCity {
   // host: what the canvas fills · clear(): the part the keys leave free, [left, top, width, height] · onframe(): after each picture · ontap(x, y)
   constructor(host, { quality = "medium", clear, onframe, ontap } = {}) {
     Object.assign(this, { host, clear, onframe: onframe || (() => {}), ontap: ontap || (() => {}), place: "model", lite: quality === "low", cap: quality === "low" ? 1 : 2, own: [], t: 0, open: {}, look: null, goal: null, nudge: [0, 0, 1], dirty: true, sink: 0, run: 1, _v: V(0, 0, 0) });
-    const c = this.canvas = document.createElement("canvas"); c.className = "trip-live model-live dark"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "A model of the city on the hideout's table");
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" }); r.debug.checkShaderErrors = false; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
+    const r = this.renderer = borrow("trip-live model-live"), c = this.canvas = r.domElement; c.className = "trip-live model-live dark"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "A model of the city on the hideout's table");
+    r.debug.checkShaderErrors = false; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
     const S = this.scene = new THREE.Scene(); S.background = new THREE.Color("#0d0a08"); this.cam = new THREE.PerspectiveCamera(FOV, 1, 0.3, 160); this.uni = { uF: { value: new THREE.Vector4(0, 0, 0, 0) } };
     S.add(new THREE.HemisphereLight("#93a6d6", "#4a321e", this.lite ? 1.25 : 0.85)); const lamp = this.lamp = new THREE.SpotLight("#ffd9a0", 1, 0, 0.9, 0.75, 0); lamp.castShadow = !this.lite; lamp.shadow.mapSize.setScalar(2048); lamp.shadow.bias = -0.0006; lamp.shadow.normalBias = 0.03; lamp.shadow.radius = 2.5; S.add(lamp, lamp.target); this.spark = new THREE.PointLight("#ffc766", 0, 3, 1.5); S.add(this.spark);
     this._touch(c); host.append(c); this._frame = this._frame.bind(this); this.last = performance.now(); this.raf = requestAnimationFrame(this._frame);
@@ -220,9 +221,9 @@ export class ModelCity {
     const n = this.nudge, yaw = L.yaw + n[0], pitch = clamp(L.pitch + n[1], 0.25, 1.45), dist = L.dist * n[2], c = this.cam; c.position.set(L.x + Math.sin(yaw) * Math.cos(pitch) * dist, L.y + Math.sin(pitch) * dist, L.z + Math.cos(yaw) * Math.cos(pitch) * dist); c.lookAt(L.x, L.y, L.z); c.near = Math.max(0.05, dist * 0.05); c.aspect = fw / fh; c.setViewOffset(fw, fh, -fx, -fy, w, h); c.updateMatrixWorld(); if (this.thick) this.thick.value = Math.max(0.012, dist * 0.0036 * Math.min(1.4, 560 / fh + 0.3)); if (this.shade && !this.lite) { this.renderer.shadowMap.needsUpdate = true; } this.shade = false; this.renderer.render(this.scene, c); if (!this.seen) { this.seen = true; this.canvas.classList.remove("dark"); } this.onframe();
   }
   // ---- kept between the screens, still and off the page (App._keep)
-  put() { if (this.dead || this.lost || !this.seen) return false; this.away = true; cancelAnimationFrame(this.raf); this.canvas.remove(); this.onframe = this.ontap = () => {}; this.again = null; return true; }
+  put() { if (this.dead || this.lost || !this.seen) return false; this.away = true; cancelAnimationFrame(this.raf); this.canvas.remove(); this.w = this.h = 0; shrink(this.renderer); this.onframe = this.ontap = () => {}; this.again = null; return true; }
   wake(host, how) { Object.assign(this, { host, ...how, away: false, dirty: true, last: performance.now() }); host.append(this.canvas); cancelAnimationFrame(this.raf); this._frame(performance.now()); }
   info() { const r = this.renderer.info; return { at: this.at, town: this.town, calls: r.render.calls, triangles: r.render.triangles, geometries: r.memory.geometries }; }
   _drop(G) { G.removeFromParent(); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.customDepthMaterial) o.customDepthMaterial.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); }); if (G === this.G) { this.rope = this.stuck = this.cork = this.trees = null; this.open = {}; this.jobsKey = ""; this.up = null; } }
-  dispose() { if (this.dead) return; this.dead = true; cancelAnimationFrame(this.raf); if (this.G) this._drop(this.G); for (const t of this.own) t.dispose(); this.renderer.dispose(); try { this.renderer.forceContextLoss(); } catch (e) { /* already gone */ } this.canvas.remove(); }
+  dispose() { if (this.dead) return; this.dead = true; cancelAnimationFrame(this.raf); sweep(this.renderer, this.scene); if (this.G) this._drop(this.G); for (const t of this.own) t.dispose(); giveBack(this.renderer); }
 }
