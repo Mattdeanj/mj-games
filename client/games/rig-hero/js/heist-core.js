@@ -6,6 +6,7 @@
 // fills. Full, and you are away. Stopped with a police car beside you, another bar fills: full, and you are busted.
 import { Vehicle } from "./physics.js";
 import { touch, trunks } from "./contact.js";
+import { hidden, smokeAt } from "./slicks.js";
 import { COPS, HEAT, HEAT_SAID, POLICE_LEVELS } from "./police.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -151,6 +152,7 @@ export class Cop {
     // steering: the circle that goes through the point
     const err = wrap(Math.atan2(ax - x, -(az - z)) - v.heading()); let inp;
     if (this.back > 0) { this.back -= dt; return { drive: sp > 1 ? 0 : -1, brake: sp > 1 ? 1 : 0, steer: -Math.sign(err || 1) * (sp > 1 ? -1 : 1), reverse: sp <= 1, handbrake: false }; }
+    if (smokeAt(c.world, x + fx * 4, v.p[1], z + fz * 4, v) > 0.4) want = Math.min(want, 6);      // (into smoke: nobody can see a thing)
     inp = steerTo(v, err, ld, want);
     // wedged, or pointing the wrong way in a narrow street: back up with the wheel over
     if (Math.abs(sp) < 0.8 && want > 2) { this.stuck += dt; if (this.stuck > (this.direct ? 1.1 : 0.9)) { this.stuck = 0; this.back = 1.1 + c.R() * 0.7; } } else this.stuck = Math.max(0, this.stuck - dt * 2);
@@ -221,14 +223,14 @@ export class Chase {
     // how hot it is: it climbs with the time they have you in sight
     const was = this.level; if (this.state === "chase") this.heat = Math.min(L.most + 0.99, this.heat + dt / (L.climb * (0.8 + 0.2 * this.heat))); if (this.level > was) { this.tell("heat", HEAT_SAID[this.level]); } this.top = Math.max(this.top, this.level);
     // who can see you
-    if ((this._eye = (this._eye || 0) - dt) <= 0) { this._eye = 0.2; let any = false; const still = sp < 1.2 && !this.flying, R = this.state === "chase" ? L.see * 1.25 : still ? Math.min(34, L.see * 0.42) : L.see, ty = v.p[1] - v.cgH + Math.min(1.5, v.rig.roof * 0.8);
+    if ((this._eye = (this._eye || 0) - dt) <= 0) { this._eye = 0.2; let any = false, fog = false; const still = sp < 1.2 && !this.flying, R = this.state === "chase" ? L.see * 1.25 : still ? Math.min(34, L.see * 0.42) : L.see, ty = v.p[1] - v.cgH + Math.min(1.5, v.rig.roof * 0.8);
       for (const c of this.cops) { c.sees = false; if (c.out || c.wreck) continue; const d = Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z); if (d > R * (up > 5 ? 1.5 : 1)) continue; if (this.state === "search" && d > 14) { const m = c.veh.m, k = ((x - c.veh.p[0]) * -m[6] + (z - c.veh.p[2]) * -m[8]) / d; if (k < 0.1) continue; }      // (searching, they look where they are going)
-        c.sees = sees(this.city, c.veh.p[0], c.veh.p[1] + 0.7, c.veh.p[2], x, ty, z); any = any || c.sees; }
-      const h = this.chop; if (h) { h.sees = false; const d = Math.hypot(h.p[0] - x, h.p[2] - z); if (!h.home && d < (this.state === "chase" ? 110 : still ? 34 : 60)) { h.sees = sees(this.city, h.p[0], h.p[1], h.p[2], x, ty, z); any = any || h.sees; } } this.seen = any; }
+        c.sees = sees(this.city, c.veh.p[0], c.veh.p[1] + 0.7, c.veh.p[2], x, ty, z); if (c.sees && d > 5 && up < 4 && hidden(this.world, c.veh.p[0], c.veh.p[2], x, z, c.veh)) { c.sees = false; fog = true; } any = any || c.sees; }
+      const h = this.chop; if (h) { h.sees = false; const d = Math.hypot(h.p[0] - x, h.p[2] - z); if (!h.home && d < (this.state === "chase" ? 110 : still ? 34 : 60)) { h.sees = sees(this.city, h.p[0], h.p[1], h.p[2], x, ty, z); if (h.sees && smokeAt(this.world, x, ty, z) > 0.6) { h.sees = false; fog = true; } any = any || h.sees; } } this.seen = any; this.fogged = fog && !any; }
     if (this.seen) { this.unseen = 0; this.lostAt = this.t; if (this.state === "search") { this.state = "chase"; this.cool = 0; this.tell("spotted"); for (const c of this.cops) c.goal = null; } } else this.unseen += dt; if (this.t < this.L.hot) this.unseen = Math.min(this.unseen, 0);      // (right after the alarm everybody in the street is on the phone: no slipping away unseen before they are even there)
     if (this.state === "chase" && this.unseen > LOST_S) { this.state = "search"; this.cool = 0; this.searchT = 0; this.tell("lost"); for (const c of this.cops) c.goal = null; }
     // what they know: where you are while you are in sight (a moment late), then where you were
-    { const K = this.known, lag = Math.min(1, dt / Math.max(dt, L.slow * 0.5)); if (this.state === "chase") { K.x += (x - K.x) * (Math.abs(x - K.x) + Math.abs(z - K.z) > 30 ? 1 : lag); K.z += (z - K.z) * (Math.abs(x - K.x) + Math.abs(z - K.z) > 30 ? 1 : lag); K.vx = v.v[0]; K.vz = v.v[2]; K.v = sp; K.y = v.p[1]; K.fx = sp > 3 ? v.v[0] : -v.m[6]; K.fz = sp > 3 ? v.v[2] : -v.m[8]; K.r = Math.max(v.halfTrack + 0.12, v.rig.w / 2); K.L = v.L; } else { K.vx = K.vz = K.v = 0; } }
+    { const K = this.known, lag = Math.min(1, dt / Math.max(dt, L.slow * 0.5)); if (this.fogged) { K.vx *= 0.97; K.vz *= 0.97; } else if (this.state === "chase") { K.x += (x - K.x) * (Math.abs(x - K.x) + Math.abs(z - K.z) > 30 ? 1 : lag); K.z += (z - K.z) * (Math.abs(x - K.x) + Math.abs(z - K.z) > 30 ? 1 : lag); K.vx = v.v[0]; K.vz = v.v[2]; K.v = sp; K.y = v.p[1]; K.fx = sp > 3 ? v.v[0] : -v.m[6]; K.fz = sp > 3 ? v.v[2] : -v.m[8]; K.r = Math.max(v.halfTrack + 0.12, v.rig.w / 2); K.L = v.L; } else { K.vx = K.vz = K.v = 0; } }
     if ((this.fieldT -= dt) <= 0) { this.fieldT = this.state === "chase" ? 0.45 : 2; this.roads.field(this.known.x, this.known.z); }
     // nobody's car is given more than it has, but they drive to your pace: a little quicker than you have lately gone
     this.pace = clamp(Math.max(13, this.fast) * L.pace + (this.state === "chase" ? 4 : 0), 15, 72);

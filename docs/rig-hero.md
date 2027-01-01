@@ -1283,12 +1283,10 @@ Jimny, Grenadier) and adds a third on the rest. Doubling torque as well as power
   `js/gadgets.js` hides them. The loader numbers repeated names (`Slasher_1`), so find them by prefix.
 - `js/gadgets.js` (`Gadgets`, made in `game.js` for a rig with `bond` or `jet`) adds one key to the action row, Q Branch
   or Weapons, that opens a panel of keys. DB5 (trimmed by the owner to six): ejector seat (overhead view for
-  four seconds), miniguns (about 130 rounds a second), oil slick (`world.slicks`;
-  `physics.js` cuts a tyre's grip to 28% on one, for 45 seconds, yours included), smoke, tyre slashers (push a rig
-  alongside away), mines. Removed on his word: machine guns, plates, rear shield, bumper rams, tracker, water jets, door phone,
+  four seconds), miniguns (about 130 rounds a second), oil slick, smoke, tire slashers and mines
+  (how those four work now: "The DB5's oil, smoke, mines and slashers", at the end). Removed on his word: machine guns, plates, rear shield, bumper rams, tracker, water jets, door phone,
   champagne; their model parts stay (shield hidden, plates fixed at BMT 216A). Tumbler: cannons, rockets, mines, stealth (lights out, sound
   down). Batpod: cannons, machine guns, grapple (a fast winch line fired 24 m ahead). Blasts shove rigs; nothing breaks.
-- Not done: other drivers online do not see or feel any gadget; mines and rockets leave no crater.
 - Reset Tumbler (action row, shown once the Batpod is out) puts a whole Tumbler back where the Batpod stands; Eject
   works again after it. The Batpod's tyres now also flip half a turn sideways on a slide, full lock above about 9 mph,
   or the handbrake in a turn (`podTo` in `physics.js`), one flip per event.
@@ -6139,3 +6137,30 @@ and whoever has been there longest sends all of it. A friend's report carries th
 number of the rig it holds, and that rig's own game does the lifting. Outside a derby a smash does not move a friend's rig.
 
 Checks: `tests/earth.mjs`, `digger-ui.mjs`, `digger-derby.mjs`, `digger-online.mjs`, and rows in `models.mjs` and `bodies.mjs`.
+
+## The DB5's oil, smoke, mines and slashers
+
+The owner, 2027-01-01: "I feel like the DB5's oil slick does not do much. It needs to make the environment much more slippery. And its mines
+... are they motion detecting or on a timer? Because they should probably be motion detecting. And I like the smoke screen to be effective.
+And the tire slasher things, those should do real damage. And pop tires." The mines had been on a 2.5 second timer. Every figure is ours.
+
+The rules are `js/slicks.js` (plain numbers, no drawing); `js/qbranch.js` lays and draws them, one `Laid` a game, whoever laid them
+(`laid(g)`; a computer's weapons pass their own small `g`, whose `real` is the game); `js/gadgets.js` works the keys.
+
+- **Oil.** Five seconds a press, a patch every 2.6 m that spreads to 3.3 m and stays a minute, 72 at most. A tire on it has a tenth of its
+  grip, and the tread stays greasy for some seconds after (`oilGrip`, wearing off as it rolls). From 45 mph a Jeep sheds 25 mph in 1.5 s dry and
+  4 on oil. It starts 2.6 m behind the tail, so the DB5's own tires stay off it, but it is as slippery for the DB5 if it comes back.
+- **Smoke.** Six seconds a press, clouds that hang 16 s. `hidden(world, a, b, me)` is asked by the demolition's drivers (they head for where they last saw you
+  and hold fire), the police (they lose sight, the helicopter too if you are in it), the T-Rex, and the aim assist. Computer drivers also slow down
+  in it. Whoever is inside somebody else's sees next to nothing (the veil); nobody is blinded by their own. It has its own clouds, not the
+  shared particles, which were too few to hide anything.
+- **Mines.** Armed after a second (a blinking red lamp), then they go off when a rig that is moving (over 0.5 m/s) comes within 1.7 m of its side:
+  friends, computers, police, race rivals and the city's own cars. Not the rig that laid it, nor its team, though the blast hurts them too.
+  Three at a time, a fourth replaces the oldest; they give up after two minutes, 45 s in a demolition.
+- **Slashers.** Ten times a second, each hub's cutter meets the nearest wheel of a rig within 60 cm. Where damage counts a Jeep's tire goes in about 0.4 s and it loses
+  about 40 of its 100 health in four seconds. With the Damage switch off a computer's tire still pops, and is up again after 25 s; a friend's rig goes by their own switch.
+
+**Friends** see and feel all of it: `TAIL` in `js/qbranch.js` adds bits to report place 38 (oil, smoke, cutters, a count of mines laid). The mine is set off in
+the game of whoever laid it, and the blast goes out like any other. The city's own cars take no notice of oil: they follow a line, not physics.
+
+Checks: `tests/db5-gadgets.mjs` (the rules), `db5-gadgets-ui.mjs [dir]` (in the game, with pictures), `db5-online.mjs` (two players), and the mine in `blasts.mjs`.

@@ -18,7 +18,7 @@
 //  - With friends each game works out what happens to its own rig, by its own switch, and tells the others (HarmLink). The computer rigs of a demolition go the derby's way, by the game that drives them.
 import { BEASTS } from "./beast-data.js";
 import * as THREE from "../vendor/three.module.min.js";
-import { Damage, PARTS, HELD, crash, ray, blasted, strike, local, turnIn } from "./derby-core.js";
+import { Damage, PARTS, HELD, crash, ray, blasted, strike, local, turnIn, slashed } from "./derby-core.js";
 import { HIT } from "./contact.js";
 import { DerbyLink } from "./derby-link.js";
 import { Scrap, wreckReady } from "./wreck.js";
@@ -160,7 +160,7 @@ export class Harm {
     const who = this.of(by); if (who && who.far) return false;      // (a friend's own game says what their rounds do)
     const h = ray(this.cars.filter(c => !c.far || c.r.seen), by, a, d); if (!h) return false; this.strike({ kind, by, veh: h.car.veh, power: this.brawl ? HELD[kind] : undefined, at: h.at, dir: d }); if (Math.random() < 0.5) this.scrap.sparks(a[0] + d[0] * h.t, a[1] + d[1] * h.t, a[2] + d[2] * h.t, kind === "cannon" ? 5 : 2); return true;
   }
-  slash(by, veh, s, dt) { for (const w of by.wheels) if (w.lx * s > 0) { const at = local(veh, w.cx + by.m[0] * s * 0.35, w.cy, w.cz + by.m[2] * s * 0.35, [0, 0, 0]); if (Math.abs(at[0]) < veh.halfTrack + 0.6 && Math.abs(at[2]) < veh.L / 2 + 0.2) this.strike({ kind: "slash", by, veh, power: dt, at, dir: [by.m[0] * s, 0, by.m[2] * s] }); } }
+  slash(by, veh, dt) { return slashed(by, veh, dt, s => this.strike(s)); }
   // (A friend's game sees the same blast come down, and works out what it does to them.)
   burst(kind, by, x, y, z) { blasted(this.cars.filter(c => !c.far), kind, by, x, Math.max(y, this.g.world.height(x, z) + 0.4), z, h => this.strike(h)); }
   strike(s) {
