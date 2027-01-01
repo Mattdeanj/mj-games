@@ -121,6 +121,7 @@
     "brick": true,
     "narrow": true,
     "cabs": 0.45,
+    "plazas": ["Park Avenue", "Pershing Square"],
     "parkfar": 330,
     "planted": [0.3, 0.55],
     "plant": 8.5,

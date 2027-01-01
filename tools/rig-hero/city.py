@@ -109,6 +109,8 @@ def bake(cid):
     cdir = os.path.join(B.CACHE, C["cache"]); os.makedirs(cdir, exist_ok=True)
     nodes, ways, rels = osm(C, cdir)
     W_, S_, E_, N_ = C["bbox"]
+    for nd, t in [v[:2] for v in ways.values()]:
+        if t.get("name") in C.get("plazas", []): t.pop("leisure", None)          # a paved square mapped as a park
 
     # ---- the street graph and the tour through it
     SW = C.get("streets", {}); WALK = C.get("walk", WALK_)
@@ -116,7 +118,7 @@ def bake(cid):
     def drivable(t):
         if t.get("area") == "yes" or t.get("tunnel") == "yes": return False
         if C.get("flat") and t.get("bridge") not in (None, "no") and t.get("name") not in ALSO: return False      # a street up on a viaduct has no place on a town drawn at one level
-        return t.get("highway") in DRIVE or (t.get("name") in ALSO and t.get("highway") in ("pedestrian", "service", "unclassified"))
+        return t.get("highway") in DRIVE or ((t.get("name") in ALSO or t.get("name") in C.get("plazas", [])) and t.get("highway") in ("pedestrian", "service", "unclassified"))
     streets = {k: v for k, v in ways.items() if drivable(v[1])}
     for k in C.get("drop", []): streets.pop(k, None)
     use = {}
