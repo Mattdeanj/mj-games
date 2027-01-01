@@ -4,6 +4,7 @@
 //
 // openTrip(app) is called by App.pickTrail in place of the list. It works for a plain run, a race, recovery jobs and a
 // split screen (app.mode), each with the places it can be driven in.
+import { mapsOf } from "./menu-parts.js";
 import { CampView } from "./camp.js";
 import { TripView, LEVELS, PLACE, levelOf } from "./trip-view.js";
 import { RATED, loadLand, readyLands } from "./land.js";
@@ -21,17 +22,18 @@ const NO_RACE = t => t.drag || t.arena || t.free || t.rally || t.ferry || t.id =
 const purpose = app => app.mode === "split" ? app.split.play : app.mode;
 export const drivable = (app, t) => t.built && !(purpose(app) === "jobs" && t.state === "TRK") && !(purpose(app) === "race" && (NO_RACE(t) || app.mode === "split" && t.id === "k30"));
 
-export function openTrip(app, want, places) {      // places: only the circuits, cities and the like
+export function openTrip(app, want, places) {
+  if (app.place === "race") places = true;      // places: only the circuits, cities and the like
   if (app._raceOnce) { app._raceOnce = false; if (app.mode === "race") app.mode = ""; }      // a race asked for on one trailhead's board was for that drive
-  const mode = app.mode, jobs = mode === "jobs", race = mode === "race", split = mode === "split", list = app.catalog.trails.filter(t => drivable(app, t) && (!places || t.state === "TRK")), by = id => list.find(t => t.id === id), done = t => !!(app.save.best[t.id] && app.save.best[t.id].time);
+  const mode = app.mode, jobs = mode === "jobs", race = mode === "race", split = mode === "split", list = mapsOf(app, app.catalog.trails.filter(t => drivable(app, t) && (!places || t.state === "TRK"))), by = id => list.find(t => t.id === id), done = t => !!(app.save.best[t.id] && app.save.best[t.id].time);
   const here = () => !!view && !view.dead && app.tripView === view;      // still this screen's picture: the next screen may have it by now
   let step = "map", trail = null, view = null, room = null, shown = "", stop = -1, tags = [], stops = [];
-  const title = split ? "Split screen: pick a trail" + (app.split.play === "jobs" ? " for the jobs" : app.split.play === "race" ? " to race" : "") : jobs ? "Recovery jobs: pick a trail" : race ? "Race: pick a trail" : places ? "Pick a place" : "Pick a trail";
+  const title = split ? "Split screen: pick a trail" + (app.split.play === "jobs" ? " for the jobs" : app.split.play === "race" ? " to race" : "") : jobs ? "Recovery jobs: pick a trail" : race ? places ? "Pick a track" : "Race: pick a trail" : places ? app.place === "race" ? "Pick a track" : "Pick a place" : "Pick a trail";
   const pic = el("div", "trip-pic"), over = el("div", "trip-over"), bar = el("div", "bar trip-bar"), head = el("h2", null, title), board = el("div", "trip-board"), info = el("div", "trip-info"); board.hidden = true;
   const whole = btn("Whole map", "key-small trip-whole", () => { view.lookAt(); }), toList = btn("List", "key-small trip-list", () => { app.save.tripList = true; app.persist(); app.trails(trail ? trail.state : places ? "TRK" : app.pickedState); }); whole.hidden = true;
-  const back = btn("Back", "key-small", () => step === "board" ? toLand() : step === "land" ? toMap() : race ? app.raceScreen() : split ? app.split.lobby() : app.trailsBack()); bar.append(back, head, whole, toList);
+  const back = btn("Back", "key-small", () => step === "board" ? toLand() : step === "land" ? toMap() : race && app._viaRivals ? app.raceScreen() : split ? app.split.lobby() : app.trailsBack()); bar.append(back, head, whole, toList);
   const camp = app.takeCamp();      // the home screen's picture, if it is up: the camera only has to lean in (js/camp.js)
-  const sheet = app.show(info); sheet.classList.add("trip-sheet"); app.menu.classList.add("trip"); app.menu.dataset.depth = race || split || app._viaGarage ? 2 : 1; app.menu.prepend(pic, over, bar, board);
+  const sheet = app.show(info); sheet.classList.add("trip-sheet"); app.menu.classList.add("trip"); app.menu.dataset.depth = race && app._viaRivals || split || app._viaGarage ? 2 : 1; app.menu.prepend(pic, over, bar, board);
   const go = (s, focus) => { step = s; app.menu.dataset.step = s; room = null; board.hidden = true; over.innerHTML = ""; tags = []; stops = []; head.textContent = s === "map" ? title : trail.name; whole.hidden = true; if (focus && document.body.classList.contains("pad")) { const f = focus(); if (f) f.focus({ preventScroll: true }); } };
   // the part of the picture the menu leaves free
   const clear = () => { if (room) return room; const m = app.menu.getBoundingClientRect(), b = bar.getBoundingClientRect(), s = sheet.getBoundingClientRect(), top = b.bottom - m.top; if (!m.width) return [0, 0, 1, 1]; const side = s.height && s.width < m.width * 0.8, foot = s.height && !side ? s.top - m.top : m.height; const w = side ? s.left - m.left : m.width; return room = [0, top, Math.max(40, w), Math.max(40, foot - top)]; };
@@ -73,7 +75,7 @@ export function openTrip(app, want, places) {      // places: only the circuits,
   const flag = el("span", "pin-name stop-name"); flag.setAttribute("aria-hidden", "true");
 
   // ---------------------------------------------------------------- the board at the trailhead
-  const plan = { night: false, friends: false, rivals: race ? app.save.race.n : 0 }, S = app.settings;
+  const plan = { night: false, friends: false, rivals: race || app.place === "race" && !split ? app._raceSave().n : 0 }, S = app.settings;
   const sky = t => ({ time: S.time, weather: S.weather, night: plan.night && !t.arena });
   const toBoard = t => {
     go("board"); board.innerHTML = ""; const rows = el("div", "board-rows"), foot = el("div", "board-foot"), online = !split && !jobs && !race && !!serverBase(app.params), racing = !split && !jobs && !NO_RACE(t); if (!racing) plan.rivals = 0; if (!online) plan.friends = false;
@@ -82,7 +84,7 @@ export function openTrip(app, want, places) {      // places: only the circuits,
       row("Weather", [["clear", "Clear"], ["overcast", "Overcast"], ["rain", "Rain"], ["snow", "Snow"]], S.weather, v => { S.weather = v; });
       row("Time of day", [["trail", "Usual"], ["morning", "Morning"], ["noon", "Noon"], ["golden", "Golden hour"], ["dusk", "Dusk"], ...(split || t.arena ? [] : [["night", "Night"]])], plan.night ? "night" : S.time, v => { plan.night = v === "night"; if (!plan.night) S.time = v; });
       if (online) row("Who's coming", [[false, "Just me"], [true, "With friends"]], plan.friends, v => { plan.friends = v; if (v) plan.rivals = 0; }, plan.friends ? ["Next you open a room and give your friends its code.", racing ? "The Race key on the trail starts a race between you." : ""] : null);
-      if (racing && !plan.friends) { const R = app.save.race; row("Race", [...(race ? [] : [[0, "No race"]]), ...[...new Set([1, 3, 5, 7, app.maxRivals(), ...(app.save.race.n ? [app.save.race.n] : [])])].filter(n => n <= app.maxRivals()).sort((a, b) => a - b).map(n => [n, n + (n > 1 ? " rivals" : " rival")])], plan.rivals, v => { plan.rivals = v; if (v) R.n = v; }, plan.rivals ? [plan.rivals > 3 ? "A grid of " + (plan.rivals + 1) + ", and you start in the middle of it." : "Against " + R.cars.slice(0, plan.rivals).map(c => RIG[c.rig].name).join(", ") + ".", "Set them up under Race on the home screen."] : null); if (plan.rivals) row("Rivals", Object.values(RIVALS).map(l => [l.id, l.name]), R.level, v => { R.level = v; }); }
+      if (racing && !plan.friends) { const R = app.save.race; row("Race", [...(race ? [] : [[0, "No race"]]), ...[...new Set([1, 3, 5, 7, app.maxRivals(), ...(app.save.race.n ? [app.save.race.n] : [])])].filter(n => n <= app.maxRivals()).sort((a, b) => a - b).map(n => [n, n + (n > 1 ? " rivals" : " rival")])], plan.rivals, v => { plan.rivals = v; if (v) R.n = v; }, plan.rivals ? [plan.rivals > 3 ? "A grid of " + (plan.rivals + 1) + ", and you start in the middle of it." : "Against " + R.cars.slice(0, plan.rivals).map(c => RIG[c.rig].name).join(", ") + ".", "Set them up under Rivals in the racing menu."] : null); if (plan.rivals) row("Rivals", Object.values(RIVALS).map(l => [l.id, l.name]), R.level, v => { R.level = v; }); }
       foot.append(btn(plan.friends ? "Open a room" : plan.rivals ? "Race" : jobs ? "Take the call" : "Drive", "key-amber board-go", () => start(t, true))); if (f) { const k = board.querySelector('[data-opt="' + f + '"]'); if (k) k.focus({ preventScroll: true }); } };
     board.append(rows, foot); const full = () => { const was = plan.rivals, vis = board.style.cssText; if (racing && !plan.friends) plan.rivals = 3; draw(); board.hidden = false; board.style.cssText = "visibility:hidden;left:0;top:0;width:" + clear()[2] * (clear()[2] > 700 ? 0.84 : 0.94) + "px"; const h = board.offsetHeight; board.hidden = true; board.style.cssText = vis; plan.rivals = was; draw(); return h; }, need = full();      // as high as it gets with every row out
     board.classList.toggle("flat", !view); const id = t.id; if (!view) { board.hidden = false; return; }

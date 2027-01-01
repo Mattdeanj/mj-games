@@ -293,8 +293,8 @@ export class Hud {
     const g = this.g, v = g.veh, km = g.settings.units === "km";
     this.speed.textContent = Math.round((g.flies ? Math.hypot(v.v[0], v.v[2]) : Math.abs(v.fwdSpeed)) * (km ? 3.6 : 2.237));
     { const r = g.flies ? Math.round(Math.max(0, v.tracks.clear) * (km ? 1 : 3.281) / (v.tracks.clear > 30 ? 10 : 1)) * (v.tracks.clear > 30 ? 10 : 1) + (km ? " m up" : " ft up") : (v.kit.ranges.length > 1 ? v.tc : v.tc === "2H" ? "RWD" : "AWD") + (v.stalled > 0 ? " · stalled" : ""); if (r !== this._range) { this._range = r; this.range.textContent = r; } }      // the gear is on the rev readout under it
-    this.time.textContent = fmtTime(g.clock);
-    const left = Math.max(0, g.world.length - g.s) / 1609.34; if (!g.jobs && !g.heist) this.dist.textContent = g.race && g.race.state !== "idle" ? g.race.line(km) : g.rally ? g.rally.line(km) : (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
+    if (g.cruise) this.time.hidden = true; else this.time.textContent = fmtTime(g.clock);
+    const left = Math.max(0, g.world.length - g.s) / 1609.34; if (!g.jobs && !g.heist) this.dist.textContent = g.cruise ? "Free drive" : g.race && g.race.state !== "idle" ? g.race.line(km) : g.rally ? g.rally.line(km) : (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";
     const secs = g.world.sections, obs = secs || g.world.obstacles;
     if (g.heist) { /* its own bar (js/heist.js) */ }

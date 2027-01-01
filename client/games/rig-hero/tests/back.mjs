@@ -18,7 +18,7 @@ await page.addInitScript(PAD); await page.addInitScript(() => { if (!localStorag
 await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) && this.className === "rig-live" ? null : g.call(this, t, ...a); }; });
 await page.goto("about:blank"); await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh && window.__rh.state === "menu", null, { timeout: 60000 }); await page.evaluate(() => { if (window.RH_OPENING) window.RH_OPENING.end(); });
 const settled = () => page.waitForFunction(() => { const b = window.__rh.back; return !b.wait && b.level() === b.at; });
-const where = () => page.evaluate(() => { const a = window.__rh, m = a.menu, h = e => e && e.querySelector("h2") ? e.querySelector("h2").textContent : ""; if (a._loading) return "loading"; if (a.game && m.hidden) return a.sheet.hidden ? "driving" : "sheet:" + h(a.sheet); return (m.classList.contains("camp") ? "home" : m.classList.contains("shop") ? "garage " + (m.classList.contains("at-shop") ? "shop" : "lot") : m.classList.contains("trip") ? "trip " + m.dataset.step : h(m)) + (a.sheet.hidden ? "" : " + " + h(a.sheet)); });
+const where = () => page.evaluate(() => { const a = window.__rh, m = a.menu, h = e => e && e.querySelector("h2") ? e.querySelector("h2").textContent : ""; if (a._loading) return "loading"; if (a.game && m.hidden) return a.sheet.hidden ? "driving" : "sheet:" + h(a.sheet); return (m.classList.contains("camp") ? { crawl: "home", race: "racing", derby: "demolition" }[a.place] : m.classList.contains("shop") ? "garage " + (m.classList.contains("at-shop") ? "shop" : "lot") : m.classList.contains("trip") ? "trip " + m.dataset.step : h(m)) + (a.sheet.hidden ? "" : " + " + h(a.sheet)); });
 const tap = async t => { const k = page.locator("#sheet:not([hidden]) button:visible, #menu button:visible").getByText(t, { exact: true }).first(); await k.scrollIntoViewIfNeeded(); await k.tap(); };
 const key = () => page.evaluate(() => { const b = window.__rh.back, k = b.key(b.scope()); if (!k) return null; k.scrollIntoView({ block: "nearest" }); const r = k.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
 const WAYS = {
@@ -28,9 +28,9 @@ const WAYS = {
   "the phone's back": () => page.evaluate(() => history.back()),
 };
 const reach = async (want, say) => { await page.waitForFunction(() => !window.__rh._loading, null, { timeout: 180000 }); for (let i = 0; i < 60; i++) { if (await where() === want) { await settled(); return; } await page.waitForTimeout(50); } assert.equal(await where(), want, say); };
-const home = async () => { await page.evaluate(() => { window.__rh.closeSheet(); window.__rh.home(); }); await reach("home", "home"); };
+const home = async () => { await page.evaluate(() => { window.__rh.closeSheet(); window.__rh.place = "crawl"; window.__rh.home(); }); await reach("home", "home"); };
 const list = v => page.evaluate(v => { window.__rh.save.tripList = v; }, v), tile = t => page.locator("#menu .tile, #sheet .tile").filter({ hasText: t }).first().tap();
-const mods = () => tap("Mods and gear"), garage = async () => { await tile("Garage"); await reach("garage lot"); }, ways = async t => { await tap("Ways to play"); await tile(t); };
+const mods = () => tap("Mods and gear"), garage = async () => { await tile("Garage"); await reach("garage lot"); }, menu = async t => { await tap(t); await reach(t.toLowerCase()); };
 // [name, how to get there, what each Back shows]
 const PATHS = [
   ["settings", () => tile("Settings"), ["home"]],
@@ -41,9 +41,12 @@ const PATHS = [
   ["the shop", async () => { await garage(); await mods(); }, ["garage lot", "home"]],
   ["trails by way of the garage", async () => { await list(true); await garage(); await tap("Continue to trails"); }, ["garage lot", "home"]],
   ["trails", async () => { await list(true); await tile("Trails"); }, ["home"]],
-  ["a rival's shop", async () => { await ways("Race"); await tap("Change rig and setup"); await mods(); }, ["garage lot", "Race", "home"]],
-  ["the race's trails", async () => { await list(true); await ways("Race"); await tap("Pick a trail"); }, ["Race", "home"]],
-  ["your rig for the derby", async () => { await ways("Demolition derby"); await tap("Change your rig"); }, ["Demolition derby", "home"]],
+  ["a rival's shop", async () => { await menu("Racing"); await tile("Rivals"); await tap("Change rig and setup"); await mods(); }, ["garage lot", "Race", "racing", "home"]],
+  ["the events", async () => { await menu("Racing"); await tile("Events"); }, ["racing", "home"]],
+  ["the rivals, from the events", async () => { await menu("Racing"); await tile("Events"); await page.locator(".event-say .key").tap(); }, ["Pick your event", "racing", "home"]],
+  ["the racing menu's garage", async () => { await menu("Racing"); await tile("Garage"); await reach("garage lot"); }, ["racing", "home"]],
+  ["the arenas", async () => { await menu("Demolition"); await tile("Arena"); }, ["demolition", "home"]],
+  ["your rig for the derby", async () => { await menu("Demolition"); await tile("Rivals"); await tap("Change your rig"); }, ["Demolition derby", "demolition", "home"]],
   ["the convoy rig", async () => { await garage(); await mods(); await page.selectOption(".convoy-pick select", { index: 2 }); await tap("Gear and mods"); }, ["garage shop", "garage lot", "home"]],
 ];
 if (process.env.LIVE) PATHS.push(["a trail's board", async () => { await list(false); await tile("Trails"); await reach("trip map"); await page.locator('.trip-card[data-id="t34"]').tap(); await reach("trip land"); await tap("To the trailhead"); await reach("trip board"); }, ["trip land", "trip map", "home"]]);
