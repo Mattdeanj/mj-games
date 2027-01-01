@@ -2613,7 +2613,7 @@ over to demolition. And then we can tailor those menus more to each of the three
   the Tumbler has its place, so there are never two of the same. They do not follow the opponents you picked. Places are in metres there; a bigger rig of yours pushes them outward.
   They come from `models/<id>-menu.glb` (`tools/rig-hero/menu-cars.py`, run it again after such a car's model changes), reflect the set and not the 14 MB studio, and are joined into a few
   pieces (`settle`). The Blazer is folded by the derby's own `js/wreck.js` (`beat`). Medium at 393x852, before and after: racing 197 and 176 draws, demolition 179 and 161, heist 132 and
-  165 (it had no second car); triangles 293,000 and 261,000, 429,000 and 433,000, 199,000 and 267,000. `tests/menu-memory.mjs` shows the same memory as before.
+  153 (it had no second car); triangles 293,000 and 261,000, 429,000 and 433,000, 199,000 and 250,000. `tests/menu-memory.mjs` shows the same memory as before.
 - **Free drive** (`app.cruise`, `game.cruise`): "nothing against the clock, no rivals. It's just you driving". No clock, splits, finish or convoy rig; a
   circuit goes round and round, both ways; the rally stage has no start control.
 - **Demolition:** arena and way to win from the lists in `js/derby-picks.js` (`app.arenaSheet(after)`, `app.gameSheet(after)`), kept in `save.derby.arena` and `.game`.
