@@ -1632,7 +1632,7 @@ In Salt Lake City (k20) or Boston (k21), alone, in any rig. `app.heistScreen()` 
 
 **How one goes.** You start by one of the city's sights, the gold is by another one 240 to 850 m off. Stand within 7 m for 2.6 seconds and it is loaded. The alarm goes, and for the first 24 to 45 seconds the police always know where you are. After that, four seconds without a police car or the helicopter seeing you (real lines of sight between the buildings) makes them search round where you were last, and a bar fills: 14 to 19 seconds, more at a high heat, a half faster while you stand still. Full is away. Two more piles are about the city; each one adds to the haul and to the heat. Under 2 m/s with a police car within reach fills the arrest bar (7, 6 or 3.5 seconds, faster with more of them).
 
-**Heat** (`HEAT` in `js/police.js`) climbs with time, wrecked cars and more gold: patrol cars; a faster pursuit car; roadblocks; heavy SUVs and spike strips; the helicopter. Easy stops at 4, so it never has the helicopter, except when you fly, which brings it at any heat. The helicopter has 70 seconds of fuel, flies over the roofs, and can be sent home by weapons. Spikes take the air out of the tires for a while; tracks, legs and rotors do not mind them.
+**Heat** (`HEAT` in `js/police.js`) climbs with time, wrecked cars and more gold: a patrol Charger and a patrol Explorer; a faster pursuit Charger; roadblocks; armored Explorers and spike strips; the helicopter. Easy stops at 4, so it never has the helicopter, except when you fly, which brings it at any heat. The helicopter has 70 seconds of fuel, flies over the roofs, and can be sent home by weapons. Spikes take the air out of the tires for a while; tracks, legs and rotors do not mind them.
 
 **How the police drive.** Each car is a real `Vehicle` with the same physics as yours, on the city's own street graph (`Roads`, from `data/<city>/city.json`; `clear` finds which side of a street is free of posts and trees). They take places round you (behind, ahead, the sides), tap the back corner, stand in the way head-on, slow for bends by their level, and back out when stuck. One that is wrecked, or left well behind, is replaced by another from a street you cannot see. Levels differ in the drivers, not in the cars' physics.
 
@@ -1640,7 +1640,7 @@ In Salt Lake City (k20) or Boston (k21), alone, in any rig. `app.heistScreen()` 
 
 **What it costs.** About 0.2 ms of physics a step for each car (Node). Low draws and drives at most three cars at a time, phones four. `dispose` lets go of all of it.
 
-The cars, badges and departments ("Wasatch Metro", "Harbor District") are made up; nothing is taken from another game or a real department.
+**The cars** are Dodge Chargers and Ford Explorers (owner, 2027-01-01: "these cop cars should be Dodge Chargers and the Ford Explorers"): `js/cop-cars.js` draws both at their real sizes, by eye; `js/police-model.js` adds the lights, wheels and lettering and picks the livery (black and white in Salt Lake City, white with a blue band in Boston, the pursuit cars dark). Their sizes and weights for the physics are in `COPS`. How the bodies are made: "The city's cars" below. The departments ("Wasatch Metro", "Harbor District") are made up.
 
 Checks: `node tests/heist.mjs [cities] [rigs]` runs whole chases without a browser with a stand-in driver (`N=3 LEVEL=easy,medium,hard`); `node tests/heist-ui.mjs [phone|short|side|desk]` plays it on phone and desktop screens. The stand-in knows the streets but no tricks: over 36 chases it got away from every one on Easy, from about three in five that ended on Medium, and from about one in five on Hard. It is a guess at an ordinary player.
 
@@ -1660,6 +1660,16 @@ Night on the Amazon mud road with a wild T-Rex after you. Get down 2.7 miles of 
 **A wild animal** is a `Vehicle` with `v.wild = true`, kept out of `game._rigs()`: its own rules decide who it hits, and `Hunt._happened` only makes the noise, the dust and the shake for it.
 
 **Checks.** `node tests/hunted.mjs` (the ground on three seeds, then whole hunts with a stand-in driver; `N=`, `LEVEL=`, `GROUND=1`, `LOG=1`, a list of rigs; about 10 s a hunt), `tests/hunted-ui.mjs [phone|short|side|desk]` (camp to result sheet; `SHOT=dir`), `tests/hunted-online.mjs` (two in a room). The stand-in gets away in a Jeep nearly always on Easy, most times on Medium and one time in five on Hard; a low rear-drive car has it much harder. It is a guess at a player: nobody has played it by hand yet, the sounds have not been listened to, and no real phone has run it.
+
+## The city's cars (`js/car-shape.js`, `js/street-cars.js`, `js/city-cars.js`; owner, 2027-01-01: "the regular cars are incredibly basic and not good looking")
+
+Everything on a street that is not a rig is worked out in code when a place loads; there are no model files, so nothing is downloaded and the phone copy only gains a few kilobytes.
+
+- **`js/car-shape.js`** is the method. `Body.shell` wraps a skin round the sides, nose and tail from a few curves (side view, plan, cross-section) and closes it over the top; a car is two shells, body and cabin. `cut` then cuts an outline (window, lamp, grille, gap, wheel arch) into the skin from the side, front, back or top, or measured round the corner (`wrap`, `tail`), and can sink it (`push`). The corners keep the smooth light of the body, so edges are crisp and panels still shine as one. `pod`, `block`, `rod`, `slab` are bolt-on pieces, `wheel` the wheels, `decal` a piece of skin for lettering.
+- **`js/street-cars.js`**: seven bodies with no maker's badge, in the three sizes traffic and physics know (`SIZE`): sedan, hatch | crossover, big SUV, minivan | crew-cab pickup, work van. A new one is a row in `KIND` and a face in `FACE`.
+- **Three levels** (`lv`): 2 up close (16,000 to 19,000 triangles), 1 down the street (7,000 to 9,000), 0 far off (1,000 to 1,200). `REACH` in `js/city-cars.js` says how near and how many: a computer draws up to 14 at level 2 and 56 at level 1, a phone 18 at level 1 and none at 2, Low 6 at level 1. `Parked` keeps far cars in squares of four shapes at most and takes the nearest out; `Moving` draws the traffic, with wheels that turn and brake lights (`drive`).
+- **Cost**, Boston on Medium, four places on the route, before to after: about 30% more triangles on a computer, 20% on a phone, 30% on Low, and 5 to 10% more draw calls. Loading took under half a second more here. Not timed on a real phone.
+- Race days and the desert town use the same bodies through `cityCar`.
 
 ## Damage anywhere, and trail repair (`js/harm.js`, `js/damage-ui.js`; owner, 2026-12-28: "a selectable option anywhere in the game that is normally off", "when you hold trail repair, let's have me get out of the car and fix whatever's broken")
 

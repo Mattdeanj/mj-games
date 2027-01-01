@@ -10,7 +10,7 @@ import { wheelSpray } from "./scenery.js";
 import { POCKET } from "./quality.js";
 
 export { POLICE_LEVELS };
-export const CITIES = { k20: { name: "Salt Lake City", dept: "WASATCH METRO", sub: "wide streets, room to run" }, k21: { name: "Boston", dept: "HARBOR DISTRICT", sub: "narrow streets, tight corners" } };
+export const CITIES = { k20: { name: "Salt Lake City", dept: "WASATCH METRO", sub: "wide streets, room to run" }, k21: { name: "Boston", dept: "HARBOR DISTRICT", style: "east", sub: "narrow streets, tight corners" } };
 const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");
@@ -29,7 +29,7 @@ export class Heist {
   async load() {
     const g = this.g, low = g.settings.quality === "low"; this.low = low;
     const c = this.chase = new Chase({ level: this.setup.level, city: g.city, world: this.w, data: g.city.data, seed: this.setup.seed, most: low ? 3 : POCKET ? 4 : 5, safe: !!g.settings.kid, me: () => g.veh, say: (k, x) => this._told(k, x) });
-    this.kit = new PoliceKit({ low, name: (CITIES[g.trailId] || {}).dept, night: g.city.night }); this.things = []; c.ready = c.roads.edges.length > 0;
+    this.kit = new PoliceKit({ low, name: (CITIES[g.trailId] || {}).dept, style: (CITIES[g.trailId] || {}).style, night: g.city.night }); this.things = []; c.ready = c.roads.edges.length > 0;
     this._gold(); if (g.markers) g.markers.hide(); if (g.city.arrows) g.city.arrows.visible = false; g.city.told = true;      // (the city's own tour, its arch and its arrows, is not what you follow here)
   }
   // the rig stands on its start: pick where the gold is
@@ -75,10 +75,10 @@ export class Heist {
   }
 
   // ---------------------------------------------------------------- once a drawn frame
-  sync(dt) {
+  sync(dt) { if (this.kit) this.kit.night.value = this.g.city.night;
     const g = this.g, c = this.chase, cam = g.camera.position, shadow = g.settings.quality !== "low", seen = new Set(); if (g.paused && this.siren) { const t = this.sc.currentTime; for (const v of this.siren) v.v.gain.setTargetAtTime(0, t, 0.03); this.rotor.v.gain.setTargetAtTime(0, t, 0.03); }      // (nothing wails over the menu)
-    for (const q of c.cops) { let m = this.models.get(q); if (q.out) { if (m) m.show(false); continue; } if (!m) this.models.set(q, m = new CopCar(this.kit, q.kind, g.scene, shadow)); m.show(Math.hypot(q.veh.p[0] - cam.x, q.veh.p[2] - cam.z) < 420); if (!q.wreck !== m.on) m.light(!q.wreck); if (m.root.visible) m.sync(q.veh, dt); }
-    for (const b of c.blocks) { for (const q of b.cars) { seen.add(q); let m = this.parked.get(q); if (!m) this.parked.set(q, m = new CopCar(this.kit, q.kind, g.scene, shadow)); m.park(q, this.w); } if (b.strip) { seen.add(b); if (!this.strips.has(b)) this.strips.set(b, spikeStrip(this.kit, g.scene, b.strip, this.w)); } }
+    for (const q of c.cops) { let m = this.models.get(q); if (q.out) { if (m) m.show(false); continue; } if (!m) this.models.set(q, m = new CopCar(this.kit, q.kind, g.scene, shadow)); { const d = Math.hypot(q.veh.p[0] - cam.x, q.veh.p[2] - cam.z); m.show(d < 420); m.far(d); } if (!q.wreck !== m.on) m.light(!q.wreck); if (m.root.visible) m.sync(q.veh, dt); }
+    for (const b of c.blocks) { for (const q of b.cars) { seen.add(q); let m = this.parked.get(q); if (!m) this.parked.set(q, m = new CopCar(this.kit, q.kind, g.scene, shadow)); m.park(q, this.w); m.far(Math.hypot(q.p[0] - cam.x, q.p[2] - cam.z)); } if (b.strip) { seen.add(b); if (!this.strips.has(b)) this.strips.set(b, spikeStrip(this.kit, g.scene, b.strip, this.w)); } }
     for (const M of [this.parked, this.strips]) for (const [q, m] of M) if (!seen.has(q)) { m.dispose(); M.delete(q); }
     if (c.chop) { if (!this.bird) this.bird = new PoliceChopper(this.kit, g.scene, this.low); this.bird.root.visible = true; this.bird.sync(c.chop, [c.known.x, 0, c.known.z], this.w, dt, this.kit.night.value = g.city.night || 0); } else if (this.bird) { this.bird.root.visible = this.bird.beam.visible = this.bird.pool.visible = false; }
   }
