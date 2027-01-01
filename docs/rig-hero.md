@@ -3822,7 +3822,7 @@ carrying twelve mods, with and without the switch.
 
 ## Racing (`js/race.js`, `js/race-core.js`, `js/race-driver.js`; owner, 2026-12-25)
 
-Asked for: a race mode against one to three computer drivers or friends, three levels for all the computer drivers
+Asked for (the field has since grown, see "A full grid" below): a race mode against one to three computer drivers or friends, three levels for all the computer drivers
 together, rivals that drive every obstacle and can only be put back on the trail, the player's usual keys (skip, map)
 left alone, and a rig with its own gear cards and mods for each rival and for the convoy rig.
 
@@ -3914,6 +3914,36 @@ A Hard rival starting behind slower rigs lost a third of its time on paved roads
 | races won, of 12 | 4 | 12 |
 
 What is left is the first 200 m, where three rigs side by side fill the road.
+
+### A full grid, and rivals with a character (`js/rivals.js`, `js/rival-far.js`; owner, 2026-12-31)
+
+Asked for: "a full grid: 12 cars on the computer and about 8 on phones, instead of 4" and "rivals with personality: named drivers
+who block, dive in late or crack under pressure, and who remember if you wrecked them".
+
+- **How many.** `MAX_RIVALS` 11, `POCKET_RIVALS` 7 (a touch screen), `SPLIT_RIVALS` 5 (two drivers on one screen). A save from before
+  starts at the full grid once (`race.grid`). Up to three rivals you start at the front as before, above that in the middle
+  (`yourSlot`), and a big grid stands far enough up the road that the sign over the trailhead is behind you (`gridSlot`).
+- **Who.** `DRIVERS`: eleven invented people with a colour (their rig's paint, but not on a rig known by its own: `OWN_PAINT`), a few
+  lines, and numbers for `block`, `dive`, `nerve`, `grudge` and `pace` (3% either way). `save.race.cars[k].who` says who sits in
+  which rig; Swap driver on a card changes it. Off-road mix, Sports cars and All like mine set every rival's rig at once.
+- **How it shows.** A `Temper` beside each `RaceDriver` moves its lane (`lane`), its brakes (`late`) and its foot (`gas`); without one
+  a driver is as it was (Kid controls, the strip, `tests/race.mjs`). Blocking is one move at a time, never across a rig that is alongside.
+  A dive is the inside of a bend with the brakes 10 to 26% late. A mistake comes after 4 to 20 s with a rig on its tail (`nerve`, longer on
+  Hard): wide and off the gas on a road, over to one side on a trail. In a city and off the road there is no diving or leaning.
+  Levels set how much of it there is (`LV`), never more speed.
+- **A grudge.** `Race._met` decides whose doing a hit was (from behind, or the one moving across); going off within 5 s of it is a wreck
+  (`_wreck`). An angry driver always covers you, goes for your inside and leans on your doors on a straight below 85 mph, a second at a
+  time. `save.rivals` keeps grudge, wrecks and who beat whom; a grudge halves with every race you leave that driver alone. Leaving a
+  race early does not wipe it. What they say follows the Announcements switch.
+- **Queues.** In a field of more than four (`crowd`), a rig leaves room behind one that is stopped on an obstacle, and waiting there is not being stuck. One that is
+  put back with somebody standing behind it is set down past the spot and held, as after three tries. Over the line, a rig is taken off the
+  road after 4 s so that the next can finish.
+- **What it costs.** A full model is about 75 to 120 drawing calls with its shadow, one from `FarRig` about 11: its body packed into a few pieces of 7,000 to
+  25,000 triangles. The nearest 5 within 55 m wear the full one (2 within 28 m on a phone); what is not shown is out of the scene. Driving eleven takes 2 to 3 ms a step here. Eight rigs on a phone hold
+  220 MB of graphics memory on t17, four held 218; the page's own arrays went from 90 to 111 MB.
+- **Checks.** `node tests/race-grid.mjs [trails]` (whole fields, then who blocks, cracks and pays back; `""` for only the second part,
+  `ONLY=1` for only the first), `tests/race-ui.mjs`, `tests/split-modes.mjs race`, `RACE=t17 GRID=7 node tests/memory.mjs`.
+- Not done or not known: never tried on a real phone. On a narrow trail the last of twelve takes about twice as long as the first. Rivals do not hold grudges against each other. Online races are people only.
 
 ## Steering in soft ground without the gas (hourly run 34, 2026-12-25)
 Snow, sand, mud and water hold a rig back because the tire has to push them out of its way. That push lands on the

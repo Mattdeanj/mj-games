@@ -111,7 +111,7 @@ async function jobs() {
 }
 
 async function race() {
-  console.log("Computer rivals"); const T = await open(2, { play: "race" }, { race: { n: 2, level: "easy", end: "short", cars: [] } }), { page } = T; await T.press(0, 0); await T.press(1, 0);
+  console.log("Computer rivals"); const T = await open(2, { play: "race" }, { race: { grid: 1, n: 2, level: "easy", end: "short", cars: [] } }), { page } = T; await T.press(0, 0); await T.press(1, 0);
   check(await T.click(0, "^Rivals$") && await page.evaluate(() => /Split screen: the rivals/i.test(document.getElementById("menu").innerText)), "the join screen leads to the rivals"); await T.shot("r1-rivals"); await page.evaluate(() => [...document.querySelectorAll(".fit-key")].find(k => /^3/.test(k.textContent)).click()); await page.evaluate(() => [...document.querySelectorAll(".fit-key")].find(k => /^2/.test(k.textContent)).click());
   await T.click(0, "^Done$"); check(await page.evaluate(() => window.__rh.save.race.n === 2 && document.querySelectorAll(".split-seat.in").length === 2 && window.__rh.mode === "split"), "and back, both still in"); await T.shot("r2-join"); await T.click(0, "^Pick a trail$"); check(await page.evaluate(() => /to race/i.test(document.querySelector("#menu h2").textContent)), "the trail list is for a race");
   await T.go("t17"); await T.hold();
