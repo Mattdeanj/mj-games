@@ -7,16 +7,16 @@ export const SEATS_N = 4;
 // cut: of what you get away with · skill: on the first job · grow: with every job done · nerve: how seldom they panic, 1 never · fee: the bail · look: what the card says
 export const TIERS = [
   { id: "rookie", name: "Rookie", cut: 0.04, skill: 0.5, grow: 0.06, most: 0.9, nerve: 0.45, bail: 100000 },
-  { id: "pro", name: "Pro", cut: 0.08, skill: 0.75, grow: 0.03, most: 0.95, nerve: 0.9, bail: 250000 },
-  { id: "legend", name: "Legend", cut: 0.13, skill: 1, grow: 0, most: 1, nerve: 1, bail: 600000 }
+  { id: "pro", name: "Pro", cut: 0.07, skill: 0.75, grow: 0.03, most: 0.95, nerve: 0.9, bail: 250000 },
+  { id: "legend", name: "Legend", cut: 0.1, skill: 1, grow: 0, most: 1, nerve: 1, bail: 600000 }
 ];
 export const AWAY_JOBS = 3;      // jobs an arrested one sits out, if nobody pays
 
 // does: what the job is · gives(k): what this one is good for, in numbers · inside: seen at work in the building
 export const ROLES = {
-  driver: { id: "driver", name: "Driver", does: "Brings a second rig to you once the police have lost sight of you.", gives: k => (k >= 1 ? "Two swaps, each " : "One swap, ") + "about " + Math.round(12 - 9 * k) + " s after you slip away" },
+  driver: { id: "driver", name: "Driver", does: "Brings a second rig to you once the police have lost sight of you: the one you hid, or their own.", gives: k => (k >= 1 ? "Two swaps, each " : "One swap, ") + "about " + Math.round(12 - 9 * k) + " s after you slip away" },
   blocker: { id: "blocker", name: "Blocker", does: "Drives behind you and rams whoever follows.", gives: (k, p) => "In a " + p.car + ", hits " + (k >= 1 ? "like a wall" : k > 0.7 ? "hard" : "now and then") },
-  lookout: { id: "lookout", name: "Lookout", does: "Flies a drone over you and marks the police through buildings.", gives: k => "Sees " + pct(0.6 * k) + " farther, and they give up " + pct(0.16 * k) + " sooner" },
+  lookout: { id: "lookout", name: "Lookout", does: "Flies a drone over you and marks the police through buildings.", gives: k => "Sees " + pct(0.6 * k) + " farther, and they give up " + pct(1 - 1 / (1 + 0.35 * k)) + " sooner" },
   hacker: { id: "hacker", name: "Hacker", does: "Slows the alarm, turns the lights green and wipes the garage cameras.", gives: k => "The police are called " + Math.round(8 * k) + " s later" },
   safe: { id: "safe", name: "Safecracker", inside: true, does: "Gets the loot out sooner, and in one piece.", gives: k => pct(0.4 * k) + " less waiting, half the damage" },
   muscle: { id: "muscle", name: "Muscle", inside: true, does: "Carries more, and packs it so that it slows you less.", gives: (k, p, job) => (job === "museum" || job === "prison" ? "It" : more(k) + (more(k) > 1 ? " extra bags" : " extra bag") + ", and it") + " all weighs " + pct(0.5 * k) + " less" },

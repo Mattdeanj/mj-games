@@ -155,7 +155,7 @@ export class Game {
     this.cruise = !!app.cruise && !net && !app.seat && !mode;      // free drive (js/events.js): no clock, no rivals, no finish
     this.jobsMode = mode === "jobs";      // recovery jobs (js/recovery-jobs.js): the stuck rig takes the convoy rig's place
     this.raceSetup = mode === "race" && app.raceSetup ? app.main.raceSetup(!!app.seat) : null;      // racing (js/race.js): the rivals take the convoy rig's place
-    this.heistSetup = mode === "chase" && CITIES[trailId] && !net && !app.seat && app.heistSetup ? app.heistSetup() : net && HEISTS[trailId] && app.heistSetup ? { ...app.heistSetup(), seed: seedOf(net.code || "", net.leg | 0), crew: [], back: null } : null;      // the police chase (js/heist.js), in a city
+    this.heistSetup = mode === "chase" && CITIES[trailId] && !net && !app.seat && app.heistSetup ? app.heistSetup() : net && HEISTS[trailId] && app.heistSetup ? { ...app.heistSetup(), seed: seedOf(net.code || "", net.leg | 0), back: null } : null;      // the police chase (js/heist.js), in a city
     this.huntSetup = trailId === HUNT ? { level: "medium", ...(app.huntSetup ? app.huntSetup() : {}), seed: net ? seedOf(net.code || "", net.leg | 0) : 1 + Math.floor(Math.random() * 9999) } : null;      // Hunted (js/hunted.js): night on the mud road, with a T-Rex after you
     this.derbySetup = pit ? { cars: [], level: "medium", weapons: true, seed: 1 } : mode === "derby" && trailId === "k4" && !net && app.derbySetup ? app.derbySetup() : null;      // the demolition derby (js/derby.js), in a pit on the arena's ground
     this.convoyGear = app.convoyGear && RIG[convoyId] && app.convoyGear() ? new Set([...app.convoyGear(), ...(RIG[convoyId].comes || [])]) : null;                                  // the convoy rig's own gear and mods, when it has been given any
@@ -1261,7 +1261,7 @@ export class Game {
     for (const a of mine) { let d = 0; if (all.length > 1) for (const b of all) if (b !== a) d = Math.max(d, draftOf(a, b)); a.draft += (d - a.draft) * Math.min(1, dt * 4); }
     if (this.veh.draft > 0.45 && !this._draftSaid) { this._draftSaid = true; this.hud.tip("In the draft: less air to push, and less on the wings.", 3); }
   }
-  nextCamera() { this.setCamera(VIEW_ORDER[(VIEW_ORDER.indexOf(this.cam) + 1) % VIEW_ORDER.length]); }
+  nextCamera() { if (this.heist && this.heist.visit && this.heist.visit.next()) return; this.setCamera(VIEW_ORDER[(VIEW_ORDER.indexOf(this.cam) + 1) % VIEW_ORDER.length]); }
   setCamera(n) { this.cam = n; this.orbit = 0; this.camPitch = 0; this.hud.say(VIEWS[n].name + " view", 2); }
   centreCamera() { if (this.roams) this.camYaw = this.veh.heading(); else if (!this.orbit && !this.camPitch) return; this.orbit = 0; this.camPitch = 0; this.hud.say("View centred", 2); }
   get canTurn() { const V = VIEWS[this.cam]; return !!(V.orbit || V.look); }
@@ -1453,6 +1453,7 @@ export class Game {
     mend(this, dt);
     for (const c of this.rigs()) { c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
     this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt); if (this.heist) this.heist.sync(dt); if (this.hunted) this.hunted.sync(dt); if (this.derby) this.derby.sync(dt); if (this.harm) this.harm.draw(dt); if (this.brawl) this.brawl.draw(dt);
+    if (this.heist && this.heist.visit && this.heist.visit.draw()) return;      // inside with the crew: that room is the whole picture (js/heist-visit.js)
     this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw(); this.digs.draw(); this.hunt.draw(); if (this.gadgets && this.gadgets.draw) this.gadgets.draw();
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);

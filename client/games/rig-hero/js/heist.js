@@ -7,7 +7,7 @@ import { Chase } from "./heist-core.js";
 import { GADGETS, jobOf, JOBS } from "./heist-jobs.js";
 import { asMember, PEOPLE } from "./heist-crew.js";
 import { drawn } from "./camp.js";
-import { bag, cart, drone, garageDoor, hiddenRig, leapRamps, paintShop, piece, PrisonBus, PropKit, safeHouse, scaffold, sign, spot, tip, tramCar, TruckModel } from "./heist-props.js";
+import { bag, cart, crate, drone, garageDoor, hiddenRig, leapRamps, paintShop, piece, PrisonBus, PropKit, safeHouse, scaffold, sign, spot, tip, tramCar, TruckModel } from "./heist-props.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { RIG } from "./rigs.js";
 import { WEAPONS } from "./derby-core.js";
@@ -17,6 +17,9 @@ import { wheelSpray } from "./scenery.js";
 import { POCKET } from "./quality.js";
 import { groundOf } from "./net.js";
 import { CITIES } from "./heist-cities.js";
+import { Visit } from "./heist-visit.js";
+import { Actor, YOU } from "./heist-actor.js";
+import { loadFigure } from "./driver.js";
 
 export { POLICE_LEVELS };
 export { CITIES };
@@ -38,13 +41,13 @@ export class Heist {
     const g = this.g, low = g.settings.quality === "low"; this.low = low;
     const S = this.setup; this._gold(); this.kit = new PoliceKit({ low, name: (CITIES[groundOf(g.trailId)] || {}).dept, style: (CITIES[groundOf(g.trailId)] || {}).style, night: g.city.night }); this.props = new PropKit(low);
     { const b = S.crew.map(asMember).find(m => m && m.role === "blocker"); if (b && !this.online) { const r = RIG[PEOPLE[b.id].rig] || RIG["ford-bronco"]; this.mateArt = await loadRig(r, { low: true, kit: g.kit }).catch(e => (console.error(e), null)); } }
-    this._open(S); if (g.markers) g.markers.hide(); if (g.city.arrows) g.city.arrows.visible = false; g.city.told = true;      // (the city's own tour, its arch and its arrows, is not what you follow here)
+    this._open(S); await this.going; if (g.markers) g.markers.hide(); if (g.city.arrows) g.city.arrows.visible = false; g.city.told = true;      // (the city's own tour, its arch and its arrows, is not what you follow here)
   }
   make(o) { return new Chase(o); }
   // the chase itself, and everything that stands in the city for it
   _open(S) {
     const g = this.g, low = this.low, c = this.chase = this.make({ level: S.level, city: g.city, world: this.w, data: g.city.data, seed: S.seed, job: S.job, plan: S.plan, gadget: S.gadget, crew: S.crew, habits: S.habits, most: low ? 3 : POCKET ? 4 : 5, safe: !!g.settings.kid, me: () => g.veh, say: (k, x) => this._told(k, x) });
-    this.piles = new Map(); this.drawn = []; c.ready = c.roads.edges.length > 0; this._stage();
+    this.piles = new Map(); this.drawn = []; c.ready = c.roads.edges.length > 0; this._stage(); if (!c.shadow) { this.visit = new Visit(this); this.going = this.visit.make().catch(e => console.error(e)); }      // (the room they work in: js/heist-visit.js)
   }
   // the rig stands at the way in that was planned; or, back in another rig, where the last one was left
   place() { const g = this.g, c = this.chase, k = this.setup.back, a = k ? k.at : c.from(); if (a) { g.veh.place(a.x, a.z, a.h); g.veh.events.length = 0; g.veh._wall = null; g.camYaw = a.h; } c.begin(); if (k) { c.resume(k.chase); for (const q in k.run) g[q] = k.run[q]; this.setup.back = null; this.again = true; } }
@@ -60,7 +63,7 @@ export class Heist {
   _stage() {
     const c = this.chase, W = c.ways, P = this.props, w = this.w, h = this.h = (x, z) => w.coarse(x, z) + (w.shown ? w.shown(x, z, 8) : 0), put = (G, of) => { this.g.scene.add(G); this.drawn.push(G); if (of) G.userData.of = of; return G; }, J = c.job;
     for (const s of W.paint) put(paintShop(P, s, h)); for (const g of W.garages) for (const s of g) put(garageDoor(P, s, h)); this.frames = W.scaffolds.map(s => put(scaffold(P, s, h), s)); for (const l of W.leaps) put(leapRamps(P, l, h, (x, z) => W.height(x, z))); if (W.exit) put(safeHouse(P, W.exit, h)); if (W.swap && !this.setup.back) this.tarp = put(hiddenRig(P, W.swap, h));
-    if (J.id === "truck") this.truck = new TruckModel(this.kit, P, this.g.scene, !this.low); if (J.id === "tram") this.tram = J.cars.map((q, k) => put(tramCar(P, k))); if (J.id === "prison") this.bus = new PrisonBus(P, this.g.scene, J, h);
+    if (J.id === "truck") this.truck = new TruckModel(this.kit, P, this.g.scene, !this.low); if (J.id === "tram") this.tram = J.cars.map((q, k) => put(tramCar(P, k))); if (this.tram) loadFigure().then(M => { if (!M || this.chase !== c) return; const m = ["muscle", "safe", "inside"].map(r => c.who(r)).find(Boolean); this.hand = new Actor(M, m ? PEOPLE[m.id] : { ...YOU, top: "#5b6b48" }, this.tram[1], { shadow: !this.low }); this.toss = put(crate(P)); this.toss.scale.setScalar(0.5); this.toss.visible = false; }).catch(e => console.error(e)); if (J.id === "prison") this.bus = new PrisonBus(P, this.g.scene, J, h);
     this.light = this._light(); this.spots = new Map();
   }
   // the light over what you are after: you can see it from streets away
@@ -74,7 +77,7 @@ export class Heist {
   // ---------------------------------------------------------------- the game's clock
   step(dt) { this.chase.step(dt); }
   update(dt) {
-    const g = this.g, c = this.chase; c.update(dt); this.kit.tick(dt); this._show(dt); this._helpers(dt);
+    const g = this.g, c = this.chase; c.update(dt); this.kit.tick(dt); this._show(dt); this._helpers(dt); if (this.visit) this.visit.update(dt);
     for (const q of c.cops) { if (q.out) continue; const d = Math.hypot(q.veh.p[0] - g.veh.p[0], q.veh.p[2] - g.veh.p[2]); if (d < 60 && !this.low) wheelSpray(g.parts, q.veh, g.view.pal, dt, g.q * 0.5); if (q.wreck && d < 120) this._smoke(q, dt); }
     if (c.chop && c.chop.home && c.chop.hurt > 200) { const p = c.chop.p; if (Math.random() < dt * 22) g.parts.emit(p[0], p[1] + 1, p[2], 0, 1.5, 0, 0.12, 0.12, 0.12, 0.6, 0.9, 2.2, -0.6, 2); }
     this._sound(dt); if ((this._r -= dt) <= 0) { this._r = 0.1; this._radar(); this._bar(); }
@@ -98,6 +101,12 @@ export class Heist {
     const c = this.chase, g = this.g, k = c.over ? 0 : c.sk("lookout"), v = g.veh; if (!k && !this.fly) return; if (!this.fly) { this.fly = drone(this.props); g.scene.add(this.fly); this.drawn.push(this.fly); this.flags = []; this.flagM = this.props.keep(new THREE.SpriteMaterial({ map: this.props.keep(drawn(64, 64, x => { x.fillStyle = "#ff4d3d"; x.strokeStyle = "#0c0d0f"; x.lineWidth = 5; x.lineJoin = "round"; x.beginPath(); x.moveTo(10, 16); x.lineTo(54, 16); x.lineTo(32, 52); x.closePath(); x.stroke(); x.fill(); })), depthTest: false, depthWrite: false, transparent: true, opacity: 0.9, fog: false, toneMapped: false, sizeAttenuation: false })); this.fly.position.set(v.p[0], v.p[1] + 9, v.p[2]); }
     const F = this.fly, t = this.beat || 0, e = 1 - Math.exp(-dt * 2.5), a = CALM ? 0.8 : t * 0.12; F.visible = k > 0; F.position.x += (v.p[0] + Math.sin(a) * 7 - F.position.x) * e; F.position.z += (v.p[2] + Math.cos(a) * 7 - F.position.z) * e; F.position.y += (v.p[1] + 11 + (CALM ? 0 : Math.sin(t) * 0.3) - F.position.y) * e; if (Math.hypot(F.position.x - v.p[0], F.position.z - v.p[2]) > 60) F.position.set(v.p[0], v.p[1] + 11, v.p[2]); for (const r of F.userData.rotors) r.rotation.y += dt * 40;
     let n = 0; if (k && c.on) for (const q of c.cops) { if (q.out || q.wreck) continue; const d = Math.hypot(q.veh.p[0] - v.p[0], q.veh.p[2] - v.p[2]); if (d > 90 + 150 * k) continue; let s = this.flags[n++]; if (!s) { s = new THREE.Sprite(this.flagM); s.renderOrder = 20; s.scale.set(0.034, 0.034, 1); g.scene.add(s); this.flags.push(s); this.drawn.push(s); } s.visible = true; s.position.set(q.veh.p[0], q.veh.p[1] + 3.1, q.veh.p[2]); } for (; n < (this.flags || []).length; n++) this.flags[n].visible = false;
+  }
+  // Whoever is on the freight tram: picks a crate up, and throws it across so that it lands as it counts
+  _hand(dt) {
+    const J = this.chase.job, v = this.g.veh, A = this.hand, i = Math.max(1, J.near ? J.cars.indexOf(J.near) : this.handOn || 1), q = J.cars[i], dx = v.p[0] - q.p[0], dz = v.p[2] - q.p[2], s = dx * q.m[0] + dz * q.m[2] < 0 ? -1 : 1, x = s * 0.98, want = Math.max(-4, Math.min(4, dx * q.m[6] + dz * q.m[8])), jump = i !== this.handOn || s !== this.handSide; if (jump) { this.handOn = i; this.handSide = s; this.tram[i].add(A.group); A.put(x, want, 0); } A.floor = 0.86;
+    const z = A.at[1] + Math.max(-2.4 * dt, Math.min(2.4 * dt, want - A.at[1])), busy = !!J.near && J.left > 0 && Math.abs(J.slip) <= 2.6, k = busy ? J.load : 0, out = Math.max(0, (k - 0.5) * 2), C = this.toss; A.update(dt, { x, z, hold: k > 0.05 && !out, at: out && out < 0.5 ? [x + s * 0.9, 1.5 + 0.86, z] : null, face: -s * Math.PI / 2 }); A.group.visible = J.left > 0 || J.got > 0;
+    C.visible = k > 0.05; if (!C.visible) return; A.group.updateWorldMatrix(true, true); const P = C.position; A.in.getWorldPosition(P); P.y -= 0.25; if (out) { P.x += (v.p[0] - P.x) * out; P.z += (v.p[2] - P.z) * out; P.y += (v.p[1] + 0.5 - P.y) * out + Math.sin(out * Math.PI) * 1.3; } C.rotation.set(CALM ? 0 : out * 2.2, -q.yaw, 0);
   }
   _smoke(q, dt) { const g = this.g, v = q.veh, m = v.m, z = v.noseZ + 0.7; if (q.wreck < 20 && Math.random() < dt * 9) g.parts.emit(v.p[0] + m[6] * z, v.p[1] + 0.5, v.p[2] + m[8] * z, (Math.random() - 0.5) * 0.6, 1.4, (Math.random() - 0.5) * 0.6, 0.3, 0.3, 0.31, 0.45, 0.5 + Math.random() * 0.4, 2, -0.5, 1.6); }
   // What the rules say as they go, in words.
@@ -141,7 +150,7 @@ export class Heist {
   // ---------------------------------------------------------------- once a drawn frame
   sync(dt) { if (this.kit) this.kit.night.value = this.g.city.night;
     const g = this.g, c = this.chase, cam = g.camera.position, shadow = g.settings.quality !== "low", seen = new Set(); if (g.paused && this.siren) { const t = this.sc.currentTime; for (const v of this.siren) v.v.gain.setTargetAtTime(0, t, 0.03); this.rotor.v.gain.setTargetAtTime(0, t, 0.03); }      // (nothing wails over the menu)
-    { const h = this.h, J = c.job; if (this.truck) { this.truck.sync(J.veh, dt); this.truck.swing(J.open, dt); } if (this.tram) this.tram.forEach((G, i) => { const q = J.cars[i], a = 3, s = Math.sin(q.yaw), k = Math.cos(q.yaw), y0 = h(q.p[0] + s * a, q.p[2] - k * a), y1 = h(q.p[0] - s * a, q.p[2] + k * a); G.position.set(q.p[0], (y0 + y1) / 2, q.p[2]); G.rotation.set(Math.atan2(y0 - y1, 2 * a), -q.yaw, 0, "YXZ"); G.userData.crates.forEach((b, n) => { b.visible = (i - 1) * 4 + n < J.left; }); }); if (this.bus) this.bus.sync(J, dt, !c.over);
+    { const h = this.h, J = c.job; if (this.truck) { this.truck.sync(J.veh, dt); this.truck.swing(J.open, dt); } if (this.tram) this.tram.forEach((G, i) => { const q = J.cars[i], a = 3, s = Math.sin(q.yaw), k = Math.cos(q.yaw), y0 = h(q.p[0] + s * a, q.p[2] - k * a), y1 = h(q.p[0] - s * a, q.p[2] + k * a); G.position.set(q.p[0], (y0 + y1) / 2, q.p[2]); G.rotation.set(Math.atan2(y0 - y1, 2 * a), -q.yaw, 0, "YXZ"); G.userData.crates.forEach((b, n) => { b.visible = (i - 1) * 4 + n < J.left; }); }); if (this.hand) this._hand(dt); if (this.bus) this.bus.sync(J, dt, !c.over);
       for (const G of this.frames || []) { const q = G.userData.of; G.visible = !q.gone; if (q.t >= 0) tip(G, q); }
       for (const q of c.mates) { if (!this.mateArt) break; let m = this.models.get(q); if (!m) { m = buildRig(q.rig, q.veh, q.gear, this.mateArt); m.show = on => { m.root.visible = on; }; m.far = m.light = () => {}; const d = m.dispose; m.dispose = () => { g.scene.remove(m.root); d(); }; g.scene.add(m.root); this.models.set(q, m); } m.show(!q.out); if (!q.out) m.sync(q.inp, Math.hypot(q.veh.p[0] - cam.x, q.veh.p[2] - cam.z), dt); } }
     for (const q of c.cops) { let m = this.models.get(q); if (q.out) { if (m) m.show(false); continue; } if (!m) this.models.set(q, m = new CopCar(this.kit, q.kind, g.scene, shadow)); { const d = Math.hypot(q.veh.p[0] - cam.x, q.veh.p[2] - cam.z); m.show(d < 420); m.far(d); } if (!q.wreck !== m.on) m.light(!q.wreck); if (m.root.visible) m.sync(q.veh, dt); }
@@ -193,6 +202,6 @@ export class Heist {
   }
   _hush() { if (this.siren) { for (const v of this.siren) { try { v.o.stop(); v.b.stop(); } catch (e) { /* its card is gone */ } v.v.disconnect(); } try { this.rotor.n.stop(); } catch (e) { /* the same */ } this.rotor.v.disconnect(); } this.siren = this.rotor = null; }
   result() { return this.chase.result(); }
-  _unstage() { for (const M of [this.models, this.parked, this.strips]) { for (const m of M.values()) m.dispose(); M.clear(); } for (const G of this.drawn || []) this.g.scene.remove(G); for (const e of (this.piles || new Map()).values()) this.g.scene.remove(e.G); for (const m of (this.spots || new Map()).values()) this.g.scene.remove(m); if (this.truck) this.truck.dispose(); if (this.bus) this.bus.dispose(); this.truck = this.bus = this.tram = this.tarp = this.fly = this.flags = null; if (this.g.city && this.g.city.hold != null) this.g.city.hold = null; if (this.chase) this.chase.dispose(); this.chase = null; }
+  _unstage() { if (this.visit) this.visit.dispose(); this.visit = null; for (const M of [this.models, this.parked, this.strips]) { for (const m of M.values()) m.dispose(); M.clear(); } for (const G of this.drawn || []) this.g.scene.remove(G); for (const e of (this.piles || new Map()).values()) this.g.scene.remove(e.G); for (const m of (this.spots || new Map()).values()) this.g.scene.remove(m); if (this.truck) this.truck.dispose(); if (this.bus) this.bus.dispose(); if (this.hand) this.hand.dispose(); this.hand = this.toss = null; this.handOn = 0; this.truck = this.bus = this.tram = this.tarp = this.fly = this.flags = null; if (this.g.city && this.g.city.hold != null) this.g.city.hold = null; if (this.chase) this.chase.dispose(); this.chase = null; }
   dispose() { this._hush(); this._unstage(); if (this.bird) this.bird.dispose(); if (this.props) this.props.dispose(); if (this.kit) this.kit.dispose(); for (const t of this.things || []) t.dispose(); this.things = []; }
 }

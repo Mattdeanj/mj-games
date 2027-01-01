@@ -299,7 +299,7 @@ export class Chase {
     if ((this.fieldT -= dt) <= 0) { this.fieldT = this.state === "chase" ? 0.45 : 2; this.roads.field(this.known.x, this.known.z); }
     // nobody's car is given more than it has, but they drive to your pace: a little quicker than you have lately gone
     this.pace = clamp(Math.max(13, this.fast) * L.pace + (this.state === "chase" ? 4 : 0), 15, 72);
-    if (this.state === "search") { this.searchT += dt; const still = sp < 1.2 && !this.flying; this.hiding = still; this.cool += dt * (still ? 1.5 : 1) * (1 + 0.16 * this.sk("lookout")) / (L.cool * (0.72 + 0.14 * this.heat)); this.seek = this.searchT < 6 ? "go" : "near"; if (this.cool >= 1) return this.bars ? this._end("away") : this._calm(); this._search(); if (this.cool < 0.85) this._ride(dt, x, z); }
+    if (this.state === "search") { this.searchT += dt; const still = sp < 1.2 && !this.flying; this.hiding = still; this.cool += dt * (still ? 1.5 : 1) * (1 + 0.35 * this.sk("lookout")) / (L.cool * (0.72 + 0.14 * this.heat)); this.seek = this.searchT < 6 ? "go" : "near"; if (this.cool >= 1) return this.bars ? this._end("away") : this._calm(); this._search(); if (this.cool < 0.85) this._ride(dt, x, z); }
     this._units(dt, x, z); this._slots(x, z); this._blocks(dt, x, z, sp, v); this._chopper(dt);
     // the arrest
     let n = 0; for (const c of this.cops) if (!c.out && !c.wreck && Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z) < NEAR_M + v.L / 2 - 2) n++; for (const q of this.posse()) if (Math.hypot(q.p[0] - x, q.p[2] - z) < NEAR_M + v.L / 2 - 1) n++; this.close = n;
