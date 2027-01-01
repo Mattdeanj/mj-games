@@ -1,7 +1,7 @@
 // node tools/rig-hero/cards.mjs [rig ids...] : the photo studio. Takes the garage picture of every rig, or of those named,
 // from the models as they are now (client/games/rig-hero/art/rigs/<id>.webp, 960x540), all the same way: one lens, one set
-// of lights, wheels turned, a dark floor with the colour of the rig's garage tab behind it, the rig filling the frame, and
-// somebody 1.85 m tall beside it for size.
+// of lights, wheels turned, a dark floor with the colour of the rig's garage tab behind it, and the rig
+// filling the frame.
 //   --stale   only the rigs whose model has changed since their picture was taken (or that have none)
 //   --check   take nothing: list those, and fail if there are any (tests/rig-pictures.mjs does this)
 // OUT=<folder> writes the pictures there instead. Needs Playwright with Chromium.
@@ -38,8 +38,8 @@ async function shoot(ids) {
 
 // In the page: one rig, driven on, settled on its springs and photographed.
 async function studio(id) {
-  const T = await import("./vendor/three.module.min.js"), { RIGS, TABS, fitIds } = await import("./js/rigs.js"), { Vehicle } = await import("./js/physics.js"), { loadRig, buildRig } = await import("./js/rig-model.js"), { Alive } = await import("./js/alive.js"), { Wrecker } = await import("./js/wrecker.js"), { Mechanic } = await import("./js/mechanic.js"), { loadFigure } = await import("./js/driver.js");
-  const W = 1920, H = 1080, TAU = Math.PI * 2, rig = RIGS.find((r) => r.id === id), tone = new T.Color(TABS.find((t) => t.id === rig.tab).tone), flat = { height: () => 0 };
+  const T = await import("./vendor/three.module.min.js"), { RIGS, TABS, fitIds } = await import("./js/rigs.js"), { Vehicle } = await import("./js/physics.js"), { loadRig, buildRig } = await import("./js/rig-model.js"), { Alive } = await import("./js/alive.js"), { Wrecker } = await import("./js/wrecker.js");
+  const W = 1920, H = 1080, TAU = Math.PI * 2, rig = RIGS.find((r) => r.id === id), tone = new T.Color(TABS.find((t) => t.id === rig.tab).tone);
   const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.shadowMap.enabled = true; r.shadowMap.type = T.VSMShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1;
   const scene = new T.Scene(), gear = new Set(fitIds(rig)), asset = await loadRig(rig, { empty: true, showroom: true });
   const { FLOOR } = await import("./js/garage-view.js"); const veh = new Vehicle(rig, gear, FLOOR), hold = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; veh.place(0, 0, 0); for (let i = 0; i < 90; i++) veh.step(1 / 60, hold);
@@ -54,12 +54,6 @@ async function studio(id) {
   const box = new T.Box3(), all = [], p = new T.Vector3(); car.updateMatrixWorld(true);
   car.traverse((o) => { if (!o.isMesh || !o.material) return; for (const m of [].concat(o.material)) if (m.envMap && !m.userData.own) m.envMap = env; o.castShadow = o.receiveShadow = true; for (let q = o; q; q = q.parent) if (!q.visible) return; const a = o.geometry.attributes.position; if (!a || /rotor|blade|disc/i.test(o.name + (o.parent && o.parent.name)) && rig.tracks?.rotor) return; const n = Math.max(1, Math.floor(a.count / 700)); for (let i = 0; i < a.count; i += n) { o.getVertexPosition ? o.getVertexPosition(i, p) : p.fromBufferAttribute(a, i); p.applyMatrix4(o.matrixWorld); if (p.y > -0.3) { box.expandByPoint(p); all.push(p.clone()); } } });
   const mid = box.getCenter(new T.Vector3()), size = Math.max(box.max.x - box.min.x, box.max.z - box.min.z, box.max.y) / 2;
-  // somebody beside its tail (not for a rig that is a person)
-  if (!rig.slinger) {
-    const fig = await loadFigure(), g = { scene, world: flat, veh }; const m = new Mechanic(g, fig); m.material.vertexColors = false; m.material.color.set("#928f89"); m.material.roughness = 0.85; m.material.envMapIntensity = 0.7; m.material.onBeforeCompile = () => {}; m.material.customProgramCacheKey = () => "figure";
-    const yaw = -2.55 + Math.PI, x = box.max.x, z = box.max.z + 0.5; m.group.visible = true; m.group.position.set(x, 0.97, z); m.group.rotation.set(0, yaw, 0); m.yaw = yaw; m.pace = m.phase = m.work = m.time = 0; m.lean = -0.03; m.group.updateMatrix(); m._pose(0, 0, 0, 1, null, flat, null);
-    m.group.traverse((o) => { o.castShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false; }); for (const a of [-0.26, 0.26]) for (const y of [0, 1.85]) all.push(new T.Vector3(x + a, y, z));
-  }
   const key = new T.DirectionalLight(0xfff3e2, 2.3); key.position.set(mid.x + 3.2 * size, 5.2 * size, mid.z - 2.2 * size); key.target.position.copy(mid); key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.radius = 10; key.shadow.blurSamples = 25; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; const R = size * 2; Object.assign(key.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 0.1, far: 14 * size });
   const rim = new T.DirectionalLight(tone.clone().lerp(new T.Color("#fff"), 0.45), 2.4); rim.position.set(mid.x - 4 * size, 4 * size, mid.z + 5 * size); rim.target.position.copy(mid); scene.add(key, key.target, rim, rim.target);
   const floor = new T.Mesh(new T.PlaneGeometry(size * 30, size * 30).rotateX(-Math.PI / 2), new T.ShadowMaterial({ opacity: 0.55 })); floor.receiveShadow = true; scene.add(floor);

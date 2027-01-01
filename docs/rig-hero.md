@@ -1745,8 +1745,8 @@ where. **A new rig** says `tab: "<id>"` on its own row, or is added to `IN_TAB`;
 ## Rig pictures: one studio (owner, 2026-12-31: "we need to standardize the picture for everything")
 
 `node tools/rig-hero/cards.mjs` takes them all (about 4 minutes), `cards.mjs <ids>` some, `cards.mjs --stale` only those whose model changed since.
-Same lens, lights, angle and turned wheels, a dark floor, the tab's colour behind, the rig filling the frame, and a 1.85 m figure
-by its tail for size (not beside Kestrel, who is one). The rig is the game's own, built and settled on its springs, so what code
+Same lens, lights, angle and turned wheels, a dark floor, the tab's colour behind, and the rig filling the frame. (A figure
+for size was tried; the owner: "Let's do no figure".) The rig is the game's own, built and settled on its springs, so what code
 draws is in the picture too. `art/rigs/taken.json` keeps what each picture was taken of; `tests/rig-pictures.mjs` fails when one is missing or
 older than its model. **After changing a rig's model, run `--stale` and commit the picture and `taken.json`.** If two branches clash in
 `taken.json`, take either side and run `--stale`.
