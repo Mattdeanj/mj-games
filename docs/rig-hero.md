@@ -1616,7 +1616,7 @@ In Salt Lake City (k20) or Boston (k21), alone, in any rig. `app.heistScreen()` 
 
 The cars, badges and departments ("Wasatch Metro", "Harbor District") are made up; nothing is taken from another game or a real department.
 
-Checks: `node tests/heist.mjs [cities] [rigs]` runs whole chases without a browser with a stand-in driver (`N=3 LEVEL=easy,medium,hard`); `node tests/heist-ui.mjs [phone|short|side|desk]` plays it on phone and desktop screens. The stand-in knows the streets but no tricks: on Medium it gets away from about two thirds of the chases that end, on Hard about a third to a half. It is a guess at an ordinary player.
+Checks: `node tests/heist.mjs [cities] [rigs]` runs whole chases without a browser with a stand-in driver (`N=3 LEVEL=easy,medium,hard`); `node tests/heist-ui.mjs [phone|short|side|desk]` plays it on phone and desktop screens. The stand-in knows the streets but no tricks: over 36 chases it got away from every one on Easy, from about three in five that ended on Medium, and from about one in five on Hard. It is a guess at an ordinary player.
 
 ## Damage anywhere, and trail repair (`js/harm.js`, `js/damage-ui.js`; owner, 2026-12-28: "a selectable option anywhere in the game that is normally off", "when you hold trail repair, let's have me get out of the car and fix whatever's broken")
 
