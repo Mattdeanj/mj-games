@@ -739,3 +739,14 @@ Left: in Salt Lake City a car still brushes a wreck that lies askew (70 of 15,00
 
 Read `ram`, `rammed`, `_throw`, `dent`. Tried with the tank against five parked cars in each city: all broken, the wreck 8 to 14 m off, the tank goes on at 10 to 12 m/s. Somebody who joins
 afterwards gets the same wrecks and the same empty kerbs (a phone on Low keeps five of them). Nothing to mend. The owner, 10:39: "Yes, everything can go live once the review's done."
+
+## 2027-01-01, 11:30 Denver: Kestrel's swing and punches (PR 205, 6eeb1fcb), four garages (PR 206, 569ac14e), hourly runs 87 to 94 (1c40a2c6)
+
+Joined on top of the breakable surroundings, no conflicts. Covered by the owner's "Yes, everything can go live once the review's done." (10:39).
+
+Kestrel: looked at with `tools/rig-hero/sling-strobe.mjs`: the path is an arc round the anchor, his body lies along the web, and on a car he is on all fours between blows. The third blow is both fists on the
+roof he sits on, not the ground slam the owner turned down; damage and timing are as they were. His checks with lower height floors are right for a path that dips: he still keeps or gains height on held swings.
+
+Garages: looked at all three new ones, phone and desktop. Words clear, the rig and the lift in the same place, and going round the menus leaves nothing behind in memory.
+
+Hourly: read `js/steady.js` (a dropped or hanging download is asked for again, a missing file is not) and `js/save.js` (every list it checks matches what the game writes, so a good save comes through whole).

@@ -1,3 +1,4 @@
+import { steady } from "./steady.js";
 import { buildKestrel } from "./sling-model.js";
 import { buildRanger } from "./ranger-model.js";
 import { detailedRig } from "./wrangler.js";
@@ -26,7 +27,7 @@ const files = new Map();
 function file(url, keep = 8) {
   url = String(url); let p = files.get(url);
   if (p) { files.delete(url); files.set(url, p); return p; }
-  p = fetch(url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); });
+  p = steady(url);
   p.catch(() => files.delete(url));
   files.set(url, p);
   if (keep) for (const k of files.keys()) { if (files.size <= keep + 1) break; if (!k.endsWith(".hdr")) files.delete(k); }
@@ -55,7 +56,7 @@ export async function loadRig(rig, { empty = false, showroom = false, low = fals
   const modelFile = showroom && empty && rig.id === "ford-bronco"
     ? file(new URL("../models/ford-bronco-close.glb", import.meta.url)).catch(() => file(rigUrl(rig)))
     : file(rigUrl(rig));
-  const dataP = modelFile.catch((e) => { throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
+  const dataP = modelFile.catch((e) => { if (e.lost) throw e; throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
   const probeP = !hero ? null : kit ? (kit.probe ||= loadProbe(rig.id).catch(() => (kit.probe = null))) : loadProbe(rig.id).catch(() => null);
   const driverP = empty || rig.morph ? null : loadDriver(rig);
   const loader = new GLTFLoader();

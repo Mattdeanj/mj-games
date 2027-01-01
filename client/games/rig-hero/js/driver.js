@@ -2,6 +2,7 @@
 // wheel. Hands go round with the steering, the head turns into a bend, back over a shoulder in reverse, and the body
 // gives with the ground. One skinned mesh, so one draw call a rig, with a plain one further off and none far away.
 // SEATS says where each rig's seat and wheel are; a rig that is not in it has nobody drawn in it.
+import { steady } from "./steady.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { BIND, LEN, WRIST, ELBOW, KNEE, bend } from "./driver-pose.js";
 
@@ -56,7 +57,7 @@ export function loadDriver(rig) {
 export function loadFigure() {
   return asset ||= (async () => {
     const [{ GLTFLoader }, { MeshoptDecoder }, data] = await Promise.all([import("../vendor/GLTFLoader.js"), import("../vendor/meshopt_decoder.module.js"),
-      fetch(url).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })]);
+      steady(url)]);
     return readDriver((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, "")).scene);
   })().catch(e => { console.warn("No driver:", e.message); asset = null; return null; });
 }

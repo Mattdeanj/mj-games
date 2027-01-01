@@ -9,10 +9,11 @@ export function cycleLength(speed) {
 }
 // How far the middle of the body hangs from a wall: palms and soles just touch it.
 const GRIP=.415;
-// A swing: falls away at SINK as the web takes hold, and by RISE seconds is going up. Looking up climbs faster, looking down
-// loses height. CRUISE: the web adds no more speed than this. TURN: how fast the stick bends his path, radians a second.
-const SINK=-7,RISE=.75,CRUISE=34,TURN=1.9;
-export const climb=pitch=>clamp(9+15*(pitch-.18),-7,18);
+// A swing is an arc round what the web hangs from. He comes down it gathering speed, is fastest at the bottom, and goes up the other side
+// slowing. HEAVE, LIFT: how hard the path can bend down and up, m/s2. PACE0: what he has at the bottom, and the web adds no more than
+// CRUISE. TURN: how fast the stick bends his path, radians a second. Looking up makes the way up steeper: top(pitch) is how steep.
+const HEAVE=62,LIFT=80,BOTTOM=.52,PACE0=33,CRUISE=34,TURN=1.9,EASE=.3,SPENT=1.05;
+export const top=pitch=>clamp(.5+.8*(pitch-.18),-.1,1);
 // Wall run: how far his middle is from the wall while his feet are on it, and the least he runs.
 const RUN=.72,PACE=16;
 // Perch: how far in from the edge his feet are.
@@ -296,7 +297,7 @@ export class Slinger {
     for(let i=0;i<2;i++) {
       const down=pressure[i]>.08 || !!this.web[i]?.auto;
       // Held with nothing to hang from: the web takes the first thing that comes within reach.
-      if(down && !this.haul && (!this.held[i] || check && this.seek[i])){
+      if(down && !this.haul && (!this.held[i] || check && this.seek[i] && (this.seek[i]!==AGAIN || v[1]<-2))){
         const t=S.pick(p,v,u,i,this.web[1-i],paired||this.shaken>0||over && !u.aim?.[i]?EMPTY:this.targets);
         this.seek[i]=!t && !this.ground && !u.strike && !u.aim?.[i];
         if(t && (!t.car || t.car!==this.ride)) {
@@ -314,7 +315,7 @@ export class Slinger {
         if(!this.wait){
           // Let go on the way up and the swing throws him on.
           const w=this.web[i];
-          if(w.lift && w.age>.3 && !this.web[1-i])v[1]=max(v[1],climb(u.pitch??.18)+1);
+          if(w.lift && w.age>.18 && !this.web[1-i])this.off(top(u.pitch??.18));
           this.web[i]=null;this.emit("snap",.15);
         }
       }
@@ -372,7 +373,7 @@ export class Slinger {
       if(dual) w.len=min(d,w.len);
       // Unilateral spring with critical radial damping. No force inside rest length.
       w.tension=0;
-      if(d>=w.len) {
+      if(d>=w.len && !(w.lift && !dual)) {
         const x=(q[0]-p[0])/d,y=(q[1]-p[1])/d,z=(q[2]-p[2])/d;
         const rv=w.car?.v||ZERO;
         const away=(rv[0]-v[0])*x+(rv[1]-v[1])*y+(rv[2]-v[2])*z;
@@ -385,32 +386,50 @@ export class Slinger {
           if(!w.aimed && !w.car && now>most){v[0]*=most/now;v[2]*=most/now;}
         }
       }
-      if(!dual && !w.car && !this.web[1-i])this.swing(h,w,u);
+      if(!dual && !w.car && !this.web[1-i])this.swing(h,w,u,i);
     }
   }
   // Nobody is fighting: L and R are for swinging, and the traffic below is not in the way of it. Looking down at a car, tapping it
   // or a web strike still takes hold of one.
   passing(u) { return !!this.peace && !u.strike && (u.pitch??0)>-.05; }
-  // A rope alone only holds him up once he is under it, and by then he is in the street. So a swing carries him: a dip, then up,
-  // as long as there is something above to hang from and he is moving.
-  swing(h,w,u) {
-    const {p,v}=this.veh,q=w.point,x=q[0]-p[0],z=q[2]-p[2],r=hypot(x,z),pace=hypot(v[0],v[2]);
+  // Round what the web hangs from: his way is always square to the web, down while it is ahead of him and up once he is past it. The web
+  // bends his path and takes nothing from his speed; the fall gives him speed and the climb costs it. What a person would do with
+  // his arms and legs (the pull at the bottom) keeps him from losing height swing after swing.
+  swing(h,w,u,i) {
+    const {p,v}=this.veh,q=w.point,pace=hypot(v[0],v[2]),high=q[1]-p[1];
     w.lift=0;
     if(this.plunge){this.pull(h,w,u);return;}
-    // Faster than a swing makes him, he eases back to it.
-    if(pace>CRUISE){const k=1-5*h/pace;v[0]*=k;v[2]*=k;}
-    if(w.age<.05 || w.mode==="pull" || this.ground || this.pushOff>0 || pace<4)return;
-    // Nothing left to gain once the web trails well behind.
-    const trail=-(x*v[0]+z*v[2])/max(1,r*pace)*r/max(4,q[1]-p[1]);
-    const k=clamp((q[1]-p[1]+1)/4,0,1)*clamp((pace-4)/6,0,1)*clamp((2.2-trail)/.8,0,1);
-    if(!k)return;
-    const t=min(1,w.age/RISE),up=climb(u.pitch??.18);
-    // Close to the street there is no room for the dip.
-    const low=clamp((p[1]-this.veh.cgH-this.veh.world.height(p[0],p[2])-3)/14,0,1);
-    const sink=min(up,low*SINK+(1-low)*max(0,up)),aim=sink+(up-sink)*t**3;
-    w.lift=k;
-    if(v[1]<aim)v[1]+=min(aim-v[1],(17+48)*k*h);
-    w.tension=max(w.tension,.45*k);
+    if(w.age<.05 || w.mode==="pull" || w.mode==="zip" && w.aimed || this.ground || this.pushOff>0 || pace<3 || high<-1)return;
+    const fx=v[0]/pace,fz=v[2]/pace,ahead=(q[0]-p[0])*fx+(q[2]-p[2])*fz;
+    // (he pulls himself up the web too, so the bottom comes by BOTTOM seconds however far off it is tied)
+    const past=max(atan2(-ahead,max(9,high)),min(.9,(w.age-BOTTOM)*2)),feet=p[1]-this.veh.cgH,clear=feet-this.floorBelow();
+    // High up already, looking level keeps him there; near the street it takes him up.
+    const best=(top(u.pitch??.18)-EASE*clamp((clear-16)/18,-.5,1))*clamp((high+1)/5,0,1);
+    w.past=past;w.lift=1;
+    // All the way up the other side, the web has nothing more to give.
+    if(past>SPENT && !w.aimed){this.web[i]=null;this.seek[i]=AGAIN;this.emit("snap",.15);return;}
+    let s=hypot(pace,v[1]),to=atan2(v[1],pace);
+    // No lower than clears what is below him on the tightest circle he can make.
+    const room=clear-2.4,low=Math.acos(clamp(1-LIFT*.75*max(0,room)/(s*s),-1,1));
+    const want=clamp(past*1.12,-min(.8,low,.05+room*.03),best),bend=want-to;
+    to+=clamp(bend,-HEAVE/s*h,LIFT/s*h);
+    s-=30*sin(to)*h;
+    const least=PACE0-17*max(0,sin(to));
+    if(s<least)s+=min(least-s,16*h);
+    if(s>CRUISE+4)s-=min(s-CRUISE-4,9*h);
+    const flat=s*cos(to);
+    v[0]=fx*flat;v[2]=fz*flat;v[1]=s*sin(to)+17*h;
+    // Toward the side it is tied on, as he comes down; the speed stays what it was.
+    const side=(q[0]-p[0])*-fz+(q[2]-p[2])*fx,lean=clamp(side/12,-1,1)*3.2*cos(past)*h;
+    v[0]-=fz*lean;v[2]+=fx*lean;
+    w.len=distance(p,q);w.tension=.25+.6*max(0,cos(past*1.4));
+  }
+  // Letting go on the way up throws him on: his path tips up a little further, at the speed he has.
+  off(to) {
+    const {v}=this.veh,pace=hypot(v[0],v[2]),s=hypot(pace,v[1]),now=atan2(v[1],pace);
+    if(pace<3 || now>=to)return;
+    const a=min(to,now+.1+.5*clamp(1-(this.veh.p[1]-this.veh.cgH-this.floorBelow())/24,0,1)),k=s*cos(a)/pace;
+    v[0]*=k;v[2]*=k;v[1]=s*sin(a);
   }
   // The web catches a dive: what was falling bends round into flying, and none of the speed is lost.
   pull(h,w,u) {
@@ -526,7 +545,7 @@ export class Slinger {
     this.free-=h;
     if(this.buffer>0 && this.web.some(Boolean)){
       // Jump in the middle of a swing: a leap off the top of it.
-      if(this.web.some(w=>w?.lift && w.age>.3))v[1]=max(v[1],climb(max(.18,u.pitch??.18))+5);
+      if(this.web.some(w=>w?.lift && w.age>.3)){this.off(1);v[1]=max(v[1],14+8*max(0,(u.pitch??.18)-.18))+2;}
       this.web.fill(null);this.charge=this.wait=0;this.emit("snap",.2);}
     this.vault=null;
     // Let go of everything for a moment, he looks for somewhere to sit.
@@ -569,7 +588,8 @@ export class Slinger {
       v[0] += (stride*dx-v[0])*r; v[2] += (stride*dz-v[2])*r;
     } else {
       const pace=hypot(v[0],v[2]);
-      if(pace<stride || this.web.some(Boolean) && (pace<CRUISE || dx*v[0]+dz*v[2]<0)){v[0] += dx*h*9; v[2] += dz*h*9;}
+      if(single?.lift && pace>12);      // (the swing itself sets his speed)
+      else if(pace<stride || this.web.some(Boolean) && (pace<CRUISE || dx*v[0]+dz*v[2]<0)){v[0] += dx*h*9; v[2] += dz*h*9;}
       // The stick bends the swing round a corner instead of only leaning on it.
       if(single?.lift && hypot(dx,dz)>.3){
         const now=atan2(v[0],-v[2]),off=atan2(dx,-dz)-now,d=atan2(sin(off),cos(off));
@@ -604,3 +624,5 @@ export class Slinger {
   }
 }
 const ZERO=[0,0,0],EMPTY=[];
+// Still held when the web had nothing more to give: the next one goes out once he is coming down.
+const AGAIN=2;

@@ -5,7 +5,8 @@
 //
 // Metres. The rig stands at the origin with its nose toward -Z. js/garage-view.js owns the rig, the camera and the clock;
 // this file owns the room. What it offers:
-//   new Workshop({ lite })            lite: Low graphics
+//   new Workshop({ lite, look })      lite: Low graphics; look: another garage than the off-road one (js/garage-looks.js), which
+//                                     brings its own walls, floor, things along them, street face and what is out front
 //   .group                            add it to the scene
 //   .look(cam, out)                   hides the walls (and what stands on them) that are between the camera and the bay;
 //                                     out: the rig is out front, so the front of the building is what is looked at
@@ -117,6 +118,7 @@ function relief(wall) {
   return t;
 }
 // A block wall: painted dark to shoulder height with an amber line over it, bare block above, lit by the tubes.
+export const FACE = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
 function wallArt(x, w, h, seed) {
   const R = rnd(seed), unit = h / ROOM.h, dado = h - 1.25 * unit; x.fillStyle = "#8d8474"; x.fillRect(0, 0, w, h); x.fillStyle = "#2b3336"; x.fillRect(0, dado, w, h - dado); x.fillStyle = "#c98f2c"; x.fillRect(0, dado - 6, w, 7);
   const bh = 0.2 * unit, bw = w / Math.round(w / (0.4 * unit));
@@ -260,7 +262,6 @@ function skyArt(x, w, h, night) {
   const land = (c, y, a, f, flat) => { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 1024; i++) { const t = i / 1024 * TAU; let v = Math.sin(t * f) + 0.6 * Math.sin(t * (f * 2 + 1) + 1.3) + 0.35 * Math.sin(t * (f * 5 + 2) + 0.4); if (flat) v = Math.max(-0.4, Math.min(0.75, v * 1.9)); x.lineTo(i / 1024 * w, h * y - v * a * h); } x.lineTo(w, h); x.fill(); };
   land(night ? "#1a1a2d" : "#8a5a52", 0.775, 0.083, 8, true); land(night ? "#131322" : "#5f3c33", 0.858, 0.055, 13, false); land(night ? "#0c0c15" : "#38271d", 0.93, 0.018, 11, false);
 }
-const FACE = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
 function signArt(x, w, h) {
   x.fillStyle = "#1c1712"; x.fillRect(0, 0, w, h); x.strokeStyle = "#e0a33a"; x.lineWidth = 10; x.strokeRect(14, 14, w - 28, h - 28); x.textAlign = "center"; x.textBaseline = "middle";
   x.shadowColor = "rgba(240,170,60,.9)"; x.shadowBlur = 26; x.fillStyle = "#ffd894"; x.font = "700 " + h * 0.5 + "px " + FACE; x.fillText("RIG HERO", w / 2, h * 0.4, w * 0.86); x.shadowBlur = 0; x.fillStyle = "#f1e8d6"; x.font = "600 " + h * 0.17 + "px " + FACE; x.fillText("O F F - R O A D   G A R A G E", w / 2, h * 0.76, w * 0.8);
@@ -278,7 +279,7 @@ function doorArt(x, w, h) {
 }
 
 // ---------------------------------------------------------------- things that stand in the room
-const RED = "#a8281c", AMBER = "#cf8f25", DARK = "#1b1b1b", STEEL = "#9ba0a3", BLUE = "#26506f", GREEN = "#3e5f43";
+const RED = "#a8281c", AMBER = "#cf8f25", LIFT = AMBER, DARK = "#1b1b1b", STEEL = "#9ba0a3", BLUE = "#26506f", GREEN = "#3e5f43";
 // A tire on its rim, standing on its tread, facing +X.
 // Populate a tire's staggered tread in one indexed buffer. This avoids building
 // and transforming a thousand individual BoxGeometry instances on every visit.
@@ -772,18 +773,18 @@ function buildEngine(k, e) {
 
 // ---------------------------------------------------------------- the room
 export class Workshop {
-  constructor({ lite = false } = {}) {
-    this.lite = lite; const g = this.group = new THREE.Group(), S = o => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, o)); this.tex = []; this.flatMats = [];
+  constructor({ lite = false, look: L = null } = {}) {
+    this.lite = lite; this.own = L; const g = this.group = new THREE.Group(), S = o => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, o)); this.tex = []; this.flatMats = [];
     this.mats = { paint: S({ roughness: 0.42, metalness: 0.12 }), steel: S({ roughness: 0.34, metalness: 0.82 }), matte: S({ roughness: 0.88, metalness: 0 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
     if (!lite) this.mats.mesa = new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
     if (!lite) this.mats.alloy = S({ roughness: 0.27, metalness: 0.58 });
     const X = ROOM.x, Z = ROOM.z, H = ROOM.h, add = (parent, w, h, draw, pw, ph, o = {}) => { const t = sheet(pw, ph, draw); this.tex.push(t); const m = o.lit ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: o.rough ?? 0.92, metalness: 0 }); this.flatMats.push(m); const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.receiveShadow = !o.lit; parent.add(q); return q; };
-    const floor = add(g, X * 2, Z * 2, floorArt, lite ? 512 : 862, lite ? 608 : 1024, { rough: .48 }); floor.rotation.x = -Math.PI / 2;
+    const floor = add(g, X * 2, Z * 2, L ? L.floor : floorArt, lite ? 512 : 862, lite ? 608 : 1024, { rough: L ? L.rough : .48 }); floor.rotation.x = -Math.PI / 2;
     const tiles=new Map();
     const masonry = (m,len) => {
-      if(lite) return;
+      if(lite || L && !L.bricks) return;
       if (!tiles.has(len)) {
-        const map=relief(true); map.repeat.set(len/.4,H/.4);
+        const map=relief(true); const n=L?L.bricks:1; map.repeat.set(len/.4*n,H/.4*n);
         tiles.set(len,map); this.tex.push(map);
       }
       m.normalMap=tiles.get(len);
@@ -799,9 +800,10 @@ export class Workshop {
       polish.colorSpace=THREE.NoColorSpace; this.tex.push(polish); floor.material.roughnessMap=polish;
     }
     // each wall is a group with its face toward +X in its own frame, so it is dressed as if it were always the left wall
-    this.walls = []; const wall = (len, at, x, z, yaw, axis, sign, dress) => { const w = new THREE.Group(), k = new Kit(this.mats), face = add(w, len, H, (c, a, b) => wallArt(c, a, b, 3 + at * 7), Math.min(1024,Math.round(len * PX * (lite ? 0.5 : 1))), Math.round(H * PX * (lite ? 0.5 : 1))); masonry(face.material,len); face.rotation.y = Math.PI / 2; face.position.y = H / 2; if (lite) face.material.map.repeat.set(1, 1); dress(k, w, len); w.add(k.bake()); w.position.set(x, 0, z); w.rotation.y = yaw; g.add(w); this.walls.push({ w, axis, sign, at: axis === "x" ? X : Z }); };
+    this.walls = []; const wall = (len, at, x, z, yaw, axis, sign, dress) => { const w = new THREE.Group(), k = new Kit(this.mats), face = add(w, len, H, (c, a, b) => (L ? L.wall : wallArt)(c, a, b, 3 + at * 7), Math.min(1024,Math.round(len * PX * (lite ? 0.5 : 1))), Math.round(H * PX * (lite ? 0.5 : 1))); masonry(face.material,len); face.rotation.y = Math.PI / 2; face.position.y = H / 2; if (lite) face.material.map.repeat.set(1, 1); if (L) L.dress[at](k, tools(w)); else dress(k, w, len); w.add(k.bake()); w.position.set(x, 0, z); w.rotation.y = yaw; g.add(w); this.walls.push({ w, axis, sign, at: axis === "x" ? X : Z }); };
     const pic = (w, z, y, pw, ph, draw, px, py, lit) => { const q = add(w, pw, ph, draw, px, py, { lit }); q.rotation.y = Math.PI / 2; q.position.set(0.05, y, z); return q; };
     const frame = (k, z, y, w, h, c = DARK) => k.add("paint", c, soft(0.05, h + 0.08, w + 0.08, 0.012), 0.015, y, z);
+    const tools = w => ({ w, lite, add, frame, pic: (...a) => pic(w, ...a) });      // what a look dresses a wall with
     // left wall: the bench under its tool board, chests, the compressor. (In a wall's frame +Z is the rig's tail on this one.)
     wall(Z * 2, 0, -X, 0, 0, "x", -1, (k, w) => {
       k.in(0.46, 0, -1.2, 0, () => bench(k, 3.3)); k.in(0.03, 1.95, -1.2, 0, () => pegboard(k, 3.1)); k.in(0.36, 0, 1.45, 0, () => chest(k, 0.95, 1.35, RED, [0.13, 0.13, 0.18, 0.24, 0.32])); k.in(0.36, 0.97, 1.45, 0, () => { k.add("paint", RED, soft(0.42, 0.42, 1.2, 0.018), 0, 0.33, 0); for (let i = 0; i < 3; i++) k.add("steel", STEEL, box(0.012, 0.012, 1.06), 0.216, 0.22 + i * 0.12, 0); });
@@ -824,16 +826,17 @@ export class Workshop {
     });
     // the front, ahead of the nose: the open door, windows either side, a second bench. The wall is laid in pieces round the
     // door, inside and out, and what is outside belongs to it.
-    { const w = new THREE.Group(), k = new Kit(this.mats), D = DOOR.x, T = 0.3, top = 5.7, half = lite ? 0.5 : 1;
-      if(!lite) facade(k);
+    { const w = new THREE.Group(), k = new Kit(this.mats), D = DOOR.x, T = 0.3, top = 5.7, half = lite ? 0.5 : 1, trim = L ? L.trim : "#26292a", post = L ? L.post : AMBER;
+      if(!lite && !L) facade(k);
       const skin = (h, draw, out, x0, x1, y0, y1, m) => { const g2 = new THREE.PlaneGeometry(x1 - x0, y1 - y0), uv = g2.attributes.uv, u = x => (out ? X - x : x + X) / (X * 2); for (let i = 0; i < 4; i++) { const px = i & 1 ? 1 : 0, py = i < 2 ? 1 : 0; uv.setXY(i, u(out ? (px ? x0 : x1) : (px ? x0 : x1)), (py ? y1 : y0) / h); } const q = new THREE.Mesh(g2, m); q.receiveShadow = true; q.position.set((x0 + x1) / 2, (y0 + y1) / 2, out ? -T : 0); if (out) q.rotation.y = Math.PI; w.add(q); };
-      for (const [h, draw, out] of [[H, (c, a, b) => wallArt(c, a, b, 24), false], [top, frontArt, true]]) {
+      for (const [h, draw, out] of [[H, (c, a, b) => (L ? L.wall : wallArt)(c, a, b, 24), false], [top, L ? L.face : frontArt, true]]) {
         const t = sheet(Math.round(X * 2 * PX * half), Math.round(h * PX * half), draw), m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }); this.tex.push(t); this.flatMats.push(m);
         if(!out) masonry(m,X*2);
         skin(h, draw, out, -X, -D, 0, h, m); skin(h, draw, out, D, X, 0, h, m); skin(h, draw, out, -D, D, DOOR.h, h, m);
       }
-      for (const s of [-1, 1]) k.add("paint", "#26292a", soft(0.14, DOOR.h, T + 0.12, 0.015), s * (D + 0.02), DOOR.h / 2, -T / 2).add("paint", AMBER, cyl(0.08, 1.05, 14), s * (D + 0.32), 0.52, -T - 0.4).add("matte", DARK, cyl(0.082, 0.16, 14), s * (D + 0.32), 0.75, -T - 0.4); k.add("paint", "#26292a", soft(D * 2 + 0.2, 0.14, T + 0.12, 0.015), 0, DOOR.h + 0.03, -T / 2).add("steel", "#6a6d6a", rodX(0.27, D * 2 + 0.1, 18), 0, DOOR.h + 0.34, 0.3).add("steel", "#6a6d6a", box(D * 2, 0.34, 0.04), 0, DOOR.h - 0.13, -0.06);
-      k.add("paint", "#2a2621", soft(X * 2 + 0.3, 0.16, 0.5, 0.02), 0, top + 0.05, -T / 2);
+      for (const s of [-1, 1]) k.add("paint", trim, soft(0.14, DOOR.h, T + 0.12, 0.015), s * (D + 0.02), DOOR.h / 2, -T / 2).add("paint", post, cyl(0.08, 1.05, 14), s * (D + 0.32), 0.52, -T - 0.4).add("matte", DARK, cyl(0.082, 0.16, 14), s * (D + 0.32), 0.75, -T - 0.4); k.add("paint", trim, soft(D * 2 + 0.2, 0.14, T + 0.12, 0.015), 0, DOOR.h + 0.03, -T / 2).add("steel", "#6a6d6a", rodX(0.27, D * 2 + 0.1, 18), 0, DOOR.h + 0.34, 0.3).add("steel", "#6a6d6a", box(D * 2, 0.34, 0.04), 0, DOOR.h - 0.13, -0.06);
+      k.add("paint", L ? trim : "#2a2621", soft(X * 2 + 0.3, 0.16, 0.5, 0.02), 0, top + 0.05, -T / 2);
+      if (L) L.front(k, { ...tools(w), T, top }); else {
       const glass = (c, a, b) => { const q = c.createLinearGradient(0, 0, 0, b); q.addColorStop(0, "#f3cf8e"); q.addColorStop(1, "#b9803d"); c.fillStyle = q; c.fillRect(0, 0, a, b); pool(c,a*.65,b*.39,a*.49,b*.56,"#fff1c580");
         c.fillStyle="#fff0c6"; c.fillRect(.16*a,.21*b,.55*a,4);
         c.fillStyle="#503726ac"; c.fillRect(0,b*.74,a,5); c.fillRect(a*.82,0,6,b);
@@ -847,10 +850,11 @@ export class Workshop {
       // inside: along the wall. Outside: what has been left by it
       k.in(4.4, 0, 0.46, -Math.PI / 2, () => bench(k, 2.8)); k.in(-3.7, 0, 0.36, -Math.PI / 2, () => chest(k, 0.9, 1.2, BLUE, [0.15, 0.15, 0.3, 0.4])); drum(k, -5.2, 0.45, GREEN);
       const o = -T; for (let i = 0; i < 4; i++) tire(k, 3.35, 0.16 + i * 0.3, o - 0.55, 0.45, 0.29, i === 3 ? "#c59a4a" : "", i * 0.4, true); tire(k, 4.15, 0.47, o - 0.28, 0.47, 0.3, "#a9acad", Math.PI / 2 - 0.12); drum(k, -5.6, o - 0.5, RED); drum(k, -4.95, o - 0.45, BLUE); k.add("matte", "#6d4b2b", soft(1.5, 0.06, 0.4, 0.01), -3.75, 0.46, o - 0.4); for (const s of [-0.6, 0.6]) k.add("matte", "#4d3520", box(0.07, 0.44, 0.34), -3.75 + s, 0.22, o - 0.4);
+      }
       w.add(k.bake()); w.position.set(0, 0, -Z); g.add(w); this.walls.push(this.front = { w, axis: "z", sign: -1, at: Z }); }
-    this._lot(add);
+    if (L) this._outside(L, add); else this._lot();
     // the ceiling: a dark deck on steel joists, four runs of tubes, a hose reel over the bay
-    { const w = new THREE.Group(), k = new Kit(this.mats); k.add("matte", "#2a2620", box(X * 2, 0.05, Z * 2), 0, H + 0.03, 0); for (let i = -4; i <= 4; i++) { const z = i * 1.7; k.add("matte", "#3b3832", box(X * 2, 0.05, 0.12), 0, H - 0.05, z).add("matte", "#3b3832", box(X * 2, 0.04, 0.1), 0, H - 0.34, z); if (!lite) for (let j = -8; j < 8; j++) k.add("matte", "#3b3832", bar(V(j * 0.8, H - (j & 1 ? 0.05 : 0.33), z), V(j * 0.8 + 0.8, H - (j & 1 ? 0.33 : 0.05), z), 0.014, 5)); }
+    { const w = new THREE.Group(), k = new Kit(this.mats); if (L) L.ceiling(k, lite); else { k.add("matte", "#2a2620", box(X * 2, 0.05, Z * 2), 0, H + 0.03, 0); for (let i = -4; i <= 4; i++) { const z = i * 1.7; k.add("matte", "#3b3832", box(X * 2, 0.05, 0.12), 0, H - 0.05, z).add("matte", "#3b3832", box(X * 2, 0.04, 0.1), 0, H - 0.34, z); if (!lite) for (let j = -8; j < 8; j++) k.add("matte", "#3b3832", bar(V(j * 0.8, H - (j & 1 ? 0.05 : 0.33), z), V(j * 0.8 + 0.8, H - (j & 1 ? 0.33 : 0.05), z), 0.014, 5)); }
       for (const x of [-3.4, 3.4]) for (const z of [-3.2, 0.9, 5]) k.add("matte", "#cfc8b8", soft(0.34, 0.07, 2.9, 0.02), x, H - 0.46, z).add("glow", "#fff3dc", box(0.05, 0.03, 2.7), x - 0.08, H - 0.51, z).add("glow", "#fff3dc", box(0.05, 0.03, 2.7), x + 0.08, H - 0.51, z);
       if(!lite) {
         for(const x of [-3.4,3.4]){
@@ -860,12 +864,25 @@ export class Workshop {
         }
         k.add("matte",RED,rodX(.216,.196,18),4.55,H-.606,-1.5)
           .add("matte",DARK,hose([[4.55,H-.6,-1.3],[4.55,3.5,-1.3],[4.55,3.35,-1.53],[4.55,3.91,-1.69]],.023,14,6));
-      }
+      } }
       w.add(k.bake(false)); g.add(w); this.walls.push({ w, axis: "y", sign: 1, at: H + 0.4 }); }
     // about the bay: loose, so nothing hides them
-    { const k = new Kit(this.mats); k.in(3.6, 0, 2.2, 0.5, () => cart(k)); k.in(-3.7, 0, 3.4, -0.7, () => floorJack(k)); for (let i = 0; i < 3; i++) tire(k, -3.9, 0.15 + i * 0.29, 5.1, 0.42, 0.28, i === 2 ? "#a9acad" : "", 0.3 * i, true); g.add(k.bake()); this.loose = g.children[g.children.length - 1]; }
+    { const k = new Kit(this.mats); if (L) L.loose(k); else { k.in(3.6, 0, 2.2, 0.5, () => cart(k)); k.in(-3.7, 0, 3.4, -0.7, () => floorJack(k)); for (let i = 0; i < 3; i++) tire(k, -3.9, 0.15 + i * 0.29, 5.1, 0.42, 0.28, i === 2 ? "#a9acad" : "", 0.3 * i, true); } g.add(k.bake()); this.loose = g.children[g.children.length - 1]; }
     this._lift(); this._hoist();
     this.fitRig({ halfW: 1.1, nose: -2.2, belly: 0.3, points: [-0.8, 0.8], frame: 0.6 }); this.lift(0, 0);
+  }
+  // Out front of a look: its own ground, its sky, and what stands round it. `rail` holds all that goes when a rig needs the work yard.
+  _outside(L, add) {
+    const lot = this.lot = new THREE.Group(), lite = this.lite, tex = (w, h, draw) => { const t = sheet(w, h, draw); this.tex.push(t); return t; }, mat = m => { this.flatMats.push(m); return m; }, Z = -ROOM.z, O = L.out;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 16).rotateX(-Math.PI / 2), mat(new THREE.MeshStandardMaterial({ map: tex(lite ? 512 : 1024, lite ? 410 : 819, O.ground), roughness: O.rough, metalness: 0 }))); ground.position.set(0, -0.015, Z - 8); ground.receiveShadow = true;
+    const outer = new THREE.Mesh(new THREE.CircleGeometry(60, 40).rotateX(-Math.PI / 2), mat(new THREE.MeshStandardMaterial({ color: O.color, roughness: O.rough }))); outer.position.set(0, -0.06, Z); this.gravel = ground.material;
+    if (!lite) { const grit = relief(false); grit.repeat.set(16, 13); this.tex.push(grit); ground.material.normalMap = grit; ground.material.normalScale.setScalar(O.grit); }
+    this.sky = new THREE.Mesh(new THREE.CylinderGeometry(39, 39, 19.5, 48, 1, true), mat(new THREE.MeshBasicMaterial({ map: tex(lite ? 1024 : 2048, lite ? 256 : 512, (c, w, h) => { c.scale(w / 1024, h / 256); O.sky(c, 1024, 256); }), side: THREE.BackSide }))); this.sky.position.set(0, 8.7, Z);
+    this.zenith = new THREE.Mesh(new THREE.CircleGeometry(39.4, 40).rotateX(Math.PI / 2), mat(new THREE.MeshBasicMaterial({ color: O.zenith }))); this.zenith.position.set(0, 18.4, Z); this.stars = null;
+    // a soft round light about a lamp, or on the ground under one; they share one picture
+    let spot = null; const halo = o => { spot ||= tex(64, 64, (c, w) => { c.clearRect(0, 0, w, w); pool(c, 32, 32, 32, 32, "#ffffff66"); pool(c, 32, 32, 14, 14, "#ffffffdd"); }); return Object.assign({ map: spot, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }, o); };
+    const g = this.rail = new THREE.Group(), k = new Kit(this.mats), glowAt = (x, y, z, size, color, opacity = 0.7) => { const q = new THREE.Sprite(mat(new THREE.SpriteMaterial(halo({ color, opacity })))); q.position.set(x, y, z); q.scale.set(size, size, 1); g.add(q); }, lightOn = (x, z, w, d, color, opacity) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat(new THREE.MeshBasicMaterial(halo({ color, opacity })))); q.position.set(x, 0.004, z); g.add(q); };
+    O.round(k, { g, add, lite, Z, glowAt, lightOn, mat }); g.add(k.bake(false)); this.ground = [ground, outer]; lot.add(ground, outer, this.sky, this.zenith, g); this.group.add(lot);
   }
   // Out front: the lot, the hills round it, and the evening over them.
   _lot() {
@@ -912,14 +929,16 @@ export class Workshop {
     const far = on ? 2.1 : 1; for (const m of [this.mesa, this.sky, this.zenith, this.stars]) if (m) { const y0 = m === this.sky ? 8.7 : m === this.zenith ? 18.4 : 0, own = m === this.mesa || m === this.stars, h = m === this.mesa && on ? 1.7 : far; m.scale.set(far, own || m === this.sky ? h : 1, far); m.position.y = y0 * far; if (own) m.position.z = -ROOM.z * (1 - far); if (m === this.sky) m.rotation.y = on ? Math.PI : 0; m.updateMatrix(); }
   }
   _yard() {
-    const g = this.site = new THREE.Group(), k = new Kit(this.mats), Z = YARD.z, R = rnd(77), t = sheet(this.lite ? 512 : 1024, this.lite ? 512 : 1024, yardArt), m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.96, metalness: 0 }); this.tex.push(t); this.flatMats.push(m);
-    if (!this.lite) { m.normalMap = this.gravel.normalMap.clone(); m.normalMap.repeat.set(46, 46); m.normalScale.set(2, 2); this.tex.push(m.normalMap); }
+    const g = this.site = new THREE.Group(), k = new Kit(this.mats), Z = YARD.z, R = rnd(77), t = sheet(this.lite ? 512 : 1024, this.lite ? 512 : 1024, this.own?.yard?.art || yardArt), m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.96, metalness: 0 }); this.tex.push(t); this.flatMats.push(m);
+    if (!this.lite) { m.normalMap = this.gravel.normalMap.clone(); m.normalMap.repeat.set(46, 46); m.normalScale.setScalar(this.own?.yard ? 0.8 : 2); this.tex.push(m.normalMap); }
     const floor = new THREE.Mesh(new THREE.CircleGeometry(74, 48).rotateX(-Math.PI / 2), m); floor.position.set(0, -0.015, Z); floor.receiveShadow = true; g.add(floor);
+    if (this.own?.yard) this.own.yard.round(k, Z, this.lite); else {
     // heaps of dug earth round the edge, lumpy and at the slope loose earth lies at
     const heap = (x, z, r, h, c) => { const n = 26, rows = 7, P = [], C = [], I = [], base = new THREE.Color(c), s = R() * 9; for (let j = 0; j <= rows; j++) for (let i = 0; i < n; i++) { const a = i / n * TAU, q = j / rows, w = 1 + 0.12 * Math.sin(a * 3 + s) + 0.07 * Math.sin(a * 7 + s * 2), d = r * q * w, y = h * Math.pow(1 - q, 1.05) * (1 - 0.35 * Math.exp(-q * 9)) + (j && j < rows ? (R() - 0.5) * 0.13 * h : 0), f = 0.75 + R() * 0.45; P.push(x + Math.cos(a) * d, j === rows ? -0.05 : y, z + Math.sin(a) * d); C.push(base.r * f, base.g * f, base.b * f); if (j < rows) { const b = (i + 1) % n; I.push(j * n + i, j * n + b, (j + 1) * n + i, j * n + b, (j + 1) * n + b, (j + 1) * n + i); } } const q = new THREE.BufferGeometry().setIndex(I); q.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); q.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); q.computeVertexNormals(); k.add("matte", "#ffffff", q); };
     for (const [x, z, r, h] of [[-15, 5, 4.6, 2.5], [-18.5, -1, 5.2, 3.1], [16.5, 3, 5, 2.7], [21, -5, 6, 3.4], [-23, -10, 6, 2.9], [14, 12, 3.4, 1.7], [-30, 6, 8, 4], [31, 4, 8, 4.2]]) heap(x, Z + z, r, h, "#6b4630");
     // clods and stones, thicker toward the heaps
     for (let i = 0; i < (this.lite ? 40 : 150); i++) { const a = R() * TAU, d = YARD.r + 0.6 + R() * 17, r = 0.05 + R() ** 3 * 0.42; k.add("matte", ["#50372a", "#6a4a38", "#7a5c48"][i % 3], new THREE.IcosahedronGeometry(r, 0).index ? new THREE.IcosahedronGeometry(r, 0) : indexed(new THREE.IcosahedronGeometry(r, 0)), Math.cos(a) * d, r * 0.35, Z + Math.sin(a) * d, R() * 3, R() * 3, R() * 3); }
+    }
     // a site office in a container, a stack of pipe, concrete barriers and cones
     k.in(-12.6, 0, Z + 11.4, 0.5, () => { k.add("paint", "#2f5a6b", box(6, 2.55, 2.44), 0, 1.4, 0); for (let i = -14; i <= 14; i++) k.add("paint", "#376a7e", box(0.1, 2.3, 0.05), i * 0.2, 1.4, -1.23); k.add("paint", "#1d2325", box(1.1, 0.95, 0.06), 1.5, 1.7, -1.25).add("glow", "#ffd894", box(0.98, 0.83, 0.03), 1.5, 1.7, -1.285).add("paint", "#e6ddca", box(0.9, 2.0, 0.07), -1.3, 1.15, -1.26); for (const x of [-2.6, 2.6]) k.add("matte", "#4d4a45", box(0.4, 0.14, 2.3), x, 0.06, 0); });
     k.in(12.4, 0, Z + 9.4, -0.35, () => { for (const [n, y] of [[4, 0], [3, 1], [2, 2]]) for (let i = 0; i < n; i++) { k.add("matte", "#8d8a83", rodX(0.4, 4.4, 18), 0, 0.4 + y * 0.7, (i - (n - 1) / 2) * 0.82); for (const s of [-1, 1]) k.add("matte", "#1b1917", rodX(0.31, 0.02, 16), s * 2.2, 0.4 + y * 0.7, (i - (n - 1) / 2) * 0.82); } });
@@ -952,7 +971,7 @@ export class Workshop {
     return new THREE.Points(g, mat(new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, toneMapped: false, transparent: true, depthWrite: false })));
   }
   back(on) {
-    if (!!on === !!this.night) return false;
+    if (this.own || !!on === !!this.night) return false;      // (the other garages have one time of day)
     this.night = !!on;
     if (this.mats.mesa) this.mats.mesa.color.set(on ? "#333a68" : "#ffffff");
     this.gravel.map=(on && this.nightMap) || this.dayMap;
@@ -963,7 +982,7 @@ export class Workshop {
     return true;
   }
   _column(k,s) {
-    const R=rnd(41+s), lip="#ecb452";
+    const R=rnd(41+s), lip=this.own ? this.own.lip : "#ecb452";
     k.add("matte","#171a1c",box(.015,3.64,.25),s*.05,1.87,0)
       .add("steel",STEEL,cyl(.013,3.66,7),-s*.015,1.88,.076)
       .add("matte",DARK,hose([[s*.28,1.31,.17],[s*.35,1.02,.2],[s*.31,.87,.18],[s*.21,1.36,.16],[s*.21,3.62,.16],[s*.07,3.8,.05]],.013,23,6))
@@ -987,6 +1006,7 @@ export class Workshop {
   }
   // Two posts that stand clear of the rig, a carriage on each, and two arms on each carriage.
   _lift() {
+    const AMBER = this.own ? this.own.lift : LIFT;
     this.posts = [-1, 1].map(s => {
       const k = new Kit(this.mats), p = new THREE.Group(); k.add("paint", AMBER, soft(0.12, 3.75, 0.34, 0.012), s * 0.12, 1.9, 0); for (const z of [-0.15, 0.15]) k.add("paint", AMBER, box(0.2, 3.75, 0.035), s * 0.03, 1.9, z); k.add("steel", "#5a5f62", soft(0.62, 0.03, 0.7, 0.008), s * 0.1, 0.015, 0).add("steel", STEEL, cyl(0.03, 3.4, 10), s * 0.03, 1.85, 0);
       for (const a of [-0.28, 0.28]) k.add("steel", STEEL, cyl(0.02, 0.05, 8), s * 0.32, 0.05, a); k.add("paint", DARK, soft(0.16, 0.3, 0.2, 0.02), s * 0.25, 1.35, 0.1).add("paint", RED, cyl(0.028, 0.03, 12).rotateX(Math.PI / 2), s * 0.25, 1.42, -0.01).add("matte", DARK, box(0.125, 0.26, 0.345), s * 0.12, 0.5, 0); k.add("matte", DARK, box(0.125, 0.26, 0.345), s * 0.12, 3.3, 0); if(!this.lite) this._column(k,s); p.add(k.bake()); this.group.add(p);
@@ -1007,7 +1027,7 @@ export class Workshop {
     const k = new Kit(this.mats); this.beam = new THREE.Group(); k.add("paint", AMBER, soft(1, 0.12, 0.2, 0.012), 0, 3.83, 0); this.beam.add(k.bake()); this.group.add(this.beam);
   }
   _hoist() {
-    const h = this.hoist = new THREE.Group(), k = new Kit(this.mats), c = "#a8281c";      // its own frame: the engine hangs over the origin, the mast stands at +X... the legs run back under it
+    const h = this.hoist = new THREE.Group(), k = new Kit(this.mats), c = this.own ? this.own.hoist : "#a8281c";      // its own frame: the engine hangs over the origin, the mast stands at +X... the legs run back under it
     for (const s of [-1, 1]) k.add("paint", c, bar(V(1.05, 0.12, s * 0.24), V(-0.55, 0.12, s * 0.52), 0.04, 6)).add("matte", "#111", rodZ(0.055, 0.04, 12), 1.05, 0.055, s * 0.26).add("matte", "#111", rodZ(0.045, 0.04, 12), -0.53, 0.045, s * 0.52);
     k.add("paint", c, soft(0.12, 0.09, 0.62, 0.015), 1.05, 0.13, 0).add("paint", c, soft(0.1, 1.75, 0.1, 0.012), 1.05, 1.0, 0).add("paint", c, bar(V(1.05, 1.86, 0), V(-0.05, 2.12, 0), 0.05, 6)).add("steel", STEEL, bar(V(0.98, 0.85, 0), V(0.55, 1.95, 0), 0.022, 10)).add("paint", DARK, bar(V(0.98, 0.85, 0), V(0.78, 1.36, 0), 0.042, 12)).add("steel", STEEL, bar(V(1.05, 0.95, 0), V(1.3, 1.25, 0), 0.014, 6)); if(!this.lite){
       for(const s of [-1,1]) {
@@ -1050,8 +1070,11 @@ export class Workshop {
   hang(dy, swing) { this.sling.position.y = 2.1; this.motor && (this.motor.position.y = dy); this.sling.rotation.z = swing; }
   look(cam, out = false) {
     const p = cam.position; for (const w of this.walls) w.w.visible = p[w.axis] * w.sign < w.at - (w.axis === "y" ? 0.5 : 0.95); if (out) { this.front.w.visible = true; if (p.z < -ROOM.z) for (const w of this.walls) w.w.visible = true; }
-    const open = out || p.y < ROOM.h - .1; this.sky.visible = this.zenith.visible = this.stars.visible = open; if (this.mats.mesa) this.mats.mesa.visible = open;      // looking in over the walls, there is no evening above them
+    const open = out || p.y < ROOM.h - .1; this.sky.visible = this.zenith.visible = open; if (this.stars) this.stars.visible = open; if (this.mats.mesa) this.mats.mesa.visible = open;      // looking in over the walls, there is no evening above them
     const L = this.loose.children[0]; if (L) this.loose.visible = Math.hypot(p.x - 3.6, p.z - 2.2) > 1.6;
   }
   dispose() { this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const m in this.mats) this.mats[m].dispose(); for (const m of this.flatMats) m.dispose(); for (const t of this.tex) t.dispose(); }
 }
+
+// what js/garage-looks.js builds with
+export { AMBER, BLUE, DARK, GREEN, Kit, RED, STEEL, TAU, V, bar, bench, box, cart, chest, compressor, cyl, drum, floorJack, hose, pegboard, pool, ring, rnd, rodX, rodZ, shelves, soft, tire };

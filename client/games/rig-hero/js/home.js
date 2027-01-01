@@ -10,9 +10,10 @@ import { lightNow } from "./hour.js";
 import { loadLand } from "./land.js";
 import { RIG } from "./rigs.js";
 import { trailAhead } from "./game.js";
+import { miles } from "./units.js";
 import { btn, el, place as labels, menuOf, swipes, tabs, tile } from "./menu-parts.js";
 
-const miles = m => (m / 1609.34).toFixed(1) + " mi", KEPT = "rig-hero-home", LOOK = 7;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
+const KEPT = "rig-hero-home", LOOK = 7;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
 // The picture kept from last time: { key, rig, src }
 const kept = app => { if (app._still) return app._still; try { const t = document.createElement("template"); t.innerHTML = localStorage.getItem(KEPT) || ""; const i = t.content.querySelector(".camp-still"); if (i && i.dataset.key) return app._still = { key: i.dataset.key, rig: i.dataset.rig, src: i.getAttribute("src") }; } catch (e) { /* private mode */ } return null; };
 

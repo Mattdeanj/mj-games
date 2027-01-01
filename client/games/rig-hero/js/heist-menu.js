@@ -2,6 +2,7 @@
 // able to beef it up enough", and of the nine ways to do that: "Go ahead and build all of those"). The hideout itself is
 // js/hideout-set.js with js/menus.js; here are the job board, the planning table, the wanted posters and how a job ended.
 // What a job is: js/heist-jobs.js. Where its places are: layout() in js/heist-ways.js, the same here as in the city.
+import { steadyJson } from "./steady.js";
 import { btn, el, icon } from "./menu-parts.js";
 import { fmtTime } from "./hud.js";
 import { CREW, GADGETS, jobOf, JOBS, learned, LEVEL_PAY, mostOf, QUILL, remember, TRICKS } from "./heist-jobs.js";
@@ -11,6 +12,7 @@ import { CITIES, money } from "./heist.js";
 import { sign } from "./heist-props.js";
 import { POLICE_LEVELS } from "./police.js";
 import { RIG, RIGS } from "./rigs.js";
+import { miles } from "./units.js";
 
 const LEVEL_NOTE = { easy: "Few cars, slow to close in. They lose you quickly.", medium: "They work together and do not give up at the first corner.", hard: "Quick, rough and sharp-eyed. They start angry, and pay is best." };
 const fresh = () => 1 + Math.floor(Math.random() * 899999), key = H => H.city + ":" + H.job;
@@ -51,7 +53,7 @@ export function jobScreen(app) {
 
 // ---------------------------------------------------------------- the planning table
 const towns = new Map(), HERE = new URL("../data/", import.meta.url);
-function town(id) { let p = towns.get(id); if (!p) { p = fetch(new URL(id + "/city.json", HERE).href).then(r => { if (!r.ok) throw new Error("city " + r.status); return r.json(); }).then(d => ({ d, roads: townRoads(d), sights: d.sights.map(s => ({ name: s[0], x: s[1], z: s[2] })) })); towns.set(id, p); p.catch(() => towns.delete(id)); } return p; }
+function town(id) { let p = towns.get(id); if (!p) { p = steadyJson(new URL(id + "/city.json", HERE).href).then(d => ({ d, roads: townRoads(d), sights: d.sights.map(s => ({ name: s[0], x: s[1], z: s[2] })) })); towns.set(id, p); p.catch(() => towns.delete(id)); } return p; }
 export const warmTown = app => { if (!(navigator.connection && navigator.connection.saveData)) town(heistSave(app).city).catch(() => {}); };
 // the way between two places by the streets, for the dotted line
 function way(R, a, b) { const q = R.near(a.x, a.z); if (!q) return []; R.field(b.x, b.z, 4000); let k = R.D[q.e.a] < R.D[q.e.b] ? q.e.a : q.e.b; const P = [[a.x, a.z]]; for (let n = 0; n < 500 && k >= 0; n++) { P.push([R.x[k], R.z[k]]); k = R.to[k]; } P.push([b.x, b.z]); return P; }
@@ -67,7 +69,7 @@ export function planScreen(app, back) {
   town(H.city).then(T => { if (!map.isConnected) return; const L = layout(T.roads, T.sights, H.job, H.seed); draw(app, L, T, { map, cv, pins, cap, opts, at, H, P, again: () => again(app, show) }); }).catch(e => { console.error(e); cap.textContent = "The map did not load. You can still start the job."; });
 }
 const list = L => L.length < 2 ? L.join("") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1];
-const miles = m => m > 480 ? (m / 1609.34).toFixed(1) + " mi" : Math.round(m * 3.281 / 50) * 50 + " ft", far = P => { let d = 0; for (let i = 1; i < P.length; i++) d += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return d; };
+const near = m => miles(m, { short: true }), far = P => { let d = 0; for (let i = 1; i < P.length; i++) d += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return d; };
 
 function draw(app, L, T, { map, cv, pins, cap, opts, at, H, P, again }) {
   const R = T.roads, door = L.doors[P.door] || L.doors[0], exit = L.exits[P.exit] || L.exits[0], swap = P.swap >= 0 && P.second ? L.swaps[P.swap] : null, sets = { door: L.doors, exit: L.exits, swap: L.swaps }, all = [L.target, ...L.doors, ...L.exits, ...L.swaps];
@@ -80,12 +82,12 @@ function draw(app, L, T, { map, cv, pins, cap, opts, at, H, P, again }) {
   for (const s of L.paint) put("paint", s); for (const g of L.garages) for (const s of g) put("garage", s); for (const s of L.scaffolds) put("scaffold", s); for (const s of L.leaps) put("leap", s); if (L.round.length > 1 && (H.job === "truck" || H.job === "tram")) { c.globalAlpha = 0.8; line([...L.round, L.round[0]].flatMap((q, i, A) => i ? way(R, A[i - 1], q).slice(1) : [[q.x, q.z]]), "#ffb02e", [2, 7]); c.globalAlpha = 1; }
   const star = el("span", "plan-pin goal"); star.append(icon(jobOf(H.job).icon)); star.style.left = X(L.target.x) + "px"; star.style.top = Z(L.target.z) + "px"; pins.append(star);
   const cur = at === "door" ? P.door : at === "exit" ? P.exit : P.swap, pickIt = i => { if (at === "swap") { if (i < 0) { P.swap = -1; return again(); } P.swap = i; if (!P.second) return secondRig(app, again); } else P[at] = i; again(); }, names = [], LAB = at === "door" ? "123" : at === "exit" ? "ABC" : "1234";
-  sets[at].forEach((q, i) => { const b = el("button", "plan-pin" + (at === "exit" ? " out" : at === "swap" ? " hide" : "")), d = far(at === "door" ? way(R, q, L.target) : way(R, L.target, q)), name = at === "exit" ? "Safe house " + LAB[i] : q.name[0].toUpperCase() + q.name.slice(1); b.type = "button"; b.textContent = LAB[i]; b.style.left = X(q.x) + "px"; b.style.top = Z(q.z) + "px"; b.setAttribute("aria-pressed", String(i === cur)); b.setAttribute("aria-label", name); b.onclick = () => pickIt(i); pins.append(b); names.push([i, LAB[i] + " · " + name, at === "door" ? q.note + " " + miles(d) + " to go." : at === "exit" ? "In " + q.name + ", " + miles(d) + " away. Get there unseen for 15% more." : miles(d) + " from the job. Nobody knows that rig."]); });
+  sets[at].forEach((q, i) => { const b = el("button", "plan-pin" + (at === "exit" ? " out" : at === "swap" ? " hide" : "")), d = far(at === "door" ? way(R, q, L.target) : way(R, L.target, q)), name = at === "exit" ? "Safe house " + LAB[i] : q.name[0].toUpperCase() + q.name.slice(1); b.type = "button"; b.textContent = LAB[i]; b.style.left = X(q.x) + "px"; b.style.top = Z(q.z) + "px"; b.setAttribute("aria-pressed", String(i === cur)); b.setAttribute("aria-label", name); b.onclick = () => pickIt(i); pins.append(b); names.push([i, LAB[i] + " · " + name, at === "door" ? q.note + " " + near(d) + " to go." : at === "exit" ? "In " + q.name + ", " + near(d) + " away. Get there unseen for 15% more." : near(d) + " from the job. Nobody knows that rig."]); });
   for (const [set, q, t, cls] of [["door", door, "IN", ""], ["exit", exit, "OUT", " out"], ["swap", swap, "RIG", " hide"]]) if (set !== at && q) { const s = el("span", "plan-pin far" + cls, t); s.style.left = X(q.x) + "px"; s.style.top = Z(q.z) + "px"; pins.append(s); }
   apart(pins, w, h); const box = el("div", "picks"); box.setAttribute("role", "radiogroup"); box.setAttribute("aria-label", at === "door" ? "Way in" : at === "exit" ? "Getaway" : "Second rig"); if (at === "swap") names.unshift([-1, "No second rig", "Stay in the one you start in."]);
   for (const [i, t, note] of names) { const b = el("button", "pick"), hd = el("span", "head"), on = at === "swap" ? (i < 0 ? !swap : swap && i === cur) : i === cur; b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(!!on)); hd.append(el("b", null, t)); b.append(hd, el("span", "note", note)); b.onclick = () => pickIt(i); box.append(b); } opts.replaceChildren(box);
   if (at === "swap" && swap) { const r = RIG[P.second], row = el("div", "second"), im = el("img"); im.src = app.rigArt(r); im.alt = ""; row.append(im, el("b", null, r.name), btn("Pick another", "key-small", () => secondRig(app, again))); opts.append(row); }
-  cap.textContent = "Yellow is your way in, " + miles(far(IN)) + ". Green is the way out, " + miles(far(OUT)) + ". The small signs are paint shops, garages, scaffolding and jumps.";
+  cap.textContent = "Yellow is your way in, " + near(far(IN)) + ". Green is the way out, " + near(far(OUT)) + ". The small signs are paint shops, garages, scaffolding and jumps.";
 }
 // Pins that stand on top of each other are moved aside, and all of them stay on the map.
 function apart(pins, w, h) { const L = [...pins.children].map(e => ({ e, x: parseFloat(e.style.left), y: parseFloat(e.style.top), r: e.matches("button") ? 22 : 15 })); for (let n = 0; n < 30; n++) { for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x || 0.1, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.1, m = a.r + b.r; if (d < m) { const s = (m - d) / 2 / d; a.x -= dx * s; a.y -= dy * s; b.x += dx * s; b.y += dy * s; } } for (const q of L) { q.x = Math.max(q.r + 2, Math.min(w - q.r - 2, q.x)); q.y = Math.max(q.r + 2, Math.min(h - q.r - 2, q.y)); } } for (const q of L) { q.e.style.left = q.x.toFixed(1) + "px"; q.e.style.top = q.y.toFixed(1) + "px"; } }

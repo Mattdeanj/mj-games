@@ -3,7 +3,8 @@
 // with a notch, with a controller in hand, and on an iPad and a desktop. It opens each screen, scrolls each key into view as a thumb
 // would, and asks the page what a tap on it would hit. It fails a key that something else lies over, one that hangs off the screen
 // where nothing scrolls to it, one too small to hit, and two keys on top of each other. SHOTS=dir keeps a picture of each failing screen,
-// SHOTS_ALL=1 of every one. Prints "Menu cover check passed."
+// SHOTS_ALL=1 of every one. WORDS=1 looks at the words instead of the keys: none cut off, under 11 px, too faint to read against what is
+// behind them (4.5 to 1, 3 to 1 for big letters and for keys that are switched off), or nonsense such as "undefined". Prints "Menu cover check passed."
 import fs from "node:fs";
 import { serve } from "./serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw;
@@ -69,6 +70,20 @@ const measure = async () => {
   for (const e of scope.querySelectorAll(".places, .camp-row, .lot-info, .set-jump, .lot-acts, .bar")) if (shown(e) && (e.scrollWidth > e.clientWidth + 1 || e.matches(".lot-info") && e.scrollHeight > e.clientHeight + 1)) out.push("." + e.className.split(" ")[0] + ": too small for what is in it, " + [e.scrollWidth, e.clientWidth, e.scrollHeight, e.clientHeight]);
   await settle(); return [...new Set(out)];
 };
+// in the page: what is wrong with the words of it
+const words = async () => {
+  const sheet = document.getElementById("sheet"), menu = document.getElementById("menu"), scope = sheet.hidden ? menu : sheet, out = [], rgb = c => { const m = c.match(/[\d.]+/g).map(Number); return m.length < 4 ? [...m, 1] : m; };
+  const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, mix = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])), ratio = (a, b) => { const x = lum(a) + 0.05, y = lum(b) + 0.05; return Math.max(x, y) / Math.min(x, y); };
+  const walk = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT); for (let n; (n = walk.nextNode());) {
+    const e = n.parentElement, t = n.data.trim().replace(/\s+/g, " "), c = getComputedStyle(e); if (!t || !e.getClientRects().length || c.visibility === "hidden" || /SCRIPT|STYLE|OPTION/.test(e.tagName) || e.closest("svg, .sr, .pin, [aria-hidden=true]")) continue; const say = w => out.push("\"" + t.slice(0, 40) + "\" " + w + " ." + String(e.className).split(" ")[0] + " " + e.tagName.toLowerCase()), px = parseFloat(c.fontSize);
+    if (/\bundefined\b|\bNaN\b|\[object|\bnull\b|Infinity/.test(t)) say("is nonsense");
+    if (px < 11) say("is only " + px + " px");
+    for (let p = e, k = 0; p && p !== scope && k < 3; p = p.parentElement, k++) { const q = getComputedStyle(p); if (/hidden|clip/.test(q.overflowX) && p.clientWidth && p.scrollWidth > p.clientWidth + 1) { const r = document.createRange(); r.selectNodeContents(n); if (r.getBoundingClientRect().right > p.getBoundingClientRect().right + 1) say("is cut off"); break; } if (/auto|scroll/.test(q.overflowX)) break; }
+    let see = 1; const back = []; let pic = false; for (let p = e; p; p = p.parentElement) { const q = getComputedStyle(p); see *= +q.opacity; if (q.backgroundImage !== "none" || p.tagName === "CANVAS") { pic = true; break; } const b = rgb(q.backgroundColor); if (b[3] > 0) back.push(b); if (b[3] >= 0.99) break; } if (pic || !back.length || back[back.length - 1][3] < 0.99) continue;      // (over a picture there is no one colour to measure against)
+    const bg = back.reduceRight((u, b) => mix(b, u), [0, 0, 0]), f = rgb(c.color); f[3] *= see; const k = ratio(mix(f, bg), bg), off = e.closest("button:disabled, .off, [aria-disabled=true]"), need = off || px >= 24 || px >= 18.6 && +c.fontWeight >= 700 ? 3 : 4.5; if (k < need) say("is faint, " + k.toFixed(1) + " to 1");
+  }
+  return [...new Set(out)];
+};
 const helpers = () => {
   window.until = async (f, ms = 60000) => { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) throw new Error("waited for " + f); await new Promise(r => setTimeout(r, 30)); } }; window.wait = q => window.until(() => document.querySelector(q));
   window.tap = t => { const S = document.getElementById("sheet"), b = [...(S.hidden ? document.getElementById("menu") : S).querySelectorAll("button")].find(b => b.getClientRects().length && ([b, ...b.querySelectorAll("b")].some(x => x.textContent.trim() === t))); if (!b) throw new Error("no key says " + t); b.click(); };
@@ -89,7 +104,7 @@ const check = async (page, touch, list, before) => {
     await page.setViewportSize({ width: w, height: h }); await page.evaluate(([sa, pad]) => { const r = document.documentElement.style; ["t", "r", "b", "l"].forEach((k, i) => r.setProperty("--safe-" + k, sa[i] + "px")); window.__rh.padUI.show && 0; document.body.classList.toggle("pad", !!pad); }, [safe, pad]);
     for (const [name, code] of Object.entries(list)) {
       if (!want(name)) continue; let out; screens++;
-      try { await page.evaluate(before); await page.evaluate(([c, pad]) => new (Object.getPrototypeOf(async function () {}).constructor)("a", "g", "RIG", c + "; await new Promise(r => setTimeout(r, 60)); document.body.classList.toggle('pad', " + !!pad + ");")(window.__rh, window.__rh.game, window.__RIG), [code, pad]); await page.waitForTimeout(80); out = await page.evaluate(measure); } catch (e) { out = ["did not open: " + String(e.message).split("\n")[0]]; }
+      try { await page.evaluate(before); await page.evaluate(([c, pad]) => new (Object.getPrototypeOf(async function () {}).constructor)("a", "g", "RIG", c + "; await new Promise(r => setTimeout(r, 60)); document.body.classList.toggle('pad', " + !!pad + ");")(window.__rh, window.__rh.game, window.__RIG), [code, pad]); await page.waitForTimeout(80); out = await page.evaluate(process.env.WORDS ? words : measure); } catch (e) { out = ["did not open: " + String(e.message).split("\n")[0]]; }
       if (SHOTS && (out.length || process.env.SHOTS_ALL)) await page.screenshot({ path: SHOTS + "/" + (name + "_" + view).replace(/[^a-z0-9_-]+/gi, "-") + ".png" });
       if (out.length) bad++; for (const o of out) { const k = name + " | " + o; if (!seen.has(k)) seen.set(k, []); seen.get(k).push(view); }
     }
