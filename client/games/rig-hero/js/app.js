@@ -24,6 +24,7 @@ import { roomSheet, serverLine } from "./friends.js";
 import { Voice } from "./voice.js";
 import { rigStats, AXLE_NAMES } from "./stats.js";
 import { INDEX, along } from "./indexes.js";
+import { bestFirst } from "./rig-ranks.js";
 const flexOf = id => menuOf(id) === "race" ? "flexR" : "flex";      // where the logbook keeps the lowest index that finished a trail: Crawl, or Race on racing's maps
 import { stockSummary, isStock, STOCK_NAME, KIT_NAME } from "./stock.js";
 import { AXLE, axleChoices, axleOf, matchedAxle, crawlRatio, gearTire, tireOf, setupOf, SETUPS, SETUP_BY_ID } from "./tuning.js";
@@ -624,7 +625,9 @@ class App {
     let filter = open0; const keys = el("div", "lot-tabs"); keys.setAttribute("role", "group"); keys.setAttribute("aria-label", "Kinds of rig");
     const sift = () => { if (!edit) this._lotTab = filter; for (const c of cards) c.hidden = RIG[c.dataset.id].tab !== filter; for (const k of keys.children) k.setAttribute("aria-pressed", k.dataset.show === filter); room = null; };
     for (const t of TABS) { const k = btn(t.name, "lot-tab", () => { filter = t.id; sift(); const c = cards.find(c => c.dataset.id === this.save.rig && !c.hidden); grid.scrollLeft = 0; if (c) c.scrollIntoView({ block: "nearest", inline: "center" }); ahead(); }); k.classList.remove("key"); k.dataset.show = t.id; k.style.setProperty("--tone", t.tone); keys.append(k); }
-    grid.append(...cards); yours(); sift();
+    // in every tab the most capable first, by the score of the menu you are in (owner, 2027-01-01): as the rigs come, so a mod moves nothing
+    const arrange = () => grid.append(...bestFirst(RIGS, this._menuHere(onTrail), isStock(this.save)).map(r => cards.find(c => c.dataset.id === r.id)));
+    arrange(); yours(); sift();
     grid.addEventListener("scroll", () => { clearTimeout(pause); pause = setTimeout(ahead, 250); }, { passive: true });
     grid.addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { grid.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });      // a mouse wheel runs along the row
     const headRow = el("div", "lot-head"), names = el("div"), acts = el("div", "lot-acts"); names.append(name, trim); headRow.append(names, star);
@@ -724,7 +727,7 @@ class App {
     // the convoy rig: a second rig the computer drives along with you
     const ch = el("h3", null, "Convoy rig"), cr = el("div", "convoy-pick"), sel = el("select");
     sel.setAttribute("aria-label", "Convoy rig"); sel.append(new Option("None: drive alone", ""));
-    for (const t of TABS) { const g = el("optgroup"); g.label = t.name; for (const r of RIGS) if (r.tab === t.id) { const o = new Option(r.off ? r.name + " (not ready)" : r.name, r.id); o.disabled = !!r.off; g.append(o); } sel.append(g); } sel.value = this.save.convoy || "";
+    for (const t of TABS) { const g = el("optgroup"); g.label = t.name; for (const r of bestFirst(RIGS, this._menuHere(onTrail), isStock(this.save))) if (r.tab === t.id) { const o = new Option(r.off ? r.name + " (not ready)" : r.name, r.id); o.disabled = !!r.off; g.append(o); } sel.append(g); } sel.value = this.save.convoy || "";
     sel.onchange = () => { this.save.convoy = sel.value; this.persist(); };
     // its own gear cards and mods: the same Garage, pointed at the convoy rig
     const setUp = btn("Gear and mods", "key-small", () => {
@@ -753,7 +756,7 @@ class App {
     sheet.addEventListener("click", near, true); sheet.addEventListener("focusin", e => { if (document.body.classList.contains("pad") || e.target.matches(":focus-visible")) near(e); });
     if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!sheet.isConnected) return ro.disconnect(); room = null; }); ro.observe(this.menu); ro.observe(info); ro.observe(rail); ro.observe(bar); }
     // out front or in the shop. The camera and the rig go with it (garage-view.js)
-    const place = where => { const inside = where === "shop"; at = inside ? "" : "lot"; this.menu.classList.toggle("at-shop", inside); this.menu.classList.toggle("at-lot", !inside); room = null; if (inside) { sheet.scrollTop = 0; go2("rig"); } else { if (view) view.bay("lot"); const c = cards.find(c => c.dataset.id === this.save.rig && !c.hidden); if (c) c.scrollIntoView({ block: "nearest", inline: "center" }); }
+    const place = where => { const inside = where === "shop"; at = inside ? "" : "lot"; this.menu.classList.toggle("at-shop", inside); this.menu.classList.toggle("at-lot", !inside); room = null; if (inside) { sheet.scrollTop = 0; go2("rig"); } else { if (view) view.bay("lot"); arrange(); const c = cards.find(c => c.dataset.id === this.save.rig && !c.hidden); if (c) c.scrollIntoView({ block: "nearest", inline: "center" }); }
       title.textContent = inside ? RIG[this.save.rig].name : titleText; if (document.body.classList.contains("pad")) { const f = inside ? strip.firstChild : cards.find(c => c.dataset.id === this.save.rig && !c.hidden) || acts.firstChild; if (f) f.focus({ preventScroll: true }); } };
     place("lot"); draw(); drawFit(); drawGear(); drawStock(); this.garagePlace = place;
   }

@@ -83,6 +83,7 @@ of 1 m lidar tiles. Hosts used: `overturemaps-us-west-2`, `prd-tnm`, `elevation-
 node client/games/rig-hero/tests/mechanics.mjs      # lockers, sway bar, airing down and low range each change the outcome
 node client/games/rig-hero/tests/all-trails.mjs     # an autopilot tries every built trail; on real ground it may need a spot of help
 node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one trail, with a log
+node client/games/rig-hero/tests/pad-map.mjs            # what every controller button does on each kind of rig (all: every rig)
 node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made-up pads: feel, buttons, rig wheel, menus
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
@@ -198,7 +199,7 @@ A switch in Settings, off by default. Off, `g.kid` is null and nothing of it run
   gives one button for each weapon or move in the rig's `Crosshair` list (`g.sight.list`), in its order, so a new rig that uses
   one has them with nothing written for it (add an icon to `ICONS`, or it gets a star). Added by hand: the gadgets' other keys,
   Jump and Trick, the DeLorean's Time (`Gadgets.leapNow`, at any speed), Boost, the Tumbler's Bike, the Coppersmith's change, and
-  the helicopter's Up (held it climbs, Go holds the height, with neither it floats down). A rig with something else hands it in
+  Meridian's Boost, the helicopter's Up (held it climbs, Go holds the height, with neither it floats down). A rig with something else hands it in
   as `g.kidMoves`. When the rig changes form (`formKey`) the buttons are made again. Held, a move repeats; a gun fires 0.8 s at least.
   The horn goes where there are six moves or the rig has weapons of its own.
 - **Aim.** Nobody aims: `aim` in `kid-moves.js` picks the nearest rig more or less ahead that is no friend's, or the ground 42 m on.
@@ -576,6 +577,14 @@ phone-grip controllers in one "standard" layout, so buttons are named by positio
   is on the rig wheel, beside its pace), right face button nitrous
   or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead, or where the right stick has slid the view), upper face
   button camera, left stick click turn assist, right stick click look behind, Start pause.
+- **Each rig has its own layout** (`js/pad-map.js`; owner, 2027-01-01: "If a rig under stock capability doesn't have lockers and all that other stuff, then those
+  buttons should be remapped to what makes most sense"). A button whose job the rig has keeps it. One whose job it lacks (Stock capability, tracks, legs) is given
+  the next thing it does have, in this order: Nitrous, its gadgets, rear steering, 4 Low or tire pressure where a weapon has the bumper, the horn (left stick click), Repair, traction and
+  launch control, Retry, gear cards, the convoy, shifting by hand. Weapons: on a rig with pedals the bumpers; on two sticks without pedals right trigger, left
+  trigger, right bumper, left bumper; the helicopter keeps its triggers for up and down. Kestrel's own layout is `SLING`. The keys on the screen, the pause menu
+  (`helpRows`) and the Controller sheet all read the same `layout(game)`. It follows what is fitted, never the moment, so a button does not change while driving.
+  A new rig needs nothing here if its abilities are weapons (`Crosshair`) or gadget keys; anything else goes in `game.padJobs`. Which spare button gets what is my choice, except the walker's.
+  `node client/games/rig-hero/tests/pad-map.mjs [all]` prints every rig's buttons and checks them: "Pad map check passed."
 - **The rig wheel** (Select, Create or Minus): every other control in a ring, built from the range, tire pressure,
   trail control and whatever gear keys are on screen. Hold, point the right stick, let go; or tap it and use the D-pad.
 - **Menus**: the D-pad or left stick moves the focus to the nearest control that way, the lower face button picks
@@ -1667,7 +1676,7 @@ In Salt Lake City (k20) or Boston (k21), alone, in any rig. `app.heistScreen()` 
 
 **How one goes.** You start by one of the city's sights, the gold is by another one 240 to 850 m off. Stand within 7 m for 2.6 seconds and it is loaded. The alarm goes, and for the first 24 to 45 seconds the police always know where you are. After that, four seconds without a police car or the helicopter seeing you (real lines of sight between the buildings) makes them search round where you were last, and a bar fills: 14 to 19 seconds, more at a high heat, a half faster while you stand still. Full is away. Two more piles are about the city; each one adds to the haul and to the heat. Under 2 m/s with a police car within reach fills the arrest bar (7, 6 or 3.5 seconds, faster with more of them).
 
-**Heat** (`HEAT` in `js/police.js`) climbs with time, wrecked cars and more gold: patrol cars; a faster pursuit car; roadblocks; heavy SUVs and spike strips; the helicopter. Easy stops at 4, so it never has the helicopter, except when you fly, which brings it at any heat. The helicopter has 70 seconds of fuel, flies over the roofs, and can be sent home by weapons. Spikes take the air out of the tires for a while; tracks, legs and rotors do not mind them.
+**Heat** (`HEAT` in `js/police.js`) climbs with time, wrecked cars and more gold: a patrol Charger and a patrol Explorer; a faster pursuit Charger; roadblocks; armored Explorers and spike strips; the helicopter. Easy stops at 4, so it never has the helicopter, except when you fly, which brings it at any heat. The helicopter has 70 seconds of fuel, flies over the roofs, and can be sent home by weapons. Spikes take the air out of the tires for a while; tracks, legs and rotors do not mind them.
 
 **How the police drive.** Each car is a real `Vehicle` with the same physics as yours, on the city's own street graph (`Roads`, from `data/<city>/city.json`; `clear` finds which side of a street is free of posts and trees). They take places round you (behind, ahead, the sides), tap the back corner, stand in the way head-on, slow for bends by their level, and back out when stuck. One that is wrecked, or left well behind, is replaced by another from a street you cannot see. Levels differ in the drivers, not in the cars' physics.
 
@@ -1675,9 +1684,19 @@ In Salt Lake City (k20) or Boston (k21), alone, in any rig. `app.heistScreen()` 
 
 **What it costs.** About 0.2 ms of physics a step for each car (Node). Low draws and drives at most three cars at a time, phones four. `dispose` lets go of all of it.
 
-The cars, badges and departments ("Wasatch Metro", "Harbor District") are made up; nothing is taken from another game or a real department.
+**The cars** are Dodge Chargers and Ford Explorers (owner, 2027-01-01: "these cop cars should be Dodge Chargers and the Ford Explorers"): `js/cop-cars.js` draws both at their real sizes, by eye; `js/police-model.js` adds the lights, wheels and lettering and picks the livery (black and white in Salt Lake City, white with a blue band in Boston, the pursuit cars dark). Their sizes and weights for the physics are in `COPS`. How the bodies are made: "The city's cars" below. The departments ("Wasatch Metro", "Harbor District") are made up.
 
-Checks: `node tests/heist.mjs [cities] [rigs]` runs whole chases without a browser with a stand-in driver (`N=3 LEVEL=easy,medium,hard`); `node tests/heist-ui.mjs [phone|short|side|desk]` plays it on phone and desktop screens. The stand-in knows the streets but no tricks: over 36 chases it got away from every one on Easy, from about three in five that ended on Medium, and from about one in five on Hard. It is a guess at an ordinary player.
+Checks: `node tests/heist.mjs [cities] [rigs]` runs whole chases without a browser with a stand-in driver (`N=3 LEVEL=easy,medium,hard`); `node tests/heist-ui.mjs [phone|short|side|desk]` plays it on phone and desktop screens. The stand-in knows the streets but no tricks: with the Chargers and Explorers it got away from 14 of 16 on Easy, from half of those that ended on Medium (12 chases), and from 2 of 15 on Hard. It is a guess at an ordinary player.
+
+## The city's cars (`js/car-shape.js`, `js/street-cars.js`, `js/city-cars.js`; owner, 2027-01-01: "the regular cars are incredibly basic and not good looking")
+
+Everything on a street that is not a rig is worked out in code when a place loads; there are no model files, so nothing is downloaded and the phone copy only gains a few kilobytes.
+
+- **`js/car-shape.js`** is the method. `Body.shell` wraps a skin round the sides, nose and tail from a few curves (side view, plan, cross-section) and closes it over the top; a car is two shells, body and cabin. `cut` then cuts an outline (window, lamp, grille, gap, wheel arch) into the skin from the side, front, back or top, or measured round the corner (`wrap`, `tail`), and can sink it (`push`). The corners keep the smooth light of the body, so edges are crisp and panels still shine as one. `pod`, `block`, `rod`, `slab` are bolt-on pieces, `wheel` the wheels, `decal` a piece of skin for lettering.
+- **`js/street-cars.js`**: seven bodies with no maker's badge, in the three sizes traffic and physics know (`SIZE`): sedan, hatch | crossover, big SUV, minivan | crew-cab pickup, work van. A new one is a row in `KIND` and a face in `FACE`.
+- **Three levels** (`lv`): 2 up close (16,000 to 19,000 triangles), 1 down the street (7,000 to 9,000), 0 far off (1,000 to 1,200). `REACH` in `js/city-cars.js` says how near and how many: a computer draws up to 14 at level 2 and 56 at level 1, a phone 18 at level 1 and none at 2, Low 6 at level 1. `Parked` keeps far cars in squares of four shapes at most and takes the nearest out; `Moving` draws the traffic, with wheels that turn and brake lights (`drive`).
+- **Cost**, Boston on Medium, four places on the route, before to after: about 30% more triangles on a computer, 20% on a phone, 30% on Low, and 5 to 10% more draw calls. Loading took under half a second more here. Not timed on a real phone.
+- Race days and the desert town use the same bodies through `cityCar`.
 
 
 ## Hunted (`js/hunted.js`, `js/hunted-core.js`, `js/hunted-ground.js`; owner, 2027-01-01: "Haunted sounds like a lot of fun ... I want to be able to be in any rig I want, not just a truck", and of the mud road: "it doesn't give you a lot of left and right to run, just straight")
@@ -1835,6 +1854,10 @@ where. **A new rig** says `tab: "<id>"` on its own row, or is added to `IN_TAB`;
   rival or the convoy rig it is the tab of the rig in hand. Any rig can be picked from anywhere ("selectable in any of the 3 menus").
 - Over the tabs is your own row: starred rigs, then the last four driven, whatever tab they are in, and the rig in hand when it would be in
   neither that row nor the open tab. With nothing in it, it is not there.
+- **The most capable rig stands first in every tab**, by the score of the menu you are in (owner, 2027-01-01: "organize the rigs from ... most capable to
+  least capable ... and that will change from menu to menu"). The order is of the rigs as they come, from `js/rig-ranks.js`, so mods move nothing; the
+  Crawl Index has two orders, with Stock capability and with the full kit. After adding a rig or changing how one drives or scores:
+  `node tools/rig-hero/rank.mjs`. `tests/indexes.mjs` fails when the order has gone stale.
 - A controller's bumpers step through the tabs. Anything but an off-road rig stands on the back lot at night (`Workshop.back`).
 - Recovery jobs still never strand the Unimog or the dune buggy (`TOO_ODD`).
 
@@ -5773,8 +5796,8 @@ The Imperial AT-ST appears under More. Its grey armour, hinged shutters, cheek w
   physics has it, knees to the front. Where the front is rock (a steep climb) the knee swings round the outside to the back, and home again once there is room (`choose`); hooves settle on what is under
   their toes and heel (`Legs._rest`). `tests/walker-legs.mjs` walks the real model over slopes, ledges and gullies and feels every piece for ground above it (owner: "it's legs are sticking through the rock").
   Taking a picture somewhere far along a trail: load the ground first (`world.loadAll()`, then `view.update` until it returns 0), or the rough far ground is drawn there and swallows the legs. `tracks.falls` lists hooves set down; `footfalls` makes the thud (`sound.step`) and dust of them.
-- **Three weapons**, his exception to two on a rig: green lasers on its left (left bumper, R), the big red laser from the middle gun under the cab (right bumper, F), and a grenade launcher on its right
-  ("I want it to be on its right"; right trigger, B). Which button is which is my choice. The launcher is built in code by `fit()` in `js/walker-model.js`, in place of the right gun of whatever model is loaded, and the Ibex
+- **Three weapons**, his exception to two on a rig: green lasers on its left (left trigger, R), the big red laser from the middle gun under the cab (right trigger, F), and a grenade launcher on its right
+  ("I want it to be on its right"; right bumper, B). "Those triggers should both be weapons, and probably the bumper should be the third weapon" (owner, 2027-01-01). The launcher is built in code by `fit()` in `js/walker-model.js`, in place of the right gun of whatever model is loaded, and the Ibex
   gets a gun under its chin there too. `js/grenade.js` works out the arc (`lob`) and draws the round; `Cannon.toss`/`lob`/`_nades` fire, fly and burst it, as "rocket" to the derby and the Damage switch: same blast, same wait.
 - **Lasers** (`beams: true`; his words: light "green lasers ... pretty comparable to the cannons on the Batmobile", heavy "a heavy, thicker red laser ... comparable to like the tank's cannon"). The same keys, aim and
   counter as the tank (above), in `js/cannon.js`: `BEAMS` has the muzzles and how far the guns swing. Light: STREAM `lasers`, the Tumbler's cannons' rate (five a second, one barrel and then the other), damage and magazine (100, `MAGS.cannons`), without the burst on each round.
@@ -5796,7 +5819,7 @@ A long-nose sleeper cab that stands up as a robot about 24 ft tall. Our own desi
 - **Two rows, one id.** `RIG.coppersmith` is the truck (`morph: true`). `BOT` is the robot (legs, a cannon), never listed: garage, saves and friends' games all begin with the truck. `inForm(rig, bot)` gives the other.
 - **The change** (`js/coppersmith.js`, `Forms`): 2.1 s, by key, on the move. Halfway the physics are swapped inside the same `Vehicle` object (`turn`), so the camera, derby and network keep hold of it. While it changes its weapons are dead and hits count 1.35 times. Damage carries over (`Damage.reform`).
 - **The robot** (`js/coppersmith-body.js`): walks on the walker's legs code and controls. Cannon from the right forearm, a punch (12), and a grab that lifts a rig overhead and then throws it. What it can hurt, and how: `_spar` in `js/derby-core.js`, which also serves the Damage switch outside the derby.
-- **Controls.** Phone: a round Transform key that is always on screen (never one of the keys that fold away; owner, 2027-01-01), then two sticks and three weapon keys. Keys: E changes, F cannon, R punch, B grab and throw. Controller: the special button changes, right bumper cannon, left bumper punch, right trigger grab and throw.
+- **Controls.** Phone: a round Transform key that is always on screen (never one of the keys that fold away; owner, 2027-01-01), then two sticks and three weapon keys. Keys: E changes, F cannon, R punch, B grab and throw. Controller: the special button changes, right trigger cannon, left trigger punch, right bumper grab and throw.
 - **Online.** Two bits in the report's flags say which way it is going and which physics are under it; the derby link carries the form too, so someone who joins late finds the right one.
 - **Balance**, by computer drivers only: about 6 wins in 10 against the tank one on one. In a crowd with the tank it seldom wins. Armor 0.5.
 - **Measured.** Its drawing cost is that of an ordinary rig (444,000 triangles in the whole Hell's Revenge view on Low, 397,000 with the 4Runner). Nobody has listened to it: the change peaks at 0.38 of full scale.
@@ -5819,6 +5842,15 @@ Four rigs that are alive: `t-rex`, `utahraptor`, `hippo`, `crocodile`, under Her
 - **Checks.** `tests/beasts.mjs [id]` (no browser: walk, run, climb, ledges, boulders, ice, falls, a crash, a river, a steep bank, every move, the voices), `tests/beast-derby.mjs [id ...]` (the real game: every move lands and hurts; the computer fights with it), `tests/beasts-online.mjs` (two friends, a river), `tests/models.mjs`.
 - **Online.** A friend's animal is told by which move it is doing; each game plays the move itself (`Hunt.before` steps it) and throws its own rig when it is hit. Damage is told by whoever did it.
 - **Not done:** wild ones that chase you; anyone driving them on a real phone.
+
+### The giants (`tamarack`, `undertow`; owner, 2027-01-01: "I'd like you to build a King Kong and a Godzilla")
+Two giant monsters of our own, built on the animals. They are not the film characters: keep the names, shapes, colors, voices and details original (no black gorilla, no upright grey reptile with back plates, no film roar).
+- **Tamarack**, a golden mountain ape with slate skin and slabs of granite grown into its back: 29 ft, 44 tons, walks on its knuckles. Swing (F), Throw (R), Pound (B, everybody near), Leap (G, the landing shakes them).
+- **Undertow**, a violet sea reptile, long and low on four legs, with coral gill fronds, a tail fluke and amber lamps down its sides: 84 ft, 99 tons. Bite (F), Breath (R, a jet of scalding brine that looking round sweeps), Tail (B), Surge (G). About 21 mph on land, 35 in water.
+- **Size.** They are sculpted small and grown: `grown(B, k)` in `js/beast-data.js` (`.sketch` the small one, `.grow` k). `huge: true` on the row turns on the rest: longer sight, trees and fallen pillars that do not stop them, footfalls that thump, shake and raise dust (`_giant` in `js/beast-ui.js`), and a hide that feels 0.55 of a hit (`TOUGH` in `js/derby-core.js`).
+- **Weapons** `maul` and `scald` are at the end of `KINDS`. The breath is stopped by city walls and by what stands in an arena (`_clear`).
+- **Balance**, computer drivers, medium, 6 heats a pair: Undertow beat the T-Rex, the tank and the hippo 6 to 0 each; Tamarack beat the T-Rex 6 to 0; Undertow beat Tamarack 5 to 1 alone in the pit, and in two heats in each of the other 11 arenas with a Jeep and a Bronco it was Tamarack 12, Undertow 10.
+- **Not done:** buildings do not break and trees do not fall; nobody has listened to the voices, or played either on a real phone.
 
 ## Lost Basin, the animals' map (`p2`; `js/habitat.js`, `js/critters.js`, `tools/rig-hero/habitat.mjs`; owner, 2027-01-01: "you also need to build like a habitat for them to play in")
 
@@ -5844,8 +5876,9 @@ Two more animals, `princess` and `cowboy`, under Heroes and beasts: a horse with
 - **The rider** is posed after the horse, every frame: rising to the trot, off the saddle at a gallop, upright on a hill, feet in the stirrups, left hand on the reins, head where the driver looks. The reins, the rope and the stars are meshes made there (`Cord`).
 - **Moves.** Both: Kick (R, behind), Jump (B), Gallop (G, 4.5 s). Cowboy: Rope (F, 12.5 m): thrown, round whoever is ahead, and four hauls that turn and drag it. Princess: Stars (F, 15.5 m): a hit and a shove, and gold dust behind her at a gallop. Derby weapons `rope`, `star`, `kick`.
 - **Kid controls.** The one button throws the rope or the stars, kicks if somebody is only behind, and jumps or gallops while that is not ready (`Hunt.act`).
-- **Models.** `node tools/rig-hero/beasts/cowboy.mjs` and `princess.mjs`; the horse is `horse.mjs`, a face, a hand and how clothes follow the body are `rider.mjs`. About 70,000 and 76,000 triangles in the file, 58,000 and 63,000 up close; `tests/models.mjs` allows a rider 80,000. Hide kind `coat` in `js/beast-skin.js` tells hair, cloth, skin and metal apart by roughness: 0.1 to 0.24 is metal.
+- **Models.** `node tools/rig-hero/beasts/cowboy.mjs` and `princess.mjs`; the horse is `horse.mjs`, a face, a hand and how clothes follow the body are `rider.mjs`. About 76,000 and 79,000 triangles in the file, 64,000 and 67,000 up close; `tests/models.mjs` allows a rider 80,000. Hide kind `coat` in `js/beast-skin.js` tells hair, cloth, skin and metal apart by roughness: 0.1 to 0.24 is metal.
   No wounds show on them, only dust.
+- **The horse, second pass** (the owner, 2027-01-01: "Its nose is way too long and skinny"). The head is a wedge: about 0.25 m deep at the jaw, 0.19 halfway down, 0.15 at the muzzle (it was 0.11), and hangs 54 degrees from level. Its own axes are `headS` and `headP` in `horse.mjs`; the bit's place is in `js/rider-pose.js` too (`BIT`). Mane and tail are sculpted in strands with loose locks over them. A leg may not pull the belly, the girth or the top of the croup along (`core`), or they tear at a gallop.
 - **Balance**, by computer drivers only (6 heats a pair, medium): both beat a Bronco 6 to 0, they are level with each other 3 to 3, and the hippo beat the princess 6 to 0.
 - **Checks.** `tests/beasts.mjs cowboy`, `tests/beast-derby.mjs cowboy princess`, `tests/riders-online.mjs`, `tests/hud-overlap.mjs riders`, `tests/models.mjs`.
 - **Not done:** the sounds (whinny, snort, hooves, star chimes) have not been listened to; nobody has ridden them on a real phone; the riders do not fall off.
@@ -6174,7 +6207,7 @@ The blade is held to a grade that follows the ground slowly, so it cuts flat. `j
 | | phone | controller | keyboard |
 |---|---|---|---|
 | Bulldozer | steering and pedals; Raise and Lower | the same as other rigs; right bumper raises, left lowers | R, F |
-| Excavator | left stick drives any way, right stick (or a drag) aims the arm; Dig, Smash | sticks the same; right trigger digs, left dumps; bumpers Dig and Smash | W A S D, arrows; F, R |
+| Excavator | left stick drives any way, right stick (or a drag) aims the arm; Dig, Smash | sticks the same; right trigger digs, left dumps or lets go; right bumper smashes | W A S D, arrows; F, R |
 
 A tap on Raise or Lower is the next height (up, level, 8 in, 16 in down), a hold moves it. Dig becomes Dump with a load, Grab with a rig in
 reach and Throw with one in the bucket. The house follows the view, and tilting the view down brings the bucket nearer. Kid controls: the

@@ -5,13 +5,14 @@ import {Sites} from "./sling-sites.js";
 
 const {sin,cos,atan2,min,max,hypot}=Math;
 export function controls(input,touch,yaw,pitch) {
-  const k=input.keys,P=input.pads?.connected?input.pads:null,b=P?.pad?.buttons;
-  const on=(code,index,id)=>!!(k.has(code)||b?.[index]?.pressed||touch[id]);
+  const k=input.keys,P=input.pads?.connected?input.pads:null,b=P&&!P.wheelOpen?P.held:null;
+  // (by what a button is for, so that a layout of the player's own holds for him too: SLING, js/pad-map.js)
+  const on=(code,act,id)=>!!(k.has(code)||b?.[act]||touch[id]);
   return {yaw,pitch,aim:touch.aim,
     left:max(P?.squeezeL||0,+(k.has("KeyQ")||!!touch.left)),right:max(P?.squeezeR||0,+(k.has("KeyE")||!!touch.right)),
-    jump:on("Space",0,"jump"),dodge:on("KeyB",1,"dodge"),melee:on("KeyX",2,"melee"),strike:on("KeyY",3,"strike"),
-    cannon:on("KeyF",4,"cannon"),bomb:on("KeyG",5,"bomb"),sprint:on("ShiftLeft",10,"sprint")||k.has("ShiftRight"),
-    centre:on("KeyC",11,"centre")};
+    jump:on("Space","handbrake","jump"),dodge:on("KeyB","special","dodge"),melee:on("KeyX","winch","melee"),strike:on("KeyY","camera","strike"),
+    cannon:on("KeyF","down","cannon"),bomb:on("KeyG","up","bomb"),sprint:on("ShiftLeft","turn","sprint")||k.has("ShiftRight"),
+    centre:on("KeyC","lookback","centre")};
 }
 export class SlingPlay {
   constructor(g) {

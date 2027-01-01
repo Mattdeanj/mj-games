@@ -4,8 +4,9 @@
 // screens, show that menu's own. Prints "Indexes check passed."
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { RIGS, RIG } from "../js/rigs.js";
+import { RIGS, RIG, fitIds } from "../js/rigs.js";
 import { INDEX } from "../js/indexes.js";
+import { bestFirst } from "../js/rig-ranks.js";
 
 // Measured 2027-01-01, rigs as they come. LAP: seconds for the first 5 km of the Nordschleife, driven by Racer at Hard (js/race-core.js). WINS: strength
 // (Bradley-Terry, log) out of 358 heats of six rigs drawn by lot, at Hard with weapons on (tests/derby-sim.mjs). Measure again after a change to
@@ -23,6 +24,8 @@ async function scores() {
   console.log("Race Index against lap times: " + a.toFixed(3) + " · Battle Index against wins: " + b.toFixed(3) + " (1 is the same order)"); assert.ok(a > 0.95, "race " + a); assert.ok(b > 0.93, "battle " + b);
   // gear: [index, rig, its gear, 1 better or -1 worse]
   for (const [k, id, gear, way] of [["race", "jeep-wrangler-jl", ["tread-slick"], 1], ["race", "jeep-wrangler-jl", ["tread-sand"], -1], ["race", "jeep-wrangler-jl", ["afterburner"], 1], ["race", "toyota-older", ["nitrous"], 1], ["derby", "jeep-wrangler-jl", ["roll-cage", "skid-plates"], 1], ["derby", "ford-bronco", ["beadlock-wheels"], 1]]) { const d = score(k, id, gear) - score(k, id); console.log("  " + INDEX[k].name + ", " + RIG[id].name + " with " + gear.join(" and ") + ": " + (d > 0 ? "+" : "") + d); assert.ok(d * way > 0, k + " " + id + " " + gear + " " + d); }
+  // the order the garage's tabs stand in, written down ahead (js/rig-ranks.js), is still the order of the scores; a few points either way is let go
+  for (const k of ["race", "derby", "crawl"]) { const l = bestFirst(live, k).map(r => [r.name, INDEX[k].stats(r, fitIds(r).concat("stock")).score]); for (let i = 1; i < l.length; i++) assert.ok(l[i][1] <= l[i - 1][1] + 10, INDEX[k].name + ": " + l[i].join(" ") + " stands after " + l[i - 1].join(" ") + ". Run node tools/rig-hero/rank.mjs"); }
   // worked out ahead, a piece at a time, it comes to the same, and stops when told to
   const g = ["tire-35"]; let n = 0; assert.equal(await INDEX.race.ahead(RIG["ford-bronco"], g, async () => false), false); assert.equal(await INDEX.race.ahead(RIG["ford-bronco"], g, async () => { n++; return true; }), true); assert.ok(n > 2, "in pieces: " + n);
   assert.equal(await INDEX.crawl.ahead(RIG["ford-bronco"], [], async () => true), true); assert.ok(INDEX.crawl.stats(RIG["ford-bronco"], []).score > 300);
@@ -38,6 +41,8 @@ async function screens() {
       await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh && __rh.state === "menu");
       for (const k of ["crawl", "race", "derby"]) {
         await page.evaluate(k => { __rh.goTo(k); k === "crawl" ? __rh.garage() : __rh._myRig(k, () => __rh.home()); }, k); const X = INDEX[k];
+        for (const t of ["offroad", "heavy", "hero", "street"]) assert.deepEqual(await page.evaluate(t => { document.querySelector('.lot-tab[data-show="' + t + '"]').click(); return [...document.querySelectorAll(".rig-grid .card-pick")].filter(c => !c.hidden).map(c => c.dataset.id); }, t), bestFirst(RIGS.filter(r => r.tab === t), k).map(r => r.id), k + ", " + t + ": best first");
+        if (SHOT) { for (const t of ["offroad", "heavy"]) { await page.evaluate(t => document.querySelector('.lot-tab[data-show="' + t + '"]').click(), t); await page.evaluate(() => { document.querySelector(".rig-grid").scrollLeft = 0; }); await page.waitForTimeout(400); await shot(k + "-tab-" + t); } } await page.evaluate(() => document.querySelector('.lot-tab[data-show="offroad"]').click());
         for (const id of ["ford-bronco", "m1-abrams", "t-rex", "kestrel", "meridian", "coppersmith", "apache"].filter(id => RIG[id])) {
           const r = await page.evaluate(id => { document.querySelector('.rig-grid .card-pick[data-id="' + id + '"]').click(); const f = [...document.querySelectorAll(".lot-figs div")].pop(); return { fig: [f.children[1].textContent, +f.children[0].textContent], name: document.querySelector(".ci-lab").textContent, big: +document.querySelector(".ci b").textContent, rows: [...document.querySelectorAll(".rig-detail .stat > span")].map(e => e.textContent), text: document.querySelector(".rig-detail").textContent }; }, id);
           assert.equal(r.name, X.name); assert.deepEqual(r.fig, [X.name, r.big], k + " " + id); assert.ok(r.big > 0); assert.ok(!/NaN|undefined/.test(r.text), r.text); if (k !== "crawl") assert.ok(r.rows.length >= 3 && r.rows.every(t => X.rows.some(q => q[1] === t)) && !/Articulation/.test(r.text), k + " " + id + " " + r.rows);
