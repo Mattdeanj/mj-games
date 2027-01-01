@@ -15,6 +15,7 @@ import { screenDepth, screenSlope } from "../js/stock-face.js";
 import { Alive } from "../js/alive.js";
 import { Wrecker } from "../js/wrecker.js";
 import * as wreckerFace from "../js/wrecker-face.js";
+import { BEASTS } from "../js/beast-data.js";
 import { buildRig } from "../js/rig-model.js";
 import { muzzle } from "../js/cannon.js";
 
@@ -34,7 +35,7 @@ const equipped = [
   "roll-cage",
 ];
 const MODELLED = RIGS.filter((r) => !r.slinger);      // (Kestrel is drawn by js/sling-model.js and has no file)
-assert.equal(MODELLED.length, 41);
+assert.equal(MODELLED.length, 45);
 for (const rig of MODELLED) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -55,6 +56,12 @@ for (const rig of MODELLED) {
       const veh = new Vehicle(rig, gear, flat), model = buildRig(rig, veh, gear, scene), size = () => { model.sync({}); model.root.updateMatrixWorld(true); const b = new T.Box3(); model.body.traverse((o) => { if (o.isMesh) b.union(new T.Box3().setFromObject(o, true)); }); return b; }; let draws = 0; model.root.traverse((o) => { if (o.isMesh) draws++; }); assert.ok(draws <= 20, rig.id + " draws " + draws);
       veh.place(0, 0, 0); for (let i = 0; i < 90; i++) veh.step(1 / 60, { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }); let box = size(); close(box.min.y, 0, 0.06); close(box.max.x + box.min.x, 0, 0.35); close(box.max.y, 4, 0.5); close(box.max.z - box.min.z, 8.6, 0.4);
       turn(veh, true); veh.form.k = veh.form.to = 1; veh.time = (veh.time || 0) + 1; for (let i = 0; i < 90; i++) { veh.step(1 / 60, { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }); model.sync({}); } box = size(); close(box.min.y, 0, 0.12); close(box.max.y, 7.2, 0.5); assert.ok(veh.tracks.feet.every((f) => f.on)); model.dispose(); continue;
+    }
+    if (rig.beast) {      // an animal: one skin over bones, near and far (js/beast-model.js)
+      const B = BEASTS[rig.id], skins = []; scene.traverse((o) => { if (o.isSkinnedMesh) skins.push(o); }); assert.ok(skins.length >= 2, rig.id + " has a skin"); for (const n of Object.keys(B.joints || {})) assert.ok(scene.getObjectByName(n), rig.id + " has the bone " + n);
+      let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < 60000 && bytes.length < 600000, rig.id + " budget " + total);
+      const veh = new Vehicle(rig, gear); veh.p[1] = veh.cgH; const model = buildRig(rig, veh, gear, scene); model.sync({}); model.root.updateMatrixWorld(true); model.root.traverse((o) => { for (const x of o.matrixWorld.elements) assert.ok(Number.isFinite(x), rig.id + " " + o.name); });
+      const b = new T.Box3().setFromObject(model.root, true); assert.ok(b.min.y > -0.12 && b.min.y < 0.1, rig.id + " stands on the floor: " + b.min.y.toFixed(3)); model.dispose(); continue;
     }
     for (const f of rig.blade || rig.arm ? ["Paint", "Pane", "Tail", "Daylight", "Work", "Link"] : ["Paint", "Glass", "Tail", "Daylight", "Rubber", "Rim"]) assert.ok(finish.has(f), rig.id + " " + f);
     if (rig.tracks && rig.tracks.rotor) {      // the helicopter: one blade of the four, a tail rotor, a gun that turns under the nose (js/chopper-model.js)
