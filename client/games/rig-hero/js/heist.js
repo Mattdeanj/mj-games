@@ -18,7 +18,7 @@ export const money = n => "$" + Math.round(n).toLocaleString("en-US");
 const RADAR = 150;      // m from the middle of the radar to its edge
 // what each kind of hit from a weapon is worth, in hundredths of a patrol car (js/heist-core.js: struck)
 const ROUND = { wrist: 9, mini: 0.7, gun: 1.6, cannon: 11, laser: 16, slash: 3, fire: 3, smash: 60, crush: 50, thrown: 40 };
-// and each blow struck by hand: Kestrel's (js/sling-combat.js; a punch down through the roof, a part torn off, a car swung and let go) and the Coppersmith's (js/coppersmith-body.js)
+// A blow struck by hand, tooth or claw is worth what it is in a demolition, 1.8 times over (WEAPONS, js/derby-core.js).
 
 export class Heist {
   constructor(game, setup) { this.g = game; this.setup = setup; this.w = game.world; this.models = new Map(); this.parked = new Map(); this.strips = new Map(); this.siren = null; this._r = 0; }
