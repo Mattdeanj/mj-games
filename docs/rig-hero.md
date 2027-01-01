@@ -198,7 +198,7 @@ A switch in Settings, off by default. Off, `g.kid` is null and nothing of it run
   gives one button for each weapon or move in the rig's `Crosshair` list (`g.sight.list`), in its order, so a new rig that uses
   one has them with nothing written for it (add an icon to `ICONS`, or it gets a star). Added by hand: the gadgets' other keys,
   Jump and Trick, the DeLorean's Time (`Gadgets.leapNow`, at any speed), Boost, the Tumbler's Bike, the Coppersmith's change, and
-  the helicopter's Up (held it climbs, Go holds the height, with neither it floats down). A rig with something else hands it in
+  Meridian's Boost, the helicopter's Up (held it climbs, Go holds the height, with neither it floats down). A rig with something else hands it in
   as `g.kidMoves`. When the rig changes form (`formKey`) the buttons are made again. Held, a move repeats; a gun fires 0.8 s at least.
   The horn goes where there are six moves or the rig has weapons of its own.
 - **Aim.** Nobody aims: `aim` in `kid-moves.js` picks the nearest rig more or less ahead that is no friend's, or the ground 42 m on.
