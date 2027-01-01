@@ -18,7 +18,9 @@ export function takeApart(c, scrap, quality, mine, env) {
 }
 
 // The rig from above: its sides, its wheels, and a dot where the engine is. Returns the parts by name, to be coloured.
-export function diagram(bar, eng) {
+export function diagram(bar, eng, beast) {
+  if (beast) { bar.innerHTML = '<svg class="d-rig" viewBox="0 0 44 66" aria-hidden="true">' + (beast.bends ? '<rect data-w="0" x="5" y="18" width="7" height="10" rx="3"/><rect data-w="1" x="32" y="18" width="7" height="10" rx="3"/><rect data-w="2" x="5" y="39" width="7" height="10" rx="3"/><rect data-w="3" x="32" y="39" width="7" height="10" rx="3"/>' : '<rect data-w="0" x="5" y="28" width="7" height="14" rx="3"/><rect data-w="1" x="32" y="28" width="7" height="14" rx="3"/><rect data-w="2" x="0" y="0" width="0" height="0"/><rect data-w="3" x="0" y="0" width="0" height="0"/>') + '<path data-s="front" d="M22 1q7 1 6 10l-2 8h-8l-2-8Q15 2 22 1z"/><path data-s="rear" d="M16 47h12l-4 11-2 8-2-8z"/><path data-s="left" d="M17 20q-5 12-2 26h4V20z"/><path data-s="right" d="M27 20q5 12 2 26h-4V20z"/><rect data-s="top" x="20" y="20" width="4" height="26"/><circle data-e="1" cx="22" cy="31" r="3.6"/></svg>'; }
+  else
   bar.innerHTML = '<svg class="d-rig" viewBox="0 0 44 66" aria-hidden="true"><rect data-w="0" x="1" y="9" width="6" height="14" rx="2"/><rect data-w="1" x="37" y="9" width="6" height="14" rx="2"/><rect data-w="2" x="1" y="44" width="6" height="14" rx="2"/><rect data-w="3" x="37" y="44" width="6" height="14" rx="2"/><path data-s="front" d="M10 6q12-7 24 0v9H10z"/><path data-s="rear" d="M10 51h24v9q-12 5-24 0z"/><rect data-s="left" x="9" y="17" width="6" height="32"/><rect data-s="right" x="29" y="17" width="6" height="32"/><rect data-s="top" x="17" y="24" width="10" height="25" rx="2"/><circle data-e="1" cx="22" cy="' + (eng === "rear" ? 55 : eng === "floor" ? 37 : 11) + '" r="3.6"/></svg>';
   const svg = {}; for (const e of bar.querySelectorAll("[data-s],[data-w],[data-e]")) svg[e.dataset.s || (e.dataset.w != null ? "w" + e.dataset.w : "engine")] = e; return svg;
 }
@@ -45,7 +47,7 @@ export function setPlate(c, cam) {
 
 // Steam from a holed radiator, grey smoke from a hurt engine, black smoke and a little fire from a dead one. age: seconds since it died.
 export function smoke(g, c, dt, age) {
-  const D = c.dmg, P = g.parts; if (!P) return; const v = c.veh, r = c.rig, z = D.eng === "rear" ? v.L * 0.36 : -v.L * 0.36, q = g.settings.quality === "low" ? 0.45 : 1; if (D.dead && c.wreck) c.wreck.burn(dt * (age < 14 ? 1 : 0));
+  const D = c.dmg, P = g.parts; if (!P || c.rig.beast) return; const v = c.veh, r = c.rig, z = D.eng === "rear" ? v.L * 0.36 : -v.L * 0.36, q = g.settings.quality === "low" ? 0.45 : 1; if (D.dead && c.wreck) c.wreck.burn(dt * (age < 14 ? 1 : 0));
   const rate = (D.dead ? age < 16 ? 11 : 2.5 : D.engine < 45 ? 3 + (45 - D.engine) * 0.12 : D.rad <= 0 ? 3 + D.heat * 5 : 0) * q; c.puff = (c.puff || 0) + rate * dt; if (c.puff < 1) return; c.puff -= 1; if (c.puff > 2) c.puff = 0; const a = v.toWorld((Math.random() - 0.5) * r.w * 0.5, r.hood - v.cgH, z + (Math.random() - 0.5) * 0.7, [0, 0, 0]), s = D.dead ? 0.07 : D.rad <= 0 && D.engine > 45 ? 0.82 : 0.34;
   P.emit(a[0], a[1], a[2], v.v[0] * 0.4 + (Math.random() - 0.5) * 0.5, 1.2 + Math.random() * 0.8, v.v[2] * 0.4 + (Math.random() - 0.5) * 0.5, s, s, s * 1.02, D.dead ? 0.55 : 0.4, 0.45 + Math.random() * 0.4, D.dead ? 3 : 1.8, -0.5, 1.1);
   if (D.dead && age < 9 && !CALM) for (let i = 0; i < 2; i++) P.emit(a[0], a[1] - 0.1, a[2], (Math.random() - 0.5) * 0.6, 1 + Math.random(), (Math.random() - 0.5) * 0.6, 1, 0.42 + Math.random() * 0.3, 0.08, 0.8, 0.2 + Math.random() * 0.25, 0.4, -1, 0.4);

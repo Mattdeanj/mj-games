@@ -7,6 +7,7 @@ import { CLAY, Damage, DerbyDriver, Heat, Pit, grid, armsOf, WAIT_OF, ROUND_OF, 
 import { carried, blow, struck } from "../js/diggers.js";
 import { Yard } from "../js/derby-arenas.js";
 import { turn, formOf, along, wants } from "../js/coppersmith.js";
+import { blow as bitten, struck as thrown } from "../js/beasts.js";
 import { MAGS, loaded, spend, reload } from "../js/mags.js";
 
 const SHELL = 420;      // m/s, SPEED in js/cannon.js
@@ -34,7 +35,8 @@ export function heat(w, pit, cars, max = 480, till = null, play = null) {      /
     if (pit.yard) for (const c of cars) if (!c.gone) for (const wh of c.veh.wheels) pit.yard.press(wh, 1 / 60);
     // the Coppersmith changes as the game has it do (js/coppersmith.js, Forms)
     for (const c of cars) if (c.veh.rig.morph) { const v = c.veh, F = formOf(v), w = wants(c, 1 / 60); if (w !== !!F.to) { F.to = w ? 1 : 0; F.open = 1.35; if (v.tool) { v.tool.drop(); v.tool.mode = "rest"; } c.stood = (c.stood || 0) + 1; } if (along(F, 1 / 60)) { turn(v, !!F.to); c.dmg.reform(v.rig, v); c.arms = armsOf(v.rig); } if (v.rig.bot) c.afoot = (c.afoot || 0) + 1 / 60; }
-    for (const c of cars) { const v = c.veh, T = v.tool; if (!T || c.gone || v.rig.bot && v.form.k < 1) continue; if (T.kind === "arm" && !T.near) T.near = () => cars.filter(q => q !== c && !q.gone).map(q => q.veh); c.drv.work(1 / 60, c, cars); if (T.mode === "hold" && T.prey) carried(T.prey, T.hang(T.prey), 1 / 60); while (T.events && T.events.length) { const E = T.events.shift(), B = blow(v, E); c.did = c.did || {}; c.did[E.e] = (c.did[E.e] || 0) + 1; if (B) strike(cars, B, t); struck(v, E); } }
+    for (const c of cars) { const v = c.veh, T = v.tool; if (!T || c.gone || v.rig.bot && v.form.k < 1) continue; const beast = T.kind === "beast"; if (beast) { T.hurt = 1 - c.dmg.health / 100; T.out = !!c.dmg.dead; }
+      if ((beast || T.kind === "arm") && !T.near) T.near = () => cars.filter(q => q !== c && !q.gone).map(q => q.veh); c.drv.work(1 / 60, c, cars); if (T.mode === "hold" && T.prey) carried(T.prey, T.hang(T.prey), 1 / 60); while (T.events && T.events.length) { const E = T.events.shift(), B = (beast ? bitten : blow)(v, E); c.did = c.did || {}; c.did[E.e] = (c.did[E.e] || 0) + 1; if (B) strike(cars, B, t); (beast ? thrown : struck)(v, E); if (beast && E.e === "flinch") { const q = cars.find(q => q.veh === E.veh); if (q) q.drv.dazed = Math.max(q.drv.dazed || 0, 0.9 + 0.9 * E.power); } } }
     H.step(1 / 60);
   }
   return { t: H.t, out: H.out, hits, ms: ms / n, H };

@@ -3,6 +3,7 @@
 // real harm, and the last rig running wins. What a hit does, the computer's driving and the rules of a heat are in
 // js/derby-core.js; how metal bends is in js/wreck.js; this puts them on the screen. The same damage on trails and everywhere else is a switch in
 // Settings, off to begin with: js/harm.js.
+import { BEASTS } from "./beast-data.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { Arena } from "./arena.js";
 import { CrowdSound } from "./crowd-sound.js";
@@ -240,19 +241,19 @@ export class Derby extends Arena {
   ui() {
     for (const c of this.cars) if (c.armed && !c.arm) c.arm = new RivalArms(this.g, c);      // (not before there is a screen: the first gun in the game puts its marks on it)
     const g = this.g, root = g.hud.root, bar = this.bar = el("div", "arenabar derbybar live"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Your rig's damage, and the derby");
-    this.svg = diagram(bar, this.me && this.me.dmg.eng);
+    this.svg = diagram(bar, this.me && this.me.dmg.eng, this.me && this.me.rig.beast && BEASTS[this.me.rig.id]);
     const read = el("div", "d-read"), top = el("div", "d-top"); this.leftEl = el("b", "d-left"); this.timeEl = el("span", "d-time"); this.healthEl = el("i", "d-health"); this.healthEl.append(el("u")); this.faultEl = el("span", "d-fault"); this.faultEl.setAttribute("role", "status"); top.append(this.leftEl, this.timeEl); read.append(top, this.healthEl, this.faultEl); bar.append(read);
     this.call = el("div", "arenacall"); this.call.setAttribute("aria-live", "polite"); (g.hud.msg || root).append(this.call); this.call.addEventListener("animationend", () => this.call.classList.remove("show")); if (g.hud.top) g.hud.top.prepend(bar); else root.append(bar);
     this.multEl = this.scoreEl = this.go = el("span"); root.classList.add("is-arena", "is-derby"); if (g.markers) g.markers.hide(); const rs = g.hud.act && g.hud.act.reset; if (rs) { rs.firstChild.textContent = "Flip upright"; rs.title = "Set the rig back on its wheels when it is over. The roof pays for it."; } if (g.hud.time) g.hud.time.hidden = true;
     this._hud(true);
   }
-  _eng() { const s = this.bar && this.bar.querySelector("svg"), t = el("div"); if (!s) return; this.svg = diagram(t, this.me.dmg.eng); s.replaceWith(t.firstChild); this._hud(true); }
+  _eng() { const s = this.bar && this.bar.querySelector("svg"), t = el("div"); if (!s) return; this.svg = diagram(t, this.me.dmg.eng, this.me.rig.beast && BEASTS[this.me.rig.id]); s.replaceWith(t.firstChild); this._hud(true); }
   _keys() {}
   _hud(force) {
     const D = this.me && this.me.dmg; if (!this.bar || !D) return; const t = Math.max(0, this.heat.t);
     const W = this.heat.rules, key = Math.floor(t) + "|" + (W ? W.state().join() : "") + this.heat.left.length + "|" + looks(D) + this.state; if (!force && key === this._hk) return; this._hk = key;
     paint(this.svg, D);
-    const n = this.heat.left.length; if (W) this._goal(W); else if (this.me.team || this.watch && this.heat.teams) tally(this.leftEl, this.heat.left.map(c => c.team), this.me.team); else this.leftEl.textContent = D.dead ? "Out" : n + " left"; if (!W) this.timeEl.textContent = Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0"); this.healthEl.firstChild.style.width = D.health + "%"; this.healthEl.firstChild.style.background = shade(D.health / 100); const f = D.faults[0] || (D.health > 97 ? "All systems good" : "Still running"); if (this.faultEl.textContent !== f) this.faultEl.textContent = f;
+    const n = this.heat.left.length; if (W) this._goal(W); else if (this.me.team || this.watch && this.heat.teams) tally(this.leftEl, this.heat.left.map(c => c.team), this.me.team); else this.leftEl.textContent = D.dead ? "Out" : n + " left"; if (!W) this.timeEl.textContent = Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0"); this.healthEl.firstChild.style.width = D.health + "%"; this.healthEl.firstChild.style.background = shade(D.health / 100); const f = D.faults[0] || (D.health > 97 ? this.me.rig.beast ? "Unhurt" : "All systems good" : this.me.rig.beast ? "Still fighting" : "Still running"); if (this.faultEl.textContent !== f) this.faultEl.textContent = f;
   }
 
   // The two words at the top in the other ways to win: how you stand, and what it takes.
@@ -298,7 +299,7 @@ export class Derby extends Arena {
   }
   _note(c, e) {
     const g = this.g; if (e.t === "part" && e.s === 2) this.crunch(0.35, c.you ? 3 : 14); if (e.t === "tire") g.gadgets ? g.gadgets.hiss(0.7) : this.crunch(0.2, 6); if (!c.you) return;
-    if (e.t === "fail") g.hud.say(SAY[e.what] || e.what, 4); else if (e.t === "tire") g.hud.say(CORNERS[e.i] + " tire is gone.", 2.5); else if (e.t === "wheel") g.hud.say(CORNERS[e.i] + " wheel came off.", 3); else if (e.t === "track") g.hud.say(c.rig.tracks.rotor ? "Tail rotor hit. The nose wanders." : c.rig.tracks.legs ? "Leg out. It limps on the other one." : "Track thrown. It only turns one way now.", 4);
+    if (e.t === "fail") g.hud.say(SAY[e.what] || e.what, 4); else if (e.t === "tire") g.hud.say(CORNERS[e.i] + " tire is gone.", 2.5); else if (e.t === "wheel") g.hud.say(CORNERS[e.i] + " wheel came off.", 3); else if (e.t === "track") g.hud.say(c.rig.tracks.rotor ? "Tail rotor hit. The nose wanders." : c.rig.beast ? "That leg is lame for a moment." : c.rig.tracks.legs ? "Leg out. It limps on the other one." : "Track thrown. It only turns one way now.", 4);
   }
   _smoke(c, dt) { if (this.heat) smoke(this.g, c, dt, c.dmg.dead ? this.heat.t - (c.outT ?? this.heat.t) : 0); }
   // After the rigs have been set where they are: their wrecks, and the plates over them.
