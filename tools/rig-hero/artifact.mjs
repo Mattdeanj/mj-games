@@ -4,9 +4,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { pack } from "./pack.mjs";
+import { addReader, grid } from "./grid.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SRC = path.join(ROOT, "client/games/rig-hero"), ART = path.join(ROOT, "client/games/mud-steel-glory/assets");
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, "../rh-artifact"));
@@ -14,10 +15,10 @@ fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive:
 for (const d of ["css", "js", "vendor", "models", "textures", "sounds", "data"]) if (fs.existsSync(path.join(SRC, d))) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });
 // An artifact takes no .m4a, so the sounds go in as .mp3 (needs ffmpeg) and the script that loads them asks for that.
 // The loops carry 0.1 s of themselves at both ends, which covers the silence an mp3 decoder may add in front.
-const RATE = f => f === "trail.m4a" ? "96k" : !f.startsWith("map-") ? "112k" : /birds|jungle/.test(f) ? "32k" : "24k";      // the maps' soft sounds are 24 kHz, one channel and dull: little is lost, and there is little room (256 MiB)
+const RATE = f => f === "trail.m4a" ? "160k" : !f.startsWith("map-") ? "112k" : /birds|jungle/.test(f) ? "32k" : "24k";      // the maps' soft sounds are 24 kHz, one channel and dull: little is lost, and there is little room (256 MiB)
 if (fs.existsSync(path.join(OUT, "sounds"))) {
   for (const f of fs.readdirSync(path.join(OUT, "sounds"))) if (f.endsWith(".m4a")) { const p = path.join(OUT, "sounds", f); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", p, "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", RATE(f), p.replace(/m4a$/, "mp3")]); fs.rmSync(p); }
-  for (const f of ["metal-sound.js", "music.js", "ambience.js"]) { const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"), now = was.replace('.m4a"', '.mp3"'); if (now === was) throw new Error("js/" + f + " no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now); }      // (index.html loads one too: further down)
+  for (const f of ["metal-sound.js", "music.js", "ambience.js"]) { const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"), now = was.replace(/\.m4a(\?v=\w+)?"/, '.mp3$1"'); if (now === was) throw new Error("js/" + f + " no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now); }      // (index.html loads one too: further down)
 }
 // An artifact holds at most 256 MiB, and the big models are not packed inside: those go in gzipped (54 MB becomes about 20),
 // under the same name, behind eight letters that say so. The scripts that read them open them again. So do the plants of High.
@@ -42,12 +43,15 @@ copy("gear/prints", "art/gear/prints", f => f.endsWith(".webp"));
 copy("rigs", "art/rigs", f => /-print\.webp$/.test(f) || f === "wrangler-392.webp" || f === "bronco-raptor.webp");
 for (const d of ["art/rigs", "art/gear", "art/trails", "art/map", "art/land"]) if (fs.existsSync(path.join(SRC, d))) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });   // rigs that are only in this game
 // An artifact holds at most 512 files, so each trail's files are bundled: one for the far and middle ground and the
-// colour picture, then one per four stretches of near ground. meta.json says where each file sits (js/game.js, reader).
+// colour picture, then one per six stretches of near ground. meta.json says where each file sits (js/game.js, reader).
+// The heights and grounds in them are packed tighter on the way, to the bit the same (grid.mjs): 167 MB becomes about 110.
+const png = path.join(OUT, "js/png.js"); fs.writeFileSync(png, addReader(fs.readFileSync(png, "utf8"))); const { decodePNG } = await import(pathToFileURL(png).href);
 for (const t of fs.readdirSync(path.join(OUT, "data"))) {
   const d = path.join(OUT, "data", t); if (!fs.statSync(d).isDirectory()) continue;
+  const pics = fs.readdirSync(d).filter(f => f.endsWith(".png")); for (let i = 0; i < pics.length; i += 6) await Promise.all(pics.slice(i, i + 6).map(async f => fs.writeFileSync(path.join(d, f), await grid(fs.readFileSync(path.join(d, f)), decodePNG))));
   const meta = JSON.parse(fs.readFileSync(path.join(d, "meta.json"), "utf8")), map = {};
   const names = fs.readdirSync(d).filter(f => f !== "meta.json").sort(), groups = {};
-  for (const f of names) { const m = /^(near|surf)-(\d+)\./.exec(f); const g = m ? "n" + String(Math.floor(+m[2] / 4)).padStart(2, "0") : "base"; (groups[g] = groups[g] || []).push(f); }
+  for (const f of names) { const m = /^(near|surf)-(\d+)\./.exec(f); const g = m ? "n" + String(Math.floor(+m[2] / 6)).padStart(2, "0") : "base"; (groups[g] = groups[g] || []).push(f); }
   for (const g in groups) {
     const head = Buffer.from("RHBUNDLE"), parts = [head]; let off = head.length;   // a name first, so no host takes a bundle for the picture it starts with
     for (const f of groups[g]) { const b = fs.readFileSync(path.join(d, f)); map[f] = [g + ".bin", off, b.length]; off += b.length; parts.push(b); fs.rmSync(path.join(d, f)); }
