@@ -21,11 +21,16 @@
 .ways { display: grid; gap: 9px; } .ways .tile { min-height: 64px; }
 @media (min-width: 700px) { .spot.tile { min-height: 54px; padding: 7px 14px 8px 11px; } .spot.tile b { font-size: 20px; } .spot.tile span { font-size: 14px; } .spot.tile svg { width: 27px; height: 27px; } .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (orientation: landscape) {
-  #menu.camp { --side: clamp(290px, 34%, 430px); } .camp-top { right: auto; width: var(--side); padding-right: 0; } .camp-dock { right: auto; width: var(--side); max-width: none; margin: 0; padding-right: 0; }
+  #menu.camp { --side: max(clamp(290px, 34%, 430px), calc(272px + var(--safe-l))); } .camp-top { right: auto; width: var(--side); padding-right: 0; } .camp-dock { right: auto; width: var(--side); max-width: none; margin: 0; padding-right: 0; }
   .camp-pic::after { background: linear-gradient(90deg, rgba(16, 12, 8, .86), rgba(16, 12, 8, .55) 26%, rgba(16, 12, 8, 0) 46%); } .camp-still.print { left: 26%; width: 74%; height: 100%; top: 0; -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
-  .spot[data-id="garage"] { left: 50%; top: 20%; } .spot[data-id="friends"] { left: 84%; top: 24%; } .spot[data-id="trails"] { left: 74%; top: 44%; } .spot[data-id="logbook"] { left: 47%; top: 44%; } .spot[data-id="settings"] { left: 45%; top: 66%; }
+  /* (--at: how far across the part the keys leave free, and never so far left that a label goes under them) */
+  .spot.tile { left: max(calc(var(--side) + 76px), calc(var(--side) + (100% - var(--side)) * var(--at, .5))); }
+  .spot[data-id="garage"] { --at: .24; top: 20%; } .spot[data-id="friends"] { --at: .76; top: 24%; } .spot[data-id="trails"] { --at: .61; top: 44%; } .spot[data-id="logbook"] { --at: .2; top: 44%; } .spot[data-id="settings"] { --at: .17; top: 66%; }
 }
 @media (orientation: landscape) and (max-height: 480px) { .camp-top h1 { font-size: 46px; } .spot.tile { min-height: 40px; padding: 3px 11px 4px 8px; } .spot.tile span { display: none; } .spot.tile b { font-size: 16px; } .spot.tile svg { width: 21px; height: 21px; } .camp-row .key { min-height: 46px; } .camp-dock .home-drive { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 10px 8px 12px; } .camp-dock .home-drive > img { display: none; } .camp-dock .home-drive h3 { font-size: 21px; } .camp-dock .home-drive .kicker { white-space: normal; } }
+/* shorter still (a browser with its bars up): the title gives way, so the tabs and the big key each keep their own line */
+@media (orientation: landscape) and (max-height: 370px) { .camp-top { padding-top: calc(7px + var(--safe-t)); } .camp-top h1 { font-size: 32px; } .camp-dock { gap: 7px; padding-bottom: calc(8px + var(--safe-b)); } .camp-dock .home-drive { padding-top: 5px; padding-bottom: 5px; } .camp-dock .home-drive .kicker { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .camp-dock .home-drive h3 { font-size: 19px; } .camp-dock .home-drive .sub { font-size: 13px; line-height: 1.25; } .camp-row .key { min-height: 42px; } }
+@media (orientation: landscape) and (max-height: 480px) { .camp-row .key { padding: 6px; min-width: 0; font-size: 14px; letter-spacing: .03em; } }
 @media (prefers-reduced-motion: reduce) { .shop.rode .lot, .shop.rode .shop-bar { animation: none; } .camp-live, .camp-marks, .camp-dock, .camp-top { transition: none; } }
 .riding .camp-pic::after { opacity: 0; }
 /* the camp's last picture stands before the garage's until that one is there, and the garage's keys come up under it */

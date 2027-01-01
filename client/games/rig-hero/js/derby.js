@@ -270,7 +270,7 @@ export class Derby extends Arena {
   _goal(W) {
     const me = this.me, t = me.team; let a = "", b = "";
     if (W.id === "waves") { a = W.wave ? "Wave " + W.wave : "Get ready"; b = W.fight ? W.standing + " left" : "next in " + Math.max(0, Math.ceil(W.rest)) + " s"; }
-    else if (W.id === "hill") { const p = Math.floor(W.points(me)), top = Math.floor(Math.max(0, ...[...W.pts].filter(([k]) => k !== W.side(me)).map(e => e[1]))); a = p + " s"; b = (t ? TEAMS[3 - t].name : "best rival") + " " + top + " s"; }
+    else if (W.id === "hill") { const p = Math.floor(W.points(me)), top = Math.floor(Math.max(0, ...[...W.pts].filter(([k]) => k !== W.side(me)).map(e => e[1]))); a = p + " s"; b = (t ? TEAMS[3 - t].name : "best other") + " " + top + " s"; }
     else { const s = W.score; a = (s[t] || 0) + " v " + (s[3 - t] || 0); b = W.carried && t && W.carried(me) ? "you have it" : "first to " + FLAG.win; }
     this.leftEl.textContent = a; this.timeEl.textContent = b;
   }

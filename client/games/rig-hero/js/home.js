@@ -24,7 +24,6 @@ const stood = (app, shape) => { if (!app._stood) { app._stood = {}; try { const 
 function waysToPlay(app, places, states) {
   const go = fn => () => { app.closeSheet(); fn(); }, grid = el("div", "ways");
   grid.append(tile("jobs", "Recovery jobs", "Pull stuck rigs out for a score", go(() => { app.mode = "jobs"; app.pickTrail(states()); })),
-    ...(app.canSplit() ? [tile("split", "Split screen", "Two drivers on one screen", go(() => app.splitScreen()))] : []),
     ...(places ? [tile("tracks", "Other places", "Sand dunes, the Amazon, Antarctica and more", go(() => app.pickTrail("TRK", true)))] : []));
   const nodes = [el("h2", null, "Ways to play"), grid];
   if (!window.RH_STANDALONE) {      // the other MJ Games
@@ -58,7 +57,7 @@ export function openHome(app, warm) {
   const gear = S.gear.length, spots = [
     tile("trails", "Trails", trails.length + " to drive", () => { if (!riding) app.pickTrail(states()); }, "spot"),
     tile("garage", "Garage", rig.name + (gear ? " · " + gear + " gear" : ""), ride, "spot"),
-    tile("friends", "Friends", "Drive with friends", () => app.onlineSheet(), "spot"),
+    tile("friends", "Friends", "Online or split screen", () => app.onlineSheet(), "spot"),
     tile("logbook", "Logbook", done ? done + " of " + built.length + " finished" : "Nothing in it yet", () => app.logbook(), "spot"),
     tile("settings", "Settings", "The radio", () => app.settingsSheet(), "spot")];
   ["trails", "garage", "friends", "logbook", "settings"].forEach((id, i) => { spots[i].dataset.id = id; });

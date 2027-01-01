@@ -28,22 +28,21 @@ function racing(app) {
   const S = app.save, R = app._raceSave(), T = id => app.catalog.trails.find(t => t.id === id && t.built), was = app.mode; app.mode = "race"; const last = S.race.trail && T(S.race.trail), t = last && drivable(app, last) ? last : T("k5") || app.catalog.trails.find(t => drivable(app, t)); app.mode = was;
   const won = Object.values(S.raceBest || {}).filter(b => b.pos === 1).length, chase = typeof app.heistScreen === "function";
   return {
-    drive: t && { art: app.trailSrc(t), kicker: last === t ? "Race again" : "Lights out", name: t.name, sub: many(R.n, "rival") + " · " + LEVELS[R.level].name.toLowerCase() + " · " + (R.end === "full" ? miles(t.built.length) : R.end + "\u00a0race"), go: "Race", fn: () => { app.mode = "race"; app.drive(t.id); } },
-    spots: [["tracks", "Events", "Pick how and where to race", () => eventScreen(app)], ["rivals", "Rivals", many(R.n, "rival") + ", " + LEVELS[R.level].name.toLowerCase(), () => app.raceScreen()], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("race", () => app.home())],
-      ["friends", "Friends", "Race online", () => { if (t && canHost(t.id)) app.hostPick = t.id; app.onlineSheet(); }], ["records", "Records", won ? many(won, "win") : "Nothing won yet", () => records(app)]],
-    more: [...(chase ? [["chase", "Police chase", "Grab the gold, lose the cops", () => app.heistScreen()]] : []), ["free", "Free drive", "No clock, no rivals", () => eventScreen(app, "free")], ...split(app)], moreName: "More ways to race"
+    drive: t && { art: app.trailSrc(t), kicker: last === t ? "Race again" : "Lights out", name: t.name, sub: many(R.n, "opponent") + " · " + LEVELS[R.level].name.toLowerCase() + " · " + (R.end === "full" ? miles(t.built.length) : R.end + "\u00a0race"), go: "Race", fn: () => { app.mode = "race"; app.drive(t.id); } },
+    spots: [["tracks", "Events", "Pick how and where to race", () => eventScreen(app)], ["rivals", "Opponents", many(R.n, "computer rig") + ", " + LEVELS[R.level].name.toLowerCase(), () => app.raceScreen()], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("race", () => app.home())],
+      ["friends", "Friends", "Online or split screen", () => { if (t && canHost(t.id)) app.hostPick = t.id; app.onlineSheet(); }], ["records", "Records", won ? many(won, "win") : "Nothing won yet", () => records(app)]],
+    more: [...(chase ? [["chase", "Police chase", "Grab the gold, lose the cops", () => app.heistScreen()]] : []), ["free", "Free drive", "No clock, nobody to beat", () => eventScreen(app, "free")]], moreName: "More ways to race"
   };
 }
 function demolition(app) {
   const S = app.save, D = app._derbySave(), W = gameOf(D), waves = W.id === "waves", best = W.id === "last" && D.best[D.level], far = waves && D.waves[D.level], ride = RIG[S.rig];
   return {
-    drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === "k4")), kicker: best ? "Your best here: " + nth(best.pos) + " of " + best.of : far ? "Your best: wave " + far : "Nobody goes home clean", name: W.name, sub: arenaOf(D).name + " · " + (waves ? "" : many(D.n, "rival") + " · ") + DERBY_LEVELS[D.level].name.toLowerCase(), go: "Smash", fn: () => { app.mode = "derby"; app.drive("k4"); } },
-    spots: [["arena", "Arena", arenaOf(D).name, () => app.arenaSheet(() => app.home())], ["ways", "Ways to win", W.name, () => app.gameSheet(() => app.home())], ["rivals", "Rivals", (waves ? "Wave after wave" : many(D.n, "rival")) + ", " + DERBY_LEVELS[D.level].name.toLowerCase(), () => app.derbyScreen()], ["garage", "Garage", ride.name, () => app._myRig("derby", () => app.home())],
-      ["friends", "Friends", "Wreck each other", () => { app.hostPick = PIT; app.onlineSheet(); }]],
-    more: [["ways", "Freestyle arena", "Ramps, tricks and points", () => { app.mode = ""; app.drive("k4"); }], ...split(app)], moreName: "More ways to wreck"
+    drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === "k4")), kicker: best ? "Your best here: " + nth(best.pos) + " of " + best.of : far ? "Your best: wave " + far : "Nobody goes home clean", name: W.name, sub: arenaOf(D).name + " · " + (waves ? "" : many(D.n, "opponent") + " · ") + DERBY_LEVELS[D.level].name.toLowerCase(), go: "Smash", fn: () => { app.mode = "derby"; app.drive("k4"); } },
+    spots: [["arena", "Arena", arenaOf(D).name, () => app.arenaSheet(() => app.home())], ["ways", "Ways to win", W.name, () => app.gameSheet(() => app.home())], ["rivals", "Opponents", (waves ? "Wave after wave" : many(D.n, "computer rig")) + ", " + DERBY_LEVELS[D.level].name.toLowerCase(), () => app.derbyScreen()], ["garage", "Garage", ride.name, () => app._myRig("derby", () => app.home())],
+      ["friends", "Friends", "Online or split screen", () => { app.hostPick = PIT; app.onlineSheet(); }]],
+    more: [["ways", "Freestyle arena", "Ramps, tricks and points", () => { app.mode = ""; app.drive("k4"); }]], moreName: "More ways to wreck"
   };
 }
-const split = app => app.canSplit() ? [["split", "Split screen", "Two drivers on one screen", () => app.splitScreen()]] : [];
 
 // ---------------------------------------------------------------- their sheets
 // One thing out of a list (js/derby-picks.js), with what each one is. The pick is kept, and after() is called with the sheet gone.
