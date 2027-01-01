@@ -80,6 +80,7 @@ export class PitWall {
   // ---- a track, up off the table
   async pick(id) {
     const i = this.maps.findIndex(m => m.id === id), token = this.want = {}; this._drop(); this.turn = this.tilt = 0; this.zoom = 1; this._to("land"); const data = await loadLand(id); if (this.gone || token !== this.want) return null;
+    if (!this.spots) { const [, , w, h] = this.room(); this._lay(h > w); }      // a tap so quick that no frame has been drawn yet
     const L = this.land = new Land(data, { lite: this.view.lite }), P = data.route, n = P.n, h = this.stand = new THREE.Group(); this.id = id; this.from = this.spots[Math.max(0, i)].mid.clone(); h.add(L.group); this.group.add(h); this.rise = still() ? 1 : 0; this.lap = 0;
     // the lap the little car drives: where it is at each moment, and which part of it that is
     const path = this.path = []; for (let k = 0; k < n; k++) path.push(L.at(P.x[k], P.z[k], 0.009)); this.t = pace(P.x, P.z, P.loop); this.loop = P.loop; let from = 0;

@@ -54,6 +54,10 @@ const PARTS = {
     const page = await open(393, 660, true, "medium", "no-preference"); await page.locator(".spot", { hasText: "Tracks" }).tap(); await there(page, "map"); await page.evaluate(() => document.querySelector('.pit-sheet[data-id="k5"]').click()); await there(page, "land", "k5"); const at = () => page.evaluate(() => { const g = __rh.eventView.guest; return [g.lap, ...g.car.position.toArray()]; }), a = await at(); await page.waitForTimeout(900); const b = await at(); assert.ok(b[0] > a[0] && Math.hypot(b[1] - a[1], b[3] - a[3]) > 0.005, "the car goes round"); assert.match(await page.locator(".trip-info").textContent(), /No times on the corners yet/);
     await page.evaluate(() => __rh.home()); await page.waitForFunction(() => __rh.eventView && !__rh.eventView.guest); assert.deepEqual(page.errs, []); await page.context().close();
   },
+  // a tap before the first frame is drawn
+  async quick() {
+    const page = await open(393, 660, true, "low"); await page.evaluate(async () => { const { loadLand } = await import("./js/land.js"); await loadLand("k1"); document.querySelector('.spot[data-id="tracks"]').click(); document.querySelector('.pit-sheet[data-id="k1"]').click(); }); await there(page, "land", "k1"); assert.deepEqual(page.errs, []); await page.context().close();
+  },
   // the list, remembered, and back to the table; and where there is no 3D, the list
   async list() {
     const page = await open(393, 852, true, "low"); await page.locator(".spot", { hasText: "Tracks" }).tap(); await page.locator(".trip-list").tap(); assert.ok(await page.locator(".event-screen").count()); await page.evaluate(() => __rh.home()); await page.locator(".spot", { hasText: "Tracks" }).tap(); assert.ok(await page.locator(".event-screen").count(), "the list is remembered"); await page.locator("#menu .bar .key", { hasText: /^Map$/ }).tap(); await there(page, "map");
@@ -62,5 +66,5 @@ const PARTS = {
   lagunaLaps: drive("k11"), monacoLaps: drive("k5")
 };
 const bad = []; const todo = Object.entries(PARTS).filter(([n]) => !process.env.VIEW || process.env.VIEW.split(",").includes(n)), one = async () => { for (let p; (p = todo.shift());) { const [n, f] = p; try { await f(); console.log(n + " ok"); } catch (e) { bad.push(n); console.log("FAIL " + n + ": " + e.message); } } };
-try { await Promise.all([one(), one(), one()]); }      // three at a time: more and the software 3D starves finally { await browser.close(); s.close(); }
+try { await Promise.all([one(), one(), one()]); } finally { await browser.close(); s.close(); }      // three at a time: more and the software 3D starves
 if (bad.length) process.exit(1); console.log("Pit wall check passed.");
