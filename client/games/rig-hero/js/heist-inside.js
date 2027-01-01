@@ -8,6 +8,7 @@ import { Bits, drawn } from "./camp.js";
 import { Actor, YOU } from "./heist-actor.js";
 import { bag, cart, piece } from "./heist-props.js";
 import { PEOPLE } from "./heist-crew.js";
+import { Rich } from "./room-high.js";
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647, FONT = "'Barlow Condensed', 'Arial Narrow', sans-serif";
 const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -106,15 +107,16 @@ export const hasRoom = id => !!ROOMS[id];
 // ---------------------------------------------------------------- the room with everybody in it
 export class Inside {
   // figure: js/driver.js's model · crew: the members who came along · env: what metal reflects
-  constructor({ job, big = null, props, figure, crew, night = false, env = null, low = false }) {
+  constructor({ job, big = null, props, figure, crew, night = false, env = null, low = false, high = false }) {
     this.job = job; this.low = low; this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(job === "museum" ? "#0b0f16" : job === "truck" ? (night ? "#131a29" : "#aebcc6") : "#14110e"); this.scene.environment = env; if (env) this.scene.environmentIntensity = 0.55; const R = this.R = new Shell(props); this.at = ROOMS[job](R, night, big); R.done(); this.scene.add(R.G); this.scene.add(new THREE.HemisphereLight("#cfd8ea", "#4a3c30", job === "museum" ? 1.1 : job === "truck" ? 1.3 : 0.9)); const key = new THREE.DirectionalLight("#fff1dc", job === "truck" ? 0.5 : 0.9); key.position.set(3, 6, 5); this.scene.add(key);
     this.cam = new THREE.PerspectiveCamera(50, 1, 0.08, 60); this.view = 0; this.yaw = this.tilt = 0; this.t = 0; this.u = 0; this.pile = null; this.red = R.lamp("#ff2a1c", 0, 13, 0, 4, 0); this.beacons = this.at.red.map(p => R.glow(p.x, p.y, p.z, 1.3, "#ff3a26", 0)); this.blue = R.lamp("#4a7bff", 0, 12, this.at.to ? this.at.to[0] : 0, 1.8, this.at.to ? this.at.to[1] + 0.3 : 3);
     const has = r => crew.find(m => m.role === r), who = m => PEOPLE[m.id], act = (look, o) => { const a = new Actor(figure, look, this.scene, { shadow: false, ...o }); a.shade = R.pool(0, 0, 1.1, "#000000", 0.0); a.shade.material.blending = THREE.NormalBlending; a.shade.material.opacity = 0.34; this.all.push(a); return a; }; this.all = []; this.carriers = [];
-    if (this.at.bus) { const suit = { top: "#d9722a", legs: "#d9722a", head: "", size: 1 }; this.sitters = [["#c98f6b", "#1d1512", 7], ["#e0b699", "#8d8a86", 4], ["#8a5a3e", "#0f0d0c", 5]].map(([skin, hair, s]) => Object.assign(act({ ...suit, skin, hair }, { mask: false }), { seat: R.seats[s] })); return; }
+    if (this.at.bus) { const suit = { top: "#d9722a", legs: "#d9722a", head: "", size: 1 }; this.sitters = [["#c98f6b", "#1d1512", 7], ["#e0b699", "#8d8a86", 4], ["#8a5a3e", "#0f0d0c", 5]].map(([skin, hair, s]) => Object.assign(act({ ...suit, skin, hair }, { mask: false }), { seat: R.seats[s] })); if (high) this.rich = new Rich(this, job); return; }
     this.you = act(YOU, {}); this.carriers.push(this.you); const m = has("muscle"); if (m) { const a = act(who(m)); a.strong = true; this.carriers.push(a); } const s = has("safe"); if (s) { this.safe = act(who(s)); if (job === "truck") { this.carriers.push(this.safe); this.safe = null; } } if (this.at.panel && has("hacker")) this.hacker = act(who(has("hacker"))); if (this.at.door && has("inside")) this.guard = act(who(has("inside")), { mask: false });
     // what they carry: a bag each, or the one piece there is
     if (job === "museum") { this.cover = new THREE.Mesh(R.keep(new THREE.BoxGeometry(0.9, 1.25, 0.9)), R.glass); this.cover.renderOrder = 4; this.scene.add(this.cover); this.pieces = [0, 1, 2].map(k => { const p = piece(props, k); p.children[0].visible = false; p.scale.setScalar(0.6); p.visible = false; this.scene.add(p); return p; }); this.sparks = R.glow(0, 1.2, -2.4, 0.5, "#ffd27a", 0); }
     else { for (const a of this.carriers) { const b = bag(props); b.scale.setScalar(a.strong ? 1.35 : 1); b.position.set(0, -0.48 * (a.strong ? 1.35 : 1), 0); a.in.add(b); a.load = b; } this.heap = Array.from({ length: 12 }, (_, i) => { const b = bag(props); this.scene.add(b); return b; }); if (this.at.cart) { const c = cart(props); c.position.set(this.at.cart[0], 0, this.at.cart[1]); c.rotation.y = 0.25; this.scene.add(c); this.stack = Array.from({ length: 11 }, () => { const b = bag(props); this.scene.add(b); return b; }); } }
+    if (high) this.rich = new Rich(this, job);
     this._lay();
   }
   // the carrying's way through the room, and how long it is. With fewer hands they do not go as far: the cart comes to meet them.
@@ -147,7 +149,7 @@ export class Inside {
   // The bus: whoever's turn it is goes down the aisle and out, the others sit tight and look up when the light comes by
   _bus(dt, runner, left, lit) { this.R.search.intensity = lit ? 60 : 8 * (1 + Math.sin(this.t * 0.9)); this.sitters.forEach((a, i) => { const turn = 3 - left, seat = a.seat, mine = i === turn && runner, gone = i < turn; a.go = gone ? 1 : clamp((a.go || 0) + (mine ? dt / 1.5 : -dt / 1.2), 0, 1); a.group.visible = a.go < 0.98; const k = a.go, x = k < 0.25 ? mix(seat[0], 0, k / 0.25) : mix(0, 0.72, clamp((k - 0.8) / 0.2, 0, 1)), z = k < 0.25 ? seat[1] + 0.1 : mix(seat[1] + 0.1, 3.8, (k - 0.25) / 0.75); if (this.fresh) a.put(x, z, PI); a.floor = k < 0.15 ? 0 : 0; a.update(dt, { x, z, face: PI, kneel: k < 0.05, at: k < 0.05 ? [x, 0.75, z + 0.42] : null, turn: false }); }); }
   render(r, w, h) {
-    const C = this.at.cams[this.view], c = this.cam, asp = w / h, base = C.fov * PI / 180; c.aspect = asp; c.fov = Math.min(92, Math.max(C.fov, 2 * Math.atan(Math.tan(base / 2) * 0.9 / asp) * 180 / PI * 0.86)); const s = CALM || !C.pan ? 0 : Math.sin(this.t * 0.23) * C.pan; c.position.set(C.p[0] + s, C.p[1], C.p[2]); c.up.set(0, 1, 0); c.lookAt(C.t[0], C.t[1], C.t[2]); if (C.cctv && !CALM) c.rotateOnWorldAxis(V(0, 1, 0), Math.sin(this.t * 0.35) * Math.min(0.2, 0.13 * asp)); c.rotateOnWorldAxis(V(0, 1, 0), this.yaw); c.rotateX(-this.tilt); c.updateProjectionMatrix(); r.render(this.scene, c);
+    const C = this.at.cams[this.view], c = this.cam, asp = w / h, base = C.fov * PI / 180; c.aspect = asp; c.fov = Math.min(92, Math.max(C.fov, 2 * Math.atan(Math.tan(base / 2) * 0.9 / asp) * 180 / PI * 0.86)); const s = CALM || !C.pan ? 0 : Math.sin(this.t * 0.23) * C.pan; c.position.set(C.p[0] + s, C.p[1], C.p[2]); c.up.set(0, 1, 0); c.lookAt(C.t[0], C.t[1], C.t[2]); if (C.cctv && !CALM) c.rotateOnWorldAxis(V(0, 1, 0), Math.sin(this.t * 0.35) * Math.min(0.2, 0.13 * asp)); c.rotateOnWorldAxis(V(0, 1, 0), this.yaw); c.rotateX(-this.tilt); c.updateProjectionMatrix(); if (this.rich) this.rich.before(r, c); r.render(this.scene, c); if (this.rich) this.rich.after();
   }
-  dispose() { for (const a of this.all) a.dispose(); for (const t of this.R.things) t.dispose(); this.R.things.length = 0; }
+  dispose() { if (this.rich) this.rich.dispose(); for (const a of this.all) a.dispose(); for (const t of this.R.things) t.dispose(); this.R.things.length = 0; }
 }

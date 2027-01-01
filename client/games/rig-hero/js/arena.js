@@ -1,3 +1,5 @@
+import { madeLook, MADE, GROUND } from "./made-high.js";
+import { container, scatter } from "./yard-high.js";
 import { Fans } from "./people-high.js";
 import { scuff } from "./signs.js";
 // The freestyle arena (trail k4): a stadium floor with ramps, rows of cars to crush, a container deck, a bus jump and
@@ -165,7 +167,9 @@ export class Arena {
       for (let i = 0; i < 46; i++) { x.strokeStyle = "rgba(34,20,10," + (0.14 + R() * 0.2) + ")"; x.lineWidth = 5 + R() * 16; x.lineCap = "round"; x.beginPath(); const xx = R() * w; x.moveTo(xx, 0); x.bezierCurveTo(xx + (R() - 0.5) * 30, h * 0.3, xx + (R() - 0.5) * 30, h * 0.7, xx, h); x.stroke(); }
       x.setLineDash([]); for (let i = 0; i < 60; i++) { x.fillStyle = "rgba(30,18,9,.22)"; x.beginPath(); x.ellipse(R() * w, R() * h, 4 + R() * 12, 3 + R() * 7, R() * 3, 0, TAU); x.fill(); }
     });
+    const high = Q === "high", clay = this.w.meta.clay ? [0.3, 0.17, 0.09] : [0.15, 0.085, 0.045], real = (m, o) => high ? madeLook(m, o) : m;      // on High the real stuff is laid over each (js/made-high.js)
     const dirt = mat({ map: dirtT, vertexColors: true, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    if (high) { dirt.map = null; dirt.color.set(dry ? 0xa97a54 : 0x8d6444); madeLook(dirt, { layer: GROUND.dirt, view: this.g.view, wide: 1.25, much: 1, bump: 0.09, floor: 1 }); }
     const pos = [], col = [], uv = [], idx = [];
     const sheet = (us, vs, at, top) => {
       const b = pos.length / 3, nu = us.length, nv = vs.length;
@@ -228,7 +232,7 @@ export class Arena {
     if (this.deck) { const t = tex(512, 256, (x, w, h) => { x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); for (let i = 0; i < w; i += 16) { const gr = x.createLinearGradient(i, 0, i + 16, 0); gr.addColorStop(0, "rgba(0,0,0,.34)"); gr.addColorStop(0.35, "rgba(255,255,255,.12)"); gr.addColorStop(0.6, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,.3)"); x.fillStyle = gr; x.fillRect(i, 0, 16, h); }
         for (let i = 0; i < 60; i++) { x.fillStyle = "rgba(90,46,20," + (0.1 + R() * 0.25) + ")"; const xx = R() * w, yy = R() * h; x.fillRect(xx, yy, 2 + R() * 5, 10 + R() * 50); } x.fillStyle = "rgba(0,0,0,.45)"; x.fillRect(0, 0, w, 9); x.fillRect(0, h - 11, w, 11); });
       t.repeat.set(2.5, 1); const frame = mat({ color: 0x2a2c30, roughness: 0.6, metalness: 0.5 });
-      [0xa5301f, 0x1d5f93, 0x2d7242].forEach((c, i) => { const zz = this.deck.z + (i - 1) * 2.44, m = new THREE.Mesh(new THREE.BoxGeometry(12.14, 2.56, 2.38), mat({ map: t, color: c, roughness: 0.55, metalness: 0.45 })); m.position.set(this.deck.x, y0 + 1.3, zz); m.castShadow = !low; m.receiveShadow = true; g.add(m);
+      [0xa5301f, 0x1d5f93, 0x2d7242].forEach((c, i) => { const zz = this.deck.z + (i - 1) * 2.44, m = high ? new THREE.Mesh(container(2.38, 2.56, 12.14).rotateY(Math.PI / 2), madeLook(mat({ color: new THREE.Color(c).lerp(new THREE.Color(0x6b5a50), 0.4), roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide }), { layer: MADE.steel, wide: 2.4, much: 1, bump: 0.012, rust: 1, foot: [y0, 1.2, clay, 0.8] })) : new THREE.Mesh(new THREE.BoxGeometry(12.14, 2.56, 2.38), mat({ map: t, color: c, roughness: 0.55, metalness: 0.45 })); m.position.set(this.deck.x, y0 + 1.3, zz); m.castShadow = !low; m.receiveShadow = true; g.add(m);
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.6, 0.14), frame); post.position.set(this.deck.x + sx * 6.03, y0 + 1.3, zz + sz * 1.15); g.add(post); }
         for (const yy of [0.07, 2.53]) for (const sz of [-1, 1]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.14, 0.12), frame); rail.position.set(this.deck.x, y0 + yy, zz + sz * 1.16); g.add(rail); }
         for (const sx of [-1, 1]) for (const k of [-0.6, -0.2, 0.2, 0.6]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.4, 0.05), frame); bar.position.set(this.deck.x + sx * 6.1, y0 + 1.3, zz + k * 1.6); g.add(bar); } }); }
@@ -245,17 +249,19 @@ export class Arena {
       ring.forEach((p, i) => { P.set([p.x + p.nx * d0, y0 + h0, p.z + p.nz * d0, p.x + p.nx * d1, y0 + h1, p.z + p.nz * d1], i * 6); const u = p.s / this.ringLen * reps; U.set([u, 0, u, vRep], i * 4); if (i) { const a = (i - 1) * 2, b = i * 2; I.push(a, a + 1, b, b, a + 1, b + 1); } });
       const me = new THREE.Mesh(geoOf(P, null, U, I), m); me.receiveShadow = true; g.add(me); return me;
     };
+    // what the wheels have thrown against the wall, and the odd clod further in
+    if (high) scatter({ mat, R, g }, 2600, () => { const p = ring[(R() * (ring.length - 1)) | 0], q = ring[(ring.indexOf(p) + 1) % ring.length], k = R(), o = -0.1 - 26 * R() ** 5, x = p.x + (q.x - p.x) * k + p.nx * o, z = p.z + (q.z - p.z) * k + p.nz * o; return [x, y0 + this.add(x, z), z]; }, () => 0.04 + 0.17 * R() ** 3, dry ? [0x8f6a49, 0x7a583b, 0xa07a56] : [0x5a3f28, 0x6e4f34, 0x4a3320]);
     // everything plain in the stands is one mesh, coloured by part
     const sP = [], sC = [], sI = [];
     const plain = (d0, h0, d1, h1, c) => { const b = sP.length / 3, k = new THREE.Color(c); ring.forEach((p, i) => { sP.push(p.x + p.nx * d0, y0 + h0, p.z + p.nz * d0, p.x + p.nx * d1, y0 + h1, p.z + p.nz * d1); sC.push(k.r, k.g, k.b, k.r, k.g, k.b); if (i) { const a = b + (i - 1) * 2, q = b + i * 2; sI.push(a, a + 1, q, q, a + 1, q + 1); } }); };
     const side = { side: THREE.DoubleSide };
     // the concrete bank the physics has at the edge, then the front wall with its banner
     const conc = tex(256, 256, (x, w, h) => { x.fillStyle = "#96938c"; x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { x.fillStyle = R() < 0.5 ? "rgba(50,50,48,.22)" : "rgba(214,210,200,.2)"; x.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); }
-      for (let i = 0; i < 14; i++) { x.strokeStyle = "rgba(20,16,12," + (0.2 + R() * 0.3) + ")"; x.lineWidth = 2 + R() * 5; x.beginPath(); const xx = R() * w; x.moveTo(xx, h); x.quadraticCurveTo(xx + (R() - 0.5) * 60, h * 0.6, xx + (R() - 0.5) * 90, h * (0.1 + R() * 0.5)); x.stroke(); }
+      for (let i = 0; i < (high ? 0 : 14); i++) { x.strokeStyle = "rgba(20,16,12," + (0.2 + R() * 0.3) + ")"; x.lineWidth = 2 + R() * 5; x.beginPath(); const xx = R() * w; x.moveTo(xx, h); x.quadraticCurveTo(xx + (R() - 0.5) * 60, h * 0.6, xx + (R() - 0.5) * 90, h * (0.1 + R() * 0.5)); x.stroke(); }
       const gr = x.createLinearGradient(0, h, 0, h * 0.55); gr.addColorStop(0, "rgba(70,44,24,.65)"); gr.addColorStop(1, "rgba(70,44,24,0)"); x.fillStyle = gr; x.fillRect(0, 0, w, h);
       x.fillStyle = "rgba(20,20,20,.55)"; x.fillRect(0, 0, 3, h); x.fillStyle = "#c8201c"; x.fillRect(0, 10, w, 10); x.fillStyle = "#f2efe6"; x.fillRect(0, 20, w, 4); });
     const bankTop = BANK * SHOW.rise, F0 = bankTop + 1.5;
-    strip(0, 0, BANK, bankTop, mat(Object.assign({ map: conc, roughness: 0.8 }, side)), 4);
+    strip(0, 0, BANK, bankTop, real(mat(Object.assign({ map: conc, roughness: 0.8 }, side)), { layer: MADE.concrete, wide: 3.1, much: 1, bump: 0.03, foot: [y0, 0.9, clay, 0.85] }), 4);
     const banner = tex(2048, 128, (x, w, h) => {
       const ads = [[SHOW.name, "#14110d", "#f2efe6"], ["RIG HERO", "#e0a33a", "#14110d"], ["MUD · STEEL · GLORY", "#7a1410", "#f2efe6"], ["CRUSH HOUR", "#f2efe6", "#14110d"], ["BIG AIR TIRE CO.", "#12345a", "#f2efe6"], ["FULL SEND", "#14110d", "#e0a33a"]], pw = w / ads.length;
       x.textBaseline = "middle"; x.textAlign = "center";
@@ -578,7 +584,7 @@ export class Arena {
     if (this.w.props === this) this.w.props = null;
     this.fans?.dispose();
     if (this.crowd) this.crowd.dispose();
-    this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const m of this.mats) m.dispose(); for (const t of this.texs) t.dispose(); this.group.removeFromParent();
+    this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); for (const m of this.mats) m.dispose(); for (const t of this.texs) t.dispose(); this.group.removeFromParent();
     for (const e of [this.bar, this.call, this.card]) if (e) e.remove();
     if (this.g.hud && this.g.hud.root) this.g.hud.root.classList.remove("is-arena");
   }
