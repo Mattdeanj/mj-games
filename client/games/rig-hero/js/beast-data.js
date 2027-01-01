@@ -54,7 +54,7 @@ export const BEASTS = {
     moves: [
       { id: "bite", name: "Bite", code: "KeyF", title: "Bite whoever is in front", T: 0.55, hit: [0.36, 0.36], wait: 0.55, near: 1.1, lunge: 5, power: 0.45 },
       { id: "pounce", name: "Pounce", code: "KeyR", title: "Leap onto whoever is ahead, claws first", T: 1.05, hit: [0.14, 0.82], wait: 2.6, reach: 11, near: 0.95, try: 7 },
-      { id: "leap", dull: true, quiet: true, name: "Leap", code: "KeyB", title: "Leap ahead, over whatever is there", T: 1.05, hit: [0.13, 0.13], wait: 1.3, up: 7.6, on: 6.5 },
+      { id: "leap", dull: true, quiet: true, name: "Leap", code: "KeyB", title: "Leap ahead, over whatever is there", T: 1.05, hit: [0.13, 0.13], wait: 1.3, try: 5, up: 7.6, on: 6.5 },
       { id: "sprint", dull: true, quiet: true, name: "Sprint", code: "KeyG", title: "Run flat out for a few seconds", T: 0.4, hit: [0.5, 0.5], wait: 8, lasts: 3.6, gain: 1.42 }
     ]
   },
