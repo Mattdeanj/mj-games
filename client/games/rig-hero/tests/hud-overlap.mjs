@@ -26,6 +26,10 @@ const SCENES = [
   ["roadster", "?trail=t34&rig=tesla-roadster&gear=nitrous"],
   ["tank", "?trail=t34&rig=m1-abrams&gear=winch,shovel,drone-survey&convoy=ford-bronco"],      // its round key is Fire, and it has no rig controls to fold out
   ["walker", "?trail=t34&rig=ibex-walker&gear=winch,shovel,drone-survey&convoy=ford-bronco"],
+  ["coppersmith", "?trail=t34&rig=coppersmith&gear=winch,nitrous,drone-survey&convoy=ford-bronco"],      // the truck, with its Transform key, and stood up
+  ["robot", "?trail=t34&rig=coppersmith&gear=winch,nitrous,drone-survey&convoy=ford-bronco"],
+  ["beast", "?trail=t34&rig=crocodile&convoy=ford-bronco"],
+  ["riders", "?trail=t34&rig=cowboy&convoy=princess"],
   ["delorean", "?trail=t34&rig=delorean&gear=nitrous"],
   ["lever", "?trail=t34&rig=red-bull-rb1&gear=nitrous,thrusters"],
   ["drag", "?trail=k3&rig=porsche-gt3-rs&gear=nitrous"],
@@ -37,6 +41,10 @@ const SCENES = [
   ["monaco-f1", "?trail=k5&mode=race&rig=red-bull-rb1&gear=nitrous,thrusters"],
   ["arena", "?trail=k4&rig=grave-digger&gear=nitrous"],
   ["derby", "?trail=k4&mode=derby&rig=tumbler&gear=nitrous"],      // the damage picture, how many are left, and the weapons
+  ["kestrel", "?trail=k20&rig=kestrel&gear=tow-strap&convoy=ford-bronco"],      // his own keys stand where the pedals would
+  ["kestrel-derby", "?trail=k4&mode=derby&rig=kestrel"],
+  ["ranger", "?trail=k20&rig=meridian&convoy=ford-bronco"],      // the same spots, with Jump, Down, Boost, Laser and the jetpack readout
+  ["ranger-derby", "?trail=k4&mode=derby&rig=meridian"],
   ["damage", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,nitrous,thrusters,tow-strap&hurt"],      // the Damage switch on, and the rig hurt: the damage picture and the Repair key
   ["damage-arena", "?trail=k4&rig=grave-digger&gear=nitrous&hurt"],
   ["raceday", "?trail=k7&rig=audi-quattro-s1&gear=nitrous"],
@@ -109,6 +117,7 @@ const measure = (st) => {
     if (+cs.opacity < 0.05) return; boxes.push({ n: as || name(e), e, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, soft: cs.pointerEvents === "none" }); };
   const walk = box => { for (const e of box.children) {
     if (/^(timeflash|playlist|dragslip)$/.test(e.classList[0])) continue;      // a flash over the whole view, and a list and a time slip that open over it
+    if (e.classList[0] === "web-aim") continue;      // the dot on the building Kestrel would catch: a mark in the scene, drawn behind the whole HUD
     if (/^hud-(top|msg|l|r|feet)$/.test(e.classList[0])) walk(e); else add(e);
   } };
   walk(root);
@@ -122,7 +131,7 @@ const measure = (st) => {
   for (const b of boxes) { if (b.soft) continue; const t = document.elementFromPoint((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); if (!t || !(b.e === t || b.e.contains(t))) out.push(b.n + " covered by " + (t ? name(t) : "nothing")); }
   // the keys that hide and bring back the rig controls and the gear keys, and every gear and gadget key, must be in
   // sight and take a touch whatever else is shown (inside a box that slides or clips, a key can vanish without overlapping anything)
-  for (const [sel, n] of [[".acts-fold", "gear keys hide key"], ...(root.querySelector(".dash.bare") ? [] : [[st.dash ? ".dash .d-hide" : ".dash-show", "rig controls hide key"]])].concat([...root.querySelectorAll(".actions .key, .gadgets .key")].filter(b => !b.hidden && getComputedStyle(b).display !== "none" && b.offsetParent && !b.classList.contains("acts-fold")).map(b => [b, "key " + b.textContent.trim().slice(0, 14)]))) {
+  for (const [sel, n] of [[".acts-fold", "gear keys hide key"], ...(root.querySelector(".dash.bare") || g.rig.bot ? [] : [[st.dash ? ".dash .d-hide" : ".dash-show", "rig controls hide key"]])].concat([...root.querySelectorAll(".actions .key, .gadgets .key")].filter(b => !b.hidden && getComputedStyle(b).display !== "none" && b.offsetParent && !b.classList.contains("acts-fold")).map(b => [b, "key " + b.textContent.trim().slice(0, 14)]))) {
     const e = typeof sel === "string" ? root.querySelector(sel) : sel, r = e && e.getBoundingClientRect(), t = r && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
     if (!e || r.width < 18 || r.height < 18) out.push(n + " missing"); else if (!t || !(e === t || e.contains(t))) out.push(n + " out of sight");
   }
@@ -144,8 +153,9 @@ for (const touch of [true, false]) {
     await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 120000 });
     if (room) await online(page);
     await page.evaluate(() => { window.__rh.game.running = false; });
+    if (scene === "robot") await page.evaluate(() => { const g = window.__rh.game; g.forms.press(); for (let i = 0; i < 180; i++) g.tick(1 / 60); if (!g.rig.bot) throw new Error("the robot did not stand up"); });
     if (q.includes("&hurt")) await page.evaluate(() => { const g = window.__rh.game; g.settings.damage = true; g.setDamage(true); const D = g.harm.me.dmg; D.wheel(0, 200, null); D.rad = 0; D.taken = 60; D.engine = 40; g.harm.tick(1 / 60); });
-    const has = await page.evaluate(() => { const g = window.__rh.game; return { panel: !!(g.gadgets && g.gadgets.panel), manual: !!g.hud.shifter.el }; });
+    const has = await page.evaluate(() => { const g = window.__rh.game; return { panel: !!(g.gadgets && g.gadgets.panel), manual: !!g.hud.shifter.el && !g.rig.bot }; });
     for (const [view, W, H, t, safe] of VIEWS) {
       if (t !== touch || (filter && !scene.includes(filter) && !views.includes(view))) continue;
       await page.setViewportSize({ width: W, height: H });

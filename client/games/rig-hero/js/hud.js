@@ -87,7 +87,7 @@ export class Hud {
     const pw = this.pow = $("div", "pow"); pw.title = "Horsepower and torque the engine is making right now"; pw.setAttribute("role", "img"); pw.setAttribute("aria-label", "Engine output");
     pw.innerHTML = "<b>0</b><small>hp</small><b>0</b><small>lb-ft</small>"; this.powHp = pw.children[0]; this.powTq = pw.children[2]; this._out = [0, 0]; this._pw = [0, 0]; this._pwT = 0;
     tele.append(pw, sp, this.range, this.tires, this.tilt, this.ground);
-    if (game.rig.tracks && game.rig.tracks.rotor) this.tires.style.display = "none";      // nothing drives its wheels
+    if (game.rig.tracks && game.rig.tracks.rotor || game.rig.beast) this.tires.style.display = "none"; if (game.rig.beast) { pw.innerHTML = "<b>100</b><small>health</small><b></b><small></small>"; this.powHp = pw.children[0]; this.powTq = pw.children[2]; pw.title = "How much it can still take, out of 100"; pw.setAttribute("aria-label", "Health"); }      // nothing drives its wheels
     if (touch) top.insertBefore(tele, stats); else feet.append(tele);      // a phone or tablet has it in the top row; a desktop at the bottom right
     // --- the rig's controls, always on screen above the steering pad
     this.dash = buildDash(game); left.append(this.dash.el);
@@ -178,10 +178,14 @@ export class Hud {
     // A rig on legs has neither: one round stick walks it, whichever way it is pushed, and where the pedals were is a second one that aims (the owner,
     // 2026-12-28: "He's going to have an actual thing to drag"). The view can be dragged as well. (Kid controls have a pad of their own.)
     this.touchEls = game.rig.sticks || game.rig.tracks && game.rig.tracks.legs ? this._sticks() : [pad, peds]; left.append(this.touchEls[0]); feet.append(this.touchEls[1]); if (this.touchEls[0] !== pad) this.pad = null;
+    // (the Coppersmith has both sets, and the one on screen goes with its form: js/coppersmith.js)
+    if (game.rig.morph) { this.sets = [[pad, peds], game.rig.bot ? this.touchEls : this._sticks(true)]; this.padOf = pad; left.append(this.sets[1][0]); feet.append(this.sets[1][1]); for (const e of this.sets[1]) e.style.display = "none"; }
     // Nitrous has its own small round key at the right, always in reach and outside the gear menu (Matt: "its own
     // dedicated button ... off to the right side and reasonably sized"). The ring around it is the gauge.
     this.nos = null;
     if (game.gear.has("nitrous")) { const b = this.nos = $("button", "nosb"); b.type = "button"; b.title = "Nitrous (G)"; b.append($("b", "", "N\u2082O"), $("i", "", "ready")); b.onclick = () => game.useGear("nitrous"); feet.prepend(b); }
+    // the truck that stands up (js/coppersmith.js): its key is round and always there, not one of the keys that fold away (the owner, 2027-01-01: "a ready-to-use button, not in the menu"). It sits with the nitrous, and in the row of weapons once it is a robot.
+    this.rounds = null; if (game.rig.morph) { const f = this.act.form = $("button", "nosb formb"), r = this.rounds = $("div", "fires rounds"); f.type = "button"; f.append($("b", "", "Transform"), $("i", "", ""), $("kbd", "", "E")); f.onclick = () => game.forms.press(); this._formSays(!!game.rig.bot); if (this.nos) r.append(this.nos); r.append(f); feet.prepend(r); }
     this.hintT = 0; this.lastHint = "";
     this.shifter = new Shifter(root, game, this.act.manual, left, tele);
     // The altimeter: height above sea level, which the ground's own heights are. It ends the rev line on a phone or
@@ -223,7 +227,7 @@ export class Hud {
       this.room.classList.toggle("alone", n < (g.net.pair ? 3 : 2) && !g.net.local); this.room.classList.toggle("down", !g.net.up);
     }
     this.voice();
-    if (this.act.reset && !this.g.arena) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail";
+    if (this.act.reset && !this.g.arena && !this.g.heist && !this.g.hunted) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail";
   }
   // The Voice key says what the microphone is doing: lit while it is open.
   voice() {
@@ -233,7 +237,13 @@ export class Hud {
     const tip = { off: "Voice chat is off. Press to talk with your friends", wait: "Your browser is asking for the microphone", on: "Your friends can hear you. Press to mute", muted: "You are muted. Press to talk", listen: "Listening only: no microphone" }[s]; if (b._tip !== tip) { b._tip = tip; b.title = tip + " (J)"; b.setAttribute("aria-label", tip); }
   }
   // Driven by touch or a controller: hints leave the letter keys out.
-  _sticks() {
+  form(bot) {
+    const S = this.sets; if (!S) return; for (const h of this.holds) h.drop(); const was = S[bot ? 0 : 1], now = S[bot ? 1 : 0]; this.aimAt = [0, 0]; for (const e of was) e.style.display = "none"; for (const e of now) e.style.display = ""; this.touchEls = now; this.pad = bot ? null : this.padOf;
+    const T = this.g.input.touch; T.gas = T.brake = T.steer = T.climb = T.wayX = T.wayY = 0; T.hand = false; this._formSays(bot); if (this.nos) this.nos.style.display = bot ? "none" : ""; const m = this.act.manual; if (m) { if (bot && this.shifter.on) this.shifter.toggle(); m.hidden = bot; } for (const e of [this.dash.el, this.dashShow]) e.style.setProperty("display", bot ? "none" : "", "important"); this.fit();
+  }
+  // What the Transform key makes of it next.
+  _formSays(bot) { const f = this.act.form, t = bot ? "truck" : "robot"; f.children[1].textContent = t; f.title = "Transform into the " + t + ". It takes two seconds, and a hit in the middle of it does more harm (E)"; f.setAttribute("aria-label", "Transform into the " + t); }
+  _sticks(walks = this.g.walks) {
     const g = this.g, T = g.input.touch, make = (cls, inner, label, on) => {
       const e = $("div", "wstick " + cls); e.innerHTML = inner + "<i></i>"; e.setAttribute("aria-label", label); const knob = e.lastChild; let x0 = 0, y0 = 0;
       // the thumb's landing near the middle is the middle; from there the knob goes with it, and stops at the rim
@@ -241,7 +251,7 @@ export class Hud {
       this.holds.push(hold(e, { down: ev => { e.classList.add("down"); to(ev, true); }, move: ev => to(ev), up: () => { e.classList.remove("down"); knob.style.transform = ""; on(0, 0, false); } })); return e;
     }, bent = (x, y, dead, exp) => { const m = Math.hypot(x, y); if (m < dead) return [0, 0]; const k = Math.pow(Math.min(1, (m - dead) / (0.94 - dead)), exp) / m; return [x * k, y * k]; };
     const arrows = "<b class='n'>\u25B2</b><b class='e'>\u25B6</b><b class='s'>\u25BC</b><b class='w'>\u25C0</b>";
-    this.aimAt = [0, 0]; const flies = g.rig.tracks && g.rig.tracks.rotor, two = [make("go", arrows, flies ? "Fly" : g.walks ? "Walk" : "Drive", (x, y) => { [T.wayX, T.wayY] = bent(x, y, 0.1, 1.35); }),
+    this.aimAt = [0, 0]; const flies = g.rig.tracks && g.rig.tracks.rotor, two = [make("go", arrows, flies ? "Fly" : walks ? "Walk" : "Drive", (x, y) => { [T.wayX, T.wayY] = bent(x, y, 0.1, 1.35); }),
       make("sights", "<svg viewBox='0 0 100 100' aria-hidden='true'><circle cx='50' cy='50' r='33'/><path d='M50 4v20M50 76v20M4 50h20M76 50h20'/></svg>", "Aim", (x, y, on) => { this.aimAt = bent(x, y, 0.06, 1.7); const S = g.sight; if (S && S.swipes) if (on) S.swipes.add(this); else S.swipes.delete(this); })];
     // A helicopter goes up and down as well: a pair of keys beside the stick that aims, held for as long as it should climb or sink. Either thumb reaches them.
     if (flies) {
@@ -278,19 +288,21 @@ export class Hud {
     // Nitrous key: the ring drains while the shot burns, then fills over the minute's wait with the seconds left under
     // the name, and glows when the bottle is ready again.
     if (this.nos) { const b = this.nos, on = this.g.veh.nitro > 0, wait = !on && this.g.nosCool > 0, t = on ? Math.ceil(this.g.veh.nitro) + "s" : wait ? Math.ceil(this.g.nosCool) + "s" : "ready";
-      if (b.lastChild.textContent !== t) { b.lastChild.textContent = t; b.setAttribute("aria-label", "Nitrous, " + (on ? "burning, " + t + " left" : wait ? "ready in " + t : "ready")); }
+      if (b.children[1].textContent !== t) { b.children[1].textContent = t; b.setAttribute("aria-label", "Nitrous, " + (on ? "burning, " + t + " left" : wait ? "ready in " + t : "ready")); }
       const f = on ? this.g.veh.nitro / 6 : wait ? 1 - Math.min(60, this.g.nosCool) / 60 : 1, pc = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + "%"; if (b._pc !== pc) { b._pc = pc; b.style.setProperty("--fill", pc); }
       b.classList.toggle("burn", on); b.classList.toggle("wait", wait); b.setAttribute("aria-disabled", on || wait ? "true" : "false"); }
+    if (this.rounds) { const b = this.act.form, F = this.g.veh.form, on = !!F && F.k !== F.to, pc = (on ? (F.to ? F.k : 1 - F.k) * 100 : 100).toFixed(0) + "%"; if (b._pc !== pc) { b._pc = pc; b.style.setProperty("--fill", pc); b.classList.toggle("wait", on); } }      // its ring fills as it changes
     { const ob = this.g.retryOb(), on = !!ob; if (this.act.retry.hidden === on) this.act.retry.hidden = !on; if (this.again.hidden === on) this.again.hidden = !on;
       if (on && this.again._ob !== ob) { this.again._ob = ob; this.again.setAttribute("aria-label", "Retry " + ob.name); } }
     const g = this.g, v = g.veh, km = g.settings.units === "km";
     this.speed.textContent = Math.round((g.flies ? Math.hypot(v.v[0], v.v[2]) : Math.abs(v.fwdSpeed)) * (km ? 3.6 : 2.237));
-    { const r = g.flies ? Math.round(Math.max(0, v.tracks.clear) * (km ? 1 : 3.281) / (v.tracks.clear > 30 ? 10 : 1)) * (v.tracks.clear > 30 ? 10 : 1) + (km ? " m up" : " ft up") : (v.kit.ranges.length > 1 ? v.tc : v.tc === "2H" ? "RWD" : "AWD") + (v.stalled > 0 ? " · stalled" : ""); if (r !== this._range) { this._range = r; this.range.textContent = r; } }      // the gear is on the rev readout under it
-    this.time.textContent = fmtTime(g.clock);
-    const left = Math.max(0, g.world.length - g.s) / 1609.34; if (!g.jobs) this.dist.textContent = g.race && g.race.state !== "idle" ? g.race.line(km) : g.rally ? g.rally.line(km) : (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
+    { const r = g.rig.beast ? this._gait(v) : g.flies ? Math.round(Math.max(0, v.tracks.clear) * (km ? 1 : 3.281) / (v.tracks.clear > 30 ? 10 : 1)) * (v.tracks.clear > 30 ? 10 : 1) + (km ? " m up" : " ft up") : (v.kit.ranges.length > 1 ? v.tc : v.tc === "2H" ? "RWD" : "AWD") + (v.stalled > 0 ? " · stalled" : ""); if (r !== this._range) { this._range = r; this.range.textContent = r; } }      // the gear is on the rev readout under it
+    if (g.cruise) this.time.hidden = true; else this.time.textContent = fmtTime(g.clock);
+    const left = Math.max(0, g.world.length - g.s) / 1609.34; if (!g.jobs && !g.heist && !g.hunted) this.dist.textContent = g.cruise ? "Free drive" : g.race && g.race.state !== "idle" ? g.race.line(km) : g.rally ? g.rally.line(km) : (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";
     const secs = g.world.sections, obs = secs || g.world.obstacles;
-    if (g.jobs) {
+    if (g.heist || g.hunted) { /* their own bars (js/heist.js, js/hunted.js) */ }
+    else if (g.jobs) {
       const J = g.jobs, line = J.line(km), j = J.job; if (line !== this._obLine) { this._obLine = line; this.stage.textContent = line; }
       { const can = !!j; if (this.skip.disabled === can) this.skip.disabled = !can; }
       this.jobMarks.forEach((m, k) => { const q = J.list[k], st = q.state === "done" ? "done" : k === J.i && (q.state === "there" || q.state === "pull") ? "on" : k < J.i ? "skip" : ""; if (m._st !== st) { m._st = st; m.className = "ob job " + st; } });
@@ -321,11 +333,14 @@ export class Hud {
     this.tires.setAttribute("aria-label", label);
     this.axF.classList.toggle("on", v.frontLock); this.axR.classList.toggle("on", v.rearLock);
     { const on = !!v.absOn; if (on !== this._absOn) { this._absOn = on; this.abs.classList.toggle("on", on); } }
-    const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? SURFACES[sf.surf].name + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : v.man && v.man.hover ? (v.man.cut ? "Free fall · " : "Flying · ") + (km ? Math.round(v.man.alt) + " m" : Math.round(v.man.alt * 3.281) + " ft") : "Airborne";
+    const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? SURFACES[sf.surf].name + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : v.man && v.man.hover ? (v.man.cut ? "Free fall · " : "Flying · ") + (km ? Math.round(v.man.alt) + " m" : Math.round(v.man.alt * 3.281) + " ft") : v.tracks && v.tracks.swims ? "Deep water" : "Airborne";
     if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) this.hint.classList.remove("show"); }
   }
+  // What an animal is doing, in a word (where a rig has its drive).
+  _gait(v) { const s = Math.hypot(v.v[0], v.v[2]), L = v.tracks; return v.tool.out ? "Down" : L.swims ? "Swimming" : L.deep > v.rig.roof ? "On the bottom" : v.tool.act ? v.tool.act.name : s < 0.4 ? "Standing" : s < v.rig.vmax * 0.5 ? "Walking" : "Running"; }
   // The engine's horsepower and torque: eased a little and written ten times a second, so the figures can be read.
   output(dt, v) {
+    if (v.rig.beast) { const h = String(Math.ceil((1 - v.tool.hurt) * 100)); if (this.powHp.textContent !== h) this.powHp.textContent = h; return; }
     v.output(this._out); const k = dt > 0 ? Math.min(1, dt * 10) : 1; for (let i = 0; i < 2; i++) this._pw[i] += (this._out[i] - this._pw[i]) * k;
     if (dt > 0 && (this._pwT -= dt) > 0) return; this._pwT = 0.1;
     const a = Math.round(this._pw[0]).toLocaleString("en-US"), b = Math.round(this._pw[1]).toLocaleString("en-US");

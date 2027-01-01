@@ -21,16 +21,21 @@ const open = async (W, H, q = "", start) => {
 
 // ---- the screens before the race
 for (const [view, W, H] of process.env.ONLY === "race" ? [] : [["phone", 393, 852], ["phone-short", 393, 660], ["phone-side", 852, 393]]) {
-  const page = await open(W, H, "", { gear: ["winch", "air-lockers"], settings: { quality: "low" } });
+  const page = await open(W, H, "", { gear: ["winch", "air-lockers"], rivals: { brick: { g: 0.8, w: 1, b: 2, l: 0 } }, settings: { quality: "low" } });
   await page.evaluate(() => window.__rh.raceScreen()); await fits(page, view + " race screen"); await shot(page, "race-" + view);
+  assert.equal(await page.locator(".race-car").count(), 8, view + ": a full grid on a phone is you and seven rivals");
+  assert.match(await page.locator('.race-car[data-who="brick"]').innerText(), /grudge.*wrecked this one once.*lead 2 to 0/i, view + ": what is between you and a driver is on the card");
+  const names = () => page.evaluate(() => window.__rh.save.race.cars.map(c => c.who)), was = await names(); assert.equal(new Set(was).size, was.length, view + ": nobody is on the grid twice");
+  await page.locator('.race-car[data-who="brick"]').getByText("Swap driver").tap(); const now = await names(); assert.notEqual(now[0], "brick"); assert.equal(new Set(now).size, now.length, view + ": a swapped driver changes places");
+  await page.getByText("Sports cars", { exact: true }).tap(); assert.ok(await page.evaluate(() => new Set(window.__rh.save.race.cars.map(c => c.rig)).size >= 6), view + ": all rivals dealt new cars"); await page.getByText("Off-road mix", { exact: true }).tap(); await fits(page, view + " race screen, dealt");
   const mine = await page.evaluate(() => JSON.parse(JSON.stringify(window.__rh.save)));
   // the three pickers
-  await page.locator('[aria-label="Rivals"] button').nth(1).tap(); await page.locator('[aria-label="Difficulty"] button').nth(0).tap(); await page.locator('[aria-label="Length"] button').nth(1).tap();
-  let a = await save(page); assert.deepEqual([a.race.n, a.race.level, a.race.end], [2, "easy", "medium"], view + ": rivals, difficulty and length are kept");
-  assert.equal(await page.locator(".race-car").count(), 3, view + ": one card for you and one for each rival");
+  await page.locator('[aria-label="Rivals"] button').nth(2).tap(); await page.locator('[aria-label="Difficulty"] button').nth(0).tap(); await page.locator('[aria-label="Length"] button').nth(1).tap();
+  let a = await save(page); assert.deepEqual([a.race.n, a.race.level, a.race.end], [3, "easy", "medium"], view + ": rivals, difficulty and length are kept");
+  assert.equal(await page.locator(".race-car").count(), 4, view + ": one card for you and one for each rival");
   // a rival's own rig and gear, through the Garage
-  await page.getByText("Change rig and setup", { exact: true }).first().tap(); await page.waitForSelector(".card-pick"); await fits(page, view + " rival's garage"); await shot(page, "rival-" + view);
-  const pick = await page.evaluate(() => { const was = window.__rh.save.race.cars[0]; const rig = [...document.querySelectorAll(".card-pick:not(.gear-pick)")].find(c => c.dataset.id !== was.rig && !c.disabled).dataset.id; return { rig, had: was.gear.slice() }; });
+  await page.getByText("Change rig and setup", { exact: true }).first().tap(); await page.waitForSelector(".card-pick:not([hidden])"); await fits(page, view + " rival's garage"); await shot(page, "rival-" + view);
+  const pick = await page.evaluate(() => { const was = window.__rh.save.race.cars[0]; const rig = [...document.querySelectorAll(".card-pick:not(.gear-pick)")].find(c => !c.hidden && c.dataset.id !== was.rig && !c.disabled).dataset.id; return { rig, had: was.gear.slice() }; });
   await page.locator('.card-pick:not(.gear-pick)[data-id="' + pick.rig + '"]').tap();
   const card = await page.evaluate(() => { const c = [...document.querySelectorAll(".gear-pick")].find(c => !c.disabled); return c.dataset.id; });
   await page.getByText("Mods and gear", { exact: true }).tap(); await page.locator('.gear-pick[data-id="' + card + '"]').tap();
@@ -55,7 +60,7 @@ for (const [view, W, H] of process.env.ONLY === "race" ? [] : [["phone", 393, 85
 
 // ---- a race
 for (const [view, W, H] of [["phone", 393, 852], ["phone-side", 852, 393]]) {
-  const page = await open(W, H, "&trail=t17&mode=race", { race: { n: 3, level: "easy", end: "short" }, settings: { quality: "low" } });
+  const page = await open(W, H, "&trail=t17&mode=race", { race: { grid: 1, n: 3, level: "easy", end: "short", cars: ["ford-bronco", "toyota-older", "defender-new"].map(rig => ({ rig, gear: ["air-lockers"], fit: {} })) }, settings: { quality: "low" } });
   await page.waitForFunction(() => window.__rh.game && window.__rh.game.running, null, { timeout: 180000 });
   const st = n => page.evaluate(async n => { const g = window.__rh.game, r = g.race; for (let i = 0; i < n * 60; i++) { g.tick(1 / 60); if (i % 30 === 0) await new Promise(f => setTimeout(f, 4)); } g.hud.frame(0);      // (game time run fast, with pauses in which ground can load)
     return { state: r.state, s: g.s, v: g.veh.fwdSpeed, busy: g.busy, line: r.line(false), fin: r.fin, cars: r.cars.map(c => ({ s: c.s, v: c.veh.fwdSpeed, done: !!c.done })), lamps: !!document.querySelector(".racelamps"), marks: document.querySelectorAll(".t-bar .rv").length,
@@ -71,6 +76,9 @@ for (const [view, W, H] of [["phone", 393, 852], ["phone-side", 852, 393]]) {
   await page.evaluate(async () => { const m = await import("./js/race-driver.js"), g = window.__rh.game, d = new m.RaceDriver(g.world, g.veh, "hard", { finish: g.race.fin, others: () => g.race.field }); window.__rh.hooks = { input: (g, dt) => d.input(dt) }; window.__d = d; });
   a = await st(12); await shot(page, "run-" + view);
   assert.equal(a.state, "run"); assert.ok(a.s > 20, view + ": you are away, at " + a.s.toFixed(0) + " m"); assert.ok(a.cars.every((c, k) => c.s > s0[k] + 15), view + ": every rival is racing: " + JSON.stringify(a.cars.map((c, k) => [s0[k].toFixed(0), c.s.toFixed(0), c.v.toFixed(1)])));
+  // you run into one of them, and it goes over: said out loud, and remembered
+  if (W < H) { const m = await page.evaluate(() => { const r = window.__rh.game.race, c = r.cars[1]; r._met(c, r.me, 0.5); const none = c.temper.anger; const s = c.s; c.s = r.me.s + 3; r._met(c, r.me, 6); c.s = s; const hit = c.temper.anger; r._wreck(c); return { none, hit, now: c.temper.anger, w: c.wrecked, who: c.who.id, other: r.cars[0].temper.anger, say: document.querySelector("#hud").innerText }; });
+    assert.ok(m.none === 0 && m.hit > 0 && m.now > 0.5 && m.w === 1 && m.other === 0, view + ": only the one you wrecked minds, and it minds: " + JSON.stringify(m)); assert.match(m.say, /You wrecked/, view + ": and says so"); page.sore = m.who; }
   // Back to trail costs real seconds, not clock seconds
   const clock = await page.evaluate(() => { const g = window.__rh.game; g.reset(); return [g.busy, g.penalty]; });
   assert.ok(!clock[0] && clock[1] === 0, view + ": Back to trail in a race costs no hold and no clock seconds (" + clock + ")");
@@ -87,6 +95,7 @@ for (const [view, W, H] of [["phone", 393, 852], ["phone-side", 852, 393]]) {
     const txt = await page.locator("#sheet").innerText(); assert.match(txt, /you won|you finished/i); assert.match(txt, /race again/i);
     assert.equal((txt.match(/\b(1st|2nd|3rd|4th)\b/g) || []).length >= 4, true, view + ": all four places are listed");
     const b = (await save(page)).raceBest; assert.ok(b && b.t17 && b.t17.of === 4 && b.t17.level === "easy", view + ": the result is kept as the trail's best");
+    const mem = (await save(page)).rivals; assert.ok(mem && mem[page.sore].g > 0.4 && mem[page.sore].w === 1 && Object.keys(mem).length === 3, view + ": what happened is kept for the next race: " + JSON.stringify(mem)); assert.match(txt, /wrecked them/i);
     assert.equal(b.t17.pos, 1, view + ": a Hard driver in the same rig beats Easy rivals after one put-back");
   }
   assert.deepEqual(page.errs, [], view + ": no errors"); await page.context().close();

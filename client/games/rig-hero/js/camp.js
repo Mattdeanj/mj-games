@@ -23,12 +23,12 @@ const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const FLOOR = { waters: [], boards: [], meta: {}, height() { return 0; }, normal(x, z, out) { out[0] = 0; out[1] = 1; out[2] = 0; return out; }, surface() { return 1; }, waterDepth() { return 0; }, board() { return null; } };
 const YAW = 0.62, FOV = 38;      // how far round from dead ahead the camera stands
 const FIRE = [3.0, -3.3], SHOP = [-13.5, 33], PARK = [-5.3, 2.7], TENT = [2.6, 7.6];
-const ASIDE = { apache: [-9.6, 0.4, -9.6, -3], bulldozer: [-9, 4, -11.5, 2], excavator: [-9.6, 2.2, -9.6, -3], "grave-digger": [-8.2, 6, -12.5, 5], unimog: [-7, 4.6, -13, 6.5], "m1-abrams": [...PARK, -11.5, 2.5], "ibex-walker": [...PARK, -8, 1] }, ANY = [...PARK, -8, 3.5];      // where the friend parks, so that your rig does not hide the Wrangler: x, z in a tall window, x, z in a wide one, whose camera is lower
+const ASIDE = { apache: [-9.6, 0.4, -9.6, -3], bulldozer: [-9, 4, -11.5, 2], excavator: [-9.6, 2.2, -9.6, -3], "grave-digger": [-8.2, 6, -12.5, 5], unimog: [-7, 4.6, -13, 6.5], "m1-abrams": [...PARK, -11.5, 2.5], "ibex-walker": [...PARK, -8, 1], "t-rex": [-9.6, 2.2, -10.4, -3], tamarack: [-5.2, -4.8, -9.5, -5], undertow: [-5.4, -6.6, -6, -4.5] }, ANY = [...PARK, -8, 3.5];      // where the friend parks, so that your rig does not hide the Wrangler: x, z in a tall window, x, z in a wide one, whose camera is lower
 const LEAN = 0.75, BACK = 0.65, RIDE = 1.5, PULL = 2.8;      // seconds: in to the map, back out of it, up the road to the garage, the friend's drive in
 const PAL = "jeep-wrangler-jl", PAL_GEAR = ["40s-with-a-lift"];      // who drives up: the Wrangler of the start screen, always, on its big tires and with its light bar on (owner, 2026-12-28: "the thing that starts it is always in the next scene")
 
 // Shapes with a colour each, gathered into one mesh.
-class Bits {
+export class Bits {
   constructor() { this.p = []; this.n = []; this.c = []; this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
   add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
     const g = geo.index ? geo.toNonIndexed() : geo, k = new THREE.Color(color); g.applyMatrix4(this.m.makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z).premultiply(this.at)); g.computeVertexNormals();
@@ -40,7 +40,7 @@ class Bits {
   flat(pts, color) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts.flat(), 3)); return this.add(g, color); }      // triangles, three corners each
   mesh(mat) { const g = new THREE.BufferGeometry(); for (const [k, a] of [["position", this.p], ["normal", this.n], ["color", this.c]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); return new THREE.Mesh(g, mat); }
 }
-const drawn = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+export const drawn = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
 const skyOf = set => ({ biome: set.biome, dunes: false, time: set.light === "night" ? "dusk" : set.light, weather: "clear", night: set.light === "night" });
 let boot = null;      // the camp's country and light, for the picture's first look at them: they are asked for before this class has had its turn
@@ -51,7 +51,7 @@ export class CampView extends TripView {
   // set: { biome, light } (lightNow). mud: what the last drive left on the rig (App keeps it). onmarks(): after each picture, with `marks` moved.
   constructor(host, { quality, clear, set, mud = null, onmarks = () => {}, ontap, ...trip } = {}) {
     if (set) boot = skyOf(set); super(host, { quality, clear, ontap, ...trip }); this.sway = 0; this.t = 0; this.reachNow = null; this.own = []; this.mud = mud;
-    this.marks = { trails: V(0, 1.4, -1.4), garage: V(0, 0, 0), friends: V(0, 0, 0), logbook: V(0, 0, 0), settings: V(0, 0, 0) }; if (!set) { this.light = "trail"; this.dark = false; this.onmarks = onmarks; return; } this.light = set.light; this.dark = set.light === "night"; this.onmarks = onmarks; this.at = "camp"; this.canvas.setAttribute("aria-label", "Your rig at camp"); this.canvas.classList.add("camp-live");
+    this.marks = { trails: V(0, 1.4, -1.4), garage: V(0, 0, 0), friends: V(0, 0, 0), logbook: V(0, 0, 0), settings: V(0, 0, 0), hunted: V(0, 0, 0) }; if (!set) { this.light = "trail"; this.dark = false; this.onmarks = onmarks; return; } this.light = set.light; this.dark = set.light === "night"; this.onmarks = onmarks; this.at = "camp"; this.canvas.setAttribute("aria-label", "Your rig at camp"); this.canvas.classList.add("camp-live");
     this._moon();
   }
   // ---- between screens it is kept, still and off the page (App.show). False when there is nothing worth keeping.
@@ -641,7 +641,20 @@ export class CampView extends TripView {
     this._vista(G,mat,images,dry);
     if (this.light !== "trail") this._fire(G, mat, lampAt); if (this.dark) this._stars(G, mat);
     this.reading = new THREE.PointLight("#ffe2b0", 0, 5, 1.4); G.add(this.reading); if (this.dark) this.reading.intensity = 1.6;
-    this.marks.friends.set(this.park[0], 2.35, this.park[1]);
+    this.marks.friends.set(this.park[0], 2.35, this.park[1]); this._watcher(G);
+  }
+  // Something stands in the dark trees: behind the tent, or, on an upright screen where the tent is out of the picture, between the garage and
+  // whoever is parked beside you (Hunted, js/hunted.js). By night its eyes show; they shut now and then.
+  _watcher(G) {
+    if (this.dark) {
+      const c = document.createElement("canvas"); c.width = c.height = 32; const q = c.getContext("2d"), g = q.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, "#fff"); g.addColorStop(0.28, "rgba(255,190,70,.95)"); g.addColorStop(1, "rgba(255,110,10,0)"); q.fillStyle = g; q.fillRect(0, 0, 32, 32);
+      this.eyeM = this._t(new THREE.SpriteMaterial({ map: this._t(new THREE.CanvasTexture(c)), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false })); this.eyes = new THREE.Group(); G.add(this.eyes); for (const s of [-1, 1]) { const e = new THREE.Sprite(this.eyeM); e.position.x = s * 0.27; e.scale.set(0.34, 0.26, 1); e.renderOrder = 9; this.eyes.add(e); }
+    }
+    this.watched = null; this._watch(false);
+  }
+  _watch(tall) {
+    if (this.watched === tall) return; this.watched = tall; const ax = Math.sin(YAW), az = -Math.cos(YAW); let x, z, up = 3.1, k = 1; if (tall) { x = -ax * 20 + az * 3.4; z = -az * 20 - ax * 3.4; up = 2.7; k = 1.35; } else { const a = ax * 9, b = az * 9, dx = TENT[0] - a, dz = TENT[1] - b, L = Math.hypot(dx, dz); x = TENT[0] + dx / L * 11; z = TENT[1] + dz / L * 11; }
+    const y = this.ground(x, z) + up; this.marks.hunted.set(x, y + 0.8 * k, z); if (this.eyes) { this.eyes.position.set(x, y, z); this.eyes.rotation.y = -YAW; this.eyes.scale.setScalar(k); }
   }
   _groundFinish(mat,soil,dry){
     // Reuse the trailhead's surface so shadows, wheels and the grade all line up.
@@ -1298,6 +1311,7 @@ export class CampView extends TripView {
     else this.pose = P;
     this.seen = P; const c = this.cam; c.position.copy(P.pos); if (c.fov !== P.fov) c.fov = P.fov; c.lookAt(P.look); c.aspect = win[2] / win[3]; c.setViewOffset(win[2], win[3], -win[0], -win[1], w, h); c.updateMatrixWorld(); this.pins.visible = false; this.mapU.uDim.value = 0;
     const T = quiet || this.lite ? 0.7 : this.t; if (this.flame) { this.flame.uniforms.uT.value = T; this.blaze.intensity = this.blazeK * (0.9 + 0.1 * Math.sin(T * 11) * Math.sin(T * 7.3) + 0.06 * Math.sin(T * 23)); } if (this.reading) this.reading.position.copy(this.world(WIDE / 2, TALL / 2, this._v)).add(V(0, 1.3, -0.7));
+    if (this.watched != null) this._watch(fh > fw); if (this.eyeM) this.eyeM.opacity = T % 5.3 < 0.14 && T > 1 ? 0 : 1;
     const S = this.sky.sun, o = this._v.set(1.2, 0.9, 0.2); S.target.position.copy(o); S.position.copy(o).addScaledVector(this.sunDir, 18); this.sky.dome.position.copy(c.position); this.place.update(quiet ? 0 : now / 1000);
     if (this.shade) { this.renderer.shadowMap.needsUpdate = true; this.shade = false; } this.world(WIDE / 2, TALL / 2, this.marks.trails).add(V(0, 0.12, 0)); this.renderer.render(this.scene, c); if (this.at === "camp" && !this.move) this.onmarks();
     if (M && M.garage && M.k === 1 && !M.over) { M.over = true; const k = document.createElement("canvas"); k.width = this.canvas.width; k.height = this.canvas.height; k.getContext("2d").drawImage(this.canvas, 0, 0); this.at = "gone"; M.done({ still: k, pos: this._atShop(P.pos), look: this._atShop(P.look), room: win }); }

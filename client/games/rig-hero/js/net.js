@@ -13,8 +13,9 @@ const FULL_AGAIN = 5000, FULL_TRIES = 14;      // coming back to a full room: ho
 // the places a room can be on (TRAIL_ID in server/rigRooms.ts)
 export const canHost = id => /^[tkp]\d/.test(id);
 // The demolition derby as a place for a room (js/derby.js): the pit is on the freestyle arena's ground (k4), but the two are not the same place.
-export const PIT = "k99", groundOf = id => id === PIT ? "k4" : id;
-export const placeIn = (catalog, id) => { const t = catalog.trails.find(x => x.id === groundOf(id) && x.built); return t && id === PIT ? Object.assign({}, t, { id: PIT, name: "Demolition derby" }) : t; };
+// Hunted (js/hunted.js) is the Amazon mud road (k10) in the same way.
+export const PIT = "k99", HUNT = "k98", groundOf = id => id === PIT ? "k4" : id === HUNT ? "k10" : id;
+export const placeIn = (catalog, id) => { const t = catalog.trails.find(x => x.id === groundOf(id) && x.built); return t && id === PIT ? Object.assign({}, t, { id: PIT, name: "Demolition derby" }) : t && id === HUNT ? Object.assign({}, t, { id: HUNT, name: "Hunted" }) : t; };
 // where a driver stands among everyone in the room, 0 to 3, the same on every screen: the order the seats were taken
 export function slotOf(you, ids) { const n = x => +String(x).replace(/\D/g, "") || 0; return ids.filter(i => i !== you && n(i) < n(you)).length; }
 const GAP = 180;      // the server turns away a driver's messages that come closer together than 150 ms: they wait their turn here
@@ -75,7 +76,7 @@ export class Net {
     sock.on("rig:left", d => { this.drivers = this.drivers.filter(x => x.id !== d.id); if (this.onLeft) this.onLeft(d.id); if (this.onGone) this.onGone(d.id); });
     sock.on("rig:state", (id, a) => this.onState && this.onState(id, a));
     sock.on("rig:event", e => this.onEvent && this.onEvent(e));
-    sock.on("rig:pit", (id, a) => { const on = a[0] === -8 ? this.onDig : this.onPit; if (on) on(id, a); });      // (-8: ground that has been dug, js/earth-link.js)
+    sock.on("rig:pit", (id, a) => { const on = a[0] === -8 ? this.onDig : a[0] === -9 ? this.onHunt : this.onPit; if (on) on(id, a); });      // (-8: ground that has been dug, js/earth-link.js; -9: Hunted, js/hunted.js)
     sock.on("rig:voice", d => this.onVoice && this.onVoice(d));
     sock.on("rig:signal", (id, d) => this.onSignal && this.onSignal(id, d));
     sock.on("rig:talk", (id, a) => this.onTalk && this.onTalk(id, a));

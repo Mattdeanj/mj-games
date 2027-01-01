@@ -11,12 +11,18 @@ const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, 
 //  rig (how bright the ground at the rig is against open ground: the sun lamp is dimmed by the shade at the rig, so
 //  everything near it falls into shade together, and the far ground is given that much back)
 export const SHADE = { map: { value: white }, box: { value: new THREE.Vector4(0, 0, 0, 0) }, k: { value: 0 }, rig: { value: 1 } };
+// Something big going through the trees (js/hunted.js): x, z, how far round it leaves shake, m, and how much.
+export const STIR = { value: new THREE.Vector4(0, 0, 9, 0) };
+export const STIR_GLSL = `
+#ifdef USE_INSTANCING
+{ float q = uStir.w * (1.0 - smoothstep(0.0, uStir.z, distance(instanceMatrix[3].xz, uStir.xy))) * min(max(position.y, 0.0), 9.0); if (q > 0.0) { transformed.x += q * 0.05 * sin(uTime * 9.0 + position.y * 0.6); transformed.z += q * 0.05 * sin(uTime * 11.0 + position.y * 0.5 + 1.0); } }
+#endif`;
 export const SHADE_AMB = 0.55;      // how bright ground the sun cannot reach is, against ground it can
 // What the materials add to their shaders. `rhShade(xz)` gives what to multiply the colour by.
-export const SHADE_GLSL = `uniform sampler2D uShadeMap; uniform vec4 uShadeBox; uniform float uShadeK; uniform float uShadeRig;
+export const SHADE_GLSL = `uniform sampler2D uShadeMap; uniform vec4 uShadeBox; uniform float uShadeK; uniform float uShadeRig; uniform vec4 uStir;
 float rhShade(vec2 xz){ vec2 s = texture2D(uShadeMap, (xz - uShadeBox.xy) * uShadeBox.zw).rg; return mix(1.0, mix(${SHADE_AMB.toFixed(2)}, 1.0, s.r) * s.g, uShadeK) / uShadeRig; }
 `;
-export function shadeUniforms(u) { u.uShadeMap = SHADE.map; u.uShadeBox = SHADE.box; u.uShadeK = SHADE.k; u.uShadeRig = SHADE.rig; }
+export function shadeUniforms(u) { u.uShadeMap = SHADE.map; u.uShadeBox = SHADE.box; u.uShadeK = SHADE.k; u.uShadeRig = SHADE.rig; u.uStir = STIR; }
 
 export class HillShade {
   // world: needs coarse(x, z) and its 8 m tiles (mid, MS); sunDir: unit vector toward the sun

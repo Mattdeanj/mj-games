@@ -10,7 +10,7 @@ const { chromium } = pw.default || pw;
 const s = await serve();
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const SHOT = process.env.SHOT;
-const main = RIGS.filter(r => !r.off && !r.more), A = main.find(r => r.id === "jeep-wrangler-jl") || main[0], B = main.find(r => r !== A && !(r.comes || []).length), C = RIGS.find(r => !r.off && (r.comes || []).length);
+const main = RIGS.filter(r => !r.off && r.tab === "offroad"), A = main.find(r => r.id === "jeep-wrangler-jl") || main[0], B = main.find(r => r !== A && !(r.comes || []).length), C = RIGS.find(r => !r.off && (r.comes || []).length);
 try {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: SHOT ? 2 : 1, isMobile: true, hasTouch: true });
   const page = await ctx.newPage(), errs = []; page.on("pageerror", e => errs.push(e.message));
@@ -59,7 +59,7 @@ try {
   assert.equal(o.modelHidden, true, "the old rig's model is gone in the same tap"); assert.ok(o.print.includes(B.id), "and the new rig's print shows: " + o.print);
   assert.equal(o.reset, "1 mod on this rig", "the mods are the new rig's"); assert.equal(o.lift, "+1\u2033");
   await live(); assert.equal(await page.locator(".rig-live").getAttribute("aria-label"), B.name + " as built", "then its model comes in");
-  if (C) { await page.evaluate(() => { document.querySelector(".more-rigs").click(); });
+  if (C) { await page.evaluate(() => { document.querySelector('.lot-tab[data-show="street"]').click(); });
     o = await seen(C.id); assert.deepEqual(o.fitted.sort(), C.comes.slice().sort(), "the gear cards show what the new rig comes with, at once");
     o = await seen(A.id); assert.deepEqual(o.fitted, [], "and stop showing it when it is left"); }
   // the numbers: a rig as it left the factory reads as stock, gear it comes with included, and only what is added shows
@@ -67,7 +67,7 @@ try {
   const nums = id => page.evaluate(id => { document.querySelector('.rig-grid .card-pick[data-id="' + id + '"]').click(); return { ci: document.querySelector(".ci .sub").textContent, changed: document.querySelectorAll(".rig-detail .stat.changed").length }; }, id);
   for (const cap of [false, true]) {
     await page.evaluate(c => document.querySelectorAll(".stock-pick button")[c ? 0 : 1].click(), cap);
-    for (const r of RIGS.filter(r => !r.off && r.id !== B.id)) assert.deepEqual(await nums(r.id), { ci: "stock build", changed: 0 }, r.name + " with nothing added is stock" + (cap ? ", Stock capability" : ", Full off-road kit"));
+    for (const r of RIGS.filter(r => !r.off && !r.slinger && r.id !== B.id)) assert.deepEqual(await nums(r.id), { ci: "stock build", changed: 0 }, r.name + " with nothing added is stock" + (cap ? ", Stock capability" : ", Full off-road kit"));
   }
   if (C) { await nums(C.id); if (SHOT) await page.locator(".rig-detail").screenshot({ path: SHOT + "/comes-stock.png" });
     await page.evaluate(() => document.querySelectorAll(".fit-row")[1].querySelectorAll(".fit-key")[1].click());

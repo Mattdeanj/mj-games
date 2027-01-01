@@ -3,6 +3,7 @@
 // Reading the controller itself, and the pedal and steering feel, are in gamepad.js.
 import * as THREE from "../vendor/three.module.min.js";
 import { Pads, ACTIONS, DEFAULT_MAP, TYPE_NAME, labelsFor, spoken } from "./gamepad.js";
+import { layout } from "./pad-map.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
@@ -35,12 +36,13 @@ export class PadUI {
     if (this.app.seat) this._board(this.app.seat.keys);
     const had = p.used; p.poll(now); const edges = p.take();
     if (p.connected && (p.used !== had || edges.length)) this._mode(true);
-    if (!p.connected) { if (this.sheetOpen) this._meters(); return; }
+    if (!p.connected) { this._holds(false); if (this.sheetOpen) this._meters(); return; }
     const driving = this._driving();
     if (this.learn) { if (edges.length) this._learned(edges[0]); }
     else if (this.wheel) this._wheelFrame(edges, driving);
-    else if (driving) { for (const i of edges) if(!this.app.game.sling || i===9 || i>=12) this._drive(p.actionOf(i)); }
+    else if (driving) { for (const i of edges) this._drive(p.actionOf(i)); }
     else this._menu(edges, dt);
+    this._holds(driving);
     if (!driving || this.app.game.done) p.quiet();
     if (this.on) this._tags();
     if (this.sheetOpen) this._meters();
@@ -79,41 +81,25 @@ export class PadUI {
 
   // ---------------------------------------------------------------- driving
   _drive(action) {
-    const g = this.app.game, hud = g.hud; if (!action || g.done) return;
+    const g = this.app.game; if (!action || g.done) return;
     if (g.kid) return;      // Kid controls read the controller themselves (kid-ui.js), and no button does anything else
-    const S = g.sight, slot = S ? S.buttons()[action] : undefined; if (slot !== undefined) return slot === "nos" ? g.useGear("nitrous") : slot === "psi" ? g.cyclePressure() : slot === "low" ? this._low() : S.press(slot);      // a rig with weapons: a button each (js/crosshair.js)
-    switch (action) {
-      case "pause": return g.togglePause();
-      case "handbrake": if (g.aim) this._aimAhead(); return;
-      case "up": case "down": {
-        const d = action === "up" ? 1 : -1;
-        if (hud.shifter && hud.shifter.on) return hud.shifter.by(d);
-        return d < 0 ? this._low() : g.cyclePressure();      // (in manual both are on the rig wheel)
-      }
-      case "front": return g.toggleLock("front");
-      case "rear": return g.toggleLock("rear");
-      case "sway": return g.toggleSway();
-      case "terrain": return g.cycleMode();
-      case "turn": return g.toggleTurnAssist();
-      case "camera": return g.nextCamera();
-      case "winch": return g.gear.has("winch") ? g.useGear("winch") : hud.say("No winch on this rig.", 2);
-      case "special": return this._special();
-      case "rig": return this._openWheel();
-    }
+    if (action === "pause") return g.togglePause(); if (action === "rig") return this._openWheel();
+    if (action === "handbrake" && g.aim) return this._aimAhead();
+    const job = layout(g)[action];      // what this button is for on this rig (js/pad-map.js)
+    if (job) return job.held ? undefined : job.id === "low" ? this._low() : job.run && job.run();
+    if (action === "camera") return g.nextCamera();
+    if (action === "special" && !g.sticks && !g.veh.tracks) g.hud.say("Nothing special fitted. Nitrous goes on this button.", 2.5);
+  }
+  // A job that lasts as long as its button is down (the horn).
+  _holds(driving) {
+    const g = this.app.game, L = driving && !this.wheel && !g.done && !g.kid ? layout(g) : {}; let on = null; for (const a in L) if (L[a].held && this.pads.held[a]) on = L[a];
+    if (on === this._heldJob) return; if (this._heldJob) this._heldJob.held(false); this._heldJob = on; if (on) on.held(true);
   }
   // 4 Low on and off in one press. Off goes back to the range it came from.
   _low() {
     const g = this.app.game, v = g.veh, R = v.kit.ranges;
     if (v.tc !== "4L") { const from = v.tc; g.setTC("4L"); if (v.tc === "4L") this._high = { g, tc: from }; return; }
     const was = this._high && this._high.g === g ? this._high.tc : "4H"; g.setTC(R.indexOf(was) >= 0 ? was : R[0]);
-  }
-  // The rig's own party piece: the nitrous bottle if it has one, else the first key of its gadget panel.
-  _special() {
-    const g = this.app.game;
-    if (g.gear.has("nitrous")) return g.useGear("nitrous");
-    const armed = g.sight ? g.sight.list.map(w => w.id) : [], k = g.gadgets && g.gadgets.keys && Object.entries(g.gadgets.keys).filter(q => !armed.includes(q[0])).map(q => q[1])[0];
-    if (k) return k.click();
-    g.hud.say("Nothing special fitted. Nitrous goes on this button.", 2.5);
   }
   // The winch with no finger to point it: the right stick slides the view, and the line goes to the middle of it.
   _aimAhead() { this.app.game._hookAhead(); }
@@ -131,7 +117,7 @@ export class PadUI {
     if (!v.tracks) add("Tires", "Tire pressure: next setting", () => g.cyclePressure());
     if (v.kit.crawl) add(g.crawlName(), v.crawl ? "Switch it off" : v.crawlOK() ? "Holds a walking pace, no pedals" : "Needs 4 Low", () => g.toggleCrawl(), v.crawl);
     if (v.crawl) { add("Pace \u2212", "Trail control slower", () => g.setCrawlSpeed(v.crawlSpeed - 1)); add("Pace +", "Trail control faster", () => g.setCrawlSpeed(v.crawlSpeed + 1)); }
-    if (g.sight) { const B = Object.values(g.sight.buttons()); g.sight.list.forEach((w, i) => { if (!B.includes(i)) add(w.name, w.title, () => g.sight.press(i)); }); if (g.gear.has("nitrous") && !B.includes("nos")) add("Nitrous", "Nitrous", () => g.useGear("nitrous")); }      // a weapon no button was left for
+    { const B = Object.values(layout(g)); if (g.sight) g.sight.list.forEach((w, i) => { if (!B.some(j => j.gun === i)) add(w.name, w.title, () => g.sight.press(i)); }); if (g.gear.has("nitrous") && !g.rig.bot && !B.some(j => j.id === "nos")) add("Nitrous", "Nitrous", () => g.useGear("nitrous")); }      // a weapon no button was left for
     // the gear keys on screen now, and the gadget panel's
     const keys = [...hud.root.querySelectorAll(".actions .key"), ...(g.gadgets && g.gadgets.panel ? g.gadgets.panel.querySelectorAll(".key") : [])];
     for (const b of keys) {
@@ -185,6 +171,8 @@ export class PadUI {
     for (const i of edges) {
       if (i === p.yes) { const f = this._at(); if (f && scope.contains(f)) f.click(); else this._move(scope, "down"); }
       else if (i === p.no || i === 9) this._back(scope);
+      else if ((i === 4 || i === 5) && scope === this.app.menu && scope.querySelector(".places")) { const P = [...scope.querySelectorAll(".place")], at = P.findIndex(b => b.hasAttribute("aria-current")), b = P[at + (i === 5 ? 1 : -1)]; if (b) b.click(); return; }      // from one main menu to the next
+      else if ((i === 4 || i === 5) && scope.classList.contains("at-lot")) { const t = [...scope.querySelectorAll(".lot-tab")], k = t.findIndex(e => e.getAttribute("aria-pressed") === "true"); if (t.length) t[(k + (i === 5 ? 1 : -1) + t.length) % t.length].click(); }      // the garage's tabs
       else if (i === 4 || i === 5) this._scroller(scope).scrollBy({ top: (i === 5 ? 0.7 : -0.7) * innerHeight });
     }
     // the D-pad or the left stick, with a repeat while it is held
@@ -192,7 +180,7 @@ export class PadUI {
     const r = this.rep;
     if (dir !== r.dir) { r.dir = dir; r.t = 0.4; if (dir) this._move(scope, dir); }
     else if (dir && (r.t -= dt) <= 0) { r.t = 0.13; this._move(scope, dir); }
-    const T = this.app.campView || this.app.tripView, rx = p.pad.axes[2] || 0; if (T && !T.dead && scope === this.app.menu && T.canvas.isConnected && T.at !== "board") { const y = p.pad.axes[3] || 0; if (Math.hypot(rx, y) > 0.2) { const k = T.at === "map" ? -420 : 260; T.drag(rx * k * dt, y * k * dt); } return; }      // the trail map and the land on it (trip-view.js) are moved with the right stick
+    const T = this.app.campView || this.app.eventView || this.app.tripView, rx = p.pad.axes[2] || 0; if (T && !T.dead && scope === this.app.menu && T.canvas.isConnected && T.at !== "board") { const y = p.pad.axes[3] || 0; if (Math.hypot(rx, y) > 0.2) { const k = T.at === "map" ? -420 : 260; T.drag(rx * k * dt, y * k * dt); } return; }      // the trail map and the land on it (trip-view.js) are moved with the right stick
     const ry = p.pad.axes[3] || 0; if (Math.abs(ry) > 0.2) this._scroller(scope).scrollTop += ry * 1100 * dt;
   }
   _scroller(scope) { const at = this._at(); let e = at && scope.contains(at) ? at : scope.firstElementChild; for (; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; const l = scope.querySelector(".shop-sheet"); return l && l.getClientRects().length ? l : scope; }
@@ -228,8 +216,8 @@ export class PadUI {
   // The button for each control, written on the key it works (and taken off again when the touch controls come back).
   _tags() {
     const g = this.app.game, hud = g && g.hud && g.hud.root; if (!hud || hud.hidden) return;
-    const p = this.pads, key = (this.on ? p.type + JSON.stringify(p.cfg.map) : "off") + hud.childElementCount + (g.hud.shifter && g.hud.shifter.on ? "m" : "a") + g.veh.mode;
-    if (key === this._tagKey && hud._padTagged === g) return; this._tagKey = key; hud._padTagged = g;
+    const p = this.pads, key = (this.on ? p.type + JSON.stringify(p.cfg.map) : "off") + hud.childElementCount + (g.hud.shifter && g.hud.shifter.on ? "m" : "a") + g.veh.mode + (g.drag ? g.drag.state : "");
+    if (key === this._tagKey && hud._padTagged === g && this._tagged === layout(g)) return; this._tagKey = key; this._tagged = layout(g); hud._padTagged = g;
     for (const t of hud.querySelectorAll(".pad-tag")) t.remove();
     for (const k of hud.querySelectorAll("kbd[data-k]")) { k.textContent = k.dataset.k; k.hidden = false; }
     if (!this.on) return;
@@ -237,27 +225,30 @@ export class PadUI {
     const KEYS = { X: "winch", C: "camera", Esc: "pause" };
     for (const k of hud.querySelectorAll(".key kbd:not(.pad-tag)")) { if (k.dataset.k == null) k.dataset.k = k.textContent; const a = KEYS[k.dataset.k]; if (a) k.textContent = p.label(a); else k.hidden = true; }
     const by = s => hud.querySelector(s);
-    tag(by('.d-hero[aria-label="Front locker"]'), "front"); tag(by('.d-hero[aria-label="Rear locker"]'), "rear"); tag(by('.d-hero[aria-label="Sway bar disconnect"]'), "sway");
-    tag(by('.d-hero[aria-label="Trail turn assist"]'), "turn"); tag(by('.d-mode[aria-checked="true"]'), "terrain"); if (g.sight) { const B = g.sight.buttons(); for (const a in B) tag(B[a] === "nos" ? hud.querySelector(".nosb:not(.fireb)") : B[a] === "psi" ? by(".d-psi") : B[a] === "low" ? by(".d-tc") : g.sight.list[B[a]].key, a); } else tag(by(".nosb"), "special");
+    const L = layout(g); for (const a in L) if (L[a].key) tag(L[a].key(), a);
     const sh = by(".shifter"); if (sh && g.hud.shifter.on) tag(sh, "up", p.label("down") + " " + p.label("up"));
-    else if (!g.sight) { if (g.veh.kit.ranges.indexOf("4L") >= 0) tag(by(".d-tc"), "down"); tag(by(".d-psi"), "up"); }
     tag(by(".acts-fold"), "rig");
   }
   // The layout as lines for the pause sheet.
   helpRows() {
     const p = this.pads, out = [], L = a => p.label(a);
-    if (p.kid) { const N = labelsFor(p.type), k = this.app.game && this.app.game.kid; out.push(["Either stick, or \u2190 \u2192", "Steer"], [N[0] + "  " + N[6] + "  " + N[7], "Go"]); if (k && k.flies) out.push([N[3], "Hold to fly, let go to float down"]); out.push([N[1] + "  " + N[2] + "  " + N[4] + "  " + N[5], "Horn"], ["Hold " + N[9], "This menu"]); return out; }
-    // a rig with weapons: what its buttons do instead
-    const g = this.app.game, B = g && !g.kid && g.sight ? g.sight.buttons() : null, NAME = { nos: "Nitrous", psi: "Tire pressure", low: "4 Low on and off" }, slots = B ? Object.keys(B) : [], guns = B && slots.map(q => [L(q), NAME[B[q]] || g.sight.list[B[q]].name + (g.sight.list[B[q]].mag ? ": hold to keep firing" : "")]);
-    if (guns) { const got = Object.values(B), left = [!got.includes("psi") && !g.veh.tracks && "tire pressure", !got.includes("low") && g.veh.kit.ranges.indexOf("4L") >= 0 && "4 Low"].filter(Boolean).join(" and "); if (left) guns.push([L("rig"), "Rig wheel: " + left]); }
-    const arm = !!(g && g.sticks && g.veh.rig.arm), flies = !!(g && g.flies), legs = !!(g && (g.walks || arm)) || flies; if (arm) out.push(["Left stick", "Drive, any way you push it"], ["Right stick", "Aim the arm, and turn the view"], [L("gas"), "Dig, grab or throw"], [L("brake"), "Dump, or let go"], ...(guns || []));
-    else if (flies) out.push(["Left stick", "Fly, any way you push it"], ["Right stick", "Turn and aim"], [L("gas"), "Up"], [L("brake"), "Down; at the bottom, land"], ...(guns || [])); else if (legs) out.push(["Left stick", "Walk, any way you push it: a little is a walk, all the way a run"], ["Right stick", "Aim, and turn the view"], ...(guns || []));
-    else out.push(["Left stick", "Steer"], [L("gas"), "Gas: a light pull holds a walking pace, more adds power"], [L("brake"), "Brake; hold it at a stop to reverse"]);
-    if (p.stickPedals) out.push(["Right stick \u2191 \u2193", "Gas and brake, as far as you push it"]);
-    const rest = [...(legs ? [[L("handbrake"), flies ? "Stop and hover" : "Stand still"]] : [[p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"]]), ...(legs ? [] : guns ? guns : [[L("down"), "4 Low on and off"], [L("up"), "Tire pressure"]]), ...(legs ? [] : [[L("down") + "  " + L("up"), "In manual: gear down and up (" + (guns ? "the weapons move, see their keys" : "4 Low and tires move to the rig wheel") + ")"]]),
-      ["front", "Front locker"], ["rear", "Rear locker"], ["sway", "Sway bar"], [L("terrain"), "Terrain mode: next"], ["turn", "Turn assist"], ["special", "Nitrous or the rig's special gear"],
-      ["winch", "Winch (then " + L("handbrake") + " hooks it ahead, or where the right stick puts the view)"], [L("camera"), "Camera"], [L("lookback"), "Look behind"], [L("rig"), "Hold: every other rig and gear control"], [L("pause"), "Pause"]];
-    for (const [k, t] of rest) if (["front", "rear", "sway", "turn", "special", "winch"].includes(k)) { if (!slots.includes(k) && !(legs && ["front", "rear", "sway", "turn"].includes(k))) out.push([L(k), t]); } else out.push([k, t]);
+    if (p.kid) {
+      const N = labelsFor(p.type), k = this.app.game && this.app.game.kid, all = l => l.map(i => N[i]).join("  "); out.push(["Either stick, or \u2190 \u2192", "Steer"], [all(k ? k.goes : [0, 6, 7]), "Go"]); if (k && k.flies) out.push([N[3], "Hold to fly, let go to float down"]);
+      if (k) k.moves.forEach((m, i) => { if (k.on[i].length) out.push([all(k.on[i]), m.word]); }); if (!k || k.keys.horn && k.toots.length) out.push([all(k ? k.toots : [1, 2, 4, 5]), "Horn"]); out.push(["Hold " + N[9], "This menu"]); return out;
+    }
+    // what the sticks and the pedals do, then every button as it is on this rig (js/pad-map.js)
+    const g = this.app.game, B = g ? layout(g) : {}, has = id => Object.values(B).some(j => j.id === id), sling = !!(g && g.sling), arm = !!(g && g.sticks && g.rig.arm), flies = !!(g && g.flies), legs = !!(g && g.sticks);
+    if (sling) out.push(["Left stick", "Run, any way you push it"], ["Right stick", g.rig.ranger ? "Look, and aim" : "Look, and choose where the line goes"]);
+    else if (arm) out.push(["Left stick", "Drive, any way you push it"], ["Right stick", "Aim the arm, and turn the view"]);
+    else if (flies) out.push(["Left stick", "Fly, any way you push it"], ["Right stick", "Turn and aim"], [L("gas"), "Up"], [L("brake"), "Down; at the bottom, land"]);
+    else if (legs) out.push(["Left stick", "Walk, any way you push it: a little is a walk, all the way a run"], ["Right stick", "Aim, and turn the view"]);
+    else { out.push(["Left stick", "Steer"], [L("gas"), "Gas: a light pull holds a walking pace, more adds power"], [L("brake"), "Brake; hold it at a stop to reverse"]);
+      if (p.stickPedals) out.push(["Right stick \u2191 \u2193", "Gas and brake, as far as you push it"]); out.push([p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"]); }
+    for (const a of ["gas", "brake", "up", "down", "handbrake", "special", "winch", "camera", "front", "rear", "sway", "terrain", "turn", "lookback"]) { const j = B[a]; if (!j) continue;
+      out.push([L(a), j.id === "winch" ? "Winch (then " + L("handbrake") + " hooks it ahead, or where the right stick puts the view)" : j.name + (j.mag ? ": hold to keep firing" : "")]); }
+    if (g && !legs && !sling && g.hud.act.manual && !g.hud.shifter.on) out.push([L("down") + "  " + L("up"), "When you shift by hand: gear down and up (what they did moves, see the keys)"]);
+    const left = g && !legs && !g.veh.tracks && !sling ? [!has("psi") && "tire pressure", !has("low") && g.veh.kit.ranges.indexOf("4L") >= 0 && "4 Low"].filter(Boolean).join(" and ") : ""; if (!B.camera) out.push([L("camera"), "Camera"]); if (!B.lookback) out.push([L("lookback"), "Look behind"]);
+    out.push([L("rig"), "Hold: every other rig and gear control" + (left ? ", with " + left : "")], [L("pause"), "Pause"]);
     return out;
   }
 
@@ -279,13 +270,13 @@ export class PadUI {
       el("p", "sub", "Auto puts gas and brake on the right stick only when the triggers are on or off with no travel, as on a Switch Pro controller."),
       opt("Look up/down", "invert", [[false, "Normal"], [true, "Inverted"]]),
       opt("Rumble", "rumble", [[0, "Off"], [0.5, "Light"], [1, "Full"]]),
-      el("h3", null, "Buttons"), el("p", "sub", "Pick a line, then press the button you want for it."), list, reset, done);
+      el("h3", null, "Buttons"), el("p", "sub", "Pick a line, then press the button you want for it. On a rig that lacks one of these, its button does something the rig does have" + (a.game && !a.game.kid ? ", shown under it." : ": the pause menu lists them.")), list, reset, done);
     this.sheetOpen = true; this._binds(); this._meters();
   }
   _binds() {
-    const p = this.pads, list = this.bindList; if (!list) return; list.innerHTML = "";
+    const p = this.pads, list = this.bindList, g = this.app.game, B = g && !g.kid ? layout(g) : {}; if (!list) return; list.innerHTML = "";
     for (const [id, name] of ACTIONS) {
-      const b = el("button", "pad-bind"); b.type = "button"; const k = el("kbd", "", p.label(id)); b.append(el("span", "", name), k); b.setAttribute("aria-label", name + ": " + spoken(p.label(id)) + ". Change");
+      const b = el("button", "pad-bind"); b.type = "button"; const k = el("kbd", "", p.label(id)); const now = B[id] && !B[id].own ? B[id].name : "", t = el("span", "", name); if (now) t.append(el("small", "", "This rig: " + now)); b.append(t, k); b.setAttribute("aria-label", name + (now ? ", on this rig " + now : "") + ": " + spoken(p.label(id)) + ". Change");
       if (p.button(id) !== DEFAULT_MAP[id]) b.classList.add("changed");
       b.onclick = () => { if (!p.connected) return this.say("Press a button on the controller first."); this.learn = { id, b, t: this._now }; k.textContent = "Press\u2026"; b.classList.add("learn"); };
       list.append(b);

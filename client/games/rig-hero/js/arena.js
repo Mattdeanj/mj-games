@@ -177,7 +177,7 @@ export class Arena {
       // a little unevenness so no edge is ruler straight; the physics keeps the clean shape
       const lump = (u, v) => 1 + 0.05 * Math.sin(u * 1.7 + p.x) * Math.sin(v * 2.3 + p.z);
       if (p.kind === "dirt") { const top = Math.max(...p.P.map(k => k[1])); sheet(dense(p.P, 0.8), dense(p.Q, 0.7), (u, v) => [p.x + u * p.c - v * p.s, interp(p.P, Math.min(p.u1 - 1e-4, Math.max(p.u0 + 1e-4, u))) * interp(p.Q, Math.min(p.v1 - 1e-4, Math.max(p.v0 + 1e-4, v))) * lump(u, v), p.z + u * p.s + v * p.c], top); }
-      else if (p.kind === "mound") { const rs = [], as = []; for (let i = 0; i <= 10; i++) rs.push(p.R * i / 10); for (let i = 0; i <= 28; i++) as.push(TAU * i / 28);
+      else if (p.kind === "mound" || p.kind === "hill") { const rs = [], as = []; for (let i = 0; i <= 10; i++) rs.push(p.R * i / 10); for (let i = 0; i <= 28; i++) as.push(TAU * i / 28);
         sheet(rs, as, (r, a) => { const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; return [x, Math.max(this._h(p, x, z) * lump(x, z), Math.min(WALL_TOP, Math.max(0, this.out(x, z)) * WALL_SLOPE)), z]; }, p.H); }
     }
     { const m = new THREE.Mesh(geoOf(pos, col, uv, idx), dirt); m.castShadow = !low; m.receiveShadow = true; g.add(m); }
@@ -215,6 +215,7 @@ export class Arena {
     for (const [x, z] of [[-1.08, -3.9], [1.08, -3.9], [-1.08, 3.3], [1.08, 3.3]]) busParts.push([wheel(x, 0.5, z, 0.5, 0.32), TYRE], [wheel(x + Math.sign(x) * 0.13, 0.5, z, 0.26, 0.08), 0xd8b21a]);
     const carGeo = merge(carParts), busGeo = merge(busParts);
     const paintM = mat({ vertexColors: true, roughness: 0.38, metalness: 0.45, envMapIntensity: 1.2 });
+    this.carGeo = carGeo; this.paintM = paintM;      // (js/derby-yard.js stacks some)
     const cars = this.cars.filter(p => p.kind === "car"), buses = this.cars.filter(p => p.kind === "bus");
     this.carMesh = new THREE.InstancedMesh(carGeo, paintM, cars.length); this.busMesh = new THREE.InstancedMesh(busGeo, paintM, buses.length);
     cars.forEach((p, i) => { p.im = this.carMesh; p.ii = i; this.carMesh.setColorAt(i, new THREE.Color(p.paint)); });

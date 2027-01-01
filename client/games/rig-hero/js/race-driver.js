@@ -37,6 +37,7 @@ const EDGE = 2.4;
 const NEAR = 0.45;
 const BLOCK = 1.2;      // what a slower rig ahead costs the line, a metre: rougher ground than that beside it is not worth going round on      // loose, uneven ground gives less to lean on in a bend than its grip says
 const LOOKS = [-1 / 3, 0, 1 / 3], LAT = 3, DSTEP = 0.25, ND = Math.round(2 * LAT / DSTEP) + 1, MID = (ND - 1) / 2;
+const QUEUE = 5.5, PATIENCE = 9;      // in a big field: metres left behind a rig that is working at an obstacle, so that it can back off, and how long it waits there, s
 const ROUGH_SLOW = 0.5, ROUGH_CRAWL = 1.6;        // what the plan costs per metre where the driver slows, and where it crawls
 const SHIFTS = [0.5, -0.5, 1.0, -1.0, 0.25, -0.25, 1.4, -1.4, 0];      // where each new attempt aims, metres off the first line
 // On a road. ROAD_GRIP: how much less of the grip than its level allows it plans a bend with, since going off a road costs more
@@ -56,7 +57,8 @@ export class RaceDriver {
     this.log = []; this.back = 0; this.recov = 0; this.charge = 0; this.tries = 0; this.stuckT = 0; this.wait = 0;
     this._cost = new Map(); this._pace_ = new Map(); this._bump_ = new Map(); this._plan = null; this._planT = 0; this._rough = 0;
     this._bestS = -1e9; this._bestT = 0; this._t = 0; this._push = 0; this._kitT = 0; this._smooth = 0; this._aim = 0; this._aimS = -1e9; this._spinT = 0;
-    this.seed = (opts.seed || 0) + 1; this._lateT = 0; this._offT = 0; this._go = 0; this._o = {}; this._blocks = []; this._shelf_ = new Map(); this._q = {}; this._a = {}; this._b = {}; this._tv = 0; this._tvT = 0; this._pass = 0; this._liftT = 6 + ((opts.seed || 0) * 7.3) % 9; this._lift = 0; this._shoveT = 0; this._passT = 0;
+    this.seed = (opts.seed || 0) + 1; this.temper = opts.temper || null; this._asideT = 0; this.crowd = !!opts.crowd; this.queued = false;      // (temper: who this is, and what that makes it do: js/rivals.js)
+    this._lateT = 0; this._offT = 0; this._go = 0; this._o = {}; this._blocks = []; this._shelf_ = new Map(); this._q = {}; this._a = {}; this._b = {}; this._tv = 0; this._tvT = 0; this._pass = 0; this._liftT = 6 + ((opts.seed || 0) * 7.3) % 9; this._lift = 0; this._shoveT = 0; this._passT = 0;
     this.s = 0; this.off = 0; this.lat = 0; this._near = []; this._lane = 0;
     // how much of the grip it has been promised it believes: it comes down when the rig runs wide or goes over, and creeps back
     this.trust = 1; this._wideT = 0;
@@ -142,7 +144,7 @@ export class RaceDriver {
   // The speed the rig may hold now and still be slow enough, in time, for everything ahead of it.
   _speed(s, sp, mu) {
     const { w, L } = this, P = this._plan, a = this._a, b = this._b, lv = this.paved ? 0.4 + 0.6 * L.pace : L.pace;      // (a road is read at a glance, so less is held back on one)
-    const aLat = Math.min(mu * G * L.grip, this.tip * L.tip) * this.trust * (this.room ? TOWN_GRIP : this.paved ? ROAD_GRIP : OFFROAD), top = this.paved ? 150 : L.top, brake = L.brake * mu * G * this.trust * (this.room ? TOWN_BRAKE : 1);
+    const aLat = Math.min(mu * G * L.grip, this.tip * L.tip) * (this.temper ? this.temper.brave : 1) * this.trust * (this.room ? TOWN_GRIP : this.paved ? ROAD_GRIP : OFFROAD), top = this.paved ? 150 : L.top, brake = L.brake * (this.temper ? this.temper.late : 1) * mu * G * this.trust * (this.room ? TOWN_BRAKE : 1);
     const N = Math.min(520, Math.ceil(14 + sp * sp / (2 * brake) * 1.25 + sp * 0.8)), obs = w.obstacles;
     let v = Infinity, oi = obs.length - 1, why = "", cw = "";
     for (let k = N; k >= 0; k -= 2) {
@@ -195,14 +197,14 @@ export class RaceDriver {
   // other, so it goes by close. Returns the pace the rigs in front allow.
   _traffic(s, lat, sp) {
     let cap = Infinity, pass = 0, any = false; const list = this.others ? this.others() : null; if (!list) { this._pass = 0; return cap; }
-    const blocks = this._blocks; blocks.length = 0; let tail = false, yielding = null;
+    const blocks = this._blocks; blocks.length = 0; this.queued = false; let tail = false, yielding = null;
     const o = this._o, w = this.w, me = this.v, lim = this.paved && w.halfAt ? Math.max(LAT, w.halfAt(Math.min(w.px.length - 1, this.i)) - 1.3) : LAT - 0.25;
     for (const q of list) {
       if (q.veh === me || !q.veh || q.done || this._t < this._shoveT) continue;      // (one over the line is no longer racing; one it has waited behind long enough is shouldered past)
       const ds = q.s - s;
       // one that has sat on this rig's tail is the quicker of the two: on a trail with no room to go by, it is waved through
       // (Hard waves nobody through but another computer rig: you have to find your own way past it)
-      if (!this.paved && ds < -1 && ds > -11 && q.veh && (q.cpu || this.L.id !== "hard") && this._t > (this._noYield || 0)) {
+      if (!this.paved && ds < -1 && ds > -11 && q.veh && (q.cpu || this.L.id !== "hard" && (!this.temper || this.temper.waves(q, this._t))) && this._t > (this._noYield || 0)) {
         const u = q.veh; w.pathAt(q.s, o); const ql = (u.p[0] - o.x) * -o.hz + (u.p[2] - o.z) * o.hx;
         if ((this._yield || Math.abs(ql - lat) < 1.9) && u.fwdSpeed > sp - 0.6 && sp > 1) { tail = true; if ((this._tailT = (this._tailT || 0) + 1 / 60) > 1.4 && !this._yield) { this._yield = lat > 0.3 || (Math.abs(lat) <= 0.3 && ql < lat) ? 1 : -1; this._yieldT = this._t + 9; } }
         if (this._yield) yielding = q;
@@ -215,6 +217,7 @@ export class RaceDriver {
         // none will, it is followed at its own pace
         if (ds > 1 && osp > sp + 0.5 && gap > 3) continue;
         if (ds > 1 && (this._tv || 0) < osp + 0.8 && gap > 2) { if (side < tight && gap < 10) cap = Math.min(cap, Math.max(0, osp + (gap - 1.2) * 0.8)); continue; }      // no quicker than it here: tuck in
+        if (this.crowd && ds > 1 && osp < 0.5 && gap < 9 && side < need + 0.3 && this._atObstacle(q.s) && !(s > q.s - 3)) { this.queued = true; cap = Math.min(cap, Math.max(0, (gap - QUEUE) * 0.8)); continue; }
         blocks.push(q.s - 5, q.s + (u.L + me.L) / 2 + 3 + osp * 0.9, ql, need);
         if (ds > 1 && side < tight && gap < 10) cap = Math.min(cap, Math.max(0, osp + (gap - 1.2) * 0.8));
         continue;
@@ -233,14 +236,17 @@ export class RaceDriver {
     if (!any && this._pass && this._t < this._passT) pass = this._pass;      // just clear of it: a moment more before tucking back in
     if (!tail) this._tailT = Math.max(0, (this._tailT || 0) - 1 / 30);
     if (this._yield) {      // over to one side and off the pace until it is by, or it has had its chance
-      if (!yielding || this._t > this._yieldT) { this._yield = 0; this._noYield = this._t + 25; this._tailT = 0; }
+      if (this._t > this._yieldT || !yielding && this._t > this._asideT) { this._yield = 0; this._noYield = this._t + 25; this._tailT = 0; }
       else { pass = this._yield * 1.2; cap = Math.min(cap, Math.max(1.8, (this._tv || 4) * 0.45)); }
     }
     if (pass !== this._pass) { this._pass = pass; this._planT = 0; }
     // stopped behind a rig that is not moving: that is not a race. After a few seconds it goes anyway and the two push past each other.
-    if (cap < 0.6) { this._jamT = (this._jamT || 0) + 0.0167; if (this._jamT > 4) { this._shoveT = this._t + 6; this._jamT = 0; } } else this._jamT = 0;
+    if (cap < 0.6) { this._jamT = (this._jamT || 0) + 0.0167; if (this._jamT > (this.queued ? PATIENCE : 4)) { this._shoveT = this._t + 6; this._jamT = 0; } } else this._jamT = 0;
     return cap;
   }
+  _atObstacle(s) { return this.w.obstacles.some(o => s > o.s0 - 4 && s < o.s1 + 3); }
+  // Over to one side and off the pace for a while, whoever is or is not behind (rivals.js).
+  stepAside(side, secs) { this._yield = side; this._yieldT = this._asideT = this._t + secs; }
   // The same on a road, which is wide enough to choose from: every quarter of a second it looks at the lanes across it, half a
   // metre apart, works out how fast each would let it go (the rigs in it, and the bends ahead), and takes the best one.
   _lanes(s, lat, sp) {
@@ -286,13 +292,14 @@ export class RaceDriver {
     const sp = v.fwdSpeed;
     if (this.wait > 0) { this.wait -= dt; this._bestT = this._t; return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true, s, off }; }
     // ---- the other rigs, then read the ground and choose the line
+    const T = this.temper; if (T) T.step(dt, this, s, lat, sp);
     const jam = (this.paved ? this._lanes(s, lat, sp) : this._traffic(s, lat, sp)), reach = Math.min(44, Math.round(16 + Math.abs(sp) * 1.7));
     if (!this._plan || this._t >= this._planT || Math.abs(s - this._plan.s0) > 3 + Math.abs(sp) * 0.2) { this.plan(s, Math.abs(lat) < LAT + 0.6 ? lat : 0, reach); this._planT = this._t + (sp > 8 ? 0.25 : 0.4); this._tvT = 0; }
     const P = this._plan, at = q => { const k = Math.max(0, Math.min(P.d.length - 1, q - P.s0)), i = Math.floor(k), f = k - i; return P.d[i] + ((P.d[Math.min(P.d.length - 1, i + 1)]) - P.d[i]) * f; };
     let rough = 0, near = 0;
     for (let k = 0; k < P.c.length; k++) { const ahead = P.s0 + k - s; if (ahead > -1 && ahead < 9) rough = Math.max(rough, P.c[k]); if (ahead > -1 && ahead < 4) near = Math.max(near, P.c[k]); }
     this._rough = rough;
-    if (this.paved) { const to = this._pass; this._lane += Math.max(-LANE_RATE * dt, Math.min(LANE_RATE * dt, to - this._lane)); }      // where it should be by now, changing lanes at a steady rate (so that a change of mind is not taken for running wide)
+    if (this.paved) { const to = T ? T.lane(this._pass) : this._pass; this._lane += Math.max(-LANE_RATE * dt, Math.min(LANE_RATE * dt, to - this._lane)); }      // where it should be by now, changing lanes at a steady rate (so that a change of mind is not taken for running wide)
     const ld = 3.2 + (this.room ? Math.abs(sp) * 0.5 + Math.max(0, Math.abs(sp) - 9) * 0.6 : Math.abs(sp) * 0.75), look = s + ld; w.pathAt(look, o);
     { const wide = Math.abs(lat - (this.paved ? this._lane : at(s))); if (wide > (this.paved ? 3.2 : 2.4) && Math.abs(sp) > 7 && this._t > this._wideT) { this.slipped(0.88); this._wideT = this._t + 3; } else if (this.trust < 1) this.trust = Math.min(1, this.trust + dt * 0.0015); }
     const drift = this.paved && !this.room && L.wander && !this._pass ? L.wander * Math.sin(s / 47 + this.seed) : 0, dl = drift + (this.room ? this._lane : Math.abs(lat) < LAT + 0.6 ? at(look) : 0), tx = o.x - o.hz * dl, tz = o.z + o.hx * dl;
@@ -368,6 +375,7 @@ export class RaceDriver {
     if (L.foot && this._go < L.foot) { this._go += dt; drive = Math.min(drive, 0.35 + 0.65 * this._go / L.foot); }
     if (L.late && this.paved) { if (brake > 0.15) this._lateT = L.late; else if (this._lateT > 0) { this._lateT -= dt; drive = Math.min(drive, 0.15); } }
     if (L.shift && v.box) { if (v.box.n !== this._gears) { if (this._gears != null && v.box.dir > 0 && drive > 0.5 && v.tc !== "4L") this._offT = L.shift; this._gears = v.box.n; } if (this._offT > 0) { this._offT -= dt; drive = Math.min(drive, 0.2); } }
+    if (T) drive = T.gas(drive);
     // nitrous, if the rig carries it: on an open stretch, by a driver who is trying
     if (L.pace >= 1 && this.gear && this.gear.has("nitrous") && !(v.nitro > 0) && !(this._nosT > this._t) && sp > 8 && this._tv > sp + 8 && Math.abs(err) < 0.08) { v.nitro = 6; this._nosT = this._t + 66; }
     // ---- making ground, or not

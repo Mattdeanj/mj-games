@@ -61,6 +61,9 @@ export class World {
     for (let i = 0; i < n; i++) { this.px[i] = meta.path[i][0] / 10; this.pz[i] = meta.path[i][1] / 10; }
     for (let i = 1; i < n; i++) this.ps[i] = this.ps[i - 1] + Math.hypot(this.px[i] - this.px[i - 1], this.pz[i] - this.pz[i - 1]);
     this.length = this.ps[n - 1];
+    // A lap whose line runs on over its own beginning (`paved.lap`: points in one lap; Laguna Seca, so that the grid, the start and the finish
+    // are all on it) is shorter than its line. Everywhere else a lap is the whole line.
+    this.lapN = meta.paved && meta.paved.lap || n; this.lapL = this.lapN < n ? this.ps[this.lapN] : this.length;
     this.packState = meta.near.packs.map(() => 0);      // 0 not loaded, 1 loading, 2 loaded
     this._coming = [];                                  // the promise of each pack that is on its way
     this.onTile = null;                                 // callback(kind, tx, tz, tile)
@@ -380,7 +383,7 @@ export class World {
       }
       const tile = { tx: t[0], tz: t[1], h, s };
       if (this.meta.dunes) this._evenTile(h, q);      // (bare sand shows every stored step in a low sun)
-      if (this.meta.paved && this.meta.paved.y) { this._evenTile(h, q); if (!this.meta.city) this._roadTile(tile); }
+      if (this.meta.paved && this.meta.paved.y) { this._evenTile(h, q); if (!this.meta.city && !this.meta.paved.flush) this._roadTile(tile); }
       if (this.bank) this._bankTile(tile); else if (this.shelves) this._shelfTile(tile);
       this.near.set(KEY(t[0], t[1]), tile);
       if (this.onTile) this.onTile("near", t[0], t[1], tile);
@@ -431,16 +434,18 @@ export class World {
   // has none of this at 10 to 30 m a sample, so it is worked out from the line and pressed into the 1 m ground as each
   // tile loads: what the tyres feel and what is drawn are the same ground. track.js lays the road to the same figures.
   _bankInit() {
-    const P = this.meta.paved, n = this.px.length, px = this.px, pz = this.pz, wrap = i => ((i % n) + n) % n;
+    const P = this.meta.paved, N = this.px.length, n = this.lapN, px = this.px, pz = this.pz, wrap = i => ((i % n) + n) % n;
     const tx = new Float32Array(n), tz = new Float32Array(n), k = new Float32Array(n), slope = new Float32Array(n), kerb = new Uint8Array(n);
     for (let i = 0; i < n; i++) { const a = wrap(i - 1), b = wrap(i + 1), dx = px[b] - px[a], dz = pz[b] - pz[a], l = Math.hypot(dx, dz) || 1; tx[i] = dx / l; tz[i] = dz / l; }
-    for (let i = 0; i < n; i++) { const a = wrap(i - 4), b = wrap(i + 4); let d = this.ps[b] - this.ps[a]; if (d <= 0) d += this.length; k[i] = (tx[a] * tz[b] - tz[a] * tx[b]) / Math.max(1, d); }
+    for (let i = 0; i < n; i++) { const a = wrap(i - 4), b = wrap(i + 4); let d = this.ps[b] - this.ps[a]; if (d <= 0) d += this.lapL; k[i] = (tx[a] * tz[b] - tz[a] * tx[b]) / Math.max(1, d); }
     const kar = new Uint8Array(n); (P.sections || []).forEach((q, j, a) => { if (!/karussell/i.test(q.name)) return; const s1 = a[j + 1] ? a[j + 1].s : this.length; for (let i = 0; i < n; i++) if (this.ps[i] >= q.s && this.ps[i] < s1) kar[i] = 1; });
     const raw = new Float32Array(n);
     for (let i = 0; i < n; i++) { let m = 0; for (let j = -8; j <= 8; j++) m += k[wrap(i + j)]; m /= 17; const top = kar[i] && Math.abs(m) > 0.012 ? BANK_KAR : BANK_MAX; raw[i] = -Math.sign(m) * Math.min(top, Math.abs(m) * (top === BANK_KAR ? 14 : BANK_GAIN)); kerb[i] = P.kerb ? +P.kerb[i] : Math.abs(m) > 0.0075 ? 3 : 0; }      // 1 a kerb on the left, 2 on the right, 3 both
     for (let i = 0; i < n; i++) { let m = 0; for (let j = -10; j <= 10; j++) m += raw[wrap(i + j)]; slope[i] = m / 21; }
+    if (P.bank) for (let i = 0; i < n; i++) slope[i] = P.bank[i] / 1000;      // measured by survey: how far it rises to the right, mm in each metre
     // which points of the line are near a spot on the ground: a 16 m grid of them
     const cells = new Map(); for (let i = 0; i < n; i++) { const key = KEY(Math.floor(px[i] / 16), Math.floor(pz[i] / 16)); let c = cells.get(key); if (!c) cells.set(key, c = []); c.push(i); }
+    if (n < N) { const more = a => { const o = new a.constructor(N); for (let i = 0; i < N; i++) o[i] = a[i % n]; return o; }; this.bank = { slope: more(slope), kerb: more(kerb), tx: more(tx), tz: more(tz), cells, hw: P.width / 2 }; return; }
     this.bank = { slope, kerb, tx, tz, cells, hw: P.width / 2 };
   }
   // Half the road's width at a point of the line: one figure for most circuits, its own at every point of a town's.
@@ -468,6 +473,7 @@ export class World {
   }
   // How far the banking and kerbs lift the ground at a spot (negative on the low side).
   bankAt(x, z) {
+    if (this.meta.paved.flush) return 0;      // the baked ground has the road's tilt in it already (a lap that crosses itself on the flat)
     const B = this.bank, cx = Math.floor(x / 16), cz = Math.floor(z / 16); let best = -1, bd = 400;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = B.cells.get(KEY(cx + a, cz + b)); if (!c) continue; for (const i of c) { const dx = this.px[i] - x, dz = this.pz[i] - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } } }
     if (best < 0) return 0;
@@ -535,7 +541,7 @@ export class World {
   // Load the packs for the stretch of trail around s (metres along it). Returns a promise for the ones it started.
   want(s, ahead = 700, behind = 350) {
     if (this.meta.roam) { const o = this.pathAt(s, {}); return this.wantAt(o.x, o.z); }
-    const packs = this.meta.near.packs, jobs = [], L = this.length, lap = !!(this.meta.paved && this.meta.paved.loop);
+    const packs = this.meta.near.packs, jobs = [], L = this.lapL, lap = !!(this.meta.paved && this.meta.paved.loop);
     for (let i = 0; i < packs.length; i++) {
       const a = packs[i].s0, b = i + 1 < packs.length ? packs[i + 1].s0 : this.length;
       if (this.packState[i]) continue;
@@ -610,6 +616,7 @@ export class World {
       } else if (surf === ASPHALT) d = this.trackLift;
       if (i >= 0) { const o = (x - this.px[i]) * -tz + (z - this.pz[i]) * tx, ao = Math.abs(o), hw = this.halfAt(i);
         if (ao <= hw - ROAD_LIP || B && ao <= hw + KERB_W - ROAD_LIP && B.kerb[i] & (o > 0 ? 2 : 1)) d = this.trackLift; }
+      if (!d && P && P.flush && surf === ASPHALT) d = this.trackLift;      // (an airfield's paving is all drawn)
     }
     if (this.walkY) { const y = this.walkY(x, z); if (y === y) { const k = y - this.height(x, z); if (k > d && k < SHOWN_MAX) d = k; } }
     return d;

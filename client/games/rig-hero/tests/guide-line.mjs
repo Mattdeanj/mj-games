@@ -3,8 +3,8 @@
 import { loadWorld, makeRig } from "./harness.mjs";
 import { GuideLine } from "../js/guide-line.js";
 let bad = 0; const check = (ok, t) => { if (!ok) bad++; console.log((ok ? "ok   " : "FAIL ") + t); };
-for (const id of (process.argv[2] || "t10,t34,k7,k5").split(",")) {
-  const w = await loadWorld(id), G = new GuideLine(w), K = G.look, L = w.length, N = K.rows, lift = 0.05 + (w.trackLift || 0), o = {}, on = s => G.loop ? (s % L + L) % L : s;
+for (const id of (process.argv[2] || "t10,t34,k7,k5,k11,k12").split(",")) {
+  const w = await loadWorld(id), G = new GuideLine(w), K = G.look, L = w.lapL, N = K.rows, lift = 0.05 + (w.trackLift || 0), o = {}, on = s => G.loop ? (s % L + L) % L : s;
   const v = makeRig(w, "jeep-wrangler-jl", [], 20), forward = v.heading();
   const wrong = (s, dir) => {      // how many rows are not where they should be
     let n = 0; const at = [...G.at].sort((a, b) => dir * (a - b)), first = dir * (at[0] * K.step - s); if (first > 0.01 || first < -K.step) n++;

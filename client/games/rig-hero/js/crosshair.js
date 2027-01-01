@@ -7,13 +7,12 @@
 // while its key is held, whichever way: a finger, the keyboard or a controller.
 import * as THREE from "../vendor/three.module.min.js";
 import { hold, forget } from "./touch.js";
+import { layout, gunSlots } from "./pad-map.js";
 
 const LAST = [0, 260, 480, 900];      // ms a hit's sign stays, by how much of a hit it was
 const CODES = ["KeyF", "KeyR", "KeyB"];      // the lockers' and the sway bar's keys: none of these rigs has either
-// Controller buttons. "Let's have them be the weapons, with the lighter of the two weapons on the left bumper, the heavier of the two
-// weapons on the right bumper" (the owner, 2026-12-28): the right thumb stays on the stick that aims. With manual shifting on the bumpers
-// change gear, so the heavier one goes to the special button and the lighter to the first that has nothing to do on this rig.
-const SPARE = ["winch", "sway", "turn", "front", "rear"];
+// Controller buttons: js/pad-map.js. "Let's have them be the weapons, with the lighter of the two weapons on the left bumper, the heavier of the
+// two weapons on the right bumper" (the owner, 2026-12-28): the right thumb stays on the stick that aims. A rig with no pedals has them on the triggers.
 // Aiming with a finger (the owner, 2026-12-28: "trying to drag and move it is a little tricky ... It doesn't always register and it's not very
 // intuitive"). The aim goes the way the finger goes, both ways: right is right, down is down. A slow finger places it finely (about as far
 // as the finger moved, on a phone), a quick one swings it round, and on a rig it slows down. While a finger is aiming, the rig turning underneath does
@@ -45,7 +44,7 @@ export class Crosshair {
       b.onclick = e => { if (!e.detail) this.press(i); };      // (the Enter key on it, or a click with no finger behind it)
       row.prepend(b);      // the heavier ends up at the right, over the gas, as on the bumpers
     });
-    if (hud.nos) row.prepend(hud.nos); hud.feet.prepend(row);
+    if (hud.rounds || hud.nos) row.prepend(hud.rounds || hud.nos); hud.feet.prepend(row);
     this.want = el("div", "gun-want"); this.lay = el("div", "gun-lay"); for (const e of [this.want, this.lay]) { e.setAttribute("aria-hidden", "true"); e.hidden = true; hud.root.append(e); }
     this.tick = el("i", "gun-hit", '<svg viewBox="-14 -14 28 28"><path d="M4 4 8 8M-4 4-8 8M4-4 8-8M-4-4-8-8"/></svg>'); this.want.append(this.tick);
     game.sight = this;
@@ -71,18 +70,13 @@ export class Crosshair {
   press(i) { const w = this.list[i]; if (w && this.live) w.press(); }
   // A key of the keyboard. True if it is one of these.
   code(c) { const i = this.codes.indexOf(c); if (i < 0) return false; this.press(i); return true; }
-  // Which controller button works what: { action: a weapon's number, "nos" for Nitrous, or what the bumpers do on other rigs: "psi"
-  // (tire pressure) and "low" (4 Low), where this rig has a button to spare. What finds none is on the rig wheel.
-  buttons() {
-    const g = this.g, K = g.veh.kit, out = {}, man = g.hud.shifter && g.hud.shifter.on, free = { special: true, winch: !g.gear.has("winch"), sway: !K.sway, turn: !K.turn, front: !K.fl, rear: !K.rl || K.rlAuto };
-    const give = (what, list) => { const a = list.find(q => free[q] && !(q in out)); if (a) out[a] = what; };
-    if (man) { give(0, ["special", ...SPARE]); if (this.list[1]) give(1, SPARE); } else { out.up = 0; if (this.list[1]) out.down = 1; } if (this.list[2]) { if (g.walks) out.gas = 2; else give(2, SPARE); }
-    if (g.gear.has("nitrous")) give("nos", ["special", ...SPARE]); if (!g.veh.tracks) give("psi", ["front", "sway", "turn", "winch"]); if (K.ranges.indexOf("4L") >= 0) give("low", ["rear", "sway", "turn", "winch"]); return out;
-  }
+  // Which controller button fires what: { button: a weapon's number }. One that found no button is on the rig wheel.
+  buttons() { return gunSlots(this.g); }
   // Once a frame, before the weapons are worked: which are being held.
   update() {
-    const g = this.g, I = g.input, P = I && I.pads, on = this.live && !g.kid, B = on && P && P.connected && !P.wheelOpen ? this.buttons() : null;
-    this.list.forEach((w, i) => { w.down = on && (w.touch || !!(I && I.keys && I.keys.has(this.codes[i]))); }); if (B) for (const a in B) if (typeof B[a] === "number" && P.held[a]) this.list[B[a]].down = true;
+    const g = this.g, I = g.input, P = I && I.pads, on = this.live, B = on && !g.kid && P && P.connected && !P.wheelOpen ? layout(g) : null;
+    this.list.forEach((w, i) => { w.down = on && (w.touch || !g.kid && !!(I && I.keys && I.keys.has(this.codes[i]))); });      // (w.touch: a finger on its key, or on its button in Kid controls, js/kid-moves.js)
+    if (B) for (const a in B) if (B[a].gun !== undefined && P.held[a]) this.list[B[a].gun].down = true;
   }
   // After the camera has moved. aim: the point the view is on ([x, y, z, the rig there or null]), lay: where a round would go; wait: not loaded, off: it cannot turn that far
   draw(aim, lay, { on = true, wait = false, off = false } = {}) {
@@ -93,5 +87,5 @@ export class Crosshair {
     const W = g.hud.root.clientWidth, H = g.hud.root.clientHeight, put = (e, p) => { const q = this.v.set(p[0], p[1], p[2]).project(g.camera), ok = q.z < 1 && Math.abs(q.x) < 0.97 && Math.abs(q.y) < 0.97; e.hidden = !ok; if (ok) e.style.transform = "translate(" + ((q.x + 1) / 2 * W).toFixed(1) + "px," + ((1 - q.y) / 2 * H).toFixed(1) + "px)"; };
     put(this.want, aim); const pal = !!aim[3] && g.pal(aim[3]); this.want.classList.toggle("on", !!aim[3] && !pal); this.want.classList.toggle("pal", pal); if (lay) put(this.lay, lay); else this.lay.hidden = true; this.lay.classList.toggle("wait", !!wait); this.want.classList.toggle("off", !!off);
   }
-  dispose() { for (const r of this.recs) forget(r); if (this.g.hud.nos && this.g.hud.nos.parentNode === this.row) this.g.hud.feet.prepend(this.g.hud.nos); this.row.remove(); this.want.remove(); this.lay.remove(); if (this.g.sight === this) this.g.sight = null; }
+  dispose() { for (const r of this.recs) forget(r); const own = this.g.hud.rounds || this.g.hud.nos; if (own && own.parentNode === this.row) this.g.hud.feet.prepend(own); this.row.remove(); this.want.remove(); this.lay.remove(); if (this.g.sight === this) this.g.sight = null; }
 }

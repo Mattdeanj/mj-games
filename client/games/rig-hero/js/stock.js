@@ -100,6 +100,17 @@ STOCK["cherry-bomb"] = { ranges: RWD, lsd: true, has: "Front engine, rear-wheel 
 STOCK["m1-abrams"] = { ranges: AWD, has: "Two tracks, both always driven, and steering that runs one faster than the other. Nothing to lock and no tires.",
   src: "afvdatabase.com, M1 Abrams: Allison X1100-3B, torsion bars, seven road wheels a side, turns on the spot" };
 STOCK["ibex-walker"] = { ranges: AWD, has: "Two driven legs. Nothing to lock, no tires, and it turns on the spot.", src: "Star Wars AT-ST, game estimates", unsure: "everything" };
+STOCK.coppersmith = { ranges: RWD, lsd: true, has: "Two driven rear axles, as any highway tractor has. Transform stands it up on two legs: no wheels then, and it turns on the spot.", src: "none: this game's own machine", unsure: "everything" };
+STOCK["utahraptor"] = { ranges: AWD, has: "Two legs, two big claws. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is an animal", unsure: "nothing" };
+STOCK["hippo"] = { ranges: AWD, has: "Four short legs and two long tusks. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is an animal", unsure: "nothing" };
+STOCK["crocodile"] = { ranges: AWD, has: "Four short legs, sixty-odd teeth and a great deal of tail. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is an animal", unsure: "nothing" };
+STOCK["princess"] = { ranges: AWD, has: "One grey mare with four good feet. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is a horse", unsure: "nothing" };
+STOCK["cowboy"] = { ranges: AWD, has: "One quarter horse with four good feet, a saddle and a rope. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is a horse", unsure: "nothing" };
+STOCK["kestrel"] = { ranges: AWD, has: "Two legs, two web-shooters and no wheels. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "none: this game's own hero", unsure: "nothing" };
+STOCK["meridian"] = { ranges: AWD, has: "Two boots, a jetpack with wings and a laser on his wrist. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "none: this game's own hero", unsure: "nothing" };
+STOCK["tamarack"] = { ranges: AWD, has: "Two hands, two feet and a mountain on its back. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is an animal", unsure: "nothing" };
+STOCK["undertow"] = { ranges: AWD, has: "Four short legs, a great deal of tail, and breath that boils. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is an animal", unsure: "nothing" };
+STOCK["t-rex"] = { ranges: AWD, has: "Two legs, sixty teeth and a tail. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is an animal", unsure: "nothing" };
 STOCK.bulldozer = { ranges: AWD, has: "Two tracks, both always driven, and a blade that cuts, carries and spreads earth. Nothing to lock and no tires.", src: "none: this game's own machine", unsure: "everything" };
 STOCK.excavator = { ranges: AWD, has: "Two tracks, both always driven, and a house that turns all the way round with a boom, a stick and a bucket. Nothing to lock and no tires.", src: "none: this game's own machine", unsure: "everything" };
 STOCK.apache = { ranges: AWD, has: "Two turboshafts and one rotor. Nothing on it drives a wheel.", src: "Wikipedia, AH-64 Apache; army.mil", unsure: "" };
