@@ -1,12 +1,13 @@
 // The walker's footfalls (js/legs.js keeps a list of every hoof set down): the thud, and what it knocks loose. The game hands over the driver's
 // walker and everybody else's once a frame, after they have moved.
 import { SURFACES, SNOW, PACKED, MUD } from "./surfaces.js";
+import { paw } from "./beast-sound.js";
 const R = Math.random;
 export function footfalls(g, veh, dt, far = 0) {
   if (veh.tracks && veh.tracks.wash) return veh.tracks.wash(g, dt, far);      // (a helicopter: the air it pushes down)
   const L = veh.tracks; if (!L || !L.falls) return; const c = g.view.pal.cls;
   for (const f of L.falls) {
-    if (g.sound.step) g.sound.step(Math.min(1.4, f.hard) / (1 + far * far / 500));
+    { const k = 1 / (1 + far * far / 500), rig = veh.rig; if (rig.beast) paw(g.sound, rig.id, Math.min(1.4, f.hard), f.surf, L.feet[f.s].wet, k); else if (g.sound.step) g.sound.step(Math.min(1.4, f.hard) * k); if (rig.bot && g.forms) g.forms._clank(0.45 * k, 0.5, 88); }      // (an animal has no hydraulics; a horse's hooves are js/beast-ui.js)
     if (far > 80) continue; const wet = L.feet[f.s].wet > 0.08, col = c[f.surf === PACKED ? SNOW : f.surf] || [0.4, 0.35, 0.3], sd = SURFACES[f.surf] || {}, q = i => Math.pow(col[i], 0.45), n = Math.round((wet ? 16 : sd.dust > 0.05 ? 9 : 4) * f.hard * g.q);
     for (let k = 0; k < n; k++) {
       const a = R() * 6.283, s = (0.8 + R() * 1.6) * f.hard, x = f.x + Math.cos(a) * 0.4, z = f.z + Math.sin(a) * 0.45;
