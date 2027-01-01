@@ -40,7 +40,7 @@ try {
   assert.equal(await key.isDisabled(), true, "nothing left to reset"); assert.match(await page.locator(".fit-reset span").textContent(), /^As it left the factory$/);
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.fit-row')].slice(0, 2).map(r => r.querySelector('[aria-checked="true"] small').textContent)), ["stock", "stock"], "tires and lift read stock");
   // a gear card alone is enough to reset
-  await page.locator('.gear-pick[data-id="winch"]').tap();
+  await page.locator('.bay-key[data-bay="gear"]').tap(); await page.locator('.gear-pick[data-id="winch"]').tap(); await page.locator('.bay-key[data-bay="rig"]').tap();
   assert.match(await page.locator(".fit-reset span").textContent(), /^1 gear card on this rig$/); assert.equal(await key.isDisabled(), false);
   await key.scrollIntoViewIfNeeded(); await key.tap(); await page.locator(".fit-reset-yes").tap();
   assert.deepEqual(await page.evaluate(() => window.__rh.save.gear.slice()), [], "a gear card alone can be reset");

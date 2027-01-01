@@ -145,7 +145,7 @@ class Seat {
   save() {
     const own = this.split.app.save; let s = null; try { s = JSON.parse(localStorage.getItem(this.key) || "null"); } catch (e) { /* private mode */ }
     if (s) s = mend(s);
-    if (!s) { s = this.n === 1 ? JSON.parse(JSON.stringify({ rig: own.rig, gear: own.gear, fit: own.fit, stock: own.stock })) : { rig: "ford-bronco" }; s.gearMine = 1; s.settings = { hideActs: true, pad: this.n === 1 ? JSON.parse(JSON.stringify(this.split.app.settings.pad || {})) : {}, touchSteer: this.split.app.settings.touchSteer }; }
+    if (!s) { s = this.n === 1 ? JSON.parse(JSON.stringify({ rig: own.rig, gear: own.gear, kits: own.kits, fit: own.fit, stock: own.stock })) : { rig: "ford-bronco" }; s.gearMine = 1; s.settings = { hideActs: true, pad: this.n === 1 ? JSON.parse(JSON.stringify(this.split.app.settings.pad || {})) : {}, touchSteer: this.split.app.settings.touchSteer }; }
     s.settings = Object.assign({}, s.settings, this.split.shared(), { kid: !!this.split.cfg.kid[this.n - 1] }); return s;
   }
   // Kid controls belong to one player: set on the join screen, or in that half's own Settings, which is remembered here.

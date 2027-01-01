@@ -390,6 +390,18 @@ filled the phone. Counted on Medium at a phone's size, in a headless browser (wh
 - `sky.dispose` lets go of the sun and its shadow, and of the sky's reflection whole (disposing a render target's texture frees nothing).
 - **The rigs of one drive share the studio probe** (`shareKit` in `js/rig-model.js`, `game.kit`): one, not one a rig. Every `loadRig` for a drive passes `kit`.
 - On Medium the shadow picture sorts by a 16-bit depth: 32 MB less, and at most 2 of 255 steps of colour different anywhere.
+- The menus (owner, 2027-01-01: "I was just in the menu going between the different tabs ... and it crashed on me twice"). Each round of the
+  four tabs left the old camp behind, whole: three.js has every shared texture (the leaves, the glow) remember each renderer that drew it, and a
+  renderer holds its canvas and its scene. Now `js/easel.js` lends the menus their drawing surfaces: `borrow()`, `sweep()` first in `dispose`,
+  `giveBack()` last, and `shrink()` while a picture is kept out of sight (a phone's full screen is 45 MB). Two rounds with music and eight quick
+  taps: 306 to 308 MB, three surfaces made in all. Before: 371 to 428 MB in three rounds, 23 made. None of it was measured on a real phone.
+- RULE: a menu picture never makes its own `THREE.WebGLRenderer`. Check: `node tests/menu-memory.mjs`.
+- Dispose a render target, not its `.texture`: that frees nothing.
+- When it is closed all the same (`js/black-box.js`; check: `node tests/black-box.mjs`): the game notes what it is doing and marks the note when it
+  is left the ordinary way. A note without the mark at the next opening means it was closed by itself. A plain drive is then offered again where it
+  was (written down every 5 s; not races, heists, derbies, the arena, jobs or rooms), a phone or tablet runs lighter for a day (no menu picture
+  kept, the drive drawn at 1.5 instead of 2), a second time in a day offers Low, and Settings, Picture lists the last ones to copy. If the graphics
+  chip lets go of a drive's picture, the trail is built again in place; a drive that fails 60 pictures in a row asks instead of standing frozen.
 - RULE: `node tests/memory.mjs` after adding anything that makes a picture, a light with a shadow or a render target. `LIST=1` names what is held.
 - High is for computers: its pit holds 700 MB, and its rock and ground pictures (145 MB) are kept from drive to drive on purpose. They do not add up.
 - High on a phone or tablet (owner, 2026-12-29: "High keeps crashing the website at least on my phone", as soon as a trail had
@@ -399,7 +411,7 @@ filled the phone. Counted on Medium at a phone's size, in a headless browser (wh
   812. A computer's High is as it was. RULE: anything new on High needs a `POCKET` size if it is over 1024 px, and `letGo`.
   A drive on High there leaves a note until it has run 25 seconds; if the game opens and finds the note, the page was
   closed, so Graphics goes back to Medium and says so (`Trial`). Never tried on a real phone. Check: `tests/phone-high.mjs`.
-- Not seen on a real phone. If a page is still closed, next: the shadow picture itself (96 MB), and the ground's two photo sets (21 MB).
+- Not seen on a real phone. If a page is still closed, next: the shadow picture itself (64 MB since 2027-01-01), and the ground's two photo sets (21 MB).
 
 ### Loading a trail (owner, 2026-12-26: "it takes a long time for maps to load")
 - A trail's files are asked for together (`read.ahead` in `js/game.js`): far ground, mid sheets, the ground round the
@@ -1368,7 +1380,7 @@ the wheel still turns. Grip and flotation from pressure are unchanged.
 
 ## Afterburner card
 
-A gear card of this game's own (not in Mud, Steel, and Glory; `own` in `GEAR`, picture in `art/gear/afterburner.webp`).
+A gear card of this game's own (not in Mud, Steel, and Glory).
 `js/gear-looks.js` straps a jet to the roof of any rig, with a disc whose material is named `Afterburner`; from there it
 is the Tumbler's jet: `Vehicle.afterburner` lights `jetOn` at full throttle and doubles the drive force, `game._jet`
 draws the flame on the disc, and `engineOf` adds the jet's roar to the engine. A Jimny reaches 82 mph in 10 seconds on
@@ -1692,15 +1704,45 @@ In the derby and in a demolition on the spot, alone, on a split screen and onlin
 - Checks: `tests/brawl-split.mjs [trail]` (run on t34, p1, k20, k4, k6), `tests/brawl-online.mjs [trail]` (three drivers, real room server), both with computers and teams at the end; `ONLY=spot tests/teams.mjs` (alone, from the menu).
 - Not covered: four players, a real network, real phones; two people calling at the same moment is only the ready check's own rule. Ring size and times are a guess, not played by a person.
 
+### New York: Midtown Manhattan (trail `k22`, `js/city-ny.js`; owner, 2027-01-01: "Salt Lake is a funny place to be doing that. Let's add downtown or whatever, New York, most popular parts of New York")
+
+In the heist menu only, room `k95`. Midtown from the south end of Central Park to the Flatiron, 8th to 3rd Avenue: 2,048 by 3,456 m, 1,387 stretches of street, about 12,000 buildings and parts of buildings at their mapped outlines and heights (OpenStreetMap and Overture). Not in it: Lower Manhattan (Wall Street, the bridges, the Statue), which would be a map of its own. Left out on purpose: tunnels, the Park Avenue viaduct and other roads in the air (`flat`).
+
+- **The bake** (`python3 city.py k22`, then `catalog.mjs` and `relief.mjs k22`) has keys no other city uses; without them nothing changes. `turn`: the map is turned 28.33 degrees so the avenues run along z (uptown is -z) and the files stay small; `origin` and `span` say where and how big. `dense`: the map data comes in small boxes, since one request is too much; also, parts of buildings mapped as hanging in the air are brought down to what stands under them. `beyond`: how far past the edge buildings stand in full; `skyline`: the rest of the city as plain blocks (`skyline` in `city.json`, seven numbers each). `closed`: striped barriers where the map ends. `drives`: Central Park's drives are open to cars; `quiet`: no traffic, paint or parked cars on them. `planted`: how many street trees and lamps are added where none are mapped. `parkfar`: parked cars are drawn within so many metres (they were most of the work on a long avenue). `cabs`: the share of yellow cars. `plazas`: paved squares by name that the map calls a park or closes to cars, made streets (the two sides of Park Avenue in front of Grand Central).
+- **How it looks (second round, 2027-01-01, after the owner found Los Angeles's first look below our standard).** As in Los Angeles, Medium wears the fronts of High (`Streets`, `js/buildings-high.js`), with street furniture and people. What is New York's own there hangs on the `tall` uniform (on when a city has a `skyline`): above the shops office blocks get one of three fronts, piers running up with dark panels between, paired sashes, or bands of glass, with stone courses on the tall ones (`kin`); stone is sawn and laid in courses; made-up New York shops (`cityShops`); dark awnings. Windows smaller than a pixel turn into their average by day (`lod`), or the towers shimmer, and into points of light by night, or the far skyline goes dark. The sky is `SKIES.manhattan` (`sky` in `cities.json`): the sun stands nearly straight up the avenues, since this map is turned to them; from the side they lie in shade all day. Tree greens are `LEAVES_OF.ny`. Low keeps the plain fronts (`uTall` in `facadeMaterial`, the same three in short).
+- **`js/city-ny.js`** draws what no other city has, by eye and not surveyed: the Chrysler crown, the Empire State's mast and lights, Grand Central's front, the library and its lions, the cathedral's roof, the column in Columbus Circle, the flags and rink at Rockefeller Center, the tower on four legs, the Flatiron's cornices; Times Square's 146 or so screens (one mesh and one picture of 16 adverts, which change every 6 to 10 s, and hold still with reduced motion), the ball and the red steps; 690 water tanks, fire escapes, subway stairs, food carts, newsstands, hydrants, steam. Every advert is for something made up: keep it so. Small things are in squares that show only when near (`_many`). `NewYork.ready(data)` changes the map before the town is built.
+- **Night**: `Night.set` now tells the city (`city.hour(sky, true)`), so windows, shop fronts, lamps and screens light up when the driver turns Night on. Salt Lake City and Boston gain this too: only the evening setting did it before. A lit sign must set `material.userData.lit`, or the night dims it.
+- **What weapons break** (`js/ruin.js`): landmarks (`b.k`), walls that carry a screen, and what stands in the same place are `keep` (`_stays`): they take holes and stand. Everything else comes down, and takes its water tank and fire escape with it (`_gone`). `CITY=k22 node tests/ruin.mjs` passes but for two that depend on the spot: the tank hits two cars parked close together, and the sea monster's breath strikes the house next to the one it is measured on.
+- **Checks**: `heist-layout`, `heist`, `stands-on`, `city-race` with `k22`; `heist-ui.mjs york`. Triangles drawn on Medium: 3 to 5 million on most corners, 6 on the busiest (Salt Lake City and Boston 2 to 3.5); Low 1 to 1.5. Not tried on a real phone.
+- **Known**: computer racers still clip a car stopped at the lights now and then (a light every 80 m): about one Easy run of `city-race k22` in six has 3 knocks over 10 mph where the limit is 2. Far fewer than before: a racer held up 4 s used to barge on for 6 s blind to every car; now it shoulders past that one only, and it slows to squeeze by a standing car (`_shoved`, `THREAD` in `js/race-driver.js`).
+### Los Angeles (trail `k23`, friends' room `k94`; owner, 2027-01-01: "Let's do LA as well")
+
+- **Three real parts set side by side.** Downtown, Hollywood and Santa Monica lie 10 to 25 km apart, so `tools/rig-hero/la.py` moves and turns each one until they meet: real streets, buildings (Overture, OpenStreetMap) and heights inside a part, made-up where they meet: two freeways on the seams (drawn as wide boulevards with junctions), the strip with the LA River, the hill with the Hollywood sign. 3.3 by 2.7 km, 2,900 buildings, a 5.7 mile signposted drive.
+- **A made town.** `"made": "la"` in `cities.json` hands `city.py` a module of its own (`osm`, `overture`, `ground`, `streets`, `picture`, `slabs`, `extras` ...), and `data.made` in `city.json` switches on `js/city-la.js`, which draws what only this town has: palms, river, beach, pier, landmarks, signs, the low town past the edge. Another city passes all of it by. Places in `la.py` are metres east and north of the map's south-west corner: game x = east - 1664.5, z = 1280.5 - north.
+- **Marks in the data:** a street with `x` (the river bed, the pier) can be driven, with no paint, signs or traffic; a building with `x` is only solid, and `city-la.js` draws it. `"heist": {"x1": 1470}` keeps jobs out of the river bed.
+- **Ground:** Hollywood is 50 m up in life and comes down to the sea here. `ground()` holds the land down near the coast; too sharp a release there once left the Chinese Theatre standing above its forecourt, so look at it after changing that line.
+- **What weapons break** (`js/ruin.js`): palms are in `city.loose` like any tree; a building with a mark (`b.k`) or a sign, crown or front built onto it is `keep` (`_stays`): it takes holes and stands, or the sign would hang in the air.
+- **Memory:** it has nearly twice the pavement of the others, so that is laid in slabs 24 m across (`slabs`); as whole outlines it took 96 MB, now 14.
+- Names and lettering are of places; the arena, the police and the shops have made-up ones.
+- Bake: `cd tools/rig-hero && python3 -W ignore city.py k23`, then `catalog.mjs` and `relief.mjs k23`. Checks: `heist-layout.mjs k23`, `heist.mjs k23`, `stands-on.mjs k23`, `heist-ui.mjs side`, `TRAILS=k20,k23 node tests/memory.mjs`.
+
+**How it looks (second round, 2027-01-01, after the owner found the first one below our standard).** Los Angeles has the fronts of High on Medium too: `Streets` (`js/buildings-high.js`) runs there with small pictures (`textures/city/`, 512 px), a sky worked out in the shader where there is no mirrored street, stucco, Los Angeles shop names, and street furniture and people. On a hill each side of a building starts its ground floor at the street in front of it (`hilly` in `_buildings`). `la.py: yards()` lays car parks (`lots` in city.json: a row is the line along the heads of its stalls, 2.7 m each), lawns and planted freeway verges behind the pavements. Palms wear a drawn leaf sheet (`frondSheet`), street trees are dusty greens with jacarandas among them (`LEAVES_OF.la`, `js/scenery.js`), and the sky is `SKIES.socal` (`sky` in meta.json). Parked cars more than 190 m off are 50 faces each (`farCar`, `js/city-cars.js`), in every city, and town meshes hold their normals in 4 bytes (`slim`, `js/city-buf.js`). Medium at a phone's size: 519 MB (605 before the trim below), against 593 before; drawing cost about Salt Lake City's.
+
+**Lighter on a phone (2027-01-01, same pictures).** `weld` (`js/city-buf.js`) keeps a corner of pavement, kerb or paint once; `slimColor` holds colours in 8 bytes; near ground tiles share one triangle list (`slimGround`, and a mesh that goes must go through `dropGround`; a dug tile gets its own list); Medium's shadow picture holds 16 bits of depth, not 32 (every map, `js/sun-cascade.js` writes the coarsest byte first); in a city of more than 14 packs, ground nobody asked about for some seconds is folded up (`Napper`, `World.nap`). Measured with `tests/memory.mjs` on Medium: Los Angeles 519 MB, Salt Lake City 394, Boston 393. `SETTLE=25000` waits for the late photo textures, which add about 30. `tests/city-race.mjs k23` can fail on easy for one knock too many: the traffic is random, and the code before this did the same.
+
 ## The heists (`js/heist.js`, `js/heist-core.js`, `js/heist-jobs.js`, `js/heist-ways.js`, `js/heist-net.js`; owner, 2027-01-01: "I really like the idea of the heist. I could see it becoming its own menu if we're able to beef it up enough")
 
 The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in any rig. It grew out of the police chase (owner: "we should make that a CPU cop chase, right? ... I want to be able to be in any rig I want, not just a truck"), and he said "Go ahead and build all of those" to nine ideas: different jobs, a plan, a crew of friends, playing the police, greed, ways to escape, smarter police, getaway gadgets and the hideout itself. `app.mode` is `"chase"` and `game.heist` is there only in one. Places, people and jobs are made up.
 
-**The files.** `heist-core.js` is the chase: streets, police drivers, sight, heat, arrest, the detective and the blocker. `heist-jobs.js` is what is taken, the gadgets, the crew and the detective's tricks. `heist-ways.js` lays out a job in a city from a seed (`layout`) and has the escapes (`Ways`). None of them draws: `heist.js` does, with `heist-props.js`, sounds it and keeps the bar and the radar. `heist-menu.js` has the job board, the planning table, the posters, the friends screen and the result; `hideout-set.js` the warehouse. `heist-net.js` is a room's.
+**The files.** `heist-core.js` is the chase: streets, police drivers, sight, heat, arrest, the detective and the blocker. `heist-crew.js` is who can come along, `heist-jobs.js` what is taken, the gadgets and the detective's tricks. `heist-ways.js` lays out a job in a city from a seed (`layout`) and has the escapes (`Ways`). None of them draws: `heist.js` does, with `heist-props.js`, sounds it and keeps the bar and the radar. `heist-menu.js` has the job board, the planning table, the posters, the friends screen and the result; `hideout-set.js` the warehouse. `heist-net.js` is a room's.
 
 **The jobs** (`JOBS`). The bank: eight bags, each one worth more and weighing 55 kg. The armored truck: on its round, runs once it is hit, opens when it is dented enough. The museum: three pieces that lose value with every knock. Night freight: a freight tram; stay beside it at its speed. Prison pickup: park by the broken-down bus out of the searchlight while three friends run over. Every bag raises the heat and really weighs on the rig. Pay is 0.8, 1 and 1.5 times by level (`LEVEL_PAY`).
 
-**The plan** (`save.heist.plan`). Three ways in: nearer is quicker, further gives you up to 9 seconds before the police are called. Three safe houses: reach one unseen and you are away with 15% on top. A second rig can wait in one of three places; stop beside it unseen and the same chase goes on in it (`_swap`: the game loads again with `heistSetup.back`). One gadget a job (smoke, oil, tacks, radio jammer: the 0 key and the round button). A computer blocker and a lookout for a tenth each.
+**The plan** (`save.heist.plan`). Three ways in: nearer is quicker, further gives you up to 9 seconds before the police are called. Three safe houses, at the far ends of town (`AWAY` in `js/heist-ways.js`; owner, 2027-01-01: "the safe houses are way too close"): by the streets usually 1.3 miles in Salt Lake City (it was 0.6, and as little as a quarter) and 0.9 in Boston, which is smaller. Reach one unseen and you are away with 15% on top. Halfway to each there is one more paint shop and one more scaffold. A second rig can wait in one of three places; stop beside it unseen and the same chase goes on in it (`_swap`: the game loads again with `heistSetup.back`). One gadget a job (smoke, oil, tacks, radio jammer: the 0 key and the round button). And the crew.
+
+**The crew** (`js/heist-crew.js`; owner, 2027-01-01: "It could be fun to have to pick a team, hire a team in the planet phase"). Four seats, eight roles, three people for each: a rookie (4% of the take, about half as good, gets better with every job, may lose their nerve when the alarm goes or the heat reaches 3), a pro (6%) and a legend (8%, never panics). One of a role. Driver: brings a second rig near you once the police have lost you (the one from the plan, or their own), and you may swap into it. Blocker: rams police in their own heavy rig. Lookout: a drone over you, red marks over police through buildings, a longer radar, and the police give up sooner. Hacker: the alarm is raised later, green lights ahead of you (`city.hold`), garage cameras wiped. Safecracker: loads quicker and halves knocks to the museum's pieces. Muscle: bags weigh less and there are one or two more. Inside man: the first bag or two without an alarm, a truck that is half open, a slower tram and searchlight. Mechanic: mends one thing at a time while you hide or stand (`Harm.patch`) and airs spiked tires sooner. What each is worth is `gives` there, which is also the text on the screen; the chase asks `sk(role)`, 0 for nobody or somebody in a panic. When you are busted some of them may be locked up for three jobs, rookies more often than legends, or until you pay bail from the hideout (`settle`). Saved as `save.heist.crew`, `.people` and `.spent`. `heistSave` must give back the same object each time. In a friend's room whoever drives brings their own crew, without driver and blocker, and without a lookout when a friend is that: those are for friends. The portraits are `art/gear/crew.webp`, made by `node tools/rig-hero/crew-art.mjs`: run it again after a change to somebody's looks.
+
+**Inside** (`js/heist-inside.js`, `js/heist-visit.js`, `js/heist-actor.js`; owner: "I would like you to go into the bank, into the museum, and be able to watch them do the job"). While the rig stands still and loads, the picture is a room of its own in place of the city (`Visit.draw`, called from `Game.render`): the bank's hall and vault, the museum's gallery, the back of the truck, or the prison bus. Who you hired is who you see. It only shows: every step is worked out from the job's own `load` and `left`, so a bag lands on the cart as it counts, and nothing waits for it. A tap or the Camera key is the next camera (three or four, one of them a security camera), a finger looks round, Look outside goes back to the street, and the gas does at once. In the prison job you need to see the searchlight, so there it is off until you ask. The room and its shaders are made while the city loads. People are `Actor`, the mechanic's figure in other clothes and a mask. On the freight tram somebody stands in the open and throws the crates over (`Heist._hand`). A new kind of room is a function in `ROOMS` that gives back where things are.
 
 **Ways out.** Paint shops ($50,000, and they do not know you), garages that bring you out elsewhere, alleys (7.7 m and narrower: harder to see into), scaffolding that falls behind you, and ramps over a gap.
 
@@ -1708,13 +1750,50 @@ The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in 
 
 **Any rig.** Weapons, nitrous, flying and the web slinger count on the police (`Heist.round`, `strike`; `Chase.struck`), and a blow is worth what it is in a demolition (`WEAPONS`). Off during a job: the convoy rig, skips, retries, jumping about on the map, Change rig, split screen. With kid controls nobody is arrested, and it is not counted.
 
-**With friends** (`RoomHeist`): places k97 (Salt Lake City) and k96 (Boston) on the same ground (`HEISTS` in `js/net.js`). One crew: the wheel goes round, the others block or keep watch and jam the radios. Cops and robbers: odd and even seats switch sides every round, and the police's round button calls a roadblock. The host's game deals the parts (`deal`) and starts each round; the driver's game runs the whole chase and tells the rest nine times a second (`-10` over the derby's line); everybody else has a `Shadow` of it. A friend who is police sees you, arrests you and takes a computer car's place; they get no job marks, no name tag and only where you were last seen. What you get away with is split evenly and goes in each hideout. The room server did not change.
+**With friends** (`RoomHeist`): places k97 (Salt Lake City) and k96 (Boston) on the same ground (`room` in `js/heist-cities.js`). One crew: the wheel goes round, the others block or keep watch and jam the radios. Cops and robbers: odd and even seats switch sides every round, and the police's round button calls a roadblock. The host's game deals the parts (`deal`) and starts each round; the driver's game runs the whole chase and tells the rest nine times a second (`-10` over the derby's line); everybody else has a `Shadow` of it. A friend who is police sees you, arrests you and takes a computer car's place; they get no job marks, no name tag and only where you were last seen. What you get away with is split evenly and goes in each hideout. The room server did not change.
 
 **What it costs.** About 0.2 ms of physics a step for each car (Node). Low draws and drives at most three police cars at a time, phones four. `dispose` lets go of all of it.
 
 **The cars** are Dodge Chargers and Ford Explorers (owner, 2027-01-01: "these cop cars should be Dodge Chargers and the Ford Explorers"): `js/cop-cars.js` draws both at their real sizes, by eye; `js/police-model.js` adds the lights, wheels and lettering and picks the livery. Sizes and weights are in `COPS`. The departments are made up.
 
-Checks: `node tests/heist.mjs [cities] [rigs]` plays whole jobs without a browser with a stand-in driver (`JOB= N= LEVEL= BAGS= GADGET= CREW= HABITS=`); `tests/heist-ui.mjs [phone|short|side|desk]` the menu and the jobs on a screen; `tests/heist-online.mjs` rooms of two and three. With three bags the stand-in gets away about three times in four on Easy, a little under half on Medium and about one in five on Hard; the truck is the hardest job for it. It knows the streets and no tricks, so it is only a guess at a player.
+**The model city** (`js/model-city.js` the picture, `js/heist-table.js` the words and keys; owner, 2027-01-01, of the trail menu's map: "What can we do that's similar for the other menus?", and "I'm great with all those"). "Jobs" and "Plan it" in the hideout open a card model of the town on a table under a lamp, built from `city.json` alone: its own houses (1.3 times as tall as life), streets, water and trees.
+
+- Three steps, `data-step` on `#menu`: `town` (five jobs, each somewhere else in town), `job` (the camera goes in, the roof comes off) and `plan` (yellow string in, green string out by way of the second rig, the crew's photographs on the corkboard). Same keys in all of them: a tap on the model or on a card below it.
+- Each job has a seed of its own, kept in `save.heist.board`; the one picked becomes `heist.seed`, so the open house is where the job is. `layout(..., true)` gives just the target.
+- The open house is the nearest one to the curb you stop at with room for a vault (`_house`); the truck, the tram and the bus are toys with a lid (`TOYS`). Houses in the way sink (`uF`, in the shader of walls, roofs and their shadows).
+- "List" goes to the plain screens (`jobScreen`, `planScreen`) and is remembered (`save.heist.list`); "Model" comes back. Without a second WebGL picture, or without the map, the lists open by themselves.
+- The van's doors (`vanDoors`) shut on the menu, the city loads behind them and they open on it. With less motion asked for they fade, and the camera and lids jump.
+- The same town stands very small on the table in the hideout (`tinyTown`).
+- Kept between screens like the other pictures (`kept.model`), let go for a drive. Low: no shadows, no trees, half the ground picture. New York (11,500 houses) is built in about 0.2 s on a computer.
+- Checks: `tests/heist-ui.mjs`, `tests/menu-cover.mjs "heist model"`.
+
+**A hand in the inside job** (`js/heist-hands.js` the rules, `js/heist-hands-ui.js` the panel; owner, 2027-01-01: "shouldn't be crazy hard or like have crazy results ... The primary thing that should determine success versus failure is, I guess, your greed ... And then also your driving skills. The actual heist part should just kind of be like a fun detail").
+
+- **Standing rule: greed and driving decide a heist.** What is done inside has no clock, no penalty and no effect on the chase. Keep it so for anything new in there.
+- One small thing a stop, a few seconds long: the bank has the wire to the bell or the safe's dial (by the job's seed), the museum a different one at each piece (wires, dial, glass cutter). After that, and at the truck, you can tap the bags to throw them in, which makes each a tenth quicker and no more.
+- Nobody touches it for 5 s (`WAIT`) and the crew does it. "Leave it to the crew" is remembered (`save.heist.crewOnly`); "Do it yourself" brings it back. Keys and controllers: steer and handbrake.
+
+**A friend inside, and a second getaway car** (`js/heist-second.js`; owner, 2027-01-01: "you can be one of the inside job guys and have a second getaway vehicle"). Online, from two people up: role 5, dealt in turn, on the jobs with an inside (`hasInside`).
+
+- The friend drives their own rig to the job and does the hands' part there; the crew waits for them, at most 30 s in all. With both cars standing there every other bag goes into theirs.
+- Then they drive it away, or get in with you: what they have moves over, and the gadget key is theirs.
+- The main driver's game runs it all. About a third of the police go after the second car (`Cop.prey`); it hides and is stopped like the first, but not within 120 m of the job. Caught, it loses only what was in it; what got away is kept when the first is caught (`saved`).
+
+**One big score for each city** (`js/heist-big.js`: names, pieces, pay). Three of the four other jobs in the same city bring a piece each: silent first bags (truck), 8 s more before the police (museum), a fifth quicker loading (tram), two more bags (prison). Then the bank is the big one: 2.5 times the pay, and half a level more heat at the alarm. Winning it uses the pieces up; losing it doesn't. Kept in `save.heist.prep[city]` and `save.heist.big`; the best one is under `city:bank:big`.
+
+**The crew's moments** (`js/heist-calls.js`). The Crew key (9 on a keyboard) opens who is with you; each does one thing once a job: Bring it, Hit them, Dazzle, All green, Wide open, Lighten up, False alarm, Patch it. Better people do it for longer. On an upright or a small sideways phone the key is away while you look inside.
+
+Checks: `node tests/heist-moments.mjs` (rules of all four, no browser), `node tests/heist-inside.mjs` (two players, the friend inside), and both are tried by tap in `tests/heist-ui.mjs`. Not tried: a real phone, real people, the sounds by ear, the Crew key on a controller.
+
+**A new city for the heists.** Build the map first ("Cities"), then:
+
+1. One line in `CITIES` (`js/heist-cities.js`): name, its room's id (a free `k` number from k99 down, no map has it: k99 derby, k98 Hunted, k97 Salt Lake City, k96 Boston, k95 New York, k94 Los Angeles), the made-up police department, a few words on its streets. The job board, the planning table, the posters, friends' rooms, Cruise and Race in "More", the street signs and which menu the map is in all follow. Don't add it to `MAPS`.
+2. Everything else is worked out from the map's `streets` and `sights` in `city.json` (`layout`, `js/heist-ways.js`), anew for each job, the same on the planning table and in the city: the target, two more places to take from, ways in, safe houses, paint shops, garages, scaffolds, leaps, second rigs, the truck's round. Nothing is placed by hand.
+3. So the map needs: at least five `sights` with a street 7 m or wider within 150 m (banks and museums stand at them; the names show in the game); streets 8 m and wider on all sides, for safe houses; some of 7.7 m and less, which are alleys; 2.5 km or more from end to end by the streets, or the safe houses come out close; straight streets of 43 m and more without a junction, for the leaps.
+4. A part of town nobody can drive to (over water, behind a fence): `"heist": {"x0", "x1", "z0", "z1"}` in `tools/rig-hero/cities.json`, metres in the map's own measure, any of the four. `city.py` copies it to `city.json`. Boston has one.
+5. Check: `node tests/heist-layout.mjs <id>` says at once whether the streets are good enough for every kind of job; `N=3 JOB=bank,truck,museum,tram,prison node tests/heist.mjs <id>` plays them; `tests/heist-ui.mjs`, `tests/menus.mjs`; by eye, the planning table and a safe house or two.
+
+Checks: `node tests/heist-layout.mjs [cities]` lays out 60 of each job in each city and looks at the distances. `node tests/heist.mjs [cities] [rigs]` plays whole jobs without a browser with a stand-in driver (`JOB= N= LEVEL= BAGS= GADGET= CREW= HABITS=`, CREW by id or by role); `tests/heist-ui.mjs [phone|short|side|desk]` the menu and the jobs on a screen; `tests/heist-online.mjs` rooms of two and three. With three bags the stand-in gets away about three times in four on Easy, a little under half on Medium and about one in five on Hard; the truck is the hardest job for it. It knows the streets and no tricks, so it is only a guess at a player.
 
 ## The city's cars (`js/car-shape.js`, `js/street-cars.js`, `js/city-cars.js`; owner, 2027-01-01: "the regular cars are incredibly basic and not good looking")
 
@@ -1729,7 +1808,7 @@ Everything on a street that is not a rig is worked out in code when a place load
 
 ## Hunted (`js/hunted.js`, `js/hunted-core.js`, `js/hunted-ground.js`; owner, 2027-01-01: "Haunted sounds like a lot of fun ... I want to be able to be in any rig I want, not just a truck", and of the mud road: "it doesn't give you a lot of left and right to run, just straight")
 
-Night on the Amazon mud road with a wild T-Rex after you. Get down 2.7 miles of road to the ferry, call it over, and be aboard when it leaves. Any rig. At the camp it is the pair of eyes in the dark trees, and a tile under Ways to play; `app.huntScreen()`.
+Night on the Amazon mud road with a wild T-Rex after you. Get down 2.7 miles of road to the ferry, call it over, and be aboard when it leaves. Any rig. It is the last entry under More in the heist menu (`js/menus.js`), and nowhere else: the owner, 2027-01-01, did not want it in crawling ("crawl's just meant to be like easygoing trail running"), nor eyes on a menu, nor on the front of the heist menu ("just bury it in with the other game modes"). `app.huntScreen()`.
 
 **Where.** It is place `k98` (`HUNT` in `js/net.js`), which stands on k10's ground the way the derby pit (k99) stands on k4's, so a room can be on it and the server needs nothing new. The ordinary mud road (k10) is not touched: everything here is added to the loaded ground by `HuntedGround` while this mode loads. That is: nine logging tracks that leave the road and come back to it, clearings with stumps, a shallow creek you can drive along, nooks in the thick of it to hide in, and giants fallen across the road (always with a track round them). The road's holes outside the two named ones are kept to one side, so a rear-drive car can get through. It changes with a seed: a new one each hunt alone, the same one for everybody in a room. Tiles the road's own packs do not have are made from the coarse heights, out to 205 m either side.
 
@@ -1741,7 +1820,7 @@ Night on the Amazon mud road with a wild T-Rex after you. Get down 2.7 miles of 
 
 **A wild animal** is a `Vehicle` with `v.wild = true`, kept out of `game._rigs()`: its own rules decide who it hits, and `Hunt._happened` only makes the noise, the dust and the shake for it.
 
-**Checks.** `node tests/hunted.mjs` (the ground on three seeds, then whole hunts with a stand-in driver; `N=`, `LEVEL=`, `GROUND=1`, `LOG=1`, a list of rigs; about 10 s a hunt), `tests/hunted-ui.mjs [phone|short|side|desk]` (camp to result sheet; `SHOT=dir`), `tests/hunted-online.mjs` (two in a room). The stand-in gets away in a Jeep nearly always on Easy, most times on Medium and one time in five on Hard; a low rear-drive car has it much harder. It is a guess at a player: nobody has played it by hand yet, the sounds have not been listened to, and no real phone has run it.
+**Checks.** `node tests/hunted.mjs` (the ground on three seeds, then whole hunts with a stand-in driver; `N=`, `LEVEL=`, `GROUND=1`, `LOG=1`, a list of rigs; about 10 s a hunt), `tests/hunted-ui.mjs [phone|short|side|desk]` (menu to result sheet; `SHOT=dir`), `tests/hunted-online.mjs` (two in a room). The stand-in gets away in a Jeep nearly always on Easy, most times on Medium and one time in five on Hard; a low rear-drive car has it much harder. It is a guess at a player: nobody has played it by hand yet, the sounds have not been listened to, and no real phone has run it.
 
 ## The city's cars (`js/car-shape.js`, `js/street-cars.js`, `js/city-cars.js`; owner, 2027-01-01: "the regular cars are incredibly basic and not good looking")
 
@@ -2322,7 +2401,7 @@ seen against the black. City streets are the ground itself and already showed it
 
 ## Nitrous
 
-A gear card of this game's own (`nitrous`, picture `art/gear/nitrous.webp`). The key (G) gives `NITRO_SECS` = 6 s of
+A gear card of this game's own (`nitrous`). The key (G) gives `NITRO_SECS` = 6 s of
 `NITRO_GAIN` = 1.5 times the drive force (`Vehicle.nitro` counts down in the physics), then `NITRO_COOL` = 60 s before it
 can be used again (`Game.nosCool`; the key shows the seconds). `gear-looks.js` straps a blue bottle along the roof edge
 (skipped where the roof is not flat there) and leaves two empty `NosFlame` marks under the tail, where `Game._nos` draws
@@ -2362,7 +2441,7 @@ The owner: "I'd like the garage to look more like a garage, like in the mod menu
 garage getting fitted", and the page where you pick a rig is the lot of the same shop.
 
 - **Two places, one scene.** `App.garage()` lays out both and `App.garagePlace("lot" | "shop")` moves between them. The lot
-  is where a rig is picked: name, three figures, the star, "Mods and gear", the onward key, the tabs and a row of picture
+  is where a rig is picked: name, three figures, the star, "Mods", "Gear", the onward key, the tabs and a row of picture
   cards. The shop is the mods sheet with a strip of bays (Stats, Tires, Suspension, Engine, Gear); scrolling the sheet moves
   the strip and the camera, and a tap on the strip scrolls the sheet.
 - **Which cards**: the five tabs and your own row, above.
@@ -2393,7 +2472,7 @@ Crawling keeps the off-road workshop. Racing has a pit garage at night with the 
 front; demolition the shop of a scrapyard at dusk; heists the crew's hideout, with the plan on the wall and a vault door leaning by it.
 
 - **The same in all four:** every rig, its mods, the lift, the engine on its hoist, the camera's places and the building's measures. So a
-  rig is picked and fitted the same way wherever you are, and one saved build goes everywhere. Only what is round it changes, and the panels' colors (`css/menus.css`).
+  rig is picked and fitted the same way wherever you are, and its mods go everywhere. The gear cards do not: each menu has its own (next section). Only what is round it changes, and the panels' colors (`css/menus.css`).
 - **A look** is an object in `LOOKS` (its parts are listed at the top of the file); `new Workshop({ lite, look })` draws it, and none means the
   off-road one. A new main menu without a look gets the off-road garage.
 - **Which one:** `App._menuHere`, the menu you are in, or in the middle of a drive the menu that owns the map.
@@ -2404,6 +2483,23 @@ front; demolition the shop of a scrapyard at dusk; heists the crew's hideout, wi
   triangles against 298,000. Pictures 30 to 38 MB against 41; building the room 71 to 94 ms against 114. On Low: 10 to 16 MB against 13.
 - Text on the back wall stands left of its middle, or the lift's post cuts it in two. The signs are 4.6 to 5 m wide: wider goes under the Back key on a phone.
 - Check: `node client/games/rig-hero/tests/garages.mjs`. Pictures: `node tools/rig-hero/garage-shot.mjs OUT race-phone-lot,heist-desk-rig`.
+
+## Gear belongs to a menu (`GEAR_IN` in `js/rigs.js`; owner, 2027-01-01: gear should "be a separate tab and unique to the menu")
+
+- **A tab of its own.** The lot has Mods, Gear and the onward key; in the shop, Gear is the last key of the strip, set apart, with a count of
+  what is on. It opens a page that replaces the mods: this menu's heading, six slots (a tap takes that card off), then the cards. The Off-road controls and the convoy rig are with the mods.
+- **Which cards:** `GEAR_IN`, its own first. Nitrous, Afterburner and Thrusters are in all four. The greyed cards are at the end of crawling's. It only decides
+  what a garage offers: a card works wherever a rig carries it, and a computer's rig keeps what it came with.
+- **Whose picks:** `save.gear` is crawling's list and `save.kits = { race, derby, heist }` the others', six each. A save from before is shared out once: each menu gets
+  those of the old picks that it has. Always read them with `App.gearOf(place)` and `App.build(rigId, place)`. With no place it is the menu you are in, or the one that
+  owns the map being driven (`placeFor`). A room is joined with the gear of its map's menu, and when a room moves to a map of another menu the seat is taken again with that gear (`App.moved`).
+  Reset to factory takes off this menu's cards only.
+- **The nine that came with this** (numbers by their names in the files): Big Brakes, Rear Wing, Lightweight Kit (`js/physics.js`); Armor Plating, Ram Bumper, Radiator Guard, Run-Flat Tires (`js/derby-core.js`,
+  run-flats also in `js/physics.js`); Police Scanner, Fake Plates (`js/heist-core.js`, `js/heist.js`). On the rig they are drawn by `js/gear-looks-road.js`, which finds the bodywork with rays, so they sit on any rig.
+- **Pictures:** `node tools/rig-hero/gear-cards.mjs` takes them all, from models in `tools/rig-hero/gear-items.js`, onto four sheets (`art/gear/sheet-1.webp` on, eight to a sheet in the order of `GEAR`, `gearArt` finds one).
+  Sheets, because the phone copy has room for few files. The painted ones in Mud, Steel, and Glory's folder are that game's alone now.
+- **A new card:** a row at the END of `GEAR` (the order is the pictures'), its id in `GEAR_IN`, its effect, its look on the rig, a model in `gear-items.js`, a place for the camera (`ON` in `js/garage-view.js`), then the pictures again.
+- Check: `node client/games/rig-hero/tests/gear-menus.mjs`.
 
 ## The home screen is your camp (`js/home.js`, `js/camp.js`; owner, 2026-12-28)
 
@@ -2469,7 +2565,7 @@ RULE: a new menu picture goes through `js/ready.js`, and anything a kept picture
 
 "Especially if you hold your phone sideways, sometimes some of the buttons are covered up by other menus." In the garage opened from a
 drive (Change rig) or for an opponent, the note made the rig's plate taller than the room over the rail of pictures, and the pictures lay
-over Mods and gear and Drive on or Done.
+over Mods, Gear and Drive on or Done.
 
 - Check: `node client/games/rig-hero/tests/menu-cover.mjs` ("Menu cover check passed."; `side-short` for one view, `garage` for some screens,
   `SHOTS=dir` for pictures). It opens every menu, sheet and result on twelve screens and asks the page what a tap on each key would hit. Give
@@ -2507,6 +2603,42 @@ over to demolition. And then we can tailor those menus more to each of the three
 - **Demolition:** arena and way to win from the lists in `js/derby-picks.js` (`app.arenaSheet(after)`, `app.gameSheet(after)`), kept in `save.derby.arena` and `.game`.
 - **Memory:** a touch screen holds one main menu's picture and the garage's, a computer all of them; a drive lets every one go; Low draws one still and lets the 3D go.
 - Check: `node client/games/rig-hero/tests/menus.mjs` (`VIEW=phone|side|laptop|moves|events`). Pictures: `node tools/rig-hero/menu-shot.mjs OUT race-phone,derby-desk`.
+
+## The racing menu is the pit wall (`js/pit.js`, `js/pit-view.js`; owner, 2027-01-01: "the really clever trail menu for crawl. What can we do that's similar for the other menus?", and "great" to this one)
+- **Tracks** in the racing menu opens the crew's table: a sheet of paper for every racing map (`MAPS.race` in `js/menu-parts.js`), its outline from the same line the trail menu uses, its name, and your best time or its length. A tap brings that track up off the table as a model, with your own rig, tiny, going round it and your best time chalked at each corner (`save.sect`, the splits the game already kept). **To the grid** walks the camera to the starting grid, where a board sets the race; **Race now** skips the board.
+- **The board**: Go (race, with friends, free drive), opponents, how good, laps or how far, weather, hour. The sky, rain and snow over the grid change with it. It writes the same settings the race screen and Settings do, so nothing is set twice.
+- **List** is the plain list of events as it was; the game remembers it (`save.pitList`), and **Map** in the list goes back to the table. Without 3D it is always the list.
+- **No second 3D view.** The table is a guest in the picture that is already on the racing menu (`view.guest` in `js/event-view.js`): same canvas, same grid, same rigs. That is why it opens without a wait. `leave()` must put back all it changed (fog, sun, sky light, camera); `tests/pit.mjs` checks it.
+- Budget: under 215 draw calls and 435,000 triangles at every step. Reduced motion cuts between places and the car stands still.
+- A new racing map shows up by itself. If its name is long, give it a short one in `SHORT` in `js/pit.js`.
+- The chalk figures are Permanent Marker (Apache 2.0), digits only, inside `css/pit.css`.
+
+### Laps (`js/laps.js`)
+- A race against the computer on a paved loop can be 1, 2, 3, 5 or 10 laps, as many as fit in 42 km (`lapsFor`). Split screen, online, hill climbs, rally stages and cities stay as they were: once through.
+- The computer's drivers see the laps as one long road (`LapRoad`), so their driving is the same code. The player's place is laps done (`race.turns`) plus how far round. Going back over the line takes the lap off again, so crossing it twice is not two laps.
+- Each lap counts for your best time and corner times (`keepLap`); the end card shows the best lap.
+- Checks: `node client/games/rig-hero/tests/pit.mjs` ("Pit wall check passed."; `VIEW=phone` for one part) and `tests/laps.mjs` ("Laps check passed."). Not tried on a real phone, iPad or controller.
+
+## The demolition menu's fight posters (`js/bill.js`; owner, 2027-01-01)
+
+"We have the really clever trail menu for crawl. What can we do that's similar for the other menus?" He said yes to: a scrapyard wall covered in
+torn posters, one for each arena; tap one and a junk model of it drops onto an oil drum, with bottle caps for the rigs; then the chain-link gate, a
+fight card with who you're up against, and a crowd that gets louder until you drive in. A plain list stays one tap away.
+
+- **The files:** `js/bill.js` (words, keys, steps), `js/bill-view.js` (the wall, the drum, the gate), `js/junk.js` (the models), `js/bill-sound.js`
+  (the crowd, the knocks), `css/bill.css` over `css/trip.css`. Opened by Arena on the demolition menu: `openBill(app, "wall" | "gate")`.
+- **Nothing to wait for:** the wall, drum and gate stand in the menu's own scrapyard, so the camera walks over to them. They are a `stage` of the menu's
+  `EventView`, built once the menu stands still (not with the phone's data saver on, and on Low only when Arena is pressed). Until the
+  3D is ready, or where there is none, the posters hang there flat and every key works. The opponents' models start loading at the gate.
+  No lamp is added: the yard's own is carried along (`set.lamp`), as one more would have every shader built again.
+- **The steps** are wall, drum, gate, named `map`, `land`, `board` in `dataset.step` as on the trail menu, so `js/back.js` counts them. From the gate to the
+  Garage or More choices `app._gate` is set, and Back comes to the gate again.
+- **The card is the fight:** the rigs on it are drawn there and handed to `App.derbySetup()` in `app.bout`. Five are drawn at once, so one more opponent does not change the others.
+- **The model** goes by the arena's real rules (`Yard` in `js/derby-arenas.js`), run fast: ice breaks, lava creeps, rams punch, walls close in.
+- **The list** is kept in `save.arenaList`; "Show the posters" in it brings the wall back. Split screen has only the list.
+- **A new arena** needs: a line in `SCENE` (`tools/rig-hero/poster-shots.mjs`) and in `INK` (`tools/rig-hero/posters.mjs`), both run again; a look in `js/junk.js`.
+- **The crowd** is `sounds/crowd-gate.m4a`, from `tools/rig-hero/crowd-gate.mjs` (the arena's own crowd, `js/crowd-sound.js`).
+- **Check:** `node client/games/rig-hero/tests/bill.mjs [part]` ("Bill check passed."), and `menu-cover.mjs` and `back.mjs` go through the three steps.
 
 ## The trail menu is planning a trip (2026-12-28)
 
@@ -3527,7 +3659,7 @@ It is listed under More, difficulty 4, with 230 m of pit road below the start li
   last setting (`save.playNight`). The freestyle arena picks its own hour, so the row is not shown there.
 - `Night.set` turns the one sky down in place (sun to a dim moon, sky light, fog, clouds, reflections, the haze in
   `post.js`), shows stars, and dims what is drawn unlit: painted signs, dust, rain and snow. Day puts every value back exactly.
-- Every rig has headlights at night. The Trail Lights card (`trail-lights`, picture `art/gear/trail-lights.webp`) adds a
+- Every rig has headlights at night. The Trail Lights card (`trail-lights`) adds a
   roof light bar (far), ditch lights (wide) and rock lights (under the rig). `HEAD`, `BAR`, `DITCH` and `ROCK` at the top of
   `night.js` are their colour, power, reach and spread; the figures are mine, tuned by eye on Hell's Revenge and Black Tail.
 - The parts are in `gear-looks.js`, sat on each model by measuring it. Their lenses share a material named `TrailLamp`.

@@ -10,6 +10,26 @@ const KEY = (tx, tz) => (tx + 32768) * 65536 + (tz + 32768);
 // How much of an obstacle shape is cut below the ground instead of standing on it.
 const CARVE = 0.42;
 
+// A tile of close-up ground that folds itself up when nobody has asked for it lately and opens again when somebody does: heights in
+// 65,536 steps between its lowest and highest (under a millimetre), kinds of ground as runs of the same number. A big city has
+// over 500 tiles, 115 KB each open and about 40 folded. Once folded the small copy is kept, so folding it again costs nothing.
+class Napper {
+  constructor(tx, tz, h, s) { this.tx = tx; this.tz = tz; this._h = h; this._s = s; this.used = true; this.small = null; }
+  get h() { this.used = true; return this._h || (this._open(), this._h); }
+  get s() { this.used = true; return this._s || (this._open(), this._s); }
+  rest() { if (this.used) { this.used = false; return; } if (!this._h) return; if (!this.small) this._fold(); this._h = this._s = null; }
+  _fold() {
+    const h = this._h, s = this._s, n = h.length, q = new Uint16Array(n); let lo = Infinity, hi = -Infinity; for (let i = 0; i < n; i++) { if (h[i] < lo) lo = h[i]; if (h[i] > hi) hi = h[i]; }
+    const e = (hi - lo) / 65535 || 1, run = []; for (let i = 0; i < n; i++) q[i] = Math.round((h[i] - lo) / e);
+    for (let c = 0; c < 3; c++) for (let i = 0; i < n;) { const v = s[i * 3 + c]; let k = 1; while (k < 255 && i + k < n && s[(i + k) * 3 + c] === v) k++; run.push(k, v); i += k; }
+    this.small = { lo, e, q, n, r: new Uint8Array(run) };
+  }
+  _open() {
+    const { lo, e, q, n, r } = this.small, h = this._h = new Float32Array(n), s = this._s = new Uint8Array(n * 3); for (let i = 0; i < n; i++) h[i] = lo + q[i] * e;
+    for (let c = 0, o = 0, i = 0; c < 3; c++) for (i = 0; i < n; o += 2) { const v = r[o + 1]; for (let k = r[o]; k > 0; k--) s[i++ * 3 + c] = v; }
+  }
+}
+
 // Ground that changes (2026-12-25): ruts and loose rocks.
 const RUT_CELL = 0.2, RUT_N = 20, RUT_BLOCKS = 1200;      // a rut square (m), squares to a 4 m block, most blocks kept (the oldest goes first)
 const LOOSE_KG = 170, LOOSE_SHARE = 0.55, LOOSE_MU = 0.8, LOOSE_ROLL = 0.22, LOOSE_REACH = 0.9, LOOSE_SPEED = 0.7;      // rocks lighter than this can be loose, this share of them are; rock on ground grip; how far one can go (m) and how fast (m/s)
@@ -344,13 +364,13 @@ export class World {
     return this._coming[i] = this._loadPack(i).catch(e => { setTimeout(() => { if (this.packState[i] === 1) this.packState[i] = 0; }, 3000); throw e; });
   }
   async _loadPack(i) {
-    const p = this.meta.near.packs[i];
+    const packs = this.meta.near.packs, p = packs[i];
     const [hb, sb] = await Promise.all([this.load(p.h), this.load(p.s)]);
     // the tiles are cut out, and on pavement and bare sand (where every stored step shows in a low sun) evened out, by a worker
     const paved = this.meta.paved && this.meta.paved.y, cut = await cutPack(hb, sb, { n: this.NN, q: this.meta.near.q, cols: p.cols, base: p.tiles.map(t => t[2]), even: (this.meta.dunes ? 1 : 0) + (paved ? 1 : 0) });
     let t0 = clock();
     for (let k = 0; k < p.tiles.length; k++) {
-      const t = p.tiles[k], tile = { tx: t[0], tz: t[1], h: cut[k].h, s: cut[k].s };
+      const t = p.tiles[k], tile = this.meta.city && packs.length > 14 ? new Napper(t[0], t[1], cut[k].h, cut[k].s) : { tx: t[0], tz: t[1], h: cut[k].h, s: cut[k].s };
       if (paved && !this.meta.city && !this.meta.paved.flush) this._roadTile(tile);
       if (this.bank) this._bankTile(tile); else if (this.shelves) this._shelfTile(tile);
       this.near.set(KEY(t[0], t[1]), tile);
@@ -473,6 +493,12 @@ export class World {
     const jobs = [];
     this.meta.near.packs.forEach((p, i) => { if (this.packState[i] !== 2 && this._packGap(i, x, z) < r) jobs.push(this.loadPack(i)); });
     return Promise.all(jobs);
+  }
+  // A big city's ground nobody has asked about for a few seconds is folded up small (`Napper`), a hundred tiles looked at a second.
+  nap() {
+    if (!(this.meta.city && this.meta.near.packs.length > 14)) return; if (!this._nap || this._nap.length !== this.near.size) { this._nap = [...this.near.values()]; this._napAt = 0; }
+    const now = clock(), due = Math.min(60, Math.floor((now - (this._napT || now)) / 10)); if (due || !this._napT) this._napT = now;
+    for (let k = 0; k < due && this._nap.length; k++) { this._napAt = (this._napAt + 1) % this._nap.length; const t = this._nap[this._napAt]; if (t.rest) t.rest(); }
   }
   // How far a point is from the nearest edge of a pack's ground.
   _packGap(i, x, z) {

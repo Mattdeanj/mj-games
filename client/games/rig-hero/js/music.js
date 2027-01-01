@@ -17,7 +17,7 @@ export class Music {
   }
   // Is there to be music at this moment? In the menus only, and not over a friend's voice or the opening's engine.
   wanted() {
-    const a = this.app, s = a.sound, o = window.RH_OPENING; return a.settings.sound && LOUD[a.settings.music] && !s.away && !document.hidden && !o && !(a.voice && a.voice.on) && a.state === "menu" && !a.game && !a._loading && !(a.split && a.split.root) ? LOUD[a.settings.music] : 0;
+    const a = this.app, s = a.sound, o = window.RH_OPENING; return a.settings.sound && LOUD[a.settings.music] && !s.away && !document.hidden && !o && !(a.voice && a.voice.on) && a.state === "menu" && !a.game && !a._loading && !(a.split && a.split.root) ? LOUD[a.settings.music] * (a.hushed || 1) : 0;
   }
   look() {
     const s = this.app.sound, k = this.wanted(), c = s.card, place = TUNES[this.app.place] ? this.app.place : "crawl"; if (this.now && this.now.c !== c) { this.now = this.extra = null; }

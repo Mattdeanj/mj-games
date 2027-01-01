@@ -89,7 +89,7 @@ export function yardSet(view) {
   solid(K, { roughness: 0.86 }); solid(steel, { roughness: 0.46, metalness: 0.5 }); solid(gold, { roughness: 0.24, metalness: 0.7, envMapIntensity: 1.3, emissive: "#5a3c00", emissiveIntensity: 0.5 }); G.add(glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })));
   const blaze = new THREE.PointLight("#ff8434", 24, 13, 1.7), shop = new THREE.PointLight("#ffc98a", 26, 11, 1.7); blaze.position.set(4.5, 1.5, 0.3); shop.position.set(cx + 0.7, 2, cz); G.add(blaze); if (!lite) G.add(shop);
   return {
-    group: G, own, yaw: [0.2, 0.3], turn: 0.3, rival: [1, 8.6, -0.5], hold: [[cup[0] + 0.5, ty + 0.7, cup[1]]],
+    group: G, own, lamp: blaze, yaw: [0.2, 0.3], turn: 0.3, rival: [1, 8.6, -0.5], hold: [[cup[0] + 0.5, ty + 0.7, cup[1]]],
     marks: { arena: V(GX, 8.3, az - 0.5), ways: V(cup[0], ty + 0.62, cup[1]), rivals: V(1, 1.9, 8.6), garage: V(cx + 0.1, 1.7, cz - 1.6), friends: V(fx, 3.8, fz - 0.6) },
     sky: ["#241a2c", "#c4622c", "#3a2b20"], fog: ["#8a4a2a", 26, 120], sun: { color: "#ffd2a0", k: 2.3, dir: [0.75, 0.85, -0.35] }, hemi: ["#c98f78", "#4a3524", 0.85],
     lamps: [[14, 3, 8, 11, -5, 6, "#ffe2bd"], [30, 7, 0, 5, 40, 2, "#ff8a3c"], [3, 7, -12, 2, 2, 3.5, "#ffbf74"], [3, 2, 6, 1, 1, 5, "#ff7a24"], [14, 3, -4, 7, -20, 1.2, "#b892a8"]],
