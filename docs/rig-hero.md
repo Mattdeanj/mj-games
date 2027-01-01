@@ -446,8 +446,18 @@ filled the phone. Counted on Medium at a phone's size, in a headless browser (wh
   answers, banjo, a lone whistler, whistle and guitar, everybody). Owner, 2026-12-28, of the first version (`outlaw` in `tune.py`): "I like
   the tune, just make it sound better, and maybe add a banjo portion and then a whistling portion". The melody is that one, note for note.
   `theme.py` prints `LOOP` for `js/music.js`; if the loudness changes, so must `LOUD`. `tune.py` holds two more tunes.
-- It plays in every menu, fades out for a drive and gives its memory back (24 MB, decoded at 24 kHz), and goes on where it was after it.
-  Settings, Menu music: On, Quiet, Off. Not in a split screen, nor while voice chat is on. It goes through `Sound.gate`, so leaving the game stops it.
+- **Racing and demolition have three tunes each** (owner, 2026-12-31: the camp's tune "seems like weird music for racing or for demolition";
+  2027-01-01: "have racing and demolition rotate around it's three options but crawling will just keep the one"): `sounds/menu-*.m4a`,
+  Getaway, Night Grid and Hot Lap, and Junkyard Stomp, Crusher and Crooked Fair, about a minute each, written by
+  `tools/rig-hero/menu-sound/bands.py`. One plays through, then the next, on the beat; every visit begins with the one after the last, and
+  the first of a session is picked at random. A new tune: its file, its `LOOP` (bands.py prints it) and its name in `TUNES`.
+- **The change from one menu to another** (owner: "some clever transitions"; the kind was the thread's pick) is the sound of the place:
+  start lights and a launch, a crash that cuts the old tune dead, an engine dying and a whistle. All three are in `menu-changes.m4a`
+  (bands.py `changes`; laid in one file at the seconds in `CHANGE`). `App.goTo` sends `rh-place`; the old tune plays on until the new one is down, 2.5 s at most.
+- A tune is fetched only when its menu opens, and only the one that plays is kept, with the next one for its last 15 seconds.
+- Music plays in every menu, fades out for a drive and gives its memory back (24 MB for the camp's, about 11 for the others, decoded at
+  24 kHz), and goes on where it was if the player is back in the same menu within 90 seconds. Settings, Menu music: On, Quiet, Off. Not in a
+  split screen, nor while voice chat is on. It goes through `Sound.gate`, so leaving the game stops it. Check: `tests/menu-music.mjs`.
 
 ### Low graphics is the bare minimum (owner, 2026-12-26)
 The owner's iPad lagged on every setting, Low included: "if we change the graphics to low, I'm okay with you giving
