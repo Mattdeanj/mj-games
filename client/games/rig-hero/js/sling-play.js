@@ -143,8 +143,9 @@ export class SlingPlay {
     if(s.hurt>.32 && !this.reduced)this.recoil=.1;
     this.recoil=max(0,(this.recoil||0)-dt);
     this.fx.draw(g.model,s,this.combat);feedback(g,this);
-    const speed=this.reduced?0:min(1,v.speed/42),range=(aspect<.9?5.3:4.4)+speed*1.7+(this.reduced?0:s.charge*1.35);
-    const pitch=this.pitch-.28,dx=sin(a)*cos(pitch),dz=-cos(a)*cos(pitch),dy=sin(pitch);
+    const speed=this.reduced?0:min(1,v.speed/42),range=(aspect<.9?5.3:4.4)+(s.haul||s.loose?6:0)+speed*1.7+(this.reduced?0:s.charge*1.35);
+    // Back and up far enough to see the car go round.
+    const pitch=this.pitch-.28-(s.haul||s.loose?.14:0),dx=sin(a)*cos(pitch),dz=-cos(a)*cos(pitch),dy=sin(pitch);
     const focus=[p[0],p[1]+.42+this.recoil,p[2]],want=[p[0]-dx*range,focus[1]-dy*range,p[2]-dz*range];
     s.sites.refresh(p);
     const dest=new T.Vector3().fromArray(want);
