@@ -160,6 +160,12 @@ class App {
     document.getElementById("load-title").textContent = "One moment"; document.getElementById("load-text").textContent = "Bringing the picture back"; this.loading.hidden = false; clearTimeout(this._lostT);
     const ask = () => { if (!g.stopped || this.game !== g) return; if (document.hidden) { this._lostT = setTimeout(ask, 2000); return; } this.loading.hidden = true; const d = Box.drive; this.openSheet(el("h2", null, "The picture stopped"), el("p", "sub", "This device ran short of graphics memory. Open the game again" + (d && d.trail === g.trailId ? " and you can carry on from where you were." : " to go on.")), btn("Open again", "key-amber", () => location.reload())); }; this._lostT = setTimeout(ask, 6000);
   }
+  // Before a drive: is there a picture to draw it in? The chip can let go of it in the menus too (a graphics driver that starts
+  // again), and then no trail loads. It is usually back in a moment; if not, only the browser can get it back.
+  async _seen() {
+    const gone = () => this.renderer && this.renderer.getContext().isContextLost(); if (!gone()) return true; if (this._seeing) return false; this._seeing = true; for (let i = 0; i < 30 && gone(); i++) await new Promise(r => setTimeout(r, 100)); this._seeing = false; if (!gone()) return true;
+    this.openSheet(el("h2", null, "No 3D picture"), el("p", "sub", "This browser has lost its graphics chip, so trails can't load. Open the game again. If that doesn't help, close every browser window and start the browser again, and check that graphics acceleration is on in its settings."), btn("Open again", "key-amber", () => location.reload()), btn("Not now", "", () => this.closeSheet())); return false;
+  }
   async _foundPicture() {
     clearTimeout(this._lostT); const g = this.game; if (this._loading) { this._again = true; return; } if (!g || !g.stopped) return;      // (while a trail loads: once it is in)
     g.stopped = false; g.last = performance.now(); this.loading.hidden = true; this.closeSheet();
@@ -1215,6 +1221,7 @@ class App {
   }
   // kept: a drive to carry on (redraw).
   async drive(trailId, rigId, gear, net, together, kept) {
+    if (!this.seat && !await this._seen()) return;
     if (this.mode === "split" && !this.seat) this._letGo(); if (this.mode === "split" && !this.seat) return this.split.begin(trailId);      // each half drives it for itself
     if (!rigId && !net && !this.seat && this._rallyAsk(trailId)) return;
     this._editOff(); if (net === undefined && !this.seat && !(this.net && this.net.code) && trailId !== PIT && this.mode !== "derby") this._in(menuOf(trailId));      // (a link, or the logbook: back to the menu that has this map)
