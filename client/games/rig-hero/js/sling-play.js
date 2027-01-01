@@ -5,13 +5,14 @@ import {Sites} from "./sling-sites.js";
 
 const {sin,cos,atan2,min,max,hypot}=Math;
 export function controls(input,touch,yaw,pitch) {
-  const k=input.keys,P=input.pads?.connected?input.pads:null,b=P?.pad?.buttons;
-  const on=(code,index,id)=>!!(k.has(code)||b?.[index]?.pressed||touch[id]);
+  const k=input.keys,P=input.pads?.connected?input.pads:null,b=P&&!P.wheelOpen?P.held:null;
+  // (by what a button is for, so that a layout of the player's own holds for him too: SLING, js/pad-map.js)
+  const on=(code,act,id)=>!!(k.has(code)||b?.[act]||touch[id]);
   return {yaw,pitch,aim:touch.aim,
     left:max(P?.squeezeL||0,+(k.has("KeyQ")||!!touch.left)),right:max(P?.squeezeR||0,+(k.has("KeyE")||!!touch.right)),
-    jump:on("Space",0,"jump"),dodge:on("KeyB",1,"dodge"),melee:on("KeyX",2,"melee"),strike:on("KeyY",3,"strike"),
-    cannon:on("KeyF",4,"cannon"),bomb:on("KeyG",5,"bomb"),sprint:on("ShiftLeft",10,"sprint")||k.has("ShiftRight"),
-    centre:on("KeyC",11,"centre")};
+    jump:on("Space","handbrake","jump"),dodge:on("KeyB","special","dodge"),melee:on("KeyX","winch","melee"),strike:on("KeyY","camera","strike"),
+    cannon:on("KeyF","down","cannon"),bomb:on("KeyG","up","bomb"),sprint:on("ShiftLeft","turn","sprint")||k.has("ShiftRight"),
+    centre:on("KeyC","lookback","centre")};
 }
 export class SlingPlay {
   constructor(g) {
@@ -98,6 +99,7 @@ export class SlingPlay {
   turn(dx,dy){this.g.camYaw+=dx;this.pitch=max(-.85,min(1.15,this.pitch+dy));this.manual=1.75;}
   read(dt,inp){
     const g=this.g,v=g.veh,s=this.s,k=g.input.keys,P=g.input.pads;
+    if(g.kid)return this.kid(dt,inp);
     this.box.style.display=g.hud.fingers && !P?.connected?"grid":"none";
     if(this.tap)for(const i of [0,1])if(v.time>this.tap[i]){this.release(i);delete this.tap[i];}
     const dx=(P?.lookX||0)+k.has("ArrowRight")-k.has("ArrowLeft");
@@ -111,6 +113,31 @@ export class SlingPlay {
     if(u.centre){g.camYaw=s.yaw;this.pitch=.18;}
     if(u.sprint && inp.way){const l=hypot(inp.way.x,inp.way.y);if(l && (k.has("ShiftLeft")||k.has("ShiftRight"))){inp.way.x/=l;inp.way.y/=l;}}
     if(g.hud.fingers && inp.way && hypot(inp.way.x,inp.way.y)>.97)u.sprint=true;
+    this.round();
+    const flip=s.ride?"Rip":"Flip";
+    if(this.buttons.dodge.textContent!==flip)this.buttons.dodge.textContent=flip;
+    if(!(this.next>v.time)){
+      this.next=v.time+.125;
+      this.hints=[0,1].map(i=>s.sites.pick(v.p,v.v,u,i,s.web[1-i],s.passing(u)?[]:s.targets));
+    }
+    for(const [name,label,seconds] of [["cannon","Snare",this.combat.cool],["bomb","Burst",this.combat.reload]]){
+      const button=this.buttons[name],remaining=seconds>0?Math.ceil(seconds)+"s":label;
+      if(button.textContent!==remaining){button.textContent=remaining;button.style.opacity=seconds>0?".61":"1";}
+    }
+    const keys=!g.hud.fingers||P?.connected;
+    const message=s.ride?(s.grip<.95?"HOLD ON · "+Math.ceil(s.grip*100)+"%":keys?"ON ROOF · X PUNCH · B RIP":"ON ROOF"):s.haul?"SWINGING · RELEASE":s.brace?"BRACED":s.shaken>0?"THROWN OFF":this.combat.lock?"LOCKED · RELEASE":s.charge?"LAUNCH  "+Math.round(s.charge*100)+"%":s.wall?"CLIMB":s.wallrun?"WALL RUN":s.perch?"PERCHED":s.dive?"DIVE":s.web.some(Boolean)?"LINKED":Math.round(v.speed*3.6)+" km/h";
+    if(this.status.textContent!==message)this.status.textContent=message;
+  }
+  // Kid controls (js/kid-sling.js): the buttons are pressed for him, and the view comes round behind the way he is going.
+  kid(dt,inp){
+    const g=this.g,u=inp.sling=inp.kid||{yaw:g.camYaw,pitch:.18,left:0,right:0},d=u.yaw-g.camYaw;
+    g.camYaw+=atan2(sin(d),cos(d))*min(1,dt*3.2);this.pitch+=(.18-this.pitch)*min(1,dt*2);this.hints=null;
+    u.hands={...u,...u.fight};
+    this.round();
+  }
+  // Whoever is about: what the webs can take hold of, and the fists can reach.
+  round(){
+    const g=this.g,v=g.veh,s=this.s;
     s.targets=g.derby?g.derby.targets(v):g._rigs().filter(q=>q!==v);
     if(!g.derby)trafficTargets(g,s.targets);
     if(g.hunted)s.targets.push(...g.hunted.targets);      // (the wild T-Rex is nobody's rig: js/hunted.js)
@@ -128,19 +155,6 @@ export class SlingPlay {
     // (the name over a car goes up above him while he stands on it)
     if(this.on!==s.ride){if(this.on)this.on.ridden=false;this.on=s.ride;if(this.on)this.on.ridden=true;}
     s.peace=!g.derby && !g.brawl?.on;
-    const flip=s.ride?"Rip":"Flip";
-    if(this.buttons.dodge.textContent!==flip)this.buttons.dodge.textContent=flip;
-    if(!(this.next>v.time)){
-      this.next=v.time+.125;
-      this.hints=[0,1].map(i=>s.sites.pick(v.p,v.v,u,i,s.web[1-i],s.passing(u)?[]:s.targets));
-    }
-    for(const [name,label,seconds] of [["cannon","Snare",this.combat.cool],["bomb","Burst",this.combat.reload]]){
-      const button=this.buttons[name],remaining=seconds>0?Math.ceil(seconds)+"s":label;
-      if(button.textContent!==remaining){button.textContent=remaining;button.style.opacity=seconds>0?".61":"1";}
-    }
-    const keys=!g.hud.fingers||P?.connected;
-    const message=s.ride?(s.grip<.95?"HOLD ON · "+Math.ceil(s.grip*100)+"%":keys?"ON ROOF · X PUNCH · B RIP":"ON ROOF"):s.haul?"SWINGING · RELEASE":s.brace?"BRACED":s.shaken>0?"THROWN OFF":this.combat.lock?"LOCKED · RELEASE":s.charge?"LAUNCH  "+Math.round(s.charge*100)+"%":s.wall?"CLIMB":s.wallrun?"WALL RUN":s.perch?"PERCHED":s.dive?"DIVE":s.web.some(Boolean)?"LINKED":Math.round(v.speed*3.6)+" km/h";
-    if(this.status.textContent!==message)this.status.textContent=message;
   }
   camera(dt,snap,aspect){
     const g=this.g,s=this.s,v=g.veh,c=g.camera,a=g.camYaw,p=v.p;

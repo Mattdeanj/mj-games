@@ -35,7 +35,7 @@ const equipped = [
   "roll-cage",
 ];
 const MODELLED = RIGS.filter((r) => !r.slinger);      // (Kestrel is drawn by js/sling-model.js and has no file)
-assert.equal(MODELLED.length, 47);
+assert.equal(MODELLED.length, 49);
 for (const rig of MODELLED) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);

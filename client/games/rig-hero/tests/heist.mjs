@@ -28,7 +28,7 @@ class Runner {
     // round what is in the way
     for (const b of ch.blocks) { const dx = b.x - x, dz = b.z - z, f = dx * fx + dz * fz; if (f > 0 && f < 45 && Math.abs(-dx * fz + dz * fx) < 12) { let to = 0, far = -1; for (let s = -9; s <= 9; s += 1.5) { let r = 99; for (const c of b.cars) r = Math.min(r, Math.hypot(b.x - b.tz * s - c.p[0], b.z + b.tx * s - c.p[2])); r = Math.min(r, 5) - Math.abs(s) * 0.15; if (r > far) { far = r; to = s; } } ax = b.x - b.tz * to; az = b.z + b.tx * to; } }
     const err = Math.atan2(Math.sin(Math.atan2(ax - x, -(az - z)) - v.heading()), Math.cos(Math.atan2(ax - x, -(az - z)) - v.heading())), ld = Math.hypot(ax - x, az - z); if (Math.abs(err) > 0.7) want = Math.min(want, 6);
-    if (this.back > 0) { this.back -= dt; return { drive: -1, brake: 0, steer: err > 0 ? -1 : 1, reverse: true, handbrake: false }; } if (Math.abs(sp) < 0.8 && want > 2) { if ((this.stuck += dt) > 1.3) { this.stuck = 0; this.back = 1.4; } } else this.stuck = 0;
+    if (this.back > 0) { this.back -= dt; return { drive: -1, brake: 0, steer: err > 0 ? -1 : 1, reverse: true, handbrake: false }; } if (Math.abs(sp) < 0.8 && want > 2) { if ((this.stuck += dt) > 1.3) { this.stuck = 0; this.again = this.last && Math.hypot(this.last[0] - x, this.last[1] - z) < 12 ? this.again + 1 : 0; this.last = [x, z]; this.back = 1.4 + Math.min(3, this.again * 0.6); } /* further back each time it is the same wall */ } else this.stuck = 0;
     return steerTo(v, err, ld, want);
   }
 }

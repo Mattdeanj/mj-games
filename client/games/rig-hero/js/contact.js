@@ -108,7 +108,7 @@ function land(a, b, up, deep, px, pz, dx, dz, mine) {
 // meets none. Returns how hard it met the hardest, m/s.
 const TREE_BOUNCE = 0.2, TREE_RUB = 0.3;
 export function trunks(v, w) {
-  if (!w.trees) return 0;
+  if (!w.trees || v.rig.huge) return 0;      // (a giant walks through a wood as others through a field)
   const R = v.rig.w * 0.55, tx = Math.floor(v.p[0] / w.NS) + 32768, tz = Math.floor(v.p[2] / w.NS) + 32768, reach = v.L / 2 + R + 2; let most = 0;
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
     const t = w.near.get((tx + dx) * 65536 + tz + dz), a = t && w.trees.get(t); if (!a) continue;

@@ -334,7 +334,7 @@ export class Gadgets {
   update(dt) {
     const g = this.g, v = g.veh, P = g.parts, R = Math.random, m = v.m, n = this.n, ease = (a, on, r) => a + ((on ? 1 : 0) - a) * Math.min(1, dt * r);
     this.t += dt; if (this.camT > 0) this.camT -= dt;
-    if (this.sight) swing(v, g.done || g.kid ? null : g.guns().look(g.camera), dt);
+    if (this.sight) swing(v, g.done ? null : g.guns().look(g.camera), dt);
     this._fire(dt);
     if (this.time) this._time(dt);
     // the Roadster: fan rotors, skirts, the wing, and cold gas wherever a thruster is firing
@@ -460,6 +460,8 @@ export class Gadgets {
     const v = this.g.veh, T = this.tj; if (v.man) { v.man = null; this.set("fly", false); }
     if (this.time && (T.state === "gone" || T.state === "arrive")) { this.g.model.root.visible = true; T.state = "cool"; T.t = 0; T.k = 0; } if (this.time) T.armed = false;
   }
+  // Kid controls' Time button: the jump, at whatever speed the car has, and out of it no faster than a child can be driven.
+  leapNow() { const g = this.g, T = this.tj; if (!this.time || !T.ready || T.state !== "idle" || g.paused || g.done || g.busy > 0 || g.derby || g.race && g.race.holding || g.drag && g.drag.racing() || g.world.px.length < 4) return; this._jump(); T.dest.speed = Math.min(T.dest.speed, 9); }
   _jump() {
     const g = this.g, v = g.veh, w = g.world, T = this.tj, m = v.m, hd = Math.hypot(m[6], m[8]) || 1, fx = -m[6] / hd, fz = -m[8] / hd, speed = g.world.meta.paved || g.drag ? Math.max(39.3, v.speed) : 11;
     this._flash(1); this.boom(1); this._burst(900, "bandpass", 0.8, 0.5, 0.6); g.model.root.visible = false;

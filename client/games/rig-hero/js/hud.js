@@ -288,7 +288,7 @@ export class Hud {
     // Nitrous key: the ring drains while the shot burns, then fills over the minute's wait with the seconds left under
     // the name, and glows when the bottle is ready again.
     if (this.nos) { const b = this.nos, on = this.g.veh.nitro > 0, wait = !on && this.g.nosCool > 0, t = on ? Math.ceil(this.g.veh.nitro) + "s" : wait ? Math.ceil(this.g.nosCool) + "s" : "ready";
-      if (b.lastChild.textContent !== t) { b.lastChild.textContent = t; b.setAttribute("aria-label", "Nitrous, " + (on ? "burning, " + t + " left" : wait ? "ready in " + t : "ready")); }
+      if (b.children[1].textContent !== t) { b.children[1].textContent = t; b.setAttribute("aria-label", "Nitrous, " + (on ? "burning, " + t + " left" : wait ? "ready in " + t : "ready")); }
       const f = on ? this.g.veh.nitro / 6 : wait ? 1 - Math.min(60, this.g.nosCool) / 60 : 1, pc = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + "%"; if (b._pc !== pc) { b._pc = pc; b.style.setProperty("--fill", pc); }
       b.classList.toggle("burn", on); b.classList.toggle("wait", wait); b.setAttribute("aria-disabled", on || wait ? "true" : "false"); }
     if (this.rounds) { const b = this.act.form, F = this.g.veh.form, on = !!F && F.k !== F.to, pc = (on ? (F.to ? F.k : 1 - F.k) * 100 : 100).toFixed(0) + "%"; if (b._pc !== pc) { b._pc = pc; b.style.setProperty("--fill", pc); b.classList.toggle("wait", on); } }      // its ring fills as it changes

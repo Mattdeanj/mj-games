@@ -957,6 +957,7 @@ export class Forest {
           continue;
         }
       }
+      if (w.meta.look === "airfield" && tile.s[o + 2] < 40) continue;      // mown: nothing stands over the blades outside the woods
       if (a > cv[0] * (w.meta.dunes ? tile.s[o + 2] / 255 * 2 : 1) || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
       if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.14) continue;      // grass stops where the bare rock starts
       const type = cv[3] && b > 0.965 ? cv[3] : cv[b < 0.7 ? 1 : 2], h = tile.h[j * N + i];
@@ -1158,7 +1159,7 @@ const MEADOW = { reach: 46, step: 0.46, max: 30000, rows: 26 };
 export class Grass {
   constructor(scene, world, forest, view) {
     this.scene = scene; this.world = world; this.view = view; this.cx = Infinity; this.cz = Infinity; this.forest = forest;
-    this.cut = world.meta.paved && world.meta.paved.speedway ? 0.5 : 1;      // the grass beside a race track is kept mown
+    this.cut = world.meta.paved && world.meta.paved.speedway ? world.meta.look === "airfield" ? 0 : 0.5 : 1;      // the grass beside a race track is kept mown
     this.reach = GRASS_REACH; this.step = GRASS_STEP; this.max = GRASS_MAX; this.rows = Infinity;
     const R = rnd(977), parts = [];
     for (let i = 0; i < 2; i++) parts.push(upright(0.95, 0.62, i * 1.571 + R() * 0.5, 5, "#ffffff", 31 + i));
@@ -1178,7 +1179,8 @@ export class Grass {
     // The palette already accounts for the local grass colour. Reserve
     // most of the dry tips for open country, away from the ferns.
     this.dryTips = ({ forest: .20, pine: .36, sierra: .48, alpine: .32 })[this.world.meta.biome] ?? .85;
-    Object.assign(this, MEADOW); this.high = true; this.under *= 2; this.meadow = !!(this.view && this.view.pal.direct); this.cx = Infinity; this.job = null;
+    Object.assign(this, MEADOW); this.high = true; if (!this.cut) this.cut = 0.16;      // (an airfield's turf: too short to draw but on High)
+    this.under *= 2; this.meadow = !!(this.view && this.view.pal.direct); this.cx = Infinity; this.job = null;
     this.kinds = [this._mesh(plants.geo("tuft", 0), 1), this._mesh(plants.geo("clump", 1), 0.8), this._mesh(plants.geo("tuft", 2), 1.1), this._mesh(plants.groundShape("fern", 0), 0.95), this._mesh(plants.groundShape("fern", 1), 0.8)];
     this.grassKinds = 3; for (const k of this.kinds) { k.M = new Float32Array(this.max * 16); k.C = new Float32Array(this.max * 3); }
   }

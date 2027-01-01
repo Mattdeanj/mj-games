@@ -164,6 +164,13 @@ export const RIGS = [
   R("crocodile", "Crocodile", "Nile crocodile · 17 feet", { mass: 720, wb: 1.1, track: 0.7, tire: 24, tq: 52000, kw: 90, low: 1, travel: 0.3, clr: 0.2, steer: 46,
     type: "walker", vmax: 4, cg: 0.42, cd: 0.6, sharp: 0.6, hNose: 0.5, hTail: 0.5, color: "#5f5b38", fo: 1.35, ro: 1.9, w: 0.8, hood: 0.6, belt: 0.5, roof: 0.72, tab: "hero", ws: 0.3, rake: 0.4, tail: 0.3, ev: false, art: true, back: 0.4, high: 0.12, yard: true, beast: true, swims: true,
     tracks: { legs: true, hip: 0.42, hipX: 0.19, fore: 0.44, aft: 0.66, thigh: 0.25, shin: 0.25, ankle: 0.38, gait: { grip: 1.15, lie: 1, up: 0.48, down: 0.7, trot: [1.2, 2.6], duty: [0.68, 0.5], stride: [0.6, 0.3, 1.7], swing: [0.42, 0.14], stray: 0.14, high: 0.07, tread: 0.25, foot: [[-0.05, 0], [0.1, -0.06], [0.1, 0.06]], pace: 0.8, push: 0.7, hold: 0.9, pivot: 1.7, side: 0.6, right: 1.7, rise: 0.7, astern: 0.35, abeam: 0.25, face: 2.4, swim: { draft: 0.56, lift: 1.5, top: 8.2 } } }, armor: 0.3 }),
+  // The giants (the owner, 2027-01-01: a giant ape and a giant sea monster). Our own animals: js/beast-data.js. `huge`: trees do not stop them, and what they hit flies further.
+  R("tamarack", "Tamarack", "Giant mountain ape · 29 feet tall", { mass: 40000, wb: 3.9, track: 3.5, tire: 24, tq: 52000, kw: 4200, low: 1, travel: 0.5, clr: 2.9, steer: 46,
+    type: "walker", vmax: 13, cg: 4.9, cd: 1.2, sharp: 0.6, hNose: 6, hTail: 5, color: "#b9842f", fo: 2.1, ro: 1.1, w: 5.2, hood: 6.6, belt: 5.4, roof: 8.2, tab: "hero", ws: 1, rake: 0.4, tail: 0.3, ev: false, art: true, back: 11, high: 0.06, yard: true, beast: true, huge: true, swims: true,
+    tracks: { legs: true, hip: 4.9, hipX: 1.4, fore: 2.0, aft: 1.95, thigh: 2.3, shin: 2.5, ankle: 1.25, gait: { grip: 1.2, holds: 1.9, lie: 0.8, up: 3.4, down: 3.4, trot: [5, 9], duty: [0.7, 0.5], stride: [2.4, 0.5, 8.5], swing: [0.85, 0.3], stray: 0.7, high: 0.55, tread: 1.1, foot: [[-0.4, 0], [0, -0.45], [0, 0.45], [0.6, 0]], pace: 1.6, push: 0.6, hold: 0.9, pivot: 1.2, side: 0.55, right: 3.4, rise: 1.4, astern: 0.35, abeam: 0.4, face: 1.6, swim: { draft: 5.6, lift: 1.4, top: 4 } } }, armor: 0.92 }),
+  R("undertow", "Undertow", "Giant sea reptile · 84 feet long", { mass: 90000, wb: 5.2, track: 4.2, tire: 24, tq: 52000, kw: 7000, low: 1, travel: 0.5, clr: 1.7, steer: 46,
+    type: "walker", vmax: 9.5, cg: 2.9, cd: 1.1, sharp: 0.5, hNose: 4, hTail: 3, color: "#4d3f78", fo: 3, ro: 3.4, w: 4.6, hood: 4.4, belt: 3.4, roof: 4.4, tab: "hero", ws: 1, rake: 0.4, tail: 0.3, ev: false, art: true, back: 13, high: 0.1, yard: true, beast: true, huge: true, swims: true,
+    tracks: { legs: true, hip: 2.85, hipX: 1.05, fore: 2.05, aft: 3.2, thigh: 1.65, shin: 1.9, ankle: 1.1, gait: { grip: 1.15, lie: 1, up: 2.3, down: 2.6, trot: [4, 8], duty: [0.7, 0.52], stride: [2.0, 0.45, 6.5], swing: [0.8, 0.28], stray: 0.6, high: 0.4, tread: 1.1, foot: [[-0.3, 0], [0.4, -0.35], [0.4, 0.35]], pace: 1.4, push: 0.5, hold: 0.8, pivot: 0.85, side: 0.5, right: 2.4, rise: 1.4, astern: 0.35, abeam: 0.25, face: 1.15, swim: { draft: 3.9, lift: 1.5, top: 17 } } }, armor: 0.92 }),
   // The two riders (the owner, 2027-01-01: "I want you to build to horseback riders. 1 a princess and 1 a cowboy."): a horse each, with somebody in the saddle
   // (js/rider-data.js, js/rider-pose.js). 15.2 hands. Weights are horse, rider and tack; the speeds are a quarter horse's and a little under it.
   R("princess", "Princess", "A princess on a grey mare", { mass: 580, wb: 1.1, track: 0.31, tire: 24, tq: 52000, kw: 130, low: 1, travel: 0.3, clr: 0.82, steer: 46,
@@ -240,6 +247,8 @@ const SPEC = {
   "princess":         [32,   50,   55,   55,   174,  0,    1280,  "a 15.2 hand riding horse (about 1,070 lb) with a rider and a side-draped saddle; top speed a little under a quarter horse's"],
   "cowboy":           [32,   50,   55,   55,   174,  0,    1390,  "a 15.2 hand American Quarter Horse (about 1,150 lb) with a rider and a western saddle; galloping speeds up to 55 mph are claimed for the breed over a quarter mile"],
   "t-rex":            [73,   80,   65,   70,   560,  0,    19400, "FMNH PR 2081 (length 12.3 m, hips 3.7 m with flesh, 8.9 t by volume) scaled a little down; speed from Sellers and others 2017 and Dececchi and others 2020, and made quicker for the game"],
+  "tamarack":         [114,  70,   60,   70,   5630, 0,    88200, "none: this game's own animal, a great ape grown nearly five times"],
+  "undertow":         [67,   45,   50,   40,   9390, 0,    198400, "none: this game's own animal"],
   "bulldozer":        [20,   75,   60,   50,   885,  4100, 134500, "none: this game's own machine, sized like a large real one and quicker"],
   "excavator":        [22,   75,   75,   50,   700,  3300, 125700, "none: this game's own machine, sized like a large real one and quicker"],
   "kestrel": [5,80,80,80,11,100,22,"Kestrel with suit, game estimates"],
@@ -310,6 +319,8 @@ export const ENGINES = {
   "princess":         { name: "one horse", lay: "ev", legs: true, beast: true, air: "na", fuel: "apples", idle: 0, red: 9000 },
   "cowboy":           { name: "one horse", lay: "ev", legs: true, beast: true, air: "na", fuel: "oats", idle: 0, red: 9000 },
   "t-rex":            { name: "muscle", lay: "ev", legs: true, beast: true, air: "na", fuel: "meat", idle: 0, red: 9000 },
+  "tamarack":         { name: "muscle", lay: "ev", legs: true, beast: true, air: "na", fuel: "leaves", idle: 0, red: 9000 },
+  "undertow":         { name: "muscle", lay: "ev", legs: true, beast: true, air: "na", fuel: "fish", idle: 0, red: 9000 },
   "kestrel": {name:"Twin filament launchers",lay:"ev",air:"na",fuel:"electric",idle:0,red:9000},
   "meridian": {name:"Twin-bell jetpack",lay:"ev",air:"na",fuel:"electric",idle:0,red:9000},
   "apache":           { name: "two General Electric T700 turboshafts, 3,780 hp", lay: "turbine", rotor: true, air: "na", fuel: "jet", idle: 1500, red: 3000 },
@@ -408,7 +419,7 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
-  "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "t-rex", "utahraptor", "hippo", "crocodile", "princess", "cowboy", "bulldozer", "excavator", "apache", "kestrel", "coppersmith", "meridian"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
+  "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "t-rex", "utahraptor", "hippo", "crocodile", "princess", "cowboy", "tamarack", "undertow", "bulldozer", "excavator", "apache", "kestrel", "coppersmith", "meridian"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 // The garage's five tabs (the owner, 2026-12-31: a better way than off-roaders and "everything else being in more"). `tone` colours
 // the tab and the backdrop of its rigs' pictures (tools/rig-hero/cards.mjs). A rig is put in one here, or by `tab: "<id>"` on

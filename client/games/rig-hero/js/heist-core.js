@@ -290,7 +290,7 @@ export class Chase {
     else { spot(mid - gap * (room / 2 - 1.2), Math.PI / 2 + 0.1); const len = Math.min(room * 0.62, 9), c = mid + gap * (room / 2 - len / 2 - 0.6) * 0.55; b.strip = { ax: a.x - a.tz * (c - len / 2) - a.tx * 6, az: a.z + a.tx * (c - len / 2) - a.tz * 6, bx: a.x - a.tz * (c + len / 2) - a.tx * 6, bz: a.z + a.tx * (c + len / 2) - a.tz * 6 }; }
     this.blocks.push(b); this.tell("block", b);
   }
-  _parked(x, z, yaw, heavy) { const r = COPS[heavy ? "heavy" : "patrol"], L = r.wb + r.fo + r.ro, q = { block: true, kind: heavy ? "heavy" : "patrol", p: [x, this.world.coarse(x, z) + 0.6, z], v: [0, 0, 0], w: [0, 0, 0], yaw, m: [1, 0, 0, 0, 1, 0, 0, 0, 1], body: [L / 2, L / 2, r.w / 2], L, halfTrack: 0.85, cgH: 0.6, a: 9, rig: { roof: r.roof, w: r.w }, noseZ: -L / 2, tailZ: L / 2, mass: r.mass, inv: 1 / r.mass, Iy: r.mass * 2.3 }; this._turn(q); return q; }
+  _parked(x, z, yaw, heavy) { const kind = heavy ? "heavy" : Math.floor(x + z) & 1 ? "suv" : "patrol", r = COPS[kind], L = r.wb + r.fo + r.ro, q = { block: true, kind, p: [x, this.world.coarse(x, z) + 0.6, z], v: [0, 0, 0], w: [0, 0, 0], yaw, m: [1, 0, 0, 0, 1, 0, 0, 0, 1], body: [L / 2, L / 2, r.w / 2], L, halfTrack: 0.85, cgH: 0.6, a: 9, rig: { roof: r.roof, w: r.w }, noseZ: -L / 2, tailZ: L / 2, mass: r.mass, inv: 1 / r.mass, Iy: r.mass * 2.3 }; this._turn(q); return q; }
   // A tire over the spikes goes flat; it is the police's strip, so theirs do not. Tracks, legs and rotors have none to lose.
   _spikes(v) {
     if (v.tracks || this.spiked > SPIKED_S - 3) return; let n = 0; for (const b of this.blocks) { const s = b.strip; if (!s || Math.hypot(b.x - v.p[0], b.z - v.p[2]) > 16) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz;

@@ -166,7 +166,7 @@ export class RaceDay {
         .replace("#include <project_vertex>", "vec4 wc = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);\nvec3 tc = cameraPosition - wc.xyz; tc.y = 0.0; tc = normalize(tc + vec3(1e-5, 0.0, 0.0));\nfloat sx = length(instanceMatrix[0].xyz), sy = length(instanceMatrix[1].xyz);\nvec4 mvPosition = viewMatrix * vec4(wc.xyz + vec3(tc.z, 0.0, -tc.x) * position.x * sx + vec3(0.0, position.y * sy, 0.0), 1.0);\ngl_Position = projectionMatrix * mvPosition;");
     };
     this.pGeo = new THREE.PlaneGeometry(0.96, 1.92).translate(0, 0.96, 0); this.geos.push(this.pGeo);
-    this.cars = ["saloon", "suv", "pickup"].map(k => cityCar(k, this.low)); this.geos.push(...this.cars);
+    this.cars = ["saloon", "suv", "pickup"].map(k => cityCar(k, this.low)); this.full = ["saloon", "suv", "pickup"].map(k => cityCar(k, true)); this.geos.push(...this.cars, ...this.full);      // (full: for a whole car park)
     // --- the road's own figures
     const n = world.px.length, st = world.meta.pathStep, hw = this.hw = P.width / 2;
     this.kap = new Float32Array(n);      // how hard the road bends at each path point (1/m), positive toward the driver's right
@@ -211,7 +211,7 @@ export class RaceDay {
   _cars(list) {      // list: [x, z, yaw, kind, paint]; each car sits on the ground under it, leant the way the ground leans
     const w = this.world;
     for (let k = 0; k < 3; k++) { const l = list.filter(c => c[3] === k); if (!l.length) continue;
-      const im = new THREE.InstancedMesh(this.cars[k], this.mats.car, l.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(), V = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), C = new THREE.Color();
+      const im = new THREE.InstancedMesh((l.length > 8 ? this.full : this.cars)[k], this.mats.car, l.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(), V = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), C = new THREE.Color();
       l.forEach((c, i) => { const x = c[0], z = c[1], e = 1.3; N.set(w.height(x - e, z) - w.height(x + e, z), 2 * e, w.height(x, z - e) - w.height(x, z + e)).normalize(); T.setFromUnitVectors(up, N); Q.setFromAxisAngle(up, c[2]).premultiply(T);
         const y = (w.height(x - e, z) + w.height(x + e, z) + w.height(x, z - e) + w.height(x, z + e)) / 4; M.compose(V.set(x, y + 0.02, z), Q, S); im.setMatrixAt(i, M); const p = (c[5] ? PARKED : PAINT)[c[4] % PAINT.length]; im.setColorAt(i, C.setRGB(p[0], p[1], p[2])); });
       im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); this.group.add(im); }
@@ -444,7 +444,7 @@ export class RaceDay {
   _build(s) { const n = this.group.children.length; s.done = true; try { s.build(); } catch (e) { console.error(e); } s.objs = this.group.children.slice(n); }
   _release(s) {
     const own = new Set(Object.values(this.mats));
-    for (const o of s.objs || []) { this.group.remove(o); if (o.geometry && o.geometry !== this.pGeo && !this.cars.includes(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); const m = o.material; if (m && !own.has(m)) { if (m.map) m.map.dispose(); m.dispose(); } }
+    for (const o of s.objs || []) { this.group.remove(o); if (o.geometry && o.geometry !== this.pGeo && !this.cars.includes(o.geometry) && !this.full.includes(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); const m = o.material; if (m && !own.has(m)) { if (m.map) m.map.dispose(); m.dispose(); } }
     s.objs = null; s.done = false;
   }
   update(dt, x, z) {
