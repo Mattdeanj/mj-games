@@ -2489,6 +2489,21 @@ over to demolition. And then we can tailor those menus more to each of the three
 - **Memory:** a touch screen holds one main menu's picture and the garage's, a computer all of them; a drive lets every one go; Low draws one still and lets the 3D go.
 - Check: `node client/games/rig-hero/tests/menus.mjs` (`VIEW=phone|side|laptop|moves|events`). Pictures: `node tools/rig-hero/menu-shot.mjs OUT race-phone,derby-desk`.
 
+## The racing menu is the pit wall (`js/pit.js`, `js/pit-view.js`; owner, 2027-01-01: "the really clever trail menu for crawl. What can we do that's similar for the other menus?", and "great" to this one)
+- **Tracks** in the racing menu opens the crew's table: a sheet of paper for every racing map (`MAPS.race` in `js/menu-parts.js`), its outline from the same line the trail menu uses, its name, and your best time or its length. A tap brings that track up off the table as a model, with your own rig, tiny, going round it and your best time chalked at each corner (`save.sect`, the splits the game already kept). **To the grid** walks the camera to the starting grid, where a board sets the race; **Race now** skips the board.
+- **The board**: Go (race, with friends, free drive), opponents, how good, laps or how far, weather, hour. The sky, rain and snow over the grid change with it. It writes the same settings the race screen and Settings do, so nothing is set twice.
+- **List** is the plain list of events as it was; the game remembers it (`save.pitList`), and **Map** in the list goes back to the table. Without 3D it is always the list.
+- **No second 3D view.** The table is a guest in the picture that is already on the racing menu (`view.guest` in `js/event-view.js`): same canvas, same grid, same rigs. That is why it opens without a wait. `leave()` must put back all it changed (fog, sun, sky light, camera); `tests/pit.mjs` checks it.
+- Budget: under 215 draw calls and 435,000 triangles at every step. Reduced motion cuts between places and the car stands still.
+- A new racing map shows up by itself. If its name is long, give it a short one in `SHORT` in `js/pit.js`.
+- The chalk figures are Permanent Marker (Apache 2.0), digits only, inside `css/pit.css`.
+
+### Laps (`js/laps.js`)
+- A race against the computer on a paved loop can be 1, 2, 3, 5 or 10 laps, as many as fit in 42 km (`lapsFor`). Split screen, online, hill climbs, rally stages and cities stay as they were: once through.
+- The computer's drivers see the laps as one long road (`LapRoad`), so their driving is the same code. The player's place is laps done (`race.turns`) plus how far round. Going back over the line takes the lap off again, so crossing it twice is not two laps.
+- Each lap counts for your best time and corner times (`keepLap`); the end card shows the best lap.
+- Checks: `node client/games/rig-hero/tests/pit.mjs` ("Pit wall check passed."; `VIEW=phone` for one part) and `tests/laps.mjs` ("Laps check passed."). Not tried on a real phone, iPad or controller.
+
 ## The trail menu is planning a trip (2026-12-28)
 
 The owner picked three of five ideas for it: the paper map on the hood, the real trail in 3D, and the trailhead board.

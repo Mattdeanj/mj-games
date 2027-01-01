@@ -13,12 +13,14 @@ import { CITIES, money } from "./heist.js";
 import { DOORS } from "./heist-ways.js";
 import { lootOf } from "./hideout-set.js";
 import { POLICE_LEVELS } from "./police.js";
-import { eventScreen } from "./events.js";
+import { eventScreen, kindOf } from "./events.js";
 import { EventView } from "./event-view.js";
 import { fmtTime } from "./hud.js";
 import { btn, el, place as labels, swipes, tabs, tile } from "./menu-parts.js";
 import { canHost, PIT } from "./net.js";
 import { LEVELS } from "./race.js";
+import { lapsOn } from "./laps.js";
+import { openPit } from "./pit.js";
 import { place as nth } from "./race-core.js";
 import { fmtStage } from "./rally.js";
 import { RIG } from "./rigs.js";
@@ -34,8 +36,8 @@ function racing(app) {
   const S = app.save, R = app._raceSave(), T = id => app.catalog.trails.find(t => t.id === id && t.built), was = app.mode; app.mode = "race"; const last = S.race.trail && T(S.race.trail), t = last && drivable(app, last) ? last : T("k5") || app.catalog.trails.find(t => drivable(app, t)); app.mode = was;
   const won = Object.values(S.raceBest || {}).filter(b => b.pos === 1).length;
   return {
-    drive: t && { art: app.trailSrc(t), kicker: last === t ? "Race again" : "Lights out", name: t.name, sub: many(R.n, "opponent") + " · " + LEVELS[R.level].name.toLowerCase() + " · " + (R.end === "full" ? miles(t.built.length) : R.end + "\u00a0race"), go: "Race", fn: () => { app.mode = "race"; app.drive(t.id); } },
-    spots: [["tracks", "Events", "Pick how and where to race", () => eventScreen(app)], ["rivals", "Opponents", many(R.n, "computer rig") + ", " + LEVELS[R.level].name.toLowerCase(), () => app.raceScreen()], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("race", () => app.home())],
+    drive: t && { art: app.trailSrc(t), kicker: last === t ? "Race again" : "Lights out", name: t.name, sub: many(R.n, "opponent") + " · " + LEVELS[R.level].name.toLowerCase() + " · " + (R.end !== "full" ? R.end + "\u00a0race" : kindOf(t.id) === "circuit" && lapsOn(R.laps, t.built.length) > 1 ? lapsOn(R.laps, t.built.length) + "\u00a0laps" : miles(t.built.length)), go: "Race", fn: () => { app.mode = "race"; app.drive(t.id); } },
+    spots: [["tracks", "Tracks", "The maps on the pit wall", () => S.pitList ? eventScreen(app) : openPit(app)], ["rivals", "Opponents", many(R.n, "computer rig") + ", " + LEVELS[R.level].name.toLowerCase(), () => app.raceScreen()], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("race", () => app.home())],
       ["friends", "Friends", "Online or split screen", () => { if (t && canHost(t.id)) app.hostPick = t.id; app.onlineSheet(); }], ["records", "Records", won ? many(won, "win") : "Nothing won yet", () => records(app)]],
     more: [["free", "Free drive", "No clock, nobody to beat", () => eventScreen(app, "free")]], moreName: "More ways to race"
   };

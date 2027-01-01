@@ -47,6 +47,7 @@ import { HUNT_LEVELS } from "./hunted.js";
 import { openHome } from "./home.js";
 import { arenaSheet, gameSheet, openEvent } from "./menus.js";
 import { eventScreen } from "./events.js";
+import { keepLap } from "./laps.js";
 import { mapsOf, menuOf, tile } from "./menu-parts.js";
 
 // which part of the rig each row of mods is about (the bays of js/garage-view.js)
@@ -166,7 +167,7 @@ class App {
   }
   // How many rivals this screen can hold: eleven on a computer, seven on a phone or tablet, five with two drivers on one screen.
   maxRivals(split) { return split ? SPLIT_RIVALS : POCKET ? POCKET_RIVALS : MAX_RIVALS; }
-  raceSetup(split) { const R = this._raceSave(); return { level: R.level, end: R.end, mem: this.save.rivals, cars: R.cars.slice(0, Math.min(R.n, this.maxRivals(split))).map(c => ({ rig: c.rig, who: c.who, gear: this.buildOf(c) })) }; }
+  raceSetup(split) { const R = this._raceSave(); return { level: R.level, end: R.end, laps: R.laps, mem: this.save.rivals, cars: R.cars.slice(0, Math.min(R.n, this.maxRivals(split))).map(c => ({ rig: c.rig, who: c.who, gear: this.buildOf(c) })) }; }
   // The race screen's rows about the rivals: how many, and a card for each with its driver, its rig and what is between you.
   _rivalsPick(R, pick, split) {
     const top = this.maxRivals(split), n = Math.min(R.n, top), opts = Array.from({ length: top }, (_, k) => k + 1);
@@ -256,7 +257,7 @@ class App {
     if (t && placeIn(this.catalog, t)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build().join(",")).split(",").filter(Boolean));
     this.home();
   }
-  show(...nodes) { this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
+  show(...nodes) { this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "pit", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
   // A long screen scrolled down: its Back key and its name come along, on a slim bar at the top. They went off with the heading, and
   // on a phone held sideways that was a dozen swipes back up to leave (there is no browser back in the home-screen app).
   _stickBack(s) {
@@ -357,7 +358,8 @@ class App {
     const nodes = [bar,
       this._rivalsPick(R, pick, split),
       pick("Difficulty", LV[R.level], Object.values(LEVELS).map(l => [l.id, l.name, "all of them"]), R.level, v => { R.level = v; }),
-      pick("Length", "Ends " + ENDS[R.end][1] + ". A trail too short for this runs to its end.", Object.keys(ENDS).map(k => [k, ENDS[k][0], k === "full" ? "all of it" : "race"]), R.end, v => { R.end = v; })];
+      pick("Length", "Ends " + ENDS[R.end][1] + ". A trail too short for this runs to its end.", Object.keys(ENDS).map(k => [k, ENDS[k][0], k === "full" ? "all of it" : "race"]), R.end, v => { R.end = v; }),
+      ...(R.end === "full" && !split ? [pick("Laps", "How often round, on a circuit. A long one takes fewer.", [1, 2, 3, 5, 10].map(n => [n, String(n), n === 1 ? "lap" : "laps"]), R.laps || 1, v => { R.laps = v; })] : [])];
     const list = el("div", "race-cars");
     if (!split) {
       const r = RIG[this.save.rig], card = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy";
@@ -1083,9 +1085,9 @@ class App {
     const dl = el("dl", "result"), row = (a, b, cls) => { dl.append(el("dt", cls, a), el("dd", cls, b)); };
     R.rows.forEach((q, k) => { row(place(k + 1) + " · " + q.name + (q.me || !q.rig ? "" : ""), q.done ? fmtTime(q.time) : (q.behind >= 320 ? (q.behind / 1609.34).toFixed(1) + " mi" : Math.round(q.behind * 3.281 / 50) * 50 + " ft") + " to go", q.me ? "total" : "");
       const why = [q.me || q.who ? this.rigName(q.rig) : "", q.wrecked ? "you wrecked them" + (q.wrecked > 1 ? " " + q.wrecked + " times" : "") + ", and they will remember" : "", q.resets ? "put back on the trail " + q.resets + (q.resets === 1 ? " time" : " times") : "", q.spotted ? "spotted through " + q.spotted : ""].filter(Boolean).join(" · "); if (why) dl.append(el("dd", "why", why)); });
-    if (counts && !R.online && !R.pair && R.fin >= r.length - 12 && !r.kid) { const b = this.save.best[key]; if (!b || !b.time || r.time < b.time) { this.save.best[key] = { time: Math.round(r.time), rig: r.rig }; this.persist(); } }      // the whole of it, against rivals: as good a time as one alone
+    if (counts && !R.online && !R.pair && R.fin >= r.length - 12 && !r.kid) { if (!(R.laps > 1)) keepLap(this.save, key, r.rig, r.time, r.splits); this.persist(); }      // the whole of it, against rivals: as good a time as one alone
     const head = r.skipped ? "Over the line" : R.pos === 1 ? "You won" : "You finished " + place(R.pos);
-    const sub = (R.pair ? LEVELS[R.level].name + " · you, " + this.seat.other + " and " + R.rivals + (R.rivals > 1 ? " opponents" : " opponent") : this.seat ? "Race against " + this.seat.other : R.online ? "Race with friends" : LEVELS[R.level].name + " · " + (R.of - 1) + (R.of > 2 ? " opponents" : " opponent")) + " · " + (R.fin / 1609.34).toFixed(1) + " miles" + (r.skipped ? " · " + (r.kid ? "Kid controls were on" : "you skipped ahead") + ", so this one is not counted" : "");
+    const sub = (R.pair ? LEVELS[R.level].name + " · you, " + this.seat.other + " and " + R.rivals + (R.rivals > 1 ? " opponents" : " opponent") : this.seat ? "Race against " + this.seat.other : R.online ? "Race with friends" : LEVELS[R.level].name + " · " + (R.of - 1) + (R.of > 2 ? " opponents" : " opponent")) + " · " + (R.laps > 1 ? R.laps + " laps, " : "") + (R.fin / 1609.34).toFixed(1) + " miles" + (R.laps > 1 ? " · best lap " + fmtTime(R.best) : "") + (r.skipped ? " · " + (r.kid ? "Kid controls were on" : "you skipped ahead") + ", so this one is not counted" : "");
     this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, head), el("p", "sub", sub), dl,
       (() => { const row2 = el("div", "row"); row2.append(btn("Race again", "key-amber", () => { if (R.pair) return this.seat.again(); if (R.online) return this.game.race.press(); this.closeSheet(); this.drive(r.trail); }), wayBack(btn(this.seat ? "End split screen" : R.online ? "Leave the room" : "Change the race", "", () => { if (this.seat) return this.leave(); this.closeSheet(); const on = R.online; const menu = this.place !== "crawl"; this.quit(); if (!on && !menu) this.raceScreen(); }), !this.seat && !R.online)); return row2; })(), ...(this.net ? [this._nextRow()] : []));
   }
@@ -1098,13 +1100,8 @@ class App {
     const t = this.catalog.trails.find(x => x.id === r.trail), best = this.save.best[r.trail], l = this._log(r.trail), fx = flexOf(r.trail);
     // a run with a skip in it is not a time: the obstacles driven clean still count
     const isBest = !r.skipped && (!best || !best.time || r.time < best.time);
-    if (isBest) this.save.best[r.trail] = { time: Math.round(r.time), rig: r.rig };
     // a circuit lap keeps its splits: the best lap's own (to race against next time) and the fastest ever through each part
-    let parts = null;
-    if (r.splits && !r.skipped) { const all = this.save.sect || (this.save.sect = {}), old = all[r.trail], had = old && old.length === r.splits.length;
-      let fast = 0; const gold = r.splits.map((x, i) => { if (!had || x < old[i]) { fast++; return x; } return old[i]; });
-      all[r.trail] = gold; if (isBest) this.save.best[r.trail].splits = r.splits;
-      parts = { n: r.splits.length, fast: had ? fast : -1, ideal: gold.reduce((a, b) => a + b, 0) }; }
+    const parts = r.skipped ? null : keepLap(this.save, r.trail, r.rig, r.time, r.splits).parts;
     if (!r.skipped) { l.runs++; if (!(l.rigs[r.rig] <= r.time)) l.rigs[r.rig] = Math.round(r.time); if (r.ci && !(l[fx] && l[fx].ci <= r.ci)) l[fx] = { ci: r.ci, rig: r.rig }; }
     const said = q => q.got + " out of " + q.of + (q.plus ? ", plus " + q.plus + " bonus" : ""), was = r.score && l.score, isTop = r.score && !r.kid && !(was && was.got + was.plus >= r.score.got + r.score.plus); if (isTop) l.score = { ...r.score, rig: r.rig };
     this.persist();

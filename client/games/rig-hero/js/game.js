@@ -420,7 +420,7 @@ export class Game {
   start(quiet) {
     this.running = true; this.last = performance.now();
     const m = this.world.meta; this.setKid(!!this.settings.kid); if (quiet) return void requestAnimationFrame(this._frame);
-    if (this.race && this.race.setup) { this.race.begin(); this.hud.flash("Race · " + m.name, "Lights, then go. First to the finish " + (this.race.fin >= (this.world.finishS || this.world.length) - 9 ? "at the end of the trail" : "gate, " + ((this.race.fin - (this.world.startS || 0)) / 1609.34).toFixed(1) + " miles on")); }
+    if (this.race && this.race.setup) { this.race.begin(); this.hud.flash("Race · " + m.name, "Lights, then go. " + (this.race.road ? this.race.laps + " laps, first over the line." : "First to the finish " + (this.race.fin >= (this.world.finishS || this.world.length) - 9 ? "at the end of the trail" : "gate, " + ((this.race.fin - (this.world.startS || 0)) / 1609.34).toFixed(1) + " miles on"))); }
     else if (this.heist) this.heist.begin(); else if (this.hunted) this.hunted.begin();
     else if (this.jobs) this.hud.flash(this.net ? "Recovery jobs together" : "Recovery jobs", m.name + " · " + this.jobs.list.length + (this.jobs.list.length > 1 ? " rigs to pull out" : " rig to pull out"));
     else if (this.derby) { if (!this.net) this.hud.flash("Demolition derby", this.derby.slogan); }
@@ -510,7 +510,8 @@ export class Game {
     this.pi = w.stayOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); let off = this.offRoad = w.nd;
     if (w.cut) { this.obCut = true; this.skipped = true; }      // it drove on past a loop of the route: what stands in the loop was not driven
     if (off < 30 || this.play) this.s = w.ns;
-    if (this.cruise && w.meta.paved && w.meta.paved.loop && off < 30) { const o = w.pathAt(this.s, this._co || (this._co = {})), on = Math.sin(v.heading()) * o.hx - Math.cos(v.heading()) * o.hz; const L = w.lapL || w.length, to = s => { this.s = Math.max(0, Math.min(w.length, s)); this.pi = 0; while (this.pi < w.ps.length - 1 && w.ps[this.pi] < this.s) this.pi++; }; if (this.s > w.length - 5 && on > 0) { to(this.s - L); this.secNext = 0; } else if (this.s < 3 && on < 0 && v.fwdSpeed > 0.5) to(this.s + L); }      // free drive: round and round, either way
+    if (this.cruise && w.meta.paved && w.meta.paved.loop && off < 30) { const o = w.pathAt(this.s, this._co || (this._co = {})), on = Math.sin(v.heading()) * o.hx - Math.cos(v.heading()) * o.hz; const L = w.lapL || w.length, to = s => this.along(s); if (this.s > w.length - 5 && on > 0) { to(this.s - L); this.secNext = 0; } else if (this.s < 3 && on < 0 && v.fwdSpeed > 0.5) to(this.s + L); }      // free drive: round and round, either way
+    if (this.race && this.race.road) this.race.around();
     // turned round and driving the trail back: how far, up to BACK_M (Back to trail then sets the rig down facing that way)
     if (off < 8 && !this.play && v.fwdSpeed > 0.5) { const o = w.pathAt(this.s, this._bo || (this._bo = {})), h = v.heading(), on = Math.sin(h) * o.hx - Math.cos(h) * o.hz; if (Math.abs(on) > 0.5) this.backM = Math.max(0, Math.min(BACK_M, this.backM - Math.sign(on) * v.fwdSpeed * dt)); }
     if (w.pit) { const o = this._pitS(); if (o >= 0) { this.s = o; this.pi = Math.min(w.px.length - 1, Math.round(o / w.meta.pathStep)); off = 0; } }
@@ -556,7 +557,7 @@ export class Game {
     if (this.rally && !brawl) this.rally.update(dt);
     if (this.drag) { if (!brawl) this.drag.update(dt); }
     else if (this.arena) this.arena.update(dt);
-    else if (!this.done && !brawl && !this.play && !this.heist && !this.hunted && !this.cruise && this.s >= (this.race && this.race.finish || w.finishS)) this._finish();
+    else if (!this.done && !brawl && !this.play && !this.heist && !this.hunted && !this.cruise && (this.race && this.race.road ? this.race.at >= this.race.fin - 1e-6 : this.s >= (this.race && this.race.finish || w.finishS))) this._finish();
     // the ground under the hands (feel.js): a controller if there is one in use, else a phone that can vibrate
     this.feel.quiet = !!(this.input.pads && this.input.pads.connected) || !!this.done;
     this.feel.step(v, dt, !v.ev && v.rpm > 0.985 && Math.abs(inp.drive) > 0.5);
@@ -1292,20 +1293,26 @@ export class Game {
   // keeps its own splits). A lap with a skip or a change of rig in it is not timed. Returns "" when there is nothing to say.
   _split(j) {
     const sp = this.splits || (this.splits = []), t0 = this.splitT || 0;
-    sp[j] = this.clock - t0; this.splitT = this.clock;
+    const on = this.clock - (this.lap0 || 0); sp[j] = this.clock - t0; this.splitT = this.clock;
     if (this.skipped || this.drag) return "";
     const sv = this.app.save || {}, ref = sv.best && sv.best[this.trailId] && sv.best[this.trailId].splits, gold = sv.sect && sv.sect[this.trailId];
     let note = " · " + sp[j].toFixed(1) + " s";
     if (gold && gold[j] > 0 && sp[j] < gold[j]) note += " (fastest)";
     if (ref && ref.length > j) { let was = 0, ok = true; for (let k = 0; k <= j; k++) { if (!(ref[k] > 0) || sp[k] === undefined) ok = false; was += ref[k]; }
-      if (ok) { const d = this.clock - was; note += " · " + (d < 0 ? "−" : "+") + Math.abs(d).toFixed(1) + " vs best lap"; } }
+      if (ok) { const d = on - was; note += " · " + (d < 0 ? "−" : "+") + Math.abs(d).toFixed(1) + " vs best lap"; } }
     return note;
   }
+  // The lap is over: what each part of it took, or null if one of them was not driven.
+  lapSplits() {
+    if (!this.world.sections || this.drag || this.rally) return null;
+    const n = this.world.sections.length; this._split(n - 1); const sp = this.splits; if (sp.length !== n) return null; for (let k = 0; k < n; k++) if (!(sp[k] >= 0)) return null; return sp.map(x => Math.round(x * 10) / 10);
+  }
+  // Another place on the line for a rig that has not moved: where a track's end meets its beginning.
+  along(s) { const w = this.world; this.s = Math.max(0, Math.min(w.length, s)); this.pi = 0; while (this.pi < w.ps.length - 1 && w.ps[this.pi] < this.s) this.pi++; }
   _finish() {
     this.done = true;
     if (this.race && this.race.on) this.race.crossed();
-    let splits = null;
-    if (this.world.sections && !this.drag && !this.rally) { const n = this.world.sections.length; this._split(n - 1); const sp = this.splits; let ok = sp.length === n; for (let k = 0; k < n; k++) if (!(sp[k] >= 0)) ok = false; if (ok) splits = sp.map(x => Math.round(x * 10) / 10); }
+    const splits = this.race && this.race.road ? null : this.lapSplits();      // (laps: each was kept as it ended)
     this.result = { heist: this.heist ? this.heist.result() : null, hunted: this.hunted ? this.hunted.result() : null, jobs: this.jobs ? this.jobs.result() : null, race: this.race && this.race.state === "over" ? this.race.result() : null, trail: this.trailId, rig: this.rig.id, ci: ["race", "heist"].includes(menuOf(this.trailId)) ? INDEX.race.stats(this.rig, [...this.gear]).score : this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, kid: !!this.kidRun, time: this.clock, resets: this.resets, length: this.world.startS ? this.world.finishS - this.world.startS : this.world.length, obstacles: this.world.obstacles.length, score: this.scoring() ? this.card.total() : null, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length, splits, rally: this.rally ? this.rally.result() : null };
     if (this.net && !this.jobs && !this.raceSetup) this.net.event("finish", { n: [Math.round(this.clock), this.skipped ? 1 : 0] });
     const r = this.result; setTimeout(() => { if (this.done && this.result === r && !this.gone) this.app.finished(r); }, 1600);      // (not when a new race or the next trail has begun by then)

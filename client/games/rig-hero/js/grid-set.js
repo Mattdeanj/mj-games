@@ -85,7 +85,7 @@ export function gridSet(view) {
   put0(K, { roughness: 0.72 }); put0(steel, { roughness: 0.34, metalness: 0.55 }); G.add(glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
   const warm = new THREE.PointLight("#ffe2bd", 30, 15, 1.7); warm.position.set(-5.3, 2.8, 1.5); G.add(warm); const red = new THREE.PointLight("#ff3020", 0, 22, 1.5); red.position.set(2, 4.6, GANTRY - 5); if (!lite) G.add(red);
   return {
-    group: G, own, yaw: [0.25, 0.44], rival: [2.5, 5.1, 0], hold: [],
+    group: G, own, floor, yaw: [0.25, 0.44], rival: [2.5, 5.1, 0], hold: [],
     marks: { tracks: V(-0.5, top - 0.5, GANTRY - 0.6), rivals: V(2.5, 1.9, 5.1), garage: V(WALL + 0.2, doorH * 0.62, 9.6), friends: V(WALL - 0.5, doorH + 2.3, 11.5), records: V(tx, 6.6, tz - 0.5) },
     sky: ["#070b18", "#26355c", "#1a1d23"], fog: ["#1b2540", 45, 170], sun: { color: "#e6eeff", k: 2.5, dir: [0.62, 1, -0.5] }, hemi: ["#8fa8dc", "#3a3532", 0.75],
     lamps: [[16, 3, 6, 12, -4, 8, "#e6eeff"], [3, 16, -12, 3, 3, 3.4, "#ffe4c4"], [18, 2, 18, 10, 6, 4, "#dfe8ff"], [8, 1.2, 3, 6, 18, 2.4, "#ff5a48"], [10, 2, 2, 4, -18, 1.6, "#9fb4e0"]],
