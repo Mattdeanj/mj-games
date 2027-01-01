@@ -38,6 +38,8 @@ const SCENES = [
   ["monaco-f1", "?trail=k5&mode=race&rig=red-bull-rb1&gear=nitrous,thrusters"],
   ["arena", "?trail=k4&rig=grave-digger&gear=nitrous"],
   ["derby", "?trail=k4&mode=derby&rig=tumbler&gear=nitrous"],      // the damage picture, how many are left, and the weapons
+  ["kestrel", "?trail=k20&rig=kestrel&gear=tow-strap&convoy=ford-bronco"],      // his own keys stand where the pedals would
+  ["kestrel-derby", "?trail=k4&mode=derby&rig=kestrel"],
   ["damage", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,nitrous,thrusters,tow-strap&hurt"],      // the Damage switch on, and the rig hurt: the damage picture and the Repair key
   ["damage-arena", "?trail=k4&rig=grave-digger&gear=nitrous&hurt"],
   ["raceday", "?trail=k7&rig=audi-quattro-s1&gear=nitrous"],
@@ -110,6 +112,7 @@ const measure = (st) => {
     if (+cs.opacity < 0.05) return; boxes.push({ n: as || name(e), e, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, soft: cs.pointerEvents === "none" }); };
   const walk = box => { for (const e of box.children) {
     if (/^(timeflash|playlist|dragslip)$/.test(e.classList[0])) continue;      // a flash over the whole view, and a list and a time slip that open over it
+    if (e.classList[0] === "web-aim") continue;      // the dot on the building Kestrel would catch: a mark in the scene, drawn behind the whole HUD
     if (/^hud-(top|msg|l|r|feet)$/.test(e.classList[0])) walk(e); else add(e);
   } };
   walk(root);

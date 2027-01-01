@@ -211,6 +211,8 @@ export class Streets {
     this.free = roadIndex(city.data);
     this.cells = new Map();
     this.spots = [];
+    // What a climber has to go round: [x, z, nx, nz, half its width, how far out, foot, head]
+    this.ledges = [];
     const load = (name) => {
       const url = new URL("../textures/high/" + name + ".webp", import.meta.url).href;
       const t = POCKET ? fetchSmall(new T.Texture(), url, 1024) : new T.TextureLoader().load(url);
@@ -357,17 +359,20 @@ export class Streets {
           B(a - len / 2, 2.7, 0.48, w * 0.9, 0.065, 1.07, cloth, 0.33);
           B(a - len / 2, 2.45, 0.97, w * 0.9, 0.18, 0.055, cloth);
           B(a - len / 2, 2.37, 0.98, w * 0.9, 0.025, 0.06, 0xe5c999);
+          this.ledges.push([X, Z, nx, nz, w * 0.45, 1.02, y + 2.3, y + 2.95]);
         }
         if (b.o || b.m || i !== Math.floor(n / 2) || !((s === 2 && b.c % 4 === 0) || (s === 4 && b.c % 2))) continue;
         for (let k = 1; k <= 5 && k * dy + 2.7 < H; k++) {
           const u = a - len / 2,
             v = k * dy + 0.62;
           B(u, v, 0.5, 2.13, 0.1, 1, metal);
+          this.ledges.push([X, Z, nx, nz, 1.07, 1.03, y + v - 0.05, y + v + 0.98]);
           B(u, v + 0.94, 1, 2.13, 0.06, 0.055, metal);
           for (let j = -5; j <= 5; j++) B(u + j * 0.2, v + 0.47, 1, 0.031, 0.94, 0.031, metal);
           for (const side of [-1, 1]) B(u + side, v + 0.94, 0.5, 0.055, 0.06, 1, metal);
           if (s === 2 && k > 1) {
             for (const j of [-0.26, 0.26]) B(u + 0.65 + j, v - dy / 2, 0.6, 0.05, dy, 0.05, metal);
+            this.ledges.push([X + nz * 0.65, Z - nx * 0.65, nx, nz, 0.3, 0.65, y + v - dy, y + v]);
             for (let j = 1; j <= 11; j++) B(u + 0.65, v - (j * dy) / 12, 0.6, 0.53, 0.04, 0.04, metal);
           }
         }

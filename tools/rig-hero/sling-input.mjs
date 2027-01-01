@@ -6,10 +6,11 @@ import {RIG} from "../../client/games/rig-hero/js/rigs.js";
 import {Vehicle} from "../../client/games/rig-hero/js/physics.js";
 import {Damage} from "../../client/games/rig-hero/js/derby-core.js";
 import {buildKestrel} from "../../client/games/rig-hero/js/sling-model.js";
-class Element extends EventTarget{
+class Element extends EventTarget{classList={add(){}};
   style={setProperty(){}};
   children=[];
   append(el){this.children.push(el);}
+  prepend(el){this.children.unshift(el);}
   setPointerCapture(){}
   remove(){}
   getBoundingClientRect(){return {left:0,top:0,width:390,height:844};}
@@ -20,15 +21,15 @@ globalThis.matchMedia=()=>({matches:false});
 for(const aspect of [390/844,844/390]){
   const world={height:()=>0,normal:(x,z,n)=>{n[0]=n[2]=0;n[1]=1;}};
   const veh=new Vehicle(RIG.kestrel,new Set(),world);veh.place(0,0,0);
-  const el=()=>new Element(),canvas=el(),hud={fingers:true,root:el(),tele:el(),dash:{el:el()},dashShow:el(),touchEls:[el(),el()]};
+  const el=()=>new Element(),canvas=el(),hud={fingers:true,root:el(),tele:el(),dash:{el:el()},dashShow:el(),touchEls:[el(),el()],feet:el(),act:{camera:el()}};
   const g={veh,world,hud,input:{keys:new Set()},app:{canvas},camera:new T.PerspectiveCamera(),scene:new T.Scene(),model:buildKestrel(veh),settings:{},camYaw:0,_rigs:()=>[veh],sound:{}};
   const ctrl=new SlingPlay(g),inp={way:{x:0,y:1}};
   const read=()=>{ctrl.read(.016,inp);return inp.sling;};
   ctrl.camera(.016,true,aspect);assert(g.camera.matrixWorld.elements.every(Number.isFinite));
   const [snare,bomb,jump,dodge,left,right]=ctrl.box.children;
-  veh.tracks.ride={};read();assert.equal(dodge.style.display,"none");
+  const car=veh.tracks.ride={};read();assert.equal(dodge.textContent,"Rip");assert(car.ridden);
   ctrl.buttons.melee.onpointerdown({pointerId:9});assert(read().melee);
-  veh.tracks.ride=null;assert(!read().melee);assert.equal(ctrl.buttons.melee.style.display,"none");
+  veh.tracks.ride=null;assert(read().melee,"Punch works on the ground too");ctrl.buttons.melee.onpointerup();assert(!read().melee);assert.equal(dodge.textContent,"Flip");assert(!car.ridden);
   left.onpointerdown({pointerId:1});right.onpointerdown({pointerId:2});jump.onpointerdown({pointerId:3});
   assert(read().left && read().right && read().jump);left.onpointerup();assert(!read().left && read().right);right.onpointerup();jump.onpointerup();
   const event=(type,x,id=4)=>canvas.dispatchEvent(Object.assign(new Event(type),{clientX:x,clientY:250,pointerType:"touch",pointerId:id}));

@@ -149,7 +149,7 @@ export function buildKestrel(v,low=false){
   // the pelvis before the knee leads the foot into the next step.
   const ease=x=>{x=min(1,max(0,x));return x*x*(3-2*x);};
   const mix=(a,b,t)=>a+(b-a)*t;
-  let motion=0,groundBlend=0;
+  let motion=0,groundBlend=0,tilt=0,nose=0;
   function stride(l,cycle,speed,walk,run,sprint,brace){
     const {leg,knee,foot,s}=l;
     const length=cycleLength(speed);
@@ -194,15 +194,22 @@ export function buildKestrel(v,low=false){
   function sync(){
     const t=v.time||0,S=v.tracks,dt=prev<0?1:max(0,t-prev),blend=1-Math.exp(-19*dt);prev=t;
     const pose=(b,x,y=0,z=0)=>b.quaternion.slerp(Q.setFromEuler(E.set(x,y,z,"XYZ")),blend);
-    root.position.fromArray(v.p);root.quaternion.fromArray(v.q);body.position.y=-v.cgH;
-    const wall=S.wall,air=!S.ground&&!wall,ground=!wall&&!air&&!S.flip,phase=S.phase;
+    root.position.fromArray(v.p);root.quaternion.fromArray(v.q);
+    // Along a wall he runs with his feet on it, leaning out over the street. Diving, he goes where he is falling, head first.
+    const W=S.wallrun,side=W?W.side||(W.nx*cos(S.yaw)+W.nz*sin(S.yaw)<0?1:-1):0;
+    tilt+=(side*.85-tilt)*blend;nose+=((S.dive?-PI/2-Math.atan2(-v.v[1],Math.hypot(v.v[0],v.v[2])):0)-nose)*(1-Math.exp(-9*dt));
+    body.rotation.z=tilt;body.position.set(sin(tilt)*v.cgH,-cos(tilt)*v.cgH,0);
+    const sitting=!!S.perch&&!(S.perch.t<1);
+    const wall=S.wall,air=!S.ground&&!wall&&!W,ground=!wall&&!air&&!S.flip,phase=S.phase;
     const riding=S.ride||S.onRoof;
-    const slam=riding&&S.punch>0?sin(PI*S.punch/.41):0;
-    const speed=riding?0:min(12,Math.hypot(v.v[0],v.v[2]));
+    const rip=S.rip>0?sin(PI*S.rip/.5):0,slam=riding&&S.punch>0?sin(PI*S.punch/.41):rip*.9;
+    // On the ground: a straight right, feet planted against a charge, or a car on the end of both webs.
+    const jab=!riding&&!wall&&S.punch>0?sin(PI*min(1,S.punch/.41)):0,firm=!riding&&S.brace?1:0,haul=S.haul||S.swinging;
+    const speed=riding||sitting?0:min(12,Math.hypot(v.v[0],v.v[2]));
     motion+=((ground?speed:0)-motion)*(1-Math.exp(-dt*20));
     const walk=ease(motion/1.2),run=ease((motion-1.55)/2.3),sprint=ease((motion-7)/5);
     groundBlend=ground?min(1,groundBlend+dt*10):0;
-    const brace=ground?max(S.charge,S.land*2,riding?.66+.34*slam:0):0,kick=S.kick>0,fly=S.burst>0;
+    const brace=ground?sitting?1.5+.1*S.charge:max(S.charge,S.land*2,riding?.66+.34*slam:0,firm*.8,haul?.55:0,jab*.3):0,kick=S.kick>0,fly=S.burst>0;
     const move=walk*(1-brace),breath=sin(t*2.25);
     // Lead the shorter support phase and account for arm smoothing at speed.
     const strideBeat=cos(phase+.32+1.11*run+.22*sprint);
@@ -212,16 +219,17 @@ export function buildKestrel(v,low=false){
     const runHeight=.887-.048*cos(phase*2-1.32);
     const height=ground?mix(.936+.003*breath,mix(walkHeight,runHeight,run),move)-.29*brace-.115*slam:.96;
     hip.position.y+= (height-hip.position.y)*(ground?groundBlend:blend);
-    hip.rotation.x=S.flip>0?2*PI*S.flip/.52:0;
+    hip.rotation.x=(S.flip>0?2*PI*S.flip/.52:0)+nose;
     const lean=move*(.075+.16*run+.095*sprint);
     const twist=ground?mix(.105,-strideBeat*(.14+.13*run),move):0;
-    pose(spine,wall?-.21:kick?.45:fly?-1.04:riding?-.65-1.0*slam:-.05-lean-.59*brace+.012*breath+(S.hurt||0),twist,ground?-.027*(1-move)+.035*move*sin(phase):0);
-    pose(head,wall?.18:kick?-.32:fly?.72:riding?.39:.05+lean*.84+.32*brace,-twist*.87+.046*sin(t*1.6)*(1-walk));
+    pose(spine,wall?-.21:S.dive?-.08:sitting?-.78+.02*breath:kick?.45:fly?-1.04:riding?-.65-1.0*slam:firm?-.5:haul?.12:-.05-.32*jab-lean-.59*brace+.012*breath+(S.hurt||0),twist+.55*jab+.5*rip,ground?-.027*(1-move)+.035*move*sin(phase):0);
+    pose(head,wall?.18:S.dive?.5:sitting?.62:kick?-.32:fly?.72:riding?.39:.05+lean*.84+.32*brace,-twist*.87+.046*sin(t*1.6)*(1-walk));
     for(const [i,l] of sides.entries()){
-      const {arm,elbow,hand,leg,knee,foot,s}=l,f=s*sin(phase),w=S.web[i];
+      const {arm,elbow,hand,leg,knee,foot,s}=l,f=s*sin(phase),w=S.web[i]||S.haul&&{point:S.haul.p};
       let thigh=.12,bend=-.24;
       if(air){thigh=.44+s*.46+.28*sin(t*4);bend=-.74-.31*s;}
       if(fly){thigh=-.98+.29*s;bend=-.39;}
+      if(S.dive){thigh=-.12-.1*s;bend=-.16-.12*s;}
       if(kick){thigh=1.4+s*.19;bend=s>0?-.12:-.87;}
 
       if(wall){
@@ -243,12 +251,23 @@ export function buildKestrel(v,low=false){
         pose(elbow,.08);
       }else{
         const shot=i===1 && S.fire>0,throwing=S.throwTime>0;
-        if(kick){
+        if(sitting&&!shot&&!throwing){
+          // One hand down between his feet, the other on his knee.
+          if(i)plant(arm,elbow,.03,-v.cgH+.07,-.24,s,true,blend);else{pose(arm,.55,0,s*.2);pose(elbow,.75);}
+        }else if(S.dive&&!shot){
+          pose(arm,-.5,0,s*.36);pose(elbow,.12);
+        }else if(kick){
           pose(arm,-.93+s*.48,s*.4,s*.75);
           pose(elbow,.94+s*.24);
         }else if(riding&&!shot&&!throwing){
           pose(arm,i?.16+1.43*slam:.78-.58*slam,s*.14,s*(i?.25:.61));
           pose(elbow,i?1.44-1.4*slam:.53);
+          if(rip){pose(arm,.5+1.5*rip,s*.14,s*.32);pose(elbow,.9-.7*rip);}
+        }else if(firm&&!shot&&!throwing){
+          // Both palms out in front.
+          pose(arm,1.5,s*.1,s*.14);pose(elbow,.34);
+        }else if(jab&&!shot&&!throwing){
+          pose(arm,i?.3+1.25*jab:.5,s*.1,s*.16);pose(elbow,i?1.5-1.42*jab:1.5);
         }else if(ground&&!shot&&!throwing){
           const swing=s*strideBeat;
           const elbowBend=.28+move*(.15+run*.92+.12*sprint)-.21*move*swing;
