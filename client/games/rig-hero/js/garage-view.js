@@ -59,7 +59,7 @@ export class GarageView {
   // got ready out of sight (`ahead`), and `open` puts it on the screen. place: the main menu whose garage it is; `dress` changes it.
   constructor(host, { quality = "medium", clear = null, place = "crawl" } = {}) {
     this.high = quality === "high"; this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear || (() => [0, 0, host.clientWidth, host.clientHeight]);
-    const r = this.renderer = borrow(), c = this.canvas = r.domElement; c.className = "rig-live"; c.setAttribute("role", "img"); c.hidden = true;
+    const r = this.renderer = borrow("rig-live"), c = this.canvas = r.domElement; c.className = "rig-live"; c.setAttribute("role", "img"); c.hidden = true;
     r.debug.checkShaderErrors = false;      // asking makes the browser wait for each one
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;      // drawn again only when something has moved

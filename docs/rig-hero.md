@@ -390,6 +390,18 @@ filled the phone. Counted on Medium at a phone's size, in a headless browser (wh
 - `sky.dispose` lets go of the sun and its shadow, and of the sky's reflection whole (disposing a render target's texture frees nothing).
 - **The rigs of one drive share the studio probe** (`shareKit` in `js/rig-model.js`, `game.kit`): one, not one a rig. Every `loadRig` for a drive passes `kit`.
 - On Medium the shadow picture sorts by a 16-bit depth: 32 MB less, and at most 2 of 255 steps of colour different anywhere.
+- The menus (owner, 2027-01-01: "I was just in the menu going between the different tabs ... and it crashed on me twice"). Each round of the
+  four tabs left the old camp behind, whole: three.js has every shared texture (the leaves, the glow) remember each renderer that drew it, and a
+  renderer holds its canvas and its scene. Now `js/easel.js` lends the menus their drawing surfaces: `borrow()`, `sweep()` first in `dispose`,
+  `giveBack()` last, and `shrink()` while a picture is kept out of sight (a phone's full screen is 45 MB). Two rounds with music and eight quick
+  taps: 306 to 308 MB, three surfaces made in all. Before: 371 to 428 MB in three rounds, 23 made. None of it was measured on a real phone.
+- RULE: a menu picture never makes its own `THREE.WebGLRenderer`. Check: `node tests/menu-memory.mjs`.
+- Dispose a render target, not its `.texture`: that frees nothing.
+- When it is closed all the same (`js/black-box.js`; check: `node tests/black-box.mjs`): the game notes what it is doing and marks the note when it
+  is left the ordinary way. A note without the mark at the next opening means it was closed by itself. A plain drive is then offered again where it
+  was (written down every 5 s; not races, heists, derbies, the arena, jobs or rooms), a phone or tablet runs lighter for a day (no menu picture
+  kept, the drive drawn at 1.5 instead of 2), a second time in a day offers Low, and Settings, Picture lists the last ones to copy. If the graphics
+  chip lets go of a drive's picture, the trail is built again in place; a drive that fails 60 pictures in a row asks instead of standing frozen.
 - RULE: `node tests/memory.mjs` after adding anything that makes a picture, a light with a shadow or a render target. `LIST=1` names what is held.
 - High is for computers: its pit holds 700 MB, and its rock and ground pictures (145 MB) are kept from drive to drive on purpose. They do not add up.
 - High on a phone or tablet (owner, 2026-12-29: "High keeps crashing the website at least on my phone", as soon as a trail had
