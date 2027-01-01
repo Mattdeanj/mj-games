@@ -57,9 +57,9 @@ export class Combat {
       last=t;
     }
   }
-  step(dt,u,derby){
+  step(dt,u,derby,heist){
     const s=this.s,{p,v}=s.veh;
-    this.derby=derby;
+    this.derby=derby;this.heist=heist;
     if(this.state!==s.web){this.state=s.web;this.hit=0;this.lines.length=0;this.lock=this.ball=null;this.hold=0;}
     this.cool-=dt;this.reload-=dt;this.hit-=dt;s.punch-=dt;s.kick-=dt;s.fire-=dt;s.throwTime-=dt;s.hurt=max(0,s.hurt-dt);
     if(this.flash)this.flash.life-=dt;
@@ -107,7 +107,7 @@ export class Combat {
       if(s.punch>.17 || s.punch+dt<=.17 || !s.targets.includes(s.ride))return;
       const c=s.ride;
       const dir=[0,-1,0],at=[0,(c.rig?.roof??1.55)-(c.cgH??.82),0];
-      derby?.strike({kind:"cannon",by:s.veh,veh:c,at,dir,power:4.5});
+      (derby||heist)?.strike({kind:"cannon",by:s.veh,veh:c,at,dir,power:4.5});
       impulse(c,0,-1400,0);
       s.emit("impact",.65);
       return;
@@ -140,7 +140,7 @@ export class Combat {
       const force=power*2150;
       impulse(c,dir[0]*force,force*.16,dir[2]*force);
       derby?.link?.webKick(c,dir,force);
-      derby?.strike({kind:"cannon",by:s.veh,veh:c,at:[0,0,0],dir,power});
+      (derby||this.heist)?.strike({kind:"cannon",by:s.veh,veh:c,at:[0,0,0],dir,power});
       this.hit=1.15;s.kick=.22;s.emit("impact");s.burst=0;
       s.ground=false;s.web.fill(null);v[0]=-dir[0]*6;v[1]=8;v[2]=-dir[2]*6;
       break;

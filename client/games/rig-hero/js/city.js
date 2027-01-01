@@ -678,7 +678,7 @@ export class City {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(p), 3));
     const mat = new THREE.MeshBasicMaterial({ color: 0xffb02e, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); this.mats.push(mat);
-    const m = new THREE.Mesh(g, mat); m.renderOrder = 2; this.group.add(m);
+    const m = this.arrows = new THREE.Mesh(g, mat); m.renderOrder = 2; this.group.add(m);
     if (D.line !== "brick") return;
     // the Freedom Trail's own mark: a line of red brick set in the ground from end to end
     const q = [], uv = []; let pl = null, pr = null, ps = 0;

@@ -109,6 +109,7 @@ export class Traffic {
     const jumped = !this.last || Math.hypot(px - this.last[0], pz - this.last[1]) > 40; this.last = [px, pz];
     const rigs = this.rigs || (this.rigs = []); rigs.length = 0; rigs.push(v);      // every rig on the street: yours, the convoy rig, friends' and rivals'
     if (game.convoy && game.convoy.veh) rigs.push(game.convoy.veh); if (game.remotes) for (const q of game.remotes.values()) if (q && q.veh && q.veh !== rigs[1]) rigs.push(q.veh); if (game.race && game.race.cars) for (const q of game.race.cars) if (q.veh && q.veh !== v) rigs.push(q.veh);
+    if (game.heist && game.heist.chase) { for (const q of game.heist.chase.cops) if (!q.out) rigs.push(q.veh); for (const b of game.heist.chase.blocks) for (const q of b.cars) rigs.push(q); }
     dt = Math.min(dt, 0.1);
     for (const c of cars) {
       if (!c.on) { this._place(c, px, pz, jumped ? 45 : 110); continue; }
