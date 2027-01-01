@@ -11,7 +11,7 @@ import { Rubs } from "./rub.js";
 import { Ambience } from "./ambience.js";
 import { TrailScore, lineFor, added } from "./trail-score.js";
 import { RockMarks } from "./rock-marks.js";
-import { warm392 } from "./wrangler-sound.js";
+import { is392, warm392 } from "./wrangler-sound.js";
 import { warmV6, isRaptorV6 } from "./raptor-sound.js";
 import { RIG, PRESSURES, engineOf } from "./rigs.js";
 import { MODES, MUD, ASPHALT } from "./surfaces.js";
@@ -225,9 +225,12 @@ export class Game {
     if (this.gear.has("spotter")) this.spotter = new Spotter(scene, world);
     if (this.gear.has("drone-survey")) this.droneModel = new Drone(scene);
     // the rig
-    if (this.rig.id === "jeep-wrangler-jl" && !engineOf(this.rig, this.gear).swap && this.app.settings.sound) warm392();
-    if (this.app.settings.sound) warmSports(sportsBank(engineOf(this.rig, this.gear)));
-    if (isRaptorV6(this.rig.id) && this.app.settings.sound && !engineOf(this.rig, this.gear).swap) warmV6();
+    if (this.app.settings.sound) {
+      const engine = engineOf(this.rig, this.gear);
+      if (is392(engine)) warm392();
+      else if (!engine.swap && isRaptorV6(this.rig.id)) warmV6();
+      else warmSports(sportsBank(engine));
+    }
     const veh = this.veh = new Vehicle(this.rig, this.gear, world, { rockMu: meta.biome === "slickrock" ? 1.16 : 1 });
     veh.rain = this.rain; this._aids(veh);
     this.model = buildRig(this.rig, veh, this.gear, asset); scene.add(this.model.root);

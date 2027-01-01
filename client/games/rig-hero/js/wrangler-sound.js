@@ -1,4 +1,8 @@
-// Original 6.4 L Wrangler only. Keep donor engines (including the C10) on their own paths.
+// Use the installed engine, including the C10 factory alias and garage swaps.
+export function is392(e) {
+  return e.lay === "v8" && (e.swap ? e.swap === "hemi-392" :
+    (e.voice || String(e.id).split("+")[0]) === "jeep-wrangler-jl");
+}
 // PCM bank: starter, idle, four afterfires, then pipe and induction pairs at each speed.
 // Each mono clip is a uint32 sample count, float32 scale and signed 16-bit PCM, LE, 24 kHz.
 // The two layers span matching whole 720-degree cycles with a common crank origin.

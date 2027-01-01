@@ -1,9 +1,10 @@
+import { TorqueVoice } from "./torque-sound.js";
 import { Predator } from "./predator-sound.js";
 import { electricVoice } from "./electric-sound.js";
 import { CompetitionVoice } from "./competition-sound.js";
 import { sportsBank, SportsSix } from "./sports-six.js";
 import { RaptorV6, isRaptorV6 } from "./raptor-sound.js";
-import { Wrangler392 } from "./wrangler-sound.js";
+import { Wrangler392, is392 } from "./wrangler-sound.js";
 // The engine's voice, built per engine (ENGINES in rigs.js) with no sound files.
 // A piston engine is a train of exhaust pulses: one per cylinder every two turns of the crank. Each pulse is a puff of
 // pressure that also rings the exhaust like a struck pipe. What makes a V8 a V8 is the order the two banks fire in (left,
@@ -137,6 +138,7 @@ function profile(e) {
     if (e.ind === "sc") P.lope = P.lope * 0.7;
     P.gain = (P.gain || 1) * (e.ind === "na" ? 1 : 1.04);
   }
+  if (e.swap === "cummins") { P.pops = P.als = P.lope = 0; }
   // the second pipe against the first: a minor third on a cross-plane V8, a hair sharp on everything else
   P.f = [P.f[0], P.f[0] * (e.lay === "v8" ? 1.2 : P.bank.indexOf(1) >= 0 ? 1.012 : 1)];
   return P;
@@ -249,7 +251,7 @@ export class EngineVoice {
       return;
     }
     // everything that comes down the exhaust goes through `cut`: the limiter and a gear change silence it together
-    this.cut = ctx.createGain(); if (String(e.id).split("+")[0] === "jeep-wrangler-jl" && !e.swap && e.lay === "v8") {
+    this.cut = ctx.createGain(); if (is392(e)) {
       this.original = ctx.createGain(); this.cut.connect(this.original); this.original.connect(this.out);
       this.created = ctx.currentTime; this.hemi = new Wrangler392(this);
     } else if (isRaptorV6(String(e.id).split("+")[0]) && !e.swap && e.lay === "v6") {
@@ -258,10 +260,10 @@ export class EngineVoice {
     } else if (sportsBank(e)) {
       this.original = ctx.createGain(); this.cut.connect(this.original); this.original.connect(this.out);
       const spec = sportsBank(e);
-      this.sports = spec.predator ? new Predator(this, spec) : spec.race ? new CompetitionVoice(this, spec) : new SportsSix(this, spec);
+      this.sports = spec.torque ? new TorqueVoice(this, spec) : spec.predator ? new Predator(this, spec) : spec.race ? new CompetitionVoice(this, spec) : new SportsSix(this, spec);
     } else this.cut.connect(this.out);
     this.pts = points(e); this.n = P.bank.length;
-    this.loops = this.sports?.spec.predator && this.sports.spec.clips ? [] : this.pts.map((rpm, i) => { const s = keep(ctx.createBufferSource()), g = ctx.createGain(); s.buffer = bake(ctx, e, P, rpm, i / (this.pts.length - 1), rpm / this.pts[0]); s.loop = true; g.gain.value = 0; s.connect(g); s.start(0, Math.random() * s.buffer.duration); return [s, g]; });
+    this.loops = (this.sports?.spec.predator || this.sports?.spec.torque) && this.sports.spec.clips ? [] : this.pts.map((rpm, i) => { const s = keep(ctx.createBufferSource()), g = ctx.createGain(); s.buffer = bake(ctx, e, P, rpm, i / (this.pts.length - 1), rpm / this.pts[0]); s.loop = true; g.gain.value = 0; s.connect(g); s.start(0, Math.random() * s.buffer.duration); return [s, g]; });
     this.lp = ctx.createBiquadFilter(); this.lp.type = "lowpass"; this.lp.Q.value = 0.8; for (const l of this.loops) l[1].connect(this.lp);
     // a little drive: loud engines square off, which is where the bark under load comes from
     this.sh2 = ctx.createWaveShaper(); const cv = new Float32Array(257); for (let i = 0; i < 257; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); } this.sh2.curve = cv;
@@ -383,7 +385,7 @@ export class EngineVoice {
       for (const [o, g, k] of this.wh) { o.frequency.setTargetAtTime(Math.min(6200, 1800 + b * 3600 + rpm * 700) * k, t, 0.05); g.gain.setTargetAtTime(Math.pow(b, 1.6) * (diesel ? 0.014 : 0.009) * P.tw, t, 0.05); }
       this.hf.frequency.setTargetAtTime(3000 + b * 2200, t, 0.05); this.hg.gain.setTargetAtTime(b * b * 0.04 * P.tw, t, 0.05);      // mostly the rush of air, with the whistle inside it
       if (this.peak == null || b > this.peak) this.peak = b;
-      if (load < 0.12 && this.lastLoad >= 0.12 && this.peak > 0.4 && t > this.bovT && !quiet) {
+      if (e.swap !== "cummins" && load < 0.12 && this.lastLoad >= 0.12 && this.peak > 0.4 && t > this.bovT && !quiet) {
         this.bovT = t + 0.5; this.blowOff(this.peak, P.bov || (diesel ? "flutter" : "sigh"));
         if (P.als) this.alsT = t + 0.35 + P.als * this.peak * 1.1;       // anti-lag: fuel burning in the manifold to keep the turbo spinning
         this.peak = 0;
