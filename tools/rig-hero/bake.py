@@ -104,6 +104,7 @@ def _year(key):
 def read1m(zone, e0, n0, w, h):
     """1 m lidar heights for pixel centres e0+i, n0-j (i<w, j<h). NaN where there is none."""
     if DEM == "mml": return read_mml(e0, n0, w, h)
+    if DEM == "dunsfold": import dunsfold; return dunsfold.sample(dunsfold.grid("dtm"), *np.meshgrid(e0 + np.arange(w, dtype=np.float64), n0 - np.arange(h, dtype=np.float64))).astype(np.float32)
     if own_ground(): return DEM.heights(*np.meshgrid(e0 + np.arange(w, dtype=np.float64), n0 - np.arange(h, dtype=np.float64)))
     ck = os.path.join(CACHE, "dem1m", "%d_%.1f_%.1f_%d_%d.npy" % (zone, e0, n0, w, h))
     if os.path.exists(ck): return np.load(ck)
@@ -281,7 +282,7 @@ def s2_read(lat, lon, tr_inv, x0, z0, x1, z1, e_org, n_org, res=10):
 
 # ---------------------------------------------------------------- bake
 # DEM can also be a module of its own, for ground outside the lidar surveys: heights(E, N) and picture(E, N), as in antarctica.py.
-def own_ground(): return DEM is not None and DEM != "mml"
+def own_ground(): return DEM is not None and not isinstance(DEM, str)
 
 
 def nudge_line(px, pz, nudge):
@@ -352,7 +353,7 @@ def bake(tid):
     import trails
     T = trails.TRAILS[tid]; DEM = None
     paved = bool(T.get("paved"))
-    if T.get("dem") == "mml": DEM = "mml"
+    if T.get("dem") in ("mml", "dunsfold"): DEM = T["dem"]
     elif T.get("dem") == "rema":
         import antarctica as DEM
         DEM.fetch()
@@ -402,8 +403,13 @@ def bake(tid):
         s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; L = float(s[-1])
         si = np.arange(0, int(L) + 1, dtype=np.float64)
         px = np.interp(si, s, px); pz = np.interp(si, s, pz)
+    # Laguna Seca (`laguna`, laguna.py): a measured road, its line laid exactly and running on over its own start
+    LS = None
+    if T.get("laguna") or T.get("dunsfold"):      # (and the Top Gear test track, dunsfold.py)
+        import laguna, dunsfold
+        LS = (laguna if T.get("laguna") else dunsfold).Land(T, tr, e_org, n_org); px, pz = LS.px, LS.pz
     s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; L = float(s[-1])
-    tree = cKDTree(np.c_[px, pz])
+    tree = cKDTree(np.c_[px, pz][:LS.M if LS else None])
     def at_ll(q): return int(tree.query([tr.transform(*q)[0] - e_org, -(tr.transform(*q)[1] - n_org)])[1])      # metres along the line of the point nearest a longitude, latitude
     if J: J.settle(px, pz)
     log("  route %.1f km, %d%% on named ways" % (L / 1000, 100 * named / max(length, 1)))
@@ -418,21 +424,21 @@ def bake(tid):
     road = bool(T.get("road"))
 
     # --- which tiles
-    near = set()
+    near = set(); reach_ = T.get("corridor", CORRIDOR)
     for x, z in zip(px[::8], pz[::8]):
-        for dx in (-CORRIDOR, 0, CORRIDOR):
-            for dz in (-CORRIDOR, 0, CORRIDOR):
+        for dx in (-reach_, 0, reach_):
+            for dz in (-reach_, 0, reach_):
                 near.add((int((x + dx) // NEAR), int((z + dz) // NEAR)))
     # keep only tiles truly within reach of the line
     def tile_dist(t):
         cx = (t[0] + 0.5) * NEAR; cz = (t[1] + 0.5) * NEAR
         return tree.query([cx, cz])[0]
-    near = {t for t in near if tile_dist(t) < CORRIDOR + NEAR * 0.71}
+    near = {t for t in near if tile_dist(t) < reach_ + NEAR * 0.71}
     def tile_first(t):
         # A road that doubles back up a mountainside passes the same square of ground several times: the square is
         # wanted from the first time, not from the leg that happens to run nearest its middle.
         if not road: return tree.query([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR])[1]
-        k = tree.query_ball_point([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR], CORRIDOR + NEAR * 0.71)
+        k = tree.query_ball_point([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR], reach_ + NEAR * 0.71)
         return min(k) if k else tree.query([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR])[1]
     mid = set()
     for x, z in zip(px[::50], pz[::50]):
@@ -794,6 +800,7 @@ def bake(tid):
         else: hc = ndimage.gaussian_filter1d(hc, 14.0, mode="wrap" if math.hypot(px[0] - px[-1], pz[0] - pz[-1]) < 5 else "nearest")
         if T.get("flat"): hc[:] = float(hc.mean())            # a drag strip is dead level
         if street: hc = pin_h.copy()
+        if LS: hc = LS.y.copy()
     if J: hc = J.profile(hc)
     ds = np.maximum(np.diff(s), 0.05); gmax = math.tan(math.radians(T.get("max_grade", 29)))
     for _ in range(60):
@@ -859,9 +866,14 @@ def bake(tid):
     # a road whose width changes round the lap (`widths`), and a pit lane beside it (`pit`): its own line and heights,
     # easing from the lap's height where it leaves to the lap's height where it comes back
     half = np.full(len(px), T.get("width", 9) / 2)
+    if LS: half = LS.hw
     if T.get("widths"): half = np.interp(np.arange(len(px)) / len(px), *np.array(T["widths"]).T, period=1) / 2
     pit = None
-    if T.get("pit"):
+    if LS and "pit" in LS.D:
+        q = np.array(LS.xz(LS.D["pit"]["p"])); qs = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; qi = np.arange(0, qs[-1], 1.0)
+        qx, qz = [ndimage.gaussian_filter1d(np.interp(qi, qs, v), 2.0, mode="nearest") for v in q.T]; i0, i1 = [int(tree.query([qx[j], qz[j]])[1]) for j in (0, -1)]
+        pit = {"x": qx, "z": qz, "y": np.interp(qi, qs, LS.D["pit"]["y"]), "half": 5.0, "s0": i0, "s1": i1, "line": int(np.hypot(qx - px[LS.start], qz - pz[LS.start]).argmin())}
+    elif T.get("pit"):
         pe, pn = tr.transform(*np.array(T["pit"]["line"]).T); qx, qz = np.asarray(pe) - e_org, -(np.asarray(pn) - n_org)
         qs = np.r_[0, np.cumsum(np.hypot(np.diff(qx), np.diff(qz)))]; qi = np.arange(0, qs[-1], 1.0)
         qx, qz = [ndimage.gaussian_filter1d(np.interp(qi, qs, v), 3.0, mode="nearest") for v in (qx, qz)]
@@ -904,7 +916,7 @@ def bake(tid):
             h = h + (hcp - h) * (smooth(hw + 9, hw + 3, d) if street else np.where(bz, smooth(hw + 9.0, hw + 7.5, d), np.where(spn, smooth(hw + 3.0, hw + 1.7, d), smooth(hw + 4.5, hw + 1.2, d) if T.get("survey") else smooth(hw + 13, hw + 2.6, d))))
             if spans: h = h - gully_at(i2.reshape(X.shape), d)
             if h_nat is not None: nat_tiles[(tx, tzz)] = np.where(bz & (d < hw + 9.1), h_nat, h).astype(np.float32)      # for the coarse ground: no slot
-            if pit:
+            if pit and not LS:
                 dp, ip = pit["tree"].query(np.c_[X.ravel(), Z.ravel()]); dp = dp.reshape(X.shape); yp = pit["y"][ip].reshape(X.shape)
                 h = h + (yp - h) * smooth(pit["half"] + 13, pit["half"] + 9, dp) * smooth(hw + 2, hw + 7, d)
         gy, gxg = np.gradient(ndimage.gaussian_filter(h, 1.0))
@@ -950,6 +962,7 @@ def bake(tid):
         elif paved:
             cls[d < hw + 7] = GRASS; cls[d < hw + 0.6] = ASPHALT
             veg = veg * smooth(hw + 9, hw + 16, d); tread = smooth(hw + 1.2, hw, d)
+            if LS: h = LS.tile(X, Z, h, hw, d, cls, veg, slope, {"grass": GRASS, "asphalt": ASPHALT, "gravel": GRAVEL, "dirt": DIRT, "rock": ROCK, "bed": BED})
         if J: h, cls, tread, veg = J.tile(X, Z, h, d, sd, sp, hcp, J.off[i2].reshape(X.shape))
         if street:
             # a town: paved everywhere, grass and trees only where the map has a park, garden or wood; and the sea
@@ -1086,7 +1099,7 @@ def bake(tid):
         packs.append({"h": name, "s": sname, "cols": cols, "tiles": tiles, "s0": round(s_first)})
         if road:
             # every stretch of the road that passes these squares, so a later leg of a hairpin finds them too (`ss`)
-            ks = np.unique(np.concatenate([np.asarray(tree.query_ball_point([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR], CORRIDOR + NEAR * 0.71), int) for t in chunk]))
+            ks = np.unique(np.concatenate([np.asarray(tree.query_ball_point([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR], reach_ + NEAR * 0.71), int) for t in chunk]))
             if len(ks):
                 cut = np.flatnonzero(np.diff(ks) > 60); packs[-1]["ss"] = [[int(ks[a]), int(ks[b])] for a, b in zip(np.r_[0, cut + 1], np.r_[cut, len(ks) - 1])]
     mid_order = sorted(mid)
@@ -1121,7 +1134,9 @@ def bake(tid):
     sections = []
     if paved:
         # where each named part of the lap begins, in metres along it
-        for n_, lo_, la_ in T.get("sections", []):
+        for n_, lo_, *la_ in T.get("sections", []):
+            if not la_: sections.append({"name": n_, "s": LS.start + lo_}); continue      # given in metres after the start line: the lap crosses itself there
+            la_ = la_[0]
             if not road and re.search(r"boxengasse|anbindung|pit", n_, re.I): continue
             e_, n2_ = tr.transform(lo_, la_); k_ = int(tree.query([e_ - e_org, -(n2_ - n_org)])[1])
             if any(q["name"] == n_ and k_ - q["s"] < 400 for q in sections): continue
@@ -1201,16 +1216,17 @@ def bake(tid):
         "id": tid, "name": T["name"], "state": T["state"], "difficulty": diff,
         "stages": stage_info, "length": round(L), "gain": round(gain), "elevMin": round(min(elev)), "elevMax": round(max(elev)),
         "origin": {"lat": round(lat0, 6), "lon": round(lon0, 6), "utmZone": zone, "e": e_org, "n": n_org},
-        "biome": biome["id"], "lidar": round(have_lidar / max(total_pts, 1), 3),
+        "biome": biome["id"], **({"look": T["look"]} if T.get("look") else {}), "lidar": round(have_lidar / max(total_pts, 1), 3),
         "pathStep": step, "path": path, "startHeading": round(hstart, 4),
         "near": {"size": NEAR, "n": NEAR + 1, "q": HQ, "packs": packs},
         "mid": {"size": MID, "n": n2, "res": MIDRES, "q": HQ * 5, "packs": mid_packs},
         "far": {"file": "far.png", "x0": fx0, "z0": fz0, "size": fsize, "n": fn, "base": fbase, "q": 0.1},
         "color": color, "water": waters,
         "obstacles": obst, "feats": feats,
+        **({"rounds": [[0, len(pidx) - 1 - LS.M // 2, LS.M // 2, len(pidx) - 1]]} if LS else {}),      # the line runs on past the finish over its own beginning
         "rocks": [[round(r[0] * 10), round(r[1] * 10), round(r[2] * 100), round(r[3] * 100)] for r in rocks],
         "zones": [{"kind": "M" if z[0] == "J" else z[0], "s0": round(z[1], 1), "s1": round(z[2], 1)} for z in zones if z[0] != "O"],
-        **({"paved": {"width": T.get("width", 9), "loop": not T.get("drag") and not T.get("open"), **road_meta, "y": [int(round(hc[i] * 100)) for i in pidx], "sections": sections,
+        **({"paved": {"width": T.get("width", 9), "loop": not T.get("drag") and not T.get("open"), **road_meta, "y": [int(round(hc[i] * 100)) for i in pidx], "sections": sections, **(LS.meta(height_at) if LS else {}),
                       **({"hw": [int(round(half[i] * 100)) for i in pidx]} if T.get("widths") else {}), **({"kerb": "".join(map(str, kerbs(T["kerbs"], len(px))[pidx]))} if T.get("kerbs") else {}),
                       **({"pit": {"p": [[round(float(pit["x"][i]), 2), round(float(pit["z"][i]), 2), round(float(pit["y"][i]), 2)] for i in range(0, len(pit["x"]), 2)], "half": pit["half"], "s0": pit["s0"], "s1": pit["s1"], "line": pit["line"] // 2}} if pit else {}),
                       **({"rail": T["rail"]} if "rail" in T else {}), **({"tunnel": tunnels} if tunnels else {}),

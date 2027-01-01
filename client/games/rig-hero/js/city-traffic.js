@@ -5,14 +5,16 @@
 // The walk signals on the light masts run off the same clock as the lights. Nothing here is surveyed traffic.
 import * as THREE from "../vendor/three.module.min.js";
 import { touch } from "./contact.js";
+import { ROOF, SIZE } from "./city-cars.js";
 
 const CAR = 4.8, GAP = 2.6, BRAKE = 3.2, STOP_BACK = 7.2;      // car length, bumper gap when queued, braking, car centre to the far side of a crossing
-const HALF = [[2.36, 2.36, 0.93], [2.36, 2.36, 0.97], [2.75, 2.75, 0.99]], WEIGHT = [1450, 1850, 2150], SLIDE = 6.5;      // each shape (js/city-cars.js): nose, tail, half width, m; kg; how fast locked tyres stop a car that was hit, m/s2
+const HALF = [[2.36, 2.36, 0.93], [2.36, 2.36, 0.97], [2.78, 2.76, 0.99]], WEIGHT = [1450, 1850, 2150], SLIDE = 6.5;      // each shape (js/city-cars.js): nose, tail, half width, m; kg; how fast locked tyres stop a car that was hit, m/s2
+const MIX = ["sedan", "cross", "truck", "hatch", "suv", "sedan", "van7", "cross", "work", "cross"];      // who is out, over and over
 const rnd = seed => { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; };
 
 export class Traffic {
-  // `Line` is the city's polyline class; `kinds` the parked cars' three shapes, `mat` their paint, `paints` their colours
-  constructor(city, Line, kinds, mat, paints) {
+  // `Line` is the city's polyline class; `draw` puts a car on the screen (js/city-cars.js: Moving), `paints` the cars' colours
+  constructor(city, Line, draw, paints) {
     this.city = city; this.R = rnd(90210); this.o = {}; this.last = null;
     const D = city.data, slimPark = !!D.narrow, fast = D.narrow ? 7.5 : 11;
     const nodes = this.nodes = new Map(), lanes = this.lanes = [];
@@ -50,17 +52,9 @@ export class Traffic {
     }
     for (const l of lanes) { this._at(l, (l.s0 + l.s1) / 2, a); l.mx = a.x; l.mz = a.z; l.axis = Math.abs(this._at(l, l.s1, a).tx) > Math.abs(a.tz) ? 1 : 0; }      // lights: set 0 hangs over the streets that run along z
     this.live = lanes.filter(l => l.s1 - l.s0 > 14);
-    // the cars: a fixed number, each one of the parked cars' three shapes
-    const N = this.live.length ? (city.low ? 12 : 28) : 0, R = this.R; this.cars = []; this.mesh = [];
-    const per = [0, 0, 0];
-    for (let i = 0; i < N; i++) { const kind = i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2; this.cars.push({ i, kind, k: per[kind]++, on: false, lane: null, link: null, next: null, s: 0, v: 0, lock: null, still: 0, off: 0, wait: 0, x: 0, z: 0, tx: 1, tz: 0, hold: 0, ox: 0, oz: 0, yaw: 0, kx: 0, kz: 0, kw: 0 }); }
-    const C = new THREE.Color(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
-    kinds.forEach((geo, kind) => {
-      if (!per[kind]) { this.mesh.push(null); return; }
-      const m = new THREE.InstancedMesh(geo, mat, per[kind]); m.frustumCulled = false; m.castShadow = !city.low; m.receiveShadow = true;
-      for (let i = 0; i < per[kind]; i++) { m.setMatrixAt(i, Z); const p = paints[Math.floor(R() * paints.length)]; m.setColorAt(i, C.setRGB(p[0], p[1], p[2])); }
-      city.group.add(m); this.mesh.push(m);
-    });
+    // the cars: a fixed number, of every shape a street has
+    const N = this.live.length ? (city.low ? 12 : 28) : 0, R = this.R; this.cars = []; this.draw = draw;
+    for (let i = 0; i < N; i++) { const shape = MIX[i % MIX.length]; this.cars.push({ i, shape, kind: SIZE[shape], paint: paints[Math.floor(R() * paints.length)], roll: 0, brake: 0, on: false, lane: null, link: null, next: null, s: 0, v: 0, lock: null, still: 0, off: 0, wait: 0, x: 0, z: 0, tx: 1, tz: 0, hold: 0, ox: 0, oz: 0, yaw: 0, kx: 0, kz: 0, kw: 0 }); }
     this._walkSignals();
   }
 
@@ -109,6 +103,7 @@ export class Traffic {
     const jumped = !this.last || Math.hypot(px - this.last[0], pz - this.last[1]) > 40; this.last = [px, pz];
     const rigs = this.rigs || (this.rigs = []); rigs.length = 0; rigs.push(v);      // every rig on the street: yours, the convoy rig, friends' and rivals'
     if (game.convoy && game.convoy.veh) rigs.push(game.convoy.veh); if (game.remotes) for (const q of game.remotes.values()) if (q && q.veh && q.veh !== rigs[1]) rigs.push(q.veh); if (game.race && game.race.cars) for (const q of game.race.cars) if (q.veh && q.veh !== v) rigs.push(q.veh);
+    if (game.heist && game.heist.chase) { for (const q of game.heist.chase.cops) if (!q.out) rigs.push(q.veh); for (const b of game.heist.chase.blocks) for (const q of b.cars) rigs.push(q); }
     dt = Math.min(dt, 0.1);
     for (const c of cars) {
       if (!c.on) { this._place(c, px, pz, jumped ? 45 : 110); continue; }
@@ -161,8 +156,8 @@ export class Traffic {
       if (c.wait > 25) { this._free(c); c.on = false; c.lane = c.link = null; continue; }
       { const aim = c.wait > 2.5 ? Math.max(c.off, 1.9) : dR > 9 ? 0 : c.off; c.off += Math.max(-1.1 * dt, Math.min(1.1 * dt, aim - c.off)); }
       const gap = room - CAR - GAP; want = Math.min(want, gap > 0 ? Math.sqrt(2 * BRAKE * gap) : 0);
-      const acc = Math.max(-7, Math.min(1.9, (want - c.v) * (want < c.v ? 9 : 2.5))); c.v = Math.max(0, c.v + acc * dt); if (want === 0 && c.v < 0.25) c.v = 0;
-      c.s += c.v * dt; c.still = c.v < 0.2 ? c.still + dt : 0;
+      const acc = Math.max(-7, Math.min(1.9, (want - c.v) * (want < c.v ? 9 : 2.5))); { const b = acc < -0.5 || want < 0.3 && c.v < 1 ? 1 : 0; c.brake += (b - c.brake) * Math.min(1, dt * 12); } c.v = Math.max(0, c.v + acc * dt); if (want === 0 && c.v < 0.25) c.v = 0;
+      c.s += c.v * dt; c.roll = (c.roll + c.v * dt) % 1000; c.still = c.v < 0.2 ? c.still + dt : 0;
       // off the end of a lane onto the curve through the junction, off the curve onto the next lane
       if (c.lane && c.s >= c.lane.s1) {
         if (c.next) { this._take(c, c.lane.to); c.s -= c.lane.s1; c.link = c.next; c.lane = null; c.next = null; }
@@ -175,7 +170,7 @@ export class Traffic {
       c.tx = tx / tl; c.tz = tz / tl; c.x = o.x - c.tz * c.off; c.z = o.z + c.tx * c.off;
       if (c.ox || c.oz || c.yaw || c.kx || c.kz) this._slide(c, dt);
     }
-    this._draw();
+    this._draw(px, pz);
     this._walk();
   }
 
@@ -193,11 +188,10 @@ export class Traffic {
     }
     w.ns = ns; w.nd = nd; return out;
   }
-  _draw() {
-    const Y = this.city.Y, M = this._M || (this._M = new THREE.Matrix4()), e = M.elements, Z = 0;
+  _draw(px, pz) {
+    const D = this.draw, Y = this.city.Y, M = this._M || (this._M = new THREE.Matrix4()), e = M.elements; D.begin();
     for (const c of this.cars) {
-      const m = this.mesh[c.kind];
-      if (!c.on) { e.fill(Z); e[15] = 1; m.setMatrixAt(c.k, M); continue; }
+      if (!c.on) continue;
       // nose and tail each on the street, so a car lies along a hill
       const cs = c.yaw ? Math.cos(c.yaw) : 1, sn = c.yaw ? Math.sin(c.yaw) : 0, tx = c.tx * cs - c.tz * sn, tz = c.tz * cs + c.tx * sn;
       const ya = Y(c.x + tx * 1.5, c.z + tz * 1.5), yb = Y(c.x - tx * 1.5, c.z - tz * 1.5), sl = (ya - yb) / 3, n = 1 / Math.hypot(1, sl);
@@ -206,9 +200,9 @@ export class Traffic {
       const ux = -(fy * rz), uy = fx * rz - fz * rx, uz = fy * rx;      // up = forward x right, turned to point up
       // the shapes are built nose toward -z
       e[0] = rx; e[1] = 0; e[2] = rz; e[3] = 0; e[4] = ux; e[5] = uy; e[6] = uz; e[7] = 0; e[8] = -fx; e[9] = -fy; e[10] = -fz; e[11] = 0; e[12] = c.x; e[13] = (ya + yb) / 2; e[14] = c.z; e[15] = 1;
-      m.setMatrixAt(c.k, M);
+      D.put(c.shape, M, c.paint, Math.hypot(c.x - px, c.z - pz), c.roll, c.brake);
     }
-    for (const m of this.mesh) if (m) m.instanceMatrix.needsUpdate = true;
+    D.end();
   }
 
   // A rig against the cars near it, as two rigs meet anywhere (js/contact.js): a car that is rammed is thrown and turned by its weight,
@@ -217,7 +211,7 @@ export class Traffic {
     let most = 0;
     for (const c of this.cars) {
       if (!c.on || Math.abs(c.x - v.p[0]) > 9 || Math.abs(c.z - v.p[2]) > 9) continue;
-      const q = c.body || (c.body = { traffic:c, p: [0, 0, 0], v: [0, 0, 0], w: [0, 0, 0], m: [1, 0, 0, 0, 1, 0, 0, 0, 1], body: HALF[c.kind], L: HALF[c.kind][0] * 2, halfTrack: 0.8, cgH: 0.6, a: 9, rig: { roof: 1.5 }, inv: 1 / WEIGHT[c.kind], Iy: WEIGHT[c.kind] * 2 });
+      const q = c.body || (c.body = { traffic:c, p: [0, 0, 0], v: [0, 0, 0], w: [0, 0, 0], m: [1, 0, 0, 0, 1, 0, 0, 0, 1], body: HALF[c.kind], L: HALF[c.kind][0] * 2, halfTrack: 0.8, cgH: 0.6, a: 9, rig: { roof: ROOF[c.shape] }, inv: 1 / WEIGHT[c.kind], Iy: WEIGHT[c.kind] * 2 });
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), fx = c.tx * k - c.tz * s, fz = c.tz * k + c.tx * s, x = c.x, z = c.z; q.m[0] = -fz; q.m[2] = fx; q.m[6] = -fx; q.m[8] = -fz; q.p[0] = x; q.p[1] = this.city.Y(x, z) + q.cgH; q.p[2] = z;
       q.v[0] = c.tx * c.v + c.kx; q.v[2] = c.tz * c.v + c.kz; q.w[1] = -c.kw; const hit = touch(v, q); if (q.p[0] === x && q.p[2] === z && !hit) continue;
       c.x = q.p[0]; c.z = q.p[2]; c.ox += c.x - x; c.oz += c.z - z; most = Math.max(most, hit);

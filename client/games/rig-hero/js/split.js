@@ -65,7 +65,7 @@ export class SeatPads {
 // The same face as Net in net.js. `you` is "p1" or "p2"; `first` works out what a touch does to both rigs.
 export class LocalNet {
   constructor(n) { this.local = this.pair = true; this.on = false; this.first = n === 1; this.you = "p" + n; this.code = ""; this.up = false; this.trail = ""; this.info = null; this.joined = false; this.peer = null; this.game = null; this.leg = 0; this.lag = 0; this.goto = this.onHost = null; this._off(); }
-  _off() { this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = this.onPit = this.onDig = null; }
+  _off() { this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = this.onPit = this.onDig = this.onHunt = null; }
   open(trail, info) { this.trail = trail; this.info = info; this.code = "SPLIT"; this.on = this.up = true; const p = this.peer; if (p && p.on && p.onJoined) p.onJoined(this._who()); return this; }
   _who() { return Object.assign({ id: this.you, near: true }, this.info); }
   // Either of two on one screen picks the next trail, and both go (Split.goto). In a room it is the host, as for anyone.
@@ -80,7 +80,7 @@ export class LocalNet {
   state(a) { const p = this.peer; if (this.on && p && p.on && p.onState) p.onState(this.you, a); }
   // (after this turn of the script, as from a server: the sender finishes what it was doing first)
   event(kind, more) { if (!this.on) return; const e = Object.assign({ kind, from: this.you }, more); Promise.resolve().then(() => { const p = this.peer; if (p && p.on && p.onEvent) p.onEvent(e); }); }
-  pit(a) { if (!this.on) return; a = a.slice(); Promise.resolve().then(() => { const p = this.peer; const on = p && p.on && (a[0] === -8 ? p.onDig : p.onPit); if (on) on(this.you, a); }); }
+  pit(a) { if (!this.on) return; a = a.slice(); Promise.resolve().then(() => { const p = this.peer; const on = p && p.on && (a[0] === -8 ? p.onDig : a[0] === -9 ? p.onHunt : p.onPit); if (on) on(this.you, a); }); }
   async canPit() { return true; }
   get host() { return "p1"; }
   // The other driver's rig itself, while its game is running; null while it stands still (paused, in the Garage, loading).
@@ -99,6 +99,7 @@ export class RoomNet extends LocalNet {
     room.onLeft = id => { if (this.far.delete(id) && this.onLeft) this.onLeft(id); };
     room.onState = (id, a) => { if (this.far.has(id) && this.onState) this.onState(id, a); };
     room.onEvent = e => { if (this.far.has(e.from) && this.onEvent) this.onEvent(e); };
+    room.onHunt = (id, a) => { if (this.far.has(id) && this.onHunt) this.onHunt(id, a); };
     room.onDig = (id, a) => { if (this.far.has(id) && this.onDig) this.onDig(id, a); };
     room.onPit = (id, a) => { if (this.far.has(id) && this.onPit) this.onPit(id, a); };
     room.onRoster = list => { const was = this.you; this._roster(list); if (this.onRoster) this.onRoster(this.drivers); this._tell(was); };      // back after a dropped connection, in a new seat
@@ -231,8 +232,8 @@ export class Split {
     go.disabled = true;
     const layout = row("Screen", "layout", [["side", "Side by side"], ["stack", "One above the other"]], "Side by side suits most laptops. One above the other gives each driver a wider view with less height.");
     // what to do there: with friends in a room it is a drive (they can still call a race on the trail)
-    const NOTE = { "": "Drive the trail together. You can bump and strap each other, and race on the trail with the Race key.", jobs: "Rigs are stuck beside the trail. Pull them out together for one score: a line each on the same rig pulls twice as hard.", race: "The two of you against one to three computer rivals, all in one race.", derby: "Last rig running wins, in one small pit. Against each other, with computer rigs too if you like. No trail to pick." };
-    const what = this.what = row("What to do", "play", [["", "Just drive"], ["jobs", "Recovery jobs"], ["race", "Race rivals"], ["derby", "Demolition derby"]], ""), wn = what.lastChild, riv = btn("Rivals", "key-small", () => { this.draw = null; if (c.play === "derby") a.derbyScreen(true); else a.raceScreen(true); }), show = () => { const p = c.play || ""; wn.textContent = NOTE[p]; riv.hidden = p !== "race" && p !== "derby"; riv.textContent = p === "derby" ? "Set up" : "Rivals"; };
+    const NOTE = { "": "Drive the trail together. You can bump and strap each other, and race on the trail with the Race key.", jobs: "Rigs are stuck beside the trail. Pull them out together for one score: a line each on the same rig pulls twice as hard.", race: "The two of you against one to three computer opponents, all in one race.", derby: "Last rig running wins, in one small pit. Against each other, with computer rigs too if you like. No trail to pick." };
+    const what = this.what = row("What to do", "play", [["", "Just drive"], ["jobs", "Recovery jobs"], ["race", "Race the computer"], ["derby", "Demolition derby"]], ""), wn = what.lastChild, riv = btn("Opponents", "key-small", () => { this.draw = null; if (c.play === "derby") a.derbyScreen(true); else a.raceScreen(true); }), show = () => { const p = c.play || ""; wn.textContent = NOTE[p]; riv.hidden = p !== "race" && p !== "derby"; riv.textContent = p === "derby" ? "Set up" : "Opponents"; };
     what.firstChild.append(riv); what.addEventListener("click", () => { show(); if (this.draw) this.draw(); }); show();
     layout.addEventListener("click", () => this.draw && this.draw());
     const open = highOpen(a.params), graphics = row("Graphics", "quality", GRAPHICS, "The trail is drawn twice, so this is set apart from your own Graphics setting. Go to Low if it is not smooth." + (open ? "" : " " + HIGH_NOTE)); if (!open) graphics.querySelector("button:last-of-type").disabled = true;
@@ -252,7 +253,7 @@ export class Split {
     const rn = el("div", "row"); rn.append(el("span", "lab", "Name"), name); const rc = el("div", "row"); rc.append(el("span", "lab", "Room code"), code); more.append(rn, rc, keys, ...a.voiceRows()); let line = null;
     const set = () => { if (this.online && !line) more.append(line = serverLine(base)); for (const [v, b] of opts) b.setAttribute("aria-pressed", this.online === v); more.hidden = !this.online; rc.hidden = keys.hidden = this.online !== "join";
       if (this.what) this.what.hidden = !!this.online;
-      note.textContent = this.online === "host" ? "Pick a trail and the room's code shows. Your friends choose Split screen, Join a room, or Drive with friends if they drive alone. Up to four drivers." : this.online === "join" ? "Two seats have to be free. The trail is the one the host picked." : "Another computer can join you, with a split screen of its own: four drivers on one trail."; };
+      note.textContent = this.online === "host" ? "Pick a trail and the room's code shows. Your friends choose Split screen, Join a room, or Play with friends if they drive alone. Up to four drivers." : this.online === "join" ? "Two seats have to be free. The trail is the one the host picked." : "Another computer can join you, with a split screen of its own: four drivers on one trail."; };
     set(); box.append(r, note, more); return [box];
   }
   // Something with the room server, with a sheet up meanwhile and the reason if it does not work.

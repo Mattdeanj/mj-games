@@ -50,7 +50,7 @@ export class GuideLine {
     };
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.mesh.visible = false;
   }
-  _path(s) { if (this.loop) { const L = this.w.length; s = (s % L + L) % L; } return this.w.pathAt(s, this.o); }
+  _path(s) { if (this.loop) { const L = this.w.lapL || this.w.length; s = (s % L + L) % L; } return this.w.pathAt(s, this.o); }
   // Lay every row that is not yet where it should be: from the rig on, the way it is heading.
   _lay(s, dir) {
     const { step, rows: N, hot } = this.look, w = this.w, lift = 0.05 + (w.trackLift || 0), from = dir > 0 ? Math.floor(s / step) : Math.ceil(s / step) - N + 1; let any = false;

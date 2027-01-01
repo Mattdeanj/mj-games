@@ -20,6 +20,7 @@ export class Reflection {
     this.cam = new THREE.PerspectiveCamera();
     this._n = new THREE.Vector3(0, 1, 0); this._p = new THREE.Vector3(); this._v = new THREE.Vector3(); this._t = new THREE.Vector3(); this._rot = new THREE.Matrix4();
     this._plane = new THREE.Plane(); this._clip = new THREE.Vector4(); this._q = new THREE.Vector4(); this._size = new THREE.Vector2();
+    this._last = { on: false, level: 0, w: 0, h: 0, zoom: 0, p: new THREE.Vector3(), x: 0, y: 0, z: 0 };      // the last mirrored view; on: it may serve once more
   }
   off() { REFL.on.value = 0; REFL.tex.value = BLANK; }
   // Draw the mirrored view for a surface at height `level`. `hide`: things not to draw in it (the water itself).
@@ -27,6 +28,11 @@ export class Reflection {
     const r = this.r, n = this._n, cp = this._v.setFromMatrixPosition(camera.matrixWorld);
     if (cp.y - level < 0.15) return this.off();      // at or under the surface: nothing to mirror
     const s = r.getDrawingBufferSize(this._size), w = Math.max(2, s.x >> 1), h = Math.max(2, s.y >> 1);
+    // The mirrored scene costs as much as the scene. A picture from the frame before, found by the matrix it was drawn with,
+    // is the same picture to the eye, so it serves for one more frame unless the view has jumped or swung since.
+    const L = this._last, f = camera.matrixWorld.elements;
+    if (L.on && REFL.on.value && Math.abs(L.level - level) < 0.02 && L.w === w && L.h === h && L.zoom === camera.projectionMatrix.elements[5] && L.p.distanceToSquared(cp) < 0.36 && L.x * f[8] + L.y * f[9] + L.z * f[10] > 0.9998) { L.on = false; return; }
+    L.on = true; L.level = level; L.w = w; L.h = h; L.zoom = camera.projectionMatrix.elements[5]; L.p.copy(cp); L.x = f[8]; L.y = f[9]; L.z = f[10];
     if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
     // the camera's place, the point it looks at and its up, each mirrored in the surface
     const P = this._p.set(cp.x, level, cp.z), V = this.cam, rot = this._rot.extractRotation(camera.matrixWorld);

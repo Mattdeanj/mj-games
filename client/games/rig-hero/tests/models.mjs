@@ -35,7 +35,7 @@ const equipped = [
   "roll-cage",
 ];
 const MODELLED = RIGS.filter((r) => !r.slinger);      // (Kestrel is drawn by js/sling-model.js and has no file)
-assert.equal(MODELLED.length, 44);
+assert.equal(MODELLED.length, 49);
 for (const rig of MODELLED) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -50,9 +50,16 @@ for (const rig of MODELLED) {
       m.geometry.computeBoundingSphere();
       assert.ok(Number.isFinite(m.geometry.boundingSphere.radius));
     });
+    if (rig.morph) {      // the truck that stands up: every piece the table moves is in the file, and both forms stand on the floor (js/coppersmith-model.js)
+      const { PARTS } = await import("../js/coppersmith-pose.js"), { turn } = await import("../js/coppersmith.js"); for (const n in PARTS) assert.ok(scene.getObjectByName(n), rig.id + " has " + n); for (const f of ["Paint", "Copper", "Rubber", "Tail", "Forge"]) assert.ok(finish.has(f), rig.id + " " + f);
+      let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < 120000 && bytes.length < 1300000, rig.id + " budget " + total); const flat = { height: () => 0, normal: (x, z, n) => { n[0] = n[2] = 0; n[1] = 1; return n; }, surface: () => 0, waters: [], boards: [], waterDepth: () => 0, tread: () => 1, board: () => false, meta: { biome: "" } };
+      const veh = new Vehicle(rig, gear, flat), model = buildRig(rig, veh, gear, scene), size = () => { model.sync({}); model.root.updateMatrixWorld(true); const b = new T.Box3(); model.body.traverse((o) => { if (o.isMesh) b.union(new T.Box3().setFromObject(o, true)); }); return b; }; let draws = 0; model.root.traverse((o) => { if (o.isMesh) draws++; }); assert.ok(draws <= 20, rig.id + " draws " + draws);
+      veh.place(0, 0, 0); for (let i = 0; i < 90; i++) veh.step(1 / 60, { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }); let box = size(); close(box.min.y, 0, 0.06); close(box.max.x + box.min.x, 0, 0.35); close(box.max.y, 4, 0.5); close(box.max.z - box.min.z, 8.6, 0.4);
+      turn(veh, true); veh.form.k = veh.form.to = 1; veh.time = (veh.time || 0) + 1; for (let i = 0; i < 90; i++) { veh.step(1 / 60, { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }); model.sync({}); } box = size(); close(box.min.y, 0, 0.12); close(box.max.y, 7.2, 0.5); assert.ok(veh.tracks.feet.every((f) => f.on)); model.dispose(); continue;
+    }
     if (rig.beast) {      // an animal: one skin over bones, near and far (js/beast-model.js)
       const B = BEASTS[rig.id], skins = []; scene.traverse((o) => { if (o.isSkinnedMesh) skins.push(o); }); assert.ok(skins.length >= 2, rig.id + " has a skin"); for (const n of Object.keys(B.joints || {})) assert.ok(scene.getObjectByName(n), rig.id + " has the bone " + n);
-      let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < 60000 && bytes.length < 600000, rig.id + " budget " + total);
+      let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < (B.rider ? 80000 : 60000) && bytes.length < 600000, rig.id + " budget " + total);      // (two bodies, tack and all: a horse and a rider, near and far together)
       const veh = new Vehicle(rig, gear); veh.p[1] = veh.cgH; const model = buildRig(rig, veh, gear, scene); model.sync({}); model.root.updateMatrixWorld(true); model.root.traverse((o) => { for (const x of o.matrixWorld.elements) assert.ok(Number.isFinite(x), rig.id + " " + o.name); });
       const b = new T.Box3().setFromObject(model.root, true); assert.ok(b.min.y > -0.12 && b.min.y < 0.1, rig.id + " stands on the floor: " + b.min.y.toFixed(3)); model.dispose(); continue;
     }
@@ -621,7 +628,7 @@ for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki
 // Every tyre shows a sidewall, front and rear, outside and in: a look straight at it from the side, part way between rim
 // and tread, meets rubber near the outside and not the far wall through an inside-out carcass (the Tumbler's rears once).
 for (const rig of RIGS) {
-  if (rig.tracks) continue;
+  if (rig.tracks || rig.morph) continue;
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
   scene.updateMatrixWorld(true);

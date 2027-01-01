@@ -46,6 +46,7 @@ try {
         // Where there is no trail to follow, its arches go and the place's own signs stay.
         const arches=markers.trailSigns.length, all=kit.items.length;
         markers.hide();check(kit.items.length===all-arches&&!kit.items.some(a=>markers.trailSigns.includes(a)),"arches left after hide()");
+        if(!all){markers.dispose();continue;}      // (Laguna Seca: its name is on its bridge, its boards are js/speedway.js)
         kit.items.push(...markers.trailSigns);
         kit.low=true;kit.build();
         check(!kit.bump && kit.map.image.width===1024,"Low atlas");

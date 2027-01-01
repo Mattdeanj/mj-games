@@ -7,9 +7,10 @@ import { EXTENSION } from "./aim.js";
 import { GuideLine } from "./guide-line.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, ICE, PACKED, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES, isTrail } from "./terrain-view.js";
-import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
+import { SHADE_GLSL, STIR_GLSL, shadeUniforms } from "./hill-shade.js";
 import { NATURAL, NATURAL_GLSL } from "./natural.js";
 import { highPlants, highPlantMaterial, highPlantDepth } from "./plants-high.js";
+import { photo } from "./work.js";
 import { REFL_GLSL, reflUniforms } from "./reflect.js";
 
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
@@ -181,14 +182,11 @@ function leafAtlas() {
   const t = LEAVES = new THREE.DataTexture(new Uint8Array(d.buffer), n, nh, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   // The drawing above stands in until the photos arrive (textures/leaves.webp, the same cells from pictures of real
   // leaves, needles and bark: tools/rig-hero/leaf-atlas.py), and stays if they never do.
-  const im = new Image();
-  im.onload = () => {
-    if (im.width !== n || im.height !== nh) return;
-    g.clearRect(0, 0, n, nh); g.drawImage(im, 0, 0); const p = g.getImageData(0, 0, n, nh).data;
+  photo(fetch(new URL("../textures/leaves.webp", import.meta.url).href).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), "image/webp").then(im => {
+    if (im.w !== n || im.h !== nh) return; const p = im.data;
     for (let i = 0; i < p.length; i += 4) if (p[i + 3] < 8) { p[i] = 150; p[i + 1] = 150; p[i + 2] = 138; p[i + 3] = 0; }
     t.image = { data: new Uint8Array(p.buffer), width: n, height: nh }; t.needsUpdate = true; LEAF_PHOTO.value = 1;
-  };
-  im.src = new URL("../textures/leaves.webp", import.meta.url).href;
+  }).catch(() => {});
   return t;
 }
 // A bough of a conifer (or a fern's frond): rooted at height y, reaching out along yaw and drooping (droop below 0 rises).
@@ -615,6 +613,7 @@ const MIX = {
   pine: [["pine", 0.55, 0.26, 1.05], ["palmetto", 0.3, 0, 1], ["oak", 0.15, 0.26, 1.1]],
   riviera: [["stonepine", 0.4, 0.28, 1], ["oak", 0.3, 0.28, 1.05], ["bush", 0.3, 0, 1.2]],      // a town by the Mediterranean (`paved.street`)
   prairie: [["oak", 0.3, 0.28, 1.15], ["bush", 0.4, 0, 1.2], ["sage", 0.3, 0, 1.2]],
+  golden: [["bush", 0.55, 0, 1.25], ["sage", 0.3, 0, 1.2], ["manzanita", 0.15, 0, 1.2]],      // the coast hills of California (`meta.look`): chaparral between the oaks, which stand where the survey found them (`paved.speedway.trees`)
   polar: [["stone", 1, 0, 1]],      // (Antarctica: no plants at all)
   route66: [["sage", 0.4, 0, 1.1], ["saguaro", 0.13, 0.3, 1.15], ["pricklypear", 0.14, 0, 1.1], ["yucca", 0.13, 0, 1], ["rabbitbrush", 0.1, 0, 1], ["juniper", 0.07, 0.3, 0.9], ["snag", 0.03, 0.2, 0.6]]      // red rock with cactus (`meta.mix`, the town on Route 66)
 };
@@ -702,7 +701,7 @@ function swayMaterial(amp, time) {
     sh.uniforms.uTime = time; sh.uniforms.uAmp = { value: amp }; shadeUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uAmp;")
       .replace("#include <common>", "#include <common>\nattribute vec2 luv;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nvarying float vShade;\n" + SHADE_GLSL)
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position;\nvLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0); float sw = (sin(uTime * 1.1 + ph) + 0.5 * sin(uTime * 2.7 + ph * 1.7 + position.x)) * uAmp * hg * sqrt(hg); transformed.x += sw; transformed.z += sw * 0.6; }\n#endif");
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position;\nvLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0); float sw = (sin(uTime * 1.1 + ph) + 0.5 * sin(uTime * 2.7 + ph * 1.7 + position.x)) * uAmp * hg * sqrt(hg); transformed.x += sw; transformed.z += sw * 0.6; }\n#endif" + STIR_GLSL);
     // leaves and needles: light and dark clusters, so a crown is not one flat colour
     sh.uniforms.uLeaf = { value: leafAtlas() }; sh.uniforms.uSnowfall = SNOWFALL; sh.uniforms.uNatural = NATURAL; sh.uniforms.uLeafPhoto = LEAF_PHOTO;
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\n" + NATURAL_GLSL + "uniform float uLeafPhoto;\nuniform float uSnowfall;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nvarying float vShade;\nfloat rhH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rhH(i), rhH(i + vec3(1,0,0)), f.x), mix(rhH(i + vec3(0,1,0)), rhH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rhH(i + vec3(0,0,1)), rhH(i + vec3(1,0,1)), f.x), mix(rhH(i + vec3(0,1,1)), rhH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
@@ -816,11 +815,11 @@ export class Forest {
     this.bare = bare; if (bare) this.matBare = bareMaterial();
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
     this.mat = swayMaterial(0.0045, this.time); this.matLow = swayMaterial(0.06, this.time); this.depth = leafDepth();
-    this.geo = {}; this.mix = world.meta.paved && world.meta.paved.street ? MIX.riviera : MIX[world.meta.mix] || MIX[world.meta.biome] || MIX.forest;
+    this.geo = {}; this.mix = world.meta.paved && world.meta.paved.street ? MIX.riviera : MIX[world.meta.mix || world.meta.look] || MIX[world.meta.biome] || MIX.forest;
     this.spacing = { slickrock: 9, desert: 8, prairie: 9, jungle: bare ? 6.8 : 5.9 }[world.meta.biome] || 6.5;
-    const pal = PALETTES[world.meta.biome] || PALETTES.forest, g = pal.cls[GRASS];
+    const pal = PALETTES[world.meta.look || world.meta.biome] || PALETTES.forest, g = pal.cls[GRASS];
     // grass the colour of this trail's grass; straw in dry country
-    this.grass = DRY[world.meta.biome] ? [0.46, 0.36, 0.14] : [g[0] * 1.25, g[1] * 1.25, g[2] * 1.25];
+    this.grass = world.meta.look === "golden" ? [0.74, 0.58, 0.32] : DRY[world.meta.biome] ? [0.46, 0.36, 0.14] : [g[0] * 1.25, g[1] * 1.25, g[2] * 1.25];
     this.rock = pal.cls[ROCK].map(c => c * 0.85);
     world.trees = new Map();
     this.line = new Map(); for (let i = 0; i < world.px.length; i++) { const k = CELL(world.px[i], world.pz[i]), a = this.line.get(k); if (a) a.push(i); else this.line.set(k, [i]); }      // the driven line, by 4 m squares
@@ -863,6 +862,11 @@ export class Forest {
     } }
     return false;
   }
+  _surveyed(tile) {
+    const S = this.world.meta.paved && this.world.meta.paved.speedway; if (!S) return [];
+    if (!this.stood) { const NS = this.world.NS; this.stood = new Map(); for (const t of S.trees) { const k = Math.floor(t[0] / NS) + "," + Math.floor(t[1] / NS), a = this.stood.get(k); if (a) a.push(t); else this.stood.set(k, [t]); } }
+    return this.stood.get(tile.tx + "," + tile.tz) || [];
+  }
   add(tile) {
     const w = this.world, NS = w.NS, N = w.NN, x0 = tile.tx * NS, z0 = tile.tz * NS, R = rnd((tile.tx * 7919) ^ (tile.tz * 104729) ^ 5);
     function grade(x,z) {
@@ -871,6 +875,10 @@ export class Forest {
     const canopy = this.plants && !w.meta.city && !w.meta.paved?.street ? new Map() : null;
     const sp = this.spacing / Math.sqrt(this.q), per = new Map(), trunks = [], dry = DRY[w.meta.biome];
     const put = (type, v, x, y, z, sc, rot, r, g, b) => { const key = type + "|" + v; let a = per.get(key); if (!a) per.set(key, a = []); a.push(x, y, z, sc, rot, r, g, b); };
+    for (const [x, z, tall] of this._surveyed(tile)) {      // the real trees of the place, each as high as it was measured
+      const shape = Math.floor(Math.abs(Math.sin(x * 12.9 + z * 78.2)) * 9973) % TREE_VARIANTS, sc = Math.max(0.3, (tall / 1.1 - 0.4) / (HABIT.oak || TALL)[0]), y = w.ground(x, z), t = 0.72 + (Math.abs(x * 7.3 + z * 3.1) % 1) * 0.3;
+      put("oak", shape, x, y - 0.1, z, sc, (x * 3.7 + z) % 6.283, t * 1.02, t * 0.76, t * 0.72); trunks.push(x, z, 0.3 * sc, y + tall);
+    }
     for (let z = sp / 2; z < NS; z += sp) for (let x = sp / 2; x < NS; x += sp) {
       const px = x + (R() - 0.5) * sp * 0.9, pz = z + (R() - 0.5) * sp * 0.9, pick = R(), sc = 0.7 + R() * 0.7, rot = R() * 6.283, tint = 0.8 + R() * 0.4;
       const i = Math.min(N - 1, Math.max(0, Math.round(px))), j = Math.min(N - 1, Math.max(0, Math.round(pz))), o = (j * N + i) * 3;
@@ -947,6 +955,7 @@ export class Forest {
           continue;
         }
       }
+      if (w.meta.look === "airfield" && tile.s[o + 2] < 40) continue;      // mown: nothing stands over the blades outside the woods
       if (a > cv[0] * (w.meta.dunes ? tile.s[o + 2] / 255 * 2 : 1) || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
       if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.14) continue;      // grass stops where the bare rock starts
       const type = cv[3] && b > 0.965 ? cv[3] : cv[b < 0.7 ? 1 : 2], h = tile.h[j * N + i];
@@ -1148,13 +1157,14 @@ const MEADOW = { reach: 46, step: 0.46, max: 30000, rows: 26 };
 export class Grass {
   constructor(scene, world, forest, view) {
     this.scene = scene; this.world = world; this.view = view; this.cx = Infinity; this.cz = Infinity; this.forest = forest;
+    this.cut = world.meta.paved && world.meta.paved.speedway ? world.meta.look === "airfield" ? 0 : 0.5 : 1;      // the grass beside a race track is kept mown
     this.reach = GRASS_REACH; this.step = GRASS_STEP; this.max = GRASS_MAX; this.rows = Infinity;
     const R = rnd(977), parts = [];
     for (let i = 0; i < 2; i++) parts.push(upright(0.95, 0.62, i * 1.571 + R() * 0.5, 5, "#ffffff", 31 + i));
     const fern = []; for (let i = 0; i < 3; i++) fern.push(bough(0.03, i * 2.094 + R() * 0.6, 0.8, 0.34, -0.85, "#ffffff", 77 + i, 4, -0.2));
     const woods = WOODS[world.meta.biome];
     this.under = world.meta.city || (world.meta.paved && world.meta.paved.street) ? 0 : woods ? 0.3 : 0;      // how thickly a woodland floor is grown over
-    this.col = forest.grass; const pal = PALETTES[world.meta.biome] || PALETTES.forest; this.veg = pal.veg || this.col;
+    this.col = forest.grass; const pal = PALETTES[world.meta.look || world.meta.biome] || PALETTES.forest; this.veg = pal.veg || this.col;
     this.kinds = [this._mesh(merge(parts)), this._mesh(merge(fern))];      // clumps of grass, then the ferns
     this.grassKinds = 1; this.kinds[1].im.visible = this.under > 0;
   }
@@ -1167,7 +1177,8 @@ export class Grass {
     // The palette already accounts for the local grass colour. Reserve
     // most of the dry tips for open country, away from the ferns.
     this.dryTips = ({ forest: .20, pine: .36, sierra: .48, alpine: .32 })[this.world.meta.biome] ?? .85;
-    Object.assign(this, MEADOW); this.high = true; this.under *= 2; this.meadow = !!(this.view && this.view.pal.direct); this.cx = Infinity; this.job = null;
+    Object.assign(this, MEADOW); this.high = true; if (!this.cut) this.cut = 0.16;      // (an airfield's turf: too short to draw but on High)
+    this.under *= 2; this.meadow = !!(this.view && this.view.pal.direct); this.cx = Infinity; this.job = null;
     this.kinds = [this._mesh(plants.geo("tuft", 0), 1), this._mesh(plants.geo("clump", 1), 0.8), this._mesh(plants.geo("tuft", 2), 1.1), this._mesh(plants.groundShape("fern", 0), 0.95), this._mesh(plants.groundShape("fern", 1), 0.8)];
     this.grassKinds = 3; for (const k of this.kinds) { k.M = new Float32Array(this.max * 16); k.C = new Float32Array(this.max * 3); }
   }
@@ -1203,7 +1214,7 @@ export class Grass {
       if (h3 > (grass ? 0.9 : this.under)) continue;
       if (w.tread(px, pz) > 0.12 || w.works && Math.abs(w.works.at(px, pz)) > 0.05) continue;
       const y = w.ground(px, pz); if (w.waterDepth(px, pz, y) > 0) continue;
-      const fade = Math.min(1, (REACH - d) / 8), sc = (0.6 + h * 0.75) * fade * (thin < 1 ? Math.min(1.45, 1 / Math.sqrt(thin)) : 1); if (sc < 0.05) continue;
+      const fade = Math.min(1, (REACH - d) / 8), sc = (0.6 + h * 0.75) * fade * this.cut * (thin < 1 ? Math.min(1.45, 1 / Math.sqrt(thin)) : 1); if (sc < 0.05) continue;
       // Group undergrowth in drifts. Keep the same cell, density limit and tread exclusions.
       let drift = 0;
       if (this.high && this.view.trailDetail) {
@@ -1324,7 +1335,7 @@ export class Rocks {
     // each boulder: darker at the foot and in bands, paler on the worn top
     { const cc = []; for (let i = 0; i < pos.length; i += 3) { const y = pos[i + 1], band = Math.sin(y * 9 + pos[i] * 1.5) > 0.6 ? 0.86 : 1; const g = (0.66 + Math.max(0, y) * 0.42) * band * (0.93 + R() * 0.14); cc.push(g, g * 0.985, g * 0.96); } this.geo.setAttribute("color", new THREE.Float32BufferAttribute(cc, 3)); }
     this.geo.computeVertexNormals();
-    const c = (PALETTES[world.meta.biome] || PALETTES.forest).cls[ROCK];
+    const c = (PALETTES[world.meta.look || world.meta.biome] || PALETTES.forest).cls[ROCK];
     // ledges, slabs, humps and notches: drawn from the same height function the rig drives on
     this.fby = new Map(); this.pending = new Set();
     for (const f of world.feats) { if (f.t === "K") continue;      // (a log: js/jungle.js lays it)
@@ -1333,7 +1344,7 @@ export class Rocks {
     this.view = view; this.fmat = view.rockMaterial();
     this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.7, c[1] * 0.68, c[2] * 0.66), vertexColors: true, roughness: 1, metalness: 0, flatShading: !this.shapes, envMapIntensity: 0.25 });
     if (this.shapes) this.mat.defines.RH_GARDEN = 1;
-    if (tex) { const band = (PALETTES[world.meta.biome] || PALETTES.forest).band; stoneLook(this.mat, tex, world.meta.biome, band); this.mat.color.multiplyScalar(1.25); }
+    if (tex) { const band = (PALETTES[world.meta.look || world.meta.biome] || PALETTES.forest).band; stoneLook(this.mat, tex, world.meta.biome, band); this.mat.color.multiplyScalar(1.25); }
     if (view.full && view.trailDetail && tex) boulderDetail(this.mat, view);
   }
   // On snow and ice (Antarctica) the loose blocks are broken ice: what to multiply the stone's own colour by, or null for stone.
@@ -1502,18 +1513,27 @@ export class Rocks {
 }
 
 // ---------------------------------------------------------------- water
+// A river, a pool and a lake at one level (`water[].lay`): laid in squares wherever the ground is under it, each corner knowing how near the
+// shore it is (aEdge: 1 at the water's edge, toward 0 as it gets deep), which is what an oval pool reads off its own shape.
+function layWater(world, w) {
+  const S = 2, n = Math.ceil(w.rx / S), m = Math.ceil(w.rz / S), at = new Map(), pos = [], edge = [], idx = [];
+  const depth = (i, j) => w.level - world.height(w.x + i * S, w.z + j * S), corner = (i, j) => { const k = i * 4096 + j; let q = at.get(k); if (q === undefined) { const d = depth(i, j); at.set(k, q = edge.length); pos.push(w.x + i * S, 0, w.z + j * S); edge.push(d < 0 ? 1 - d * 0.3 : 1 - 0.78 * (1 - Math.exp(-d / 1.1))); } return q; };
+  for (let j = -m; j < m; j++) { let was = [depth(-n, j), depth(-n, j + 1)]; for (let i = -n; i < n; i++) { const now = [depth(i + 1, j), depth(i + 1, j + 1)]; if (Math.max(...was, ...now) > -0.05 && Math.hypot((i + 0.5) * S / w.rx, (j + 0.5) * S / w.rz) < 1) { const a = corner(i, j), b = corner(i + 1, j), c = corner(i, j + 1), d = corner(i + 1, j + 1); idx.push(a, c, b, b, c, d); } was = now; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute("aEdge", new THREE.Float32BufferAttribute(edge, 1)); g.setIndex(idx); return g;
+}
 export function buildWater(scene, world, bump) {
-  const wooded = { jungle: 1, forest: 1, boreal: 1, pine: 1, alpine: 1, sierra: 1, prairie: 1 }[world.meta.biome], deep = new THREE.Color(world.meta.biome === "slickrock" || world.meta.biome === "desert" ? "#4a5a48" : world.earth ? "#3a2816" : "#1f3f44");      // (the jungle's streams run brown)
+  const wooded = { jungle: 1, forest: 1, boreal: 1, pine: 1, alpine: 1, sierra: 1, prairie: 1 }[world.meta.biome], clear = world.waters.some(w => w.lay), brown = world.earth && !clear, deep = new THREE.Color(world.meta.biome === "slickrock" || world.meta.biome === "desert" ? "#4a5a48" : brown ? "#3a2816" : clear ? "#14464c" : "#1f3f44");      // (the jungle's streams run brown; a crater lake is clear)
   const mat = new THREE.MeshPhysicalMaterial({ color: deep, transparent: true, opacity: 0.94, roughness: 0.06, metalness: 0.05, envMapIntensity: 1.25 });
-  const time = { value: 0 };
+  const time = { value: 0 }, see = { value: new THREE.Vector4(0, 0, 1, 0) };      // see: an animal under the water is seen through it, where it is: x, z, how far round, how clear (js/habitat.js)
   // Water you can read as water: clear and shallow over the bed at its edge, darker and closed over the deep middle; a
   // shoreline that wanders instead of a drawn oval; slow, broad ripples near and a calm sheet far off; the banks and what
   // grows on them mirrored along the far edge; a line of foam where it laps the shore
   // (none on rain standing in a pothole: nothing stirs it).
   if (bump) mat.onBeforeCompile = sh => {
-    sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time; sh.uniforms.uFoam = { value: world.earth ? 0.08 : world.waters.every(w => w.rain) ? 0 : 1 }; reflUniforms(sh.uniforms);
-    sh.uniforms.uBank = { value: wooded ? new THREE.Color("#16260f") : new THREE.Color("#3a2a1e") }; sh.uniforms.uShallow = { value: deep.clone().lerp(new THREE.Color(world.earth ? "#7d4a27" : wooded ? "#7a8a5a" : "#b0906a"), world.earth ? 0.7 : 0.55) };
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nvarying vec2 vLc;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLc = position.xz;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
+    sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time; sh.uniforms.uFoam = { value: brown ? 0.08 : world.waters.every(w => w.rain) ? 0 : 1 }; reflUniforms(sh.uniforms);
+    sh.uniforms.uBank = { value: wooded ? new THREE.Color("#16260f") : new THREE.Color("#3a2a1e") }; sh.uniforms.uShallow = { value: deep.clone().lerp(new THREE.Color(brown ? "#7d4a27" : clear ? "#5f9a88" : wooded ? "#7a8a5a" : "#b0906a"), brown ? 0.7 : 0.55) };
+    if (clear) { sh.uniforms.uSee = see; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec4 uSee;").replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a *= 1.0 - uSee.w * (1.0 - smoothstep(0.35, 1.0, length(vWp.xz - uSee.xy) / uSee.z));"); }
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nvarying vec2 vLc;" + (clear ? "\nattribute float aEdge;" : "")).replace("#include <begin_vertex>", "#include <begin_vertex>\nvLc = " + (clear ? "vec2(aEdge, 0.0)" : "position.xz") + ";\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump;\nuniform float uTime;\nuniform float uFoam;\nuniform vec3 uBank;\nuniform vec3 uShallow;\nvarying vec3 vWp;\nvarying vec2 vLc;\nfloat rhEdge = 0.0, rhFoam = 0.0;\n" + REFL_GLSL)
       .replace("#include <color_fragment>", `#include <color_fragment>
         { vec4 w1 = texture2D(uBump, vWp.xz * 0.06), w2 = texture2D(uBump, vWp.xz * 0.21 + 0.4);
@@ -1539,10 +1559,11 @@ export function buildWater(scene, world, bump) {
   };
   const list = [];
   for (const w of world.waters) {
+    if (w.lay) { const m = new THREE.Mesh(layWater(world, w), mat); m.renderOrder = 2; m.position.y = w.level; scene.add(m); list.push(m); continue; }
     const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), mat);
     m.scale.set(w.rx, 1, w.rz); m.rotation.y = -w.rot; m.position.set(w.x, w.level, w.z); m.renderOrder = 2; scene.add(m); list.push(m);
   }
-  return { mat, meshes: list, update(dt) { if (!still) time.value += dt; }, dispose() { for (const m of list) { scene.remove(m); m.geometry.dispose(); } mat.dispose(); } };
+  return { mat, see, meshes: list, update(dt) { if (!still) time.value += dt; }, dispose() { for (const m of list) { scene.remove(m); m.geometry.dispose(); } mat.dispose(); } };
 }
 
 // ---------------------------------------------------------------- rain and snow
@@ -1669,7 +1690,7 @@ export class Markers {
       const ys = [-1, 1].map(sd => world.height(o.x - o.hz * half * sd, o.z + o.hx * half * sd)), top = Math.max(ys[0], ys[1], world.height(o.x, o.z)) + 4.6;
       sign(world, m.paved || m.city ? "banner" : end ? "endArch" : "arch", o.x, top - .5, o.z, Math.atan2(-o.hx, -o.hz), half * 2, end && !m.paved ? 1.96 : 2.3, text, { sub });
     };
-    if (!(m.paved && m.paved.raceday)) {
+    if (!(m.paved && (m.paved.raceday || m.paved.speedway))) {
       gate(Math.min(14, world.length * .05), m.name.toUpperCase(), (m.paved ? "START · " : "TRAILHEAD · ") + (world.length / 1609.34).toFixed(1) + " MILES", false);
       if (!m.dunes) gate(world.length - 8, m.paved ? "FINISH" : "TRAIL END", m.name.toUpperCase(), true);
     }

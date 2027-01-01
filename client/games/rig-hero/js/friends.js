@@ -31,7 +31,7 @@ export function roomSheet(app, o = {}) {
     try { if (navigator.share) await navigator.share({ title: "Rig Hero", text: "Join my room in Rig Hero: " + code, url }); else { await navigator.clipboard.writeText(url); share.textContent = "Copied"; setTimeout(() => { share.textContent = "Copy the link"; }, 2000); } }
     catch (e) { if (e.name !== "AbortError") say.textContent = "The link could not be copied. Read out the code instead."; }
   });
-  side.append(el("p", "kicker", "Room code"), el("b", "invite-code", code), el("p", "sub", "Point a phone or tablet's camera at the square to join. Or open Drive with friends and type the code."), share); if (pic) card.append(pic); card.append(side);
+  side.append(el("p", "kicker", "Room code"), el("b", "invite-code", code), el("p", "sub", "Point a phone or tablet's camera at the square to join. Or open Play with friends and type the code."), share); if (pic) card.append(pic); card.append(side);
   // ---- one line a driver: name and rig, connection, loudness
   const row = id => {
     const r = el("div", "friend"), name = el("b"), rig = el("span", "sub"), who = el("div", "friend-who"), link = el("div", "friend-link"), b = bars(), t = el("span"), loud = el("div", "friend-loud"), pct = el("span");

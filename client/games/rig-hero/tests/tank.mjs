@@ -39,7 +39,7 @@ for (const [name, s] of [["sand", SAND], ["mud", MUD], ["snow", SNOW], ["packed 
 // The gun, in a game with nothing drawn and no sound.
 { const { Cannon, arm, train, muzzle, inside, RELOAD } = await import("../js/cannon.js");
   const w = Object.assign(flat(DIRT), { meta: {} }), v = tank(w), jeep = new Vehicle(RIG["jeep-wrangler-jl"], [], w), other = tank(w, 60, 0); jeep.place(0, -80, Math.PI / 2); run(jeep, 1, HOLD);
-  const struck = [], none = () => {}, g = { world: w, rig: jeep.rig, veh: jeep, scene: { add: none, remove: none }, camera: { position: { x: 0, y: 5, z: 12 } }, settings: { quality: "high" }, parts: { emit: none }, sound: {}, remotes: new Map(), rigs: () => [{ veh: v, seen: true }, { veh: other, seen: true }], strike: s => struck.push(s) };
+  const struck = [], none = () => {}, g = { owns: () => true, world: w, rig: jeep.rig, veh: jeep, scene: { add: none, remove: none }, camera: { position: { x: 0, y: 5, z: 12 } }, settings: { quality: "high" }, parts: { emit: none }, sound: {}, remotes: new Map(), rigs: () => [{ veh: v, seen: true }, { veh: other, seen: true }], strike: s => struck.push(s) };
   const c = new Cannon(g), G = arm(v); const lay = p => { G.aim = p; let t = 0; while (train(v, 1 / 60) > 0.002 && t < 20) t += 1 / 60; return t; };
   const round = lay([0, 1, 200]); check("the turret comes all the way round", round > 3.5 && round < 6, round.toFixed(1) + " s (the real one: 4.5)");
   lay([jeep.p[0], jeep.p[1], jeep.p[2]]); const m = muzzle(v, []); check("it lays on what it is aimed at", m[5] < -0.99 && Math.abs(m[0]) < 0.1, "barrel " + m.slice(3).map(n => n.toFixed(3)).join(", ") + ", " + m[1].toFixed(2) + " m up");

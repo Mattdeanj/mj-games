@@ -12,7 +12,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { CityMap } from "./city-map.js";
 import { cityTrees, scannedTrees } from "./scenery.js";
 import { Traffic } from "./city-traffic.js";
-import { cityCar, carPaint } from "./city-cars.js";
+import { Moving, Parked, carPaint } from "./city-cars.js";
 
 const WALL_BOUNCE = 0.12, WALL_RUB = 0.35;      // what a rig gets back from a wall, a post or a car, and how hard it scrapes along it
 const SLIM = 0.8;                    // how much of its width a rig needs in a gap that has it by both sides (Boston has an alley 3 m wide on its route)
@@ -564,33 +564,20 @@ export class City {
 
   // ---------------------------------------------------------------- parked cars along the kerbs of the wide streets
   _cars() {
-    const Y = this.Y, o = {}, cells = new Map();
-    const names = ["saloon", "suv", "pickup"], kinds = names.map(k => cityCar(k, this.low)), plain = names.map(k => cityCar(k, true));
-    const PAINT = [[0.75, 0.75, 0.74], [0.42, 0.44, 0.46], [0.03, 0.03, 0.035], [0.16, 0.17, 0.19], [0.55, 0.05, 0.04], [0.05, 0.12, 0.3], [0.62, 0.6, 0.52], [0.08, 0.2, 0.14]];
+    const Y = this.Y, o = {}, cars = [];
+    // mostly white, black, gray and silver, as streets are; a red, a blue, a green or a sand one now and then
+    const PAINT = [[0.72, 0.72, 0.71], [0.4, 0.42, 0.44], [0.025, 0.025, 0.028], [0.13, 0.14, 0.155], [0.7, 0.71, 0.72], [0.34, 0.03, 0.03], [0.045, 0.045, 0.05], [0.24, 0.25, 0.265], [0.03, 0.07, 0.17], [0.55, 0.56, 0.57], [0.08, 0.085, 0.095], [0.36, 0.33, 0.27], [0.74, 0.73, 0.69], [0.045, 0.1, 0.085], [0.18, 0.24, 0.31]];
     for (const st of this.data.streets) {
       const slim = st.w < 12.5; if (slim && !(this.data.narrow && st.w >= 8.4)) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
       for (const sd of st.o || slim ? [1] : [-1, 1]) for (let s = a; s + 6 < b; s += 6.3) {
         const h = Math.sin(st.p[0] * 0.129 + st.p[1] * 0.782 + s * 3.77 + sd) * 43758.5453, r = (h - Math.floor(h)) * (slim ? 0.7 : 1); if (r > 0.42) continue;
         const kerb = Math.min(st.w / 2, st.c ? (sd > 0 ? st.c[1] : -st.c[0]) : 99); if (st.c && st.c[1] - st.c[0] < 5.3) continue;      // the real kerb, and room left to pass
         L.at(s + 2.6, sd * (kerb - 1.15), o); if (this._onRoute(o.x, o.z)) continue;
-        const k = KEY(Math.floor(o.x / 192), Math.floor(o.z / 192)); let c = cells.get(k); if (!c) cells.set(k, c = [[], [], []]);
-        const r2 = r / 0.42, kind = r2 < 0.45 ? 0 : r2 < 0.82 ? 1 : 2;
-        c[kind].push(o.x, o.z, Math.atan2(-o.tx * sd, -o.tz * sd), Math.floor(r2 * 97) % PAINT.length);
+        const r2 = r / 0.42; cars.push({ x: o.x, y: Y(o.x, o.z), z: o.z, yaw: Math.atan2(-o.tx * sd, -o.tz * sd), r: r2, paint: PAINT[Math.floor(r2 * 97) % PAINT.length] });
         for (const q of [-1.25, 1.25]) this._dot(o.x + o.tx * q, o.z + o.tz * q, 0.95, Y(o.x, o.z) + 1.7);
       }
     }
-    const mat = carPaint(this.night); this.mats.push(mat); this.geos.push(...kinds, ...plain); this.lots = [];
-    this.carKit = [kinds, mat, PAINT];
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), Pv = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    // full bodies in the squares near the rig, plain ones further off, like the trees
-    for (const c of cells.values()) { const lot = { x: 0, z: 0, near: [], far: [] }; let all = 0; this.lots.push(lot);
-      c.forEach((list, kind) => {
-        const n = list.length / 4; if (!n) return; const a = new THREE.InstancedMesh(kinds[kind], mat, n), b = new THREE.InstancedMesh(plain[kind], mat, n);
-        for (let i = 0; i < n; i++) { const x = list[i * 4], z = list[i * 4 + 1], p = PAINT[list[i * 4 + 3]]; Q.setFromAxisAngle(up, list[i * 4 + 2]); M.compose(Pv.set(x, Y(x, z), z), Q, S); C.setRGB(p[0], p[1], p[2]); for (const m of [a, b]) { m.setMatrixAt(i, M); m.setColorAt(i, C); } lot.x += x; lot.z += z; all++; }
-        for (const m of [a, b]) { m.computeBoundingSphere(); m.castShadow = !this.low; m.receiveShadow = true; this.group.add(m); }
-        a.visible = false; lot.near.push(a); lot.far.push(b);
-      });
-      lot.x /= all || 1; lot.z /= all || 1; }
+    const mat = carPaint(this.night), go = carPaint(this.night, true); this.mats.push(mat, go); this.parked = new Parked(this, cars, mat); this.carKit = [new Moving(this, go), PAINT];
   }
 
   // ---------------------------------------------------------------- lamps and traffic lights
@@ -680,7 +667,7 @@ export class City {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(p), 3));
     const mat = new THREE.MeshBasicMaterial({ color: 0xffb02e, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); this.mats.push(mat);
-    const m = new THREE.Mesh(g, mat); m.renderOrder = 2; this.group.add(m);
+    const m = this.arrows = new THREE.Mesh(g, mat); m.renderOrder = 2; this.group.add(m);
     if (D.line !== "brick") return;
     // the Freedom Trail's own mark: a line of red brick set in the ground from end to end
     const q = [], uv = []; let pl = null, pr = null, ps = 0;
@@ -808,7 +795,8 @@ export class City {
     if (!this.map && game.hud) this.map = new CityMap(game, this);      // the Map key, once the rig controls exist
     if (this.data.line && game.markers && game.markers.lineMat.visible) game.markers.lineMat.visible = false;      // the brick line and its arrows mark the way here
     if (this.groves) { this.time.value += dt; const px = v.p[0], pz = v.p[2];
-      for (const g of [...this.groves, ...this.lots]) { const d = Math.hypot(g.x - px, g.z - pz), near = !this.low && d < (g.on ? 150 : 130); if (near !== !!g.on) { g.on = near; for (const m of g.near) m.visible = near; for (const m of g.far) m.visible = !near; } } }
+      for (const g of this.groves) { const d = Math.hypot(g.x - px, g.z - pz), near = !this.low && d < (g.on ? 150 : 130); if (near !== !!g.on) { g.on = near; for (const m of g.near) m.visible = near; for (const m of g.far) m.visible = !near; } } }
+    if (this.parked) this.parked.step(v.p[0], v.p[2]);
     if (this.traffic) this.traffic.step(game, dt);
     this.t += dt; if ((this.t * 2 | 0) !== this._lt) { this._lt = this.t * 2 | 0; this._lights(); }
     // Off the tour and back on it somewhere else: pick the tour up from there.

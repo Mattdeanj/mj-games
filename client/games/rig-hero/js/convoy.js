@@ -6,6 +6,7 @@
 import { Vehicle } from "./physics.js";
 import { touch, trunks } from "./contact.js";
 import { setDown } from "./set-down.js";
+import { smokeAt } from "./slicks.js";
 import { lineTo, tether, closing, gapOf, towed, SNAP } from "./tie.js";
 import { buildRig } from "./rig-model.js";
 import { Coach } from "./coach.js";
@@ -261,7 +262,7 @@ export class Convoy {
     let on = 0; for (const wh of v.wheels) if (wh.surf === ASPHALT) on++; return on >= 2;
   }
   // A circuit's length (0 for a route with two ends), and a distance along it the short way round, over the line if need be.
-  _loop() { const P = this.w.meta.paved; return P && P.loop ? this.w.length : 0; }
+  _loop() { const P = this.w.meta.paved; return P && P.loop ? this.w.lapL : 0; }
   _ds(d) { const len = this._loop(); return len ? d - Math.round(d / len) * len : d; }
   _half(i) { const w = this.w; return w.meta.paved ? w.halfAt(Math.min(w.px.length - 1, i)) : 3; }
   // How fast a bend of curvature k (1/m) can be taken on tarmac.
@@ -427,6 +428,7 @@ export class Convoy {
     const jumped = this._track();
     if (this.mode !== this._mode) { this._mode = this.mode; this._fresh(); }
     this.inp = this.g.done || this.g.busy > 0 ? IDLE : this.drag ? this.drag(dt) : this.line ? this._onLine() : this._drive(dt);      // drag: the strip drives it (js/drag.js)
+    if (!this.drag && v.fwdSpeed > 3 && smokeAt(this.w, v.p[0] - v.m[6] * 4, v.p[1], v.p[2] - v.m[8] * 4, v) > 0.4) this.inp = { ...this.inp, drive: 0, brake: 0.4 };      // (it cannot see in smoke: gently)
     v.step(dt, this.inp); trunks(v, this.w);
     { const hit = touch(me, v); if (hit > 1.5) me._hit((hit - 1.5) * 3, "rig"); }      // (once both have moved, so neither is drawn inside the other)
     // on its roof, lost, or left far behind: set it back down near the player, out of the way

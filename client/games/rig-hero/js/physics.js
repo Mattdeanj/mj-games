@@ -1,4 +1,5 @@
 import { Slinger } from "./sling.js";
+import { Ranger } from "./ranger.js";
 // Rig Hero driving model. Plain numbers only (no three.js), so it also runs in Node for the tests.
 //
 // One rigid body on four sprung wheels over a height field.
@@ -39,6 +40,8 @@ import { toolOf } from "./diggers.js";
 import { Chopper } from "./chopper.js";
 import { Paws } from "./paws.js";
 import { Legs } from "./legs.js";
+import { BotLegs, Fists } from "./coppersmith-body.js";
+import { oilGrip } from "./slicks.js";
 import { roadOf, shareOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
 const G = 9.81;
@@ -237,8 +240,8 @@ export class Vehicle {
     this.pitch = 0; this.roll = 0; this.upY = 1; this.engineWater = 0; this.stalled = 0; this.zip = 0;
     this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.landT = 0; this.wade = 0;
     this._basis();
-    this.tool = rig.beast ? new Beast(this) : rig.blade || rig.arm ? toolOf(this) : null;      // a bulldozer's blade, an excavator's arm: js/diggers.js
-    if (rig.tracks) this.tracks = rig.slinger ? new Slinger(this) : rig.tracks.legs ? new (rig.tracks.fore ? Paws : Legs)(this, rubbed) : rig.tracks.rotor ? new Chopper(this, rubbed) : new Tracks(this, rubbed);      // a tank, a walker or a helicopter: a driving model of its own, js/tracks.js, js/legs.js and js/chopper.js
+    this.tool = rig.beast ? new Beast(this) : rig.bot ? new Fists(this) : rig.blade || rig.arm ? toolOf(this) : null;      // a bulldozer's blade, an excavator's arm: js/diggers.js
+    if (rig.tracks) this.tracks = rig.ranger ? new Ranger(this) : rig.slinger ? new Slinger(this) : rig.bot ? new BotLegs(this, rubbed) : rig.tracks.legs ? new (rig.tracks.fore ? Paws : Legs)(this, rubbed) : rig.tracks.rotor ? new Chopper(this, rubbed) : new Tracks(this, rubbed);      // a tank, a walker or a helicopter: a driving model of its own, js/tracks.js, js/legs.js and js/chopper.js
   }
 
   get air() { return PRESSURES[this.pressure].air; }
@@ -248,6 +251,7 @@ export class Vehicle {
 
   place(x, z, heading) {
     if (this.box) this.box.home();      // manual mode: set down in first gear
+    for (const wh of this.wheels) wh.oil = 0;
     const h = heading / 2;
     this.q = [0, -Math.sin(h), 0, Math.cos(h)];      // heading 0 = north (-z), turning right is positive
     this._basis();
@@ -526,7 +530,7 @@ export class Vehicle {
       // grip here
       const sd = wh.board ? BOARD : SURFACES[wh.surf];
       let mu = sd.mu * (1 + sd.air * air);
-      if (wh.surf === DIRT && this.world.clay) mu *= this.world.clay.grip;
+      if (this.world.clay) { if (wh.surf === DIRT) mu *= this.world.clay.grip; else if (wh.surf === MUD) mu *= this.world.clay.mud; else if (wh.surf === ICE) mu *= this.world.clay.ice; }
       if (wh.surf === ROCK && !wh.board) mu *= this.rockMu;
       if (wh.surf < 8 && !wh.board) mu *= this.tread.g[wh.surf];      // the tyre type on this ground
       else if ((wh.surf === ICE || wh.surf === PACKED) && !wh.board) mu *= 0.6 + 0.4 * this.tread.g[SNOW];      // bare ice and packed snow: a tyre made for snow helps, less than it does in the soft
@@ -550,8 +554,9 @@ export class Vehicle {
       const drop = wh.board ? 0.1 : wh.surf === MUD && this.mudTires ? -0.08 : sd.drop;
       mu *= 1 - drop * Math.min(1, wh.spin / 4);
       if (wh.flat) mu *= wh.gone ? 0.35 : 0.55;      // (gone: a derby can take the whole wheel off, and the corner rides on its hub)
-      // an oil slick on the ground (js/gadgets.js): next to no grip for any tyre on it
-      if (world.slicks && world.slicks.length) for (const sl of world.slicks) { const dx = wh.px - sl.x, dz = wh.pz - sl.z; if (dx * dx + dz * dz < sl.r * sl.r) { mu *= 0.28; break; } }
+      // an oil slick on the ground (js/slicks.js): next to no grip for any tyre on it, and not much for a few seconds after. Going
+      // at any speed, the end that meets it first steps out.
+      if (wh.oil > 0 || world.slicks && world.slicks.length) { const was = wh.oil || 0; mu *= oilGrip(world, wh, h, roll); if (wh.oil === 1 && was < 0.3 && roll > 6 && !(this.time - this.slid < 1.5)) { this.slid = this.time; this.w[1] += (Math.abs(this.w[1]) > 0.05 ? Math.sign(this.w[1]) : wh.lx < 0 ? 1 : -1) * Math.min(0.9, roll * 0.035); } }
       if (wh.surf === ASPHALT && !wh.board) mu *= this.pave;
       else if (wh.surf === SAND && this.rig.sand && this.tread.id === "sand") mu *= this.rig.sand / 1.7;      // the buggy's paddles are bigger than the catalogue's
       else if (this.rig.loose && (wh.surf === DIRT || wh.surf === GRAVEL)) mu *= this.rig.loose;      // gravel rally tyres
@@ -918,7 +923,7 @@ export class Vehicle {
       // ground pressure: the load on this tyre against its footprint (which grows with the tyre). A light rig on big
       // tyres floats over sand, mud and snow; a heavy one on small tyres cuts in. 1 is a 5,100 lb rig on 35s.
       const gp = Math.max(0.55, Math.min(1.9, wh.N / (r * r) * GP_REF));
-      const soft = wh.board ? 0 : sd.soft * (1 - 0.6 * airN) * (sd.soft > 0.4 ? gp : 1);
+      const soft = wh.board ? 0 : sd.soft * (wh.surf === MUD && this.world.clay ? this.world.clay.bog : 1) * (1 - 0.6 * airN) * (sd.soft > 0.4 ? gp : 1);
       // sand carries a tyre that keeps moving and swallows one that crawls; mud and snow drag harder the faster you push through
       const av = Math.abs(vl), surfDrag = wh.board ? 0 : wh.surf === SAND ? -sd.rr * 0.3 * Math.min(1, av / 7) : wh.surf === MUD ? 0.011 * Math.min(av, 8) : wh.surf === SNOW ? 0.005 * Math.min(av, 10) : 0;
       let rr = surfDrag + sd.rr * (1 - sd.float * airN) * (sd.soft > 0.4 && !wh.board ? 0.35 + 0.65 * gp : 1) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? wh.gone ? 0.3 : 0.12 : 0); if (wh.surf !== ASPHALT) rr *= this.tread.rr;
@@ -984,7 +989,7 @@ export class Vehicle {
         // that much lower (the tyre, the belly and the next rig all find it), so this tyre has only the rest of the way
         // to settle and that much less to plough: the rear tyres run easier in the fronts' ruts. A tyre on fresh ground
         // sinks and drags exactly as it did before the ground kept anything.
-        const keeps = sd.soft > 0.4 && !wh.board && world.press; if (Math.abs(vl) > 0.05) wh.rutDir = vl < 0 ? -1 : 1;
+        const keeps = sd.soft > 0.4 && !wh.board && !world.clay && world.press; if (Math.abs(vl) > 0.05) wh.rutDir = vl < 0 ? -1 : 1;
         const here = keeps ? world.rutAt(wh.px, wh.pz) : 0, rut = wh.rut = keeps ? Math.min(here, world.rutAt(wh.px + tx * 0.62 * wh.rutDir, wh.pz + tz * 0.62 * wh.rutDir)) : 0;
         const rest = Math.max(0, soft * (0.05 + SOFT_SETTLE * slow * (wh.surf === MUD ? this.tread.sink[0] : wh.surf === SAND ? this.tread.sink[1] : wh.surf === SNOW ? 1.7 * this.tread.sink[2] : 1)) * Math.sqrt(N / wh.nStatic) - rut);
         wh.sink += soft * wh.spin * 0.011 * h;

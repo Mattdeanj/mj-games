@@ -1,35 +1,12 @@
 // One trail's ground: heights, surfaces and the route. No rendering here, so the physics tests can load it in Node.
-import { decodePNG } from "./png.js";
+import { clock, cutPack, decode, pause, SLICE_MS } from "./work.js";
+export { decode };
 import { ASPHALT } from "./surfaces.js";
 import { Crossings } from "./crossings.js";
 
 const PLOWS = 1.25;      // the biggest rock a blade shifts: half of it across, m
 const KEY = (tx, tz) => (tx + 32768) * 65536 + (tz + 32768);
 
-// Unpacking a file of heights takes 10 to 20 ms, long enough to drop a frame, so in a browser it is done by a worker
-// (js/decode-worker.js). Where there is no worker (Node, or a page that may not start one) or it fails, it is done here.
-let worker = null, workerOff = typeof Worker === "undefined", jobId = 0;
-const jobs = new Map();
-function workerFail() {
-  workerOff = true; if (worker) { try { worker.terminate(); } catch (e) { /* ignore */ } worker = null; }
-  for (const j of jobs.values()) { clearTimeout(j.timer); try { j.ok(decodePNG(j.buf)); } catch (e) { j.no(e); } }
-  jobs.clear();
-}
-export function decode(buf) {
-  if (workerOff) return Promise.resolve().then(() => decodePNG(buf));
-  if (!worker) {
-    try {
-      worker = new Worker(new URL("./decode-worker.js", import.meta.url), { type: "module" });
-      worker.onmessage = e => { const j = jobs.get(e.data.id); if (!j) return; jobs.delete(e.data.id); clearTimeout(j.timer); if (e.data.img) j.ok(e.data.img); else { try { j.ok(decodePNG(j.buf)); } catch (err) { j.no(err); } } };
-      worker.onerror = e => { if (e && e.preventDefault) e.preventDefault(); workerFail(); };
-    } catch (e) { workerOff = true; return Promise.resolve().then(() => decodePNG(buf)); }
-  }
-  return new Promise((ok, no) => { const id = ++jobId; jobs.set(id, { ok, no, buf, timer: setTimeout(workerFail, 10000) }); worker.postMessage({ id, buf }); });
-}
-// Lets the page draw a frame when a long job has held the thread for a few milliseconds.
-const pause = typeof MessageChannel === "undefined" ? () => new Promise(r => setTimeout(r, 0)) : () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
-const clock = () => (typeof performance === "undefined" ? Date.now() : performance.now());
-const SLICE_MS = 4;
 // How much of an obstacle shape is cut below the ground instead of standing on it.
 const CARVE = 0.42;
 
@@ -48,7 +25,6 @@ function evenLine(cm, loop) {
   return y.map(v => v / 100);
 }
 const ROAM_IN = 620, ROAM_OUT = 1100;    // m: ground this near a rig is brought in · past this it is let go (the view reaches 540 m)
-const EVEN_PASSES = 12;                  // how many times over the stored steps are evened out on pavement
 export const SHELF_HALF = 1.6;      // half of the level part of a one lane shelf road, m
 const STAY_NEAR = 10, STAY_BY = 4, STAY_MAX = 12;      // stayOnPath: route points either side that are the same stretch · m nearer another has to be · m off the route where any stretch will do
 export class World {
@@ -61,6 +37,9 @@ export class World {
     for (let i = 0; i < n; i++) { this.px[i] = meta.path[i][0] / 10; this.pz[i] = meta.path[i][1] / 10; }
     for (let i = 1; i < n; i++) this.ps[i] = this.ps[i - 1] + Math.hypot(this.px[i] - this.px[i - 1], this.pz[i] - this.pz[i - 1]);
     this.length = this.ps[n - 1];
+    // A lap whose line runs on over its own beginning (`paved.lap`: points in one lap; Laguna Seca, so that the grid, the start and the finish
+    // are all on it) is shorter than its line. Everywhere else a lap is the whole line.
+    this.lapN = meta.paved && meta.paved.lap || n; this.lapL = this.lapN < n ? this.ps[this.lapN] : this.length;
     this.packState = meta.near.packs.map(() => 0);      // 0 not loaded, 1 loading, 2 loaded
     this._coming = [];                                  // the promise of each pack that is on its way
     this.onTile = null;                                 // callback(kind, tx, tz, tile)
@@ -367,43 +346,18 @@ export class World {
   async _loadPack(i) {
     const p = this.meta.near.packs[i];
     const [hb, sb] = await Promise.all([this.load(p.h), this.load(p.s)]);
-    const [img, simg] = await Promise.all([decode(hb), decode(sb)]), n = this.NN, q = this.meta.near.q;
-    // the tiles are cut out a few at a time: a pack of them is too much work for one frame
+    // the tiles are cut out, and on pavement and bare sand (where every stored step shows in a low sun) evened out, by a worker
+    const paved = this.meta.paved && this.meta.paved.y, cut = await cutPack(hb, sb, { n: this.NN, q: this.meta.near.q, cols: p.cols, base: p.tiles.map(t => t[2]), even: (this.meta.dunes ? 1 : 0) + (paved ? 1 : 0) });
     let t0 = clock();
     for (let k = 0; k < p.tiles.length; k++) {
-      const t = p.tiles[k];
-      const r = Math.floor(k / p.cols), c = k % p.cols, h = new Float32Array(n * n), s = new Uint8Array(n * n * 3);
-      for (let j = 0; j < n; j++) {
-        const o = (r * n + j) * img.w + c * n;
-        for (let i = 0; i < n; i++) h[j * n + i] = t[2] + img.data[o + i] * q;
-        s.set(simg.data.subarray(o * 3, (o + n) * 3), j * n * 3);
-      }
-      const tile = { tx: t[0], tz: t[1], h, s };
-      if (this.meta.dunes) this._evenTile(h, q);      // (bare sand shows every stored step in a low sun)
-      if (this.meta.paved && this.meta.paved.y) { this._evenTile(h, q); if (!this.meta.city) this._roadTile(tile); }
+      const t = p.tiles[k], tile = { tx: t[0], tz: t[1], h: cut[k].h, s: cut[k].s };
+      if (paved && !this.meta.city && !this.meta.paved.flush) this._roadTile(tile);
       if (this.bank) this._bankTile(tile); else if (this.shelves) this._shelfTile(tile);
       this.near.set(KEY(t[0], t[1]), tile);
       if (this.onTile) this.onTile("near", t[0], t[1], tile);
       if (clock() - t0 > SLICE_MS) { await pause(); t0 = clock(); }
     }
     this.packState[i] = 2; this._lk = undefined;      // nearTile may have remembered "no ground here" for a tile that has just come in
-  }
-
-  // Heights are stored in steps of q (2 cm), 1 m apart. On pavement those steps are a washboard: at 40 mph a stiff tyre
-  // meeting one loses a third of its load, and the grip with it. This finds the evenest ground that would have been stored
-  // as the same numbers: each height is drawn toward its neighbours, never more than half a step from what was stored. Kerbs,
-  // crests and dips are larger than that and stay. The outermost row is evened along itself only, so that two tiles that
-  // share it agree on it. Not used on the trails, whose obstacles are rated on the ground as stored.
-  _evenTile(h, q) {
-    const n = this.NN, was = h.slice(), lim = q / 2, m = n - 1, next = new Float32Array(h.length);
-    for (let pass = 0; pass < EVEN_PASSES; pass++) {
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const o = j * n + i, ei = i === 0 || i === m, ej = j === 0 || j === m;
-        const a = ei && ej ? h[o] : ei ? (h[o - n] + h[o + n]) / 2 : ej ? (h[o - 1] + h[o + 1]) / 2 : (h[o - 1] + h[o + 1] + h[o - n] + h[o + n]) / 4;
-        const d = h[o] + (a - h[o]) * 0.8 - was[o]; next[o] = was[o] + (d > lim ? lim : d < -lim ? -lim : d);
-      }
-      h.set(next);
-    }
   }
 
   // A track's road lies on its line's own profile (paved.y) as far as ROAD_VERGE past its edges, as the bake means it to. The
@@ -431,16 +385,18 @@ export class World {
   // has none of this at 10 to 30 m a sample, so it is worked out from the line and pressed into the 1 m ground as each
   // tile loads: what the tyres feel and what is drawn are the same ground. track.js lays the road to the same figures.
   _bankInit() {
-    const P = this.meta.paved, n = this.px.length, px = this.px, pz = this.pz, wrap = i => ((i % n) + n) % n;
+    const P = this.meta.paved, N = this.px.length, n = this.lapN, px = this.px, pz = this.pz, wrap = i => ((i % n) + n) % n;
     const tx = new Float32Array(n), tz = new Float32Array(n), k = new Float32Array(n), slope = new Float32Array(n), kerb = new Uint8Array(n);
     for (let i = 0; i < n; i++) { const a = wrap(i - 1), b = wrap(i + 1), dx = px[b] - px[a], dz = pz[b] - pz[a], l = Math.hypot(dx, dz) || 1; tx[i] = dx / l; tz[i] = dz / l; }
-    for (let i = 0; i < n; i++) { const a = wrap(i - 4), b = wrap(i + 4); let d = this.ps[b] - this.ps[a]; if (d <= 0) d += this.length; k[i] = (tx[a] * tz[b] - tz[a] * tx[b]) / Math.max(1, d); }
+    for (let i = 0; i < n; i++) { const a = wrap(i - 4), b = wrap(i + 4); let d = this.ps[b] - this.ps[a]; if (d <= 0) d += this.lapL; k[i] = (tx[a] * tz[b] - tz[a] * tx[b]) / Math.max(1, d); }
     const kar = new Uint8Array(n); (P.sections || []).forEach((q, j, a) => { if (!/karussell/i.test(q.name)) return; const s1 = a[j + 1] ? a[j + 1].s : this.length; for (let i = 0; i < n; i++) if (this.ps[i] >= q.s && this.ps[i] < s1) kar[i] = 1; });
     const raw = new Float32Array(n);
     for (let i = 0; i < n; i++) { let m = 0; for (let j = -8; j <= 8; j++) m += k[wrap(i + j)]; m /= 17; const top = kar[i] && Math.abs(m) > 0.012 ? BANK_KAR : BANK_MAX; raw[i] = -Math.sign(m) * Math.min(top, Math.abs(m) * (top === BANK_KAR ? 14 : BANK_GAIN)); kerb[i] = P.kerb ? +P.kerb[i] : Math.abs(m) > 0.0075 ? 3 : 0; }      // 1 a kerb on the left, 2 on the right, 3 both
     for (let i = 0; i < n; i++) { let m = 0; for (let j = -10; j <= 10; j++) m += raw[wrap(i + j)]; slope[i] = m / 21; }
+    if (P.bank) for (let i = 0; i < n; i++) slope[i] = P.bank[i] / 1000;      // measured by survey: how far it rises to the right, mm in each metre
     // which points of the line are near a spot on the ground: a 16 m grid of them
     const cells = new Map(); for (let i = 0; i < n; i++) { const key = KEY(Math.floor(px[i] / 16), Math.floor(pz[i] / 16)); let c = cells.get(key); if (!c) cells.set(key, c = []); c.push(i); }
+    if (n < N) { const more = a => { const o = new a.constructor(N); for (let i = 0; i < N; i++) o[i] = a[i % n]; return o; }; this.bank = { slope: more(slope), kerb: more(kerb), tx: more(tx), tz: more(tz), cells, hw: P.width / 2 }; return; }
     this.bank = { slope, kerb, tx, tz, cells, hw: P.width / 2 };
   }
   // Half the road's width at a point of the line: one figure for most circuits, its own at every point of a town's.
@@ -468,6 +424,7 @@ export class World {
   }
   // How far the banking and kerbs lift the ground at a spot (negative on the low side).
   bankAt(x, z) {
+    if (this.meta.paved.flush) return 0;      // the baked ground has the road's tilt in it already (a lap that crosses itself on the flat)
     const B = this.bank, cx = Math.floor(x / 16), cz = Math.floor(z / 16); let best = -1, bd = 400;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = B.cells.get(KEY(cx + a, cz + b)); if (!c) continue; for (const i of c) { const dx = this.px[i] - x, dz = this.pz[i] - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } } }
     if (best < 0) return 0;
@@ -535,7 +492,7 @@ export class World {
   // Load the packs for the stretch of trail around s (metres along it). Returns a promise for the ones it started.
   want(s, ahead = 700, behind = 350) {
     if (this.meta.roam) { const o = this.pathAt(s, {}); return this.wantAt(o.x, o.z); }
-    const packs = this.meta.near.packs, jobs = [], L = this.length, lap = !!(this.meta.paved && this.meta.paved.loop);
+    const packs = this.meta.near.packs, jobs = [], L = this.lapL, lap = !!(this.meta.paved && this.meta.paved.loop);
     for (let i = 0; i < packs.length; i++) {
       const a = packs[i].s0, b = i + 1 < packs.length ? packs[i + 1].s0 : this.length;
       if (this.packState[i]) continue;
@@ -610,6 +567,7 @@ export class World {
       } else if (surf === ASPHALT) d = this.trackLift;
       if (i >= 0) { const o = (x - this.px[i]) * -tz + (z - this.pz[i]) * tx, ao = Math.abs(o), hw = this.halfAt(i);
         if (ao <= hw - ROAD_LIP || B && ao <= hw + KERB_W - ROAD_LIP && B.kerb[i] & (o > 0 ? 2 : 1)) d = this.trackLift; }
+      if (!d && P && P.flush && surf === ASPHALT) d = this.trackLift;      // (an airfield's paving is all drawn)
     }
     if (this.walkY) { const y = this.walkY(x, z); if (y === y) { const k = y - this.height(x, z); if (k > d && k < SHOWN_MAX) d = k; } }
     return d;
