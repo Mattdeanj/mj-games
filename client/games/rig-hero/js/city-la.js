@@ -4,6 +4,7 @@
 // Shapes are drawn here by rule from where the map (tools/rig-hero/la.py) says things stand; buildings marked `x` in city.json are solid
 // there but drawn here. Everything that shares a material is one mesh, so a landmark costs one draw call and not fifty.
 import * as THREE from "../vendor/three.module.min.js";
+import { slim, weld } from "./city-buf.js";
 
 const KEY = (a, b) => (a + 32768) * 65536 + (b + 32768), TAU = Math.PI * 2;
 const AX = V => V - 1664.5, AZ = V => 1280.5 - V;      // from the map's own measure (la.py: east, north of its corner) to the game's
@@ -22,7 +23,7 @@ class Kit {
   at(x, y, z, ry = 0, rx = 0, rz = 0) { return this.M.compose(this.A.set(x, y, z), this.Q.setFromEuler(this.E.set(rx, ry, rz, "YXZ")), this.B); }
   box(x, y, z, w, h, d, col, ry, rx, rz) { this.geo(new THREE.BoxGeometry(w, h, d), col, this.at(x, y, z, ry, rx, rz)); }      // y: the middle
   cyl(x, y, z, r0, r1, h, col, seg = 10, open = false) { this.geo(new THREE.CylinderGeometry(r1, r0, h, seg, 1, open), col, this.at(x, y + h / 2, z)); }      // y: the foot
-  ball(x, y, z, r, col) { this.geo(new THREE.SphereGeometry(r, 10, 8), col, this.at(x, y, z)); }
+  ball(x, y, z, r, col, fine = 10) { this.geo(new THREE.SphereGeometry(r, fine, fine * 0.8 | 0), col, this.at(x, y, z)); }
   bar(a, b, r, col, seg = 5) {
     const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); if (l < 0.01) return; const g = new THREE.CylinderGeometry(r, r, l, seg, 1, true);
     this.geo(g, col, this.M.compose(this.A.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), this.Q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(l)), this.B));
@@ -300,9 +301,9 @@ export class LosAngeles {
   _wheel(D) {
     const b = this.marked("wheel")[0]; if (!b) return; const f = this.foot(b), C = this.city, R = 12.6, hub = D + 15.2, yaw = Math.PI / 4, g = new THREE.Group(); g.position.set(f.x, hub, f.z); g.rotation.y = yaw;      // its plane: local x and y
     const K = new Kit(), L = new Kit(), N = 20, red = lin("#c93a2c"), P = (a, r, z) => [Math.cos(a) * r, Math.sin(a) * r, z];
-    for (const z of [-1.1, 1.1]) for (let i = 0; i < N * 2; i++) { const a = i / N / 2 * TAU, c = (i + 1) / N / 2 * TAU; K.bar(P(a, R, z), P(c, R, z), 0.1, WHITE, 4); K.bar(P(a, R * 0.62, z), P(c, R * 0.62, z), 0.07, WHITE, 4); if (i % 2 === 0) { K.bar(P(a, 0.8, z), P(a, R, z), 0.07, WHITE, 4); K.bar(P(a, R * 0.62, z), P(c, R, z), 0.045, WHITE, 3); for (let k = 1; k < 12; k++) L.ball(...P(a, R * k / 12, z + Math.sign(z) * 0.14), 0.1, lin(["#ff4f3a", "#ffd84a", "#46b4ff", "#ffffff"][(i / 2 + k >> 1) % 4])); } L.ball(...P(a, R, z + Math.sign(z) * 0.14), 0.12, lin("#fff2c8")); }
+    for (const z of [-1.1, 1.1]) for (let i = 0; i < N * 2; i++) { const a = i / N / 2 * TAU, c = (i + 1) / N / 2 * TAU; K.bar(P(a, R, z), P(c, R, z), 0.1, WHITE, 4); K.bar(P(a, R * 0.62, z), P(c, R * 0.62, z), 0.07, WHITE, 4); if (i % 2 === 0) { K.bar(P(a, 0.8, z), P(a, R, z), 0.07, WHITE, 4); K.bar(P(a, R * 0.62, z), P(c, R, z), 0.045, WHITE, 3); for (let k = 1; k < 12; k++) L.ball(...P(a, R * k / 12, z + Math.sign(z) * 0.14), 0.1, lin(["#ff4f3a", "#ffd84a", "#46b4ff", "#ffffff"][(i / 2 + k >> 1) % 4]), 7); } L.ball(...P(a, R, z + Math.sign(z) * 0.14), 0.12, lin("#fff2c8"), 7); }
     for (let i = 0; i < N; i++) { const a = i / N * TAU; K.bar(P(a, R, -1.1), P(a, R, 1.1), 0.07, WHITE, 4); } K.geo(new THREE.CylinderGeometry(1, 1, 3, 14), red, K.at(0, 0, 0, 0, Math.PI / 2));
-    const spin = this.spin = new THREE.Group(), m = new THREE.Mesh(K.geometry(), this.matte), l = new THREE.Mesh(L.geometry(), this.lit); m.castShadow = true; spin.add(m, l); g.add(spin);
+    const spin = this.spin = new THREE.Group(), bulbs = L.geometry(), m = new THREE.Mesh(weld(slim(K.geometry())), this.matte); bulbs.deleteAttribute("normal"); const l = new THREE.Mesh(weld(slim(bulbs)), this.lit); m.castShadow = true; spin.add(m, l); g.add(spin);
     // its seats, which hang level as it turns
     const s = new Kit(); s.cyl(0, -2.0, 0, 0.75, 0.95, 0.9, [1, 1, 1], 10); s.cyl(0, -0.55, 0, 1.15, 0.1, 0.5, [1, 1, 1], 10); for (const q of [-0.8, 0.8]) s.bar([q, -1.1, 0], [q, -0.4, 0], 0.04, [1, 1, 1], 3);
     const cars = this.cars = new THREE.InstancedMesh(s.geometry(), this.matte, N), c = new THREE.Color(); for (let i = 0; i < N; i++) cars.setColorAt(i, c.set(["#d33a2c", "#f0c534", "#2c7fc4", "#35a06b"][i % 4])); cars.castShadow = true; cars.frustumCulled = false; g.add(cars); this.wheelR = R;

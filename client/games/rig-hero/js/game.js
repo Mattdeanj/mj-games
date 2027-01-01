@@ -210,7 +210,7 @@ export class Game {
     if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.sky || meta.biome, CALM, +this.app.params.get("clouds") || (POCKET ? 1024 : 2048));
     this._fall();
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(4096); { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
-    if (this.settings.quality === "medium") { const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(4096, 4096, Object.assign(near, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm): 96 MB, not 128, and the shadows it draws are the same
+    if (this.settings.quality === "medium") { const near = { format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(4096, 4096, Object.assign(near, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm) and holding the same 16 bits (js/sun-cascade.js): 64 MB, not 128, and the shadows it draws are the same
     NATURAL.value = this.settings.quality === "high" ? 1 : 0; r.toneMappingExposure = this.settings.quality === "high" ? 1.0 : 0.82;
     if (this.settings.quality === "high") { this.cascade = new SunCascade(scene, this.sky); this._bright(); }      // more sun and less sky than the other settings: the shade under things is drawn here, so it need not be faked
     this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0", this.settings.quality === "low", this.settings.quality === "high");
@@ -520,7 +520,7 @@ export class Game {
     // turned round and driving the trail back: how far, up to BACK_M (Back to trail then sets the rig down facing that way)
     if (off < 8 && !this.play && v.fwdSpeed > 0.5) { const o = w.pathAt(this.s, this._bo || (this._bo = {})), h = v.heading(), on = Math.sin(h) * o.hx - Math.cos(h) * o.hz; if (Math.abs(on) > 0.5) this.backM = Math.max(0, Math.min(BACK_M, this.backM - Math.sign(on) * v.fwdSpeed * dt)); }
     if (w.pit) { const o = this._pitS(); if (o >= 0) { this.s = o; this.pi = Math.min(w.px.length - 1, Math.round(o / w.meta.pathStep)); off = 0; } }
-    if (w.meta.roam) w.roam(this.convoy ? [[this.veh.p[0], this.veh.p[2]], [this.convoy.veh.p[0], this.convoy.veh.p[2]]] : [[this.veh.p[0], this.veh.p[2]]]); else w.want(this.s);
+    w.nap(); if (w.meta.roam) w.roam(this.convoy ? [[this.veh.p[0], this.veh.p[2]], [this.convoy.veh.p[0], this.convoy.veh.p[2]]] : [[this.veh.p[0], this.veh.p[2]]]); else w.want(this.s);
     // a circuit: name each part of the lap as the rig comes into it
     if (w.sections && !this.heist && !this.done && !brawl) { const i = this.secNext || 0, q = w.sections[i]; if (q && this.s >= q.s0 - 5) { this.secNext = i + 1; if (this.cruise) this.hud.flash(q.name, ""); else if (i && !this.rally) { const sp = this._split(i - 1); this.hud.flash(q.name, sp.indexOf("vs best") > 0 ? sp.slice(3) : "Part " + (i + 1) + " of " + w.sections.length + sp); } } }
     // the body on the rock: for the sound, the marks and how cleanly an obstacle was driven (rub.js)

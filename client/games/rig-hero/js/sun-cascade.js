@@ -17,6 +17,14 @@ const PARTS = [      // half: metres from the rig to the edge; every: frames bet
 ];
 export const FAR_SHADE = PARTS[2].half;
 
+// A shadow picture is a depth written in four bytes, the finest first. With the coarsest first instead, a picture of two bytes a dot
+// (half the memory) holds the same depth in 65,536 steps, and a picture of four still holds all of it. Every shader that writes or
+// reads one shares this code, so it is turned round here, as the page loads, before any is made.
+{
+  const C = THREE.ShaderChunk, a = "return r * PackUpscale;", b = "return dot( v, UnpackFactors );";
+  if (!C.packing.includes(a) || !C.packing.includes(b)) throw new Error("sun-cascade: this three.js keeps depth another way");
+  C.packing = C.packing.replace(a, "return ( r * PackUpscale ).wzyx;").replace(b, "return dot( v.wzyx, UnpackFactors );");
+}
 let taught = false;
 function teach() {
   if (taught) return; taught = true;

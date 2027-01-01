@@ -1,6 +1,6 @@
 // What the biggest demolition derby holds in memory, from the home screen into the pit. A phone closes and reopens a page that
 // asks for too much at once, which looks like the game jumping back to its start screen.
-//   node client/games/rig-hero/tests/memory.mjs [quality]      ("Memory check passed.")      RIGS=a,b,c names the rivals, ROUNDS=2 goes again, MENU=0 goes straight in
+//   node client/games/rig-hero/tests/memory.mjs [quality]      ("Memory check passed.")      RIGS=a,b,c names the rivals, ROUNDS=2 goes again, MENU=0 goes straight in, SETTLE=20000 waits longer on each trail (a big city folds up its far ground)
 // Counted here, not read from the browser: every buffer, picture and drawing surface handed to the graphics chip, on every canvas,
 // and what the page's own arrays hold. Sizes are what was asked for; a real chip rounds up.
 import { serve } from "./serve.mjs";
@@ -39,7 +39,7 @@ const list = async () => { if (process.env.LIST) console.log(await p.evaluate(()
 await list(); await p.evaluate(() => window.__rh.quit()); await p.waitForTimeout(1500); const base = await look("back out"); await list();
 // Every kind of place gives back what it took: the leftovers after a drive do not grow with the drives.
 const TRAILS = (process.env.TRAILS ?? "k4,t34,k20,p1,k1,k4,t34,k20").split(",").filter(Boolean); let was = base; const grew = [];
-for (const id of TRAILS) { await p.evaluate(id => { const a = window.__rh; a.mode = ""; a.drive(id); }, id); await p.waitForFunction(() => window.__rh.game && window.__rh.game.running, null, { timeout: 240000 }); await p.waitForTimeout(4000); await p.evaluate(() => { window.__rh.game.running = false; }); await look(id); await p.evaluate(() => { const a = window.__rh; a.game.dispose(); a.game = null; a.renderer.clear(); a.state = "menu"; }); await p.waitForTimeout(500); const now = await look("after " + id); await list(); grew.push([id, now["graphics MB"] - was["graphics MB"], now["arrays MB"] - was["arrays MB"]]); was = now; }
+for (const id of TRAILS) { await p.evaluate(id => { const a = window.__rh; a.mode = ""; a.drive(id); }, id); await p.waitForFunction(() => window.__rh.game && window.__rh.game.running, null, { timeout: 240000 }); await p.waitForTimeout(+(process.env.SETTLE || 4000)); await p.evaluate(() => { window.__rh.game.running = false; }); await look(id); await p.evaluate(() => { const a = window.__rh; a.game.dispose(); a.game = null; a.renderer.clear(); a.state = "menu"; }); await p.waitForTimeout(500); const now = await look("after " + id); await list(); grew.push([id, now["graphics MB"] - was["graphics MB"], now["arrays MB"] - was["arrays MB"]]); was = now; }
 console.table(rows); console.log("left behind by each drive, MB (graphics, arrays):", JSON.stringify(grew), errs.slice(0, 5)); await b.close(); s.close();
 // before 2026-12-28 every drive left 137 MB of graphics memory behind, and the second pit in a row held 417
 // High keeps some pictures from the first visit to a place on purpose, so there only a place driven a second time is judged.
