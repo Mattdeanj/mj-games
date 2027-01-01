@@ -46,10 +46,15 @@ export function pack(veh, s, inp, t, ms = 0) {
   if (G && G.thrown) gun.push(...G.thrown.map(r3)); if (veh.tool) { while (gun.length < 14) gun.push(0); const K = veh.tool.tell(); gun.push(r3(K[0]), K[1] % 1 ? r3(K[1]) : K[1], r3(K[2])); }
   // Kestrel uses the existing 44-number tool packet. Slots 33–37 remain
   // reserved for rig contact. A pose is visual only, never a damage request.
-  if(veh.rig?.slinger) {
+  // The space ranger: where his laser points, what he is doing (js/ranger.js), and his guns' bits where every armed rig has them.
+  if(veh.rig?.ranger) {
+    const k=veh.tracks;while(gun.length<17)gun.push(0);
+    if(k.aimAt)for(let j=0;j<3;j++)gun[j]=r3(k.aimAt[j]);
+    gun[11]=veh.firing||0;gun[12]=(k.ground?1:0)|(k.fly?2:0)|(k.boost?4:0)|(k.aim>0&&k.aimAt?8:0);gun[13]=r3(k.thrust);gun[14]=r3(k.bank);gun[15]=(k.shots||0)%1000;gun[16]=0;
+  } else if(veh.rig?.slinger) {
     const k=veh.tracks;
     while(gun.length<17)gun.push(0);
-    let bits=(k.wall?4:0)|(k.ground?8:0)|(k.ride?16:0)|((Math.round(Math.max(0,k.punch)*100)||0)<<5)|(k.brace?2048:0)|(k.rip>0?4096:0)|(k.haul?8192:0);
+    let bits=(k.wall?4:0)|(k.ground?8:0)|(k.ride?16:0)|((Math.round(Math.max(0,k.punch)*100)||0)<<5)|(k.brace?2048:0)|(k.rip>0?4096:0)|(k.haul?8192:0)|(k.wallrun?(k.wallrun.nx*Math.cos(k.yaw)+k.wallrun.nz*Math.sin(k.yaw)<0?32768:16384):0)|(k.dive?65536:0)|(k.perch&&!(k.perch.t<1)?131072:0);
     (k.haul?[{point:k.haul.p},{point:k.haul.p}]:k.web).forEach((web,i)=>{
       if(!web)return;
       bits|=1<<i;
@@ -84,7 +89,7 @@ export class RemoteRig {
     this.remote = true; this.near = !!who.near; this.g = game; this.w = game.world; this.id = who.id; this.name = who.name; this.rig = rig; this.gear = new Set(who.gear || []);
     this.veh = new Vehicle(rig, this.gear, this.w, { rockMu: this.w.meta.biome === "slickrock" ? 1.16 : 1 }); this.veh.no = num(this.id) + (/^c/.test(this.id) ? 1e5 : 0);      // no: the number a bucket that has hold of it goes by (js/diggers.js)
     this.model = buildRig(rig, this.veh, this.gear, asset); this.model.root.visible = false; game.scene.add(this.model.root);
-    if(rig.slinger){this.fibres=new Filaments(game.scene,true);}
+    if(rig.slinger&&!rig.ranger){this.fibres=new Filaments(game.scene,true);}
     this.tag = nameTag(this.name); this.tag.visible = false; game.scene.add(this.tag);
     this.mode = "player"; this.i = 0; this.s = 0; this.strap = false; this.pulling = false; this.seen = false; this.quiet = 0;
     this.inp = { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false };
@@ -167,12 +172,19 @@ export class RemoteRig {
       if (on) { wh.surf = this.w.surface(wh.px, wh.pz); wh.water = this.w.waters.length || this.w.sea != null ? this.w.waterDepth(wh.px, wh.pz, wh.py) : 0; if (wh.water > 0.02) wet = true; } else wh.water = 0;
     }
     v.wade = wet ? 0.3 : 0; if (v.tracks) v.tracks.follow(W);
+    if(v.rig.ranger){
+      if(B.length>=44){
+        const k=v.tracks,bits=B[39];k.ground=!!(bits&1);k.fly=!!(bits&2);k.boost=!!(bits&4);k.aim=bits&8?1:0;if(bits&8)k.aimAt=[L(27),L(28),L(29)];
+        k.thrust=B[40];k.bank=B[41];k.shots=B[42];const d=Math.min(.1,Math.max(0,v.time-(k.at||0)));k.at=v.time;k.open+=((k.fly?1:0)-k.open)*Math.min(1,d*9);this.firing=B[38]||0;
+      }
+      return;
+    }
     if(v.rig.slinger){
       if(B.length>=44){
         const k=v.tracks,bits=B[38];k.onRoof=!!(bits&16);k.punch=Math.min(.41,(bits>>>5&63)*.01);
         // Braced, he stops their car in their own game too.
         if(!!k.brace!==!!(bits&2048))plant(v,k.brace=!!(bits&2048));
-        k.rip=bits&4096?k.rip>0?Math.max(.05,k.rip-1/60):.5:0;k.swinging=!!(bits&8192);k.ground=!!(bits&8);k.wall=bits&4?{}:null;
+        k.rip=bits&4096?k.rip>0?Math.max(.05,k.rip-1/60):.5:0;k.swinging=!!(bits&8192);k.ground=!!(bits&8);k.wallrun=bits&49152?{side:bits&32768?1:-1}:null;k.dive=!!(bits&65536);k.perch=bits&131072?{}:null;k.wall=bits&4?{}:null;
         k.charge=B[39];k.burst=B[40];k.kick=B[41];k.flip=B[42];k.fire=B[43];k.throwTime=-B[43];
         for(let i=0;i<2;i++)k.web[i]=bits&(1<<i)?{point:B.slice(27+i*3,30+i*3)}:null;
       }

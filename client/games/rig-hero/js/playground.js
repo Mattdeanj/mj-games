@@ -396,7 +396,7 @@ export class Playground {
     const hud = this.g.hud, root = hud.root;
     if (!document.getElementById("play-css")) { const s = el("style"); s.id = "play-css"; s.textContent = CSS; document.head.append(s); }
     root.classList.add("is-play");
-    const go = this.go = el("button", "t-skip t-goto", "Go to ▾"); go.type = "button"; go.title = "Jump to any spot in " + (this.P.town ? this.title : "the Playground"); go.setAttribute("aria-haspopup", "true"); go.onclick = () => this.list(this.panel.hidden);
+    const go = this.go = el("button", "t-skip t-goto", "Go to ▾"); go.type = "button"; go.title = "Jump to any spot in " + (this.P.town || this.P.habitat ? this.title : "the Playground"); go.setAttribute("aria-haspopup", "true"); go.onclick = () => this.list(this.panel.hidden);
     hud.stage.parentNode.append(go);
     const panel = this.panel = el("div", "playlist"); panel.hidden = true; panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Go to a spot");
     root.append(panel);

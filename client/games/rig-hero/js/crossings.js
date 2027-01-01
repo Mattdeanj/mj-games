@@ -61,7 +61,7 @@ export class Crossings {
     if (f.state === "wait") {
       if (!on) {
         f.load = false; f.t = 0; const b = this.bankOf(me.p[0], me.p[2]);
-        if (b !== f.bank && this.off > -2) { if (this.off > NEAR) this.meet(me.p[0], me.p[2]); else this._sail(b); }
+        if (b !== f.bank && this.off > -2) { if (this.far) { /* called over by hand (js/hunted-core.js) */ } else if (this.off > NEAR) this.meet(me.p[0], me.p[2]); else this._sail(b); }
       } else if (!f.load) {
         // all of the rig is on, and it has come past the middle of the deck or stopped: hold it there and set off
         const u = ((me.p[0] - f.x) * f.ux + (me.p[2] - f.z) * f.uz) * (f.bank ? -1 : 1), whole = u > me.L * 0.75 + 1 - f.len / 2;

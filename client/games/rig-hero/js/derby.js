@@ -74,7 +74,7 @@ export class Derby extends Arena {
       const rig = RIG[seats[k].rig]; if (!rig) continue; let asset; try { asset = await loadRig(rig, { kit: g.kit }); } catch (e) { console.error(e); continue; }
       const gear = new Set([...(seats[k].gear || []), ...(rig.comes || [])]), veh = new Vehicle(rig, gear, this.w, {}), n = (names.get(rig.name) || 0) + 1; names.set(rig.name, n); veh.rain = g.rain;
       const model = buildRig(rig, veh, gear, asset), c = { rig, veh, model, name: n > 1 ? rig.name + " (" + n + ")" : rig.name }; g.scene.add(model.root);
-      add(c, k + 1); c.drv = new DerbyDriver(this.setup.level, (this.setup.seed || 1) + k * 13); if (c.rig.cannon && this.setup.weapons) aimGun(c.veh); else if (c.arms.length && this.setup.weapons) { c.armed = true; } c.tag = plate(c); g.scene.add(c.tag);
+      add(c, k + 1); c.drv = new DerbyDriver(this.setup.level, (this.setup.seed || 1) + k * 13); if (c.rig.cannon && this.setup.weapons) aimGun(c.veh); else if (c.arms.length && !rig.ranger && this.setup.weapons) { c.armed = true; } c.tag = plate(c); g.scene.add(c.tag);
     }
     if (!this.link && wildOf(this.setup)) try {      // (what waits behind the gates: WILD in js/derby-core.js)
       const rig = RIG[wildOf(this.setup)], asset = await loadRig(rig, { kit: g.kit }), gear = new Set(rig.comes || []), veh = new Vehicle(rig, gear, this.w, {}), model = buildRig(rig, veh, gear, asset), c = { rig, veh, model, name: "The " + rig.name }; veh.rain = g.rain; model.root.visible = false; g.scene.add(model.root); add(c, this.setup.cars.length + 1); this._beast(c, this.setup.seed);
@@ -119,7 +119,7 @@ export class Derby extends Arena {
       const rig = RIG[wildOf(S)], asset = await loadRig(rig, { kit: g.kit }); if (g.gone) return; const k = this.n, r = new RemoteRig(g, { id: "c" + k, name: "The " + rig.name, rig: rig.id, gear: rig.comes || [] }, rig, asset), c = { rig, veh: r.veh, model: r.model, name: "The " + rig.name, far: !link.leads, id: r.id, r }; r.veh.rain = g.rain; r.delay = 0.09; r.model.root.visible = r.tag.visible = false; r.near = g.net.local; this._add(c, k); this._beast(c, S.seed); cars.push(c);
     } catch (e) { console.error(e); }
     this.watch = !cars.includes(own[0]); if (this.watch) own[0].dmg.dead = "Watching";
-    for (const c of cars) { if (S.weapons && c.arms.length && !c.rig.cannon && !c.you) c.arm = new RivalArms(g, c); if (c.you || c.wild) continue; c.tag = plate(c); g.scene.add(c.tag); }
+    for (const c of cars) { if (S.weapons && c.arms.length && !c.rig.cannon && !c.rig.ranger && !c.you) c.arm = new RivalArms(g, c); if (c.you || c.wild) continue; c.tag = plate(c); g.scene.add(c.tag); }
     for (const c of cars) c.dmg.spare = !c.far && !!c.rig.jet && gameOf(S).id === "last"; if (arenaOf(S).id !== this.arenaId) this._rebuild(); else this._size(); this.cars = cars; if (g.sling) g.sling.place(); this._heat(); this.stage(); this._hud(true); if (g._camera) g._camera(1, true);
   }
   aim(c) { aimGun(c.veh); }
@@ -154,6 +154,10 @@ export class Derby extends Arena {
       if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { const q = grid(this, c.k, this.cars.length); v.place(q.x, q.z, q.hd); }
       if (c.arm && !c.pod) { const T = !H.done && !D.dead && c.drv.goal; if (T && rotors(T.veh)) { const m = c.drv.off || [0, 0]; swing(v, [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1], T.veh], dt); } else if (v.sight) v.sight = null; }      // (its guns look up at a helicopter)
       if (c.arm && !H.done) { const id = c.drv.trigger(dt, c, c.arms, a => a !== "oil" && !this._behind(c) && !c.arm.on[a] && loaded(v, a) && !(c.ready[a] > t)); if (id) c.arm.use(id); if (c.arm.on.slash && c.drv.trig <= 0) c.arm.use("slash"); }
+      else if (c.rig.ranger) {      // a computer's space ranger: on foot, and his laser on whoever he is after
+        const T = !H.done && !D.dead && this.setup.weapons && c.drv.goal, m = c.drv.off || [0, 0]; v.tracks.aimAt = T ? [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1]] : null; this.g.guns().stream(c, dt);
+        if (T && !(c.burst > 0) && c.drv.trigger(dt, c, c.arms, a => loaded(v, a)) && this.arm("wrist", c)) c.burst = 2;
+      }
       else if (c.rig.cannon && this.setup.weapons && !D.dead) {      // a computer's tank: the turret follows whoever it is after, and fires once it is on them
         const T = !H.done && c.drv.goal, G = v.gun, m = c.drv.off || [0, 0]; G.aim = T ? [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1]] : null; const off = train(v, dt);
         if (c.rig.beams || rotors(v)) this.g.guns().stream(c, dt); const id = T && (c.rig.beams || rotors(v) || G.load <= 0) && off < 0.05 && c.drv.trigger(dt, c, c.arms, a => !this._behind(c) && !(c.ready[a] > t) && (a === "shell" ? G.load <= 0 : !((a === "hydra" ? c.ripple : c.burst) > 0) && loaded(v, a)));

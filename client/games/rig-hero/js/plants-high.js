@@ -2,7 +2,7 @@
 // made by tools/rig-hero/plants-high.py). Fetched only on High. js/scenery.js plants its usual plants until they are here,
 // and again wherever a kind has no scanned twin.
 import * as THREE from "../vendor/three.module.min.js";
-import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
+import { SHADE_GLSL, STIR_GLSL, shadeUniforms } from "./hill-shade.js";
 import { POCKET, letGo } from "./quality.js";
 
 const BARKS = 3, MEAN = 0.3;       // the pictures are all brought to this brightness; the plant's own colour is on its corners
@@ -248,7 +248,7 @@ export function highPlantMaterial(amp, nod, time, snowfall) {
     Object.assign(sh.uniforms, { uTime: time, uAmp: { value: amp }, uNod: { value: nod }, uWild: WILD, uWildCut: WILD_CUT, uExtra: EXTRA, uSprayCut: SPRAY_CUT, uLeaf: LEAVES, uLeafN: LEAVES_N, uBark: BARK, uBarkN: BARK_N, uCut: CUT, uSnowfall: snowfall }); shadeUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime, uAmp, uNod;\nattribute vec2 luv;\nattribute float flex;\nvarying float vExposure;\nvarying vec2 vLuv;\nvarying vec3 vLp, vLn;\nvarying float vShade;\n" + SHADE_GLSL)
       .replace("#include <color_vertex>", "#include <color_vertex>\n" + FALL_COLOR)
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvExposure = smoothstep(.12, .56, length(position.xz) / max(1., position.y) + .28 * normal.y + .019 * position.y); vLp = position; vLn = normal; vLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif" + BARK_ORIGIN + WIND);
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvExposure = smoothstep(.12, .56, length(position.xz) / max(1., position.y) + .28 * normal.y + .019 * position.y); vLp = position; vLn = normal; vLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif" + BARK_ORIGIN + WIND + STIR_GLSL);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
 uniform sampler2D uLeaf, uLeafN; uniform sampler2DArray uBark, uBarkN; uniform float uSnowfall;
 varying float vExposure; varying vec2 vLuv; varying vec3 vLp, vLn; varying float vShade;

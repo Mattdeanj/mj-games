@@ -34,7 +34,7 @@ const MENU = {
   "garage from racing": "a.goTo('race'); tap('Garage')", "garage from demolition": "a.goTo('derby'); tap('Garage')",
   "a rival's garage": "a.raceScreen(); tap('Change rig and setup')", "a rival's shop": "a.raceScreen(); tap('Change rig and setup'); tap('Mods and gear')",
   "events": "a.goTo('race'); tap('Events')", "race": "a.raceScreen()", "records": "a.goTo('race'); tap('Records')", "derby": "a.derbyScreen()", "arenas": "a.goTo('derby'); tap('Arena')", "ways to win": "a.goTo('derby'); tap('Ways to win')",
-  "police chase": "a.heistScreen()", "trail list": "a.goTo('crawl'); a.save.tripList = true; a.pickTrail()", "rally car": "a.home(); a._rallyAsk('k50')",
+  "hunted": "a.huntScreen()", "police chase": "a.heistScreen()", "trail list": "a.goTo('crawl'); a.save.tripList = true; a.pickTrail()", "rally car": "a.home(); a._rallyAsk('k50')",
   "trail map": "a.goTo('crawl'); a.save.tripList = false; a.pickTrail()", "trail land": "a.goTo('crawl'); a.save.tripList = false; a.pickTrail(); await wait('.trip-card'); document.querySelector('.trip-card[data-id=\"t34\"]').click(); await until(() => a.menu.dataset.step === 'land')",
   "trailhead board": "a.goTo('crawl'); a.save.tripList = false; a.pickTrail(); await wait('.trip-card'); document.querySelector('.trip-card[data-id=\"t34\"]').click(); await until(() => a.menu.dataset.step === 'land'); tap('To the trailhead'); await until(() => a.menu.dataset.step === 'board')",
 };

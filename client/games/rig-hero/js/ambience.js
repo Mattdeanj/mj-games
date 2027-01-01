@@ -41,7 +41,7 @@ export class Ambience {
   // game: whose world, rig, night and rain it follows. It starts by itself once there is a sound card (frame).
   constructor(game) {
     this.g = game; this.id = game.world.meta.id; const S = sceneOf(game.world.meta); this.bufs = new Map(); this.look = 0; this.w = {}; this.out = null;
-    const water = (game.world.waters || []).filter(p => !p.rain && Math.max(p.rx, p.rz) > 8), river = ((game.world.meta.jungle || {}).river || []).flat(); this.water = water; this.river = river;
+    const water = (game.world.waters || []).filter(p => !p.rain && !p.lay && Math.max(p.rx, p.rz) > 8), river = ((game.world.meta.jungle || {}).river || []).flat().concat((game.world.meta.play || {}).habitat ? game.world.meta.play.river : []); this.water = water; this.river = river;
     const wet = (water.length || river.length) && !/^(desert|slickrock|city|polar)$/.test(game.world.meta.biome) && this.id !== "p1";      // (the Playground's lake is still)
     this.beds = S ? [...S[0], ...(wet ? [CREEK] : []), RAIN].map(([file, k, what, o = {}]) => ({ file, k, what, two: 0, spell: 1e9, ...o, left: 0, next: [], was: [] })) : [];
     this.calls = S ? S[1].map(([file, k, what, every]) => ({ file, k, what, every, at: 0 })) : [];
@@ -55,7 +55,8 @@ export class Ambience {
     for (const p of this.water) creek = Math.max(creek, 1 - (Math.hypot(p.x - x, p.z - z) - Math.min(p.rx, p.rz)) / 45);
     for (const p of this.river) creek = Math.max(creek, 1.4 - Math.hypot(p[0] - x, p[1] - z) / 110);
     for (const [sx, sz, r] of SEA[this.id] || []) sea = Math.max(sea, 1.5 - Math.hypot(sx - x, sz - z) / r);
-    return { bird: (1 - dark) * (1 - 0.75 * wet) * (1 - 0.7 * snow) * near * (1 - 0.9 * high), wind: clamp(1 + 0.4 * high + 0.5 * (1 - near) - 0.4 * wet, 0, 1.6), night: dark * (1 - 0.6 * wet) * (1 - snow) * near * (1 - high),
+    const loud = 1 - (this.hush || 0);      // (the jungle falls silent round a T-Rex: js/hunted.js)
+    return { bird: loud * (1 - dark) * (1 - 0.75 * wet) * (1 - 0.7 * snow) * near * (1 - 0.9 * high), wind: clamp(1 + 0.4 * high + 0.5 * (1 - near) - 0.4 * wet, 0, 1.6), night: loud * dark * (1 - 0.6 * wet) * (1 - snow) * near * (1 - high),
       town: (1 - 0.35 * dark) * (1 - 0.5 * clamp(sea, 0, 1)) * (0.35 + 0.65 * near), river: clamp(creek, 0, 1) ** 1.5 * near, sea: clamp(sea, 0, 1) * near, rain: wet };
   }
   // Every frame of the drive, and once more when it is paused.

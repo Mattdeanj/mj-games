@@ -68,8 +68,10 @@ function net(f, lo, hi, h, slack = 2.4) {
   for (let i = 0; i < P.length; i += 3) for (let r = 0; r < 3; r++) { const p = [P[i], P[i + 1], P[i + 2]], g = [0, 1, 2].map((a) => { const q = [...p], w = [...p]; q[a] += e; w[a] -= e; return f(q) - f(w); }), l = hypot(...g) || 1; for (let a = 0; a < 3; a++) N[i + a] = g[a] / l; if (r < 2) { const v = clamp(f(p) * (2 * e) / l, -h * 0.6, h * 0.6); for (let a = 0; a < 3; a++) P[i + a] -= (g[a] / l) * v * 0.8; } }
   return { P, N, I: Uint32Array.from(tri) };
 }
-function thin({ P, N, I }, error, most) {
-  const to = (n, e) => MeshoptSimplifier.simplifyWithAttributes(I, P, 3, N, 3, [0.02, 0.02, 0.02], null, n, e, ["ErrorAbsolute"])[0];      // the way it faces counts too, or the light shows every triangle
+// paint, tint: with these the colours count as well, so that the edge of a stripe or a strap stays where it was drawn
+function thin({ P, N, I }, error, most, paint, tint) {
+  let A = N, wide = 3, W = [0.02, 0.02, 0.02]; if (tint) { const n = P.length / 3; wide = 6; W = [...W, tint, tint, tint]; A = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const k = i * 3, c = paint([P[k], P[k + 1], P[k + 2]], [N[k], N[k + 1], N[k + 2]]); for (let a = 0; a < 3; a++) { A[i * 6 + a] = N[k + a]; A[i * 6 + 3 + a] = sqrt(clamp(c[a])); } } }
+  const to = (n, e) => MeshoptSimplifier.simplifyWithAttributes(I, P, 3, A, wide, W, null, n, e, ["ErrorAbsolute"])[0];      // the way it faces counts too, or the light shows every triangle
   let out = to(3, error); if (most && out.length / 3 > most) out = to(most * 3, 1e3);
   const map = new Map(), p = [], n = [], t = []; for (const v of out) { if (!map.has(v)) { map.set(v, map.size); p.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); n.push(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]); } t.push(map.get(v)); } return { P: p, N: n, I: t };
 }
@@ -103,11 +105,11 @@ export const flip = ({ P, N, I, C }) => ({ P: P.map((v, i) => i % 3 ? v : -v), N
 
 // ------------------------------------------------------------------------------------------------ which bone moves what
 // The bones of a chain, as their joints stand along it; half and half at a joint. Returns [bone, share] pairs.
-const follow = (p, pts, names) => { let best = 1e9, s = 0, A = 0; const at = [0]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], t = along(p, a, b), l = hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), d = hypot(p[0] - mix(a[0], b[0], t), p[1] - mix(a[1], b[1], t), p[2] - mix(a[2], b[2], t)); if (d < best) { best = d; s = A + t * l; } A += l; at.push(A); }
+export const follow = (p, pts, names) => { let best = 1e9, s = 0, A = 0; const at = [0]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], t = along(p, a, b), l = hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), d = hypot(p[0] - mix(a[0], b[0], t), p[1] - mix(a[1], b[1], t), p[2] - mix(a[2], b[2], t)); if (d < best) { best = d; s = A + t * l; } A += l; at.push(A); }
   const o = []; for (let i = 0; i < names.length; i++) { const L = at[i + 1] - at[i], r = i ? 0.5 * min(L, at[i] - at[i - 1]) : 0, q = i < names.length - 1 ? 0.5 * min(L, at[i + 2] - at[i + 1]) : 0, w = (r ? step(at[i] - r, at[i] + r, s) : 1) * (q ? 1 - step(at[i + 1] - q, at[i + 1] + q, s) : 1); if (w > 0) o.push([names[i], w]); } return o; };
 export const other = n => n.endsWith("R") ? n.slice(0, -1) + "L" : n, turned = p => [-p[0], p[1], p[2]];
 export function weigher(id, { body, leg, arm, soft = 0.1, jaw }) {
-  const B = BEASTS[id], J = B.joints, trunk = [...[...B.tail].reverse(), "pelvis", ...B.spine], pts = [B.tip, ...[...B.tail].reverse().map(n => J[n]), ...B.spine.map(n => J[n]), B.nose];
+  const B = BEASTS[id].sketch || BEASTS[id], J = B.joints, trunk = [...[...B.tail].reverse(), "pelvis", ...B.spine], pts = [B.tip, ...[...B.tail].reverse().map(n => J[n]), ...B.spine.map(n => J[n]), B.nose];
   const limbs = [...(B.arms && arm ? [{ names: B.arms, pts: [...B.arms.map(n => J[n]), B.armEnd], f: arm, soft: soft * 0.5 }] : []), ...B.legs.map((names, i) => ({ names, pts: [...names.map(n => J[n]), B.ends[i]], f: p => leg(p, i), soft }))];
   return p => {
     const right = p[0] >= 0, q = right ? p : turned(p), out = new Map(), put = (n, w) => w > 0 && out.set(n, (out.get(n) || 0) + w); let left = 1; const b = body(q);
@@ -117,15 +119,15 @@ export function weigher(id, { body, leg, arm, soft = 0.1, jaw }) {
 }
 
 // ------------------------------------------------------------------------------------------------ put together
-// skins: [{ f, lo, hi, paint, weigh, near: [cell, error, most], far: [...] }], bits: [{ mesh, colour: [r, g, b, roughness], bone, far: also in the far one }]
+// skins: [{ f, lo, hi, paint, weigh, near: [cell, error, most], far: [...] }], bits: [{ mesh, colour: [r, g, b, roughness], bone (or weigh(p): [[bone, share], ...]), far: also in the far one }]
 export async function cast(id, skins, bits) {
-  const B = BEASTS[id], J = B.joints, NAMES = Object.keys(J), root = new T.Group(), out = process.env.OUT || fileURLToPath(new URL("../../../client/games/rig-hero/models/" + id + ".glb", import.meta.url)); root.name = id;
+  const B = BEASTS[id], K = B.grow || 1, J = B.joints, NAMES = Object.keys(J), root = new T.Group(), out = process.env.OUT || fileURLToPath(new URL("../../../client/games/rig-hero/models/" + id + ".glb", import.meta.url)); root.name = id;
   const bones = NAMES.map((n) => { const b = new T.Bone(); b.name = n; b.position.fromArray(J[n]); root.add(b); return b; }); root.updateMatrixWorld(true); const skeleton = new T.Skeleton(bones);
   for (const [level, name] of ["Near", "Far"].entries()) {
     const pos = [], nor = [], col = [], ind = [], si = [], sw = [], push = ({ P, N, I, C }, paint, weigh) => { const base = pos.length / 3;
-      for (let i = 0; i < P.length; i += 3) { const p = [P[i], P[i + 1], P[i + 2]], nn = [N[i], N[i + 1], N[i + 2]]; pos.push(...p); nor.push(...nn); col.push(...(C ? C.slice(i / 3 * 4, i / 3 * 4 + 4) : paint(p, nn))); const w = weigh(p).filter((e) => e[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = w.reduce((a, e) => a + e[1], 0) || 1; if (!w.length) throw new Error("no bone at " + p); while (w.length < 4) w.push([w[0][0], 0]); si.push(...w.map((e) => NAMES.indexOf(e[0]))); sw.push(...w.map((e) => e[1] / sum)); } for (const i of I) ind.push(base + i); };
-    for (const s of skins) { const lod = level ? s.far : s.near; if (!lod) continue; const t = Date.now(), m = thin(net(s.f, s.lo, s.hi, lod[0], s.slack), lod[1], lod[2]); push(m, s.paint, s.weigh); console.log(name, s.name, m.I.length / 3, "triangles", Date.now() - t, "ms"); }
-    let n = 0; for (const b of bits) if (!level || b.far) { push(faced(b.mesh), () => b.colour, () => [[b.bone, 1]]); n += b.mesh.I.length / 3; } console.log(name, "bits", n);
+      for (let i = 0; i < P.length; i += 3) { const p = [P[i], P[i + 1], P[i + 2]], nn = [N[i], N[i + 1], N[i + 2]]; pos.push(...p.map(v => v * K)); nor.push(...nn); col.push(...(C ? C.slice(i / 3 * 4, i / 3 * 4 + 4) : paint(p, nn))); const w = weigh(p).filter((e) => e[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = w.reduce((a, e) => a + e[1], 0) || 1; if (!w.length) throw new Error("no bone at " + p); while (w.length < 4) w.push([w[0][0], 0]); si.push(...w.map((e) => NAMES.indexOf(e[0]))); sw.push(...w.map((e) => e[1] / sum)); } for (const i of I) ind.push(base + i); };
+    for (const s of skins) { const lod = level ? s.far : s.near; if (!lod) continue; const t = Date.now(), m = thin(net(s.f, s.lo, s.hi, lod[0], s.slack), lod[1], lod[2], s.paint, s.tint); push(m, s.paint, s.weigh); console.log(name, s.name, m.I.length / 3, "triangles", Date.now() - t, "ms"); }
+    let n = 0; for (const b of bits) if (!level || b.far) { push(faced(b.mesh), () => b.colour, b.weigh || (() => [[b.bone, 1]])); n += b.mesh.I.length / 3; } console.log(name, "bits", n);
     const g = new T.BufferGeometry(), A = (a, n, K = Float32Array) => new T.BufferAttribute(K.from(a), n); g.setAttribute("position", A(pos, 3)); g.setAttribute("normal", A(nor, 3)); g.setAttribute("color", A(col.map((v) => clamp(v)), 4)); g.setAttribute("skinIndex", A(si, 4, Uint16Array)); g.setAttribute("skinWeight", A(sw, 4)); g.setIndex(ind);
     const m = new T.SkinnedMesh(g, Object.assign(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }), { name })); m.name = name; root.add(m); m.bind(skeleton, new T.Matrix4()); console.log(name, ind.length / 3, "triangles", pos.length / 3, "points");
   }

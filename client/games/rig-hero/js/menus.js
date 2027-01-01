@@ -40,7 +40,7 @@ function demolition(app) {
     drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === "k4")), kicker: best ? "Your best here: " + nth(best.pos) + " of " + best.of : far ? "Your best: wave " + far : "Nobody goes home clean", name: W.name, sub: arenaOf(D).name + " · " + (waves ? "" : many(D.n, "opponent") + " · ") + DERBY_LEVELS[D.level].name.toLowerCase(), go: "Smash", fn: () => { app.mode = "derby"; app.drive("k4"); } },
     spots: [["arena", "Arena", arenaOf(D).name, () => app.arenaSheet(() => app.home())], ["ways", "Ways to win", W.name, () => app.gameSheet(() => app.home())], ["rivals", "Opponents", (waves ? "Wave after wave" : many(D.n, "computer rig")) + ", " + DERBY_LEVELS[D.level].name.toLowerCase(), () => app.derbyScreen()], ["garage", "Garage", ride.name, () => app._myRig("derby", () => app.home())],
       ["friends", "Friends", "Online or split screen", () => { app.hostPick = PIT; app.onlineSheet(); }]],
-    more: [["ways", "Freestyle arena", "Ramps, tricks and points", () => { app.mode = ""; app.drive("k4"); }]], moreName: "More ways to wreck"
+    more: [["ways", "Freestyle arena", "Ramps, tricks and points", () => { app.mode = ""; app.drive("k4"); }], ["claws", "Lost Basin", "The animals' home: hunt and wreck", () => { app.mode = ""; app.drive("p2"); }]], moreName: "More ways to wreck"
   };
 }
 

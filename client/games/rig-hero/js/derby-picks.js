@@ -51,7 +51,7 @@ const IDS = CLASSES.map(c => c.id), flies = r => !!(r.tracks && r.tracks.rotor);
 // The class of any rig (an entry of RIG), worked out from what it is, so a new one needs nothing; `cls` on the rig wins.
 export const classOf = r => IDS.includes(r.cls) ? r.cls : r.mass >= 4000 && !flies(r) ? "giant" : armsOf(r).length || armorOf(r) >= 0.25 || r.slinger || r.beast ? "armed" : r.mass < 1650 || r.roof < 1.45 ? "small" : "truck";
 // Can the computer drive it in a demolition? (`cpu: false` on a rig that needs a person.)
-export const cpuCan = r => !r.off && !r.pod && !r.slinger && r.cpu !== false;
+export const cpuCan = r => !r.off && !r.pod && (!r.slinger || r.ranger) && r.cpu !== false;
 export const rigsIn = (cls, rigs) => rigs.filter(r => cpuCan(r) && classOf(r) === cls);
 // How much of a handful a rig is: what the waves are put in order by.
 export const threat = r => r.mass * 0.4 + 9000 * Math.max(0, armorOf(r)) + 3000 * armsOf(r).length + (r.beast ? r.mass * 0.6 : 0);

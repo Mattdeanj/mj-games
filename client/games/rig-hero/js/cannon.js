@@ -26,6 +26,7 @@ import { loaded, spend, reload, counter } from "./mags.js";
 import { Rocket, leaves } from "./rocket.js";
 import { Grenade, lob, THROW } from "./grenade.js";
 import { SHOOT } from "./coppersmith-pose.js";
+import { wrist } from "./ranger.js";
 
 export const TRAVERSE = 0.7, ELEVATE = 0.44, UP = 0.349, DOWN = -0.175;      // the real gun's: 40 and 25 degrees a second, +20 and -10 degrees
 export const RELOAD = 4.5, SPEED = 420, RANGE = 1400;      // seconds between rounds; m/s, a quarter of the real thing's, so the shell can be seen to go; and how far one flies, m
@@ -111,6 +112,8 @@ export const STREAM = {
   // the helicopter's: 625 rounds a minute, each of which bursts where it lands, and two rockets every half a second and a bit
   chin: { every: 0.096, bit: 16, kind: "chin", shove: 110, heavy: true, from: v => [muzzle(v)] },
   hydra: { every: 0.55, bit: 256, kind: "hydra", shove: 0, rocket: true },
+  // the space ranger's, from his forearm (js/ranger-play.js): a short blue-green pulse. hero: a man fires it, so its flash is a small one
+  wrist: { every: 0.17, bit: 512, kind: "wrist", shove: 90, beam: true, hero: true, from: v => [wrist(v)] },
 };
 export const LAUNCH = 64;      // beside the bits of STREAM: how many rockets have left the rails, 0 to 3 and round again (LAUNCH times that). A count, so a friend whose reports are few still sees each one go
 // Is a point inside a rig (its box, grown by `more`)?
@@ -127,15 +130,15 @@ function fireball(seed) {
 }
 
 // A gun going off: white in the middle, with ragged tongues out to the sides. In its own colours, not added to what is behind: it has to show against a bright desert.
-function star(seed, green) {
+function star(seed, green, blue) {
   const N = 64, a = new Uint8Array(N * N * 4), n = 5 + seed % 3; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = (i + 0.5) / N * 2 - 1, y = (j + 0.5) / N * 2 - 1, q = Math.hypot(x, y), t = Math.atan2(y, x), k = 0.4 + 0.52 * Math.pow(0.5 + 0.5 * Math.cos(t * n + seed), 3) * (0.75 + 0.25 * Math.sin(t * 2 + seed * 3)), e = clamp((k - q) / (k * 0.75), 0, 1), hot = e * e, c = (j * N + i) * 4;
-    a[c] = green ? 60 + 195 * hot : 255; a[c + 1] = green ? 255 : 120 + 130 * Math.sqrt(hot); a[c + 2] = green ? 80 + 170 * hot : 30 + 200 * hot; a[c + 3] = 255 * Math.min(1, e * 1.7); }
+    a[c] = green ? 60 + 195 * hot : 255; a[c + 1] = green ? 255 : 120 + 130 * Math.sqrt(hot); a[c + 2] = blue ? 255 : green ? 80 + 170 * hot : 30 + 200 * hot; a[c + 3] = 255 * Math.min(1, e * 1.7); }
   const t = new THREE.DataTexture(a, N, N); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 // The light of it on the air round the muzzle: soft and wide, so that from behind it stands out past the rig's own body when the muzzle itself is out of sight.
-function halo(green) {
-  const N = 32, a = new Uint8Array(N * N * 4); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = Math.min(1, Math.hypot((i + 0.5) / N * 2 - 1, (j + 0.5) / N * 2 - 1)), e = 1 - q, c = (j * N + i) * 4; a[c] = green ? 90 : 255; a[c + 1] = green ? 255 : 170 + 60 * e; a[c + 2] = green ? 120 : 60 + 90 * e; a[c + 3] = 255 * e; }
+function halo(green, blue) {
+  const N = 32, a = new Uint8Array(N * N * 4); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = Math.min(1, Math.hypot((i + 0.5) / N * 2 - 1, (j + 0.5) / N * 2 - 1)), e = 1 - q, c = (j * N + i) * 4; a[c] = green ? 90 : 255; a[c + 1] = green ? 255 : 170 + 60 * e; a[c + 2] = blue ? 250 : green ? 120 : 60 + 90 * e; a[c + 3] = 255 * e; }
   const t = new THREE.DataTexture(a, N, N); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 const HALO = 2, WIDE = 2.4;      // how far that light reaches, m, at the least; and by half the rig's own width, so that a wide one does not hide it
@@ -143,11 +146,11 @@ const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-mo
 
 export class Cannon {
   constructor(game) {
-    this.sparks = []; this.stars = [0, 1].map(k => [1, 2, 3].map(q => star(q, k))); this.halos = [halo(false), halo(true)];
+    this.sparks = []; this.stars = [0, 1, 2].map(k => [1, 2, 3].map(q => star(q, k, k > 1))); this.halos = [halo(false), halo(true), halo(true, true)];
     this.g = game; this.tracers = []; this.idle = []; this.mg = { left: 0, t: 0 }; this.shells = []; this.nades = []; this.sent = []; this.craters = []; this.rings = []; this.told = 0; this.v = new THREE.Vector3(); this.crack = 0;
     const mat = o => new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, ...o });
     this.geo = { shell: new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8).rotateX(Math.PI / 2), trail: new THREE.CylinderGeometry(0.09, 0.012, 1, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 0.5), ring: new THREE.RingGeometry(0.72, 1, 40).rotateX(-Math.PI / 2), beam: new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 0.5) };
-    this.mat = { shell: new THREE.MeshBasicMaterial({ color: 0xffe7b0, fog: false }), trail: mat({ color: 0xff8a2a, opacity: 0.75 }), tracer: mat({ color: 0xffc060, opacity: 0.85 }), green: mat({ color: 0x1dff3c, opacity: 0.55, blending: THREE.NormalBlending, toneMapped: false }), greenCore: mat({ color: 0xc8ffd0, opacity: 0.95, blending: THREE.NormalBlending, toneMapped: false }), ring: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }) };
+    this.mat = { shell: new THREE.MeshBasicMaterial({ color: 0xffe7b0, fog: false }), trail: mat({ color: 0xff8a2a, opacity: 0.75 }), tracer: mat({ color: 0xffc060, opacity: 0.85 }), green: mat({ color: 0x1dff3c, opacity: 0.55, blending: THREE.NormalBlending, toneMapped: false }), greenCore: mat({ color: 0xc8ffd0, opacity: 0.95, blending: THREE.NormalBlending, toneMapped: false }), cyan: mat({ color: 0x14d8ff, opacity: 0.6, blending: THREE.NormalBlending, toneMapped: false }), cyanCore: mat({ color: 0xd6fbff, opacity: 0.95, blending: THREE.NormalBlending, toneMapped: false }), ring: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }) };
     this.fires = [0, 1, 2].map(fireball);      // three soft, lumpy balls of fire, the same for every shot
     this.scorch = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     this.flashes = []; this.light = game.settings.quality === "low" || !(game.rig.cannon || game.rig.jet || game.rig.bond || game.rig.morph) ? null : new THREE.PointLight(0xffb060, 0, 60, 1.6); if (this.light) game.scene.add(this.light);
@@ -236,7 +239,8 @@ export class Cannon {
   }
   // The point the middle of the view is on: the ground, or a rig close to that line.
   look(cam) {
-    const g = this.g, v = g.veh, d = this.v.set(0, g.kid ? 0.1 : 0.24, 0.5).unproject(cam).sub(cam.position).normalize(), c = cam.position, w = g.world, skip = Math.hypot(c.x - v.p[0], c.y - v.p[1], c.z - v.p[2]) + 5; let best = null, off = ASSIST;
+    if (this.g.kid) return this.g.kid.aim(this.mine ? 2.4 : 1);      // (Kid controls aim for the child)
+    const g = this.g, v = g.veh, d = this.v.set(0, 0.24, 0.5).unproject(cam).sub(cam.position).normalize(), c = cam.position, w = g.world, skip = Math.hypot(c.x - v.p[0], c.y - v.p[1], c.z - v.p[2]) + 5; let best = null, off = ASSIST;
     for (const o of this.targets(v)) { const x = o.p[0] - c.x, y = o.p[1] - c.y, z = o.p[2] - c.z, L = Math.hypot(x, y, z); if (L > 320 || L < skip) continue; const a = Math.acos(clamp((x * d.x + y * d.y + z * d.z) / L, -1, 1)) - 1.2 / L; if (a < off) { off = a; best = o; } }
     if (best) return [best.p[0], best.p[1], best.p[2], best];
     for (let t = skip, s = 1.5; t < 700; t += s, s = Math.min(8, s * 1.05)) { const x = c.x + d.x * t, y = c.y + d.y * t, z = c.z + d.z * t; if (y < w.height(x, z)) return [x, w.height(x, z), z, null]; }
@@ -245,7 +249,7 @@ export class Cannon {
   // every other rig there is to hit: the ones that are drawn, a race's, a derby's
   targets(me) {
     const g = this.g, o = [], add = v => { if (v && v !== me && v.rig && o.indexOf(v) < 0) o.push(v); }; if (!(g.derby && g.derby.watch)) add(g.veh); for (const r of g.rigs()) if (!g.net || r.seen || r.isJob) add(r.veh);
-    if (g.race && g.race.cars) for (const c of g.race.cars) add(c.veh); if (g.derby && g.derby.cars) for (const c of g.derby.cars) if (c) add(c.veh); if (g.brawl) for (const v of g.brawl.vehs) add(v); if (g.heist) for (const v of g.heist.targets) add(v); return o;
+    if (g.race && g.race.cars) for (const c of g.race.cars) add(c.veh); if (g.derby && g.derby.cars) for (const c of g.derby.cars) if (c) add(c.veh); if (g.brawl) for (const v of g.brawl.vehs) add(v); if (g.heist) for (const v of g.heist.targets) add(v); if (g.hunted) for (const v of g.hunted.targets) add(v); return o;
   }
 
   // ---------------------------------------------------------------- a round
@@ -317,12 +321,12 @@ export class Cannon {
   }
   _round(by, S, a, d) {
     const g = this.g, P = g.parts, heavy = S.heavy, h = this.trace(by, a, d), far = h ? h.t : 350; this._spark(by, S, a, d);
-    if (S.beam) { P.emit(a[0], a[1], a[2], by.v[0], by.v[1], by.v[2], 0.35, 1, 0.45, 1, 0.55, 0.06, 0, 0); this._bolt(a, d, far); }
+    if (S.beam) { P.emit(a[0], a[1], a[2], by.v[0], by.v[1], by.v[2], 0.35, 1, S.hero ? 1 : 0.45, 1, S.hero ? 0.2 : 0.55, 0.06, 0, 0); this._bolt(a, d, far, S); }
     else {
       P.emit(a[0], a[1], a[2], by.v[0], by.v[1], by.v[2], 1, 0.85, 0.4, 1, heavy ? 0.7 : 0.28, 0.05, 0, 0); P.emit(a[0] + d[0] * 0.35, a[1] + d[1] * 0.35, a[2] + d[2] * 0.35, by.v[0], by.v[1], by.v[2], 1, 0.7, 0.25, 0.9, heavy ? 0.5 : 0.18, 0.05, 0, 0);
       if (!S.tracer || R() < S.tracer) this._tracer(a, d, far, heavy);
     }
-    if (g.heist && h && h.veh && by === g.veh) g.heist.round(S.kind, h.veh);
+    if (g.heist && h && h.veh && by === g.veh) g.heist.round(S.kind, h.veh); if (g.hunted && h && h.veh && by === g.veh) g.hunted.shot(S.kind, h.veh);
     const met = g.derby ? g.derby.round(S.kind, by, a, d) : g.harm && h && h.veh ? g.harm.round(S.kind, by, a, d) : false; if (!h) return null; const [x, y, z] = h.p;      // (a derby, and the Damage switch, count what each round does, and draw their own sparks)
     if (by === g.veh && g.sight && (h.veh || met)) g.sight.hit(1, h.veh);
     if (h.veh) {
@@ -336,10 +340,10 @@ export class Cannon {
   // One sprite a barrel, lit again by the next round, and it goes along with the rig.
   _spark(by, S, a, d) {
     const L = this.sparks; let f = null; for (const q of L) if (q.by === by && Math.hypot(q.p[0] - a[0], q.p[1] - a[1], q.p[2] - a[2]) < 0.45 || q.t <= 0 && !f) { f = q; if (q.by === by && q.t > 0) break; }
-    if (!f) { if (L.length >= 16) return; const m = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false })); m.renderOrder = 9; m.visible = false; this.g.scene.add(m); const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.halos[S.beam ? 1 : 0], transparent: true, depthWrite: false, fog: false, toneMapped: false })); o.renderOrder = 8; o.visible = false; this.g.scene.add(o); L.push(f = { m, o }); }
-    const c = this.g.camera.position, far = Math.hypot(c.x - a[0], c.y - a[1], c.z - a[2]), r = (SPARK[S.kind] || 0.7) * clamp(far / 25, 1, 2.2) * (CALM ? 0.8 : 0.8 + R() * 0.45), o = r * 0.55, set = this.stars[S.beam ? 1 : 0];
+    if (!f) { if (L.length >= 16) return; const m = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false })); m.renderOrder = 9; m.visible = false; this.g.scene.add(m); const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.halos[S.hero ? 2 : S.beam ? 1 : 0], transparent: true, depthWrite: false, fog: false, toneMapped: false })); o.renderOrder = 8; o.visible = false; this.g.scene.add(o); L.push(f = { m, o }); }
+    const c = this.g.camera.position, far = Math.hypot(c.x - a[0], c.y - a[1], c.z - a[2]), r = (SPARK[S.kind] || 0.7) * clamp(far / 25, 1, 2.2) * (CALM ? 0.8 : 0.8 + R() * 0.45) * (S.hero ? 0.38 : 1), o = r * 0.55, set = this.stars[S.hero ? 2 : S.beam ? 1 : 0];
     f.by = by; f.t = f.T = CALM ? 0.09 : 0.05; f.p = [a[0] + d[0] * o, a[1] + d[1] * o, a[2] + d[2] * o]; if (f.m.material.map !== set[0] && !set.includes(f.m.material.map)) f.m.material.needsUpdate = true; f.m.material.map = set[CALM ? 0 : R() * 3 | 0]; f.m.material.rotation = CALM ? 0 : R() * 6.283; f.m.material.opacity = 1; f.m.scale.setScalar(r * 2); f.m.position.set(...f.p); f.m.visible = true;
-    f.o.material.map = this.halos[S.beam ? 1 : 0]; f.o.material.opacity = CALM ? 0.4 : 0.95; f.o.scale.setScalar(Math.max(HALO, by.halfTrack * WIDE) * 2); f.o.position.set(...f.p); f.o.visible = true;
+    f.o.material.map = this.halos[S.hero ? 2 : S.beam ? 1 : 0]; f.o.material.opacity = CALM ? 0.4 : 0.95; f.o.scale.setScalar(S.hero ? 0.9 : Math.max(HALO, by.halfTrack * WIDE) * 2); f.o.position.set(...f.p); f.o.visible = true;
     // and it lights the ground and the bodywork round it, unless something bigger is
     const l = this.light, lum = S.heavy ? 70 : 40; if (l && !S.beam && !CALM && far < 70 && l.intensity < lum) { l.position.set(f.p[0] + d[0] * 0.4, f.p[1] + 0.35, f.p[2] + d[2] * 0.4); l.intensity = lum; }
   }
@@ -365,9 +369,9 @@ export class Cannon {
     if (far < 5 || this.tracers.length > 60) return; const m = this.idle.pop() || new THREE.Mesh(this.geo.trail, this.mat.tracer); m.material = heavy ? this.mat.trail : this.mat.tracer; m.position.set(a[0], a[1], a[2]); m.lookAt(a[0] - d[0], a[1] - d[1], a[2] - d[2]); m.scale.set(0.01, 0.01, 0.01); this.g.scene.add(m); this.tracers.push({ m, a, d, far, t: 1.5, w: heavy ? 1.4 : 0.55 });
   }
   // A green bolt: a bright rod in a green one, flown as a tracer is.
-  _bolt(a, d, far) {
-    if (far < 1.5 || this.tracers.length > 60) return; const m = new THREE.Group(); for (const [r, mat] of [[0.085, "green"], [0.036, "greenCore"]]) { const q = new THREE.Mesh(this.geo.beam, this.mat[mat]); q.scale.set(r, r, 1); q.renderOrder = r > 0.05 ? 8 : 9; m.add(q); }
-    m.position.set(a[0], a[1], a[2]); m.lookAt(a[0] - d[0], a[1] - d[1], a[2] - d[2]); m.scale.set(0.01, 0.01, 0.01); this.g.scene.add(m); this.tracers.push({ m, a, d, far, t: 3, w: 1, long: 5.5 });
+  _bolt(a, d, far, S = null) {
+    if (far < 1.5 || this.tracers.length > 60) return; const m = new THREE.Group(); const hero = S && S.hero; for (const [r, mat] of hero ? [[0.17, "cyan"], [0.075, "cyanCore"]] : [[0.085, "green"], [0.036, "greenCore"]]) { const q = new THREE.Mesh(this.geo.beam, this.mat[mat]); q.scale.set(r, r, 1); q.renderOrder = /Core/.test(mat) ? 9 : 8; m.add(q); }
+    m.position.set(a[0], a[1], a[2]); m.lookAt(a[0] - d[0], a[1] - d[1], a[2] - d[2]); m.scale.set(0.01, 0.01, 0.01); this.g.scene.add(m); this.tracers.push({ m, a, d, far, t: hero ? 1 : 3, w: 1, long: hero ? 4.5 : 5.5 });
   }
   // The rattle of one volley, by how far off it is.
   _tap(p) {
@@ -385,14 +389,16 @@ export class Cannon {
     const g = this.g, v = g.veh, mg = this.mg, Q = this.light2, S = STREAM[Q.id];
     if (this.mine) { const w = this.sight && this.sight.list[1]; if ((reload(v, dt) || []).length) { g.sound.clunk(); if (w && w.down) this.rattle(); } if (w && w.down && mg.left > 0 && !this.jammed) mg.left = Math.max(mg.left, dt + 0.05); if (g.done || g.derby && g.derby.me && g.derby.me.dmg.dead) mg.left = 0; v.firing = mg.left > 0 ? S.bit : 0; if (chinned(v)) this._rippling(dt); if (mg.left > 0) { mg.left -= dt; if ((mg.t -= dt) <= 0) { mg.t = Math.max(0, mg.t + S.every); this.volley(v, Q.id); if (S.beam) this._zap(v.p); else this._tap(v.p); g.feel.tap(0.16); if (spend(v, Q.mag)) { mg.left = 0; v.firing &= ~S.bit; g.sound.clunk(); g.hud.say(S.beam ? "Lasers drained. Recharging." : chinned(v) ? "Chin gun empty. Reloading." : "Machine gun empty. Reloading.", 2); } } } }
     // friends online: their guns, for as long as they say they are firing (a derby shows a car's by itself: js/derby-link.js)
-    if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.firing && r.quiet < 0.5) { const T = r.gunT || (r.gunT = {}); for (const id in STREAM) { const q = STREAM[id]; if (!(r.firing & q.bit) || g.derby && q.at) continue; if ((T[id] = (T[id] || 0) - dt) <= 0) { T[id] = q.every; if (q.at || r.veh.gun) { this.volley(r.veh, id); if (q.rocket) continue; if (q.beam) this._zap(r.veh.p); else this._tap(r.veh.p); } } } }
+    if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.firing && r.quiet < 0.5) { const T = r.gunT || (r.gunT = {}); for (const id in STREAM) { const q = STREAM[id]; if (!(r.firing & q.bit) || g.derby && q.at) continue; if ((T[id] = (T[id] || 0) - dt) <= 0) { T[id] = q.every; if (q.at || r.veh.gun || q.hero) { this.volley(r.veh, id); if (q.rocket) continue; if (q.beam) this._zap(r.veh.p); else this._tap(r.veh.p); } } } }
     for (let i = this.tracers.length - 1; i >= 0; i--) { const q = this.tracers[i], len = q.long || Math.min(9, 1 + q.t * 0.4), end = Math.min(q.far, q.t); if (q.t - len > q.far) { g.scene.remove(q.m); if (!q.long) this.idle.push(q.m); this.tracers.splice(i, 1); continue; }
       const tail = Math.max(0, q.t - len), k = Math.max(0.05, end - tail); q.m.position.set(q.a[0] + q.d[0] * end, q.a[1] + q.d[1] * end, q.a[2] + q.d[2] * end); const e = g.camera.position, near = Math.hypot(e.x - q.m.position.x, e.y - q.m.position.y, e.z - q.m.position.z), fat = q.w * Math.max(0.35, Math.min(2.2, near / 45)); q.m.scale.set(fat, fat, k); q.t += (q.long ? 130 : 260) * dt; }
   }
 
   // A computer's walker in a derby (js/derby.js): `c.burst` seconds more of its light lasers.
   stream(c, dt) {
-    if (chinned(c.veh)) return this._chopper(c, dt); const v = c.veh, S = STREAM.lasers; if (!c.far) reload(v, dt); if (!(c.burst > 0)) return; c.burst -= dt; if (c.dmg.dead || c.dmg.armsOut || !c.far && !loaded(v, "cannons")) { c.burst = 0; return; }
+    if (chinned(c.veh)) return this._chopper(c, dt);
+    if (c.rig.ranger) { const v = c.veh, k = v.tracks; if (!c.far) reload(v, dt); if (!(c.burst > 0)) return; c.burst -= dt; if (c.dmg.dead || !k.aimAt || !c.far && !loaded(v, "wrist")) { c.burst = 0; return; } k.aim = 0.5; if ((c.gunT = (c.gunT || 0) - dt) > 0) return; c.gunT = STREAM.wrist.every; k.shots = (k.shots || 0) + 1; this.volley(v, "wrist"); this._zap(v.p); if (!c.far) spend(v, "wrist"); return; }
+    const v = c.veh, S = STREAM.lasers; if (!c.far) reload(v, dt); if (!(c.burst > 0)) return; c.burst -= dt; if (c.dmg.dead || c.dmg.armsOut || !c.far && !loaded(v, "cannons")) { c.burst = 0; return; }
     if ((c.gunT = (c.gunT || 0) - dt) > 0) return; c.gunT = S.every; this.volley(v, "lasers"); this._zap(v.p); if (!c.far) spend(v, "cannons");
   }
 
@@ -477,7 +483,7 @@ export class Cannon {
       v.v[0] += ux * k; v.v[2] += uz * k; v.v[1] += k * 0.55; const at = on && e.at || [clamp(-dx * v.m[0] - dz * v.m[2], -v.rig.w / 2, v.rig.w / 2), 0.2 - v.cgH, clamp(-dx * v.m[6] - dz * v.m[8], v.noseZ, v.tailZ)];
       // it is spun and tipped away from where it was struck
       const lift = 0.16 * k; v.w[0] += uz * lift; v.w[2] -= ux * lift; v.w[1] += clamp((dz * dir[0] - dx * dir[2]) * 0.12 * power * K, -1.2, 1.2);
-      if (g.heist && s.by === g.veh) g.heist.strike({ kind: "shell", by: s.by, veh: v, power: power * Math.sqrt(K) });
+      if (g.heist && s.by === g.veh) g.heist.strike({ kind: "shell", by: s.by, veh: v, power: power * Math.sqrt(K) }); if (g.hunted && s.by === g.veh) g.hunted.strike({ kind: "shell", by: s.by, veh: v, power: power * Math.sqrt(K) });
       if (v._hit && k > 0.8) v._hit(k * 0.35, "blast"); if (g.strike && !s.quiet) g.strike({ kind: "shell", by: s.by, veh: v, direct: on, power: power * (s.by && s.by.rig.bot ? FIST.power : 1), p: [x, y, z], at, dir, speed: L });
     }
   }

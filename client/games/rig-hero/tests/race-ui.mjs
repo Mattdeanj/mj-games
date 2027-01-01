@@ -34,8 +34,8 @@ for (const [view, W, H] of process.env.ONLY === "race" ? [] : [["phone", 393, 85
   let a = await save(page); assert.deepEqual([a.race.n, a.race.level, a.race.end], [3, "easy", "medium"], view + ": rivals, difficulty and length are kept");
   assert.equal(await page.locator(".race-car").count(), 4, view + ": one card for you and one for each rival");
   // a rival's own rig and gear, through the Garage
-  await page.getByText("Change rig and setup", { exact: true }).first().tap(); await page.waitForSelector(".card-pick"); await fits(page, view + " rival's garage"); await shot(page, "rival-" + view);
-  const pick = await page.evaluate(() => { const was = window.__rh.save.race.cars[0]; const rig = [...document.querySelectorAll(".card-pick:not(.gear-pick)")].find(c => c.dataset.id !== was.rig && !c.disabled).dataset.id; return { rig, had: was.gear.slice() }; });
+  await page.getByText("Change rig and setup", { exact: true }).first().tap(); await page.waitForSelector(".card-pick:not([hidden])"); await fits(page, view + " rival's garage"); await shot(page, "rival-" + view);
+  const pick = await page.evaluate(() => { const was = window.__rh.save.race.cars[0]; const rig = [...document.querySelectorAll(".card-pick:not(.gear-pick)")].find(c => !c.hidden && c.dataset.id !== was.rig && !c.disabled).dataset.id; return { rig, had: was.gear.slice() }; });
   await page.locator('.card-pick:not(.gear-pick)[data-id="' + pick.rig + '"]').tap();
   const card = await page.evaluate(() => { const c = [...document.querySelectorAll(".gear-pick")].find(c => !c.disabled); return c.dataset.id; });
   await page.getByText("Mods and gear", { exact: true }).tap(); await page.locator('.gear-pick[data-id="' + card + '"]').tap();
