@@ -4,7 +4,8 @@
 // bar with the radar at the top of the driving screen, and hands the result over.
 import * as THREE from "../vendor/three.module.min.js";
 import { Chase, GOLD } from "./heist-core.js";
-import { HEAT, POLICE_LEVELS } from "./police.js";
+import { WEAPONS } from "./derby-core.js";
+import { POLICE_LEVELS } from "./police.js";
 import { CopCar, PoliceChopper, PoliceKit, spikeStrip } from "./police-model.js";
 import { wheelSpray } from "./scenery.js";
 import { POCKET } from "./quality.js";
@@ -64,8 +65,10 @@ export class Heist {
     else if (k === "wreck") { if (x.by === "wall") h.news("A police car hit a wall.", 2.5); else if (x.by !== "own" && x.by !== "roll") h.say("One police car out of it.", 2.5); } else if (k === "chopper") h.say("Police helicopter. Keep buildings between you, or wait: it runs low on fuel.", 5); else if (k === "fuel") h.say("The helicopter is going back for fuel.", 3); else if (k === "chopdown") h.say("The helicopter is smoking. It is going home.", 3.5);
   }
   // A hit from a weapon: one round of a stream, or a blast (js/cannon.js, js/sling-combat.js)
-  round(kind, veh) { return veh && this.chase.struck(veh, ROUND[kind] || 2); }
-  strike(s) { if (!s.veh || s.veh === this.g.veh) return; const k = s.kind === "shell" ? 150 : s.kind === "cannon" ? 9 : 110; this.chase.struck(s.veh, k * (s.power == null ? 1 : s.power)); }
+  round(kind, veh) { return veh && this.chase.struck(veh, ROUND[kind] || (WEAPONS[kind] ? WEAPONS[kind].dmg * 1.8 : 2)); }
+  strike(s) { if (!s.veh || s.veh === this.g.veh) return; const k = s.kind === "shell" ? 150 : s.kind === "cannon" ? 9 : WEAPONS[s.kind] ? WEAPONS[s.kind].dmg * 1.8 : 30; this.chase.struck(s.veh, k * (s.power == null ? 1 : s.power)); }
+  // Hands, teeth and buckets (js/sling-combat.js, js/beast-ui.js, js/digger-ui.js) tell one place: it counts here and, with the Damage switch on, there.
+  get sling() { return this._hands || (this._hands = { strike: s => { this.strike(s); if (this.g.strike) this.g.strike(s); } }); }
   // Back on the street: on its wheels, on the nearest street, pointing along it. The police do not wait.
   upright() {
     const g = this.g, v = g.veh, c = this.chase, R = c.roads, s = R.near(v.p[0], v.p[2], [-v.m[6], -v.m[8]]); if (!s || g.done || g.busy > 0) return; const e = s.e, dx = (R.x[e.b] - R.x[e.a]) / e.len, dz = (R.z[e.b] - R.z[e.a]) / e.len, w = v.m[6] * dx + v.m[8] * dz < 0 ? 1 : -1, h = Math.atan2(dx * w, -dz * w);

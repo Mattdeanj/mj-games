@@ -30,7 +30,7 @@ function arena(id,z=-18){
     }
   }
   step({},15);
-  return {v,c,s,hero,target,step,derby,heat};
+  return {v,c,s,hero,target,step,derby,heat,combat};
 }
 {
   const hero=make('kestrel'),truck=make('humvee'),v=truck.veh;
@@ -101,7 +101,7 @@ for(const kick of [false,true]){
     const age=n-started;
     const u={yaw:Math.atan2(dx,-dz),pitch:.15,melee:!!s.ride,
       left:+(started>=0&&kick&&age<42),right:+(started>=0&&age<(kick?42:150)),
-      jump:rode>=120};
+      jump:rode>=60};      // (off again before the driver shakes him loose)
     v.step(1/60,{sling:u,way:{},drive:0,brake:0,steer:0});
     combat.step(1/60,u,derby);
     const input=rival.dmg.drive(rival.drv.input(1/60,rival,cars,pit));
@@ -111,7 +111,7 @@ for(const kick of [false,true]){
 
   }
   console.log('k4', {kick,rode,hit,hp:me.dmg.health,damage:rival.dmg.taken});
-  assert(me.dmg.health>0 && rival.dmg.taken>0 && (kick?hit>0:rode>=120));
+  assert(me.dmg.health>0 && rival.dmg.taken>0 && (kick?hit>0:rode>=60));
 }
 
 // Leave the roof directly on a web and keep the host's forward momentum.
@@ -144,3 +144,79 @@ for(const tap of [false,true]){
   step({},110);
   assert(s.ride===c && s.web.every(w=>!w));
 }
+
+// ---- strength: about 4 blows to the roof for an old Toyota, 8 for a Humvee, 20 for the tank
+for(const [id,lo,hi] of [['toyota-older',4,6],['humvee',7,10],['m1-abrams',17,23]]){
+  const {c,s,step,target}=arena(id);
+  for(let n=0;n<130&&!s.ride;n++)step({right:1});
+  let blows=0,was=100;
+  for(let n=0;n<1400&&!target.dmg.dead;n++){s.grip=1;step({melee:true});if(target.dmg.health!==was){blows++;was=target.dmg.health;}}
+  console.log(id,'roof punches to finish',blows);
+  assert(blows>=lo&&blows<=hi,id+' '+blows);
+}
+// ---- every mode: with no derby, hits go to whatever counts them (js/harm.js), and with weapons off fists still count, webs don't
+{
+  const {s,c,step,v}=arena('humvee'),told=[];
+  for(let n=0;n<130&&!s.ride;n++)step({right:1});
+  const combat=new Combat(s);combat.state=s.web;
+  for(let i=0;i<60;i++)combat.step(1/60,{yaw:0,pitch:0,melee:true},null,{strike:h=>told.push(h)});
+  assert(told.length>=1&&told.every(h=>h.kind==='fist'&&h.by===v&&h.veh===c));
+}
+{
+  const {s,c,step,target,derby,combat}=arena('humvee');derby.setup.weapons=false;
+  step({cannon:true},10);step({},5);assert.equal(combat.lines.length,0,'no snare with weapons off');
+  for(let n=0;n<130&&!s.ride;n++)step({right:1});
+  step({melee:true},50);assert(target.dmg.taken>0,'fists count with weapons off');
+}
+// ---- thrown off a roof that is shaken, not off one that drives along; then a moment before he can board again
+{
+  const {s,c,step,hero}=arena('humvee');
+  for(let n=0;n<130&&!s.ride;n++)step({right:1});
+  for(let i=0;i<120;i++){c.v[2]=-8;c.steer=.1*Math.sin(i/20);step();}
+  assert(s.ride===c&&s.grip>.95,'steady driving leaves him there');
+  let n=0;for(;n<400&&s.ride;n++){c.v[2]=-8;c.steer=Math.sin(n/60*Math.PI*1.4);step();}
+  assert(!s.ride&&n>40&&n<240,'shaken off after '+n);assert(hero.dmg.health<100&&hero.dmg.health>85);
+  step({right:1},30);assert(!s.ride&&!s.vault,'cannot board at once');
+}
+// ---- rip: the door he looks at, then what is next to it, then the wheels
+{
+  const {s,c,step,target}=arena('toyota-older');
+  for(let n=0;n<130&&!s.ride;n++)step({right:1});
+  const D=target.dmg,right=Math.PI/2;
+  step({dodge:true,yaw:right},40);assert(s.ride===c,'rip keeps him on the roof');
+  assert.equal(D.parts.doorR,0);assert(D.side.right<40);assert.equal(D.parts.doorL,100);
+  for(let n=0;n<700&&!D.lost;n++){s.grip=1;step({dodge:true,yaw:right});}
+  assert(D.lost===1&&(D.wheels[1]<=0||D.wheels[3]<=0),'a wheel on that side');
+}
+// ---- brace: a charging car stops against him; unbraced or from behind it does not
+for(const mode of ['brace','stand','behind']){
+  const {v,c,s,hero,target,step}=arena('humvee',-16);
+  const u=mode==='stand'?{}:{melee:true,yaw:mode==='behind'?Math.PI:0};
+  for(let i=0;i<20;i++)step(u);
+  c.v[2]=11;for(let i=0;i<100&&(i<5||c.p[2]<-c.L/2-.6);i++){step(u);}step(u,4);
+  console.log('charge',mode,'car speed',c.v[2].toFixed(1),'car',target.dmg.health.toFixed(0),'him',hero.dmg.health.toFixed(0));
+  if(mode==='brace')assert(c.v[2]<2&&target.dmg.taken>12&&hero.dmg.health>95);else assert(c.v[2]>7&&hero.dmg.health<97);
+  step({},80);assert(!s.brace&&Math.abs(v.mass-hero.rig.mass)<1,'his own weight again');
+}
+// ---- swing: round him, off where he looks, into the other; the damage is his. Too heavy, or another player's: not.
+{
+  const [hero,a,b]=field(w,pit,['kestrel','toyota-older','humvee'],'medium',3);
+  hero.veh.place(0,0,0);a.veh.place(0,-10,0);b.veh.place(24,0,0);
+  const cars=[hero,a,b],heat=new Heat(pit,cars),v=hero.veh,s=v.tracks;
+  s.sites=new Sites(w);s.targets=[a.veh,b.veh];
+  const combat=new Combat(s),derby={setup:{weapons:true},state:'run',strike:h=>strike(cars,h,heat.t)};
+  const go=(input,n)=>{const u={yaw:Math.PI/2,pitch:0,...input};for(let i=0;i<n;i++){
+    v.step(1/60,{sling:u,way:{},drive:0,steer:0,brake:0});combat.step(1/60,u,derby);
+    for(const c of [a.veh,b.veh]){c.step(1/60,{drive:0,brake:0,steer:0});c.events.length=0;}heat.step(1/60);}};
+  go({},20);go({cannon:true,yaw:0},30);assert(s.haul===a.veh,'takes hold');
+  let far=0;for(let i=0;i<90;i++){go({cannon:true},1);far=Math.max(far,Math.hypot(a.veh.p[0]-v.p[0],a.veh.p[2]-v.p[2]));}
+  assert(a.veh.speed>8&&far<12,'goes round');const before=b.dmg.taken;
+  go({},1);assert(!s.haul&&a.veh.v[0]>10);go({},150);
+  console.log('thrown into the other: it lost',(b.dmg.taken-before).toFixed(0),'the thrown one',a.dmg.taken.toFixed(0),'credited',hero.dmg.given.toFixed(0),'him',hero.dmg.health.toFixed(0));
+  assert(b.dmg.taken>before+8,'hits the other');assert(hero.dmg.given>b.dmg.taken);assert.equal(hero.dmg.health,100);
+}
+for(const [id,theirs] of [['m1-abrams',false],['humvee',true]]){
+  const {s,c,step}=arena(id,-10);if(theirs)s.theirs=new Set([c]);
+  step({cannon:true},60);assert(!s.haul,id);
+}
+console.log('strength, grip, rip, brace and swing hold');

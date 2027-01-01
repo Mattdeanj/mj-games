@@ -16,7 +16,7 @@ const SPIN = 0.75;                                // rad off its way at which it
 
 export class Digs {
   constructor(game) {
-    this.g = game; this.sight = null; this.seen = 0; this.look = 0; this.pull = [false, false]; this.said = {}; this.t = 0; this.link = game.net && game.net.pit && !game.world.meta.arena ? new EarthLink(game) : null; const T = game.veh.tool; if (!T) return;
+    this.g = game; this.sight = null; this.seen = 0; this.look = 0; this.pull = [false, false]; this.said = {}; this.t = 0; this.link = game.net && game.net.pit && !game.world.meta.arena ? new EarthLink(game) : null; const T = game.veh.tool; if (!T || T.kind === "beast") return;
     this.sight = new Crosshair(game, T.kind === "blade" ? [
       { id: "raise", name: "Raise", code: "KeyR", title: "Raise the blade: tap for the next height, hold to move it", press: () => this._tap(0), state: () => ({ text: this.T.name, fill: clamp((this.T.lift + 0.4) / (this.T.up + 0.4), 0, 1) }) },
       { id: "lower", name: "Lower", code: "KeyF", title: "Lower the blade to cut: tap for the next height, hold to move it", press: () => this._tap(1), state: () => { const f = this.T.load / this.T.cap; return { text: f > 0.97 ? "full" : f > 0.02 ? Math.round(f * 100) + "%" : "empty", fill: f }; } },
@@ -26,7 +26,7 @@ export class Digs {
     ], { plain: T.kind === "blade", work: true });
     if (T.kind === "arm") game.guns();      // (who is there to be grabbed: js/cannon.js keeps that list)
   }
-  get T() { return this.g.veh.tool; }
+  get T() { const T = this.g.veh.tool; return T && T.kind !== "beast" ? T : null; }
   // On this ground, by this driver's own rig: not on a stadium's floor or a drag strip.
   get may() { const g = this.g; return !(g.arena || g.derby || g.drag || g.brawl && g.brawl.on || g.world.meta.arena); }
   _tap(i) { const w = this.sight.list[i]; w.tapped = !w.down; }
@@ -65,13 +65,13 @@ export class Digs {
   }
   // The rig with that number, if this game is the one that moves it.
   _mine(no) { const g = this.g; if (!no) return null; if (g.veh.no === no) return g.veh; const c = g.derby && (g.derby.cars || []).find(c => c.veh.no === no && !c.far); return c ? c.veh : null; }
-  _all() { const g = this.g, l = []; for (const v of g._rigs()) if (v.tool) l.push(v); return l; }
+  _all() { const g = this.g, l = []; for (const v of g._rigs()) if (v.tool && v.tool.kind !== "beast") l.push(v); return l; }
   // Online each game moves its own rig (and a derby's host the ones nobody drives).
   _ours(o) { const g = this.g; return !g.net || o === g.veh || !!g.derby && !(g.derby.cars || []).some(c => c.veh === o && c.far); }
   _say(k, text) { const g = this.g; if (this.t - (this.said[k] || -99) < 6) return; this.said[k] = this.t; g.hud.say(text, 3); }
   _happened(v, E) {
     const g = this.g, me = v === g.veh, s = g.sound, o = E.veh, q = E.p || v.tool.teeth, d = Math.hypot(q[0] - g.veh.p[0], q[2] - g.veh.p[2]), near = 1 / (1 + d / 25), shake = k => { if (me || o === g.veh) { g.feel.tap(k, true); if (g.input.pads) g.input.pads.pulse(k, 200); } };
-    const B = blow(v, E); if (B && g.strike) g.strike(B); if (o && this._ours(o)) struck(v, E);
+    const B = blow(v, E); const H = g.heist ? g.heist.sling : g; if (B && H.strike) H.strike(B); if (o && this._ours(o)) struck(v, E);
     switch (E.e) {
       case "nodig": if (me) this._say("nodig", g.derby || g.arena ? "No digging in the arena. Grab or smash instead." : "The ground can't be dug here."); break;
       case "rock": s.clunk(); shake(0.4); break;

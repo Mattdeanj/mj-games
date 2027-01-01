@@ -52,7 +52,7 @@ export const HIT = { px: 0, pz: 0, nx: 0, nz: 0 };
 // Only the car being boarded is a platform. All other bumpers remain live.
 function boarding(hero,car){
   const s=hero.tracks;
-  return s && (s.ride===car || s.vault===car ||
+  return s && (s.ride===car || s.vault===car || s.haul===car || s.loose===car ||
     car.traffic && (s.ride?.traffic===car.traffic || s.vault?.traffic===car.traffic));
 }
 export function touch(a, b, mine = false) {
