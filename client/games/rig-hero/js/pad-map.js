@@ -41,7 +41,7 @@ function vacant(g) {
 const SLING = { gas: "Swing from the right hand", brake: "Swing from the left hand", handbrake: "Jump; held in the air, dive", special: "Flip; on a car, rip a piece off", winch: "Punch, or hold to brace", camera: "Zip strike", down: "Snare", up: "Web burst", turn: "Sprint", lookback: "View behind him" };
 
 // The space ranger: on foot and in the air (js/ranger-play.js reads these).
-const RANGER = { brake: "Boost", handbrake: "Jump; again in the air, fly; held, climb", special: "Down, and land", turn: "Sprint" };
+const RANGER = { brake: "Boost", handbrake: "Jump; again in the air, fly; held, climb", special: "Down, and land", turn: "Sprint", lookback: "View behind him" };
 
 // { button: { id, name, gun: a weapon's number, run(), held: worked for as long as it is down, key(): the key on the screen it is the button for } }
 export function layout(g) {

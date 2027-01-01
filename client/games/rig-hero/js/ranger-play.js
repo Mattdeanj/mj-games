@@ -76,7 +76,7 @@ export class RangerPlay {
       u={yaw:g.camYaw,pitch:this.pitch,jump:on("Space","handbrake","jump")||k.has("KeyE"),down:on("KeyQ","special","down"),sprint:keyed||P?.squeezeL>.3||!!b?.turn||!!t.boost&&!s.fly||!!this.latch};
       if(fingers&&!s.fly&&m>.97)u.sprint=true;
       if(keyed&&m)way={x:way.x/m,y:way.y/m};      // (Shift is a slow walk for the other rigs on two sticks)
-      if(on("KeyC",11,"centre")){g.camYaw=s.yaw;this.pitch=.18;}
+      if(on("KeyC","lookback","centre")){g.camYaw=s.yaw;this.pitch=.18;}
       // While he shoots, looking down at what he shoots at is not a dive.
       if(s.aim>0&&s.fly)u.pitch=.18+(u.pitch-.18)*.3;
       // The view comes round after him, so one thumb can steer.
