@@ -1161,6 +1161,25 @@ All three work in an online room, in a split screen, and with both at once (up t
   610 (+39%), Bronco 460 and 560 (+22%), new Defender 290 and 380 (+31%). A softer solid-axle bar (0.5, +30%) rolled the
   rig in three notches, so 0.7 it is.
 
+## Race Index and Battle Index (owner, 2027-01-01)
+- "I like everything to still have that index when we're in the crawl menu, but now that we have two other menus, we should have two other
+  indexes, right? Like a race index and a battle index, where there's new criteria, and every rig gets one of those scores when it's in that."
+- `js/indexes.js`: `INDEX.crawl`, `.race` and `.derby`, by menu (`app.place`), each with `rows`, `stats(rig, gear)`, `ahead(rig, gear, breath)`, a name and
+  words. The garage shows the one of the menu it was opened from (`_menuHere`; on a drive, of the menu that has the map), the cards of the race and
+  derby screens have a line of it (`_indexLine`, filled in one rig at a time), and a finished drive on one of racing's maps keeps its lowest Race
+  Index (`flexR` in the logbook, beside `flex` for the trails). Crawl is unchanged, and its ramp test is now only run when it is asked for.
+- Race (weights): speed after a quarter mile 35, fast corners (63 mph) 22, quarter mile 20, braking 12, cornering (31 mph) 11. Measured by driving the real
+  `Vehicle` with its gear on level pavement. 0 to 60, power and weight are shown and not counted. Pavement only: it says nothing of the rally stage.
+- Battle (weights): toughness 37 and weight 34 (both by doublings), weapons 22 (guns, teeth, buckets and fists, damage a minute with reloads), ramming 7.
+  Read from the derby's own rules (`js/derby-core.js`), so a change there moves it.
+- The weights were fitted, not guessed: every rig driven by the Hard computer on the Nordschleife (5 km) and Laguna Seca, and 358 derby heats of six rigs
+  drawn by lot, Hard, weapons on. Order against order (1 is the same): race 0.96 on the Nordschleife, battle 0.96.
+- By eye, not measured: Kestrel (races at a sprint, no buildings to swing from; no computer can fight as him), Meridian (races flying at Boost), what the two
+  of them can take (`HERO`), and the points for nitrous and beadlocks.
+- A new rig needs nothing, unless it fights with something other than `armsOf` or a beast's moves: then add it to `hands`.
+- Check: `tests/indexes.mjs` (`PART=scores` with no browser, `LIST=1` prints all three for every rig). Measure its `LAP` and `WINS` again after a change to how
+  rigs drive or what hurts them.
+
 ## On the MJ Games site (owner, 2026-12-23: "I would like the game on MJ games ... only ... if you're able to keep it free")
 - `tools/vercel-build.mjs` copies the game into the site, adds a Rig Hero tab to the other two games' switcher (in the
   built pages only), points the game at the rooms function with `<meta name="rh-server" content="/api/rig">`, and
