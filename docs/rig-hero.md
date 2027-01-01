@@ -5913,7 +5913,7 @@ Two giant monsters of our own, built on the animals. They are not the film chara
 - Shots now meet trunks, posts and parked cars (`Ruin.along`, asked by `Cannon.trace` and `_fly`), which they used to fly through.
 - Holes: a struck wall is drawn again with the hole cut out of it (`_patch`), in the city's own wall material. At zero the building's corners are copied to a mesh of its own that sinks in its dust, its walls leave `City.grid`, and a heap (`heapOf`) rises that `world.height` counts, so rigs climb it.
 - What `js/city.js` keeps for this: `loose` (things that stand alone and where each is drawn), `blocks` (buildings: their stretch of the mesh and their walls), `fences`, `down`. Anything new that stands in a street should go in `loose`.
-- Friends: whoever's weapon it was tells the others what broke, by the derby's relay under number -10; who comes late, or comes back, asks for all of it. A building is named by its place in `city.json`, a tree by where it stands.
+- Friends: whoever's weapon it was tells the others what broke, by the derby's relay under number -11 (a heist has -10); who comes late, or comes back, asks for all of it. A building is named by its place in `city.json`, a tree by where it stands.
 - Cost: 0.1 ms a frame in the middle value, 3 ms once for a hole or a fall, about 20 to 30 more draw calls while it lasts (one computer, no real phone tried). Low has fewer pieces, clouds and fallen trees.
 - Checks: `node tests/ruin.mjs`, `node tests/ruin-online.mjs`.
 
