@@ -1,4 +1,4 @@
-import { Buf, STYLE_ROOF, slim } from "./city-buf.js";
+import { Buf, STYLE_ROOF, slim, weld } from "./city-buf.js";
 import { Pedestrians } from "./people-high.js";
 import { Streets } from "./buildings-high.js";
 import { streetSigns } from "./signs.js";
@@ -216,7 +216,7 @@ export class City {
     this._room = null;
   }
   _onRoute(x, z) { if (!this.route) return false; const cx = Math.floor(x / 3), cz = Math.floor(z / 3); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (this.route.has(KEY(cx + a, cz + b))) return true; return false; }
-  _add(geo, mat, shadow = true) { if (!(mat.roughness < 0.4)) slim(geo); const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; this.group.add(m); return m; }
+  _add(geo, mat, shadow = true) { if (!(mat.roughness < 0.4)) { if (mat.isMeshBasicMaterial) geo.deleteAttribute("normal"); slim(geo); if (!geo.attributes.aSt) weld(geo); } const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; this.group.add(m); return m; }
 
   // ---------------------------------------------------------------- buildings
   _buildings() {
