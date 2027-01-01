@@ -7,7 +7,7 @@ import { EXTENSION } from "./aim.js";
 import { GuideLine } from "./guide-line.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, ICE, PACKED, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES, isTrail } from "./terrain-view.js";
-import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
+import { SHADE_GLSL, STIR_GLSL, shadeUniforms } from "./hill-shade.js";
 import { NATURAL, NATURAL_GLSL } from "./natural.js";
 import { highPlants, highPlantMaterial, highPlantDepth } from "./plants-high.js";
 import { REFL_GLSL, reflUniforms } from "./reflect.js";
@@ -703,7 +703,7 @@ function swayMaterial(amp, time) {
     sh.uniforms.uTime = time; sh.uniforms.uAmp = { value: amp }; shadeUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uAmp;")
       .replace("#include <common>", "#include <common>\nattribute vec2 luv;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nvarying float vShade;\n" + SHADE_GLSL)
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position;\nvLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0); float sw = (sin(uTime * 1.1 + ph) + 0.5 * sin(uTime * 2.7 + ph * 1.7 + position.x)) * uAmp * hg * sqrt(hg); transformed.x += sw; transformed.z += sw * 0.6; }\n#endif");
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position;\nvLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0); float sw = (sin(uTime * 1.1 + ph) + 0.5 * sin(uTime * 2.7 + ph * 1.7 + position.x)) * uAmp * hg * sqrt(hg); transformed.x += sw; transformed.z += sw * 0.6; }\n#endif" + STIR_GLSL);
     // leaves and needles: light and dark clusters, so a crown is not one flat colour
     sh.uniforms.uLeaf = { value: leafAtlas() }; sh.uniforms.uSnowfall = SNOWFALL; sh.uniforms.uNatural = NATURAL; sh.uniforms.uLeafPhoto = LEAF_PHOTO;
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\n" + NATURAL_GLSL + "uniform float uLeafPhoto;\nuniform float uSnowfall;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nvarying float vShade;\nfloat rhH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rhH(i), rhH(i + vec3(1,0,0)), f.x), mix(rhH(i + vec3(0,1,0)), rhH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rhH(i + vec3(0,0,1)), rhH(i + vec3(1,0,1)), f.x), mix(rhH(i + vec3(0,1,1)), rhH(i + vec3(1,1,1)), f.x), f.y), f.z); }")

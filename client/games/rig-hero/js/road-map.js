@@ -26,7 +26,7 @@ export class RoadMap {
     const el = this.el = document.createElement("div");
     el.style.cssText = "position:fixed;inset:0;z-index:60;background:rgba(14,15,17,.94);display:flex;flex-direction:column;touch-action:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
     const bar = document.createElement("div"); bar.style.cssText = "display:flex;align-items:center;gap:10px;padding:8px 10px;color:#f1e8d6;font:600 15px/1.2 var(--display, sans-serif);letter-spacing:.04em";
-    const t = document.createElement("div"); t.style.flex = "1"; t.textContent = "TAP A SPOT TO GO THERE · PINCH TO ZOOM";
+    const t = document.createElement("div"); t.style.flex = "1"; t.textContent = this.game.hunted ? "BROWN: SIDE TRACKS · BLUE: THE CREEK · PINCH TO ZOOM" : "TAP A SPOT TO GO THERE · PINCH TO ZOOM";
     const x = document.createElement("button"); x.className = "key"; x.type = "button"; x.textContent = "Close"; x.onclick = () => this.toggle();
     bar.append(t, x);
     const wrap = document.createElement("div"); wrap.style.cssText = "flex:1;min-height:0;position:relative;overflow:hidden";
@@ -79,10 +79,11 @@ export class RoadMap {
     x.imageSmoothingEnabled = true; x.drawImage(this.base, PX(X0), PZ(Z0), (X1 - X0) * k, (Z1 - Z0) * k);
     // over snow the road is drawn again as wide on the screen as it needs to be to be seen
     if (w.meta.biome === "polar") for (const [wide, col] of [[5, "rgba(24,28,34,.85)"], [2.4, "#ffb02e"]]) { x.beginPath(); for (let i = 0; i < w.px.length; i += 4) i ? x.lineTo(PX(w.px[i]), PZ(w.pz[i])) : x.moveTo(PX(w.px[i]), PZ(w.pz[i])); x.lineCap = x.lineJoin = "round"; x.lineWidth = wide; x.strokeStyle = col; x.stroke(); }
+    if (g.hunted) for (const t of g.hunted.G.tracks) { x.beginPath(); for (let i = 0; i < t.pts.length; i += 3) i ? x.lineTo(PX(t.pts[i][0]), PZ(t.pts[i][1])) : x.moveTo(PX(t.pts[i][0]), PZ(t.pts[i][1])); x.lineCap = x.lineJoin = "round"; for (const [W, col] of [[Math.max(3, 5 * k), "rgba(20,20,22,.7)"], [Math.max(1.6, 3.4 * k), t.water ? "#55a7e6" : "#c08a5a"]]) { x.lineWidth = W; x.strokeStyle = col; x.stroke(); } }
     // the named stretches: a dot where each begins, named where the names have room (all of them once zoomed in)
     x.font = "600 11px system-ui, sans-serif"; x.textBaseline = "middle"; x.lineJoin = "round"; const used = []; this.dots = [];
     const named = w.sections || (w.meta.places ? [...w.meta.places, ...w.obstacles.map(q => ({ name: q.name, s0: Math.max(0, q.s0 - 10) }))].sort((a, b) => a.s0 - b.s0) : w.meta.places || []);      // (a trail: its places and its obstacles)
-    const spots = [...named.map(q => ({ name: q.name, s: q.s0 })), { name: "Finish", s: w.finishS - 14, end: true }];
+    const spots = g.hunted ? [{ name: "The ferry", s: 1300, end: true }] : [...named.map(q => ({ name: q.name, s: q.s0 })), { name: "Finish", s: w.finishS - 14, end: true }];
     const near = w.meta.places ? spots.map(q => { w.pathAt(q.s, o); return [PX(o.x), PZ(o.z), q]; }) : [];
     for (const q of spots) {
       w.pathAt(q.s, o); const a = PX(o.x), b = PZ(o.z); this.dots.push([a, b, q]);
@@ -101,6 +102,7 @@ export class RoadMap {
   // point of the road, facing the way the road runs. The ground there is fetched first, so the rig lands on it.
   async _go(sx, sy) {
     const g = this.game, w = g.world; if (this.busy) return;
+    if (g.hunted) { g.hud.say("No jumping about in a hunt. Drive there.", 3); return this.toggle(); }
     let hit = null, hd = 22; for (const [a, b, q] of this.dots) { const d = Math.hypot(a - sx, b - sy); if (d < hd) { hd = d; hit = q; } }
     let s, name = hit && hit.name;
     if (hit) s = hit.s;

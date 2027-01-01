@@ -18,7 +18,7 @@ import { warmRig } from "./rig-model.js";
 import { Music } from "./music.js";
 import { fmtTime } from "./hud.js";
 import { RALLY_CARS, fmtStage } from "./rally.js";
-import { Net, serverBase, wake, canHost, PIT, placeIn } from "./net.js";
+import { Net, serverBase, wake, canHost, PIT, HUNT, placeIn } from "./net.js";
 import { roomSheet, serverLine } from "./friends.js";
 import { Voice } from "./voice.js";
 import { rigStats, statsAhead, STAT_ROWS, AXLE_NAMES } from "./stats.js";
@@ -36,6 +36,7 @@ import { Split, mySeat } from "./split.js";
 import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, POCKET, Trial, CALMED } from "./quality.js";
 import { drivable, openTrip } from "./trip.js";
 import { CITIES, money, POLICE_LEVELS } from "./heist.js";
+import { HUNT_LEVELS } from "./hunted.js";
 import { openHome } from "./home.js";
 import { arenaSheet, gameSheet, openEvent } from "./menus.js";
 import { eventScreen } from "./events.js";
@@ -99,7 +100,7 @@ class App {
     this.hooks = null; this.game = null; this.state = null;
     if (!this.seat) { if (window.RH_CARD) this.sound.open(); if (window.RH_OPENING) window.RH_OPENING.sound = this.sound; this.music = new Music(this); }      // the menu's tune (js/music.js); a sound card the opening made is this game's from here on
     if (this.seat) { const st = this.seat; st.app = this; this.padUI.pads.source = () => { const p = st.pad(); return p ? [p] : []; }; this.sound.vol = 0.36; this.sound.pan = st.split.cfg.layout === "side" ? (st.n === 1 ? -0.55 : 0.55) : 0; document.body.classList.add("seat"); this.padUI._mode(!st.keys); }
-    this.mode = ["jobs", "race", "derby", "chase"].includes(this.params.get("mode")) ? this.params.get("mode") : ""; if (!this.seat && (this.mode === "race" || this.mode === "derby")) this.place = this.mode; else if (!this.seat && this.mode === "chase") this.place = "race";      // "jobs": recovery jobs (js/recovery-jobs.js); "race": racing (js/race.js); "": a plain run
+    this.mode = ["jobs", "race", "derby", "chase", "hunted"].includes(this.params.get("mode")) ? this.params.get("mode") : ""; if (!this.seat && (this.mode === "race" || this.mode === "derby")) this.place = this.mode; else if (!this.seat && this.mode === "chase") this.place = "race";      // "jobs": recovery jobs (js/recovery-jobs.js); "race": racing (js/race.js); "": a plain run
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !coarse, powerPreference: "high-performance" });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.82;
@@ -231,7 +232,7 @@ class App {
     if (this.params.get("room") && !(this.save.name || "").trim()) { this.home(); return this.onlineSheet("", this.params.get("room"), true); }      // someone new: a name first, then one tap
     if (this.params.get("room")) { this.home(); this.onlineSheet("Joining room " + this.params.get("room").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) + "…"); return this.joinRoom(this.params.get("room")).catch(e => this.onlineSheet(e.message, this.params.get("room"))); }
     if (t && this.params.get("host") && this.catalog.trails.find(x => x.id === t && x.built)) { this.home(); this.onlineSheet("Opening a room…"); return this.hostRoom(t).catch(e => this.onlineSheet(e.message)); }
-    if (t && this.catalog.trails.find(x => x.id === t && x.built)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build().join(",")).split(",").filter(Boolean));
+    if (t && placeIn(this.catalog, t)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build().join(",")).split(",").filter(Boolean));
     this.home();
   }
   show(...nodes) { this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; return s; }
@@ -304,6 +305,25 @@ class App {
     const R = r.heist, H = this._heistSave(), won = R.how === "away", was = H.best[r.trail], top = won && !r.kid && (!was || R.gold > was.gold || R.gold === was.gold && r.time < was.time); if (top) { H.best[r.trail] = { gold: R.gold, level: R.level, heat: R.heat, time: Math.round(r.time), rig: r.rig }; } this.persist();
     const dl = el("dl", "result"), row = (a, b, cls) => dl.append(el("dt", cls, a), el("dd", cls, b)); row(won ? "Gold" : "Gold lost", money(won ? R.gold : R.had)); row("Time", fmtTime(r.time)); row("Highest heat", R.heat + " of 5"); row("Police cars wrecked", String(R.wrecks)); if (was && !top) row("Your best here", money(was.gold));
     this.openSheet(el("p", "kicker", CITIES[r.trail].name + " · " + POLICE_LEVELS[R.level].name), el("h2", null, won ? "You got away" : "Busted"), el("p", "sub", won ? (top ? "Your best haul here so far, in the " : "Away clean in the ") + this.rigName(r.rig) + "." : R.had ? "They boxed you in and took the gold back. Keep moving, and do not stop where they can surround you." : "They boxed you in. Keep moving."), dl, (() => { const k = el("div", "row"); k.append(btn(won ? "Go again" : "Try again", "key-amber", () => { this.closeSheet(); this.drive(r.trail); }), wayBack(btn("Change the chase", "", () => { this.closeSheet(); this.quit(); }), true)); return k; })());
+  }
+
+  // ---------------------------------------------------------------- Hunted (js/hunted.js): how sharp the T-Rex is, and a friend to play it
+  _huntSave() { const H = this.save.hunted = Object.assign({ level: "medium" }, this.save.hunted); if (!HUNT_LEVELS[H.level]) H.level = "medium"; if (!H.best || typeof H.best !== "object") H.best = {}; return H; }
+  huntSetup() { return { level: this._huntSave().level }; }
+  huntScreen() {
+    this._editOff(); this.state = "menu"; this.mode = "hunted"; this._in("crawl"); const H = this._huntSave(), back = () => { this.mode = ""; this.home(); }, bar = el("div", "bar"); bar.append(btn("Back", "key-small", back), el("h2", null, "Hunted"), Object.assign(el("p", "sub", "Night on the Amazon mud road, and a T-Rex is after you. Reach the ferry before it reaches you. It hears your engine and sees your lights: duck down the logging tracks, drive up the creek to drown your noise, or go dark among the fireflies and let it pass."), { style: "flex-basis:100%;margin:0" }));
+    const LV = { easy: "It loses you quickly and gives you time between bites.", medium: "It finds its way round you through the trees, and looks for you properly.", hard: "Fast, sharp-eyed and stubborn. Three bites and you are done." }, box = el("div", "panel fit race-row"), row = el("div", "fit-row"), keys = el("div", "fit-keys"), head = el("div", "fit-head"); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", "The T-Rex");
+    for (const [v, L] of Object.entries(HUNT_LEVELS)) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", v === H.level ? "true" : "false"); k.append(el("b", null, L.name), el("small", null, { easy: "a warm-up", medium: "a fair fright", hard: "no mercy" }[v])); k.onclick = () => { H.level = v; this.persist(); this.huntScreen(); }; keys.append(k); } head.append(el("h3", null, "The T-Rex"), el("span", "sub", LV[H.level])); row.append(head, keys); box.append(row);
+    const r = RIG[this.save.rig], b = H.best[H.level], list = el("div", "race-cars"), card = el("article", "panel race-car"), img = el("img"), body = el("div", "body"); img.src = this.rigArt(r); img.alt = ""; body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(this.save)), btn("Change your rig", "key-small", () => this._myRig("hunted", () => this.huntScreen()))); card.append(img, body); list.append(card);
+    const pal = el("article", "panel race-car"), tell = el("div", "body"), art = el("img"); art.src = this.rigArt(RIG["t-rex"]); art.alt = ""; tell.append(el("p", "kicker", "With a friend"), el("h3", null, "Be the T-Rex"), el("div", "sub", "Whoever picks the T-Rex in the Garage hunts everyone else in the room."), btn("With friends online", "key-small", () => { this.hostPick = HUNT; this.onlineSheet(); })); pal.append(art, tell); list.append(pal);
+    const foot = el("div", "garage-foot"); foot.append(btn("Start the hunt", "key-amber", () => { this.mode = "hunted"; this.drive(HUNT); }));
+    this.show(bar, box, el("p", "sub", b ? "Your best escape on " + HUNT_LEVELS[H.level].name + ": " + b.health + "% of the " + this.rigName(b.rig) + " left, in " + fmtTime(b.time) + "." : "Nobody has got away from it on " + HUNT_LEVELS[H.level].name + " yet."), el("h3", null, "Any rig goes"), list, foot);
+  }
+  // How it ended. The best escape is the one with the most left of the rig.
+  huntDone(r) {
+    const R = r.hunted, H = this._huntSave(), was = H.best[R.level], top = R.won && !r.kid && (!was || R.health > was.health || R.health === was.health && r.time < was.time); if (top) H.best[R.level] = { health: R.health, time: Math.round(r.time), rig: r.rig }; this.persist(); const km = this.settings.units === "km", m = x => km ? Math.round(x) + " m" : Math.round(x * 3.281) + " ft", far = x => km ? (x / 1000).toFixed(1) + " km" : (x / 1609.34).toFixed(1) + " miles";
+    const dl = el("dl", "result"), row = (a, b) => dl.append(el("dt", null, a), el("dd", null, b)); if (R.won) row("Left of your rig", R.health + "%"); else row("Still to go", far(R.left)); row("Time", fmtTime(r.time)); row("Bites", String(R.bites)); row("You lost it", R.lost + (R.lost === 1 ? " time" : " times")); if (R.won && !R.bites) row("Closest it came", m(R.closest)); if (was && !top) row("Your best here", was.health + "%, " + fmtTime(was.time));
+    this.openSheet(el("p", "kicker", "Hunted · " + HUNT_LEVELS[R.level].name), el("h2", null, R.won ? "You got away" : "It got you"), el("p", "sub", R.won ? top ? "Your best escape yet, in the " + this.rigName(r.rig) + "." : "Across the river in the " + this.rigName(r.rig) + "." : R.lost ? "You lost it " + (R.lost === 1 ? "once" : R.lost + " times") + ". Stay dark a little longer next time." : "Break its sight down a side track, then stop with your lights out. It cannot chase what it cannot find."), dl, (() => { const k = el("div", "row"); k.append(btn(R.won ? "Go again" : "Try again", "key-amber", () => { this.closeSheet(); this.drive(HUNT); }), wayBack(btn("Change the hunt", "", () => { this.closeSheet(); this.quit(); }), true)); return k; })());
   }
 
   // ---------------------------------------------------------------- racing: who you are up against
@@ -850,7 +870,7 @@ class App {
         c.append(el("span", "lab", "Frame rate"), el("span", null, P ? Math.round(P.fps) + " a second at " + n.width + " x " + n.height : "Drive first"), el("span", "sub", P ? "Measured while you were last driving. Sharpness is at " + Math.round(P.scale * 100) + "%" + (P.quality === "high" ? ", extra effects at " + P.rich + " of 3" : "") + ". Both come down by themselves when a device can't keep up." : "Open Settings from the pause menu after a minute of driving.")); rows.push(c); } }
     opt("Time of day", "time", [["trail", "Trail default"], ["morning", "Morning"], ["noon", "Noon"], ["golden", "Golden hour"], ["dusk", "Dusk"]]);
     // night is something the driver switches on, never something that happens by itself; the arena picks its own hour
-    if (g && !g.done && !g.arena) pick("Night", "night", [[false, "Off"], [true, "On"]], !!g.night.on, v => g.setNight(v));
+    if (g && !g.done && !g.arena && !g.hunted) pick("Night", "night", [[false, "Off"], [true, "On"]], !!g.night.on, v => g.setNight(v));
     opt("Weather", "weather", [["clear", "Clear"], ["overcast", "Overcast"], ["rain", "Rain"], ["snow", "Snow"]]);
     opt("Touch steering", "touchSteer", [["calm", "Calm"], ["normal", "Normal"], ["quick", "Quick"]]);
     opt("Braking line", "brakeLine", [[true, "On"], [false, "Off"]]);      // paved roads only: the line on the road turns red where the rig is too fast for the bend
@@ -891,7 +911,7 @@ class App {
     const fight = !!(g.brawl && g.brawl.on);
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
-      (() => { const r = el("div", "row"); r.append(btn(g.heist ? "Back to street" : g.derby ? "Flip upright" : fight ? "Back in the ring" : "Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), ...(fight && !g.brawl.out ? [btn("Drop out", "", () => { g.togglePause(); g.brawl.drop(); })] : []), btn(g.rally ? "Restart stage" : g.derby || g.heist ? "Start over" : "Restart trail", "", () => { if (this.seat && g.raceSetup) return this.seat.again(); if (g.derby && g.net) return this.derbyAgain(); this.closeSheet(); this.drive(g.trailId, g.rally && !this.net ? g.rig.id : undefined); }), ...(g.race && g.race.setup || g.derby || g.heist || fight ? [] : [rig]), ...(this.seat ? [btn(this.seat.keys || this.seat.mate.keys ? "Swap controls" : "Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : g.derby ? g.net ? "Leave the room" : "Change the derby" : g.heist ? "Change the chase" : "Quit to trails", "", () => this.leave())); return r; })(),
+      (() => { const r = el("div", "row"); r.append(btn(g.heist ? "Back to street" : g.hunted ? "Back to track" : g.derby ? "Flip upright" : fight ? "Back in the ring" : "Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), ...(fight && !g.brawl.out ? [btn("Drop out", "", () => { g.togglePause(); g.brawl.drop(); })] : []), btn(g.rally ? "Restart stage" : g.derby || g.heist || g.hunted ? "Start over" : "Restart trail", "", () => { if (this.seat && g.raceSetup) return this.seat.again(); if (g.derby && g.net) return this.derbyAgain(); this.closeSheet(); this.drive(g.trailId, g.rally && !this.net ? g.rig.id : undefined); }), ...(g.race && g.race.setup || g.derby || g.heist || g.hunted && !g.net || fight ? [] : [rig]), ...(this.seat ? [btn(this.seat.keys || this.seat.mate.keys ? "Swap controls" : "Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : g.derby ? g.net ? "Leave the room" : "Change the derby" : g.heist ? "Change the chase" : g.hunted ? g.net ? "Leave the room" : "Change the hunt" : "Quit to trails", "", () => this.leave())); return r; })(),
       ...(g.canSpot ? [(() => { const r = el("div", "row"); r.append(btn("Demolition here", "", () => this.spotSheet(g.spot()))); return r; })()] : []),
       ...(g.net ? [this._nextRow()] : []),
       ...(g.net && !g.net.local ? [btn("Friends and room code", "", () => this.roomSheet({ menu: true })), ...this.voiceRows()] : []), ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; if (k === "damage") g.setDamage(this.settings.damage); if (k === "time" || k === "weather") { this.params.delete(k); g.setHour(); } if (k === "quality") this.redraw(); }), ...(this._padHelp ? [this._padHelp] : []), help);
@@ -926,7 +946,7 @@ class App {
     const name = el("input", "net-in"); name.maxLength = 16; name.placeholder = "Your name"; name.value = this.save.name || ""; name.autocomplete = "nickname"; name.setAttribute("aria-label", "Your name");
     const code = el("input", "net-in net-code"); code.maxLength = 4; code.placeholder = "CODE"; code.autocapitalize = "characters"; code.autocomplete = "off"; code.spellcheck = false; code.setAttribute("aria-label", "Room code");
     code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ""); };
-    const sel = el("select", "net-in"); sel.setAttribute("aria-label", "Trail to host"); if (this.place === "derby") sel.append(new Option("Demolition derby", PIT)); built.forEach(t => sel.append(new Option(t.name + " · " + this.stateName(t.state), t.id))); sel.value = this.place === "derby" && (this.hostPick || PIT) === PIT ? PIT : (built.find(t => t.id === this.hostPick) || built.find(t => t.id === this.save.last) || built[0]).id; this.hostPick = null;      // (hostPick: picked on a trailhead's board)
+    const sel = el("select", "net-in"); sel.setAttribute("aria-label", "Trail to host"); if (this.place === "derby") sel.append(new Option("Demolition derby", PIT)); if (this.place === "crawl" && built.some(t => t.id === "k10")) sel.append(new Option("Hunted · one of you is the T-Rex", HUNT)); built.forEach(t => sel.append(new Option(t.name + " · " + this.stateName(t.state), t.id))); sel.value = this.place === "derby" && (this.hostPick || PIT) === PIT ? PIT : this.place === "crawl" && this.hostPick === HUNT ? HUNT : (built.find(t => t.id === this.hostPick) || built.find(t => t.id === this.save.last) || built[0]).id; this.hostPick = null;      // (hostPick: picked on a trailhead's board)
     let busy = false;
     const go = async (what, fn) => {
       if (busy) return; const nm = name.value.trim();
@@ -1014,6 +1034,7 @@ class App {
   }
   finished(r) {
     if (r.heist) return this.heistDone(r);
+    if (r.hunted) return this.huntDone(r);
     if (r.jobs) return this.jobsDone(r);
     if (r.race) return this.raceDone(r);
     if (r.rally) return this.rallyDone(r);
@@ -1084,9 +1105,9 @@ class App {
     const t = placeIn(this.catalog, trailId) || this.catalog.trails.find(x => x.id === trailId);
     this._letGo();      // two pictures at once would be too much for a phone
     this.menu.hidden = true; this.loading.hidden = false;
-    document.getElementById("load-title").textContent = this.mode === "derby" && trailId === "k4" ? "Demolition derby" : this.mode === "chase" && CITIES[trailId] ? "Police chase · " + CITIES[trailId].name : t.name;
+    document.getElementById("load-title").textContent = this.mode === "derby" && trailId === "k4" ? "Demolition derby" : trailId === HUNT ? "Hunted" : this.mode === "chase" && CITIES[trailId] ? "Police chase · " + CITIES[trailId].name : t.name;
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
-    if (this.place === "crawl" && this.mode !== "jobs" && this.mode !== "derby" && this.mode !== "chase" && trailId !== PIT) this.save.last = trailId; else if (this.place === "race" && this.mode === "race") this._raceSave().trail = trailId; this.persist();      // what the big key of that menu offers next time
+    if (this.place === "crawl" && this.mode !== "jobs" && this.mode !== "derby" && this.mode !== "chase" && trailId !== PIT && trailId !== HUNT) this.save.last = trailId; else if (this.place === "race" && this.mode === "race") this._raceSave().trail = trailId; this.persist();      // what the big key of that menu offers next time
     this.fit(); this._loading = true; const trial = POCKET && !this.seat && this.settings.quality === "high"; if (trial) Trial.begin();
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
@@ -1104,7 +1125,7 @@ class App {
       if (trial) Trial.end(); console.error(e);
       this._loading = false; this.loading.hidden = true; this.hudEl.hidden = true;
       if (this.net) { this.net.close(); this.net = null; }
-      if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else if (this.mode === "chase") this.heistScreen(); else this.pickTrail(t.state);
+      if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else if (this.mode === "chase") this.heistScreen(); else if (trailId === HUNT) this.huntScreen(); else this.pickTrail(t.state);
       this.openSheet(el("h2", null, "That trail didn't load"), el("p", "sub", String(e.message || e)), btn("OK", "key-amber", () => this.closeSheet()));
     }
   }
@@ -1124,6 +1145,6 @@ class App {
   leave() { if (this.seat && !this.seat.mayEnd()) return this.padUI.say(this.seat.other + " is still driving. Press again to end it for both."); this.closeSheet(); this.quit(); }
   // This half is closing: give the graphics memory and the sound back at once, not when the browser gets round to it.
   shut() { this._shut = true; this._letGo(); if (this.game) { this.game.dispose(); this.game = null; } if (this.sound.card) this.sound.card.close().catch(() => {}); if (this.sound.keep) this.sound.keep.pause(); this.persist(); if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); } }
-  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; const pit = !!this.game.derby, chase = !!this.game.heist; this._keepMud(); this.game.dispose(); this.game = null; this.renderer.clear(); if (pit) this._in("derby"); if (chase) return this.heistScreen(); if (this.place !== "crawl") return this.home(); this.pickTrail(s); } this.state = "menu"; }
+  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; const pit = !!this.game.derby, chase = !!this.game.heist, hunt = !!this.game.hunted; this._keepMud(); this.game.dispose(); this.game = null; this.renderer.clear(); if (pit) this._in("derby"); if (chase) return this.heistScreen(); if (hunt) return this.huntScreen(); if (this.place !== "crawl") return this.home(); this.pickTrail(s); } this.state = "menu"; }
 }
 new App();

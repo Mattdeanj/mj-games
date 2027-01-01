@@ -32,7 +32,7 @@ export class Hunting {
   constructor({ world, ground, level = "medium", seed = 1, me, lit = () => true, gas = () => 0, say = () => {}, watch = () => false, wild = true }) {
     this.w = world; this.ground = ground; this.L = HUNT_LEVELS[level] || HUNT_LEVELS.medium; this.level = level; this.me = me; this.lit = lit; this.gas = gas; this.tell = say; this.watch = watch; this.R = rnd(seed * 31 + 7); this.wild = wild;
     this.state = "run"; this.t = 0; this.health = 100; this.bites = 0; this.closest = 999; this.lost = 0; this.hidT = 0; this.endT = 0; this.boat = "far"; this.s = START; this.best = START;
-    this.mode = "wait"; this.modeT = 0; this.known = { x: 0, z: 0, vx: 0, vz: 0, t: -99 }; this.sees = false; this.hears = false; this.gone = 99; this.press = 0; this.tired = 0; this.ran = 0; this.goal = null; this.rest = 0; this.moved = 30; this.scare = 0; this.spared = 0; this.look = 0; this.stuck = 0; this.round = 0;
+    this.mode = "wait"; this.modeT = 0; this.known = { x: 0, z: 0, vx: 0, vz: 0, t: -99 }; this.sees = false; this.hears = false; this.gone = 99; this.press = 0; this.tired = 0; this.ran = 0; this.goal = null; this.rest = 0; this.moved = 30; this.scare = 0; this.spared = 0; this.look = 0; this.stuck = 0; this.round = 0; this.gentle = false;      // (gentle: it bites and roars and does no harm, for Kid controls)
     if (wild) { const v = this.veh = new Vehicle(RIG["t-rex"], new Set(), world, {}); v.wild = true; v.tool.near = () => [this.me()].filter(Boolean); }
   }
   get over() { return this.state !== "run"; }
@@ -119,7 +119,7 @@ export class Hunting {
   _events() { const T = this.veh.tool; while (T.events.length) { const E = T.events.shift(); this.tell("move", E); if (E.veh && E.veh === this.me() && blow(this.veh, E)) { struck(this.veh, E); this.bitten(E); } } }
   // A bite (or a tail) landed on you: here, or in a friend's game who is the T-Rex
   bitten(E) {
-    if (this.over || this.spared > 0) return 0; const v = this.me(), kind = { bite: 1, tail: 0.45, stomp: 0.9 }[E.e]; if (!kind) return 0; const hard = clamp(Math.pow(2300 / v.mass, 0.35), 0.42, 1.15), was = this.health;      // (a tank is no easy meal)
+    if (this.over || this.spared > 0) return 0; const v = this.me(), kind = { bite: 1, tail: 0.45, stomp: 0.9 }[E.e]; if (!kind) return 0; const hard = this.gentle ? 0 : clamp(Math.pow(2300 / v.mass, 0.35), 0.42, 1.15), was = this.health;      // (a tank is no easy meal)
     this.health = Math.max(0, this.health - this.L.bite * kind * hard * Math.min(1.2, E.power || 1)); if (E.e === "bite") this.bites++; this.spared = E.e === "bite" ? this.L.rest + 0.7 : 1.2; this.tell("bitten", { lost: was - this.health, kind: E.e });
     if (this.health <= 0) { this.state = "caught"; this.tell("caught"); } else if (E.e === "bite" && this.wild) { this.mode = "stand"; this.modeT = 0; this.rest = this.L.rest; this.roarIn = 0.9; } return was - this.health;
   }
