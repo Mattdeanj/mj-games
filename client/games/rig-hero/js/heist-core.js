@@ -325,7 +325,8 @@ export class Chase {
   _roster() { const H = HEAT[Math.max(1, this.level)]; let a = H.cars.slice(0, Math.max(1, Math.min(this.most, H.cars.length - (this.level > 1 ? this.L.fewer : 0)))); if (this.L.fewer && this.level >= 4) a = [...a.slice(0, -1), "heavy"]; for (let k = Math.floor((this.bars - 1) / 3) - this.L.fewer; k > 0 && a.length < this.most; k--) a.push("pursuit"); return a; }      // (and one more for every three things after the first)
   _callAll(t) { const n = this._roster().length; for (let i = 0; i < n; i++) this.calls.push(t + i * 2.2); }
   _units(dt, x, z) {
-    const R = this._roster(), live = this.cops.filter(c => !c.out); for (let i = this.calls.length - 1; i >= 0; i--) this.calls[i] -= dt;
+    const R = this._roster(), live = this.cops.filter(c => !c.out), her = this.quill.car; if (her && !her.out && !her.wreck && R.length > 1) R.shift();      // (the detective comes in place of one of them)
+    for (let i = this.calls.length - 1; i >= 0; i--) this.calls[i] -= dt;
     // one that is out of it, or left far behind, goes home; its place is taken by another
     for (const c of live) { const T = c.prey ? c.prey.known : null, d = T ? Math.hypot(c.veh.p[0] - T.x, c.veh.p[2] - T.z) : Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z); c.down = c.veh.upY < 0.35 ? c.down + dt : 0; if (c.down > 2.2 && !c.wreck) c.take(999, "roll"); if (c.wreck) { if (c.wreck > 8 && d > 70 || c.wreck > 30 && d > 25) c.out = true; } else if (d > (T ? 700 : 330) || d > 150 && this.state === "chase" && !c.sees && !T && (c.gone = (c.gone || 0) + dt) > 6) { c.out = true; c.gone = 0; } else if (d < 150) c.gone = 0; }
     const up = live.filter(c => !c.wreck && !c.out && c.kind !== "quill"); if (up.length + this.calls.length < R.length) this.calls.push(2 + this.R() * 3);

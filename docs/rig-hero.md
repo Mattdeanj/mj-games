@@ -1833,6 +1833,19 @@ arrested crew are out a job sooner, and the bolt hole, a safe house about halfwa
 would not see it). Four are to look at: a neon sign, a pool table, an arcade corner and a golden rig. Each is paid once and stands in the warehouse. No
 rig, gear card, job or city has a price, and none may get one. Money spent comes off `cash(H)`, never off the posters. New jobs are not part of it.
 
+**Quill gets personal** (`js/heist-quill.js` the rules, `js/heist-phone.js` her call on the screen; owner, 2027-01-01: "I'm fine with all that"). Besides the notebook:
+she calls once or twice in a chase (first after 16 s, never while you are boxed in) and nothing has to be done about it. "Keep her talking" (8) for six seconds and she says where she is
+waiting, a red Q on the radar; the heat does not go down meanwhile. Waiting: the places you drove through with loot are kept by city in squares of 64 m (`H.quill.roads`, older jobs count
+70%), and from the second time on she puts a roadblock in the most used one that is at least 170 m from the job, two of them once you have got away four times in a row. For the big score she
+comes herself, in a dark red Charger (`COPS.quill`), from 45 s on and heat 3, in the place of one of the other cars. Get away with the big score and she is beaten: notebook and streets are
+forgotten, for three jobs nobody is ready for you, and her badge hangs in the hideout. Alone only; in a room (`quill: null`) and with Kid controls there is the notebook and no more.
+Checks: `tests/heist-moments.mjs`, `tests/heist-ui.mjs`; `BIG=1 QUILL=1 node tests/heist.mjs` for whole chases.
+
+**The getaway on the news** (`js/heist-film.js`; the same message). "Watch it on the news" on the result plays about half a minute from a helicopter: how you left, the best one or two moments
+(`NEWS` says what counts, how much, and the line for it), and the end. Places of all cars within reach are kept ten times a second, only for the last seven seconds and the pieces that
+may be shown, under a megabyte. To play them each picture borrows the cars' places and gives them back, as in `js/replay.js`, whose `read` and `write` it uses; `game.replay` is the film meanwhile. The
+camera goes where it can see the rig over the houses, and cuts to another shot when it cannot for a third of a second. The station is made up. Alone only, and after a change of rig it starts with the new one.
+
 **A new city for the heists.** Build the map first ("Cities"), then:
 
 1. One line in `CITIES` (`js/heist-cities.js`): name, its room's id (a free `k` number from k99 down, no map has it: k99 derby, k98 Hunted, k97 Salt Lake City, k96 Boston, k95 New York, k94 Los Angeles), the made-up police department, a few words on its streets. The job board, the planning table, the posters, friends' rooms, Cruise and Race in "More", the street signs and which menu the map is in all follow. Don't add it to `MAPS`.
