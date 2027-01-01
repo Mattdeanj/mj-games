@@ -157,6 +157,8 @@ export const RIGS = [
   // readings on, with the mast over the middle of it. rotor: radius of the rotor; mast: how high it turns; tail: how far back the tail rotor is. `sticks`: two sticks and no pedals.
   // `yard`: too big for the garage, it stands outside.
   R("kestrel", "Kestrel", "Web slinger · twin filament launchers", { slinger:true, wb:.48,track:.46,tire:12,tq:420,kw:8,low:1,travel:.12,clr:.12,steer:42,type:"web slinger",vmax:54,cg:.96,cd:.6,sharp:.8,hNose:.6,hTail:.6,color:"#f85130",fo:.12,ro:.12,w:.68,hood:1.2,belt:1,roof:1.89,ws:.3,rake:.3,tail:.2,ev:true,art:true,tracks:{slinger:true},armor:.15,sticks:true }),
+  // On foot as Kestrel is (`slinger`), but with wings and a laser and no webs: js/ranger.js. An original, never a film's ranger.
+  R("meridian", "Meridian", "Space ranger · jetpack wings and a wrist laser", { slinger:true,ranger:true,arms:["wrist"],wb:.48,track:.46,tire:12,tq:420,kw:60,low:1,travel:.12,clr:.12,steer:42,type:"space ranger",vmax:54,cg:.96,cd:.6,sharp:.8,hNose:.6,hTail:.6,color:"#e79a1c",fo:.12,ro:.12,w:.72,hood:1.2,belt:1,roof:1.93,ws:.3,rake:.3,tail:.2,ev:true,art:true,tracks:{slinger:true},armor:.15,sticks:true }),
   R("apache", "AH-64D Apache", "Attack helicopter", { mass: 8006, wb: 3.0, track: 2.03, tire: 26, tq: 60000, kw: 2818, low: 1, travel: 0.3, clr: 0.85, steer: 46,
     type: "helicopter", vmax: 81, cg: 1.9, cd: 0.5, sharp: 0.8, hNose: 1.05, hTail: 1.5, color: "#4d5140", fo: 4.18, ro: 7.87, w: 2.0, hood: 1.95, belt: 1.95, roof: 3.0, ws: 0.6, rake: 0.6, tail: 0.3, ev: false, art: true, back: 7,
     tracks: { rotor: 7.315, mast: 3.6, tail: 8.95 }, armor: 0.12, cannon: true, sticks: true, yard: true })
@@ -204,6 +206,7 @@ const SPEC = {
   "bulldozer":        [20,   75,   60,   50,   885,  4100, 134500, "none: this game's own machine, sized like a large real one and quicker"],
   "excavator":        [22,   75,   75,   50,   700,  3300, 125700, "none: this game's own machine, sized like a large real one and quicker"],
   "kestrel": [5,80,80,80,11,100,22,"Kestrel with suit, game estimates"],
+  "meridian": [5,80,80,80,80,100,40,"Meridian in suit and pack, game estimates"],
   "apache":           [33,   60,   30,   20,   3780, 1190, 17650, "Wikipedia and army.mil, AH-64D (17,650 lb gross, two T700-GE-701C of 1,890 shp each, 182 mph); torque worked out at 20,900 rpm through the nose gearbox; clearance and angles est"],
   "tesla-roadster":   [4.3,  9,    9,    15,   1341, 1033, 3748, "Tesla's October 2026 reveal as reported (1 MW, over 1,400 N·m, just under 1,700 kg, 2,825 mm wheelbase, 2 m wide); length, height, clearance and angles est"]
 };
@@ -264,6 +267,7 @@ export const ENGINES = {
   "excavator":        { name: "700 hp diesel driving hydraulic pumps", lay: "i6", air: "turbo", fuel: "diesel", idle: 750, red: 1900 },
   "ibex-walker":      { name: "1,050 hp gas turbine, driving hydraulic legs", lay: "turbine", legs: true, air: "na", fuel: "jet", idle: 900, red: 3000 },
   "kestrel": {name:"Twin filament launchers",lay:"ev",air:"na",fuel:"electric",idle:0,red:9000},
+  "meridian": {name:"Twin-bell jetpack",lay:"ev",air:"na",fuel:"electric",idle:0,red:9000},
   "apache":           { name: "two General Electric T700 turboshafts, 3,780 hp", lay: "turbine", rotor: true, air: "na", fuel: "jet", idle: 1500, red: 3000 },
   "tesla-roadster":   { name: "two rear motors, 1 MW, and ten cold-gas thrusters", lay: "ev", jet: true }
 };
@@ -360,7 +364,7 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
-  "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "kestrel"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
+  "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "kestrel", "meridian"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 // The garage's five tabs (the owner, 2026-12-31: a better way than off-roaders and "everything else being in more"). `tone` colours
 // the tab and the backdrop of its rigs' pictures (tools/rig-hero/cards.mjs). A rig is put in one here, or by `tab: "<id>"` on
@@ -376,7 +380,7 @@ const IN_TAB = {
   street: ["toyota-supra-mk4", "chevy-c10", "porsche-gt3-rs", "corvette-zr1x", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1"],
   gadget: ["tumbler", "aston-db5", "delorean", "tesla-roadster", "cherry-bomb", "hitch"],
   heavy: ["m1-abrams", "apache", "ibex-walker", "bulldozer", "excavator", "grave-digger"],
-  hero: ["kestrel"]
+  hero: ["kestrel", "meridian"]
 };
 for (const r of RIGS) r.tab = r.tab || Object.keys(IN_TAB).find(t => IN_TAB[t].includes(r.id)) || (r.slinger ? "hero" : r.tracks ? "heavy" : "offroad");
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));

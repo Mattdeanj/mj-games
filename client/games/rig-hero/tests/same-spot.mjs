@@ -60,6 +60,8 @@ const drove = async g => { const v = g.veh; g._spawn(g.world.obstacles[1] ? g.wo
   await g.world.want(g.s); g.app.hooks = { input: () => ({ drive: 0.5, brake: 0, steer: 0.1, reverse: false, handbrake: false }) }; for (let i = 0; i < 200; i++) g.tick(1 / 60); g.world.press(v.p[0] + 3, v.p[2], 0.1); g.app.hooks = null; g.grime.mud = 0.5; };
 const roamed = async g => { const v = g.veh; g.app.hooks = { input: () => ({ drive: 0.6, brake: 0, steer: 0.4, reverse: false, handbrake: false }) }; for (let i = 0; i < 300; i++) g.tick(1 / 60); g.app.hooks = null; };
 const flown = async g => { g.app.hooks = { input: () => ({ drive: 0.4, brake: 0, steer: 0, reverse: false, handbrake: false }) }; g.gadgets.toggle ? 0 : 0; const k = g.gadgets; k._key ? 0 : 0; document.querySelectorAll("button").forEach(b => { if (/^fly/i.test(b.textContent)) b.click(); }); for (let i = 0; i < 200; i++) g.tick(1 / 60); g.app.hooks = null; if (!g.gadgets.flying) throw new Error("did not take off"); };
+// The space ranger in the air, going forward: still flying afterwards.
+const jetted = async g => { const K = g.input.keys, s = g.veh.tracks, go = (n, ...k) => { k.forEach(c => K.add(c)); for (let i = 0; i < n; i++) g.tick(1 / 60); k.forEach(c => K.delete(c)); }; go(60); go(6, "Space"); go(6); go(90, "Space"); go(40, "KeyW"); if (!s.fly) throw new Error("not flying"); };
 // Kestrel in a city holds on to buildings: in the middle of a swing, and half way up a wall, where he must still be afterwards.
 const swung = async g => { g.input.keys.add("KeyW"); g.sling.touch.left = true; for (let i = 0; i < 45; i++) g.tick(1 / 60); if (!g.veh.tracks.web.some(Boolean)) throw new Error("no web"); g.input.keys.delete("KeyW"); g.sling.touch.left = false; };
 const climbed = async g => { const v = g.veh, s = v.tracks, S = s.sites; S.refresh(v.p); let best, far = 1e9;
@@ -69,6 +71,7 @@ const jobs = {
   trail: () => same("?trail=t34", "medium", "golden", "rain"), low: () => same("?trail=t34", "low", "noon", "overcast"), high: () => same("?trail=t34", "high", "morning", "clear"),
   night: () => same("?trail=t34&gear=trail-lights", "medium", "noon", "snow", true), city: () => same("?trail=k20", "medium", "dusk", "clear"), arena: () => same("?trail=k4", "medium", "trail", "clear"), arenaday: () => same("?trail=k4", "medium", "noon", "rain"),
   spot: () => spot("?trail=t34&gear=traction-boards", "medium", "low", drove), spothigh: () => spot("?trail=t34&gear=traction-boards&convoy=ford-bronco", "low", "high", drove), town: () => spot("?trail=p1", "medium", "low", roamed), fly: () => spot("?trail=t34&rig=delorean", "low", "medium", flown), tank: () => spot("?trail=t34&rig=m1-abrams", "medium", "low", roamed),
+  ranger: () => spot("?trail=k20&rig=meridian", "low", "medium", jetted, g => g.veh.tracks.fly),
   kestrel: () => spot("?trail=k20&rig=kestrel", "low", "medium", swung), kestrelwall: () => spot("?trail=k21&rig=kestrel", "medium", "low", climbed, g => !!g.veh.tracks.wall)
 };
 // what cannot stop to be loaded again keeps its picture, says so, and is left alone

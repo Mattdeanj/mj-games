@@ -56,14 +56,15 @@ export const WEAPONS = {
   rip: { name: "Torn off", dmg: 12, tire: 60, wait: 0, steel: true },
   toss: { name: "Thrown", dmg: 6, tire: 4, wait: 0, steel: true },
   chin: { name: "Chin gun", dmg: 1.1, tire: 2.6, wait: 0, pierce: 0.4 },
-  hydra: { name: "Rockets", dmg: 5, tire: 9, wait: 0, reach: 3.2, pierce: 0.15 }
+  hydra: { name: "Rockets", dmg: 5, tire: 9, wait: 0, reach: 3.2, pierce: 0.15 },
+  wrist: { name: "Wrist laser", dmg: 3.6, tire: 4, wait: 0, pierce: 0.5 }
 };
 // The key in the weapons panel, and the round it fires.
-export const ROUND_OF = { cannons: "cannon", guns: "gun", minis: "mini", rocket: "rocket", mine: "mine", slash: "slash", shell: "shell", oil: "oil", chin: "chin", hydra: "hydra" };
+export const ROUND_OF = { cannons: "cannon", guns: "gun", minis: "mini", rocket: "rocket", mine: "mine", slash: "slash", shell: "shell", oil: "oil", chin: "chin", hydra: "hydra", wrist: "wrist" };
 // Guns with a magazine have no wait: they reload when it is empty (js/mags.js). With about 20 seconds of fire in one instead of a burst of three
 // to five, each round is worth this share of its damage in a derby, so a good long burst hurts and a whole magazine wrecks. (Mine.)
-export const HELD = { mini: 0.5, gun: 0.5, cannon: 0.52, chin: 1 };
-export const WAIT_OF = { cannons: 0, guns: 0, minis: 0, rocket: 7, mine: 6, oil: 12, smoke: 12, seat: 0, slash: 0, stealth: 0, chin: 0, hydra: 0 };
+export const HELD = { mini: 0.5, gun: 0.5, cannon: 0.52, chin: 1, wrist: 1 };
+export const WAIT_OF = { cannons: 0, guns: 0, minis: 0, rocket: 7, mine: 6, oil: 12, smoke: 12, seat: 0, slash: 0, stealth: 0, chin: 0, hydra: 0, wrist: 0 };
 
 // The panels that can come off, where each sits on the rig (x to the right, y up, z back, each -1 to 1 of the body's own
 // box) and how strongly it is held on.
@@ -414,7 +415,7 @@ export class DerbyDriver {
   }
   // Which weapon to use now, or "". arms: what it has; ready(id): is it.
   trigger(dt, me, arms, ready) {
-    this.trig -= dt; if (this.trig > 0 || !this.goal || me.dmg.armsOut) return ""; const v = me.veh, T = this.goal.veh, dx = T.p[0] - v.p[0], dz = T.p[2] - v.p[2], d = Math.hypot(dx, dz), high = rotors(this.goal.veh) && !this.goal.veh.tracks.low, off = v.rig.beams || rotors(v) ? 0 : Math.abs(wrap(Math.atan2(dx, -dz) - v.heading()));      // (a walker's cab is already on it)
+    this.trig -= dt; if (this.trig > 0 || !this.goal || me.dmg.armsOut) return ""; const v = me.veh, T = this.goal.veh, dx = T.p[0] - v.p[0], dz = T.p[2] - v.p[2], d = Math.hypot(dx, dz), high = rotors(this.goal.veh) && !this.goal.veh.tracks.low, off = v.rig.beams || v.rig.ranger || rotors(v) ? 0 : Math.abs(wrap(Math.atan2(dx, -dz) - v.heading()));      // (a walker's cab is already on it)
     this.trig = 0.35; const wide = Math.atan2(T.L * 0.35, d);
     for (const id of arms) {
       if (!ready(id)) continue; let go = false;

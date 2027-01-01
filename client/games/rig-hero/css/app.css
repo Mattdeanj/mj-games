@@ -1002,3 +1002,13 @@ button.side-key { appearance: none; min-height: 44px; cursor: pointer; touch-act
 @media (orientation: portrait) and (max-width: 699px) { .touch .chop { grid-area: pedals; justify-self: end; align-self: end; } }
 @media (min-width: 700px) and (min-height: 521px) { .climb button { width: 68px; height: 64px; font-size: 14px; } }
 #hud:is([data-tight="2"], [data-tight="3"]) .climb button { height: 46px; }
+
+/* the space ranger's keys (js/ranger-play.js): the laser over Up, Boost over Down, where the pedals would be */
+.ranger-keys { display: grid; grid-template-columns: repeat(2, auto); gap: 6px; justify-self: end; align-items: end; justify-items: center; margin-left: auto; pointer-events: auto; touch-action: none; }
+.ranger-keys > button { width: 72px; height: 54px; border: 1px solid rgba(120, 236, 226, .5); border-radius: 16px; background: rgba(13, 30, 34, .82); color: #eafffc; font: 700 15px/1 var(--display); touch-action: none; user-select: none; -webkit-user-select: none; }
+.ranger-keys > .r-jump { height: 62px; background: rgba(176, 104, 8, .92); border-color: #ffd28a; color: #fff; font-size: 17px; } .ranger-keys > .r-down { height: 62px; } .ranger-keys > .r-down.idle { opacity: .5; }
+.ranger-keys > button.down, .ranger-keys > button.on { filter: brightness(1.5); } .ranger-keys > button.on { box-shadow: 0 0 0 2px #6df0e4; }
+.ranger-keys { grid-template-areas: "say say" "boost fire" "down jump"; } .ranger-keys > .r-boost { grid-area: boost; } .ranger-keys > .r-down { grid-area: down; } .ranger-keys > .r-jump { grid-area: jump; } #hud.touch .ranger-keys > .fires { grid-area: fire; justify-self: center; margin: 0; }
+#hud .ranger-keys .fires .nosb { width: 72px; height: 72px; margin: 0; } .ranger-keys > .ranger-status { grid-area: say; position: static; transform: none; justify-self: end; }
+.ranger-status { position: absolute; bottom: calc(5% + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); padding: 5px 10px; border-radius: 10px; background: rgba(13, 24, 28, .8); color: #fff; font: 600 13px/1 var(--display); font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 520px) { .ranger-keys > button, .ranger-keys > .r-jump, .ranger-keys > .r-down { height: 46px; width: 66px; } #hud .ranger-keys .fires .nosb { width: 60px; height: 60px; } .ranger-status { bottom: 2%; } }
