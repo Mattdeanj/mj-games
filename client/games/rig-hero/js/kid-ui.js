@@ -49,7 +49,7 @@ export class Kid {
     // what is in the way: race rivals, the convoy rig, friends, a city's cars
     const others = () => { all.length = 0; if (g.race && g.race.cars) all.push(...g.race.cars); if (g.net) { for (const r of g.remotes.values()) if (r && r.seen) all.push(r); } else if (g.convoy && g.convoy.veh) all.push(g.convoy); const T = g.city && g.city.traffic; if (T) all.push(...T.along(this.help.w)); return all; };
     const R = g.rig.w * 0.55 + 0.3, solid = play ? (x, z) => (play.blocked && play.blocked(x, z, R)) || (play.solid || []).some(q => Math.hypot(q[0] - x, q[1] - z) < R + q[2]) : g.arena ? (x, z) => g.arena.out(x, z) > -2.5 : null;
-    this._help = () => { const v = g.veh, line = g.city ? g.city.raceLine() : null, free = !!play || !!g.arena; this.help = g.sling ? new KidSling(w, v, { line, free, city: !!g.city }) : new KidHelp(w, v, { others, line, free, solid }); this.help.moved(g.s); };
+    this._help = () => { const v = g.veh, line = g.city ? g.city.raceLine() : null, free = !!play || !!g.arena; this.help = g.sling && !g.rig.ranger ? new KidSling(w, v, { line, free, city: !!g.city }) : new KidHelp(w, v, { others, line, free, solid }); this.help.moved(g.s); };
     this.ask = {}; this._help(); this._ui();
   }
   // Who the guns, the turret and the arm mean (js/cannon.js asks): a child does not aim.
@@ -72,7 +72,7 @@ export class Kid {
     press(horn, () => this.horn(true), () => this.horn(false)); press(go, () => { t.gas = 1; }, () => { t.gas = 0; });
     if (!full) row.append(horn); row.append(go); this.flies = false; this.keys = { horn: full ? null : horn, go };
     this.lifts = !!(g.rig.tracks && g.rig.tracks.rotor || g.veh.tracks && g.veh.tracks.rotor);      // (a helicopter)
-    if (this.lifts || g.gadgets && g.gadgets.canFly) {      // held: up it goes. Let go: it floats down (KidHelp.fly)
+    if (this.lifts || g.gadgets && g.gadgets.canFly || g.rig.ranger) {      // held: up it goes. Let go: it floats down (KidHelp.fly)
       const fly = el("button", "kid-btn kid-fly"); fly.type = "button"; fly.setAttribute("aria-label", "Fly up"); fly.innerHTML = '<svg viewBox="0 0 48 30" aria-hidden="true"><path d="M7 26 24 7l17 19"/></svg><span>Fly</span>';
       this.flies = true; this.keys.fly = fly; press(fly, () => { this.up = true; }, () => { this.up = false; }); row.append(fly); row.classList.add("three");
       if (this.lifts) { fly.lastChild.textContent = "Up"; }
@@ -108,7 +108,7 @@ export class Kid {
   // ---------------------------------------------------------------- a controller
   // Which of its buttons works what. The triggers and the lower button stay Go, except for Kestrel, whose triggers are his webs, as they are for a grown-up.
   _signs() {
-    const n = this.moves.length, sling = !!this.g.sling, free = PAD.filter(b => !(this.flies && KID_KEYS.fly.includes(b))); this.on = this.moves.map((m, i) => sling ? PAD_SLING[i] : free[i] === undefined ? [] : [free[i]]);
+    const n = this.moves.length, sling = !!this.g.sling && !this.g.rig.ranger, free = PAD.filter(b => !(this.flies && KID_KEYS.fly.includes(b))); this.on = this.moves.map((m, i) => sling ? PAD_SLING[i] : free[i] === undefined ? [] : [free[i]]);
     const used = new Set(this.on.flat()); this.goes = sling ? [0] : KID_KEYS.go; this.toots = [...KID_KEYS.horn, ...KID_KEYS.fly].filter(b => !used.has(b) && !(this.flies && KID_KEYS.fly.includes(b))); if (this.pads) this.pads.kidGo = this.goes;
   }
   // What is held down on it: the horn and the menu here, Go and the steering come in through Input like any other pad's.
@@ -144,6 +144,8 @@ export class Kid {
     // the brake only stops it (it never backs up under a child), and what is the handbrake otherwise (Space, a pad's lower button) is Go
     g.input.reverse = false; g.input.holdBrake = 0; if (inp.handbrake || inp.reverse) inp = Object.assign({}, inp, { drive: inp.handbrake ? 1 : 0, brake: inp.handbrake ? 0 : 1, handbrake: false, reverse: false });
     if (this.wait > 0) { this.wait -= dt; return Object.assign({}, inp, { drive: 0, brake: 1, reverse: false, climb: 0 }); }
+    // the space ranger walks and flies himself (js/ranger-play.js): there is no wheel to hold straight
+    if (g.rig.ranger) { const small = this.pads && this.pads.small; this.rise = this.up || !!(small && small.fly) || inp.climb > 0.6; return inp; }
     if (g.sling) {
       const out = H.step(dt, inp, !!(g.race && g.race.holding), this.ask); if (H.why) { this._lift(H.why); return Object.assign({}, inp, { drive: 0, brake: 1, steer: 0, way: { x: 0, y: 0 } }); } return out;
     }

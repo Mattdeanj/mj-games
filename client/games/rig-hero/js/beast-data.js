@@ -5,6 +5,8 @@
 // `tail`, `spine`: the bones of the back from the hips out; each one carries the skin from its own joint to the next. `tip`, `nose`: where the two ends are.
 // `legs`, `arms`: the right one, hip to toe; the left is its mirror image (x turned round, L for R).
 // `gape`: how far open the jaw is sculpted, rad. `at`: where the middle of the mass is, ahead of the hips (the physics' own z = 0).
+import { RIDERS } from "./rider-data.js";
+
 const mirror = q => { const o = { ...q }; for (const k in q) if (k.endsWith("R")) o[k.slice(0, -1) + "L"] = [-q[k][0], q[k][1], q[k][2]]; return o; };
 
 export const BEASTS = {
@@ -102,5 +104,6 @@ export const BEASTS = {
       { id: "tail", name: "Tail", code: "KeyB", title: "Slap whoever is behind or beside you with the tail", T: 0.85, hit: [0.3, 0.64], wait: 2.2, power: 0.75 },
       { id: "roar", dull: true, name: "Bellow", code: "KeyG", title: "Bellow: the computer's drivers flinch, and for a while your bite is stronger", T: 2.2, hit: [0.3, 0.3], wait: 13, r: 20 }
     ]
-  }
+  },
+  ...RIDERS      // (a princess and a cowboy, each on a horse)
 };

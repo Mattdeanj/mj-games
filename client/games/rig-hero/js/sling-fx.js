@@ -2,7 +2,7 @@ import * as T from "../vendor/three.module.min.js";
 const {min,max,sin,cos,hypot}=Math;
 const SOUND={attach:[2600,380,.12],snap:[1700,110,.09],grip:[450,130,.09],jump:[150,640,.18],
   land:[185,46,.23],impact:[240,36,.29],bind:[900,1400,.1],burst:[1200,55,.45],launch:[105,1650,.33],
-  cannon:[970,180,.22],bomb:[420,90,.25],step:[165,72,.085],wind:[550,360,.26],stretch:[240,420,.15]};
+  cannon:[970,180,.22],bomb:[420,90,.25],step:[165,72,.085],wind:[550,360,.26],stretch:[240,420,.15],open:[260,2100,.34],fold:[1500,210,.24],hot:[700,70,.45]};
 function play(sound,type,level) {
   const c=sound.card;if(!sound.on||!c||!sound.gate||sound.away)return;
   const [start,end,dur]=SOUND[type],t=c.currentTime;

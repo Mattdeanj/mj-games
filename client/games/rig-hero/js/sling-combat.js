@@ -9,7 +9,7 @@ const LIFTS=8000;      // kg he can swing round him by a web
 function reach(c,p){
   const m=c.m,dx=p[0]-c.p[0],dz=p[2]-c.p[2];
   const side=m?dx*m[0]+dz*m[2]:dx,along=m?dx*m[6]+dz*m[8]:dz;
-  return hypot(max(0,Math.abs(side)-(c.rig?.w??1.9)*.5),max(0,Math.abs(along)-c.L*.5),max(0,Math.abs(p[1]-c.p[1])-.85));
+  return hypot(max(0,Math.abs(side)-(c.rig?.w??1.9)*.5),max(0,Math.abs(along)-c.L*.5),max(0,p[1]-c.p[1]-.85,c.p[1]-p[1]-max(.85,c.cgH||0)));      // (a T-Rex's middle is over his head, but its legs are not)
 }
 function point(c,p){
   const m=c.m,dx=p[0]-c.p[0],dz=p[2]-c.p[2],W=(c.rig?.w??1.9)*.5,L=c.L*.5;

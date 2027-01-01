@@ -198,7 +198,7 @@ A switch in Settings, off by default. Off, `g.kid` is null and nothing of it run
   gives one button for each weapon or move in the rig's `Crosshair` list (`g.sight.list`), in its order, so a new rig that uses
   one has them with nothing written for it (add an icon to `ICONS`, or it gets a star). Added by hand: the gadgets' other keys,
   Jump and Trick, the DeLorean's Time (`Gadgets.leapNow`, at any speed), Boost, the Tumbler's Bike, the Coppersmith's change, and
-  the helicopter's Up (held it climbs, Go holds the height, with neither it floats down). A rig with something else hands it in
+  Meridian's Boost, the helicopter's Up (held it climbs, Go holds the height, with neither it floats down). A rig with something else hands it in
   as `g.kidMoves`. When the rig changes form (`formKey`) the buttons are made again. Held, a move repeats; a gun fires 0.8 s at least.
   The horn goes where there are six moves or the rig has weapons of its own.
 - **Aim.** Nobody aims: `aim` in `kid-moves.js` picks the nearest rig more or less ahead that is no friend's, or the ground 42 m on.
@@ -1659,6 +1659,23 @@ In Salt Lake City (k20) or Boston (k21), alone, in any rig. `app.heistScreen()` 
 The cars, badges and departments ("Wasatch Metro", "Harbor District") are made up; nothing is taken from another game or a real department.
 
 Checks: `node tests/heist.mjs [cities] [rigs]` runs whole chases without a browser with a stand-in driver (`N=3 LEVEL=easy,medium,hard`); `node tests/heist-ui.mjs [phone|short|side|desk]` plays it on phone and desktop screens. The stand-in knows the streets but no tricks: over 36 chases it got away from every one on Easy, from about three in five that ended on Medium, and from about one in five on Hard. It is a guess at an ordinary player.
+
+
+## Hunted (`js/hunted.js`, `js/hunted-core.js`, `js/hunted-ground.js`; owner, 2027-01-01: "Haunted sounds like a lot of fun ... I want to be able to be in any rig I want, not just a truck", and of the mud road: "it doesn't give you a lot of left and right to run, just straight")
+
+Night on the Amazon mud road with a wild T-Rex after you. Get down 2.7 miles of road to the ferry, call it over, and be aboard when it leaves. Any rig. At the camp it is the pair of eyes in the dark trees, and a tile under Ways to play; `app.huntScreen()`.
+
+**Where.** It is place `k98` (`HUNT` in `js/net.js`), which stands on k10's ground the way the derby pit (k99) stands on k4's, so a room can be on it and the server needs nothing new. The ordinary mud road (k10) is not touched: everything here is added to the loaded ground by `HuntedGround` while this mode loads. That is: nine logging tracks that leave the road and come back to it, clearings with stumps, a shallow creek you can drive along, nooks in the thick of it to hide in, and giants fallen across the road (always with a track round them). The road's holes outside the two named ones are kept to one side, so a rear-drive car can get through. It changes with a seed: a new one each hunt alone, the same one for everybody in a room. Tiles the road's own packs do not have are made from the coarse heights, out to 205 m either side.
+
+**How it hunts** (`Hunting`, no drawing in it, so Node can play whole hunts). It hears you (speed and gas; a creek drowns most of it, electric rigs are quieter), sees you (lights from far off, much less without, hardly at all parked dark in a nook), and loses you when both have been gone long enough. Then it goes to where it last had you and noses about. Between goes it keeps level with you in the trees and comes in closer. Leave it far behind and it takes the short way through and comes out ahead, never where you could see it put down. A bite costs part of your rig (`health`), after which it stands and roars, and mostly goes off for a while. Weapons send it off; nothing kills it. `HUNT_LEVELS` has every number. Flying rigs are held under about 7 m ("the storm sits on the treetops"). With Kid controls on it bites and does no harm.
+
+**What you hear and see first.** Its steps in the ground out to 130 m, the insects falling silent (`Ambience.hush`), branches, leaves shaking where it walks (`STIR` in `js/hill-shade.js`, read by the plant shaders), two eyes when it looks your way. The little map in the bar has the ways through the trees and the hiding spots, but never the animal: only an arc on the rim for where the sound comes from. Fireflies hang where there is somewhere to hide. Lights are the round key and 0 (`night.dark`); the moon is a bit brighter and the headlights stronger than in ordinary night driving (`night.dim`, `night.beam`).
+
+**With friends.** Whoever has picked the T-Rex in the Garage hunts; the rest run, and there is no computer T-Rex. The host's game starts a round once there is one of each. The T-Rex waits 14 s, hears engines as an arc on its map, and has Ambush, a short cut ahead of whoever is nearest, every 38 s. Each driver's own game decides what a bite did to them. Messages are numbers over the derby's line, first number -9 (`onHunt` in `js/net.js` and `js/split.js`; `MSG` in `js/hunted.js`). Rounds follow one another until you leave.
+
+**A wild animal** is a `Vehicle` with `v.wild = true`, kept out of `game._rigs()`: its own rules decide who it hits, and `Hunt._happened` only makes the noise, the dust and the shake for it.
+
+**Checks.** `node tests/hunted.mjs` (the ground on three seeds, then whole hunts with a stand-in driver; `N=`, `LEVEL=`, `GROUND=1`, `LOG=1`, a list of rigs; about 10 s a hunt), `tests/hunted-ui.mjs [phone|short|side|desk]` (camp to result sheet; `SHOT=dir`), `tests/hunted-online.mjs` (two in a room). The stand-in gets away in a Jeep nearly always on Easy, most times on Medium and one time in five on Hard; a low rear-drive car has it much harder. It is a guess at a player: nobody has played it by hand yet, the sounds have not been listened to, and no real phone has run it.
 
 ## Damage anywhere, and trail repair (`js/harm.js`, `js/damage-ui.js`; owner, 2026-12-28: "a selectable option anywhere in the game that is normally off", "when you hold trail repair, let's have me get out of the car and fix whatever's broken")
 
@@ -5745,7 +5762,7 @@ A long-nose sleeper cab that stands up as a robot about 24 ft tall. Our own desi
 - **Two rows, one id.** `RIG.coppersmith` is the truck (`morph: true`). `BOT` is the robot (legs, a cannon), never listed: garage, saves and friends' games all begin with the truck. `inForm(rig, bot)` gives the other.
 - **The change** (`js/coppersmith.js`, `Forms`): 2.1 s, by key, on the move. Halfway the physics are swapped inside the same `Vehicle` object (`turn`), so the camera, derby and network keep hold of it. While it changes its weapons are dead and hits count 1.35 times. Damage carries over (`Damage.reform`).
 - **The robot** (`js/coppersmith-body.js`): walks on the walker's legs code and controls. Cannon from the right forearm, a punch (12), and a grab that lifts a rig overhead and then throws it. What it can hurt, and how: `_spar` in `js/derby-core.js`, which also serves the Damage switch outside the derby.
-- **Controls.** Phone: Transform key, then two sticks and three weapon keys. Keys: E changes, F cannon, R punch, B grab and throw. Controller: the special button changes, right bumper cannon, left bumper punch, right trigger grab and throw.
+- **Controls.** Phone: a round Transform key that is always on screen (never one of the keys that fold away; owner, 2027-01-01), then two sticks and three weapon keys. Keys: E changes, F cannon, R punch, B grab and throw. Controller: the special button changes, right bumper cannon, left bumper punch, right trigger grab and throw.
 - **Online.** Two bits in the report's flags say which way it is going and which physics are under it; the derby link carries the form too, so someone who joins late finds the right one.
 - **Balance**, by computer drivers only: about 6 wins in 10 against the tank one on one. In a crowd with the tank it seldom wins. Armor 0.5.
 - **Measured.** Its drawing cost is that of an ordinary rig (444,000 triangles in the whole Hell's Revenge view on Low, 397,000 with the 4Runner). Nobody has listened to it: the change peaks at 0.38 of full scale.
@@ -5768,6 +5785,36 @@ Four rigs that are alive: `t-rex`, `utahraptor`, `hippo`, `crocodile`, under Her
 - **Checks.** `tests/beasts.mjs [id]` (no browser: walk, run, climb, ledges, boulders, ice, falls, a crash, a river, a steep bank, every move, the voices), `tests/beast-derby.mjs [id ...]` (the real game: every move lands and hurts; the computer fights with it), `tests/beasts-online.mjs` (two friends, a river), `tests/models.mjs`.
 - **Online.** A friend's animal is told by which move it is doing; each game plays the move itself (`Hunt.before` steps it) and throws its own rig when it is hit. Damage is told by whoever did it.
 - **Not done:** wild ones that chase you; anyone driving them on a real phone.
+
+## Lost Basin, the animals' map (`p2`; `js/habitat.js`, `js/critters.js`, `tools/rig-hero/habitat.mjs`; owner, 2027-01-01: "you also need to build like a habitat for them to play in")
+
+A walled crater 560 m across, green, with a waterfall. It is not a real place and it is nobody's film park: the plants, the rock and the animals come from nature. Any rig can drive there; only an animal can catch anything.
+It is in the Demolition menu (owner, 2027-01-01), as a key beside the freestyle arena; "Demolition here" in the pause menu starts a fight where you stand.
+
+- **The ground** is made by `tools/rig-hero/habitat.mjs` from height functions (as the Playground is): `node tools/rig-hero/habitat.mjs && node tools/rig-hero/catalog.mjs && node tools/rig-hero/relief.mjs p2`. The layout is the constants at the top of that
+  file (pool, river, fords, lagoon, island, wallow, mesa, pillars, vents, nest hill, bones, walls), and the same numbers go into `meta.play`, which `js/habitat.js` reads. Move something there and both follow. `clearings` keeps trees from a spot and from the camera behind it.
+- **Water** is one sheet at `meta.play.level` (`water: [{ lay: true }]`, `layWater` in `js/scenery.js`). `aEdge` is how deep it is at each vertex, so it is clear at the edge. `water.see` makes it clearer for an animal under it. Under the surface `_dive` swaps the scene's fog, and
+  `_below` is the surface seen from below.
+- **A run for each animal** (`runs` in the tool): Thunder Road (T-Rex, smash twelve mounds), The Leaps (raptor, seven pillars to the mesa), River Run (crocodile), Sunken Road (hippo, along the bottom), and a Grand Tour for anybody. The clock starts at the first move. Best times are saved with the game's other bests (`hab-<id>`), goals in `habDone`, nests in `habNests`.
+  The pillars are at most 12.5 m apart and about 2 m higher each time: that is what the raptor's `leap` does from a slow run. Change the leap and they must be measured again.
+- **What lives there** (`js/critters.js`, shapes made in code): each kind is one instanced mesh whose legs, neck, tail and wings move in the vertex shader (`Herd`). Runners graze, notice what comes (a creeping animal later than a running one), bolt and tire; fish; three long-necked giants on the ring path, too big to hurt and solid to
+  big rigs, while the small animals can walk between their legs; pterosaurs; birds that go up from the island. The herds are each player's own: with friends in the room everybody has their own to chase.
+- **The rest:** mounds and dead trees to smash, eight nests to find, a skeleton, steam vents, and a geyser every 30 seconds that throws what stands on it.
+- **Check:** `node tests/habitat.mjs` (parts can be named and run side by side). Simple drivers finish each run inside its goal time and catch a runner or a fish.
+- **Not done:** the herds are not shared online; nothing there hunts the player ("Hunted" is its own mode); the sounds were not listened to; not tried on a real phone.
+
+## The riders (`js/rider-data.js`, `js/rider-pose.js`; owner, 2027-01-01: "I want you to build to horseback riders. 1 a princess and 1 a cowboy.")
+Two more animals, `princess` and `cowboy`, under Heroes and beasts: a horse with somebody in the saddle. Everything in "The animals" holds for them; this is what is different. Both are our own: nobody out of a film or a storybook.
+- **One skeleton** for both (`joints` in `js/rider-data.js`): the horse's bones, and the rider's, whose names start with a small r. `rider: true` on the entry in `BEASTS` is what the rest of the code asks for.
+- **Gaits** (`js/paws.js`, `gait.gallop`): a four-beat walk, a trot with opposite corners together, and a gallop from 6 to 8.5 m/s: hind feet, then front, then a moment with none down. `tracks.gal` is how much of a gallop it is and `tracks.ph` how far through the stride.
+- **The rider** is posed after the horse, every frame: rising to the trot, off the saddle at a gallop, upright on a hill, feet in the stirrups, left hand on the reins, head where the driver looks. The reins, the rope and the stars are meshes made there (`Cord`).
+- **Moves.** Both: Kick (R, behind), Jump (B), Gallop (G, 4.5 s). Cowboy: Rope (F, 12.5 m): thrown, round whoever is ahead, and four hauls that turn and drag it. Princess: Stars (F, 15.5 m): a hit and a shove, and gold dust behind her at a gallop. Derby weapons `rope`, `star`, `kick`.
+- **Kid controls.** The one button throws the rope or the stars, kicks if somebody is only behind, and jumps or gallops while that is not ready (`Hunt.act`).
+- **Models.** `node tools/rig-hero/beasts/cowboy.mjs` and `princess.mjs`; the horse is `horse.mjs`, a face, a hand and how clothes follow the body are `rider.mjs`. About 70,000 and 76,000 triangles in the file, 58,000 and 63,000 up close; `tests/models.mjs` allows a rider 80,000. Hide kind `coat` in `js/beast-skin.js` tells hair, cloth, skin and metal apart by roughness: 0.1 to 0.24 is metal.
+  No wounds show on them, only dust.
+- **Balance**, by computer drivers only (6 heats a pair, medium): both beat a Bronco 6 to 0, they are level with each other 3 to 3, and the hippo beat the princess 6 to 0.
+- **Checks.** `tests/beasts.mjs cowboy`, `tests/beast-derby.mjs cowboy princess`, `tests/riders-online.mjs`, `tests/hud-overlap.mjs riders`, `tests/models.mjs`.
+- **Not done:** the sounds (whinny, snort, hooves, star chimes) have not been listened to; nobody has ridden them on a real phone; the riders do not fall off.
 
 ## The helicopter (`js/chopper.js`, `js/chopper-model.js`, `js/cannon.js`; owner, 2026-12-28: "I think I'd like a helicopter", "Think about how you're going to display those in the garage too", and of its controls, "Give good options both for the phone and for remotes")
 An AH-64D Apache, `apache`, under More: chin gun and rockets, thin skin, a rival to the tank. Size, weight, power and top speed are the real one's (sources in its row in `js/rigs.js`).
@@ -5930,6 +5977,28 @@ at 3 mph; in 4 Low in mud it reached fourth without moving.
 - Pavement is the same to the figure. Floored for ten seconds on deep sand in 4 Low a Wrangler now gets 85 m, against 15.
 - Less wheelspin climbs better, so the obstacles that moved were resized with `FIX=1 node tools/rig-hero/obstacles-grade.mjs`.
 - Check: `node tests/loose-gears.mjs` ("Loose ground gear check passed.").
+## The space ranger (`js/ranger.js`, `js/ranger-model.js`, `js/ranger-play.js`; owner, 2027-01-01: "a Space Ranger that can run and has a laser on his wrist to shoot things. He has his own space helmet and a jetpack with wings that allow him to fly")
+
+Meridian (rig id `meridian`, under Heroes and beasts) is our own design: marigold suit, charcoal shell, a faceted helmet with a gold
+visor, two pairs of dragonfly wings. Keep him so. He must not take on the suit, colors, badge, clear dome, wing shape, name or lines of
+any film or toy ranger.
+
+- **On foot** he is a `Slinger` (`js/slinger.js`) without webs: `rig.slinger` and `rig.ranger` are both set, and `Ranger extends Slinger`.
+  Full stick or Shift sprints, 12 m/s. He stands on roofs as Kestrel does, and has no wall run or perch.
+- **In the air.** Jump again in the air, or keep Jump held, and the wings open. Let go of everything and he hovers. Forward follows the view, so looking up
+  climbs. 24 m/s, 46 with Boost. Up and Down keys; Down at the ground lands and the wings fold down his back. No ceiling. In a derby or brawl
+  the pack runs 8 s (`AIR`), then cools on the ground and works again from half full.
+- **The laser** is `STREAM.wrist` in `js/cannon.js` and `WEAPONS.wrist` in `js/derby-core.js`: 40 pulses, 3 s to recharge. A finger held on the
+  view shoots there; the Laser key shoots at the ring; holding it and sliding aims. Six pulses stop a city car. `tools/rig-hero/ranger-check.mjs` prints how
+  long each rig lasts under it: about 10 s (front) to 21 s (side) for a light car, 63 s for the tank's side.
+- **Keys**: WASD, Shift, Space (again: wings; held: up), Q down, F laser. Controller: left stick, left trigger boost, A up, B down, right trigger
+  or bumper laser. Kid controls: sides turn, Go, Fly lifts, letting go sinks gently, the horn is the laser.
+- **Online** he has his own packing in `js/remote.js` (bytes 38 to 42). "wrist" is at the end of KINDS in `js/derby-link.js` and `js/harm.js`: add new kinds after it.
+- **Computer driven** in a derby he runs on foot and shoots in 2 s bursts; he does not fly.
+
+Checks: `node tools/rig-hero/ranger-check.mjs` (movement, wall, roof, jetpack limit, online pose, damage), `tests/same-spot.mjs` with `ONLY=ranger`,
+`tests/hud-overlap.mjs ranger`. Model from nine sides: `node tools/rig-hero/ranger-shot.mjs out.png`.
+
 ## The driver (`js/driver.js`, `js/driver-pose.js`, `tools/rig-hero/driver.mjs`; owner, 2026-12-28: "have me drive whatever I'm driving")
 
 The owner is at the wheel of every rig on the trail, and for now so is everyone else: friends online, split screen, rivals,

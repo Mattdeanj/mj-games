@@ -35,7 +35,7 @@ const equipped = [
   "roll-cage",
 ];
 const MODELLED = RIGS.filter((r) => !r.slinger);      // (Kestrel is drawn by js/sling-model.js and has no file)
-assert.equal(MODELLED.length, 45);
+assert.equal(MODELLED.length, 47);
 for (const rig of MODELLED) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -59,7 +59,7 @@ for (const rig of MODELLED) {
     }
     if (rig.beast) {      // an animal: one skin over bones, near and far (js/beast-model.js)
       const B = BEASTS[rig.id], skins = []; scene.traverse((o) => { if (o.isSkinnedMesh) skins.push(o); }); assert.ok(skins.length >= 2, rig.id + " has a skin"); for (const n of Object.keys(B.joints || {})) assert.ok(scene.getObjectByName(n), rig.id + " has the bone " + n);
-      let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < 60000 && bytes.length < 600000, rig.id + " budget " + total);
+      let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < (B.rider ? 80000 : 60000) && bytes.length < 600000, rig.id + " budget " + total);      // (two bodies, tack and all: a horse and a rider, near and far together)
       const veh = new Vehicle(rig, gear); veh.p[1] = veh.cgH; const model = buildRig(rig, veh, gear, scene); model.sync({}); model.root.updateMatrixWorld(true); model.root.traverse((o) => { for (const x of o.matrixWorld.elements) assert.ok(Number.isFinite(x), rig.id + " " + o.name); });
       const b = new T.Box3().setFromObject(model.root, true); assert.ok(b.min.y > -0.12 && b.min.y < 0.1, rig.id + " stands on the floor: " + b.min.y.toFixed(3)); model.dispose(); continue;
     }

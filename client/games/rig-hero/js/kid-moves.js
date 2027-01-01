@@ -11,7 +11,7 @@ export const ICONS = {
   horn: S("M6 19h9l17-9v28l-17-9H6z", "M37 17c3 4 3 10 0 14M41 12c6 7 6 17 0 24"), other: S("M24 4l6 13 14 2-10 10 3 14-13-7-13 7 3-14L4 19l14-2z"),
   shell: S("M24 3l5 12 12-5-5 12 9 6-12 3 2 13-11-8-11 8 2-13-12-3 9-6-5-12 12 5z"), heavy: S("M4 20h22l-4-6 22 10-22 10 4-6H4z"), coax: SHOTS, guns: SHOTS, minis: SHOTS, cannons: SHOTS, chin: SHOTS, lasers: S("", "M5 14h16M27 14h16M5 24h10M21 24h22M5 34h20M31 34h12"),
   rocket: S("M42 5c-13 0-21 6-26 16l11 11C37 27 43 18 42 5zM14 24l-9 3 6 4zM24 34l-3 9-4-6zM9 34l5 5-8 3z"), grenade: BOMB, mine: BOMB, burst: BOMB,
-  punch: FIST, fist: FIST, grab: HAND, bite: TEETH, lunge: TEETH, tail: TAIL, roar: ROAR, stomp: S("M14 4h15v19c9 1 13 5 13 11H14z", "M5 42h38M8 34l-4-3M44 27l2-4"), pounce: CLAW, leap: S("M33 5l10 10-13 4z", "M6 40c2-18 12-26 29-25M5 44h12"), sprint: RUN, charge: RUN, toss: UP, roll: SPIN,
+  punch: FIST, fist: FIST, grab: HAND, bite: TEETH, lunge: TEETH, tail: TAIL, roar: ROAR, stomp: S("M14 4h15v19c9 1 13 5 13 11H14z", "M5 42h38M8 34l-4-3M44 27l2-4"), pounce: CLAW, leap: S("M33 5l10 10-13 4z", "M6 40c2-18 12-26 29-25M5 44h12"), sprint: RUN, charge: RUN, gallop: RUN, star: S("M24 3l6 14 15 1-11.500 10 3.500 15L24 35l-13 8 3.500-15L3 18l15-1z"), lasso: S("", "M24 5c10 0 18 4 18 10s-8 10-18 10S6 21 6 15 14 5 24 5zM24 25c-9 3-2 8-9 11-5 2-9 3-9 7"), kick: S("M5 14h17v13l19 5v9H5z", "M31 20l8-6M34 26l9-2"), wrist: SHOTS, toss: UP, roll: SPIN,
   dig: BUCKET, blade: BUCKET, smash: S("M24 43L8 26h10V5h12v21h10z"), form: S("M31 3l11 9-11 9zM17 27v18L6 36z", "M31 12H14c-5 0-8 4-8 9M17 36h17c5 0 8-4 8-9"),
   seat: S("M15 20h7l3 12h11v5H19zM25 3l8 9h-5v6h-6v-6h-5z", "M18 42l-2 4M26 42v4M33 42l2 4"), oil: S("M24 4c8 11 13 17 13 25a13 13 0 0 1-26 0c0-8 5-14 13-25z"), smoke: S("M13 38a9 9 0 0 1-1-18 12 12 0 0 1 23-4 10 10 0 0 1 2 22z"), slash: S("M24 3l5 13 15-3-9 11 9 11-15-3-5 13-5-13-15 3 9-11-9-11 15 3z"),
   eject: S("M34 29a8 8 0 1 0 .1 0zM13 30a7 7 0 1 0 .1 0z", "M13 36l8-15h10l4 15M28 21l-2-7h-7M6 10h8M4 16h6"), back: S("M6 20h36l-5-9H14zM4 22h40v11H4zM8 33h8v6H8zM32 33h8v6h-8z"), grapple: S("M36 4l8 8-9 2z", "M4 44L36 12M26 8c0 8 6 14 14 14"),
@@ -23,7 +23,7 @@ const HOLD = 0.8, TAP = 0.12;      // seconds a gun fires for at the least, howe
 
 // Every move of the rig that is being driven now. The same list, made again, after it has changed form (`formKey`).
 export function movesOf(g) {
-  if (g.sling) return slingMoves(g);
+  if (g.sling && !g.rig.ranger) return slingMoves(g);
   const L = [], v = g.veh, G = g.gadgets, K = g.sight, T = v.tool, beams = !!g.rig.beams;
   if (T && T.kind === "blade") L.push({ id: "blade", name: "Blade", down: () => g.digs.scoop() });      // (one button that goes up and down)
   else if (K) K.list.forEach((w, i) => {
@@ -39,6 +39,7 @@ export function movesOf(g) {
   }
   if (g.rig.morph) L.push({ id: "form", name: g.rig.bot ? "Truck" : "Robot", down: () => g.forms.press(), state: () => ({ wait: !!v.form && v.form.k !== v.form.to }) });
   if (g.gear.has("nitrous") && !g.rig.bot) L.push({ id: "boost", name: "Boost", down: () => g.useGear("nitrous"), state: () => ({ wait: g.nosCool > 0 && !(v.nitro > 0), on: v.nitro > 0, fill: 1 - Math.max(0, g.nosCool || 0) / 66 }) });
+  if (g.rig.ranger) { const ask = on => { if (g.kid) g.kid.ask.boost = on; }; L.push({ id: "boost", name: "Boost", down: () => ask(true), up: () => ask(false) }); }
   if (g.kidMoves) L.push(...g.kidMoves);      // (a rig with something of its own can hand more in)
   return L;
 }

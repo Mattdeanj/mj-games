@@ -7,7 +7,7 @@ import { EXTENSION } from "./aim.js";
 import { GuideLine } from "./guide-line.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, ICE, PACKED, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES, isTrail } from "./terrain-view.js";
-import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
+import { SHADE_GLSL, STIR_GLSL, shadeUniforms } from "./hill-shade.js";
 import { NATURAL, NATURAL_GLSL } from "./natural.js";
 import { highPlants, highPlantMaterial, highPlantDepth } from "./plants-high.js";
 import { REFL_GLSL, reflUniforms } from "./reflect.js";
@@ -703,7 +703,7 @@ function swayMaterial(amp, time) {
     sh.uniforms.uTime = time; sh.uniforms.uAmp = { value: amp }; shadeUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uAmp;")
       .replace("#include <common>", "#include <common>\nattribute vec2 luv;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nvarying float vShade;\n" + SHADE_GLSL)
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position;\nvLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0); float sw = (sin(uTime * 1.1 + ph) + 0.5 * sin(uTime * 2.7 + ph * 1.7 + position.x)) * uAmp * hg * sqrt(hg); transformed.x += sw; transformed.z += sw * 0.6; }\n#endif");
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position;\nvLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0); float sw = (sin(uTime * 1.1 + ph) + 0.5 * sin(uTime * 2.7 + ph * 1.7 + position.x)) * uAmp * hg * sqrt(hg); transformed.x += sw; transformed.z += sw * 0.6; }\n#endif" + STIR_GLSL);
     // leaves and needles: light and dark clusters, so a crown is not one flat colour
     sh.uniforms.uLeaf = { value: leafAtlas() }; sh.uniforms.uSnowfall = SNOWFALL; sh.uniforms.uNatural = NATURAL; sh.uniforms.uLeafPhoto = LEAF_PHOTO;
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\n" + NATURAL_GLSL + "uniform float uLeafPhoto;\nuniform float uSnowfall;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nvarying float vShade;\nfloat rhH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rhH(i), rhH(i + vec3(1,0,0)), f.x), mix(rhH(i + vec3(0,1,0)), rhH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rhH(i + vec3(0,0,1)), rhH(i + vec3(1,0,1)), f.x), mix(rhH(i + vec3(0,1,1)), rhH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
@@ -1513,18 +1513,27 @@ export class Rocks {
 }
 
 // ---------------------------------------------------------------- water
+// A river, a pool and a lake at one level (`water[].lay`): laid in squares wherever the ground is under it, each corner knowing how near the
+// shore it is (aEdge: 1 at the water's edge, toward 0 as it gets deep), which is what an oval pool reads off its own shape.
+function layWater(world, w) {
+  const S = 2, n = Math.ceil(w.rx / S), m = Math.ceil(w.rz / S), at = new Map(), pos = [], edge = [], idx = [];
+  const depth = (i, j) => w.level - world.height(w.x + i * S, w.z + j * S), corner = (i, j) => { const k = i * 4096 + j; let q = at.get(k); if (q === undefined) { const d = depth(i, j); at.set(k, q = edge.length); pos.push(w.x + i * S, 0, w.z + j * S); edge.push(d < 0 ? 1 - d * 0.3 : 1 - 0.78 * (1 - Math.exp(-d / 1.1))); } return q; };
+  for (let j = -m; j < m; j++) { let was = [depth(-n, j), depth(-n, j + 1)]; for (let i = -n; i < n; i++) { const now = [depth(i + 1, j), depth(i + 1, j + 1)]; if (Math.max(...was, ...now) > -0.05 && Math.hypot((i + 0.5) * S / w.rx, (j + 0.5) * S / w.rz) < 1) { const a = corner(i, j), b = corner(i + 1, j), c = corner(i, j + 1), d = corner(i + 1, j + 1); idx.push(a, c, b, b, c, d); } was = now; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute("aEdge", new THREE.Float32BufferAttribute(edge, 1)); g.setIndex(idx); return g;
+}
 export function buildWater(scene, world, bump) {
-  const wooded = { jungle: 1, forest: 1, boreal: 1, pine: 1, alpine: 1, sierra: 1, prairie: 1 }[world.meta.biome], deep = new THREE.Color(world.meta.biome === "slickrock" || world.meta.biome === "desert" ? "#4a5a48" : world.earth ? "#3a2816" : "#1f3f44");      // (the jungle's streams run brown)
+  const wooded = { jungle: 1, forest: 1, boreal: 1, pine: 1, alpine: 1, sierra: 1, prairie: 1 }[world.meta.biome], clear = world.waters.some(w => w.lay), brown = world.earth && !clear, deep = new THREE.Color(world.meta.biome === "slickrock" || world.meta.biome === "desert" ? "#4a5a48" : brown ? "#3a2816" : clear ? "#14464c" : "#1f3f44");      // (the jungle's streams run brown; a crater lake is clear)
   const mat = new THREE.MeshPhysicalMaterial({ color: deep, transparent: true, opacity: 0.94, roughness: 0.06, metalness: 0.05, envMapIntensity: 1.25 });
-  const time = { value: 0 };
+  const time = { value: 0 }, see = { value: new THREE.Vector4(0, 0, 1, 0) };      // see: an animal under the water is seen through it, where it is: x, z, how far round, how clear (js/habitat.js)
   // Water you can read as water: clear and shallow over the bed at its edge, darker and closed over the deep middle; a
   // shoreline that wanders instead of a drawn oval; slow, broad ripples near and a calm sheet far off; the banks and what
   // grows on them mirrored along the far edge; a line of foam where it laps the shore
   // (none on rain standing in a pothole: nothing stirs it).
   if (bump) mat.onBeforeCompile = sh => {
-    sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time; sh.uniforms.uFoam = { value: world.earth ? 0.08 : world.waters.every(w => w.rain) ? 0 : 1 }; reflUniforms(sh.uniforms);
-    sh.uniforms.uBank = { value: wooded ? new THREE.Color("#16260f") : new THREE.Color("#3a2a1e") }; sh.uniforms.uShallow = { value: deep.clone().lerp(new THREE.Color(world.earth ? "#7d4a27" : wooded ? "#7a8a5a" : "#b0906a"), world.earth ? 0.7 : 0.55) };
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nvarying vec2 vLc;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLc = position.xz;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
+    sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time; sh.uniforms.uFoam = { value: brown ? 0.08 : world.waters.every(w => w.rain) ? 0 : 1 }; reflUniforms(sh.uniforms);
+    sh.uniforms.uBank = { value: wooded ? new THREE.Color("#16260f") : new THREE.Color("#3a2a1e") }; sh.uniforms.uShallow = { value: deep.clone().lerp(new THREE.Color(brown ? "#7d4a27" : clear ? "#5f9a88" : wooded ? "#7a8a5a" : "#b0906a"), brown ? 0.7 : 0.55) };
+    if (clear) { sh.uniforms.uSee = see; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec4 uSee;").replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a *= 1.0 - uSee.w * (1.0 - smoothstep(0.35, 1.0, length(vWp.xz - uSee.xy) / uSee.z));"); }
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nvarying vec2 vLc;" + (clear ? "\nattribute float aEdge;" : "")).replace("#include <begin_vertex>", "#include <begin_vertex>\nvLc = " + (clear ? "vec2(aEdge, 0.0)" : "position.xz") + ";\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump;\nuniform float uTime;\nuniform float uFoam;\nuniform vec3 uBank;\nuniform vec3 uShallow;\nvarying vec3 vWp;\nvarying vec2 vLc;\nfloat rhEdge = 0.0, rhFoam = 0.0;\n" + REFL_GLSL)
       .replace("#include <color_fragment>", `#include <color_fragment>
         { vec4 w1 = texture2D(uBump, vWp.xz * 0.06), w2 = texture2D(uBump, vWp.xz * 0.21 + 0.4);
@@ -1550,10 +1559,11 @@ export function buildWater(scene, world, bump) {
   };
   const list = [];
   for (const w of world.waters) {
+    if (w.lay) { const m = new THREE.Mesh(layWater(world, w), mat); m.renderOrder = 2; m.position.y = w.level; scene.add(m); list.push(m); continue; }
     const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), mat);
     m.scale.set(w.rx, 1, w.rz); m.rotation.y = -w.rot; m.position.set(w.x, w.level, w.z); m.renderOrder = 2; scene.add(m); list.push(m);
   }
-  return { mat, meshes: list, update(dt) { if (!still) time.value += dt; }, dispose() { for (const m of list) { scene.remove(m); m.geometry.dispose(); } mat.dispose(); } };
+  return { mat, see, meshes: list, update(dt) { if (!still) time.value += dt; }, dispose() { for (const m of list) { scene.remove(m); m.geometry.dispose(); } mat.dispose(); } };
 }
 
 // ---------------------------------------------------------------- rain and snow

@@ -18,7 +18,7 @@ function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (
 
 export class Night {
   constructor(game) {
-    this.g = game; this.on = false; this.lights = null; this._seen = new WeakMap();
+    this.g = game; this.on = false; this.lights = null; this.dark = false; this.dim = 1; this.beam = 1; this._seen = new WeakMap();      // dark: the rig's lamps are out though it is night, dim: how much brighter the moon is than it is elsewhere, and beam: how much stronger the headlights are (js/hunted.js)
     game.markers?.signs?.configure(game);
   }
   get hasKit() { const g = this.g; return g.gear.has("trail-lights") && !g.pod; }
@@ -56,7 +56,7 @@ export class Night {
     if (!this.lights) this._build();
     const D = this.day, sky = g.sky, scene = g.scene, U = sky.dome.material.uniforms, L = g.view.light, c = h => new THREE.Color(h);
     this.on = on;
-    sky.sun.intensity = D.sun * (on ? MOON : 1); sky.sun.color.copy(on ? c("#9db4ff") : D.sunC); if (D.hemi) D.hemi.intensity = D.hk * (on ? AMB : 1);
+    sky.sun.intensity = D.sun * (on ? MOON * this.dim : 1); sky.sun.color.copy(on ? c("#9db4ff") : D.sunC); if (D.hemi) D.hemi.intensity = D.hk * (on ? AMB * this.dim : 1);
     U.uW.value.copy(on ? c("#1b2233") : D.w); U.uZ.value.copy(on ? c("#04060d") : D.z); U.uH.value.copy(on ? c("#141b2e") : D.h); U.uS.value.copy(on ? D.s.clone().multiplyScalar(0.1) : D.s);
     scene.fog.color.copy(on ? c("#0b101b") : D.fog); L.sunCol.value.copy(on ? D.lc.clone().multiplyScalar(0.14) : D.lc); L.sky.value.copy(on ? D.ls.clone().multiplyScalar(0.25) : D.ls);
     if (g.post) { const P = g.post.final.uniforms; P.sunCol.value.copy(on ? D.pc.clone().multiplyScalar(0.05) : D.pc); P.hazeCol.value.copy(on ? c("#0b101b") : D.ph); }
@@ -76,16 +76,16 @@ export class Night {
   // gear on the trail) needs nothing done here but finding its lenses again.
   update() {
     if (!this.lights) return;
-    const g = this.g, v = g.veh, m = v.m, p = v.p, K = this.lights, on = this.on, kit = on && this.hasKit;
+    const g = this.g, v = g.veh, m = v.m, p = v.p, K = this.lights, on = this.on && !this.dark, kit = on && this.hasKit;
     // light the lenses, on this rig and on every rig in the convoy (looked for again when a model is rebuilt or joins)
     const seen = this._seen;
     for (const r of [g.model, ...g.rigs().map(q => q.model)]) {
       if (!r || seen.get(r) === on) continue; seen.set(r, on);
       r.root.traverse(o => { if (o.material && o.material.name === "TrailLamp") o.material.emissiveIntensity = on ? LAMP_NIGHT : LAMP_DAY; });
     }
-    K.head.visible = on; K.bar.visible = kit; if (K.ditch) K.ditch.visible = kit; if (K.rock) K.rock.visible = kit;
+    K.head.visible = on; K.head.intensity = HEAD.power * this.beam; K.bar.visible = kit; if (K.ditch) K.ditch.visible = kit; if (K.rock) K.rock.visible = kit;
+    if (this.on) this.stars.position.copy(g.camera.position);
     if (!on) return;
-    this.stars.position.copy(g.camera.position);
     // forward, up and where the nose is
     const fx = -m[6], fy = -m[7], fz = -m[8], ux = m[3], uy = m[4], uz = m[5], rig = v.rig || g.rig, nose = (v.a || 1.4) + (rig.fo || 0.8), top = Math.max(0.5, (rig.roof || 1.8) - (v.cgH || 0.8));
     const put = (l, ahead, up, aimAhead, aimUp) => {

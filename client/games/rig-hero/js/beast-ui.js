@@ -5,9 +5,9 @@
 import { Crosshair } from "./crosshair.js";
 import { BEASTS } from "./beast-data.js";
 import { blow, struck } from "./beasts.js";
-import { call, snap, whoosh, Breath } from "./beast-sound.js";
+import { call, snap, whoosh, clop, chime, Breath } from "./beast-sound.js";
 import { buildBeast } from "./beast-model.js";
-import { SURFACES, MUD } from "./surfaces.js";
+import { SURFACES, MUD, ROCK, ASPHALT, ICE } from "./surfaces.js";
 
 const R = Math.random, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SEES = 24, WIDE = 0.5;      // how far off a rig is prey, m, and how far off the middle of the view, rad
@@ -39,7 +39,7 @@ export class Hunt {
   }
   _happened(v, E) {
     const g = this.g, T = v.tool, me = v === g.veh, s = g.sound, o = E.veh, id = v.rig.id, d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]), near = 1 / (1 + d / 20), shake = (k, all) => { if (me || o === g.veh || all) { const q = k * (me || o === g.veh ? 1 : near); g.feel.tap(Math.min(1, q), true); if (g.input.pads) g.input.pads.pulse(Math.min(1, q), 200); if (!CALM) this.jolt = Math.max(this.jolt || 0, q); } };
-    if (o && !T.far) { const B = blow(v, E); if (B && g.strike) g.strike(B); if (B && v === g.veh && g.heist) g.heist.strike(B); } if (o && this._ours(o)) struck(v, E);
+    if (!v.wild) { if (o && !T.far) { const B = blow(v, E); if (B && g.strike) g.strike(B); if (B && me && g.hunted) g.hunted.strike(B); if (B && me && g.heist) g.heist.strike(B); } if (o && this._ours(o)) struck(v, E); if (T.far && o === g.veh && g.hunted) g.hunted.bitten(E); }      // (a wild one's own rules see to that: js/hunted-core.js)
     switch (E.e) {
       case "bite-go": case "pounce-go": case "lunge-go": call(s, id, "grunt", 0.55, d); break;
       case "bite": snap(s, 1, d); s.thump(4 * near); shake(0.7); this._bits(E.p, 10, 3.2); if (me && g.sight) g.sight.hit(2, o); if (o === g.veh) this._say("bit", "Something has its teeth in you!"); break;
@@ -52,6 +52,16 @@ export class Hunt {
       case "toss": case "butt": s.thump(8 * near); s.knock && s.knock(near); shake(1); this._bits(E.p, 12, 3.8); if (me && g.sight) g.sight.hit(2, o); break;
       case "clamp": snap(s, 1, d); shake(0.6); if (o === g.veh) this._say("clamped", "It has clamped on. Drive away from it!"); break;
       case "roll": s.thump(6 * near); s.knock && s.knock(near); shake(0.8); this._bits(E.p, 12, 3.4); if (me && g.sight) g.sight.hit(1, o); break;
+      // the riders (js/rider-data.js)
+      case "throw": whoosh(s, 1, d); break;
+      case "rope": snap(s, 0.6, d); s.thump(3 * near); shake(0.6); call(s, id, "grunt", 0.7, d); if (me && g.sight) g.sight.hit(1, o); if (o === g.veh) this._say("roped", "You are roped! Pull away from it."); break;
+      case "haul": s.thump(2.5 * near); shake(0.35); break;
+      case "cast": chime(s, 1, true, d); this._sparkle(E.p, 10, 1.2); break;
+      case "star": chime(s, 1, false, d); s.thump(4 * near); shake(0.7); this._sparkle(E.p, 26, 3.4); this._bits(E.p, 5, 2.4); if (me && g.sight) g.sight.hit(1, o); if (o === g.veh) this._say("starred", "Hit by a burst of stars!"); break;
+      case "fizz": this._sparkle(E.p, 8, 1.6); break;
+      case "kick-go": case "leap-go": if (BEASTS[id].rider) call(s, id, "grunt", 0.6, d); break;
+      case "kick": s.thump(7 * near); s.knock && s.knock(near); shake(0.9); this._bits(E.p, 9, 3.2); if (me && g.sight) g.sight.hit(2, o); if (o === g.veh) this._say("kicked", "Kicked! Stay away from its back feet."); break;
+      case "swish": whoosh(s, 0.8, d); break;
       case "off": whoosh(s, 0.8, d); if (me) g.feel.tap(0.4, true); break;
       case "claw": snap(s, 1, d); s.thump(4 * near); shake(0.8); this._bits(E.p, 14, 3.4); if (me && g.sight) g.sight.hit(2, o); if (o === g.veh) this._say("clawed", "It is on you!"); break;
       case "roar": call(s, id, "roar", 1.15, d); shake(0.5, true); break;
@@ -60,6 +70,10 @@ export class Hunt {
   }
   // Splinters and chips off whoever was hit
   _bits(p, n, up) { const g = this.g, k = g.settings.quality === "low" ? 0.5 : 1; if (!p || !g.parts) return; for (let i = 0; i < n * k; i++) { const c = R() < 0.5 ? 0.22 : 0.62; g.parts.emit(p[0] + (R() - 0.5), p[1] + 0.3 + R() * 0.5, p[2] + (R() - 0.5), (R() - 0.5) * up * 1.4, (0.3 + R() * 0.7) * up, (R() - 0.5) * up * 1.4, c, c, c * 1.04, 0.95, 0.04 + R() * 0.07, 0.6 + R() * 0.4, 9.8, 0.1); } }
+  // Gold dust that hangs a moment and winks out
+  _sparkle(p, n, up, v = null) { const g = this.g, k = g.settings.quality === "low" ? 0.5 : 1; if (!p || !g.parts) return; for (let i = 0; i < n * k; i++) { const w = R(), x = v ? v[0] * 0.3 : 0, z = v ? v[2] * 0.3 : 0; g.parts.emit(p[0] + (R() - 0.5) * 0.7, p[1] + (R() - 0.3) * 0.7, p[2] + (R() - 0.5) * 0.7, x + (R() - 0.5) * up * 1.5, (0.1 + R() * 0.7) * up, z + (R() - 0.5) * up * 1.5, 1, w < 0.3 ? 0.62 : 0.86, w < 0.3 ? 0.78 : w < 0.6 ? 0.42 : 0.9, 0.95, 0.035 + R() * 0.05, 0.5 + R() * 0.7, 1.4, 0); } }
+  // A horse's feet knock; and behind the princess at a gallop the gold dust flies.
+  _hooves(v, dt) { const g = this.g, T = v.tool, L = v.tracks, d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]); if (d > 60) return; const on = this.down || (this.down = new Map()), was = on.get(v) || []; const now = L.feet.map(f => f.on); now.forEach((q, i) => { if (q && was[i] === false) { const s = L.feet[i].surf; clop(g.sound, Math.min(1, 0.35 + v.speed / 16), s === ASPHALT || s === ROCK || s === ICE, d); } }); on.set(v, now); if (v.rig.id === "princess" && T.rush > 0 && (this.gold = (this.gold || 0) - dt) < 0) { this.gold = 0.03; const m = v.m; this._sparkle([v.p[0] + m[6] * 1.1, v.p[1] - 0.3 + R() * 0.9, v.p[2] + m[8] * 1.1], 2, 0.7, v.v); } }
   // A ring of dust that runs out from where the foot came down
   _ring(p, surf) { const g = this.g, c = g.view.pal.cls[surf] || [0.4, 0.35, 0.3], q = i => Math.pow(c[i], 0.45), n = g.settings.quality === "low" ? 14 : 34, mud = surf === MUD, dust = (SURFACES[surf] || {}).dust || 0; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R() * 0.2, s = 5 + R() * 3.5; if (i % 2 || mud) g.parts.emit(p[0] + Math.cos(a) * 0.5, p[1] + 0.1, p[2] + Math.sin(a) * 0.5, Math.cos(a) * s * 0.5, 2 + R() * 2.6, Math.sin(a) * s * 0.5, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8, 0.95, 0.05 + R() * 0.1, 0.9, 9.8, 0); else g.parts.emit(p[0] + Math.cos(a) * 0.6, p[1] + 0.12, p[2] + Math.sin(a) * 0.6, Math.cos(a) * s, 0.5 + R() * 0.6, Math.sin(a) * s, q(0), q(1), q(2), 0.14 + 0.2 * Math.min(1, dust), 0.6 + R() * 0.5, 1 + R() * 0.7, -0.1, 2.2); } }
   // After the physics, once a frame: how hurt each one is, its breath, and the shake dying away.
@@ -71,7 +85,7 @@ export class Hunt {
   }
   after(dt) {
     this._wake(dt);
-    const g = this.g; for (const v of this._all()) { const T = v.tool, c = this._car(v), h = c ? c.dmg.health / 100 : 1, was = this.hurt.get(v); T.hurt = 1 - h; const out = !!(c && c.dmg.dead); if (out !== T.out) { T.out = out; for (let i = 0; i < v.tracks.thrown.length; i++) v.tracks.thrown[i] = out; }
+    const g = this.g; for (const v of this._all()) { if (v.tool.B.rider) this._hooves(v, dt); const T = v.tool, c = this._car(v), h = c ? c.dmg.health / 100 : 1, was = this.hurt.get(v); T.hurt = 1 - h; const out = !!(c && c.dmg.dead); if (out !== T.out) { T.out = out; for (let i = 0; i < v.tracks.thrown.length; i++) v.tracks.thrown[i] = out; }
       if (was !== undefined && was - h > 0.07 || out && was > 0) { const d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]); if (this.t - (this.cry || -9) > 1.2) { this.cry = this.t; call(g.sound, v.rig.id, "pain", 0.8, d); } this.hurt.set(v, out ? 0 : h); } else if (was === undefined || h > was || was - h > 0.07) this.hurt.set(v, h); }
     if (this.breath) { const v = g.veh, sp = Math.hypot(v.v[0], v.v[2]); this.work = (this.work || 0) + (Math.min(1, sp / v.rig.vmax) - (this.work || 0)) * Math.min(1, dt * 0.35); if (g.paused || this.T && this.T.out) this.breath.hush(); else this.breath.step(dt, this.work); }
     this.jolt = Math.max(0, (this.jolt || 0) - dt * 3.2);
@@ -81,7 +95,8 @@ export class Hunt {
     buildBeast.eye = this.g.camera && this.g.camera.position; const g = this.g, T = this.T; if (this.jolt > 0.02 && g.camera) { const k = this.jolt * this.jolt * 0.14; g.camera.position.x += (R() - 0.5) * k; g.camera.position.y += (R() - 0.5) * k; } if (!this.sight || !T) return; const on = !g.done; g.sight = this.sight; const p = this.prey; this.sight.draw(on && !g.kid && p ? [p.p[0], p.p[1] - p.cgH + p.rig.roof * 0.6, p.p[2], p] : null, null, { on });
   }
   // The one big button of Kid controls: whatever there is to do about whoever is there
-  act() { const T = this.T; if (!T) return; const P = T._prey(6); if (P && P.z < 0 && this.go(T.moves[0].id)) return; if (P && T.moves[1] && this.go(T.moves[1].id)) return; for (const M of [...T.moves].reverse()) if (this.go(M.id)) return; }
+  act() { const T = this.T; if (!T) return; if (T.B.rider) { const A = T.near ? T._ahead(T.moves[0].reach) : null, B = T.near ? T._others().some(o => { const q = T._on(o, 0, 1.45); return q.gap < 1.2 && q.z > 0.3; }) : false; if (!A && B && this.go("kick")) return; for (const id of [T.moves[0].id, "leap", "sprint"]) if (this.go(id)) return; return; }
+    const P = T._prey(6); if (P && P.z < 0 && this.go(T.moves[0].id)) return; if (P && T.moves[1] && this.go(T.moves[1].id)) return; for (const M of [...T.moves].reverse()) if (this.go(M.id)) return; }
   tip(P, keys) { const W = BEASTS[this.g.rig.id].words, M = this.T.moves, L = P && [P.label("up"), P.label("down"), P.label("gas"), P.label("brake")]; return P ? "Left stick walks any way you push it, right stick looks. " + M.map((m, i) => L[i] + " " + m.name.toLowerCase()).join(", ") + "." : keys ? "W A S D walks, any direction; the arrow keys or a drag look round. " + M.map(m => m.code.slice(3) + " " + m.name.toLowerCase()).join(", ") + "." : "Left stick walks any way you push it. The right one looks round, or drag the screen. " + W.tip; }
   dispose() { if (this.breath) this.breath.dispose(); if (this.sight) this.sight.dispose(); this.sight = null; }
 }

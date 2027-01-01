@@ -522,7 +522,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .nosb.fireb.wait { box-shadow: 0 2px 6px rgba(0, 0, 0, .6); color: #d9c1b2; } .nosb.fireb.wait::before { background: conic-gradient(#b0582a var(--fill), rgba(255, 255, 255, .12) 0); }
 .fires { display: flex; align-items: flex-end; justify-content: flex-end; gap: 6px; flex: none; pointer-events: none !important; } .fires[hidden] { display: none; } .fires > * { pointer-events: auto; }
 .nosb.fireb b { font-size: 14px; letter-spacing: .01em; } .nosb.fireb.lesser { width: 58px; height: 58px; } .nosb.fireb.lesser b { font-size: 12px; } .nosb.fireb em { font: 600 9.5px/1 var(--display); font-style: normal; color: #ffc9a3; font-variant-numeric: tabular-nums; } .nosb.fireb.lesser i { font-size: 13px; letter-spacing: 0; color: #fff1e2; } .beast .nosb.fireb.lesser i { font: 600 9.5px/1 var(--display); color: #ffc9a3; } .nosb.fireb.down em { color: #2a0f08; } .nosb.fireb.down { background: radial-gradient(circle at 50% 40%, #ffe2b0 0, #ff8b3d 70%); color: #2a0f08; } .nosb.fireb.down i { color: #2a0f08; }
-.nosb.fireb kbd { position: absolute; top: -5px; left: -3px; padding: 2px 5px; border-radius: 4px; background: #14110d; color: var(--bone); font: 700 11px/1 var(--body); } .touch .nosb.fireb kbd:not(.pad-tag), body.pad .nosb.fireb kbd:not(.pad-tag) { display: none; } body.keys:not(.pad) .touch .nosb.fireb kbd { display: block; }
+.fires > .rounds { display: contents; } .nosb.formb { background: radial-gradient(circle at 50% 36%, #3a3d44 0, #0c0d0f 70%), #0c0d0f; color: #ffe3cf; box-shadow: 0 2px 6px rgba(0, 0, 0, .6), 0 0 12px rgba(208, 122, 68, .6); } .nosb.formb b { font-size: 12px; letter-spacing: 0; } .nosb.formb i { color: #eda877; } .nosb.formb::before { background: conic-gradient(#d07a44 var(--fill), rgba(255, 255, 255, .14) 0); }
+.nosb:is(.fireb, .formb) kbd { position: absolute; top: -5px; left: -3px; padding: 2px 5px; border-radius: 4px; background: #14110d; color: var(--bone); font: 700 11px/1 var(--body); } .touch .nosb:is(.fireb, .formb) kbd:not(.pad-tag), body.pad .nosb:is(.fireb, .formb) kbd:not(.pad-tag) { display: none; } body.keys:not(.pad) .touch .nosb:is(.fireb, .formb) kbd { display: block; }
 .gun-want.off::before { border-style: dashed; opacity: .6; }
 .gun-want, .gun-lay { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none !important; z-index: 1; } .gun-want[hidden], .gun-lay[hidden] { display: none; }
 .gun-want::before { content: ""; position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; box-shadow: 0 0 3px rgba(0, 0, 0, .8), inset 0 0 3px rgba(0, 0, 0, .8); } .gun-want.busy::before { border-width: 3px; border-color: #fff; } .gun-want.on::before { border-color: #ff6a3a; }
@@ -653,6 +654,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .hud-l, .touch .hud-r, .touch .hud-feet { display: contents; }
   .touch .shifter, .touch .nosb, .touch .gadgets, .touch .actions, .touch .dash, .touch .dash-show, .touch .steer, .touch .pedals { margin-top: 6px; align-self: end; }
   .touch .nosb { grid-area: nos; justify-self: end; } .touch .fires { grid-row: nos; grid-column: 1 / -1; justify-self: end; align-self: end; } .touch .fires .nosb { margin: 6px 0 0; } .touch .gadgets { grid-area: gad; } .touch .actions { grid-area: acts; } .touch .pedals { grid-area: pedals; }
+  .touch .lightk { grid-row: 2; grid-column: 1 / -1; }      /* the lights key of a hunt: over the row with nitrous, or a weapon's keys */
   .touch .sling-keys { grid-area: pedals; align-self: end; margin-top: 6px; }      /* Kestrel's keys (js/sling-play.js) */
   /* his are taller than pedals: the row of keys goes beside them, over the stick, and not across him */
   #hud.touch.is-sling { grid-template-rows: auto minmax(0, 1fr) repeat(5, auto); grid-template-areas: "top top top top" ". . . ." "shift shift shift nos" "gad gad gad gad" "dash dash dash dash" "acts acts pedals pedals" "steer steer pedals pedals"; }
@@ -1031,7 +1033,7 @@ button.side-key { appearance: none; min-height: 44px; cursor: pointer; touch-act
 .replay .key { position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(5.5vh + 14px + var(--safe-b)); min-height: 44px; min-width: 76px; }
 .replay .key { background: rgba(20, 18, 16, .88); color: var(--bone); border-color: rgba(255, 255, 255, .28); }
 /* ---- the police chase (js/heist.js): the radar, the heat and what to do now, where the trail's progress box stands otherwise */
-.is-chase .trailbox { display: none !important; }
+.is-chase .trailbox, .no-hunt { display: none !important; }
 .chasebar { display: flex; align-items: center; gap: 9px; padding: 5px 11px 5px 5px; }
 .chasebar .c-radar { width: 84px; height: 84px; flex: none; display: block; }
 .chasebar .c-read { display: flex; flex-direction: column; gap: 6px; width: 148px; min-width: 0; }
@@ -1042,3 +1044,13 @@ button.side-key { appearance: none; min-height: 44px; cursor: pointer; touch-act
 .chasebar[data-now="bust"] .c-meter i { background: #ff5a44; } .chasebar[data-now="bust"] .c-line { color: #ffb3a8; } .chasebar[data-now="cool"] .c-meter i { background: #6fc3ff; } .chasebar[data-now="lose"] .c-meter i { background: #6fc3ff; }
 @media (orientation: portrait) and (max-width: 600px) { .touch .chasebar .c-radar { width: 76px; height: 76px; } .touch .chasebar .c-read { width: 92px; } .touch .chasebar .c-line { font-size: 13px; } }
 @media (orientation: landscape) and (max-height: 520px) { .touch .chasebar { padding: 3px 9px 3px 3px; } .touch .chasebar .c-radar { width: 70px; height: 70px; } .touch .chasebar .c-read { width: 122px; gap: 4px; } .touch .chasebar .c-line { font-size: 12px; } }
+
+/* the space ranger's keys (js/ranger-play.js): the laser over Up, Boost over Down, where the pedals would be */
+.ranger-keys { display: grid; grid-template-columns: repeat(2, auto); gap: 6px; justify-self: end; align-items: end; justify-items: center; margin-left: auto; pointer-events: auto; touch-action: none; }
+.ranger-keys > button { width: 72px; height: 54px; border: 1px solid rgba(120, 236, 226, .5); border-radius: 16px; background: rgba(13, 30, 34, .82); color: #eafffc; font: 700 15px/1 var(--display); touch-action: none; user-select: none; -webkit-user-select: none; }
+.ranger-keys > .r-jump { height: 62px; background: rgba(176, 104, 8, .92); border-color: #ffd28a; color: #fff; font-size: 17px; } .ranger-keys > .r-down { height: 62px; } .ranger-keys > .r-down.idle { opacity: .5; }
+.ranger-keys > button.down, .ranger-keys > button.on { filter: brightness(1.5); } .ranger-keys > button.on { box-shadow: 0 0 0 2px #6df0e4; }
+.ranger-keys { grid-template-areas: "say say" "boost fire" "down jump"; } .ranger-keys > .r-boost { grid-area: boost; } .ranger-keys > .r-down { grid-area: down; } .ranger-keys > .r-jump { grid-area: jump; } #hud.touch .ranger-keys > .fires { grid-area: fire; justify-self: center; margin: 0; }
+#hud .ranger-keys .fires .nosb { width: 72px; height: 72px; margin: 0; } .ranger-keys > .ranger-status { grid-area: say; position: static; transform: none; justify-self: end; }
+.ranger-status { position: absolute; bottom: calc(5% + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); padding: 5px 10px; border-radius: 10px; background: rgba(13, 24, 28, .8); color: #fff; font: 600 13px/1 var(--display); font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 520px) { .ranger-keys > button, .ranger-keys > .r-jump, .ranger-keys > .r-down { height: 46px; width: 66px; } #hud .ranger-keys .fires .nosb { width: 60px; height: 60px; } .ranger-status { bottom: 2%; } }
