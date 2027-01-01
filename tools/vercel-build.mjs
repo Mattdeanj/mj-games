@@ -79,7 +79,7 @@ for (const part of ["index.html", "manifest.webmanifest", "css", "js", "vendor",
 }
 await pack(rhOut);
 edit("client/games/rig-hero/index.html", (t) => {
-  t = swap(t, '<link rel="manifest"', '<meta name="rh-server" content="' + RIG_SERVER + '" />\n    <link rel="manifest"', "Rig Hero manifest link");
+  t = swap(t, '<link rel="manifest"', '<meta name="rh-server" content="' + RIG_SERVER + '" />\n    <meta name="rh-offline" content="/offline-files.json" />\n    <link rel="manifest"', "Rig Hero manifest link");
   return swap(t, "</body>", "  " + register + "\n  </body>", "Rig Hero </body>");
 });
 const rigTab = (t, href, what) => {

@@ -59,6 +59,14 @@ try {
   await open(true); stale = {}; now.splice(0, 1, "code 3"); now.splice(2, 1, "truck 3");
   v = await open(); assert.deepEqual(v.got, now, "a stale copy was kept under the new fingerprint"); console.log("ok   a stale copy of a changed file is not kept as the new one");
 
+  // A page asks for one file by name ("Play offline" in Rig Hero). And a file saved ahead of time that an update has changed: until the new one
+  // is here the older one stays, so it still opens with no connection; then only the new one is kept.
+  {
+    write("game/models/trip.glb", "trip 1"); build(); const save = (page, f) => page.evaluate((f) => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = (e) => ok(e.data); navigator.serviceWorker.controller.postMessage({ save: f }, [c.port2]); }), f), text = (page) => page.evaluate(async () => (await fetch("models/trip.glb")).text()), prints = (page) => page.evaluate(async () => (await (await caches.open("mj-files")).keys()).filter((r) => r.url.includes("trip.glb")).length);
+    let { page } = await open(true); assert.equal(await save(page, "/game/models/trip.glb"), "saved"); assert.equal(await save(page, "/game/nothing.glb"), "gone"); await page.close();
+    write("game/models/trip.glb", "trip 2"); build(); ({ page } = await open(true)); await page.waitForTimeout(600); assert.equal(await prints(page), 1); online = false; server.closeAllConnections(); assert.equal(await text(page), "trip 1"); assert.equal(await save(page, "/game/models/trip.glb"), "failed"); await page.close();
+    online = true; ({ page } = await open(true)); assert.equal(await save(page, "/game/models/trip.glb"), "saved"); assert.equal(await text(page), "trip 2"); await page.close(); ({ page } = await open(true)); await page.waitForTimeout(600); assert.equal(await prints(page), 1); await page.close(); console.log("ok   one file asked for by name; an older copy stays until the new one is here");
+  }
   // A phone that still has the first worker (before 2026-12-26), which answered from a whole saved copy of its version.
   await context.close();      // its open pages would ask for files too
   const RH = "client/games/rig-hero/", second = await browser.newContext(), at = "http://localhost:" + server.address().port + "/" + RH;
