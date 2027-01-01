@@ -3,6 +3,7 @@
 // key that can be pressed. The same seed presses the same keys as far as the clock allows. Ends "Taps check passed."
 // With a list of drives, seed 1 plays the first, seed 2 the second and so on, and a player who has left for the menus is soon put back
 // in the drive: "chase:k23:aston-db5" is a heist, "race:k5:toyota-supra", "derby:k4:", "hunted:k98:", "jobs:t10:", ":t10:" a plain trail.
+// MENU=race (crawl, derby, heist) keeps to that menu: a drive that starts is left, and another menu is turned back from.
 // KEYS=1 is the same player at a computer: two taps in three are a key of the keyboard instead, some of them held down.
 import { serve } from "./serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw, s = await serve();
@@ -14,7 +15,9 @@ await Promise.all(seeds.map(async seed => {
   const say = t => bad.push("seed " + seed + " after " + log.length + ": " + t + "\n      " + log.slice(-12).join(" > ")); page.on("dialog", d => d.dismiss()); page.on("pageerror", e => say(e.message + " " + (e.stack || "").split("\n").slice(1, 3).join(" "))); page.on("console", m => { if (m.type() === "error" && !/GL Driver|ERR_|Failed to load resource|WebSocket/.test(m.text())) say(m.text().slice(0, 300)); });
   await page.addInitScript(() => { if (location.protocol !== "about:" && !localStorage.getItem("rig-hero-v1")) localStorage.setItem("rig-hero-v1", JSON.stringify({ settings: { look: 2, quality: "low", voice: false } })); }); await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh && window.__rh.state === "menu", null, { timeout: 60000 }); await page.evaluate(() => { if (window.RH_OPENING) RH_OPENING.end(); });
   const D = drivesOf.length && drivesOf[(seed - 1) % drivesOf.length], cdp = await page.context().newCDPSession(page), go = () => page.evaluate(([mode, map, rig]) => { const a = window.__rh; if (a.game) a.quit(); if (rig) a.save.rig = rig; if (a._derbySave) a._derbySave(); a.mode = mode; a.place = { chase: "heist", hunted: "crawl", race: "race", derby: "derby" }[mode] || "crawl"; a.drive(map); }, D); let away = 0; if (D) await go();
+  const MENU = process.env.MENU && process.env.MENU.split("+")[(seed - 1) % process.env.MENU.split("+").length]; let strayed = 0; if (MENU) await page.evaluate(m => window.__rh.goTo(m), MENU);
   for (let k = 0; k < N; k++) {
+    if (MENU && await page.evaluate(m => { const A = window.__rh; return A && !A._loading && (!!A.game || A.place !== m); }, MENU).catch(() => false) && ++strayed > 3) { strayed = 0; log.push("back to " + MENU); await page.evaluate(m => { const A = window.__rh; if (A.game) A.quit(); A.goTo(m); }, MENU); }
     const d = R(); if (d < 0.02) { turned = !turned; log.push("turn"); await page.setViewportSize(turned ? side : up).catch(() => {}); continue; } if (d < 0.05) { log.push("Back"); await page.evaluate(() => history.back()).catch(() => {}); await page.waitForTimeout(200); if (!/rig-hero/.test(page.url())) { await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh && window.__rh.state === "menu"); } continue; }
     if (process.env.KEYS && R() < 0.67) {
       const busy = await page.evaluate(() => !!window.__rh._loading).catch(() => true); if (busy) { await page.waitForTimeout(400); still += 400; if (still > 90000) { say("still loading after 90 s"); break; } k -= 0.7; continue; } still = 0;
