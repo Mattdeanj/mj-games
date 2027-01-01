@@ -19,6 +19,10 @@ export const rnd = seed => { let s = (seed >>> 0) || 1; return () => { s = (s + 
 
 // ---------------------------------------------------------------- the streets
 // Every corner and junction is a point; `D` after field(): how far each is from the target by road, `to`: the next point on the way there.
+// The streets a job is laid out on, the same in the menu (which has no walls to go by) as in the city. In Boston that is this side of the river:
+// a fence stands across the bridge to Charlestown, so neither the police nor a planned way could get over it.
+export function townRoads(data) { const R = new Roads(data.streets); if (!(data.sights || []).some(s => s[0] === "Bunker Hill Monument")) return R; R.edges = R.edges.filter(e => Math.min(R.z[e.a], R.z[e.b]) > RIVER); R.adj.forEach((A, i) => { for (let k = A.length - 2; k >= 0; k -= 2) if (!(Math.min(R.z[i], R.z[A[k]]) > RIVER)) A.splice(k, 2); }); R._net(); return R; }
+const RIVER = -1515;
 export class Roads {
   constructor(streets, least = 5.4) {
     const at = new Map(), X = [], Z = [], adj = [], E = this.edges = [];
@@ -55,7 +59,7 @@ export class Roads {
   // The nearest street to a spot: { e, u (0 at a, 1 at b), x, z, d }. `way`: a heading, and the streets that run that way are preferred.
   near(x, z, way = null) {
     const cx = Math.floor(x / 32), cz = Math.floor(z / 32); let best = null, bd = Infinity;
-    for (let r = 0; r < 12; r++) {
+    for (let r = 0; r < (best ? 12 : 160) && this.edges.length; r++) {      // (on and on until there is one: across the river in Boston there is none for a long way)
       if (best && (r - 1) * 32 > bd) break;
       for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const c = this.grid.get(KEY(cx + i, cz + j)); if (!c) continue;
         for (const k of c) { const e = this.edges[k], ax = this.x[e.a], az = this.z[e.a], dx = this.x[e.b] - ax, dz = this.z[e.b] - az, u = clamp(((x - ax) * dx + (z - az) * dz) / (e.len * e.len), 0, 1), px = ax + dx * u, pz = az + dz * u, d = Math.hypot(px - x, pz - z), q = d + (way ? 9 * (1 - Math.abs(way[0] * dx + way[1] * dz) / e.len) : 0); if (q < bd) { bd = q; best = { e, u, x: px, z: pz, d }; } } }
@@ -184,7 +188,7 @@ export class Chase {
   //   job, gadget, crew (ids, js/heist-jobs.js), habits (what the detective knows), plan: { door, exit, swap, second } (the planning table) }
   constructor(o) {
     Object.assign(this, { city: o.city, world: o.world, me: o.me, tell: o.say || (() => {}), safe: !!o.safe, most: o.most || 5, plan: Object.assign({ door: 1, exit: 0, swap: -1, second: "" }, o.plan) }); this.L = POLICE_LEVELS[o.level] || POLICE_LEVELS.medium; this.seed = o.seed || 1 + Math.floor(Math.random() * 1e6); this.R = rnd(this.seed);
-    this.sights = (o.data.sights || []).map(s => ({ name: s[0], x: s[1], z: s[2] })); this.jobId = o.job || "bank"; this.lay = o.lay || layout(new Roads(o.data.streets), this.sights, this.jobId, this.seed); this.roads = new Roads(o.data.streets); this.roads.clear(o.city, o.world);
+    this.sights = (o.data.sights || []).map(s => ({ name: s[0], x: s[1], z: s[2] })); this.jobId = o.job || "bank"; this.lay = o.lay || layout(townRoads(o.data), this.sights, this.jobId, this.seed); this.roads = new Roads(o.data.streets); this.roads.clear(o.city, o.world);
     this.state = "go"; this.t = 0; this.heat = 0; this.top = 0; this.take = 0; this.bars = 0; this.cool = 0; this.bust = 0; this.cops = []; this.mates = []; this.blocks = []; this.wrecks = 0; this.hits = 0; this.pace = 20; this.fast = 0; this.unseen = 0; this.calls = []; this.blockT = 14; this.chop = null; this.chopT = 0; this.spiked = 0; this.known = { x: 0, z: 0, y: 0, vx: 0, vz: 0, v: 0, fx: 0, fz: -1, r: 1, L: 4.5 }; this.fieldT = 0; this._w = []; this.entry = 0; this.lostAt = 0; this.escaped = 0;
     this.used = {}; this.bonus = 0; this.masked = 0; this.tip = null; this.clouds = []; this.tacks = []; this.oil = this.world.spill = []; this.jam = 0; this.gadget = GADGETS[o.gadget] || GADGETS.none; this.shots = this.gadget.n; this.hold = 0; this.puff = 0; this.crew = (o.crew || []).slice(); this.quill = new Quill(this, o.habits); this.posse = this.friends = () => []; this.along = along; this.steerTo = steerTo;
     this.ways = new Ways(this, this.lay, this.plan); this.job = makeJob(this, this._stand(this.lay)); const D = this.lay.doors[this.plan.door]; this.late = D ? D.late || 0 : 0;

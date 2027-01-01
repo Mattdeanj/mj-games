@@ -6,7 +6,7 @@ import { btn, el, icon } from "./menu-parts.js";
 import { fmtTime } from "./hud.js";
 import { CREW, GADGETS, jobOf, JOBS, learned, LEVEL_PAY, mostOf, QUILL, remember, TRICKS } from "./heist-jobs.js";
 import { DOORS, layout } from "./heist-ways.js";
-import { Roads } from "./heist-core.js";
+import { townRoads } from "./heist-core.js";
 import { CITIES, money } from "./heist.js";
 import { sign } from "./heist-props.js";
 import { POLICE_LEVELS } from "./police.js";
@@ -51,7 +51,7 @@ export function jobScreen(app) {
 
 // ---------------------------------------------------------------- the planning table
 const towns = new Map(), HERE = new URL("../data/", import.meta.url);
-function town(id) { let p = towns.get(id); if (!p) { p = fetch(new URL(id + "/city.json", HERE).href).then(r => { if (!r.ok) throw new Error("city " + r.status); return r.json(); }).then(d => ({ d, roads: new Roads(d.streets), sights: d.sights.map(s => ({ name: s[0], x: s[1], z: s[2] })) })); towns.set(id, p); p.catch(() => towns.delete(id)); } return p; }
+function town(id) { let p = towns.get(id); if (!p) { p = fetch(new URL(id + "/city.json", HERE).href).then(r => { if (!r.ok) throw new Error("city " + r.status); return r.json(); }).then(d => ({ d, roads: townRoads(d), sights: d.sights.map(s => ({ name: s[0], x: s[1], z: s[2] })) })); towns.set(id, p); p.catch(() => towns.delete(id)); } return p; }
 export const warmTown = app => { if (!(navigator.connection && navigator.connection.saveData)) town(heistSave(app).city).catch(() => {}); };
 // the way between two places by the streets, for the dotted line
 function way(R, a, b) { const q = R.near(a.x, a.z); if (!q) return []; R.field(b.x, b.z, 4000); let k = R.D[q.e.a] < R.D[q.e.b] ? q.e.a : q.e.b; const P = [[a.x, a.z]]; for (let n = 0; n < 500 && k >= 0; n++) { P.push([R.x[k], R.z[k]]); k = R.to[k]; } P.push([b.x, b.z]); return P; }
