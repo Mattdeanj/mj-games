@@ -8,6 +8,7 @@
 import { ROCK, MUD, ICE, ASPHALT, BED, GRAVEL, SAND } from "./surfaces.js";
 import { crash, local, turnIn } from "./derby-core.js";
 
+export const PIT = [38, 25, 13];                 // the pit: half its length, half its width, the round of its corners, m
 const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t), TAU = Math.PI * 2;
 function interp(K, t) { const n = K.length; if (t <= K[0][0] || t >= K[n - 1][0]) return 0; for (let i = 1; i < n; i++) if (t <= K[i][0]) { const a = K[i - 1], b = K[i]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0] || 1); } return 0; }
 // an old car, from the side and across (as in js/arena.js)

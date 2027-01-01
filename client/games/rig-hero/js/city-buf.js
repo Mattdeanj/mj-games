@@ -4,6 +4,51 @@ import * as THREE from "../vendor/three.module.min.js";
 // (the kind of building a roof counts as, for the shader: no windows)
 export const STYLE_ROOF = 7;
 
+// Which way a town's faces look, in 4 bytes a corner and not 12: half a degree is fine enough for walls, kerbs and paint, and a big
+// town holds these numbers twice (here and on the graphics chip).
+// Its colours are kept in 8 bytes, not 12, in steps too small to see.
+export function slim(g) {
+  slimColor(g); const N = g.attributes.normal; if (!N || !(N.array instanceof Float32Array) || N.isInterleavedBufferAttribute) return g;
+  const A = N.array, n = N.count, d = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) d[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, A[i * 3 + k])) * 127);
+  g.setAttribute("normal", new THREE.BufferAttribute(d, 4, true)); return g;
+}
+
+// A colour a corner in steps of 1/65535, four numbers wide so that each starts on a whole word as the chip wants it (the fourth is
+// not used). Colours brighter than white stay as they are.
+export function slimColor(g) {
+  const C = g.attributes.color; if (!C || C.itemSize !== 3 || !(C.array instanceof Float32Array) || C.isInterleavedBufferAttribute) return g;
+  const A = C.array, n = C.count; for (let i = 0; i < A.length; i++) if (!(A[i] >= 0 && A[i] <= 1)) return g;
+  const d = new Uint16Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) d[i * 4 + k] = Math.round(A[i * 3 + k] * 65535);
+  g.setAttribute("color", new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(d, 4), 3, 0, true)); return g;
+}
+// Corners that are alike in every way are kept once and the triangles say which they use. A list of loose triangles holds each corner of
+// a pavement or a kerb two to six times. Returns the same shape; one that would not come out smaller is left as it is.
+export function weld(g) {
+  const n = g.attributes.position.count; if (g.index || n < 12) return g;
+  const names = Object.keys(g.attributes), W = [];      // every attribute as whole words, to compare and to copy
+  for (const k of names) { const A = g.attributes[k], a = A.isInterleavedBufferAttribute ? A.data.array : A.array, w = (A.isInterleavedBufferAttribute ? A.data.stride : A.itemSize) * a.BYTES_PER_ELEMENT / 4; if (w % 1 || a.byteOffset % 4) return g; W.push({ k, A, a, w, v: new Int32Array(a.buffer, a.byteOffset, n * w) }); }
+  let size = 1; while (size < n * 1.6) size *= 2; const at = new Int32Array(size).fill(-1), from = new Int32Array(n), idx = new Uint32Array(n); let m = 0;
+  for (let i = 0; i < n; i++) {
+    let h = 17; for (const { v, w } of W) for (let c = 0; c < w; c++) { h = Math.imul(h ^ v[i * w + c], 0x9e3779b1); h ^= h >>> 15; }
+    for (let s = h & (size - 1); ; s = (s + 1) & (size - 1)) {
+      const j = at[s]; if (j < 0) { at[s] = m; from[m] = i; idx[i] = m++; break; }
+      const o = from[j]; let same = true; for (const { v, w } of W) { for (let c = 0; c < w; c++) if (v[i * w + c] !== v[o * w + c]) { same = false; break; } if (!same) break; }
+      if (same) { idx[i] = j; break; }
+    }
+  }
+  const each = W.reduce((s, q) => s + q.w * 4, 0), list = m < 65536 ? new Uint16Array(idx) : idx; if (m * each + list.byteLength > n * each * 0.95) return g;
+  for (const { k, A, a, w, v } of W) {
+    const d = new Int32Array(m * w); for (let j = 0; j < m; j++) for (let c = 0; c < w; c++) d[j * w + c] = v[from[j] * w + c]; const b = new a.constructor(d.buffer);
+    g.setAttribute(k, A.isInterleavedBufferAttribute ? new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(b, A.data.stride), A.itemSize, A.offset, A.normalized) : new THREE.BufferAttribute(b, A.itemSize, A.normalized));
+  }
+  g.setIndex(new THREE.BufferAttribute(list, 1)); return g;
+}
+// The corners v0 to v1 of an attribute, on their own, however it is kept.
+export function cut(A, v0, v1) {
+  if (A.isInterleavedBufferAttribute) { const w = A.data.stride; return new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(A.data.array.slice(v0 * w, v1 * w), w), A.itemSize, A.offset, A.normalized); }
+  return new THREE.BufferAttribute(A.array.slice(v0 * A.itemSize, v1 * A.itemSize), A.itemSize, A.normalized);
+}
+
 export class Buf {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.s = []; this.h = 0; }      // h: height of the wall being added, for the shader
   // one triangle, turned to face `want` (wx, wy, wz)

@@ -39,7 +39,8 @@ import { Heist } from "./heist.js";
 import { Hunted, seedOf } from "./hunted.js";
 import { Race, RESET_HOLD, SPOT_HOLD } from "./race.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
-import { PIT, HUNT, HEISTS, groundOf } from "./net.js";
+import { PIT, HUNT, groundOf } from "./net.js";
+import { CITIES, HEISTS } from "./heist-cities.js";
 import { RoomHeist } from "./heist-net.js";
 import { tripLevel } from "./link.js";
 import { Pace } from "./pace.js";
@@ -158,7 +159,7 @@ export class Game {
     this.cruise = !!app.cruise && !net && !app.seat && !mode;      // free drive (js/events.js): no clock, no rivals, no finish
     this.jobsMode = mode === "jobs";      // recovery jobs (js/recovery-jobs.js): the stuck rig takes the convoy rig's place
     this.raceSetup = mode === "race" && app.raceSetup ? app.main.raceSetup(!!app.seat) : null;      // racing (js/race.js): the rivals take the convoy rig's place
-    this.heistSetup = mode === "chase" && (trailId === "k20" || trailId === "k21") && !net && !app.seat && app.heistSetup ? app.heistSetup() : net && HEISTS[trailId] && app.heistSetup ? { ...app.heistSetup(), seed: seedOf(net.code || "", net.leg | 0), crew: [], back: null } : null;      // the police chase (js/heist.js), in a city
+    this.heistSetup = mode === "chase" && CITIES[trailId] && !net && !app.seat && app.heistSetup ? app.heistSetup() : net && HEISTS[trailId] && app.heistSetup ? { ...app.heistSetup(), seed: seedOf(net.code || "", net.leg | 0), back: null } : null;      // the police chase (js/heist.js), in a city
     this.huntSetup = trailId === HUNT ? { level: "medium", ...(app.huntSetup ? app.huntSetup() : {}), seed: net ? seedOf(net.code || "", net.leg | 0) : 1 + Math.floor(Math.random() * 9999) } : null;      // Hunted (js/hunted.js): night on the mud road, with a T-Rex after you
     this.derbySetup = pit ? { cars: [], level: "medium", weapons: true, seed: 1 } : mode === "derby" && trailId === "k4" && !net && app.derbySetup ? app.derbySetup() : null;      // the demolition derby (js/derby.js), in a pit on the arena's ground
     this.convoyGear = app.convoyGear && RIG[convoyId] && app.convoyGear() ? new Set([...app.convoyGear(), ...(RIG[convoyId].comes || [])]) : null;                                  // the convoy rig's own gear and mods, when it has been given any
@@ -204,12 +205,12 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 90000);
     // the arena is a night show under its lights unless a time of day has been chosen in Settings
     const [tod, weather] = this._hour();
-    this.sky = buildSky(scene, r, meta.biome, tod, weather, this.settings.quality === "low");
+    this.sky = buildSky(scene, r, meta.sky || meta.biome, tod, weather, this.settings.quality === "low");
     if (this.settings.quality === "high") this.between = new Between();
-    if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.biome, CALM, +this.app.params.get("clouds") || (POCKET ? 1024 : 2048));
+    if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.sky || meta.biome, CALM, +this.app.params.get("clouds") || (POCKET ? 1024 : 2048));
     this._fall();
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(4096); { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
-    if (this.settings.quality === "medium") { const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(4096, 4096, Object.assign(near, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm): 96 MB, not 128, and the shadows it draws are the same
+    if (this.settings.quality === "medium") { const near = { format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(4096, 4096, Object.assign(near, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm) and holding the same 16 bits (js/sun-cascade.js): 64 MB, not 128, and the shadows it draws are the same
     NATURAL.value = this.settings.quality === "high" ? 1 : 0; r.toneMappingExposure = this.settings.quality === "high" ? 1.0 : 0.82;
     if (this.settings.quality === "high") { this.cascade = new SunCascade(scene, this.sky); this._bright(); }      // more sun and less sky than the other settings: the shade under things is drawn here, so it need not be faked
     this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0", this.settings.quality === "low", this.settings.quality === "high");
@@ -425,7 +426,7 @@ export class Game {
   start(quiet) {
     this.running = true; this.last = performance.now();
     const m = this.world.meta; this.setKid(!!this.settings.kid); if (quiet) return void requestAnimationFrame(this._frame);
-    if (this.race && this.race.setup) { this.race.begin(); this.hud.flash("Race · " + m.name, "Lights, then go. First to the finish " + (this.race.fin >= (this.world.finishS || this.world.length) - 9 ? (m.paved && m.paved.loop ? "at the end of the lap" : m.paved ? "at the end of the road" : "at the end of the trail") : "gate, " + miles(this.race.fin - (this.world.startS || 0), { long: true }) + " on")); }
+    if (this.race && this.race.setup) { this.race.begin(); this.hud.flash("Race · " + m.name, "Lights, then go. " + (this.race.road ? this.race.laps + " laps, first over the line." : "First to the finish " + (this.race.fin >= (this.world.finishS || this.world.length) - 9 ? (m.paved && m.paved.loop ? "at the end of the lap" : m.paved ? "at the end of the road" : "at the end of the trail") : "gate, " + miles(this.race.fin - (this.world.startS || 0), { long: true }) + " on"))); }
     else if (this.heist) this.heist.begin(); else if (this.hunted) this.hunted.begin();
     else if (this.jobs) this.hud.flash(this.net ? "Recovery jobs together" : "Recovery jobs", m.name + " · " + this.jobs.list.length + (this.jobs.list.length > 1 ? " rigs to pull out" : " rig to pull out"));
     else if (this.derby) { if (!this.net) this.hud.flash("Demolition derby", this.derby.slogan); }
@@ -520,11 +521,12 @@ export class Game {
     this.pi = w.stayOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); let off = this.offRoad = w.nd;
     if (w.cut) { this.obCut = true; this.skipped = true; }      // it drove on past a loop of the route: what stands in the loop was not driven
     if (off < 30 || this.play) this.s = w.ns;
-    if (this.cruise && w.meta.paved && w.meta.paved.loop && off < 30) { const o = w.pathAt(this.s, this._co || (this._co = {})), on = Math.sin(v.heading()) * o.hx - Math.cos(v.heading()) * o.hz; const L = w.lapL || w.length, to = s => { this.s = Math.max(0, Math.min(w.length, s)); this.pi = 0; while (this.pi < w.ps.length - 1 && w.ps[this.pi] < this.s) this.pi++; }; if (this.s > w.length - 5 && on > 0) { to(this.s - L); this.secNext = 0; } else if (this.s < 3 && on < 0 && v.fwdSpeed > 0.5) to(this.s + L); }      // free drive: round and round, either way
+    if (this.cruise && w.meta.paved && w.meta.paved.loop && off < 30) { const o = w.pathAt(this.s, this._co || (this._co = {})), on = Math.sin(v.heading()) * o.hx - Math.cos(v.heading()) * o.hz; const L = w.lapL || w.length, to = s => this.along(s); if (this.s > w.length - 5 && on > 0) { to(this.s - L); this.secNext = 0; } else if (this.s < 3 && on < 0 && v.fwdSpeed > 0.5) to(this.s + L); }      // free drive: round and round, either way
+    if (this.race && this.race.road) this.race.around();
     // turned round and driving the trail back: how far, up to BACK_M (Back to trail then sets the rig down facing that way)
     if (off < 8 && !this.play && v.fwdSpeed > 0.5) { const o = w.pathAt(this.s, this._bo || (this._bo = {})), h = v.heading(), on = Math.sin(h) * o.hx - Math.cos(h) * o.hz; if (Math.abs(on) > 0.5) this.backM = Math.max(0, Math.min(BACK_M, this.backM - Math.sign(on) * v.fwdSpeed * dt)); }
     if (w.pit) { const o = this._pitS(); if (o >= 0) { this.s = o; this.pi = Math.min(w.px.length - 1, Math.round(o / w.meta.pathStep)); off = 0; } }
-    if (w.meta.roam) w.roam(this.convoy ? [[this.veh.p[0], this.veh.p[2]], [this.convoy.veh.p[0], this.convoy.veh.p[2]]] : [[this.veh.p[0], this.veh.p[2]]]); else w.want(this.s);
+    w.nap(); if (w.meta.roam) w.roam(this.convoy ? [[this.veh.p[0], this.veh.p[2]], [this.convoy.veh.p[0], this.convoy.veh.p[2]]] : [[this.veh.p[0], this.veh.p[2]]]); else w.want(this.s);
     // a circuit: name each part of the lap as the rig comes into it
     if (w.sections && !this.heist && !this.done && !brawl) { const i = this.secNext || 0, q = w.sections[i]; if (q && this.s >= q.s0 - 5) { this.secNext = i + 1; if (this.cruise) this.hud.flash(q.name, ""); else if (i && !this.rally) { const sp = this._split(i - 1); this.hud.flash(q.name, sp.indexOf("vs best") > 0 ? sp.slice(3) : "Part " + (i + 1) + " of " + w.sections.length + sp); } } }
     // the body on the rock: for the sound, the marks and how cleanly an obstacle was driven (rub.js)
@@ -566,7 +568,7 @@ export class Game {
     if (this.rally && !brawl) this.rally.update(dt);
     if (this.drag) { if (!brawl) this.drag.update(dt); }
     else if (this.arena) this.arena.update(dt);
-    else if (!this.done && !brawl && !this.play && !this.heist && !this.hunted && !this.cruise && this.s >= (this.race && this.race.finish || w.finishS)) this._finish();
+    else if (!this.done && !brawl && !this.play && !this.heist && !this.hunted && !this.cruise && (this.race && this.race.road ? this.race.at >= this.race.fin - 1e-6 : this.s >= (this.race && this.race.finish || w.finishS))) this._finish();
     // the ground under the hands (feel.js): a controller if there is one in use, else a phone that can vibrate
     this.feel.quiet = !!(this.input.pads && this.input.pads.connected) || !!this.done;
     this.feel.step(v, dt, !v.ev && v.rpm > 0.985 && Math.abs(inp.drive) > 0.5);
@@ -1272,7 +1274,7 @@ export class Game {
     for (const a of mine) { let d = 0; if (all.length > 1) for (const b of all) if (b !== a) d = Math.max(d, draftOf(a, b)); a.draft += (d - a.draft) * Math.min(1, dt * 4); }
     if (this.veh.draft > 0.45 && !this._draftSaid) { this._draftSaid = true; this.hud.tip("In the draft: less air to push, and less on the wings.", 3); }
   }
-  nextCamera() { this.setCamera(VIEW_ORDER[(VIEW_ORDER.indexOf(this.cam) + 1) % VIEW_ORDER.length]); }
+  nextCamera() { if (this.heist && this.heist.visit && this.heist.visit.next()) return; this.setCamera(VIEW_ORDER[(VIEW_ORDER.indexOf(this.cam) + 1) % VIEW_ORDER.length]); }
   setCamera(n) { this.cam = n; this.orbit = 0; this.camPitch = 0; this.hud.say(VIEWS[n].name + " view", 2); }
   centreCamera() { if (this.roams) this.camYaw = this.veh.heading(); else if (!this.orbit && !this.camPitch) return; this.orbit = 0; this.camPitch = 0; this.hud.say("View centred", 2); }
   get canTurn() { const V = VIEWS[this.cam]; return !!(V.orbit || V.look); }
@@ -1294,7 +1296,7 @@ export class Game {
     if (this.paused) return;
     if (this.sight && this.sight.code(code)) return;      // a weapon's key (js/crosshair.js)
     const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
-      KeyQ: () => !this.play && this.toggleRearSteer && this.toggleRearSteer(), KeyE: () => this.rig.morph ? this.forms.press() : this.ejectPod(), Digit0: () => this.toggleNight(), Digit4: () => this.cycleAids(), Digit5: () => this.toggleLaunch(), KeyG: () => this.gear.has("nitrous") ? this.useGear("nitrous") : this.hud.showDash(), Digit7: () => this.hud.showDash(), KeyL: () => this.jumpToConvoy(), Digit6: () => this.regroup && this.regroup.press(), Enter: () => { if (document.activeElement && document.activeElement.tagName === "BUTTON") return; if (this.check && this.check.open) this.check.answer(1); else if (this.drag && !this.kid && !this.drag.racing()) this.drag.press(); }, KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.net ? this.pressVoice() : this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry(), KeyI: () => this.hud.shifter.toggle(), Period: () => this.hud.shifter.by(1), Comma: () => this.hud.shifter.by(-1) };
+      KeyQ: () => !this.play && this.toggleRearSteer && this.toggleRearSteer(), KeyE: () => this.rig.morph ? this.forms.press() : this.ejectPod(), Digit0: () => this.toggleNight(), Digit9: () => this.heist && this.heist.askCrew(true), Digit4: () => this.cycleAids(), Digit5: () => this.toggleLaunch(), KeyG: () => this.gear.has("nitrous") ? this.useGear("nitrous") : this.hud.showDash(), Digit7: () => this.hud.showDash(), KeyL: () => this.jumpToConvoy(), Digit6: () => this.regroup && this.regroup.press(), Enter: () => { if (document.activeElement && document.activeElement.tagName === "BUTTON") return; if (this.check && this.check.open) this.check.answer(1); else if (this.drag && !this.kid && !this.drag.racing()) this.drag.press(); }, KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.net ? this.pressVoice() : this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry(), KeyI: () => this.hud.shifter.toggle(), Period: () => this.hud.shifter.by(1), Comma: () => this.hud.shifter.by(-1) };
     if (m[code]) m[code]();
   }
 
@@ -1304,20 +1306,26 @@ export class Game {
   // keeps its own splits). A lap with a skip or a change of rig in it is not timed. Returns "" when there is nothing to say.
   _split(j) {
     const sp = this.splits || (this.splits = []), t0 = this.splitT || 0;
-    sp[j] = this.clock - t0; this.splitT = this.clock;
+    const on = this.clock - (this.lap0 || 0); sp[j] = this.clock - t0; this.splitT = this.clock;
     if (this.skipped || this.drag) return "";
     const sv = this.app.save || {}, ref = sv.best && sv.best[this.trailId] && sv.best[this.trailId].splits, gold = sv.sect && sv.sect[this.trailId];
     let note = " · " + sp[j].toFixed(1) + " s";
     if (gold && gold[j] > 0 && sp[j] < gold[j]) note += " (fastest)";
     if (ref && ref.length > j) { let was = 0, ok = true; for (let k = 0; k <= j; k++) { if (!(ref[k] > 0) || sp[k] === undefined) ok = false; was += ref[k]; }
-      if (ok) { const d = this.clock - was; note += " · " + (d < 0 ? "−" : "+") + Math.abs(d).toFixed(1) + " vs best lap"; } }
+      if (ok) { const d = on - was; note += " · " + (d < 0 ? "−" : "+") + Math.abs(d).toFixed(1) + " vs best lap"; } }
     return note;
   }
+  // The lap is over: what each part of it took, or null if one of them was not driven.
+  lapSplits() {
+    if (!this.world.sections || this.drag || this.rally) return null;
+    const n = this.world.sections.length; this._split(n - 1); const sp = this.splits; if (sp.length !== n) return null; for (let k = 0; k < n; k++) if (!(sp[k] >= 0)) return null; return sp.map(x => Math.round(x * 10) / 10);
+  }
+  // Another place on the line for a rig that has not moved: where a track's end meets its beginning.
+  along(s) { const w = this.world; this.s = Math.max(0, Math.min(w.length, s)); this.pi = 0; while (this.pi < w.ps.length - 1 && w.ps[this.pi] < this.s) this.pi++; }
   _finish() {
     this.done = true;
     if (this.race && this.race.on) this.race.crossed();
-    let splits = null;
-    if (this.world.sections && !this.drag && !this.rally) { const n = this.world.sections.length; this._split(n - 1); const sp = this.splits; let ok = sp.length === n; for (let k = 0; k < n; k++) if (!(sp[k] >= 0)) ok = false; if (ok) splits = sp.map(x => Math.round(x * 10) / 10); }
+    const splits = this.race && this.race.road ? null : this.lapSplits();      // (laps: each was kept as it ended)
     this.result = { road: !!this.world.meta.paved, lap: !!(this.world.meta.paved && this.world.meta.paved.loop), heist: this.heist ? this.heist.result() : null, hunted: this.hunted ? this.hunted.result() : null, jobs: this.jobs ? this.jobs.result() : null, race: this.race && this.race.state === "over" ? this.race.result() : null, trail: this.trailId, rig: this.rig.id, ci: ["race", "heist"].includes(menuOf(this.trailId)) ? INDEX.race.stats(this.rig, [...this.gear]).score : this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, kid: !!this.kidRun, time: this.clock, resets: this.resets, length: this.world.startS ? this.world.finishS - this.world.startS : this.world.length, obstacles: this.world.obstacles.length, score: this.scoring() ? this.card.total() : null, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length, splits, rally: this.rally ? this.rally.result() : null };
     if (this.net && !this.jobs && !this.raceSetup) this.net.event("finish", { n: [Math.round(this.clock), this.skipped ? 1 : 0] });
     const r = this.result; setTimeout(() => { if (this.done && this.result === r && !this.gone) this.app.finished(r); }, 1600);      // (not when a new race or the next trail has begun by then)
@@ -1464,6 +1472,7 @@ export class Game {
     mend(this, dt);
     for (const c of this.rigs()) { c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
     this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt); if (this.heist) this.heist.sync(dt); if (this.hunted) this.hunted.sync(dt); if (this.derby) this.derby.sync(dt); if (this.harm) this.harm.draw(dt); if (this.brawl) this.brawl.draw(dt);
+    if (this.heist && this.heist.visit && this.heist.visit.draw()) return;      // inside with the crew: that room is the whole picture (js/heist-visit.js)
     this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw(); this.digs.draw(); this.hunt.draw(); if (this.gadgets && this.gadgets.draw) this.gadgets.draw();
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);

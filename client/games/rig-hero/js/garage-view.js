@@ -40,8 +40,8 @@ const BAYS = {
 };
 // Where a gear card goes on the rig, so that picking it shows it. Cards that are not here show the whole rig.
 const ON = {
-  front: ["winch", "trail-lights", "zip-ties"], back: ["gas-cans", "spare-tire", "tow-strap", "afterburner", "nitrous"], roof: ["rooftop-tent", "traction-boards", "roll-cage"], side: ["snorkel", "shovel"],
-  under: ["skid-plates", "air-lockers", "limited-slip-differential", "re-gear-kit"], wheel: ["portal-axels", "beadlock-wheels", "coilovers"]
+  front: ["winch", "trail-lights", "zip-ties", "ram-bumper", "radiator-guard", "lightweight-kit"], back: ["gas-cans", "spare-tire", "tow-strap", "afterburner", "nitrous", "rear-wing", "fake-plates"], roof: ["rooftop-tent", "traction-boards", "roll-cage", "police-scanner"], side: ["snorkel", "shovel", "armor-plating"],
+  under: ["skid-plates", "air-lockers", "limited-slip-differential", "re-gear-kit"], wheel: ["portal-axels", "beadlock-wheels", "coilovers", "big-brakes", "run-flats"]
 };
 const SPOT = {
   front: { up: 0, yaw: PI - 0.42, pitch: 0.12 }, back: { up: 0, yaw: 0.55, pitch: 0.16 }, roof: { up: 0, yaw: PI - 0.75, pitch: 0.42 }, side: { up: 0, yaw: PI - 1.05, pitch: 0.16 },

@@ -750,3 +750,51 @@ roof he sits on, not the ground slam the owner turned down; damage and timing ar
 Garages: looked at all three new ones, phone and desktop. Words clear, the rig and the lift in the same place, and going round the menus leaves nothing behind in memory.
 
 Hourly: read `js/steady.js` (a dropped or hanging download is asked for again, a missing file is not) and `js/save.js` (every list it checks matches what the game writes, so a good save comes through whole).
+
+## 2027-01-01, 12:15 Denver: heist crew and ways in (PR 210 at f85bd36c), racing pit wall and laps (PR 211, 2982eb9c), fight posters (PR 212, af366018)
+
+Joined on main 6dda71c7. Los Angeles and New York were joined and checked too, then taken out again: the owner, 12:05, on Los Angeles: "Those graphics look below our standard." New York's branch holds it.
+
+Mended where they meet:
+- The pit wall always spoke of miles and feet; its table, facts and board now follow the units setting (`js/units.js`), as the hourly runs had just made every other menu do. So do the race's opening words and end card.
+- `EventView.drag` asks the pit wall (`guest`) first, then the posters (`stage`). The two never stand in the same menu.
+- `App.show` clears both menus' classes.
+
+Read: the computer's drivers see laps as one long road (`LapRoad`); with one lap nothing differs from before. `PitWall.leave` puts back sky, fog, sun and floor. The fight is the one on the card (`app.bout`, used once).
+Looked at on a phone screen: table, track and board; wall, drum and gate.
+
+## 2027-01-01, 13:00 Denver: the model city (PR 210 at 1dfde381), the gear tab (PR 214, 3f684709), Hunted in the heist menu (PR 215, 67d88748)
+
+Covered by the owner's card answers of 12:29 and 12:52 and, for the gear tab, "Yes, everything can go live once the review's done." (10:39).
+
+Mended where they meet:
+- The planning table took its distances from a function that was gone since the units setting came (`miles` in js/heist-menu.js, now `near`): the table would not have opened at all.
+- Gear belongs to a menu, and Hunted has moved to the heist menu, so it lost the winch and the traction boards on a mud road by night. It keeps the trail gear: in its garage, on the drive and in a room (`placeFor`, `_gearPlace`; tests/gear-menus.mjs).
+- Police Scanner and Fake Plates now count on top of the lookout's skill.
+
+Left as proposals for the owner: how strong the nine new cards are.
+
+Memory, going round the four menus with sound on, phone size, Medium: what is live leaves 17 MB behind a round on the page's own side (the camp's picture, held by textures the whole page shares).
+This join leaves the same, no more. Its new pictures hold at most 73 MB of graphics memory while they are open (52 for those menus before, 67 for the camp).
+
+### Joined on top the same evening (`c64ace05`): the crash fix, the inside job, Los Angeles and New York
+
+Looked at: the menus' memory fix and the protection against a closed page (`281c15e5`, `3e6e37ed`, `ae177b2c`), the heist's
+inside job, second car and big scores (PR 210 at `04695aa2`), Los Angeles at `04c38eb9`, New York at `bca27f49`.
+
+Fixed:
+- **A lost picture could leave the game frozen** (`App._foundPicture`). `g.stopped = false` stood behind a comment on the
+  same line and never ran, so where a drive can't be drawn again on the spot it stayed under "One moment".
+- **The model city brought a drawing surface of its own** (`js/model-city.js`), against the new rule in `js/easel.js`. It
+  borrows one now, gives its size up while it waits, and sweeps before it goes.
+- `tests/menu-memory.mjs` counts a picture's screen with its graphics: it called a level 320 MB a leak.
+
+Known: memory on Medium at phone size is about 630 MB in New York and 547 in Los Angeles, against 417 in Salt Lake City.
+No real phone tried.
+
+### Second version the same evening (`c23a3447`, PR 210): heat 1 to 5, play, watch or skip, and bigger cities
+
+Read in full, nothing to mend. Online heists, the inside job, the moments, the simulated chases, the heist's screens and its
+layouts pass on the joined head. With it: the first tap after the page opens is no longer dropped (`js/menu-parts.js`).
+For the owner: prison and tram jobs in New York and Los Angeles are hard on Medium; a stand-in driver did not get away
+in four tries.

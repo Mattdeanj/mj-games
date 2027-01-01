@@ -7,18 +7,22 @@
 // picture. Low keeps the still and lets the 3D go. Elsewhere the picture is kept between menus (App._putAway).
 import { arenaOf, ARENAS, gameOf, GAMES } from "./derby-picks.js";
 import { DERBY_LEVELS } from "./derby-core.js";
-import { jobOf, mostOf } from "./heist-jobs.js";
-import { friendsScreen, heistSave, jobScreen, planScreen, start, stash, wallScreen, warmTown } from "./heist-menu.js";
+import { JOBS } from "./heist-jobs.js";
+import { friendsScreen, heistSave, jobs, plan, planned, start, stash, wallScreen, warmTown } from "./heist-menu.js";
 import { CITIES, money } from "./heist.js";
 import { DOORS } from "./heist-ways.js";
 import { lootOf } from "./hideout-set.js";
 import { POLICE_LEVELS } from "./police.js";
-import { eventScreen } from "./events.js";
+import { eventScreen, kindOf } from "./events.js";
 import { EventView } from "./event-view.js";
+import { openBill } from "./bill.js";
+import { stageOf } from "./bill-view.js";
 import { fmtTime } from "./hud.js";
 import { btn, el, place as labels, swipes, tabs, tile } from "./menu-parts.js";
 import { canHost, PIT } from "./net.js";
 import { LEVELS } from "./race.js";
+import { lapsOn } from "./laps.js";
+import { openPit } from "./pit.js";
 import { place as nth } from "./race-core.js";
 import { fmtStage } from "./rally.js";
 import { RIG } from "./rigs.js";
@@ -35,8 +39,8 @@ function racing(app) {
   const S = app.save, R = app._raceSave(), T = id => app.catalog.trails.find(t => t.id === id && t.built), was = app.mode; app.mode = "race"; const last = S.race.trail && T(S.race.trail), t = last && drivable(app, last) ? last : T("k5") || app.catalog.trails.find(t => drivable(app, t)); app.mode = was;
   const won = Object.values(S.raceBest || {}).filter(b => b.pos === 1).length;
   return {
-    drive: t && { art: app.trailSrc(t), kicker: last === t ? "Race again" : "Lights out", name: t.name, sub: many(R.n, "opponent") + " · " + LEVELS[R.level].name.toLowerCase() + " · " + (R.end === "full" ? miles(t.built.length, { gap: "\u00a0" }) : R.end + "\u00a0race"), go: "Race", fn: () => { app.mode = "race"; app.drive(t.id); } },
-    spots: [["tracks", "Events", "Pick how and where to race", () => eventScreen(app)], ["rivals", "Opponents", many(R.n, "computer rig") + ", " + LEVELS[R.level].name.toLowerCase(), () => app.raceScreen()], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("race", () => app.home())],
+    drive: t && { art: app.trailSrc(t), kicker: last === t ? "Race again" : "Lights out", name: t.name, sub: many(R.n, "opponent") + " · " + LEVELS[R.level].name.toLowerCase() + " · " + (R.end !== "full" ? R.end + "\u00a0race" : kindOf(t.id) === "circuit" && lapsOn(R.laps, t.built.length) > 1 ? lapsOn(R.laps, t.built.length) + "\u00a0laps" : miles(t.built.length, { gap: "\u00a0" })), go: "Race", fn: () => { app.mode = "race"; app.drive(t.id); } },
+    spots: [["tracks", "Tracks", "The maps on the pit wall", () => S.pitList ? eventScreen(app) : openPit(app)], ["rivals", "Opponents", many(R.n, "computer rig") + ", " + LEVELS[R.level].name.toLowerCase(), () => app.raceScreen()], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("race", () => app.home())],
       ["friends", "Friends", "Online or split screen", () => { if (t && canHost(t.id)) app.hostPick = t.id; app.onlineSheet(); }], ["records", "Records", won ? many(won, "win") : "Nothing won yet", () => records(app)]],
     more: [["free", "Free drive", "No clock, nobody to beat", () => eventScreen(app, "free")]], moreName: "More ways to race"
   };
@@ -45,30 +49,32 @@ function demolition(app) {
   const S = app.save, D = app._derbySave(), W = gameOf(D), waves = W.id === "waves", best = W.id === "last" && D.best[D.level], far = waves && D.waves[D.level], ride = RIG[S.rig];
   return {
     drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === "k4")), kicker: best ? "Your best here: " + nth(best.pos) + " of " + best.of : far ? "Your best: wave " + far : "Nobody goes home clean", name: W.name, sub: arenaOf(D).name + " · " + (waves ? "" : many(D.n, "opponent") + " · ") + DERBY_LEVELS[D.level].name.toLowerCase(), go: "Smash", fn: () => { app.mode = "derby"; app.drive("k4"); } },
-    spots: [["arena", "Arena", arenaOf(D).name, () => app.arenaSheet(() => app.home())], ["ways", "Ways to win", W.name, () => app.gameSheet(() => app.home())], ["rivals", "Opponents", (waves ? "Wave after wave" : many(D.n, "computer rig")) + ", " + DERBY_LEVELS[D.level].name.toLowerCase(), () => app.derbyScreen()], ["garage", "Garage", ride.name, () => app._myRig("derby", () => app.home())],
+    spots: [["arena", "Arena", arenaOf(D).name, () => S.arenaList ? app.arenaSheet(() => app.home(), true) : openBill(app)], ["ways", "Ways to win", W.name, () => app.gameSheet(() => app.home())], ["rivals", "Opponents", (waves ? "Wave after wave" : many(D.n, "computer rig")) + ", " + DERBY_LEVELS[D.level].name.toLowerCase(), () => app.derbyScreen()], ["garage", "Garage", ride.name, () => app._myRig("derby", () => app.home())],
       ["friends", "Friends", "Online or split screen", () => { app.hostPick = PIT; app.onlineSheet(); }]],
     more: [["ways", "Freestyle arena", "Ramps, tricks and points", () => { app.mode = ""; app.drive("k4"); }], ["claws", "Lost Basin", "The animals' home: hunt and wreck", () => { app.mode = ""; app.drive("p2"); }]], moreName: "More ways to wreck"
   };
 }
 // The heists: a warehouse, with the job on the table, the posters on the wall and what you got away with in the middle of the floor
 function heists(app) {
-  const S = app.save, H = heistSave(app), j = jobOf(H.job), best = H.best[H.city + ":" + H.job], n = Object.keys(H.best).length, to = (id, name) => ["free", name, "No police, no clock", () => { app.mode = ""; app.cruise = true; app.trip = null; app.drive(id); }], race = (id, name) => ["race", "Race " + name, "Through the streets against the others", () => { app.mode = "race"; app.trip = null; app.drive(id); }];
+  const S = app.save, H = heistSave(app), j = planned(H), best = j.best, n = Object.keys(H.best).filter(k => !k.endsWith(":big")).length, towns = Object.entries(CITIES).filter(([id]) => app.catalog.trails.some(t => t.id === id && t.built)), to = (id, name) => ["free", name, "No police, no clock", () => { app.mode = ""; app.cruise = true; app.trip = null; app.drive(id); }], race = (id, name) => ["race", "Race " + name, "Through the streets against the others", () => { app.mode = "race"; app.trip = null; app.drive(id); }];
   return {
-    drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === H.city)), kicker: best ? "Your best: " + money(best.gold) : "Up to " + money(mostOf(H.job, H.level)), name: j.name, sub: CITIES[H.city].name + " · " + POLICE_LEVELS[H.level].name.toLowerCase() + " · " + DOORS[H.plan.door].name.toLowerCase(), go: "Go", fn: () => start(app) },
-    spots: [["board", "Jobs", j.name, () => jobScreen(app)], ["plan", "Plan it", "Ways in, ways out, gadgets, crew", () => planScreen(app)], ["wanted", "Wanted", n ? n + " of 10 jobs done" : "Nobody knows you yet", () => wallScreen(app)], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("heist", () => app.home())],
+    drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === H.city)), kicker: best ? "Your best: " + money(best.gold) : "Up to " + money(j.pay), name: j.name, sub: CITIES[H.city].name + " · " + POLICE_LEVELS[H.level].name.toLowerCase() + " · " + DOORS[H.plan.door].name.toLowerCase(), go: "Go", fn: () => start(app) },
+    spots: [["board", "Jobs", j.name, () => jobs(app)], ["plan", "Plan it", "Ways in, ways out, gadgets, crew", () => plan(app)], ["wanted", "Wanted", n ? n + " of " + Object.keys(CITIES).length * Object.keys(JOBS).length + " jobs done" : "Nobody knows you yet", () => wallScreen(app)], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("heist", () => app.home())],
       ["friends", "Friends", "One crew, or cops and robbers", () => friendsScreen(app)]],
-    more: [to("k20", "Cruise Salt Lake City"), to("k21", "Cruise Boston"), race("k20", "Salt Lake City"), race("k21", "Boston")], moreName: "More to do in town"
+    more: [...towns.map(([id, c]) => to(id, "Cruise " + c.name)), ...towns.map(([id, c]) => race(id, c.name)),
+      ["hunted", "Hunted", "Night in the Amazon, with a T-Rex after you", () => app.huntScreen()]], moreName: "More ways to play"
   };
 }
 
 // ---------------------------------------------------------------- their sheets
 // One thing out of a list (js/derby-picks.js), with what each one is. The pick is kept, and after() is called with the sheet gone.
-export function pickSheet(app, title, list, cur, set, after) {
+export function pickSheet(app, title, list, cur, set, after, other) {
   const box = el("div", "picks"); box.setAttribute("role", "radiogroup"); box.setAttribute("aria-label", title);
   for (const q of list) { const b = el("button", "pick"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(q.id === cur)); b.dataset.id = q.id; const h = el("span", "head"); h.append(el("b", null, q.name), el("i", null, q.small || "")); b.append(h, el("span", "note", (q.note || "") + (q.teams === "always" ? " Always in teams." : ""))); b.onclick = () => { set(q.id); app.persist(); app.closeSheet(); after && after(); }; box.append(b); }
-  app.openSheet(el("h2", null, title), box, btn("Close", "", () => app.closeSheet()));
+  app.openSheet(el("h2", null, title), box, ...(other ? [other] : []), btn("Close", "", () => app.closeSheet()));
 }
-export const arenaSheet = (app, after) => { const D = app._derbySave(); pickSheet(app, "Pick the arena", ARENAS, arenaOf(D).id, id => { D.arena = id; }, after); };
+// (posters: on the demolition menu, where the same arenas are posters on a wall, js/bill.js)
+export const arenaSheet = (app, after, posters) => { const D = app._derbySave(); pickSheet(app, "Pick the arena", ARENAS, arenaOf(D).id, id => { D.arena = id; }, after, posters && btn("Show the posters", "", () => { app.save.arenaList = false; app.persist(); app.closeSheet(); openBill(app); })); };
 export const gameSheet = (app, after) => { const D = app._derbySave(); pickSheet(app, "Ways to win", GAMES, gameOf(D).id, id => { D.game = id; }, after); };
 
 function records(app) {
@@ -102,7 +108,7 @@ export function openEvent(app, place, warm) {
   const sheet = app.show(...dock); sheet.classList.add("camp-dock"); app.menu.classList.add("camp", "event"); app.menu.prepend(pic, top); app.menu.append(marks); swipes(app, top, sheet);
   { const P = was.stood[shape()]; if (P) for (const b of spots) { const q = P[b.dataset.id]; if (q) [b.style.left, b.style.top] = q; } }
   const clear = () => { if (room) return room; const m = app.menu.getBoundingClientRect(), t = top.getBoundingClientRect(), d = sheet.getBoundingClientRect(); if (!m.width) return [0, 0, 1, 1]; const side = d.width < m.width * 0.6; return room = side ? [d.right - m.left, 0, m.width - (d.right - m.left), m.height] : [0, t.bottom - m.top, m.width, Math.max(60, d.top - t.bottom)]; };
-  const put = () => { if (!view || app.eventView !== view) return; if (!sizes) sizes = spots.map(b => [b.offsetWidth, b.offsetHeight]); const P = labels(view, spots, stems, sizes, clear()), Q = was.stood[view.w + "x" + view.h] = {}; P.forEach((p, i) => { Q[spots[i].dataset.id] = [(p.x / view.w * 100).toFixed(2) + "%", (p.y / view.h * 100).toFixed(2) + "%"]; }); app.menu.classList.add("placed"); };
+  const put = () => { if (!view || app.eventView !== view || view.stage && !view.stage.settled) return; if (!sizes) sizes = spots.map(b => [b.offsetWidth, b.offsetHeight]); const P = labels(view, spots, stems, sizes, clear()), Q = was.stood[view.w + "x" + view.h] = {}; P.forEach((p, i) => { Q[spots[i].dataset.id] = [(p.x / view.w * 100).toFixed(2) + "%", (p.y / view.h * 100).toFixed(2) + "%"]; }); app.menu.classList.add("placed"); };
   const tap = (x, y) => { let best = null, d = 74; for (const b of spots) { const [a, c] = view.toScreen(view.marks[b.dataset.id]), e = Math.hypot(a - x, c - y); if (e < d) { d = e; best = b; } } if (best) best.click(); };
 
   // ---- the picture
@@ -113,11 +119,11 @@ export function openEvent(app, place, warm) {
     const me = ++run; if (low && was.src && was.key === keyOf()) return; await warm; if (!here() || me !== run || app.eventView) return;
     let v = app._take(place); const same = v && v.shows === scene;
     try { if (v) v.wake(pic, calls, same); else v = new EventView(pic, place, { quality: app.settings.quality, loot, ...calls }); } catch (e) { console.error(e); return; }      // no picture to be had: the print stays
-    view = app.eventView = v; v.q = app.settings.quality; v.held = () => !app.sheet.hidden;
+    view = app.eventView = v; if (v.stage) v.stage.go("yard"); v.q = app.settings.quality; v.held = () => !app.sheet.hidden;
     if (!same) { v.shows = ""; if (loot) v.set.stock(loot); await v.setRig(rig, ids, mud).catch(e => console.error(e)); if (v.dead || view !== v || !here()) return; await wait(() => v.dead || v.settled(), 60000); if (v.dead || app.eventView !== v) return; if (!low) v.canvas.classList.add("up"); if (foe && !navigator.connection?.saveData) await v.rival(RIG[foe.rig], app.buildOf(foe)); if (v.dead || !here()) return; v.shows = scene; }
-    await new Promise(r => setTimeout(r, 120)); if (v.dead || app.eventView !== v || !here()) return; const key = keyOf();
+    await new Promise(r => setTimeout(r, 120)); if (v.stage) await wait(() => v.dead || v.stage.settled, 5000); if (v.dead || app.eventView !== v || !here()) return; const key = keyOf();
     if (was.key !== key) { const src = await v.still(); if (!src || !here()) return; Object.assign(was, { key, rig: rig.id, src }); const n = el("img", "camp-still"); n.alt = ""; n.src = src; n.dataset.key = key; try { await n.decode(); } catch (e) { /* shown all the same */ } if (!here()) return; pic.querySelector(".camp-still").replaceWith(n); }
-    keep(app, place); if (low) { app.eventView = view = null; v.dispose(); } else app._shopReady();
+    keep(app, place); if (low) { app.eventView = view = null; v.dispose(); } else { if (place === "derby" && !navigator.connection?.saveData) try { await stageOf(v).ready; } catch (e) { console.warn("The posters are not ready", e); } if (here() && app.eventView === v) app._shopReady(); }
   };
   if (window.ResizeObserver) { let first = true, due = 0; const ro = new ResizeObserver(() => { if (!here()) return ro.disconnect(); room = sizes = null; if (first) { first = false; return; } if (view && !view.dead) view.dirty = true; else if (low) { clearTimeout(due); due = setTimeout(() => { if (here() && !app.eventView && was.key !== keyOf()) start(); }, 400); } }); ro.observe(app.menu); ro.observe(sheet); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { room = sizes = null; if (view) view.dirty = true; });

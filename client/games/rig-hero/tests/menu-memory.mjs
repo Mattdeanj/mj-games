@@ -24,7 +24,8 @@ const ends = []; for (let i = 1; i <= ROUNDS; i++) { for (const q of ["race", "d
 for (let i = 0; i < 2; i++) for (const q of ["race", "derby", "heist", "crawl"]) { await go(q); await nap(450); } if (quality !== "low") await there("crawl").catch(() => errs.push("crawl never came")); await nap(2500); const fast = await look("after eight quick taps");
 console.table(rows); await b.close(); s.close();
 const bad = []; if (errs.length) bad.push("errors: " + errs.slice(0, 3).join(" | "));
-const A = ends[0], Z = fast; for (const k of ["graphics", "sound", "objects", "arrays"]) { const was = k === "graphics" ? Math.max(...rows.filter(r => r !== Z).map(r => r[k])) : A[k]; if (Z[k] - was > 15) bad.push(k + " grew from " + was + " to " + Z[k] + " MB"); }      // (graphics go up and down with whose garage stands ready)
+const A = ends[0], Z = fast; for (const r of [A, Z]) r["graphics and screens"] = r.graphics + r.screens;      // (a picture being warmed up out of sight has its screen for a moment, and less on it)
+for (const k of ["graphics and screens", "sound", "objects", "arrays"]) { const was = k === "graphics" ? Math.max(...rows.filter(r => r !== Z).map(r => r[k])) : A[k]; if (Z[k] - was > 15) bad.push(k + " grew from " + was + " to " + Z[k] + " MB"); }      // (graphics go up and down with whose garage stands ready)
 if (Z.made > A.made) bad.push("new drawing surfaces were made, " + Z.made + " after " + A.made + ": the menus must use js/easel.js again and again");
  if (Z.pictures > 3) bad.push(Z.pictures + " 3D pictures open at once");
 if (bad.length) { console.error(bad.join("; ")); process.exit(1); } console.log("Menu memory check passed.");

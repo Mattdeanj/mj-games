@@ -16,6 +16,7 @@ export function mend(s) {
     if (!ok) continue; for (const id in s[k]) { if (k === "best" && num(s[k][id])) s[k][id] = { time: s[k][id] }; if (!isObj(s[k][id]) || !ok(s[k][id])) delete s[k][id]; } }
   for (const id in s.log) { const l = s.log[id]; if (!Array.isArray(l.names)) l.names = []; if (!isObj(l.clean)) l.clean = {}; if (!isObj(l.rigs)) l.rigs = {}; if (!num(l.runs)) l.runs = 0; for (const n in l.clean) if (!isObj(l.clean[n])) delete l.clean[n]; }
   if ("sect" in s) { if (!isObj(s.sect)) delete s.sect; else for (const id in s.sect) if (!Array.isArray(s.sect[id]) || !s.sect[id].every(num)) delete s.sect[id]; }
+  if ("kits" in s) { if (!isObj(s.kits)) delete s.kits; else for (const k in s.kits) if (!Array.isArray(s.kits[k])) delete s.kits[k]; else s.kits[k] = s.kits[k].filter(id => typeof id === "string"); }      // the gear picks of the other menus
   for (const k of LISTS) if (k in s && !Array.isArray(s[k])) delete s[k];
   for (const k of WORDS) if (k in s && typeof s[k] !== "string") delete s[k];
   if (s.race && !["short", "medium", "full"].includes(s.race.end)) delete s.race.end;

@@ -42,7 +42,7 @@ export class EarthView {
   _base(t, x, z) { if (!t) return 0; const n = this.view.world.NN, h = t.h; x = Math.max(0, Math.min(n - 1.001, x)); z = Math.max(0, Math.min(n - 1.001, z)); const i = x | 0, j = z | 0, u = x - i, v = z - j, o = j * n + i; return (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + n] * (1 - u) + h[o + n + 1] * u) * v; }
   // Take the ground sheet out from under the squares of one tile. mesh, lod: the sheet that is showing.
   open(mesh, tx, tz, lod) {
-    const s = this.sheets.get(TILE(tx, tz)); if (!s || !s.slot.size) return; const st = 1 << lod, n = this.view.world.NS / st, w = SQ / st, a = mesh.geometry.index.array, per = this.view.world.NS / SQ;
+    const s = this.sheets.get(TILE(tx, tz)); if (!s || !s.slot.size) return; { const g = mesh.geometry, ix = g.index; if (ix.shared) g.setIndex(new ix.constructor(ix.array.slice(), 1)); } const st = 1 << lod, n = this.view.world.NS / st, w = SQ / st, a = mesh.geometry.index.array, per = this.view.world.NS / SQ;
     for (const p of s.slot.values()) { const i0 = (p.si - s.tx * per) * w, j0 = (p.sj - s.tz * per) * w; for (let j = j0; j < j0 + w; j++) { const o = (j * n + i0) * 6; for (let q = o; q < o + w * 6; q++) a[q] = 0; } }
     mesh.geometry.index.needsUpdate = true;
   }

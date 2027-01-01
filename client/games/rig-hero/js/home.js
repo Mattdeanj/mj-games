@@ -14,7 +14,7 @@ import { trailAhead } from "./game.js";
 import { miles } from "./units.js";
 import { btn, el, place as labels, menuOf, swipes, tabs, tile } from "./menu-parts.js";
 
-const KEPT = "rig-hero-home", LOOK = 7;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
+const KEPT = "rig-hero-home", LOOK = 8;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
 // The picture kept from last time: { key, rig, src }
 const kept = app => { if (app._still) return app._still; try { const t = document.createElement("template"); t.innerHTML = localStorage.getItem(KEPT) || ""; const i = t.content.querySelector(".camp-still"); if (i && i.dataset.key) return app._still = { key: i.dataset.key, rig: i.dataset.rig, src: i.getAttribute("src") }; } catch (e) { /* private mode */ } return null; };
 
@@ -26,7 +26,6 @@ const stood = (app, shape) => { if (!app._stood) { app._stood = {}; try { const 
 function waysToPlay(app, places, states) {
   const go = fn => () => { app.closeSheet(); fn(); }, grid = el("div", "ways");
   grid.append(tile("jobs", "Recovery jobs", "Pull stuck rigs out for a score", go(() => { app.mode = "jobs"; app.pickTrail(states()); })),
-    tile("hunted", "Hunted", "Night in the Amazon, with a T-Rex after you", go(() => app.huntScreen())),
     tile("castle", "Kingdom of Rosemere", "A castle, a joust, a maze and a dragon", go(() => { app.mode = ""; app.drive("p3"); })),
     ...(places ? [tile("tracks", "Other places", "Sand dunes, the Amazon, Antarctica and more", go(() => app.pickTrail("TRK", true)))] : []));
   const nodes = [el("h2", null, "Ways to play"), grid];
@@ -64,9 +63,8 @@ export function openHome(app, warm) {
     tile("garage", "Garage", rig.name + (gear ? " · " + gear + " gear" : ""), ride, "spot"),
     tile("friends", "Friends", "Online or split screen", () => app.onlineSheet(), "spot"),
     tile("logbook", "Logbook", done ? done + " of " + built.length + " finished" : "Nothing in it yet", () => app.logbook(), "spot"),
-    tile("settings", "Settings", "The radio", () => app.settingsSheet(), "spot"),
-    tile("hunted", "Hunted", "Something in the trees", () => { if (!riding) app.huntScreen(); }, "spot")];
-  ["trails", "garage", "friends", "logbook", "settings", "hunted"].forEach((id, i) => { spots[i].dataset.id = id; });
+    tile("settings", "Settings", "The radio", () => app.settingsSheet(), "spot")];
+  ["trails", "garage", "friends", "logbook", "settings"].forEach((id, i) => { spots[i].dataset.id = id; });
   const stems = spots.map(() => el("i", "stem")); marks.append(...stems, ...spots);
   const sheet = app.show(...dock); sheet.classList.add("camp-dock"); app.menu.classList.add("camp"); app.menu.prepend(pic, top); app.menu.append(marks); swipes(app, top, sheet);
   { const P = stood(app, shape()); if (P) for (const b of spots) { const q = P[b.dataset.id]; if (q && q[0].endsWith("%")) [b.style.left, b.style.top] = q; } }

@@ -1,6 +1,7 @@
 // A place owns one print sheet. Fixtures are specified at the old face centre,
 // in metres, with +Z facing the reader. All mounting hardware lives behind Z=0.
 import * as T from "../vendor/three.module.min.js";
+import { CITIES } from "./heist-cities.js";
 
 const kits = new WeakMap();
 const timber = "700 50px 'Barlow Condensed', sans-serif", highway = "600 50px Barlow, sans-serif";
@@ -598,9 +599,10 @@ function bends(world) {
 // Only sample actual pavement triangles. No additions to the city's contact grid.
 export function streetSigns(city,Line) {
   const {world,data}=city;
-  if(!["k20","k21"].includes(world.meta.id)) return;
+  if(!CITIES[world.meta.id]) return;
   const spots=[], installed=[];
   for(const st of data.streets) {
+    if(st.x) continue;
     const line=new Line(st.p);
     for(let s=st.a+5;s<line.len-st.b-4;s+=6) for(const side of [-1,1])
       spots.push({...line.at(s,side*(st.w/2+1.12),{}),side,one:st.o});

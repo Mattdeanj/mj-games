@@ -202,6 +202,8 @@ export class Harm {
     if (f.p >= 1) { job.done(); f.did++; this._alive(D); D._apply(); c.news = true; if (!f.was && !f.said && drives(D)) { f.said = true; g.sound.clunk(); this.say(f.i + 1 < f.jobs.length ? "Drivable now. Let go to drive off, or keep holding to fix the rest." : "Drivable now.", 4.5); } this._next(f); if (!asked && f.phase === "work") this._leave(f); return; }
     if (!asked) this._leave(f);
   }
+  // Somebody in the back seat puts one thing right, just like that (js/heist.js: the mechanic). What it was, or nothing.
+  patch() { if (!this.broken || this.fix) return ""; const j = jobsOf(this.me)[0]; if (!j) return ""; const D = this.me.dmg; j.set(1); this._alive(D); D._apply(); j.done(); this._alive(D); D._apply(); this.me.news = true; this._key(); return j.name; }
   // Enough of it works again for it to start.
   _alive(D) { if (!D.dead || D.engine < RUNS || D.gearbox < RUNS || D.lost >= 3) return; D.dead = ""; this.me.outT = 0; this.g.veh.stalled = 0; this.g.sound.clunk(); }
   _next(f) {
