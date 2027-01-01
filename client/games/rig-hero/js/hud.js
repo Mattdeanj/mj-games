@@ -238,7 +238,7 @@ export class Hud {
   // Driven by touch or a controller: hints leave the letter keys out.
   form(bot) {
     const S = this.sets; if (!S) return; for (const h of this.holds) h.drop(); const was = S[bot ? 0 : 1], now = S[bot ? 1 : 0]; this.aimAt = [0, 0]; for (const e of was) e.style.display = "none"; for (const e of now) e.style.display = ""; this.touchEls = now; this.pad = bot ? null : this.padOf;
-    const T = this.g.input.touch; T.gas = T.brake = T.steer = T.climb = T.wayX = T.wayY = 0; T.hand = false; const f = this.act.form; f.firstChild.textContent = bot ? "Truck" : "Transform"; const m = this.act.manual; if (m) { if (bot && this.shifter.on) this.shifter.toggle(); m.hidden = bot; } for (const e of [this.dash.el, this.dashShow]) e.style.setProperty("display", bot ? "none" : "", "important"); this.fit();
+    const T = this.g.input.touch; T.gas = T.brake = T.steer = T.climb = T.wayX = T.wayY = 0; T.hand = false; const f = this.act.form; f.firstChild.textContent = bot ? "Truck" : "Transform"; if (this.nos) this.nos.style.display = bot ? "none" : ""; const m = this.act.manual; if (m) { if (bot && this.shifter.on) this.shifter.toggle(); m.hidden = bot; } for (const e of [this.dash.el, this.dashShow]) e.style.setProperty("display", bot ? "none" : "", "important"); this.fit();
   }
   _sticks(walks = this.g.walks) {
     const g = this.g, T = g.input.touch, make = (cls, inner, label, on) => {

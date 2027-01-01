@@ -720,6 +720,7 @@ export class Game {
     const v = this.veh, w = this.world, u = this.uses;
     if (!this.gear.has(id.startsWith("winch-") ? "winch" : id) || this.done || this.busy > 0 || id !== "nitrous" && this._fight()) return;
     if (id === "nitrous") {
+      if (this.rig.bot) return this.hud.say("The nitrous is for the truck.", 2);
       if (v.nitro > 0 || this.nosCool > 0) return;
       v.nitro = NITRO_SECS; this.nosCool = NITRO_SECS + NITRO_COOL; this.sound.nitro && this.sound.nitro(NITRO_SECS); this.hud.say("Nitrous!", 1.5); return;
     }
