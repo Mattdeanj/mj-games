@@ -68,7 +68,7 @@ class Job {
   soft(at) { if (this.hush <= 0 || this.c.state !== "go") return at; this.hush--; this.hushT = this.hushT || 40; this.hx = this.c.me().p[0]; this.hz = this.c.me().p[2]; return Object.assign({}, at, { quiet: true, soft: true }); }
   hushed(dt, x, z) { if (this.hushT > 0 && this.c.state === "go" && ((this.hushT -= dt) <= 0 || !this.cars && Math.hypot(x - this.hx, z - this.hz) > 90)) { this.hushT = 0; this.c.alarm({ name: "the job", found: true }); } }
   update(dt, x, z, sp, up) { this.stand(dt, x, z, sp, up); this.hushed(dt, x, z); }
-  text() { const c = this.c, s = this.at; if (s && s.left > 0) return this.load > 0 ? { text: "Loading " + this.def.bag[0] + " " + (c.bars + 1), k: this.load, cls: "gold" } : { text: "Stop here to load it", k: 0, cls: "gold" }; return null; }
+  text() { const c = this.c, s = this.at; if (s && s.left > 0) return this.load > 0 ? { text: "Loading " + this.def.bag[0] + " " + (c.bars + 1), k: this.load, cls: "gold" } : { text: this.held ? "The crew is inside" : "Stop here to load it", k: 0, cls: "gold" }; return null; }
   goal() { return this.marks()[0] || null; }
   save() { return { got: this.got, left: this.piles.map(s => s.left), cond: this.cond }; }
   resume(k) { this.got = k.got; this.piles.forEach((s, i) => { s.left = k.left[i] == null ? s.left : k.left[i]; }); if (k.cond != null) this.cond = k.cond; }
