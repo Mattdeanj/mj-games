@@ -63,18 +63,18 @@ export class Moving {
 export class Parked {
   // cars: [{ x, y, z, yaw, r (0 to 1: which), paint }]
   constructor(city, cars, mat) {
-    const low = city.low, R = this.reach = REACH(low), up = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), cells = this.cells = new Map(); this.at = null; this.near = [];
+    const low = city.low; this.parkfar = (city.data.parkfar || 0) * (low ? 0.6 : 1); const R = this.reach = REACH(low), up = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), cells = this.cells = new Map(); this.at = null; this.near = [];
     for (const c of cars) { const k = Math.floor(c.x / 96) + "," + Math.floor(c.z / 96); let q = cells.get(k); if (!q) cells.set(k, q = { x: (Math.floor(c.x / 96) + 0.5) * 96, z: (Math.floor(c.z / 96) + 0.5) * 96, cars: [] }); q.cars.push(c); }
     // (four shapes at most in a square, so that seven shapes cost little more to draw than three did)
     const big = new Map(); for (const q of cells.values()) { const K = Math.floor(q.x / 192) + "," + Math.floor(q.z / 192), s0 = ["sedan", "hatch"], s1 = ["cross", "suv", "van7"], g = Math.floor(Math.floor(q.x / 192) * 3 + Math.floor(q.z / 192) * 5); const mod = n => ((g % n) + n) % n;
       let L = big.get(K); if (!L) big.set(K, L = { kinds: [s0[mod(2)], s1[mod(3)], s1[(mod(3) + 1) % 3], mod(7) < 2 ? "work" : "truck"], lists: [[], [], [], []] });
       for (const c of q.cars) { const i = c.r < 0.4 ? 0 : c.r < 0.66 ? 1 : c.r < 0.84 ? 2 : 3; c.kind = L.kinds[i]; L.lists[i].push(c); Q.setFromAxisAngle(up, c.yaw); c.M = new THREE.Matrix4().compose(P.set(c.x, c.y, c.z), Q, S); } }
     const geos = {}; for (const L of big.values()) L.lists.forEach((list, i) => { if (!list.length) return; const k = L.kinds[i], geo = geos[k] || (geos[k] = shape(k, 0)); if (!city.geos.includes(geo)) city.geos.push(geo);
-      const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((c, j) => { m.setMatrixAt(j, c.M); m.setColorAt(j, new THREE.Color(...c.paint)); c.m = m; c.j = j; }); m.computeBoundingSphere(); m.castShadow = !low; m.receiveShadow = true; city.group.add(m); });
+      const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((c, j) => { m.setMatrixAt(j, c.M); m.setColorAt(j, new THREE.Color(...c.paint)); c.m = m; c.j = j; }); m.computeBoundingSphere(); m.castShadow = !low; m.receiveShadow = true; city.group.add(m); if (city.data.parkfar) { const b = m.boundingSphere, s = new THREE.Vector3().setFromMatrixPosition(list[0].M); m.userData.at = b ? b.center : s; (this.far || (this.far = [])).push(m); } });
     this.o = { group: city.group, geos: city.geos, mat, room: Math.max(R.nClose, R.nMid, 1), shadow: !low }; this.b = new Map();
   }
   step(x, z) {
-    const A = this.at, R = this.reach; if (A && Math.hypot(A[0] - x, A[1] - z) < 2.5) return; this.at = [x, z]; const L = [];
+    const A = this.at, R = this.reach; if (A && Math.hypot(A[0] - x, A[1] - z) < 2.5) return; this.at = [x, z]; const L = []; if (this.far) for (const m of this.far) m.visible = Math.hypot(m.userData.at.x - x, m.userData.at.z - z) < this.parkfar;
     for (const q of this.cells.values()) if (Math.hypot(q.x - x, q.z - z) < R.mid + 68) for (const c of q.cars) { c.d = Math.hypot(c.x - x, c.z - z) - (c.fine ? 3 : 0); if (c.d < R.mid) L.push(c); }
     L.sort((a, b) => a.d - b.d); L.length = Math.min(L.length, R.nMid); const was = this.near, now = new Set(L), dirty = new Set(); this.near = L;
     for (const c of was) if (!now.has(c)) { c.fine = false; c.m.setMatrixAt(c.j, c.M); dirty.add(c.m); } for (const c of L) if (!c.fine) { c.fine = true; c.m.setMatrixAt(c.j, Z); dirty.add(c.m); } for (const m of dirty) m.instanceMatrix.needsUpdate = true;

@@ -39,12 +39,42 @@ WALK_ = 3.6        # pavement width inside the kerb, m (a city can give its own:
 DRIVE = {"primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "primary_link", "secondary_link", "tertiary_link"}
 
 
+def dense_osm(bbox, cdir):
+    """A town too thick with nodes for quarters: a 4 by 4 of boxes, and any the API still finds too big cut in four again."""
+    w, s, e, n = bbox; out = []; N = 4
+    def get(q):
+        f = os.path.join(cdir, "osmq_%.5f_%.5f_%.5f_%.5f.xml" % q)
+        if not os.path.exists(f):
+            r = requests.get("https://api.openstreetmap.org/api/0.6/map?bbox=%f,%f,%f,%f" % q, timeout=180)
+            if r.status_code == 400:
+                a, b, c, d = q; mx, my = (a + c) / 2, (b + d) / 2
+                for k in [(a, b, mx, my), (mx, b, c, my), (a, my, mx, d), (mx, my, c, d)]: get(k)
+                return
+            r.raise_for_status(); open(f, "wb").write(r.content)
+        out.append((f, q))
+    for i in range(N):
+        for j in range(N): get((w + (e - w) * i / N, s + (n - s) * j / N, w + (e - w) * (i + 1) / N, s + (n - s) * (j + 1) / N))
+    return out
+
+
+class Turned:
+    """A map projection turned about a point, so that a town's own grid runs square to the map (Manhattan's avenues lie 28.3
+    degrees off north). `back`: from the turned plane to longitude and latitude."""
+    def __init__(self, tr, e, n, deg, back=False):
+        self.t, self.e, self.n, self.back = tr, e, n, back; self.c, self.s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    def transform(self, a, b):
+        if self.back: u, v = a - self.e, b - self.n; return self.t.transform(self.e + u * self.c + v * self.s, self.n - u * self.s + v * self.c)
+        x, y = self.t.transform(a, b); u, v = x - self.e, y - self.n
+        return self.e + u * self.c - v * self.s, self.n + u * self.s + v * self.c
+
+
 def osm(cfg, cdir):
     """Nodes and ways inside the city's box, fetched in quarters (the API caps a request at 50,000 nodes)."""
     w, s, e, n = cfg["bbox"]; mx, my = (w + e) / 2, (s + n) / 2
     nodes, ways, rels = {}, {}, {}
-    for i, q in enumerate([(w, s, mx, my), (mx, s, e, my), (w, my, mx, n), (mx, my, e, n)]):
-        f = os.path.join(cdir, "osm_%d.xml" % i)
+    if cfg.get("dense"): files = dense_osm(cfg["bbox"], cdir)
+    else: files = [(os.path.join(cdir, "osm_%d.xml" % i), q) for i, q in enumerate([(w, s, mx, my), (mx, s, e, my), (w, my, mx, n), (mx, my, e, n)])]
+    for f, q in files:
         if not os.path.exists(f):
             r = requests.get("https://api.openstreetmap.org/api/0.6/map?bbox=%f,%f,%f,%f" % q, timeout=180); r.raise_for_status()
             open(f, "wb").write(r.content)
@@ -82,7 +112,13 @@ def bake(cid):
 
     # ---- the street graph and the tour through it
     SW = C.get("streets", {}); WALK = C.get("walk", WALK_)
-    streets = {k: v for k, v in ways.items() if v[1].get("highway") in DRIVE and v[1].get("area") != "yes" and v[1].get("tunnel") != "yes"}
+    ALSO = set(C.get("drives", []))          # park drives closed to cars that the game opens
+    def drivable(t):
+        if t.get("area") == "yes" or t.get("tunnel") == "yes": return False
+        if C.get("flat") and t.get("bridge") not in (None, "no") and t.get("name") not in ALSO: return False      # a street up on a viaduct has no place on a town drawn at one level
+        return t.get("highway") in DRIVE or (t.get("name") in ALSO and t.get("highway") in ("pedestrian", "service", "unclassified"))
+    streets = {k: v for k, v in ways.items() if drivable(v[1])}
+    for k in C.get("drop", []): streets.pop(k, None)
     use = {}
     for k, (nd, t) in streets.items():
         for n_ in nd: use[n_] = use.get(n_, 0) + 1
@@ -94,11 +130,12 @@ def bake(cid):
         best = min(((nodes[p][0] - nodes[q][0]) ** 2 + (nodes[p][1] - nodes[q][1]) ** 2, p) for p in A for q in Bn)
         return best[1]
     TRAIL = C.get("trail")
-    lon0, lat0 = C["sights"][0][1:3] if TRAIL else nodes[corner(*C["tour"][0])][:2]
+    lon0, lat0 = C["sights"][0][1:3] if TRAIL else nodes[corner(*C.get("origin", (C.get("tour") or [0])[0]))][:2]
     zone = int((lon0 + 180) // 6) + 1
     utm = (26900 if lon0 < -30 else 32600) + zone
     tr = pyproj.Transformer.from_crs(4326, utm, always_xy=True); tr_inv = pyproj.Transformer.from_crs(utm, 4326, always_xy=True)
     e0, n0 = tr.transform(lon0, lat0); e_org = math.floor(e0) + 0.5; n_org = math.floor(n0) + 0.5
+    if C.get("turn"): tr, tr_inv = Turned(tr, e_org, n_org, C["turn"]), Turned(tr_inv, e_org, n_org, C["turn"], True)
     def loc(lon, lat):
         e, n = tr.transform(lon, lat); return e - e_org, -(n - n_org)
     P = {k: loc(v[0], v[1]) for k, v in nodes.items()}
@@ -106,6 +143,7 @@ def bake(cid):
     # the city's square, inside the fetched box and on whole 128 m tiles
     X0 = math.ceil(max(bx[0][0], bx[3][0]) / NEAR) * NEAR; X1 = math.floor(min(bx[1][0], bx[2][0]) / NEAR) * NEAR
     Z0 = math.ceil(max(bx[2][1], bx[3][1]) / NEAR) * NEAR; Z1 = math.floor(min(bx[0][1], bx[1][1]) / NEAR) * NEAR
+    if C.get("span"): X0, Z0, X1, Z1 = C["span"]; bx = [(X0 - 250, Z1 + 250), (X1 + 250, Z1 + 250), (X1 + 250, Z0 - 250), (X0 - 250, Z0 - 250)]      # a turned town gives its square itself
     city = box(X0, Z0, X1, Z1); inner = box(X0 + 6, Z0 + 6, X1 - 6, Z1 - 6)
     log("  city %d x %d m" % (X1 - X0, Z1 - Z0))
 
@@ -182,6 +220,12 @@ def bake(cid):
         if len(pts) < 2: continue
         w = street_width(t, SW); strips.append(LineString(pts).buffer(w / 2, resolution=6))
     road = unary_union(strips).buffer(0.01)
+    # a station under the streets is mapped like any building: what has no height of its own, or is a whole precinct, and lies across the roadway
+    raw_road = prep(road); raw = road
+    def buried(o, q):
+        if not C.get("most"): return False
+        if q.area > C["most"]: return True
+        return q.area > 400 and not o.get("num_floors") and (not o.get("height") or o.get("class") == "train_station") and raw_road.intersects(q) and q.intersection(raw).area > 0.12 * q.area
     side_walks = None
     if C.get("paved"):
         # an old town's streets are narrower than their lanes suggest: the mapped pavements stay pavement, and every
@@ -189,15 +233,16 @@ def bake(cid):
         import ovt
         sw = [LineString([P[n_] for n_ in nd if n_ in P]) for nd, t in ways.values() if t.get("footway") == "sidewalk" and sum(n_ in P for n_ in nd) > 1]
         side_walks = unary_union(sw).buffer(1.5, resolution=3) if sw else Polygon()
-        ob_ = list(ovt.scan("buildings", "building", {"c": tuple(C["bbox"])}, ["id", "height", "num_floors", "names", "geometry", "roof_shape", "roof_height", "min_height", "class", "subtype"], os.path.join(cdir, "ovb.pkl")).values())[0]
+        ob_ = list(ovt.scan("buildings", "building", {"c": tuple(C.get("far_bbox") or C["bbox"])}, ["id", "height", "num_floors", "names", "geometry", "roof_shape", "roof_height", "min_height", "class", "subtype"], os.path.join(cdir, "ovb.pkl")).values())[0]
         skip_ = {v for k_, v in C.get("marks", {}).items() if k_ == "ship"}; fp_ = []
         for o in ob_:
             if (o.get("names") or {}).get("primary") in skip_: continue
             g = shapely.wkb.loads(o["geometry"])
+            if not (W_ <= g.centroid.x <= E_ and S_ <= g.centroid.y <= N_): continue
             for q in (g.geoms if g.geom_type == "MultiPolygon" else [g]):
                 if q.geom_type == "Polygon":
                     q2 = Polygon([loc(x, y) for x, y in q.exterior.coords]).buffer(0)
-                    if q2.area > 6 and q2.intersects(city): fp_.append(q2)
+                    if q2.area > 6 and q2.intersects(city) and not buried(o, q2): fp_.append(q2)
         # parks and burying grounds are mapped to their railings: the street stops a pavement's width short of them
         gr_ = []
         for nd, t in ways.values():
@@ -209,6 +254,7 @@ def bake(cid):
                 for ty, ref, role in mem:
                     if ty == "way" and role == "outer" and ref in ways and ways[ref][0][0] == ways[ref][0][-1] and all(n_ in P for n_ in ways[ref][0]): gr_.append(Polygon([P[n_] for n_ in ways[ref][0]]).buffer(0))
         road = road.difference(unary_union([side_walks, unary_union(fp_).buffer(1.8, resolution=2), unary_union(gr_).buffer(2.4, resolution=2)])).buffer(-0.7).buffer(0.7, resolution=3)
+        if ALSO: road = road.union(unary_union([LineString([P[n_] for n_ in nd if n_ in P]).buffer(street_width(t, SW) / 2, resolution=6) for nd, t in streets.values() if t.get("name") in ALSO and sum(n_ in P for n_ in nd) > 1]).difference(unary_union(fp_).buffer(1.0)))      # (the park's own drives)
 
     # ---- water: the sea side of the mapped coastline, and mapped lakes and rivers; piers, bridges and the tour stay land
     from shapely.ops import polygonize, linemerge
@@ -332,10 +378,13 @@ def bake(cid):
 
     # ---- buildings (Overture: outlines with heights; parts carry the towers, spires and domes)
     import ovt
-    bb = {"c": tuple(C["bbox"])}
+    bb = {"c": tuple(C.get("far_bbox") or C["bbox"])}
     OB = ovt.scan("buildings", "building", bb, ["id", "height", "num_floors", "names", "geometry", "roof_shape", "roof_height", "min_height", "class", "subtype"], os.path.join(cdir, "ovb.pkl"))
     OP = ovt.scan("buildings", "building_part", bb, ["id", "height", "num_floors", "names", "geometry", "roof_shape", "roof_height", "min_height"], os.path.join(cdir, "ovbp.pkl"))
-    OB = list(OB.values())[0]; OP = list(OP.values())[0]
+    OB = list(OB.values())[0]; OP = list(OP.values())[0]; OFF = []
+    if C.get("far_bbox"):          # what stands outside the town's own box is only there for the skyline
+        def own(o): q = shapely.wkb.loads(o["geometry"]).centroid; return W_ <= q.x <= E_ and S_ <= q.y <= N_
+        OFF = OB; OB = [o for o in OB if own(o)]; OP = [o for o in OP if own(o)]
     def geom(o, part=False):
         g = shapely.wkb.loads(o["geometry"]); out = []
         for q in (g.geoms if g.geom_type == "MultiPolygon" else [g]):
@@ -343,12 +392,13 @@ def bake(cid):
             xy = [loc(x, y) for x, y in q.exterior.coords]
             q2 = Polygon(xy)
             if not q2.is_valid: q2 = q2.buffer(0)
-            if q2.geom_type == "Polygon" and q2.area > (2 if part else 6): out.append(q2.simplify(0.1 if q2.area < 40 else 0.25))
+            if q2.geom_type != "Polygon" or q2.area <= C.get("least", [2, 6])[0 if part else 1]: continue
+            out.append(q2.simplify(min(C["ease"], 0.1 + math.sqrt(q2.area) * 0.02)) if C.get("ease") else q2.simplify(0.1 if q2.area < 40 else 0.25))
         return out
     parts = [(o, g) for o in OP for g in geom(o, True)]
     ptree = cKDTree(np.array([[g.centroid.x, g.centroid.y] for o, g in parts])) if parts else None
     marks = {v: k for k, v in C.get("marks", {}).items()}; mstyle = C.get("markStyle", {}); BRICK = C.get("brick")
-    out_b = []; cover = []
+    out_b = []; cover = []; shown = city.buffer(C["beyond"], join_style=2) if C.get("beyond") else city
     def height(o, g, parent=None):
         if o.get("height"): return float(o["height"])
         if o.get("num_floors"): return o["num_floors"] * 3.7 + 1.2
@@ -364,13 +414,14 @@ def bake(cid):
         if mark or c in ("temple", "church", "cathedral", "public", "government") or st in ("religious",) or (st == "civic" and h > 12): return 5        # stone
         if c == "parking" or "parking" in (name or "").lower() or "terrace" == (name or "").lower()[-7:]: return 3
         if c in ("house", "terrace", "garage", "shed", "carport") or (st == "residential" and a < 320 and h < 11): return 2 if BRICK else 4
+        if h >= 42 and C.get("old_towers") and not (o.get("glass")): return 1          # a tower that steps back as it climbs is an old one, in stone and brick
         if h >= 42: return 0
         if BRICK and h < 27 and a < 2500: return 2          # an old brick town: brick up to seven floors
         if c in ("stadium",) or (a > 6000 and h < 22): return 6
         if h >= 15: return 1
         return 2
     def add(o, g, h, mh, roof, rh, name, mark, st):
-        if not g.intersects(city): return
+        if not g.intersects(shown): return
         ring = list(g.exterior.coords)[:-1]
         if Polygon(ring).exterior.is_ccw: ring = ring[::-1]       # x east, z south: this order puts the outside on the left
         e = {"p": [int(round(v * 10)) for xz in ring for v in xz], "h": round(h, 1), "s": st, "c": int(h01(o["id"]) * 255)}
@@ -378,6 +429,7 @@ def bake(cid):
         if roof and roof != "flat": e["r"] = roof; e["rh"] = round(rh, 1)
         if name: e["n"] = name
         if mark: e["k"] = mark
+        if mark in C.get("markTint", {}): e["t"] = C["markTint"][mark]
         if mark in mstyle and st == 2: e["o"] = 1; e["c"] = 7 * (e["c"] // 7)               # an old brick landmark: red brick, round-headed windows, no shop fronts
         out_b.append(e)
         if not mh or mh < 2.5: cover.append(g)
@@ -385,6 +437,7 @@ def bake(cid):
         name = (o.get("names") or {}).get("primary")
         for g in geom(o):
             mark = marks.get(name)
+            if buried(o, g): continue
             if mark == "ship":              # a ship at her berth is drawn as a ship
                 r = g.minimum_rotated_rectangle; c4 = list(r.exterior.coords)[:4]
                 e1 = math.hypot(c4[1][0] - c4[0][0], c4[1][1] - c4[0][1]); e2 = math.hypot(c4[2][0] - c4[1][0], c4[2][1] - c4[1][1])
@@ -398,7 +451,10 @@ def bake(cid):
             mine = [parts[i] for i in ptree.query_ball_point([g.centroid.x, g.centroid.y], math.sqrt(g.area) * 1.6 + 20)] if ptree is not None else []
             mine = [(po, pg) for po, pg in mine if g.buffer(1).contains(pg.centroid)]
             h = height(o, g)
+            if C.get("old_towers") and len(mine) > 4: mine = [q for q in mine if not (q[1].area > 0.9 * g.area and height(*q) > 0.95 * h and h > 60)]      # the whole outline drawn again at full height, over its own steps
             if mark == "temple": h = 32.0
+            if C.get("old_towers"):
+                big = sorted({round(height(po, pg, h) / 6) for po, pg in mine if pg.area > 60}); o["glass"] = name in C.get("glass", []) or (name not in C.get("stone", []) and len(big) < 4 and h > 70 and g.area > 700 and h01("gl", o["id"]) < 0.6)
             st = style(o, g, h, name, mark)
             if mine and sum(pg.area for po, pg in mine) > 0.4 * g.area:
                 for po, pg in mine:
@@ -445,6 +501,16 @@ def bake(cid):
             if len(pts) < 2: continue
             tall = wb and all(wb["bbox"][0] < q[0] < wb["bbox"][2] and wb["bbox"][1] < q[1] < wb["bbox"][3] for q in ll)
             wall_lines.append((pts, feet(t.get("height", "")) or (wb["h"] if tall else C.get("wallh", 2.2))))
+
+    if C.get("closed"):
+        # the town goes on past the square but the streets do not: barriers across them at the edge, and along any open ground there
+        rim = box(X0 + 2.5, Z0 + 2.5, X1 - 2.5, Z1 - 2.5).exterior.difference(footprint.buffer(0.3))
+        edge_walls = [list(q.coords) for q in (rim.geoms if hasattr(rim, "geoms") else [rim]) if q.length > 1]
+        open_way = road.buffer(0.8); cut_ = []
+        for pts, h_ in wall_lines:
+            q = LineString(pts).difference(open_way)
+            cut_ += [(list(r.coords), h_) for r in (q.geoms if hasattr(q, "geoms") else [q]) if r.geom_type == "LineString" and r.length > 2]
+        wall_lines = cut_
 
     # ---- a walked route runs along pavements: ease it off the walls so a rig can follow it
     if TRAIL:
@@ -563,7 +629,7 @@ def bake(cid):
     if C.get("plant"):
         # few street trees and lamps are mapped here: stand them along the kerbs by rule, where the pavement has room,
         # away from corners and from the ones that are mapped
-        have = cKDTree(np.array(trees)) if trees else None; n_t0, n_l0 = len(trees), len(lamps)
+        PT, PL = C.get("planted", [0.55, 0.8]); have = cKDTree(np.array(trees)) if trees else None; n_t0, n_l0 = len(trees), len(lamps)
         wide = prep(unary_union([LineString(g["p"]).buffer(g["w"] / 2 + 2.5) for g in segs if g["w"] >= C["plant"]]))
         for b in blocks:
             if b.area < 150: continue
@@ -575,8 +641,8 @@ def bake(cid):
                     if math.hypot(b_.x - a_.x, b_.y - a_.y) < 9.4 or not inside(xy) or not wide.contains(q): continue      # a corner; a lane
                     if foot_p.contains(q) or footprint.distance(q) < 1.8 or (not water.is_empty and water.distance(q) < 2): continue
                     if k_ % 2 == 0:
-                        if rr < 0.55 and (have is None or have.query(xy)[0] > 9) and (not TRAIL or tree.query(xy)[0] > 3.4): trees.append(xy)
-                    elif k_ % 4 == 1 and rr < 0.8 and (not TRAIL or tree.query(xy)[0] > 2.6): lamps.append(xy)
+                        if rr < PT and (have is None or have.query(xy)[0] > 9) and (not TRAIL or tree.query(xy)[0] > 3.4): trees.append(xy)
+                    elif k_ % 4 == 1 and rr < PL and (not TRAIL or tree.query(xy)[0] > 2.6): lamps.append(xy)
         log("  planted by rule: %d trees, %d lamps" % (len(trees) - n_t0, len(lamps) - n_l0))
     rails = []
     for k, (nd, t) in ways.items():
@@ -607,6 +673,8 @@ def bake(cid):
     else:
         gated = add_wall
     for pts, h in wall_lines: gated(pts, h)
+    if C.get("closed"):
+        for pts in edge_walls: add_wall(pts, 0.9, "barrier")
     # the water's edge: a quay rail all the way round, so nobody drives in
     if not water.is_empty:
         edge_box = box(X0 + 1.5, Z0 + 1.5, X1 - 1.5, Z1 - 1.5)
@@ -791,6 +859,25 @@ def bake(cid):
             if seg_: q = q.segmentize(seg_)
             out_.append({"o": flat(q.exterior), "h": [flat(r) for r in q.interiors if Polygon(r).area > 1]})
         return out_
+    if C.get("skyline"):
+        # the town beyond the square: a plain block for each building tall enough to be seen over what is nearer
+        sky = []
+        for o in OFF or OB:
+            hs = [float(o["height"] or 0)]; g = shapely.wkb.loads(o["geometry"]).convex_hull
+            if g.geom_type != "Polygon": continue
+            c_ = loc(g.centroid.x, g.centroid.y); d_ = max(X0 - c_[0], c_[0] - X1, Z0 - c_[1], c_[1] - Z1)
+            if d_ < C.get("beyond", 0) or hs[0] < C["skyline"][0] + d_ * C["skyline"][1]: continue
+            q = Polygon([loc(x, y) for x, y in g.exterior.coords]); 
+            if q.area < 120 or q.intersects(shown): continue
+            r = list(q.minimum_rotated_rectangle.exterior.coords); ax, az = r[1][0] - r[0][0], r[1][1] - r[0][1]; bx_, bz_ = r[2][0] - r[1][0], r[2][1] - r[1][1]
+            k_ = math.sqrt(q.area / (math.hypot(ax, az) * math.hypot(bx_, bz_) + 1e-6))
+            sky += [round(c_[0]), round(c_[1]), round(math.hypot(ax, az) * k_ / 2, 1), round(math.hypot(bx_, bz_) * k_ / 2, 1), round(math.atan2(az, ax), 2), round(hs[0]), int(h01(o["id"]) * 255)]
+        cityj["skyline"] = sky; log("  skyline of %d" % (len(sky) // 7))
+    for k_ in ("cabs", "parkfar"):
+        if C.get(k_): cityj[k_] = C[k_]
+    if C.get("quiet"): 
+        for g, e_ in zip(segs, cityj["streets"]):
+            if g["name"] in C["quiet"]: e_["q"] = 1          # no traffic, no paint and nothing parked: a drive through the park
     if level is not None: cityj["water"] = {"y": round(level, 2), "polys": rings(water)}
     if ship_marks: cityj["ships"] = ship_marks
     if stones: cityj["stones"] = [dm(v) for p in stones for v in p]
@@ -809,7 +896,7 @@ def bake(cid):
         "id": cid, "name": C["name"], "state": C["state"], "difficulty": C["difficulty"], "stages": [],
         "length": round(L), "gain": round(sum(max(0, b - a) for a, b in zip(elev, elev[1:]))), "elevMin": round(min(elev)), "elevMax": round(max(elev)),
         "origin": {"lat": round(lat0, 6), "lon": round(lon0, 6), "utmZone": zone, "e": e_org, "n": n_org},
-        "biome": "city", "lidar": 0.0, "pathStep": step, "path": [[dm(px[i]), dm(pz[i])] for i in pidx], "startHeading": round(hstart, 4),
+        "biome": "city", **({"turn": C["turn"]} if C.get("turn") else {}), "lidar": 0.0, "pathStep": step, "path": [[dm(px[i]), dm(pz[i])] for i in pidx], "startHeading": round(hstart, 4),
         "near": {"size": NEAR, "n": n1, "q": HQ, "packs": packs},
         "mid": {"size": MID, "n": n2, "res": MIDRES, "q": HQ * 5, "packs": mid_packs},
         "far": {"file": "far.png", "x0": fx0, "z0": fz0, "size": fsize, "n": fn, "base": fbase, "q": 0.1},
