@@ -255,10 +255,10 @@ export class RaceDriver {
     const lim = w.halfAt ? Math.max(1, Math.min(Math.max(LAT, w.halfAt(Math.min(w.px.length - 1, this.i)) - ROAD_EDGE), w.halfAt(Math.min(w.px.length - 1, this.i)) - me.halfTrack - 0.3)) : LAT, near = this._near; near.length = 0;      // (on a narrow road never a lane with a wheel off the tarmac)
     if (list) for (const q of list) {
       if (q.veh === me || !q.veh || q.done || this._t < this._shoveT) continue;
-      const ds = q.s - s, u = q.veh; if (ds < -7 || ds > (q.car ? 70 : 45)) continue;
+      const ds = q.s - s, u = q.veh; if (ds < -7 || ds > (q.car ? Math.max(70, sp * sp / 10 + 14) : 45)) continue;      // (a long avenue is taken at 80 mph: a queue at the lights has to be seen in time to stop behind it)
       w.pathAt(q.s, o); const ql = (u.p[0] - o.x) * -o.hz + (u.p[2] - o.z) * o.hx, gap = Math.abs(ds) - (u.L + me.L) / 2, need = u.halfTrack + me.halfTrack + 0.45, v = Math.max(0, u.fwdSpeed);
       near.push({ ds, ql, gap, need, v, car: !!q.car });
-      if (q.car && ds > 0 && (Math.abs(ql - lat) < need - 0.1 || gap > 0 && Math.abs(ql - this._pass) < need - 0.1)) cap = Math.min(cap, Math.sqrt(Math.max(0, v * v + 7 * (gap - 1.5 + Math.min(0, u.fwdSpeed) * 1.5))));      // a city car is slow or standing: in time to stop behind it, also when the street narrows and its lane is the only one
+      if (q.car && ds > 0 && (Math.abs(ql - lat) < need - 0.1 || gap > 0 && Math.abs(ql - this._pass) < need - 0.1)) cap = Math.min(cap, Math.sqrt(Math.max(0, v * v + 6 * (gap - 1.5 + Math.min(0, u.fwdSpeed) * 1.5))));      // a city car is slow or standing: in time to stop behind it, also when the street narrows and its lane is the only one
       if (ds > 0 && Math.abs(ql - lat) < need - 0.1 && gap < 10) cap = Math.min(cap, Math.max(0, v + (gap - 1.2) * 0.8));      // right behind it: its pace, closing gently
     }
     let lo = -lim, hi = lim; if (this.room) { for (let k = 0; k <= 8 + sp * 1.2; k += 2) { const r = this.room(s + k); lo = Math.max(lo, me.halfTrack + 0.8 - r[0]); hi = Math.min(hi, r[1] - me.halfTrack - 0.8); } if (lo > hi) lo = hi = (lo + hi) / 2; }      // between the walls of a street
