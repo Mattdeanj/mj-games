@@ -1714,6 +1714,8 @@ In the heist menu only, room `k95`. Midtown from the south end of Central Park t
 - Names and lettering are of places; the arena, the police and the shops have made-up ones.
 - Bake: `cd tools/rig-hero && python3 -W ignore city.py k23`, then `catalog.mjs` and `relief.mjs k23`. Checks: `heist-layout.mjs k23`, `heist.mjs k23`, `stands-on.mjs k23`, `heist-ui.mjs side`, `TRAILS=k20,k23 node tests/memory.mjs`.
 
+**How it looks (second round, 2027-01-01, after the owner found the first one below our standard).** Los Angeles has the fronts of High on Medium too: `Streets` (`js/buildings-high.js`) runs there with small pictures (`textures/city/`, 512 px), a sky worked out in the shader where there is no mirrored street, stucco, Los Angeles shop names, and street furniture and people. On a hill each side of a building starts its ground floor at the street in front of it (`hilly` in `_buildings`). `la.py: yards()` lays car parks (`lots` in city.json: a row is the line along the heads of its stalls, 2.7 m each), lawns and planted freeway verges behind the pavements. Palms wear a drawn leaf sheet (`frondSheet`), street trees are dusty greens with jacarandas among them (`cityTrees(…, sunny)`), and the sky is `SKIES.socal` (`sky` in meta.json). Parked cars more than 190 m off are 50 faces each (`farCar`, `js/city-cars.js`), in every city, and town meshes hold their normals in 4 bytes (`slim`, `js/city-buf.js`). Medium at a phone's size: 605 MB, against 593 before; drawing cost about Salt Lake City's.
+
 ## The heists (`js/heist.js`, `js/heist-core.js`, `js/heist-jobs.js`, `js/heist-ways.js`, `js/heist-net.js`; owner, 2027-01-01: "I really like the idea of the heist. I could see it becoming its own menu if we're able to beef it up enough")
 
 The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in any rig. It grew out of the police chase (owner: "we should make that a CPU cop chase, right? ... I want to be able to be in any rig I want, not just a truck"), and he said "Go ahead and build all of those" to nine ideas: different jobs, a plan, a crew of friends, playing the police, greed, ways to escape, smarter police, getaway gadgets and the hideout itself. `app.mode` is `"chase"` and `game.heist` is there only in one. Places, people and jobs are made up.
@@ -2417,6 +2419,24 @@ garage getting fitted", and the page where you pick a rig is the lot of the same
   With no WebGL the print stays (`shop-still`). The context is freed when the garage closes.
 - Check: `node client/games/rig-hero/tests/workshop.mjs`. Not seen on a real phone or iPad.
 
+## Each main menu has its own garage (`js/garage-looks.js`; owner, 2027-01-01: "I think different menus need their own garage")
+
+Crawling keeps the off-road workshop. Racing has a pit garage at night with the lane, the other teams' garages and the grandstand out
+front; demolition the shop of a scrapyard at dusk; heists the crew's hideout, with the plan on the wall and a vault door leaning by it.
+
+- **The same in all four:** every rig, its mods, the lift, the engine on its hoist, the camera's places and the building's measures. So a
+  rig is picked and fitted the same way wherever you are, and one saved build goes everywhere. Only what is round it changes, and the panels' colors (`css/menus.css`).
+- **A look** is an object in `LOOKS` (its parts are listed at the top of the file); `new Workshop({ lite, look })` draws it, and none means the
+  off-road one. A new main menu without a look gets the off-road garage.
+- **Which one:** `App._menuHere`, the menu you are in, or in the middle of a drive the menu that owns the map.
+- **One garage is kept, as before**, not four. `GarageView.dress(place)` changes the building round the rig; `App._shopReady` does it out of
+  sight once a menu has settled. The new building asks for its shaders before the old one is let go, since nearly all are the same.
+- **Rigs too big for the door** stand on that garage's own yard: the paddock, the dirt yard, the docks (`yard` of a look).
+- **Cost** beside the off-road one (software browser, Medium, the Bronco out front): 159 to 170 draw calls against 156, 275,000 to about 350,000
+  triangles against 298,000. Pictures 30 to 38 MB against 41; building the room 71 to 94 ms against 114. On Low: 10 to 16 MB against 13.
+- Text on the back wall stands left of its middle, or the lift's post cuts it in two. The signs are 4.6 to 5 m wide: wider goes under the Back key on a phone.
+- Check: `node client/games/rig-hero/tests/garages.mjs`. Pictures: `node tools/rig-hero/garage-shot.mjs OUT race-phone-lot,heist-desk-rig`.
+
 ## The home screen is your camp (`js/home.js`, `js/camp.js`; owner, 2026-12-28)
 
 The owner took all five ideas: your own rig at camp, things in it to tap, one big Drive key, fewer choices, and a camera that goes
@@ -2635,7 +2655,7 @@ about 35 mph, which is about right for the real thing. No rig left its wheels up
 Owner, 2026-12-24: the announcements were "way too much in your face", wanted "smaller and higher up", and they stayed too
 long. The banner (trail name, obstacle name, track section) is now a small plate under the top row (15 to 21 px type,
 2.2 s) instead of up to 68 px type across the middle for 3.6 s, and a hint is a slim 13 px line under it that stays
-`min(asked, 3.5, 1.2 + length / 28)` seconds (`Hud.say`). The rules are at the end of `css/app.css`.
+`min(asked, 3.5, 1.2 + length / 28)` seconds (`Hud.say`). A message too long for that comes a sentence or two at a time (`pages`, 74 characters), so write long ones as short sentences. The rules are at the end of `css/app.css`.
 
 ## The camera at speed, and phone steering again
 
@@ -6367,3 +6387,12 @@ The rules are `js/slicks.js` (plain numbers, no drawing); `js/qbranch.js` lays a
 the game of whoever laid it, and the blast goes out like any other. The city's own cars take no notice of oil: they follow a line, not physics.
 
 Checks: `tests/db5-gadgets.mjs` (the rules), `db5-gadgets-ui.mjs [dir]` (in the game, with pictures), `db5-online.mjs` (two players), and the mine in `blasts.mjs`.
+
+## Words for distances and for what you drive on
+A distance a player reads in a menu or on an end screen comes from `miles()` and `feet()` in `js/units.js`, which follow Settings (mph or km/h). On the driving screen, `game.wayWord` is "road" on paved maps and "trail" elsewhere: use it instead of writing "trail". `tests/end-words.mjs` looks for both.
+
+## What is in the save
+The save is read once, through `mend()` in `js/save.js`. Anything new kept there by trail, rig or name goes in its `BOOKS` list, with what an entry needs to be worth keeping; a new setting with a few choices goes in `CHOICES`. `tests/old-saves.mjs` opens the game with old, foreign and damaged saves.
+
+## Downloads on a weak connection
+A file the game cannot do without is fetched with `steady(url)` (bytes) or `steadyJson(url)` from `js/steady.js`, never with a bare `fetch`: it asks again when the connection drops it or goes silent. Sounds and decoration may still use `fetch`, as they have something to fall back on. `tests/weak-connection.mjs` drops, stalls and refuses every data and model file.

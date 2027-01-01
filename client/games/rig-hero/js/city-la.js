@@ -71,31 +71,60 @@ const poster = (a, b, c0, c1, fg) => (x, w, h) => { const g = x.createLinearGrad
 
 // ---------------------------------------------------------------- palms
 // A tall Mexican fan palm (20 m) or a stout Canary date palm (9 m), near (each leaf) and far (the same shape, a tenth of the faces).
+// Leaves are cut out of a drawn picture (frondSheet): a fan, a feather, the thatch of dead leaves, the two trunks.
+function frondSheet() {
+  const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = c.height = 512; let s = 9; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  // the fan: fingers out from the stalk at the bottom middle, split for the outer half of their length
+  const finger = (ax, ay, a, l, w, col) => { x.fillStyle = col; x.beginPath(); const c0 = Math.cos(a), s0 = Math.sin(a), P = (t, q) => [ax + c0 * l * t - s0 * q, ay + s0 * l * t + c0 * q]; x.moveTo(ax, ay); x.lineTo(...P(0.42, -w)); x.lineTo(...P(0.74, -w * 0.72)); x.lineTo(...P(1, 0)); x.lineTo(...P(0.74, w * 0.72)); x.lineTo(...P(0.42, w)); x.fill(); };
+  const fan = (cx, cy, L, tone) => { for (let i = 0; i < 21; i++) { const u = (i + 0.5) / 21, a = -Math.PI / 2 + (u - 0.5) * 4.1, l = L * (0.78 + 0.22 * Math.cos((u - 0.5) * 3)) * (0.93 + 0.1 * r()), v = 0.72 + 0.5 * r(); finger(cx, cy, a, l, L * 0.062, tone(v)); x.strokeStyle = "rgba(20,26,8,.35)"; x.lineWidth = 1.4; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a + 0.07) * l * 0.62, cy + Math.sin(a + 0.07) * l * 0.62); x.stroke(); } };
+  const green = v => "rgb(" + [118, 142, 74].map(q => Math.min(255, q * v) | 0) + ")", straw = v => "rgb(" + [176, 142, 96].map(q => Math.min(255, q * v) | 0) + ")";
+  x.save(); x.beginPath(); x.rect(0, 0, 256, 256); x.clip(); fan(128, 142, 118, green); x.restore();
+  // the feather: leaflets off a midrib, foot at the left
+  x.save(); x.beginPath(); x.rect(0, 258, 512, 124); x.clip(); for (let i = 0; i < 62; i++) { const u = i / 61, X = 8 + u * 470, l = 60 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.13 + u * 0.8)), 0.7); for (const q of [-1, 1]) finger(X, 320, q * (1.02 - 0.5 * u), l * (0.9 + 0.2 * r()), 2.5, green(0.7 + 0.55 * r())); } x.strokeStyle = "rgb(150,146,86)"; x.lineWidth = 4; x.beginPath(); x.moveTo(0, 320); x.lineTo(486, 320); x.stroke(); x.restore();
+  // the thatch under the crown
+  x.save(); x.beginPath(); x.rect(258, 0, 126, 256); x.clip(); for (let i = 0; i < 150; i++) { const X = 258 + r() * 126, y = r() * 130, l = 70 + r() * 80; finger(X, y, Math.PI / 2 + (r() - 0.5) * 0.3, l, 5, straw(0.5 + 0.65 * r() * (0.5 + y / 200))); } x.restore();
+  // trunks: thin rings on the tall one, a lattice of old leaf feet on the stout one
+  const bark = (X, w, base, f) => { x.save(); x.beginPath(); x.rect(X, 0, w, 256); x.clip(); x.fillStyle = base; x.fillRect(X, 0, w, 256); f(); x.restore(); };
+  bark(386, 62, "rgb(168,154,134)", () => { for (let i = 0; i < 46; i++) { const y = i * 5.6 + r() * 2; x.fillStyle = "rgba(66,54,40," + (0.18 + 0.3 * r()) + ")"; x.fillRect(386, y, 62, 1 + r() * 1.6); } for (let i = 0; i < 90; i++) { x.fillStyle = r() < 0.5 ? "rgba(60,50,38,.28)" : "rgba(220,208,186,.25)"; x.fillRect(386 + r() * 62, r() * 256, 1.3, 6 + r() * 26); } });
+  bark(450, 62, "rgb(112,92,70)", () => { for (let j = 0; j < 20; j++) for (let i = -1; i < 4; i++) { const X = 450 + i * 21 + (j % 2) * 10.5, y = j * 12.8; x.fillStyle = "rgba(" + (k => [150, 126, 96].map(q => q * k | 0))(0.62 + 0.45 * r()) + ",1)"; x.beginPath(); x.moveTo(X, y + 6); x.lineTo(X + 10, y); x.lineTo(X + 20, y + 6); x.lineTo(X + 10, y + 13); x.fill(); } });
+  // (what is cut away carries the leaf's own green, or every edge would have a black rim)
+  const d = x.getImageData(0, 0, 512, 512).data; for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; if (a < 0.98) { const q = i / 4 % 512 > 256 && i < 512 * 256 * 4 ? [140, 112, 74] : [104, 126, 64]; for (let k = 0; k < 3; k++) d[i + k] = d[i + k] * a + q[k] * (1 - a); } }
+  const t = new THREE.DataTexture(new Uint8Array(d.buffer), 512, 512); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+const UVS = { fan: [0, 0, 256, 256], feather: [2, 260, 490, 380], skirt: [260, 2, 382, 254], tall: [388, 2, 446, 254], stout: [452, 2, 510, 254] };
+class Fronds {
+  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; }
+  // corners a b c d with their places in the picture (0 to 1 across, 0 to 1 down), a light and the way the light is caught
+  quad(of, P, T, v, N) { const [x0, y0, x1, y1] = UVS[of]; for (const i of [0, 1, 2, 0, 2, 3]) { const c = Array.isArray(v) ? v[i] : v, n = Array.isArray(N[0]) ? N[i] : N; this.p.push(...P[i]); this.n.push(...n); this.c.push(c, c, c); this.u.push((x0 + (x1 - x0) * T[i][0]) / 512, (y0 + (y1 - y0) * T[i][1]) / 512); } }
+  trunk(of, mid, rad, H, seg, steps, rep) {
+    for (let k = 0; k < steps; k++) for (let i = 0; i < seg; i++) { const a = i / seg * TAU, b = (i + 1) / seg * TAU, t0 = k / steps, t1 = (k + 1) / steps, P = (t, q) => { const m = mid(t), r = rad(t); return [m[0] + Math.cos(q) * r, m[1], m[2] + Math.sin(q) * r]; };
+      const N = q => [Math.cos(q), 0, Math.sin(q)], s = 0.92 + 0.12 * t1, v0 = (k * rep) % 1, v1 = Math.min(1, v0 + rep); this.quad(of, [P(t0, b), P(t0, a), P(t1, a), P(t1, b)], [[(i + 1) / seg, v1], [i / seg, v1], [i / seg, v0], [(i + 1) / seg, v0]], [s, s, s, s], [N(b), N(a), N(a), N(b)]); }
+  }
+  geometry() { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [["position", this.p, 3], ["normal", this.n, 3], ["color", this.c, 3], ["uv", this.u, 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), n)); g.computeBoundingSphere(); return g; }
+}
 function fanPalm(seed, near) {
-  const K = new Kit(), R = (i => () => hash(seed + i++, 7.7))(1), H = 20, bx = (R() - 0.5) * 1.6, bz = (R() - 0.5) * 1.6, bark = lin("#a89984"), dead = lin("#8a6c44"), seg = near ? 6 : 3, steps = near ? 5 : 2;
-  const mid = t => [bx * t * t, H * t, bz * t * t], rad = t => 0.17 + 0.16 * Math.pow(1 - t, 3);
-  for (let k = 0; k < steps; k++) for (let i = 0; i < seg; i++) { const a = i / seg * TAU, b = (i + 1) / seg * TAU, t0 = k / steps, t1 = (k + 1) / steps, P = (t, q) => { const m = mid(t), r = rad(t); return [m[0] + Math.cos(q) * r, m[1], m[2] + Math.sin(q) * r]; }, s = 0.86 + 0.26 * t1; K.quad(P(t0, b), P(t0, a), P(t1, a), P(t1, b), [bark[0] * s, bark[1] * s, bark[2] * s]); }
-  const top = mid(1), n = near ? 34 : 15, blades = near ? 8 : 4;
-  // the skirt of dead leaves under the crown
-  const sk = near ? 11 : 5; for (let i = 0; i < sk; i++) { const a = i / sk * TAU, b = (i + 1.1) / sk * TAU, l = 1.5 + R() * 1.3, r1 = 0.55 + R() * 0.25, v = 0.7 + R() * 0.5; K.quad([top[0] + Math.cos(a) * 0.3, H - 0.1, top[2] + Math.sin(a) * 0.3], [top[0] + Math.cos(b) * 0.3, H - 0.1, top[2] + Math.sin(b) * 0.3], [top[0] + Math.cos(b) * r1, H - l, top[2] + Math.sin(b) * r1], [top[0] + Math.cos(a) * r1 * 0.9, H - l * 0.8, top[2] + Math.sin(a) * r1 * 0.9], dead.map(q => q * v)); }
-  const g0 = lin("#66803f"), g1 = lin("#8c9a55");
+  const K = new Fronds(), R = (i => () => hash(seed + i++, 7.7))(1), H = 20, bx = (R() - 0.5) * 1.6, bz = (R() - 0.5) * 1.6;
+  K.trunk("tall", t => [bx * t * t, H * t, bz * t * t], t => 0.17 + 0.17 * Math.pow(1 - t, 3), H, near ? 8 : 4, near ? 10 : 3, near ? 1 / 2 : 1);
+  const top = [bx, H, bz], sk = near ? 12 : 6;
+  for (const [r0, r1, l, v] of near ? [[0.24, 0.72, 2.7, 0.7], [0.3, 0.95, 1.7, 0.95]] : [[0.28, 0.85, 2.3, 0.85]]) for (let i = 0; i < sk; i++) { const a = i / sk * TAU, b = (i + 1) / sk * TAU, P = (q, r, y) => [top[0] + Math.cos(q) * r, H - y, top[2] + Math.sin(q) * r], n = q => [Math.cos(q) * 0.9, 0.3, Math.sin(q) * 0.9]; K.quad("skirt", [P(a, r0, 0), P(b, r0, 0), P(b, r1, l), P(a, r1, l)], [[i % 3 / 3, 0], [(i % 3 + 1) / 3, 0], [(i % 3 + 1) / 3, 1], [i % 3 / 3, 1]], [v * 0.6, v * 0.6, v, v], [n(a), n(b), n(b), n(a)]); }
+  const n = near ? 46 : 20;
   for (let i = 0; i < n; i++) {
-    const u = i / (n - 1), az = i * 2.39996 + R() * 0.5, el = 1.3 - 1.95 * Math.pow(u, 0.9) + (R() - 0.5) * 0.25, ce = Math.cos(el), se = Math.sin(el), d = [Math.cos(az) * ce, se, Math.sin(az) * ce], side = [-Math.sin(az), 0, Math.cos(az)], up = [-Math.cos(az) * se, ce, -Math.sin(az) * se];
-    const L = 0.75 + R() * 0.45, F = 1.15 + R() * 0.35, e = [top[0] + d[0] * L, top[1] + 0.15 + d[1] * L - 0.1, top[2] + d[2] * L], v = (0.66 + 0.55 * R()) * (1 - 0.18 * u), k = Math.max(0, u - 0.55) * 1.6, c = g0.map((q, j) => (q * (1 - k) + g1[j] * k) * v);
-    const at = (an, r, dr) => { const a = Math.cos(an) * r, b = Math.sin(an) * r; return [e[0] + d[0] * a + side[0] * b + up[0] * dr, e[1] + d[1] * a + up[1] * dr - r * r * 0.16, e[2] + d[2] * a + side[2] * b + up[2] * dr]; };
-    if (near) K.quad([top[0], H, top[2]], [e[0] - side[0] * 0.03, e[1], e[2] - side[2] * 0.03], [e[0] + side[0] * 0.03, e[1], e[2] + side[2] * 0.03], [top[0], H + 0.05, top[2]], c);
-    for (let b = 0; b < blades; b++) { const a = (b + 0.5) / blades * 3.3 - 1.65, w = 1.65 / blades * (near ? 0.8 : 1.15), r = F * (0.82 + 0.22 * Math.cos(a)), s = 0.85 + 0.3 * (b % 2); if (near) { K.tri(e, at(a - w, r * 0.6, 0.04), at(a, r, 0), c.map(q => q * s)); K.tri(e, at(a, r, 0), at(a + w, r * 0.6, 0.04), c.map(q => q * s * 0.86)); } else K.tri(e, at(a - w, r * 0.86, 0), at(a + w, r, 0), c.map(q => q * s)); }
+    const u = (i + 0.5) / n, az = i * 2.39996 + R() * 0.5, el = 1.35 - 2.15 * Math.pow(u, 0.85) + (R() - 0.5) * 0.3, ce = Math.cos(el), se = Math.sin(el), ca = Math.cos(az), sa = Math.sin(az), d = [ca * ce, se, sa * ce], roll = (R() - 0.5) * 1.1, s0 = [-sa, 0, ca], u0 = [-ca * se, ce, -sa * se], cr = Math.cos(roll), sr = Math.sin(roll), side = s0.map((q, j) => q * cr + u0[j] * sr);
+    const L = 0.35 + R() * 0.4, F = (near ? 1.28 : 1.5) * (0.9 + R() * 0.25), e = [top[0] + d[0] * L, top[1] + 0.1 + d[1] * L, top[2] + d[2] * L], dull = u > 0.8 ? 0.8 : 1, v = (0.72 + 0.4 * R()) * dull, sag = 0.18 + 0.3 * u;
+    // the blade is folded along its rib, and its tips hang: two halves, each bent once
+    const at = (f, q) => { const fold = Math.abs(q) * 0.24 * F, hang = sag * f * f * F; return [e[0] + d[0] * f * F + side[0] * q * F - u0[0] * fold, e[1] + d[1] * f * F + side[1] * q * F - u0[1] * fold - hang, e[2] + d[2] * f * F + side[2] * q * F - u0[2] * fold]; };
+    const N = [d[0] * 0.45 + 0.12, 0.72 + 0.3 * se, d[2] * 0.45 + 0.12], lo = -0.62, hi = 1.08, vt = f => (0.555 - f * 0.53), ut = q => 0.5 + q * 0.5;
+    for (const q of near ? [[-1, 0], [0, 1]] : [[-1, 1]]) K.quad("fan", [at(lo, q[0]), at(lo, q[1]), at(hi, q[1]), at(hi, q[0])], [[ut(q[0]), vt(lo)], [ut(q[1]), vt(lo)], [ut(q[1]), Math.max(0, vt(hi))], [ut(q[0]), Math.max(0, vt(hi))]], [v * 0.6, v * 0.6, v * 1.12, v * 1.12], N);
   }
   return K.geometry();
 }
 function datePalm(seed, near) {
-  const K = new Kit(), R = (i => () => hash(seed + i++, 3.1))(1), H = 7.4, seg = near ? 8 : 4, bark = lin("#6f5c47");
-  K.cyl(0, 0, 0, 0.52, 0.42, H - 0.7, bark, seg, true); K.cyl(0, H - 1.6, 0, 0.44, 0.85, 1.6, lin("#7d6238"), seg, true);
-  const n = near ? 44 : 18, k = near ? 5 : 3, g = lin("#55713a");
+  const K = new Fronds(), R = (i => () => hash(seed + i++, 3.1))(1), H = 7.4; K.trunk("stout", t => [0, H * t, 0], t => t < 0.8 ? 0.52 - 0.1 * t : 0.42 + 0.45 * (t - 0.8) / 0.2, H, near ? 10 : 5, near ? 5 : 3, 1);
+  const n = near ? 52 : 24, k = near ? 5 : 3;
   for (let i = 0; i < n; i++) {
-    const u = i / (n - 1), a = i * 2.39996 + R() * 0.4, len = 3.5 + R() * 0.7, rise = 1.5 - 1.55 * u, cx = Math.cos(a), cz = Math.sin(a), v = 0.62 + R() * 0.55, c = g.map(q => q * v * (1 - 0.2 * u)), P = [];
-    for (let j = 0; j <= k; j++) { const t = j / k, r = len * t * (0.35 + 0.65 * Math.min(1, 1.25 - rise * 0.5)) * (1 - 0.14 * t * t), y = H + 0.1 + rise * 1.9 * t - (1.4 + rise * 0.9) * t * t * 1.15, w = 0.44 * Math.sin(Math.PI * Math.min(1, 0.14 + t * 0.84)) + 0.02; P.push([-1, 0, 1].map(s => [cx * r - cz * w * s, y - Math.abs(s) * w * 0.5, cz * r + cx * w * s])); }
-    for (let j = 1; j <= k; j++) { const A = P[j - 1], B = P[j], s = 0.8 + 0.3 * (j / k); K.quad(A[0], A[1], B[1], B[0], c.map(q => q * s)); K.quad(A[1], A[2], B[2], B[1], c.map(q => q * s * 0.85)); }
+    const u = i / (n - 1), a = i * 2.39996 + R() * 0.4, len = 3.7 + R() * 0.8, rise = 1.5 - 1.6 * u, ca = Math.cos(a), sa = Math.sin(a), v = 0.68 + R() * 0.45, W = near ? 0.5 : 0.6, P = [];
+    for (let j = 0; j <= k; j++) { const t = j / k, r = len * t * (0.35 + 0.65 * Math.min(1, 1.25 - rise * 0.5)) * (1 - 0.14 * t * t), y = H + 0.1 + rise * 1.9 * t - (1.4 + rise * 0.9) * t * t * 1.15; P.push([-1, 0, 1].map(s => [ca * r - sa * W * s, y - Math.abs(s) * W * 0.42, sa * r + ca * W * s])); }
+    for (let j = 1; j <= k; j++) for (const h of [0, 1]) { const A = P[j - 1], B = P[j], t0 = (j - 1) / k, t1 = j / k, s = v * (0.72 + 0.4 * t1); K.quad("feather", [A[h], A[h + 1], B[h + 1], B[h]], [[t0, h / 2], [t0, h / 2 + 0.5], [t1, h / 2 + 0.5], [t1, h / 2]], [s * 0.85, s * 0.85, s, s], [ca * 0.4 - sa * (h ? 0.3 : -0.3), 0.85, sa * 0.4 + ca * (h ? 0.3 : -0.3)]); }
   }
   return K.geometry();
 }
@@ -104,13 +133,27 @@ export class LosAngeles {
   constructor(city, Line) {
     this.city = city; this.Line = Line; this.t = 0; this.D = city.data; this.m = city.data.made; this.glow = []; this.turn = []; this.tops = []; const Y = this.Y = city.Y;
     this.matte = this._mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide })); this.shiny = this._mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.45, side: THREE.DoubleSide }));
+    if (city.detail) this._grain(city.detail.stuff);
     this.lit = this._mat(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     this.K = new Map(); this.S = new Sheet(city.low ? 1024 : 2048);
-    this._palms(); this._river(); this._beach(); this._pier(); this._hollywood(); this._downtown(); this._sign(); this._signs(); this._stars(); this._beyond(); this._stays();
+    this._palms(); this._lots(); this._river(); this._beach(); this._pier(); this._hollywood(); this._downtown(); this._sign(); this._signs(); this._stars(); this._beyond(); this._stays();
     for (const [k, K] of this.K) { const [, kind] = k.split("|"); if (K.p.length) city._add(K.geometry(), this[kind], kind !== "lit"); } this.K = null; this._sheet();
     this.hour(city.night);
   }
   _mat(m) { this.city.mats.push(m); return m; }
+  // What the landmarks are made of: weathered render laid on by where a face stands, and polished steel that has the sky in it.
+  _grain(T) {
+    const skin = (m, steel) => { m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, { uCement: T.cement, airLow: T.airLow, airHigh: T.airHigh, mirrorOn: T.mirrorOn, uDark: T.dark });
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vAt, vFace;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = position; vFace = normal;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vAt, vFace; uniform sampler2D uCement; uniform vec3 airLow, airHigh; uniform float mirrorOn, uDark;")
+        .replace("#include <color_fragment>", "#include <color_fragment>\n{ vec3 a = abs(normalize(vFace)); vec2 q = a.y > .7 ? vAt.xz : a.x > a.z ? vAt.zy : vAt.xy;" + (steel
+          ? " vec2 g = abs(fract(q / vec2(3.1, 1.25)) - .5); vec2 w = fwidth(q / vec2(3.1, 1.25)); float seam = min(1., smoothstep(.5 - w.x * 1.5, .5, g.x) + smoothstep(.5 - w.y * 1.5, .5, g.y)) * (1. - smoothstep(.1, .35, max(w.x, w.y))); vec2 cell = floor(q / vec2(3.1, 1.25)); diffuseColor.rgb *= (.9 + .16 * fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453)) * (1. - .26 * seam); }"
+          : " float c = texture2D(uCement, q / 5.3).r, big = texture2D(uCement, q / 31. + .37).r, streak = texture2D(uCement, vec2(q.x * .4, q.y * .03)).r; diffuseColor.rgb *= (.62 + .55 * c + .32 * big) * (a.y > .7 ? 1. : .84 + .34 * streak); }"));
+      if (steel) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nif (mirrorOn < .5) { vec3 N = normalize((vec4(normal, 0.) * viewMatrix).xyz), V = normalize((vec4(vViewPosition, 0.) * viewMatrix).xyz), R = reflect(-V, N); totalEmissiveRadiance += mix(mix(airLow, airHigh, clamp(R.y * 1.25, 0., 1.)), vec3(.10, .095, .09), 1. - smoothstep(-.06, .16, R.y)) * diffuseColor.rgb * .8 * (1. - .95 * uDark); }");
+    }; m.customProgramCacheKey = () => steel ? "la-steel" : "la-render"; if (steel) m.color.setScalar(0.72); };
+    skin(this.matte, false); skin(this.shiny, true);
+  }
   _tex(t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.city.texs.push(t); return t; }
   kit(place, kind = "matte") { const k = place + "|" + kind; let K = this.K.get(k); if (!K) this.K.set(k, K = new Kit()); return K; }
   hour(n) { if (!this.lit) return; this.lit.color.setScalar(0.72 + 0.5 * n); if (this.signMat) this.signMat.color.setScalar(0.86 + 0.25 * n); }
@@ -120,8 +163,10 @@ export class LosAngeles {
   // ---------------------------------------------------------------- palms: on the wide streets, in the park on the bluff, on the sand
   _palms() {
     const C = this.city, T = this.D.palms || [], cells = new Map(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    const mat = this._mat(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), time = C.time || (C.time = { value: 0 });
-    mat.onBeforeCompile = sh => { sh.uniforms.uPalm = time; sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uPalm;").replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\n{ float f = position.y * position.y * 0.0006, a = uPalm * 0.9 + instanceMatrix[3][0] * 0.13 + instanceMatrix[3][2] * 0.07; transformed.x += sin(a) * f; transformed.z += cos(a * 0.8) * f * 0.7; }\n#endif"); };
+    const mat = this._mat(new THREE.MeshLambertMaterial({ map: this._tex(frondSheet()), alphaTest: 0.35, vertexColors: true, side: THREE.DoubleSide })), time = C.time || (C.time = { value: 0 });
+    mat.onBeforeCompile = sh => { sh.uniforms.uPalm = time; sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uPalm;").replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\n{ float f = position.y * position.y * 0.0006, a = uPalm * 0.9 + instanceMatrix[3][0] * 0.13 + instanceMatrix[3][2] * 0.07; transformed.x += sin(a) * f; transformed.z += cos(a * 0.8) * f * 0.7; }\n#endif");
+      // (a leaf is lit alike from both sides; further off its fingers thicken, so that the crown does not thin out)
+      sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal *= faceDirection;").replace("#include <alphatest_fragment>", "{ vec2 px = fwidth(vMapUv) * 512.0; diffuseColor.a *= 1.0 + 0.22 * clamp(log2(max(px.x, px.y)), 0.0, 4.0); }\n#include <alphatest_fragment>"); };
     const shapes = [fanPalm(11, true), fanPalm(37, true), datePalm(5, true)], plain = [fanPalm(11, false), fanPalm(37, false), datePalm(5, false)]; C.geos.push(...shapes, ...plain);
     for (let i = 0; i < T.length; i += 2) {
       const x = T[i] / 10, z = T[i + 1] / 10, h = hash(x, z), bluff = x < AX(770) && x > AX(640), kind = h < (bluff ? 0.34 : x < AX(600) ? 0 : 0.07) ? 2 : hash(z, x) < 0.5 ? 0 : 1, k = KEY(Math.floor(x / 256), Math.floor(z / 256));
@@ -142,12 +187,24 @@ export class LosAngeles {
     }
   }
 
+  // ---------------------------------------------------------------- car parks: the white lines of their stalls (the cars come with the street's, js/city.js)
+  _lots() {
+    const q = this.D.lots || [], C = this.city, Y = this.Y, cells = new Map(), W = 0.11, D = 5.2;
+    for (let i = 0; i < q.length; i += 4) {
+      const ax = q[i] / 10, az = q[i + 1] / 10, l = Math.hypot(q[i + 2] / 10 - ax, q[i + 3] / 10 - az), tx = (q[i + 2] / 10 - ax) / l, tz = (q[i + 3] / 10 - az) / l, k = KEY(Math.floor(ax / 512), Math.floor(az / 512)); let P = cells.get(k); if (!P) cells.set(k, P = []);
+      const at = (s, d) => { const x = ax + tx * s - tz * d, z = az + tz * s + tx * d; return [x, Y(x, z) + 0.035, z]; };
+      for (let s = 0, n = Math.round(l / 2.7), j = 0; j <= n; j++, s += 2.7) for (const [d0, d1] of [[0, D / 2], [D / 2, D]]) { const a = at(s - W / 2, d0), b = at(s + W / 2, d0), c = at(s + W / 2, d1), e = at(s - W / 2, d1); P.push(...a, ...c, ...b, ...a, ...e, ...c); }
+    }
+    const mat = this._mat(new THREE.MeshStandardMaterial({ color: 0xc9c6bb, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
+    for (const P of cells.values()) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); const N = new Float32Array(P.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute("normal", new THREE.BufferAttribute(N, 3)); C._add(g, mat, false); }
+  }
+
   // ---------------------------------------------------------------- the river: concrete banks, the trickle down the middle, paint on the slopes, bridges, pylons
   _river() {
     const R = this.m.river, C = this.city, Y = this.Y, x0 = Math.floor((R.x - R.rim) / 8) * 8 - 8, x1 = Math.ceil((R.x + R.rim) / 8) * 8 + 8, z0 = Math.ceil(R.z0 / 8) * 8, z1 = Math.floor(R.z1 / 8) * 8;
-    const cv = document.createElement("canvas"); cv.width = cv.height = 512; { const x = cv.getContext("2d"); x.fillStyle = "#aaa496"; x.fillRect(0, 0, 512, 512); let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+    const cv = document.createElement("canvas"); cv.width = cv.height = 512; { const x = cv.getContext("2d"); x.fillStyle = "#b5ae9c"; x.fillRect(0, 0, 512, 512); let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
       for (let i = 0; i < 5200; i++) { const v = 130 + r() * 70 | 0; x.fillStyle = "rgba(" + v + "," + (v - 4) + "," + (v - 16) + ",.28)"; x.fillRect(r() * 512, r() * 512, 1 + r() * 5, 1 + r() * 5); }
-      for (let i = 0; i < 26; i++) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 40); x.save(); x.translate(r() * 512, r() * 512); x.scale(1 + r() * 2, 0.4 + r()); g.addColorStop(0, "rgba(70,64,54,.20)"); g.addColorStop(1, "rgba(70,64,54,0)"); x.fillStyle = g; x.fillRect(-40, -40, 80, 80); x.restore(); }
+      for (let i = 0; i < 26; i++) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 40); x.save(); x.translate(r() * 512, r() * 512); x.scale(1 + r() * 2, 0.4 + r()); g.addColorStop(0, "rgba(74,70,58,.11)"); g.addColorStop(1, "rgba(70,64,54,0)"); x.fillStyle = g; x.fillRect(-40, -40, 80, 80); x.restore(); }
       x.strokeStyle = "rgba(62,57,48,.65)"; x.lineWidth = 2.5; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(0, i * 170 + 40); x.lineTo(512, i * 170 + 40); x.moveTo(i * 170 + 60, 0); x.lineTo(i * 170 + 60, 512); x.stroke(); } x.lineWidth = 1; for (let i = 0; i < 9; i++) { let a = r() * 512, b = r() * 512; x.beginPath(); x.moveTo(a, b); for (let k = 0; k < 7; k++) { a += (r() - 0.5) * 50; b += r() * 26; x.lineTo(a, b); } x.stroke(); } }
     const tex = this._tex(new THREE.CanvasTexture(cv)); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     const skin = (xs, step, dy, mat, uv) => { const p = [], u = [], idx = [], n = xs.length; for (let z = z0, j = 0; z <= z1; z += step, j++) for (let i = 0; i < n; i++) { p.push(xs[i], Y(xs[i], z) + dy, z); u.push(xs[i] / uv, z / uv); if (j && i) { const o = j * n + i; idx.push(o - n - 1, o - 1, o, o - n - 1, o, o - n); } } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(u, 2)); g.setIndex(idx); g.computeVertexNormals(); return C._add(g, mat, false); };
@@ -268,12 +325,17 @@ export class LosAngeles {
     const C = this.city;
     for (const b of this.marked("chinese")) {
       const y = this.foot(b).y, K = this.kit("hollywood"), G = this.kit("hollywood", "lit"), cx = -1445.7, buff = lin("#b08d68"), deep = lin("#5e1a13"), gold = lin("#d8a648");
-      K.loft(b.p, [{ y: y - 0.6, s: 1, c: buff }, { y: y + 1.1, s: 1, c: deep }, { y: y + 7.4, s: 1, c: buff }, { y: y + 8.1, s: 1, c: CORAL, cap: lin("#6c6a66") }]); K.box(cx, y + 9.5, -1066, 38, 19, 40, buff); K.box(cx, y + 19.2, -1066, 39, 0.7, 41, CORAL);
+      K.loft(b.p, [{ y: y - 4, s: 1, c: deep }, { y: y + 1.1, s: 1, c: deep }, { y: y + 7.4, s: 1, c: buff }, { y: y + 8.1, s: 1, c: CORAL, cap: lin("#6c6a66") }]); K.box(cx, y + 9.5, -1066, 38, 19, 40, buff); K.box(cx, y + 19.2, -1066, 39, 0.7, 41, CORAL);
       // the great front: two red columns, a stone dragon between them, a steep bronze roof over it
       const z = -1034.5; K.box(cx, y + 9.5, z - 3, 17, 19, 5, deep); K.box(cx, y + 9.5, z - 0.35, 7, 10.5, 0.5, lin("#cfc3a8")); for (let i = 0; i < 9; i++) { const a = i / 8 * 3.4, r = 2.2; K.ball(cx + Math.sin(a * 1.9) * r, y + 5.6 + i, z + 0.05, 0.55, lin("#a59a80")); } K.box(cx, y + 2.1, z - 0.3, 6.4, 3.6, 0.6, DARK);
       for (const s of [-1, 1]) { K.cyl(cx + s * 5.6, y, z + 1, 1.25, 1.05, 15.5, CORAL, 14); K.cyl(cx + s * 5.6, y + 15.3, z + 1, 1.2, 1.9, 1.4, DARK, 12); K.cyl(cx + s * 5.6, y + 3.4, z + 1, 1.34, 1.3, 0.5, gold, 14); K.cyl(cx + s * 5.6, y + 12, z + 1, 1.24, 1.2, 0.5, gold, 14); C._dot(cx + s * 5.6, z + 1, 1.3, y + 10); }
       const rim = [[12.8, 7.6, 16.2], [11.2, 6.2, 16.6], [9, 4.6, 18.4], [7.3, 3.1, 21], [6.2, 1.9, 24.2], [5.4, 1.0, 27.6]], q = (k, i) => { const [a, d, h] = rim[k], s = [[-1, -1], [1, -1], [1, 1], [-1, 1]][i % 4]; return [cx + s[0] * a, y + h + (k ? 0 : 0.9), z - 1.6 + s[1] * d]; }; for (let k = 1; k < rim.length; k++) for (let i = 0; i < 4; i++) K.quad(q(k - 1, i), q(k - 1, i + 1), q(k, i + 1), q(k, i), BRONZE.map(v => v * (0.8 + 0.08 * k)));
       K.box(cx, y + 27.9, z - 1.6, 12.4, 0.7, 2.3, gold); for (const s of [-1, 1]) { K.geo(new THREE.ConeGeometry(0.5, 3, 6), gold, K.at(cx + s * 6, y + 29.3, z - 1.6, 0, 0, -s * 0.35)); K.bar([cx + s * 12.6, y + 17.1, z + 5.8], [cx + s * 14.1, y + 19, z + 7], 0.18, gold, 5); }
+      // the court between the wings: pale slabs; on the walls, pilasters, a frieze and dark red panels with brass studs; stone dogs, poster cases
+      { const slab = lin("#a49a88"), joint = lin("#857c6c"); for (let i = -6; i < 6; i++) for (let j = 0; j < 14; j++) { const x0 = cx + i * 2.2, z0 = z + 2 + j * 2.1, P = (x, zz) => [x, this.Y(x, zz) + 0.07, zz]; if (z0 > -1003.5) continue; K.quad(P(x0, z0), P(x0, z0 + 2.1), P(x0 + 2.2, z0 + 2.1), P(x0 + 2.2, z0), joint); K.quad(...[[x0 + 0.05, z0 + 0.05], [x0 + 0.05, z0 + 2.05], [x0 + 2.15, z0 + 2.05], [x0 + 2.15, z0 + 0.05]].map(([a, b]) => { const p = P(a, b); p[1] += 0.015; return p; }), slab.map(v => v * (0.84 + 0.3 * hash(i, j)))); } }
+      { const q = b.p, n = q.length / 2, trim = lin("#8d6a48"); for (let i = 0; i < n; i++) { const ax = q[i * 2] / 10, az = q[i * 2 + 1] / 10, bx = q[(i + 1) % n * 2] / 10, bz = q[(i + 1) % n * 2 + 1] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 4) continue; const tx = (bx - ax) / l, tz = (bz - az) / l, m = Math.max(1, Math.round(l / 4.6)), ry = Math.atan2(-tz, tx); K.box((ax + bx) / 2, y + 6.75, (az + bz) / 2, l, 0.5, 0.5, trim, ry); K.box((ax + bx) / 2, y + 1.3, (az + bz) / 2, l, 0.35, 0.46, trim, ry);
+        for (let k = 0; k <= m; k++) { const t = k / m * l; K.box(ax + tx * t, y + 3.7, az + tz * t, 0.55, 7, 0.62, trim, ry); if (k < m) { const c = t + l / m / 2, w = l / m - 1.5; K.box(ax + tx * c, y + 4, az + tz * c, w, 3.7, 0.16, deep, ry); K.box(ax + tx * c, y + 4, az + tz * c, w * 0.62, 2.6, 0.26, lin("#7c2a1c"), ry); for (const u of [-1, 1]) for (const h of [2.5, 5.5]) K.box(ax + tx * (c + u * w * 0.42), y + h, az + tz * (c + u * w * 0.42), 0.22, 0.22, 0.34, gold, ry); } } } }
+      for (const s of [-1, 1]) { const x = cx + s * 9.6, zz = z + 4.4; K.box(x, y + 0.7, zz, 1.5, 1.4, 1.9, lin("#8f8676")); K.ball(x, y + 2, zz, 0.72, lin("#a89e88")); K.ball(x, y + 2.9, zz + 0.45, 0.5, lin("#a89e88")); for (const e of [-1, 1]) K.cyl(x + e * 0.28, y + 1.4, zz + 0.62, 0.17, 0.14, 1.1, lin("#a89e88"), 6); }
       // the wings either side of the court, and their lanterns
       for (const s of [-1, 1]) for (const [dx, zz] of [[19.5, -1014.5], [13.2, -1015.5]]) { K.cyl(cx + s * dx, y, zz, 1.15, 0.8, 10.4, CORAL, 8); K.cyl(cx + s * dx, y + 10.2, zz, 1.5, 0.15, 2.6, BRONZE, 8); K.cyl(cx + s * dx, y + 12.6, zz, 0.1, 0.05, 1.4, gold, 5); G.ball(cx + s * dx, y + 7.6, zz + 1.1, 0.36, lin("#ffcf7a")); }
     }

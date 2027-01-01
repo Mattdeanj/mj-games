@@ -1,4 +1,4 @@
-import { Buf, STYLE_ROOF } from "./city-buf.js";
+import { Buf, STYLE_ROOF, slim } from "./city-buf.js";
 import { Pedestrians } from "./people-high.js";
 import { Streets } from "./buildings-high.js";
 import { streetSigns } from "./signs.js";
@@ -12,7 +12,7 @@ import { ROUND } from "./physics.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { NewYork } from "./city-ny.js";
 import { CityMap } from "./city-map.js";
-import { cityTrees, scannedTrees } from "./scenery.js";
+import { cityTrees, LEAVES_OF, scannedTrees } from "./scenery.js";
 import { Traffic } from "./city-traffic.js";
 import { LosAngeles } from "./city-la.js";
 import { Moving, Parked, carPaint } from "./city-cars.js";
@@ -195,9 +195,9 @@ export class City {
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
     world.walkY = (x, z) => this.walkY(x, z);
     const Own = { k22: NewYork }[world.meta.id]; if (Own) Own.ready(data);      // what one city has and no other
-    if (this.high) this.detail = new Streets(this, sky);
+    if (this.high || ((data.made || data.skyline) && !this.low)) this.detail = new Streets(this, sky);      // (Los Angeles and New York have its fronts and street furniture on Medium too)
     this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide(); if (data.made) this.made = new LosAngeles(this, Line);      // a town with a file of its own for what only it has
-    if (this.detail) { this.detail.furnish(Line); this.people = new Pedestrians(this); }
+    if (this.detail) { this.detail.furnish(Line); this.detail.seal(); this.people = new Pedestrians(this); }
     if (Own) this.own = new Own(this, Buf);
     streetSigns(this, Line);
     if (data.traffic) this.traffic = new Traffic(this, Line, ...this.carKit);
@@ -216,12 +216,12 @@ export class City {
     this._room = null;
   }
   _onRoute(x, z) { if (!this.route) return false; const cx = Math.floor(x / 3), cz = Math.floor(z / 3); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (this.route.has(KEY(cx + a, cz + b))) return true; return false; }
-  _add(geo, mat, shadow = true) { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; this.group.add(m); return m; }
+  _add(geo, mat, shadow = true) { if (!(mat.roughness < 0.4)) slim(geo); const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; this.group.add(m); return m; }
 
   // ---------------------------------------------------------------- buildings
   _buildings() {
     const Y = this.Y, chunks = new Map(), mat = this.wall = this.detail?.wall || facadeMaterial(this.night, !!this.data.narrow, !!this.data.skyline); this.mats.push(mat);
-    this.boxes = []; let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
+    const hilly = !!(this.data.made || this.data.skyline), FLOOR = [3.9, 3.7, 3.8, 3.1, 2.9, 5.6, 6.5]; this.boxes = []; let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
     for (const b of this.data.buildings) {
       const n = b.p.length / 2, X = new Float64Array(n), Z = new Float64Array(n); let area = 0, cx = 0, cz = 0, g0 = Infinity, g1 = -Infinity;
       for (let i = 0; i < n; i++) { X[i] = b.p[i * 2] / 10; Z[i] = b.p[i * 2 + 1] / 10; cx += X[i]; cz += Z[i]; const y = Y(X[i], Z[i]); if (y < g0) g0 = y; if (y > g1) g1 = y; }
@@ -235,16 +235,18 @@ export class City {
       const solid = !b.m || b.m < 2.5, blank = b.r === "obelisk" || (st === 6 && b.c % 3 === 0) ? 0 : b.o ? 2 : 1;
       // an obelisk draws in as it rises
       const tp = b.r === "obelisk" ? 0.5 : 1, TX = i => cx + (X[i] - cx) * tp, TZ = i => cz + (Z[i] - cz) * tp;
-      let u = 0; B.h = eave - g1; const it = { b, mesh: B, v0: B.p.length / 3, g: gilt.p.length / 3, walls: [], X, Z, cx, cz, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), g1, base, top, eave, col, area: Math.abs(area) / 2 }; this.blocks.push(it); if (this.detail) this.detail.owner = this.blocks.length - 1;
+      let u = 0; const tier = FLOOR[st] || 3.7; B.h = eave - g1; const it = { b, mesh: B, v0: B.p.length / 3, g: gilt.p.length / 3, walls: [], X, Z, cx, cz, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), g1, base, top, eave, col, area: Math.abs(area) / 2 }; this.blocks.push(it); if (this.detail) this.detail.owner = this.blocks.length - 1;
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < 0.05) continue;
         const nx = -dz / l * sign, nz = dx / l * sign;
-        if (this.detail) u = this.detail.side(b, sign > 0 ? X[i] : X[j], sign > 0 ? Z[i] : Z[j], nx, nz, l, g1, B.h) + (sign < 0 ? l : 0);
+        // on a hill each side's ground floor is at the street in front of it, a whole number of floors down, so the windows still line up round the corner
+        let g = g1; if (hilly && !b.m) { const mx = (X[i] + X[j]) / 2, mz = (Z[i] + Z[j]) / 2, lo = Math.min(Y(X[i] + nx * 2, Z[i] + nz * 2), Y(X[j] + nx * 2, Z[j] + nz * 2), Y(mx + nx * 2, mz + nz * 2)); g = g1 - Math.max(0, Math.floor((g1 - lo) / tier + 0.3)) * tier; } B.h = eave - g;
+        if (this.detail) u = this.detail.side(b, sign > 0 ? X[i] : X[j], sign > 0 ? Z[i] : Z[j], nx, nz, l, g, B.h) + (sign < 0 ? l : 0);
         const endU = u + (this.detail ? sign : 1) * l, from = B.p.length / 3;
         B.quad([X[i], base, Z[i]], [X[j], base, Z[j]], [TX(j), eave, TZ(j)], [TX(i), eave, TZ(i)], col, st, seed, l > 2.2 ? blank : 0,
-          [u, base - g1], [endU, base - g1], [endU, eave - g1], [u, eave - g1], nx, 0, nz);
+          [u, base - g], [endU, base - g], [endU, eave - g], [u, eave - g], nx, 0, nz);
         if (solid) this._seg(X[i], Z[i], X[j], Z[j], nx, nz, top);
-        it.walls.push({ ax: X[i], az: Z[i], bx: X[j], bz: Z[j], l, nx, nz, y0: base, y1: eave, u0: u, u1: endU, col, win: l > 2.2 ? blank : 0, v0: from, v1: B.p.length / 3 });
+        it.walls.push({ ax: X[i], az: Z[i], bx: X[j], bz: Z[j], l, nx, nz, g, y0: base, y1: eave, u0: u, u1: endU, col, win: l > 2.2 ? blank : 0, v0: from, v1: B.p.length / 3 });
         u += l;
       }
       // the roof
@@ -345,7 +347,7 @@ export class City {
     });
     this.texs.push(tex);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.mats.push(mat);
-    this.detail?.pave(mat);
+    this.detail?.pave(mat); if (this.detail && this.data.made) mat.color.setRGB(1.2, 1.27, 1.17); else if (this.detail && this.data.skyline) mat.color.setRGB(0.82, 0.76, 0.64);      // (warm, sun-worn concrete; New York's is grey and trodden)
     const kerb = new THREE.MeshStandardMaterial({ color: brick ? 0xa9a7a2 : 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
     // (a made town's pavement comes in slabs: where two of them meet there is no kerb)
     const met = new Set(); if (this.data.made) for (const w of this.data.walks) for (let o = w.o, i = 0, n = o.length; i < n; i += 2) met.add(o[i] + "," + o[i + 1] + "," + o[(i + 2) % n] + "," + o[(i + 3) % n]);
@@ -553,7 +555,7 @@ export class City {
     const Y = this.Y, T = this.data.trees, cells = new Map(), soft = this.data.soft ? this.data.soft.trees : undefined;      // from `soft` on they stand on the walked route: drawn, not solid
     for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 192), Math.floor(z / 192)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, soft === undefined || i / 2 < soft ? 1 : 0); }
     // the trail's leafy trees: three shapes, a full one near the rig and a plain one further off
-    const K = cityTrees(this.time = { value: 0 }, this.low); this.mats.push(K.mat, K.depth); this.geos.push(...K.near, ...K.far); this.groves = [];
+    const K = cityTrees(this.time = { value: 0 }, this.low, this.data.made ? LEAVES_OF.la : this.data.skyline ? LEAVES_OF.ny : null); this.mats.push(K.mat, K.depth); this.geos.push(...K.near, ...K.far); this.groves = [];
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     for (const c of cells.values()) {
       const n = c.length / 3, by = [[], [], []]; let sx = 0, sz = 0;
@@ -590,6 +592,16 @@ export class City {
         L.at(s + 2.6, sd * (kerb - 1.15), o); if (this._onRoute(o.x, o.z)) continue;
         const r2 = r / 0.42; cars.push({ x: o.x, y: Y(o.x, o.z), z: o.z, yaw: Math.atan2(-o.tx * sd, -o.tz * sd), r: r2, paint: PAINT[Math.floor(r2 * 97) % PAINT.length] });
         const two = [-1.25, 1.25].map(q => [o.x + o.tx * q, o.z + o.tz * q]); for (const q of two) this._dot(q[0], q[1], 0.95, Y(o.x, o.z) + 1.7); this.loose.push({ kind: "car", x: o.x, z: o.z, y: Y(o.x, o.z), r: 0.95, h: 1.55, dots: two, car: cars[cars.length - 1] });
+      }
+    }
+    // car parks behind the buildings (Los Angeles): a row is the line along the heads of its stalls, 2.7 m each
+    for (let q = this.data.lots || [], i = 0; i < q.length; i += 4) {
+      const ax = q[i] / 10, az = q[i + 1] / 10, l = Math.hypot(q[i + 2] / 10 - ax, q[i + 3] / 10 - az), tx = (q[i + 2] / 10 - ax) / l, tz = (q[i + 3] / 10 - az) / l, n = Math.round(l / 2.7), full = 0.03 + 0.15 * Math.abs(Math.sin(ax * 0.31 + az * 0.17));
+      for (let k = 0; k < n; k++) {
+        const h = Math.sin(ax * 1.29 + az * 7.82 + k * 3.77) * 43758.5453, r = h - Math.floor(h); if (r > full) continue;
+        const s = (k + 0.5) * 2.7, x = ax + tx * s - tz * 2.75, z = az + tz * s + tx * 2.75, r2 = r / full, back = r2 * 7 % 1 < 0.25 ? -1 : 1, y = Y(x, z) + 0.03; if (this._onRoute(x, z)) continue;
+        cars.push({ x, y, z, yaw: Math.atan2(tz * back, -tx * back), r: r2, paint: PAINT[Math.floor(r2 * 97) % PAINT.length] });
+        const two = [-1.25, 1.25].map(d => [x - tz * d, z + tx * d]); for (const d of two) this._dot(d[0], d[1], 0.95, y + 1.7); this.loose.push({ kind: "car", x, z, y, r: 0.95, h: 1.55, dots: two, car: cars[cars.length - 1] });
       }
     }
     const mat = carPaint(this.night), go = carPaint(this.night, true); this.mats.push(mat, go); this.parked = new Parked(this, cars, mat); this.carKit = [new Moving(this, go), this.data.cabs ? [...PAINT, ...Array(Math.round(PAINT.length * this.data.cabs / (1 - this.data.cabs))).fill([0.8, 0.4, 0.012])] : PAINT];      // yellow cabs

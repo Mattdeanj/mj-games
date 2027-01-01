@@ -61,7 +61,7 @@ export function buildKestrel(v,low=false){
     section(knee,navy,[[.05,.048,.05,L],[.135,.045,.055,L],[.214,.049,.067,L,.01,0,ember],[.32,.066,.083,L,.016,0,ember],
       [.359,.07,.088,L,.016,0,gold],[.37,.07,.087,L,.016,0,navy],[.42,.065,.08,L,.012],[.49,.061,.068,L,0,.18],[.547,.054,.062,L,0,.48],[.564,.02,.02,L,0,.7]]);
     oval(knee,dark,L,.493,-.053,.059,.084,.035);
-    section(foot,dark,[[.003,.057,.13,L,-.061],[.016,.065,.144,L,-.063],[.032,.066,.142,L,-.064,0,gold],
+    section(foot,dark,[[.002,.001,.002,L,-.061],[.003,.057,.13,L,-.061],[.016,.065,.144,L,-.063],[.032,.066,.142,L,-.064,0,gold],
       [.048,.065,.139,L,-.06,0,ember],[.069,.062,.127,L,-.05,0,ember],[.1,.054,.077,L,-.013],[.14,.042,.051,L]]);
     // Swept, inset optics and a split wing insignia on chest and back.
     for(const rim of [true,false]){
@@ -191,6 +191,37 @@ export function buildKestrel(v,low=false){
     foot.quaternion.slerp(Q,groundBlend);
   }
   const ankleQ=new T.Quaternion();
+  // He hangs from a web by his hand, so his whole body lies along it: behind it on the way down, under it at the bottom, feet first going up.
+  // lean: which way his head end points (right, back), eased. arc: -1 coming down, 0 at the bottom, 1 at the top of the way up.
+  const up=new V(0,1,0),lean=new V(0,1,0),leanQ=new T.Quaternion();
+  let arc=0,held=0,loose=0,trick=0,spin=0,hung=false,blow=0,struck=0;
+  const keep=(a,b,k)=>a+(b-a)*k;
+  function hang(S,dt,riding){
+    const w=!S.ground&&!S.wall&&!S.wallrun&&(S.web[0]||S.web[1]),both=S.web[0]&&S.web[1];
+    const c=cos(S.yaw),d=sin(S.yaw),fwd=v.v[0]*d-v.v[2]*c,on=!!w&&!both&&!(S.burst>0);
+    let x=0,z=0,y=1,rate=9;
+    if(on){
+      const X=w.point[0]-v.p[0],Y=w.point[1]-v.p[1],Z=w.point[2]-v.p[2],r=Math.hypot(X,Y,Z)||1;
+      x=(X*c+Z*d)/r*.5;z=(Z*c-X*d)/r*.9;y=max(.55,Y/r);
+      const k=(Z*c-X*d)/max(6,Y);arc+=(max(-1,min(1,k*(k>0?2.1:1.25)))-arc)*(1-Math.exp(-13*dt));
+    }else if(riding&&S.ride?.m){
+      // Square to the roof he is on, however the car leans.
+      const m=S.ride.m;x=m[3]*c+m[5]*d;z=m[5]*c-m[3]*d;y=max(.3,m[4]);rate=22;
+    }else if(!S.ground&&!S.wall&&!S.wallrun&&!S.dive&&!riding&&!S.flip){
+      // Let go: he goes the way he flies, chest up as he rises, over and head down as he falls.
+      z=-max(-.35,min(.75,.22-v.v[1]*.028))*min(1,Math.abs(fwd)/12);rate=5;
+    }
+    lean.lerp(A.set(x,y,z).normalize(),1-Math.exp(-rate*dt)).normalize();leanQ.setFromUnitVectors(up,lean);
+    held+=((on?1:0)-held)*(1-Math.exp(-14*dt));
+    const air=!S.ground&&!S.wall&&!S.wallrun&&!riding;
+    loose=air&&!w&&!S.dive&&!S.flip?loose+dt:0;
+    // Every other time he is thrown well up, he turns over once in the air.
+    if(hung&&!w&&air)trick++;
+    if(loose>.16&&loose-dt<=.16&&trick%2===1&&v.v[1]>7&&!spin)spin=.001;
+    if(spin){spin+=dt/(w?.28:.62);if(spin>=1||!air)spin=0;}
+    hung=!!w&&air;
+    return on;
+  }
   function sync(){
     const t=v.time||0,S=v.tracks,dt=prev<0?1:max(0,t-prev),blend=1-Math.exp(-19*dt);prev=t;
     const pose=(b,x,y=0,z=0)=>b.quaternion.slerp(Q.setFromEuler(E.set(x,y,z,"XYZ")),blend);
@@ -198,18 +229,26 @@ export function buildKestrel(v,low=false){
     // Along a wall he runs with his feet on it, leaning out over the street. Diving, he goes where he is falling, head first.
     const W=S.wallrun,side=W?W.side||(W.nx*cos(S.yaw)+W.nz*sin(S.yaw)<0?1:-1):0;
     tilt+=(side*.85-tilt)*blend;nose+=((S.dive?-PI/2-Math.atan2(-v.v[1],Math.hypot(v.v[0],v.v[2])):0)-nose)*(1-Math.exp(-9*dt));
-    body.rotation.z=tilt;body.position.set(sin(tilt)*v.cgH,-cos(tilt)*v.cgH,0);
+    const riding=S.ride||S.onRoof,swinging=hang(S,dt,riding);
+    body.quaternion.setFromEuler(E.set(0,0,tilt)).premultiply(leanQ);
+    // (about his middle, but on a roof about his feet)
+    if(riding)body.position.set(0,-v.cgH,0);else body.position.set(0,-v.cgH,0).applyQuaternion(body.quaternion);
     const sitting=!!S.perch&&!(S.perch.t<1);
     const wall=S.wall,air=!S.ground&&!wall&&!W,ground=!wall&&!air&&!S.flip,phase=S.phase;
-    const riding=S.ride||S.onRoof;
-    const rip=S.rip>0?sin(PI*S.rip/.5):0,slam=riding&&S.punch>0?sin(PI*S.punch/.41):rip*.9;
+    const rip=S.rip>0?sin(PI*S.rip/.5):0;
+    // On a roof, three blows in turn: a right, a left, and both fists together. back: how far he has reared up for it. down: how far
+    // it has gone in (it lands at .17: js/sling-combat.js).
+    if(S.punch>struck+.1)blow++;struck=S.punch;
+    const hit=riding&&S.punch>0,both=hit&&blow%3===0,main=blow%3===2?0:1,at=hit?(.41-S.punch)/.24:0;
+    const down_=hit?ease((at-.66)/.3)*(1-ease((at-1.25)/.5)):0,back=hit?ease(at/.5)*(1-ease((at-.66)/.3)):rip*.6;
+    const quick=hit||rip?1-Math.exp(-42*dt):blend;
     // On the ground: a straight right, feet planted against a charge, or a car on the end of both webs.
     const jab=!riding&&!wall&&S.punch>0?sin(PI*min(1,S.punch/.41)):0,firm=!riding&&S.brace?1:0,haul=S.haul||S.swinging;
     const speed=riding||sitting?0:min(12,Math.hypot(v.v[0],v.v[2]));
     motion+=((ground?speed:0)-motion)*(1-Math.exp(-dt*20));
     const walk=ease(motion/1.2),run=ease((motion-1.55)/2.3),sprint=ease((motion-7)/5);
     groundBlend=ground?min(1,groundBlend+dt*10):0;
-    const brace=ground?sitting?1.5+.1*S.charge:max(S.charge,S.land*2,riding?.66+.34*slam:0,firm*.8,haul?.55:0,jab*.3):0,kick=S.kick>0,fly=S.burst>0;
+    const brace=ground?sitting?1.5+.1*S.charge:max(S.charge,S.land*2,firm*.8,haul?.55:0,jab*.3):0,kick=S.kick>0,fly=S.burst>0;
     const move=walk*(1-brace),breath=sin(t*2.25);
     // Lead the shorter support phase and account for arm smoothing at speed.
     const strideBeat=cos(phase+.32+1.11*run+.22*sprint);
@@ -217,17 +256,35 @@ export function buildKestrel(v,low=false){
     hip.position.x=ground?mix(shift*(1-brace),(.024-.014*run)*cos(phase-1.18),move):0;
     const walkHeight=.902-.026*cos(phase*2);
     const runHeight=.887-.048*cos(phase*2-1.32);
-    const height=ground?mix(.936+.003*breath,mix(walkHeight,runHeight,run),move)-.29*brace-.115*slam:.96;
-    hip.position.y+= (height-hip.position.y)*(ground?groundBlend:blend);
-    hip.rotation.x=(S.flip>0?2*PI*S.flip/.52:0)+nose;
+    const height=ground?mix(.936+.003*breath,mix(walkHeight,runHeight,run),move)-.29*brace:.96;
+    const roofed=riding&&!kick&&!fly;
+    if(roofed)hip.position.y+=(.37+(both?.36:.17)*back-.05*down_+.012*breath-hip.position.y)*quick;
+    else hip.position.y+= (height-hip.position.y)*(ground?groundBlend:blend);
+    hip.position.z+=((roofed?.27-.17*back:0)-hip.position.z)*blend;
+    hip.rotation.x=(S.flip>0?2*PI*S.flip/.52:0)+nose+(spin?2*PI*ease(spin):0);
     const lean=move*(.075+.16*run+.095*sprint);
     const twist=ground?mix(.105,-strideBeat*(.14+.13*run),move):0;
-    pose(spine,wall?-.21:S.dive?-.08:sitting?-.78+.02*breath:kick?.45:fly?-1.04:riding?-.65-1.0*slam:firm?-.5:haul?.12:-.05-.32*jab-lean-.59*brace+.012*breath+(S.hurt||0),twist+.55*jab+.5*rip,ground?-.027*(1-move)+.035*move*sin(phase):0);
-    pose(head,wall?.18:S.dive?.5:sitting?.62:kick?-.32:fly?.72:riding?.39:.05+lean*.84+.32*brace,-twist*.87+.046*sin(t*1.6)*(1-walk));
+    if(roofed){
+      // Low on all fours, chest over his hands, looking up over the bonnet.
+      const turn=hit&&!both?(main?-1:1):0;
+      spine.quaternion.slerp(Q.setFromEuler(E.set(-1.38+(both?1.5:.72)*back-.06*down_,turn*(.75*back-.5*down_),0,"XYZ")),quick);
+    }else if(air&&!fly&&!kick&&!S.dive){
+      const tuck=1-Math.abs(arc);
+      pose(spine,swinging?-.12-.34*tuck+.16*max(0,-arc):spin?-.75:-.12,(S.web[0]?-1:S.web[1]?1:0)*.34*held,0);
+    }else pose(spine,wall?-.21:S.dive?-.08:sitting?-.78+.02*breath:kick?.45:fly?-1.04:firm?-.5:haul?.12:-.05-.32*jab-lean-.59*brace+.012*breath+(S.hurt||0),twist+.55*jab+.5*rip,ground?-.027*(1-move)+.035*move*sin(phase):0);
+    pose(head,roofed?1.02-.7*back:air&&!fly&&!kick&&!S.dive?swinging?.1+.3*(1-Math.abs(arc))+.25*max(0,-arc):spin?-.2:.2:wall?.18:S.dive?.5:sitting?.62:kick?-.32:fly?.72:  .05+lean*.84+.32*brace,-twist*.87+.046*sin(t*1.6)*(1-walk));
     for(const [i,l] of sides.entries()){
       const {arm,elbow,hand,leg,knee,foot,s}=l,f=s*sin(phase),w=S.web[i]||S.haul&&{point:S.haul.p};
       let thigh=.12,bend=-.24;
-      if(air){thigh=.44+s*.46+.28*sin(t*4);bend=-.74-.31*s;}
+      const lead=S.web[1]?s:S.web[0]?-s:trick%2?s:-s;      // the leg on the side of the web leads
+      if(air){
+        if(swinging){
+          // Trailing behind on the way down, knees up through the bottom, kicked out in front at the top.
+          const a=max(0,-arc),b=max(0,arc),c=1-a-b;
+          thigh=a*(-.3+.3*lead)+c*(.95+.45*lead)+b*(1.15+.3*lead);bend=-(a*(.75+.35*lead)+c*(1.6+.25*lead)+b*(.35-.25*lead));
+        }else if(spin){thigh=1.75;bend=-2.1;}
+        else {const f=max(0,min(1,.5-v.v[1]*.05));thigh=keep(.75+.6*lead,-.1+.45*lead,f);bend=-keep(1.35+.2*lead,.75+.3*lead,f);}
+      }
       if(fly){thigh=-.98+.29*s;bend=-.39;}
       if(S.dive){thigh=-.12-.1*s;bend=-.16-.12*s;}
       if(kick){thigh=1.4+s*.19;bend=s>0?-.12:-.87;}
@@ -238,7 +295,23 @@ export function buildKestrel(v,low=false){
         plant(arm,elbow,.31*s,.78-.148*f-.66*mantle,-.30+.085*max(0,-reach),s,true,blend);
         pose(foot,.74);pose(hand,-.15);for(const finger of l.fingers)pose(finger,0);continue;
       }
-      if(ground&&!kick&&!fly){
+      if(roofed){
+        const H=-v.cgH,mine=hit&&(both||i===main),pull=rip;
+        plant(leg,knee,.3*s,H+.085,.3+.07*s,s,false,quick);
+        // The sole flat on the roof, toes out.
+        Q.setFromEuler(E.set(-.1,-s*.5,0,"YXZ")).premultiply(ankleQ.copy(leg.quaternion).invert()).premultiply(ankleQ.copy(knee.quaternion).invert());foot.quaternion.slerp(Q,quick);
+        const shot=i===1&&S.fire>0,throwing=S.throwTime>0;
+        if(shot||throwing){pose(arm,throwing?(i?2.9:1.7):2.5,0,s*.14);pose(elbow,.1);}
+        else if(mine){
+          // Up behind his head, then straight down through the roof.
+          const u=back,k=down_,rest=max(0,1-u-k),x=both?.07*s:.05*s;
+          plant(arm,elbow,rest*.36*s+u*(both?.16:.42)*s+k*x,rest*(H+.07)+u*(both?.95:.6)+k*(H-.02),rest*-.33+u*(both?-.05:.3)+k*-.36,s,true,quick);
+        }else if(pull)plant(arm,elbow,.2*s,H+.06+.5*pull,-.34+.3*pull,s,true,quick);
+        else plant(arm,elbow,.38*s,H+.07,-.32-.07*s,s,true,quick);
+        if(w&&!mine){/* a web from up here: the hand goes to it below */}
+        pose(hand,mine||pull?0:1.25);for(const finger of l.fingers)pose(finger,0,0,mine||pull?-s*1.5:0);
+        if(!w)continue;
+      }else if(ground&&!kick&&!fly){
         const cycle=(phase/(2*PI)+(i?0:.5))%1;
         stride(l,cycle,speed,walk,run,sprint,brace);
       }else{
@@ -248,7 +321,13 @@ export function buildKestrel(v,low=false){
         arm.getWorldPosition(A);arm.parent.getWorldQuaternion(Q).invert();
         B.fromArray(w.point).sub(A).normalize().applyQuaternion(Q);
         arm.quaternion.slerp(Q.setFromUnitVectors(down,B),blend);
-        pose(elbow,.08);
+        pose(elbow,swinging?.1+.55*(1-Math.abs(arc)):.08);
+      }else if(swinging){
+        // The free hand: out behind him, up to the web for the pull through the bottom, then reaching for the next one.
+        const a=max(0,-arc),b=max(0,arc),c=1-a-b;
+        pose(arm,a*-.75+c*.75+b*1.9,0,s*(a*.75+c*.3+b*.45));pose(elbow,a*.35+c*1.25+b*.3);
+      }else if(air&&spin){
+        pose(arm,1.2,0,s*.2);pose(elbow,1.5);
       }else{
         const shot=i===1 && S.fire>0,throwing=S.throwTime>0;
         if(sitting&&!shot&&!throwing){
@@ -259,10 +338,6 @@ export function buildKestrel(v,low=false){
         }else if(kick){
           pose(arm,-.93+s*.48,s*.4,s*.75);
           pose(elbow,.94+s*.24);
-        }else if(riding&&!shot&&!throwing){
-          pose(arm,i?.16+1.43*slam:.78-.58*slam,s*.14,s*(i?.25:.61));
-          pose(elbow,i?1.44-1.4*slam:.53);
-          if(rip){pose(arm,.5+1.5*rip,s*.14,s*.32);pose(elbow,.9-.7*rip);}
         }else if(firm&&!shot&&!throwing){
           // Both palms out in front.
           pose(arm,1.5,s*.1,s*.14);pose(elbow,.34);
@@ -274,11 +349,11 @@ export function buildKestrel(v,low=false){
           pose(arm,-.105-.06*s-.012*breath-move*(.07+run*.16+swing*(.36+.47*run)),s*(.13+.08*run),s*(.115+.035*s+.04*move));
           pose(elbow,elbowBend,0,-s*(.052+.11*move));
         }else{
-          pose(arm,throwing?(i?2.56:1.11):shot?1.78:fly?2.63:air?.2+s*.54:-.11-f*run*.89,0,s*(fly?.29:air?1.03:.14));
+          pose(arm,throwing?(i?2.56:1.11):shot?1.78:fly?2.63:air?(i===trick%2?1.5:-.5):-.11-f*run*.89,0,s*(fly?.29:air?.85:.14));
           pose(elbow,throwing?(i?.44:.16):shot||fly?.05:.24+.93*min(1,(v.speed||0)/8));
         }
       }
-      pose(hand,w?.13:.05);for(const f of l.fingers)pose(f,0,0,w?0:-s*(riding||kick?1.16:ground?.42+.37*move:.83));
+      pose(hand,w?.13:.05);for(const f of l.fingers)pose(f,0,0,w?0:-s*(kick?1.16:ground?.42+.37*move:.83));
     }
     root.updateMatrixWorld(true);
   }

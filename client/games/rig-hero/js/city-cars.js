@@ -42,6 +42,20 @@ if (vOwn > 2.5 && vOwn < 3.5) totalEmissiveRadiance += vColor.rgb * 0.06;
 const REACH = low => low ? { close: 0, mid: 34, nClose: 0, nMid: 6 } : POCKET ? { close: 0, mid: 52, nClose: 0, nMid: 18 } : { close: 30, mid: 95, nClose: 14, nMid: 56 };
 const Z = new THREE.Matrix4().makeScale(0, 0, 0);
 
+// A parked car from across town: a body, the glass over it, a roof and four tires, 50 faces in place of 1,300.
+const FAR = 190, speck = new Map();
+function farCar(kind) {
+  let g = speck.get(kind); if (g) return g; const s = shape(kind, 0); s.computeBoundingBox(); const b = s.boundingBox, W = b.max.x * 0.94, H = b.max.y, z0 = b.min.z, L = b.max.z - z0, p = [], n = [], c = [], own = [], truck = kind === "truck" || kind === "work", van = kind === "suv" || kind === "van7";
+  const hull = (rings, col, o) => { const P = (r, i) => [r[0] * [-1, 1, 1, -1][i], r[1], i < 2 ? r[2] : r[3]], tri = (A, B, C) => { const u = B.map((v, k) => v - A[k]), w = C.map((v, k) => v - A[k]), N = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...N) || 1; for (const v of [A, B, C]) { p.push(...v); n.push(...N.map(q => q / l)); c.push(...col); own.push(o); } };
+    for (let k = 1; k < rings.length; k++) for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; tri(P(rings[k - 1], i), P(rings[k], i), P(rings[k], j)); tri(P(rings[k - 1], i), P(rings[k], j), P(rings[k - 1], j)); } const t = rings[rings.length - 1]; tri(P(t, 0), P(t, 3), P(t, 2)); tri(P(t, 0), P(t, 2), P(t, 1)); };
+  const belt = H * (truck ? 0.56 : 0.6), at = (q) => z0 + L * q, a0 = van ? 0.2 : 0.26, a1 = truck ? 0.66 : van ? 0.97 : 0.86;
+  hull([[W * 0.94, H * 0.17, at(0.01), at(0.99)], [W, H * 0.36, at(0), at(1)], [W * 0.95, belt, at(0.03), at(0.985)]], [1, 1, 1], 0);
+  hull([[W * 0.9, belt, at(a0), at(a1)], [W * 0.76, H * 0.95, at(a0 + 0.14), at(a1 - (truck ? 0.03 : van ? 0.05 : 0.13))]], [0.02, 0.025, 0.03], 2); hull([[W * 0.77, H * 0.945, at(a0 + 0.135), at(a1 - (truck ? 0.025 : van ? 0.045 : 0.125))], [W * 0.72, H, at(a0 + 0.17), at(a1 - (truck ? 0.05 : van ? 0.07 : 0.16))]], [1, 1, 1], 0);
+  for (const q of [0.19, 0.81]) hull([[W * 0.98, 0, at(q) - 0.2, at(q) + 0.2], [W * 0.99, 0.34, at(q) - 0.33, at(q) + 0.33], [W * 0.98, 0.62, at(q) - 0.2, at(q) + 0.2]], [0.02, 0.02, 0.02], 1);
+  g = new THREE.BufferGeometry(); for (const [k, A, m] of [["position", p, 3], ["normal", n, 3], ["color", c, 3], ["own", own, 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(A), m)); speck.set(kind, g); return g;
+}
+const farShape = kind => { const g = farCar(kind), c = new THREE.BufferGeometry(); for (const a in g.attributes) c.setAttribute(a, g.attributes[a]); return c; };
+
 // A street's worth of drawing: one batch for each shape at each level, filled afresh. o: { group, mat, geos, room, shadow, moving }
 class Batch {
   constructor(kind, lv, o) {
@@ -69,12 +83,14 @@ export class Parked {
     const big = new Map(); for (const q of cells.values()) { const K = Math.floor(q.x / 192) + "," + Math.floor(q.z / 192), s0 = ["sedan", "hatch"], s1 = ["cross", "suv", "van7"], g = Math.floor(Math.floor(q.x / 192) * 3 + Math.floor(q.z / 192) * 5); const mod = n => ((g % n) + n) % n;
       let L = big.get(K); if (!L) big.set(K, L = { kinds: [s0[mod(2)], s1[mod(3)], s1[(mod(3) + 1) % 3], mod(7) < 2 ? "work" : "truck"], lists: [[], [], [], []] });
       for (const c of q.cars) { const i = c.r < 0.4 ? 0 : c.r < 0.66 ? 1 : c.r < 0.84 ? 2 : 3; c.kind = L.kinds[i]; L.lists[i].push(c); Q.setFromAxisAngle(up, c.yaw); c.M = new THREE.Matrix4().compose(P.set(c.x, c.y, c.z), Q, S); } }
-    const geos = {}; for (const L of big.values()) L.lists.forEach((list, i) => { if (!list.length) return; const k = L.kinds[i], geo = geos[k] || (geos[k] = shape(k, 0)); if (!city.geos.includes(geo)) city.geos.push(geo);
-      const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((c, j) => { m.setMatrixAt(j, c.M); m.setColorAt(j, new THREE.Color(...c.paint)); c.m = m; c.j = j; }); m.computeBoundingSphere(); m.castShadow = !low; m.receiveShadow = true; city.group.add(m); if (city.data.parkfar) { const b = m.boundingSphere, s = new THREE.Vector3().setFromMatrixPosition(list[0].M); m.userData.at = b ? b.center : s; (this.far || (this.far = [])).push(m); } });
+    this.pairs = []; const geos = {}; for (const L of big.values()) L.lists.forEach((list, i) => { if (!list.length) return; const k = L.kinds[i], geo = geos[k] || (geos[k] = shape(k, 0)); if (!city.geos.includes(geo)) city.geos.push(geo);
+      const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((c, j) => { m.setMatrixAt(j, c.M); m.setColorAt(j, new THREE.Color(...c.paint)); c.m = m; c.j = j; }); m.computeBoundingSphere(); m.castShadow = !low; m.receiveShadow = true; city.group.add(m);
+      // (the same cars from further off: the two share where each stands and its paint)
+      const f = geos[k + "far"] || (geos[k + "far"] = farShape(k)); if (!city.geos.includes(f)) city.geos.push(f); const d = new THREE.InstancedMesh(f, mat, 0); d.instanceMatrix = m.instanceMatrix; d.instanceColor = m.instanceColor; d.count = list.length; d.boundingSphere = m.boundingSphere; d.visible = false; city.group.add(d); this.pairs.push([m, d]); });
     this.o = { group: city.group, geos: city.geos, mat, room: Math.max(R.nClose, R.nMid, 1), shadow: !low }; this.b = new Map();
   }
   step(x, z) {
-    const A = this.at, R = this.reach; if (A && Math.hypot(A[0] - x, A[1] - z) < 2.5) return; this.at = [x, z]; const L = []; if (this.far) for (const m of this.far) m.visible = Math.hypot(m.userData.at.x - x, m.userData.at.z - z) < this.parkfar;
+    const A = this.at, R = this.reach; if (A && Math.hypot(A[0] - x, A[1] - z) < 2.5) return; this.at = [x, z]; const L = []; for (const [m, d] of this.pairs) { const B = m.boundingSphere, far = Math.hypot(B.center.x - x, B.center.z - z) - B.radius > FAR; m.visible = !far; d.visible = far && Math.hypot(B.center.x - x, B.center.z - z) < this.parkfar; }
     for (const q of this.cells.values()) if (Math.hypot(q.x - x, q.z - z) < R.mid + 68) for (const c of q.cars) { c.d = Math.hypot(c.x - x, c.z - z) - (c.fine ? 3 : 0); if (c.d < R.mid) L.push(c); }
     L.sort((a, b) => a.d - b.d); L.length = Math.min(L.length, R.nMid); const was = this.near, now = new Set(L), dirty = new Set(); this.near = L;
     for (const c of was) if (!now.has(c)) { c.fine = false; c.m.setMatrixAt(c.j, c.M); dirty.add(c.m); } for (const c of L) if (!c.fine) { c.fine = true; c.m.setMatrixAt(c.j, Z); dirty.add(c.m); } for (const m of dirty) m.instanceMatrix.needsUpdate = true;

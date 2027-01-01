@@ -36,6 +36,12 @@ for (const [view, W, H, touch] of [["phone", 393, 852, true], ["phone-side", 852
   };
   await open(); let r = await drive();
   assert.ok(r.near.hint && r.near.banner && r.past.hint && r.stuck.hint && r.key.hint, view + ": everything shows to begin with " + JSON.stringify(r));
+  // a message that takes longer to read than a line may stay (3.5 s) comes a sentence or two at a time: all of it, each part long enough, and a new message ends it
+  const long = await page.evaluate(() => { const h = window.__rh.game.hud, dt = 1 / 30, out = { one: [] }; let was = "", n = 0;
+    const text = "Full stick sprints. Tap Jump, then tap it again in the air to fly. Hold Up and Down for height, tap Boost to go fast. Hold Laser to shoot, and slide on it to aim."; h.hintT = 0; h.say(text, 8);
+    for (let i = 0; i < 600 && h.hint.classList.contains("show"); i++) { const now = h.hint.textContent, r = h.hint.getBoundingClientRect(); if (now !== was) { out.one.push({ text: now, secs: 0, high: Math.round(r.height), off: r.left < 0 || r.right > innerWidth }); was = now; } out.one[out.one.length - 1].secs += dt; h.frame(dt); n++; }
+    h.say(text, 8); h.say("Front locker on.", 2); for (let i = 0; i < 120; i++) h.frame(dt); out.after = h.hint.classList.contains("show"); out.last = h.hint.textContent; out.all = text; return out; });
+  assert.equal(long.one.map(q => q.text).join(" "), long.all, view + ": all of it is shown"); assert.ok(long.one.length > 1 && long.one.every(q => q.text.length <= 82 && q.text.length / q.secs < 24 && q.secs < 3.6 && !q.off), view + ": a readable part at a time " + JSON.stringify(long.one)); assert.ok(!long.after && long.last === "Front locker on.", view + ": a newer message ends it");
   await set("tips", "Off"); r = await drive();
   assert.ok(!r.near.hint && !r.stuck.hint, view + ": no tips " + JSON.stringify(r)); assert.ok(r.near.banner && r.past.hint && r.key.hint, view + ": the rest stays " + JSON.stringify(r));
   await set("tips", "On"); await set("news", "Off"); r = await drive();

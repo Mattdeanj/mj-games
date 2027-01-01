@@ -207,7 +207,7 @@ export class Ruin {
   // The walls of a building that have holes in them, drawn again with the holes cut out: soot round each, the thickness of the wall, and the dark behind.
   _patch(o) {
     const B = new Buf(), K = 1.75; for (const [w, L] of o.holes) {
-      if (!w.cut) { w.cut = true; this._hide(o.mesh, w.v0, w.v1); } const H = w.y1 - w.y0, dx = (w.bx - w.ax) / w.l, dz = (w.bz - w.az) / w.l, P = (s, t, d = 0) => [w.ax + dx * s - w.nx * d, w.y0 + t, w.az + dz * s - w.nz * d], U = (s, t) => [w.u0 + (w.u1 - w.u0) * s / w.l, w.y0 - o.g1 + t], V = (s, t) => new THREE.Vector2(s, t); B.h = o.eave - o.g1;
+      if (!w.cut) { w.cut = true; this._hide(o.mesh, w.v0, w.v1); } const H = w.y1 - w.y0, dx = (w.bx - w.ax) / w.l, dz = (w.bz - w.az) / w.l, P = (s, t, d = 0) => [w.ax + dx * s - w.nx * d, w.y0 + t, w.az + dz * s - w.nz * d], U = (s, t) => [w.u0 + (w.u1 - w.u0) * s / w.l, w.y0 - (w.g ?? o.g1) + t], V = (s, t) => new THREE.Vector2(s, t); B.h = o.eave - (w.g ?? o.g1);
       const tri = (a, b, c, col, win) => B.tri(P(...a), P(...b), P(...c), col, win ? o.b.s : STYLE_ROOF, o.b.c, win, U(a[0], a[1]), U(b[0], b[1]), U(c[0], c[1]), w.nx, 0, w.nz);
       const rings = L.map(h => { const J = ragged(h.r > 1 ? 15 : 9, h.seed); return { h, inn: J.map(q => [clamp(h.s + q[0] * h.r, 0.06, w.l - 0.06), clamp(h.t + q[1] * h.r, 0.06, H - 0.06)]), out: J.map(q => [clamp(h.s + q[0] * h.r * K, 0.03, w.l - 0.03), clamp(h.t + q[1] * h.r * K, 0.03, H - 0.03)]) }; });
       const edge = [V(0, 0), V(w.l, 0), V(w.l, H), V(0, H)], all = [[0, 0], [w.l, 0], [w.l, H], [0, H], ...rings.flatMap(r => r.out)]; for (const f of THREE.ShapeUtils.triangulateShape(edge, rings.map(r => r.out.map(q => V(q[0], q[1]))))) tri(all[f[0]], all[f[1]], all[f[2]], w.col, w.win);

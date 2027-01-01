@@ -34,7 +34,7 @@ export const CALMED = "High was too much for this device last time, so Graphics 
 export function fetchSmall(t, url, size) {
   fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
     .then(b => createImageBitmap(b, { colorSpaceConversion: "none", premultiplyAlpha: "none", imageOrientation: "flipY", resizeWidth: size, resizeHeight: size, resizeQuality: "high" }))
-    .then(im => { t.flipY = false; t.image = im; t.needsUpdate = true; letGo(t); }).catch(() => {});
+    .then(im => { if (t.image) t.dispose(); t.flipY = false; t.image = im; t.needsUpdate = true; letGo(t); }).catch(() => {});
   return t;
 }
 

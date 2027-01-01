@@ -1,3 +1,4 @@
+import { steady } from "./steady.js";
 import { marshal } from "./people-high.js";
 import { boulderDetail } from "./ground-high.js";
 import { Signs, sign } from "./signs.js";
@@ -25,6 +26,8 @@ export const SKIES = {
   forest: { zenith: "#4a82bd", horizon: "#dfe6e2", sun: "#ffe8c4", sunEl: 34, sunAz: 225, fog: 0.00022, amb: 1.1 },
   boreal: { zenith: "#3f7cc0", horizon: "#e3e8e6", sun: "#fff0d4", sunEl: 36, sunAz: 215, fog: 0.00018, amb: 1.12 },      // a Finnish summer day
   pine: { zenith: "#4a86c2", horizon: "#f0dcc0", sun: "#ffe2b8", sunEl: 30, sunAz: 240, fog: 0.0002, amb: 1.1 },
+  socal: { zenith: "#1a5fc2", horizon: "#cddbe6", sun: "#ffe3b6", sunEl: 35, sunAz: 242, fog: 0.00017, amb: 1.0, fair: 0.17 },      // Los Angeles: hardly a cloud, a warm sun and a little haze over the hills
+  manhattan: { zenith: "#1f63bd", horizon: "#d3dfe8", sun: "#ffeccd", sunEl: 47, sunAz: 191, fog: 0.00014, amb: 1.0, fair: 0.08 },      // New York: a clear day after rain, the sun nearly straight up the avenues (this map is turned to them)
   prairie: { zenith: "#4382c4", horizon: "#e6e2cc", sun: "#ffe6bc", sunEl: 32, sunAz: 235, fog: 0.00016, amb: 1.1 },
   // Antarctica in summer: the sun low in the north all day, and air so clean the volcano 25 miles off looks close
   polar: { zenith: "#2f6fc0", horizon: "#d6e6f3", sun: "#fff0dc", sunEl: 24, sunAz: 322, fog: 0.000013, amb: 1.2 }
@@ -50,9 +53,9 @@ export function buildSky(scene, renderer, biome, time, weather, plain = false) {
   const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;      // clouds drift unless the system asks for less motion
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, defines: plain ? { RH_PLAIN: 1 } : {},
-    uniforms: { uZ: { value: new THREE.Color(S.zenith) }, uH: { value: new THREE.Color(S.horizon) }, uS: { value: new THREE.Color(S.sun) }, uDir: { value: sunDir }, uCloud: { value: S.cloud }, uT: { value: 0 }, uW: { value: new THREE.Color(1, 1, 1) } },   // uW: what colour thin cloud is (white by day, js/night.js darkens it)
+    uniforms: { uZ: { value: new THREE.Color(S.zenith) }, uH: { value: new THREE.Color(S.horizon) }, uS: { value: new THREE.Color(S.sun) }, uDir: { value: sunDir }, uCloud: { value: S.cloud }, uFair: { value: S.fair || 0 }, uT: { value: 0 }, uW: { value: new THREE.Color(1, 1, 1) } },   // uW: what colour thin cloud is (white by day, js/night.js darkens it)
     vertexShader: "varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }",
-    fragmentShader: `uniform vec3 uZ, uH, uS, uDir, uW; uniform float uCloud, uT; varying vec3 vD;
+    fragmentShader: `uniform vec3 uZ, uH, uS, uDir, uW; uniform float uCloud, uFair, uT; varying vec3 vD;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n(p); p = p * 2.03 + vec2(17.0, 9.0); a *= 0.5; } return s; }
@@ -69,7 +72,7 @@ export function buildSky(scene, renderer, biome, time, weather, plain = false) {
         #else
         // clouds on a flat deck far overhead, drifting slowly; a second look toward the sun says which side is lit
         float k = 1.0 / (d.y + 0.14); vec2 q = d.xz * k * 0.95 + uT * vec2(0.0035, 0.0012);
-        float det = fbm(q * 4.3 + 3.1), cov = mix(0.53, 0.3, uCloud);
+        float det = fbm(q * 4.3 + 3.1), cov = mix(0.53 + uFair, 0.3, uCloud);
         float dn = deck(q, det, cov), ds = deck(q + normalize(uDir.xz + vec2(1e-4)) * 0.16, det, cov);
         // wisps of high thin cloud between the heaps
         float wisp = smoothstep(0.52, 0.9, fbm(q * vec2(0.35, 1.3) + 40.0)) * 0.35 * (1.0 - uCloud);
@@ -182,7 +185,7 @@ function leafAtlas() {
   const t = LEAVES = new THREE.DataTexture(new Uint8Array(d.buffer), n, nh, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   // The drawing above stands in until the photos arrive (textures/leaves.webp, the same cells from pictures of real
   // leaves, needles and bark: tools/rig-hero/leaf-atlas.py), and stays if they never do.
-  photo(fetch(new URL("../textures/leaves.webp", import.meta.url).href).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), "image/webp").then(im => {
+  photo(steady(new URL("../textures/leaves.webp", import.meta.url).href), "image/webp").then(im => {
     if (im.w !== n || im.h !== nh) return; const p = im.data;
     for (let i = 0; i < p.length; i += 4) if (p[i + 3] < 8) { p[i] = 150; p[i + 1] = 150; p[i + 2] = 138; p[i + 3] = 0; }
     t.image = { data: new Uint8Array(p.buffer), width: n, height: nh }; t.needsUpdate = true; LEAF_PHOTO.value = 1;
@@ -655,9 +658,13 @@ function treePair(type, seed) {
   const near = buildPlant(type, seed, false);
   return { near, far: matchCrown(buildPlant(type, seed, true), near) };
 }
-export function cityTrees(time, bare = false) {
+// The greens (and not greens) of one city's street trees, a colour to a shape in turn
+export const LEAVES_OF = { la: [[0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.42, 0.28, 0.78], [0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.2, 0.31, 0.095]], ny: [[0.17, 0.27, 0.075], [0.27, 0.34, 0.09], [0.14, 0.235, 0.08]] };
+export function cityTrees(time, bare = false, leaves = null) {
   if (bare) { const g = barePlant("street", treePair("street", 3).far); return { near: [g], far: [g], mat: bareMaterial(), depth: leafDepth() }; }      // Low graphics: one plain solid tree
   const pairs = Array.from({ length: TREE_VARIANTS }, (_, i) => treePair("street", i*17+3));
+  // (Los Angeles: dusty ficus and live oak, and every sixth shape a jacaranda in flower; New York: planes and honey locusts)
+  if (leaves) pairs.forEach((p, i) => { const leaf = leaves[i % leaves.length]; for (const g of [p.near, p.far]) { const c = g.attributes.color, l = g.attributes.luv; let m = 0, n = 0; for (let k = 0; k < c.count; k++) if (l.getX(k) >= -1.5) { m += c.getY(k); n++; } m /= n || 1; for (let k = 0; k < c.count; k++) if (l.getX(k) >= -1.5) { const v = c.getY(k) / m; c.setXYZ(k, leaf[0] * v, leaf[1] * v, leaf[2] * v); } } });
   return { near: pairs.map(p => p.near), far: pairs.map(p => p.far), mat: swayMaterial(0.0035, time), depth: leafDepth() };
 }
 // Fresh snow lying on plants and stones (falling-snow weather): the game sets it with the sky.
@@ -955,6 +962,7 @@ export class Forest {
           continue;
         }
       }
+      if (w.meta.city && cls === SAND) continue;      // a town beach is raked
       if (w.meta.look === "airfield" && tile.s[o + 2] < 40) continue;      // mown: nothing stands over the blades outside the woods
       if (a > cv[0] * (w.meta.dunes ? tile.s[o + 2] / 255 * 2 : 1) || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
       if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.14) continue;      // grass stops where the bare rock starts
