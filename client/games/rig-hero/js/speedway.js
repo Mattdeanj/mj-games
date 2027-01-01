@@ -7,8 +7,8 @@ import { Street } from "./street.js";
 import { gridSlot } from "./race-core.js";
 import { TALL } from "./walls.js";
 
-const WHITE = [0.92, 0.92, 0.9], STEEL = [0.66, 0.68, 0.71], DARK = [0.16, 0.17, 0.19];
-function pic(w, h, draw, rx = true) {
+export const WHITE = [0.92, 0.92, 0.9], STEEL = [0.66, 0.68, 0.71], DARK = [0.16, 0.17, 0.19];
+export function pic(w, h, draw, rx = true) {
   const c = document.createElement("canvas"); c.width = w; c.height = h; let s = 29; draw(c.getContext("2d"), () => (s = (s * 16807) % 2147483647) / 2147483647);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rx) t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
@@ -42,6 +42,7 @@ export class Speedway extends Street {
   _walls(list) {
     for (const w of list) {
       const p = w.p, H = TALL[w.k]; let run = 0;
+      if (w.k === "h") continue;      // (a building or an aircraft: drawn as itself)
       if (w.k === "t" || w.k === "w") {      // a bank of tyres, or the pit wall: its mapped outline stood up, with a top
         const wall = w.k === "w", mat = wall ? "block" : "tyre", T = wall ? 4 : 2.64;
         const m = p.length - 1; for (let i = 0; i < m; i++) { const a = p[i], b = p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); this._quad(mat, [a[0], a[2] - 0.15, a[1], b[0], b[2] - 0.15, b[1], b[0], b[2] + H, b[1], a[0], a[2] + H, a[1]], undefined, [run / T, 0, (run + l) / T, 0, (run + l) / T, 1, run / T, 1]); run += l; }

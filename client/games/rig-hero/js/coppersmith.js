@@ -6,6 +6,7 @@
 //  - Until it is done it cannot shoot or strike, hardly drives, and its works are open: hits count OPEN times as much (js/derby-core.js).
 //  - What is broken stays broken: `Damage.reform`. The rear wheels of the truck are on the robot's shins, so a wheel that is gone is a leg that is out.
 // `veh.form`: { k: 0 the truck to 1 the robot, to: which it is going to, open: how much worse a hit is now }.
+import { gunLabel } from "./pad-map.js";
 import { remake } from "./batpod.js";
 import { inForm } from "./rigs.js";
 import { arm } from "./cannon.js";
@@ -83,7 +84,7 @@ export class Forms {
     if (near > 0.1) for (let i = 0; i < 26 * g.q; i++) { const a = R() * 6.283, s = 2 + R() * 4; g.parts.emit(P[0] + Math.cos(a) * 1.3, y + 0.15, P[2] + Math.sin(a) * 1.3, Math.cos(a) * s, 0.4 + R() * 0.9, Math.sin(a) * s, q(0), q(1), q(2), 0.28, 0.6 + R() * 0.9, 1.3 + R(), -0.05, 1.3); }
     if (v !== g.veh) return; g.feel.tap(0.9, true); if (g.input.pads) g.input.pads.pulse(0.9, 220); if (v.rig.bot && !this.said) { this.said = 1; if (!g.kid) g.hud.tip(this.tip(), 7); }
   }
-  tip() { const g = this.g, P = g.input.pads && g.input.pads.connected ? g.input.pads : null; return P ? "Left stick walks, right stick aims. " + P.label("up") + " cannon, " + P.label("down") + " punches, " + P.label("gas") + " grabs, and throws what it holds." : g.hud.fingers ? "Left stick walks, the right one aims. Grab picks a rig up, and the same key throws it." : "W A S D walks, the arrow keys or a drag aim. F cannon, R punch, B grabs and then throws. E is the truck again."; }
+  tip() { const g = this.g, P = g.input.pads && g.input.pads.connected ? g.input.pads : null; return P ? "Left stick walks, right stick aims. " + gunLabel(g, P, 0) + " cannon, " + gunLabel(g, P, 1) + " punches, " + gunLabel(g, P, 2) + " grabs, and throws what it holds." : g.hud.fingers ? "Left stick walks, the right one aims. Grab picks a rig up, and the same key throws it." : "W A S D walks, the arrow keys or a drag aim. F cannon, R punch, B grabs and then throws. E is the truck again."; }
   _spot(v, name) { const P = PARTS[name], k = v.form.k > 0.5, a = k ? P.q : P.p, y = a[1] - v.cgH, z = a[2] - (v.rig.bot ? 0 : AXLE + v.a), m = v.m; return (P.two ? [1, -1] : [1]).map(s => [0, 1, 2].map(i => v.p[i] + m[i] * a[0] * s + m[3 + i] * y + m[6 + i] * z)); }
   _sparks(p, n, vx = 0, vz = 0) { const P = this.g.parts; for (let i = 0; i < n; i++) { const a = R() * 6.283, s = 1.5 + R() * 4; P.emit(p[0], p[1], p[2], vx + Math.cos(a) * s, 0.5 + R() * 3, vz + Math.sin(a) * s, 1, 0.66 + R() * 0.25, 0.3, 1, 0.035 + R() * 0.04, 0.2 + R() * 0.35, 9.8, 0.4); } }
   _steam(v) { const p = v.p, P = this.g.parts, a = R() * 6.283; P.emit(p[0] + Math.cos(a) * 1.2, p[1] + R() * 1.5, p[2] + Math.sin(a) * 1.2, Math.cos(a) * 2.2, 0.6 + R(), Math.sin(a) * 2.2, 0.85, 0.87, 0.9, 0.3, 0.5 + R() * 0.5, 0.7 + R() * 0.5, -0.2, 1.8); }

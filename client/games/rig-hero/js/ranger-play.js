@@ -58,8 +58,8 @@ export class RangerPlay {
   look(yaw,pitch){this.turn(yaw,-pitch);}
   // ---- once a frame, before the physics: what his driver wants
   read(dt,inp){
-    const g=this.g,v=g.veh,s=this.s,k=g.input.keys,P=g.input.pads?.connected?g.input.pads:null,b=P?.pad?.buttons,t=this.touch,fingers=g.hud.fingers&&!P;
-    const on=(code,index,id)=>!!(k.has(code)||b?.[index]?.pressed||t[id]);
+    const g=this.g,v=g.veh,s=this.s,k=g.input.keys,P=g.input.pads?.connected?g.input.pads:null,b=P&&!P.wheelOpen?P.held:null,t=this.touch,fingers=g.hud.fingers&&!P;
+    const on=(code,index,id)=>!!(k.has(code)||b?.[index]||t[id]);
     this.box.style.display=fingers&&!g.kid?"":"none";
     if(this.inBox!==fingers){this.inBox=fingers;if(fingers)this.box.prepend(this.status,this.sight.row);else{g.hud.feet.prepend(this.sight.row);g.hud.root.append(this.status);}}
     const dx=(P?.lookX||0)+k.has("ArrowRight")-k.has("ArrowLeft"),dy=(P?.lookY||0)+k.has("ArrowDown")-k.has("ArrowUp");
@@ -67,16 +67,15 @@ export class RangerPlay {
     this.manual=max(0,(this.manual||0)-dt);
     let way=inp.way||{x:0,y:0},u;
     if(g.kid){
-      // Kid controls: the sides of the screen turn him, Go goes, the top key lifts him and letting go of it sets him down gently. The laser finds its own aim.
-      const go=inp.drive>.05&&!(inp.brake>.5);g.camYaw=wrap(g.camYaw+(inp.steer||0)*dt*1.9);this.pitch=.18;
-      way={x:0,y:go?1:0};u={yaw:g.camYaw,pitch:.18,jump:!!g.kid.lift,down:false,sprint:false,sink:g.kid.lift?0:3};
+      // Kid controls (js/kid-sling.js, KidRanger): the way he goes and his keys are worked out for him, and the view comes round behind.
+      u=inp.kid||{yaw:g.camYaw,pitch:.18,sink:3};g.camYaw=wrap(g.camYaw+wrap(u.yaw-g.camYaw)*min(1,dt*6));this.pitch=.18;
     }else{
       const keyed=k.has("ShiftLeft")||k.has("ShiftRight"),m=hypot(way.x,way.y);
       if(!s.fly||m<.3&&!t.boost&&!t.jump&&(this.idle=(this.idle||0)+dt)>.5)this.latch=false;if(m>=.3)this.idle=0;
-      u={yaw:g.camYaw,pitch:this.pitch,jump:on("Space",0,"jump")||k.has("KeyE"),down:on("KeyQ",1,"down"),sprint:keyed||P?.squeezeL>.3||!!b?.[10]?.pressed||!!t.boost&&!s.fly||!!this.latch};
+      u={yaw:g.camYaw,pitch:this.pitch,jump:on("Space","handbrake","jump")||k.has("KeyE"),down:on("KeyQ","special","down"),sprint:keyed||P?.squeezeL>.3||!!b?.turn||!!t.boost&&!s.fly||!!this.latch};
       if(fingers&&!s.fly&&m>.97)u.sprint=true;
       if(keyed&&m)way={x:way.x/m,y:way.y/m};      // (Shift is a slow walk for the other rigs on two sticks)
-      if(on("KeyC",11,"centre")){g.camYaw=s.yaw;this.pitch=.18;}
+      if(on("KeyC","lookback","centre")){g.camYaw=s.yaw;this.pitch=.18;}
       // While he shoots, looking down at what he shoots at is not a dive.
       if(s.aim>0&&s.fly)u.pitch=.18+(u.pitch-.18)*.3;
       // The view comes round after him, so one thumb can steer.

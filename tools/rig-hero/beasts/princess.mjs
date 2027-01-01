@@ -1,27 +1,27 @@
 // The princess and her dappled grey mare. node tools/rig-hero/beasts/princess.mjs
 import { cast, clouds, noise, clamp, mix, step, hex, blend, ball, egg, limb, join, cut, horn, flip, other, sweep } from "./sculpt.mjs";
-import { horse, bridle, strap, trunk, headS, bare, ring, BIT, rnd, lock } from "./horse.mjs";
+import { horse, bridle, strap, trunk, headS, bare, ring, BIT, rnd, lock, spineOf } from "./horse.mjs";
 import { J, face, fist, HAND, inHead, HEAD, sym, weighTorso, weighArm, weighLeg, on, sided, skinOf } from "./rider.mjs";
 const { abs, sin, cos, max, min, hypot, PI, atan2, sqrt } = Math, ID = "princess";
-const C = { pale: hex(0xd9d7d3), grey: hex(0x8d8f95), dark: hex(0x55565c), white: hex(0xf1eee8), ivory: hex(0xe8dcc6), gold: hex(0xe0aa3e), rose: hex(0xb01f56), deep: hex(0x74103a), blush: hex(0xe7a9b9), cream: hex(0xf2e4cf), skin: hex(0xa8714a), hair: hex(0x2a150c), boot: hex(0xd9c6a8), ruby: hex(0xc01530), blue: hex(0x2f6fc4) };
+const C = { pale: hex(0xbab7b2), grey: hex(0x6c6a6a), dark: hex(0x2f2d2f), white: hex(0xf1eee8), ivory: hex(0xe8dcc6), gold: hex(0xe0aa3e), rose: hex(0xb01f56), deep: hex(0x74103a), blush: hex(0xe7a9b9), cream: hex(0xf2e4cf), skin: hex(0xa8714a), hair: hex(0x2a150c), boot: hex(0xd9c6a8), ruby: hex(0xc01530), blue: hex(0x2f6fc4) };
 const grain = (c, p, f = 14, k = 0.14, r = 0.72) => [...c.map(v => clamp(v * (1 + k * clouds(p, f, 2)))), r], gold = [...C.gold, 0.16];
 
 // ---- the mare: light grey with dapples over the quarters and the barrel, darker at the knees
 const dapple = p => { const s = 15, u = p[1] * s, v = p[2] * s, w = p[0] * s * 0.6; return noise(u, v, w) * 0.75 + 0.25 * noise(u * 2.1, v * 2.1, w); };
 const coat = (p, n, q) => {
-  const [x, y, z] = q, m = clouds(p, 2.2), f = clouds(p, 11, 2), on = step(0.75, 1.0, y) * step(1.62, 1.45, y) * step(-0.75, -0.5, z); let c = blend(C.pale, C.grey, 0.45 * on * (0.6 + 0.5 * m)); c = blend(c, C.white, 0.85 * on * step(0.12, 0.42, dapple(p))); c = blend(c, C.dark, 0.75 * step(0.66, 0.5, y + 0.05 * m) * step(0.16, 0.34, y)); c = blend(c, C.grey, 0.5 * step(0.95, 0.7, y));
+  const [x, y, z] = q, m = clouds(p, 2.2), f = clouds(p, 11, 2), on = step(0.75, 1.0, y) * step(1.75, 1.5, y) * mix(0.55, 1, step(-0.8, -0.5, z)); let c = blend(C.pale, C.grey, 0.75 * on * (0.7 + 0.5 * m)); c = blend(c, C.white, 0.8 * on * step(0.05, 0.4, dapple(p))); c = blend(c, C.dark, 0.85 * step(0.8, 0.5, y + 0.05 * m) * step(0.1, 0.24, y)); c = blend(c, C.grey, 0.5 * step(0.95, 0.7, y));
   const h = headS(q); if (z < -1) c = blend(c, C.grey, 0.5 * step(0.3, 0.48, h[1])); return [...c.map(v => v * (1 + 0.05 * f)), 0.5 + 0.04 * f];
 };
 const shell = (q, t) => { const b = bare(q); return max(b - t, -b - 0.014); }, box = (v, a, b) => max(a - v, v - b), cloth = q => max(box(q[2], -0.56, 0.42), 1.0 + 0.018 * abs(sin((q[2] + 0.56) * PI / 0.14)) - q[1]);
 const tack = [
-  { ...bridle(() => [...C.ivory, 0.66]) }, { f: q => { const h = headS(q); return q[2] > -0.95 ? 9 : hypot(max(0, abs(h[0]) - 0.0), h[1] - 0.095, h[2] - 0.082) - 0.013; }, col: () => [...C.ruby, 0.16], weigh: () => [["head", 1]] },
+  { ...bridle(() => [...C.ivory, 0.66]) }, { f: q => { const h = headS(q); return q[2] > -0.95 ? 9 : hypot(max(0, abs(h[0]) - 0.0), h[1] - 0.083, h[2] - 0.099) - 0.013; }, col: () => [...C.ruby, 0.16], weigh: () => [["head", 1]] },
   { f: q => { const g = cloth(q); return g > 0.1 ? g : max(shell(q, 0.018), g); }, col: p => { const q = sym(p), e = -cloth(q); return e < 0.03 ? gold : e < 0.04 ? [...C.rose, 0.85] : hypot(((q[2] + 0.07 + 10) % 0.14) - 0.07, ((q[1] + 10) % 0.14) - 0.07) < 0.016 ? gold : grain(C.cream, p, 50, 0.06, 0.88); } },
   { f: q => { let d = egg(q, [0, 1.56, -0.34], [0.13, 0.09, 0.06]); d = join(d, egg(q, [0, 1.5, -0.13], [0.17, 0.1, 0.27]), 0.05); return join(d, max(egg([q[0], q[1], q[2] - (q[1] - 1.6) * 0.35], [0, 1.55, 0.13], [0.16, 0.1, 0.03]), 1.48 - q[1]), 0.03); }, col: p => grain(C.ivory, p, 20, 0.08, 0.66), weigh: () => [["spine1", 1]] },
   { f: q => max(abs(hypot(q[0] - 0.352, (q[1] - 1.022) * 0.92) - 0.07) - 0.0075, abs(q[2] + 0.325) - 0.02), col: () => gold, weigh: sided("rFoot") },
-  { f: q => q[1] > 1.25 ? q[1] - 1.22 : max(shell(q, 0.014), abs(q[2] + 0.37) - 0.04), col: () => [...C.ivory, 0.75] },
+  { f: q => q[1] > 1.25 ? q[1] - 1.22 : max(trunk(q) - 0.014, -trunk(q) - 0.014, abs(q[2] + 0.3) - 0.036), col: () => [...C.ivory, 0.75], weigh: spineOf(ID) },
   { f: q => q[2] > -0.38 ? q[2] + 0.4 : max(shell(q, 0.014), min(max(abs((q[1] - 1.38) * 0.87 + (q[2] + 0.42) * -0.5) - 0.02, -0.8 - q[2]), max(abs(q[1] - 1.17) - 0.02, q[2] + 0.72))), col: p => { const q = sym(p), a = q[2] < -0.72 ? q[0] : q[2]; return abs(((a + 5) % 0.07) - 0.035) < 0.011 ? [...C.ruby, 0.66] : gold; } }
 ];
-const H = horse(ID, { coat, hoof: hex(0x8f8273), muzzle: hex(0x6a5f62), rim: hex(0x3a3336), iris: 0x2a1710, mane: { root: hex(0xb9b6b6), tip: hex(0xf4f0ea), len: 0.38, tail: 0.98, tails: 36, rough: 0.5 }, tack }), bits = H.bits;
+const H = horse(ID, { coat, hoof: hex(0x8f8273), muzzle: hex(0x423c40), rim: hex(0x3a3336), iris: 0x2a1710, mane: { root: hex(0x66656a), tip: hex(0xdcd8d2), len: 0.38, tail: 1.06, rough: 0.5 }, tack }), bits = H.bits;
 const pair = (mesh, colour, bone, far) => { bits.push({ mesh, colour, bone, far }); bits.push({ mesh: flip(mesh), colour, bone: other(bone), far }); }; pair(ring(BIT, 0.028, 0.004), gold, "head");
 
 // ---- the princess
@@ -47,8 +47,8 @@ const skins = [
     { f: q => torso(q), col: (p, n, q) => { const e = p[1] - low(q); return e > 0.006 ? [...C.skin, 0.58] : e > -0.008 ? gold : p[1] < 1.79 ? gold : abs(q[0]) < 0.006 + 0.25 * max(0, p[1] - 1.9) && p[2] < -0.05 ? [...C.cream, 0.84] : grain(C.rose, p, 30, 0.1, 0.72); }, w: p => weighTorso(p) },
     { f: puff, col: p => grain(C.cream, p, 30, 0.06, 0.84), w: weighArm }, { f: q => max(arm(q), -(hypot(...sub3(q, J.rHandR)) - 0.018), q[1] - 2.06), col: (p, n, q) => hypot(...sub3(q, J.rHandR)) < 0.042 || (hypot(q[0] - 0.19, q[1] - 2.01, q[2] + 0.045) < 0.04 && q[1] > 1.995) ? gold : grain(C.rose, p, 30, 0.1, 0.72), w: weighArm }
   ], [-0.3, 1.74, -0.3], [0.3, 2.2, 0.1], [0.0055, 0.0005, 7000], [0.017, 0.004, 900], 2.6, 0.024),
-  skinOf("gown", [{ f: gown, col: (p, n, q) => { const e = p[1] - hem(q); return e < 0.022 ? gold : e < 0.05 ? [...C.cream, 0.84] : e < 0.06 ? gold : grain(blend(C.rose, C.deep, 0.5 * step(0.2, -0.5, sin(q[2] * 42 + 3 * noise(q[2] * 5, q[1] * 2, 3))) * step(1.6, 1.3, p[1])), p, 24, 0.1, 0.72); }, w: weighGown }, { f: boots, col: p => p[1] < 0.987 ? [...C.boot.map(v => v * 0.5), 0.7] : grain(C.boot, p, 20, 0.1, 0.63), w: sided("rFoot") }], [-0.48, 0.96, -0.52], [0.48, 1.82, 0.54], [0.0098, 0.0009, 8600], [0.026, 0.006, 1500], 2.6, 0.02),
-  skinOf("hands", [{ f: fist(0.88), col: () => [...C.skin, 0.58], w: sided("rHand") }], [-0.16, 1.66, -0.4], [0.16, 1.84, -0.18], [0.0052, 0.0006, 2000], [0.016, 0.003, 260]),
+  skinOf("gown", [{ f: gown, col: (p, n, q) => { const e = p[1] - hem(q); return e < 0.022 ? gold : e < 0.05 ? [...C.cream, 0.84] : e < 0.06 ? gold : grain(blend(C.rose, C.deep, 0.5 * step(0.2, -0.5, sin(q[2] * 42 + 3 * noise(q[2] * 5, q[1] * 2, 3))) * step(1.6, 1.3, p[1])), p, 24, 0.1, 0.72); }, w: weighGown }, { f: boots, col: p => p[1] < 0.987 ? [...C.boot.map(v => v * 0.5), 0.7] : grain(C.boot, p, 20, 0.1, 0.63), w: sided("rFoot") }], [-0.48, 0.96, -0.52], [0.48, 1.82, 0.54], [0.0098, 0.0009, 7000], [0.026, 0.006, 1500], 2.6, 0.02),
+  skinOf("hands", [{ f: fist(0.88), col: () => [...C.skin, 0.58], w: sided("rHand") }], [-0.16, 1.66, -0.4], [0.16, 1.84, -0.18], [0.0052, 0.0006, 1700], [0.016, 0.003, 260]),
   skinOf("face", [{ f: headf, col: (p, n) => me.paint(inHead(p), n), w: on("rHead") }, { f: q => max(me.neck(q), 2.17 - q[1]), col: () => [...C.skin, 0.58], w: on("rHead") }, { f: cap, col: strand, w: on("rHead") }, { f: crown, col: () => gold, w: on("rHead") }], [-0.105, 2.15, -0.2], [0.105, 2.45, 0.08], [0.0033, 0.00028, 7600], [0.011, 0.002, 800]),
   skinOf("hair", [{ f: (q, p) => flow(p), col: strand, w: weighHair }], [-0.14, 1.72, -0.06], [0.14, 2.42, 0.17], [0.0062, 0.0007, 2400], [0.017, 0.004, 400])
 ];

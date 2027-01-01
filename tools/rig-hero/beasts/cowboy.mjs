@@ -1,9 +1,9 @@
 // The cowboy and his bay quarter horse. node tools/rig-hero/beasts/cowboy.mjs
 import { cast, clouds, noise, clamp, mix, step, hex, blend, ball, egg, limb, join, cut, horn, flip, other } from "./sculpt.mjs";
-import { horse, bridle, strap, trunk, headS, bare, ring, BIT, rnd } from "./horse.mjs";
+import { horse, bridle, strap, trunk, headS, bare, ring, BIT, rnd, spineOf } from "./horse.mjs";
 import { J, face, fist, HAND, inHead, HEAD, sym, weighTorso, weighArm, weighLeg, on, sided, skinOf } from "./rider.mjs";
 const { abs, sin, cos, max, min, hypot, PI, atan2 } = Math, ID = "cowboy";
-const C = { bay: hex(0x6e3d1f), dark: hex(0x3f2011), warm: hex(0x96602f), black: hex(0x15100d), white: hex(0xe9e1d2), strap: hex(0x5a2f17), saddle: hex(0x7a451f), pale: hex(0xa8743c), wool: hex(0xc9b48a), red: hex(0x8f2f1f), navy: hex(0x2b3550), shirt: hex(0x54718f), vest: hex(0x4b2c18), cotton: hex(0x2e3d5c), chaps: hex(0x6b4020), boot: hex(0x3a2014), felt: hex(0xb89a6a), band: hex(0x3c2416), scarf: hex(0xc98a1e), skin: hex(0xc08560), hair: hex(0x3a2415), steel: hex(0xb9b6ae) };
+const C = { bay: hex(0x5c301a), dark: hex(0x2c160d), warm: hex(0x7d4c28), black: hex(0x15100d), white: hex(0xe9e1d2), strap: hex(0x5a2f17), saddle: hex(0x7a451f), pale: hex(0xa8743c), wool: hex(0xc9b48a), red: hex(0x8f2f1f), navy: hex(0x2b3550), shirt: hex(0x54718f), vest: hex(0x4b2c18), cotton: hex(0x2e3d5c), chaps: hex(0x6b4020), boot: hex(0x3a2014), felt: hex(0xb89a6a), band: hex(0x3c2416), scarf: hex(0xc98a1e), skin: hex(0xc08560), hair: hex(0x3a2415), steel: hex(0xb9b6ae) };
 const grain = (c, p, f = 14, k = 0.14, r = 0.72) => [...c.map(v => clamp(v * (1 + k * clouds(p, f, 2)))), r];
 
 // ---- the horse: bay, with black points, a star and a stripe, and one white sock
@@ -20,10 +20,10 @@ const tack = [
   { f: q => { let d = egg(q, [0, 1.585, -0.375], [0.125, 0.105, 0.055]); d = join(d, limb(q, [0, 1.64, -0.385], [0, 1.75, -0.425], 0.026, 0.019), 0.03); d = min(d, egg(q, [0, 1.762, -0.43], [0.036, 0.012, 0.036])); d = join(d, max(egg(q, [0, 1.5, -0.13], [0.16, 0.105, 0.27]), 0), 0.04); return join(d, max(egg([q[0], q[1], q[2] - (q[1] - 1.6) * 0.35], [0, 1.57, 0.13], [0.165, 0.125, 0.03]), 1.5 - q[1]), 0.03); }, col: p => p[1] > 1.735 && p[2] < -0.3 ? grain(C.wool, p, 30, 0.1, 0.7) : hide(p), weigh: () => [["spine1", 1]] },
   { f: q => { const t = clamp((1.46 - q[1]) / 0.34); return max(abs(q[0] - mix(0.262, 0.318, t)) - 0.007, abs(q[2] + 0.2) - mix(0.055, 0.085, sin(PI * min(1, t * 1.1))), q[1] - 1.46, 1.1 - q[1]) ; }, col: hide, weigh: p => { const u = step(1.44, 1.2, p[1]); return [["spine1", 1 - u], ["rCalf" + (p[0] > 0 ? "R" : "L"), u]].filter(e => e[1] > 0); } },
   { f: q => max(abs(hypot(q[0] - 0.352, (q[1] - 1.022) * 0.92) - 0.07) - 0.008, abs(q[2] + 0.325) - 0.026), col: p => grain(C.pale, p, 20, 0.15, 0.6), weigh: sided("rFoot") },
-  { f: q => q[1] > 1.3 ? q[1] - 1.28 : max(shell(q, 0.014), abs(q[2] + 0.37) - 0.04), col: p => grain(C.wool, p, 40, 0.2, 0.85) },
+  { f: q => q[1] > 1.3 ? q[1] - 1.28 : max(trunk(q) - 0.014, -trunk(q) - 0.014, abs(q[2] + 0.3) - 0.036), col: p => grain(C.wool, p, 40, 0.2, 0.85), weigh: spineOf(ID) },
   { f: q => q[2] > -0.38 ? q[2] + 0.4 : max(shell(q, 0.011), min(max(abs((q[1] - 1.38) * 0.87 + (q[2] + 0.42) * -0.5 + 0.0) - 0.014, -0.8 - q[2]), max(abs(q[1] - 1.17) - 0.014, q[2] + 0.72))), col: strapCol }
 ];
-const H = horse(ID, { coat, hoof: hex(0x3a322b), muzzle: hex(0x2a1c18), rim: hex(0x1c110c), iris: 0x3a1c0c, mane: { root: hex(0x0f0b09), tip: hex(0x241812), len: 0.3, tail: 0.86, rough: 0.42 }, tack }), bits = H.bits;
+const H = horse(ID, { coat, hoof: hex(0x3a322b), muzzle: hex(0x2a1c18), rim: hex(0x1c110c), iris: 0x3a1c0c, mane: { root: hex(0x0f0b09), tip: hex(0x241812), len: 0.3, tail: 0.95, rough: 0.42 }, tack }), bits = H.bits;
 const pair = (mesh, colour, bone, far) => { bits.push({ mesh, colour, bone, far }); bits.push({ mesh: flip(mesh), colour, bone: other(bone), far }); };
 pair(ring(BIT, 0.03, 0.0042), [...C.steel, 0.16], "head"); for (let i = 0; i < 5; i++) bits.push({ mesh: ring([0.185 + 0.012 * i, 1.5 - 0.006 * i, -0.4 + 0.01 * (i % 2)], 0.115 + 0.006 * (i % 3), 0.0062, 22, 5), colour: [...hex(i % 2 ? 0xc7a468 : 0xb8935a), 0.8], bone: "spine1", far: i === 2 });      // his spare rope, coiled on the saddle
 
