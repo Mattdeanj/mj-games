@@ -6,6 +6,7 @@ import { BrakeHelp } from "./brake-line.js";
 import { AID_MODES, draftOf } from "./road.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { World } from "./world.js";
+import { photo } from "./work.js";
 import { Vehicle, TURN_ASSIST_MS } from "./physics.js";
 import { trunks } from "./contact.js";
 import { Rubs } from "./rub.js";
@@ -121,12 +122,7 @@ export function reader(dir, meta) {
 const firstFiles = meta => [meta.far.file, ...meta.mid.packs.map(p => p.h), meta.color && meta.color.file, meta.city && meta.city.file, ...meta.near.packs.filter(p => p.s0 < 700).flatMap(p => [p.h, p.s])];
 // The trail on the Drive button, brought down while the start screen stands (js/home.js): into the browser's cache, not kept in memory.
 export async function trailAhead(id) { const dir = DATA + groundOf(id) + "/", meta = await (await fetch(dir + "meta.json")).json(), read = reader(dir, meta), files = firstFiles(meta).filter(Boolean); for (const f of files) await read(f); }
-export async function picture(data, type = "image/jpeg") {
-  const blob = new Blob([await data], { type });
-  const bmp = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
-  const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
-  return { data: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
-}
+export const picture = (data, type = "image/jpeg") => photo(data, type);
 
 // The views the Camera key steps through, in this order. `orbit` views circle the rig: a finger on the view (or the right
 // stick) turns and tilts them, and they stay where they are put until the view is changed or the view is tapped twice.
@@ -289,6 +285,7 @@ export class Game {
     if (this.brawl) this.brawl.ui();
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
     if (kept) this._stand(kept);      // (again: what was built since may have moved a switch)
+    this._ask();      // (the browser can be building these while the ground is laid)
     // bring the ground in round the trailhead before the first frame
     for (let i = 0; i < 40; i++) if (!this.view.update(veh.p[0], veh.p[2], 6, q)) break;
     if (this.raceday) this.raceday.settle(veh.p[0], veh.p[2]);
@@ -296,6 +293,7 @@ export class Game {
     if (this.polar) this.polar.settle(veh.p[0], veh.p[2]);
     if (this.farWoods) this.farWoods.update(veh.p[0], veh.p[2], true);
     this._camera(1, true);
+    await this._shaders();
     progress(1, "Ready");
     // One finger on the view drags the camera round; two fingers pinch it nearer or farther (the mouse wheel does the same).
     // Both stay where they are set (the owner, 2026-12-26: "once I move the camera, it stays where I place it"): the zoom
@@ -341,6 +339,25 @@ export class Game {
     canvas.addEventListener("lostpointercapture", this._pu);
     this._relOff = onRelease(() => { this.pts.clear(); this.pinch = 0; drop(); this._tap = null; });      // no finger left counted on the view, or the next drag would be read as half a pinch
     return this;
+  }
+
+  // Left to itself the first picture asks for its shaders one at a time and waits for each, which held a phone still as the
+  // loading screen went. Asked for together, the browser builds them side by side. They have to be asked for as they will be
+  // drawn: into the finishing pass's picture, where there is one (js/post.js), or every one of them is built twice.
+  _ask(what = this.scene) {
+    const r = this.renderer, scene = this.scene, was = r.getRenderTarget();
+    // a town has hundreds of things in a few dozen materials: each material is asked for once for each way a thing can wear it
+    const seen = new Set(), one = f => o => { const m = o.material, g = o.geometry; if (!m || !g) return; const A = g.attributes, k = [].concat(m).map(x => x.uuid).join() + !!o.isInstancedMesh + !!o.instanceColor + !!o.isSkinnedMesh + !!o.receiveShadow + !!A.tangent + !!A.normal + (A.color ? A.color.itemSize : 0) + Object.keys(A).filter(n => n.startsWith("uv")) + Object.keys(g.morphAttributes) + !!o.isPoints; if (seen.has(k)) return; seen.add(k); f(o); };
+    try {
+      // the dirt on a rig is part of its paint's shader (js/grime.js)
+      if (what === scene) for (const c of [this, this.convoy, ...(this.race ? this.race.cars : []), ...(this.derby ? this.derby.cars : [])]) if (c && c.grime && c.model && c.model.root) { c.model.root.updateMatrixWorld(true); c.grime._scan(); }
+      r.setRenderTarget(this.post ? this.post.rt : null); r.compile({ traverse: f => what === scene ? scene.traverseVisible(one(f)) : what.traverse(one(f)), traverseVisible() {} }, this.camera, scene);      // (what is hidden can wait; the lights are the scene's own)
+      if (this.post && what === scene) this.post.ask();
+    } catch (e) { /* each is built when it is drawn, then */ } finally { r.setRenderTarget(was); }
+  }
+  async _shaders() {
+    const r = this.renderer, t0 = performance.now(); this.app.fit(); this.scene.onBeforeRender(r, this.scene, this.camera, null); this._ask();
+    while (performance.now() - t0 < 6000 && !r.info.programs.every(p => p.isReady())) await new Promise(f => setTimeout(f, 8));
   }
 
   // ---------------------------------------------------------------- time of day and weather
