@@ -1,3 +1,10 @@
+import { TorqueVoice } from "./torque-sound.js";
+import { Predator } from "./predator-sound.js";
+import { electricVoice } from "./electric-sound.js";
+import { CompetitionVoice } from "./competition-sound.js";
+import { sportsBank, SportsSix } from "./sports-six.js";
+import { RaptorV6, isRaptorV6 } from "./raptor-sound.js";
+import { Wrangler392, is392 } from "./wrangler-sound.js";
 // The engine's voice, built per engine (ENGINES in rigs.js) with no sound files.
 // A piston engine is a train of exhaust pulses: one per cylinder every two turns of the crank. Each pulse is a puff of
 // pressure that also rings the exhaust like a struck pipe. What makes a V8 a V8 is the order the two banks fire in (left,
@@ -11,7 +18,7 @@
 // On top, as each engine has them: intake noise under load (a carburettor roars and stumbles), an induction howl,
 // diesel clatter, a lumpy cam at idle, turbo whistle that builds with boost and a blow-off, wastegate flutter or chirp
 // when the throttle shuts, anti-lag bangs, a blower's whine, straight-cut gears, pops on the overrun, a rev limiter,
-// and the cut of a gear change. Electric rigs have no pulses at all: motor whine tied to road speed.
+// and the cut of a gear change. Electric rigs have no pulses at all: drive-unit layers tied to gearbox RPM.
 //
 // What keeps it pleasant to listen to for an hour (the reasons are acoustics, and they are the same ones music uses):
 //  - An exhaust pipe is a tube closed at the engine and open at the tail, so it rings at a note and that note's odd
@@ -65,10 +72,10 @@ const TUNE = {
   "toyota-older":     { f: [108, 108], rasp: 0.14, vol: 0.9 },
   "humvee":           { f: [70, 80], ring: 0.036, off: 0.1, vol: 1.05 },
   "jeep-wrangler-jl": { f: [78, 92], ring: 0.036, rasp: 0.36, off: 0.2, fm: [[100, 6, 1.1], [450, 4, 1.2]], pops: 0.6, vol: 1.1, lim: "soft" },    // the HEMI: deep, hard-edged
-  "ford-bronco":      { f: [104, 112], rasp: 0.3, fm: [[260, 4, 1], [900, 2, 1.5]], pops: 0.35, tw: 0.8 },
+  "ford-bronco":      { f: [104, 112], rasp: 0.3, fm: [[260, 4, 1], [900, 2, 1.5]], pops: 0.35, lim: "soft", tw: 0.8 },
   // the Ranger Raptor shares the Bronco Raptor's 3.0 twin-turbo V6; the F-150 Raptor R has the Predator V8 in a truck's
   // longer exhaust, so a little lower and softer than the GT500 swap voice
-  "ford-ranger-raptor": { f: [104, 112], rasp: 0.3, fm: [[260, 4, 1], [900, 2, 1.5]], pops: 0.4, tw: 0.8 },
+  "ford-ranger-raptor": { f: [104, 112], rasp: 0.3, fm: [[260, 4, 1], [900, 2, 1.5]], pops: 0.4, lim: "soft", tw: 0.8 },
   "ford-f150-raptor-r": { f: [78, 92], rasp: 0.36, off: 0.18, fm: [[100, 5, 1.1], [430, 4, 1.2]], pops: 0.5, vol: 1.12, lim: "soft", open: 1.15 },
   "toyota-trd-pro":   { f: [124, 124], rasp: 0.2, tw: 0.8, vol: 0.85 },
   "lexus-gx":         { rasp: 0.15, tw: 0.6, vol: 0.85 },
@@ -131,6 +138,7 @@ function profile(e) {
     if (e.ind === "sc") P.lope = P.lope * 0.7;
     P.gain = (P.gain || 1) * (e.ind === "na" ? 1 : 1.04);
   }
+  if (e.swap === "cummins") { P.pops = P.als = P.lope = 0; }
   // the second pipe against the first: a minor third on a cross-plane V8, a hair sharp on everything else
   P.f = [P.f[0], P.f[0] * (e.lay === "v8" ? 1.2 : P.bank.indexOf(1) >= 0 ? 1.012 : 1)];
   return P;
@@ -213,11 +221,14 @@ export class EngineVoice {
       // So: the whine is two soft notes an exact interval apart through a low-pass, never beating; its level follows the
       // work the motor is doing and is eased down as the pitch climbs into the ear's sharp range; a low hum sits an
       // octave under it; filtered noise is the drive unit's rush; and the walking-pace hum is a root and its fifth.
-      this.evlp = ctx.createBiquadFilter(); this.evlp.type = "lowpass"; this.evlp.frequency.value = 1400; this.evlp.Q.value = 0.5; this.evlp.connect(this.out);
+      this.electric = electricVoice(this);
+      const fallback = this.electric?.fallback || this.out;
+      this.evlp = ctx.createBiquadFilter(); this.evlp.type = "lowpass"; this.evlp.frequency.value = 1400; this.evlp.Q.value = 0.5; this.evlp.connect(fallback);
       this.m = [0, 1, 2].map(() => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = "sine"; g.gain.value = 0; o.connect(g); g.connect(this.evlp); o.start(); return [o, g]; });
-      const nz = (type, f, q) => { const sr = keep(ctx.createBufferSource()), fl = ctx.createBiquadFilter(), g = ctx.createGain(); sr.buffer = noise; sr.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; sr.connect(fl); fl.connect(g); g.connect(this.out); sr.start(0, Math.random()); return [fl, g]; };
+      const nz = (type, f, q) => { const sr = keep(ctx.createBufferSource()), fl = ctx.createBiquadFilter(), g = ctx.createGain(); sr.buffer = noise; sr.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; sr.connect(fl); fl.connect(g); g.connect(fallback); sr.start(0, Math.random()); return [fl, g]; };
       this.evr = nz("lowpass", 300, 0.6); this.evh = nz("bandpass", 2600, 0.8);
-      this.avas = [1, 1.5].map(k => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = "sine"; o.frequency.value = (P.ev ? P.ev[4] : 196) * k; g.gain.value = 0; o.connect(g); g.connect(this.out); o.start(); return [o, g]; });
+      this.avas = [1, 1.5].map(k => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = "sine"; o.frequency.value = (P.ev ? P.ev[4] : 196) * k; g.gain.value = 0; o.connect(g); g.connect(fallback); o.start(); return [o, g]; });
+      if (this.electric) this.electric.old = this.nodes.splice(0);
       this.evA = 0;
       return;
     }
@@ -240,9 +251,19 @@ export class EngineVoice {
       return;
     }
     // everything that comes down the exhaust goes through `cut`: the limiter and a gear change silence it together
-    this.cut = ctx.createGain(); this.cut.connect(this.out);
+    this.cut = ctx.createGain(); if (is392(e)) {
+      this.original = ctx.createGain(); this.cut.connect(this.original); this.original.connect(this.out);
+      this.created = ctx.currentTime; this.hemi = new Wrangler392(this);
+    } else if (isRaptorV6(String(e.id).split("+")[0]) && !e.swap && e.lay === "v6") {
+      this.original = ctx.createGain(); this.cut.connect(this.original); this.original.connect(this.out);
+      this.created = ctx.currentTime; this.raptor = new RaptorV6(this);
+    } else if (sportsBank(e)) {
+      this.original = ctx.createGain(); this.cut.connect(this.original); this.original.connect(this.out);
+      const spec = sportsBank(e);
+      this.sports = spec.torque ? new TorqueVoice(this, spec) : spec.predator ? new Predator(this, spec) : spec.race ? new CompetitionVoice(this, spec) : new SportsSix(this, spec);
+    } else this.cut.connect(this.out);
     this.pts = points(e); this.n = P.bank.length;
-    this.loops = this.pts.map((rpm, i) => { const s = keep(ctx.createBufferSource()), g = ctx.createGain(); s.buffer = bake(ctx, e, P, rpm, i / (this.pts.length - 1), rpm / this.pts[0]); s.loop = true; g.gain.value = 0; s.connect(g); s.start(0, Math.random() * s.buffer.duration); return [s, g]; });
+    this.loops = (this.sports?.spec.predator || this.sports?.spec.torque) && this.sports.spec.clips ? [] : this.pts.map((rpm, i) => { const s = keep(ctx.createBufferSource()), g = ctx.createGain(); s.buffer = bake(ctx, e, P, rpm, i / (this.pts.length - 1), rpm / this.pts[0]); s.loop = true; g.gain.value = 0; s.connect(g); s.start(0, Math.random() * s.buffer.duration); return [s, g]; });
     this.lp = ctx.createBiquadFilter(); this.lp.type = "lowpass"; this.lp.Q.value = 0.8; for (const l of this.loops) l[1].connect(this.lp);
     // a little drive: loud engines square off, which is where the bark under load comes from
     this.sh2 = ctx.createWaveShaper(); const cv = new Float32Array(257); for (let i = 0; i < 257; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); } this.sh2.curve = cv;
@@ -266,15 +287,16 @@ export class EngineVoice {
     // straight-cut gears: a whine that follows the road speed, a note and the fifth above it
     if (P.whine) this.gw = [osc("triangle", this.out), osc("triangle", this.out)];
     // A belt-driven blower: the rotors' whine (a note and the one above it, a hair apart so it beats) and the rush of air through them.
-    if (e.blower) { this.scf = ctx.createBiquadFilter(); this.scf.type = "bandpass"; this.scf.Q.value = 1.4; this.scf.connect(this.out); this.sc = [[1, "sawtooth"], [1.006, "sawtooth"], [2, "sine"]].map(([k, type]) => osc(type, this.scf).concat(k)); [this.sf, this.sg] = nz("bandpass", 3000, 1.8); }
+    if (e.blower && !(this.sports?.spec.predator && this.sports.spec.clips)) { const dest = this.sports?.spec.predator ? this.original : this.out; this.scf = ctx.createBiquadFilter(); this.scf.type = "bandpass"; this.scf.Q.value = 1.4; this.scf.connect(dest); this.sc = [[1, "sawtooth"], [1.006, "sawtooth"], [2, "sine"]].map(([k, type]) => osc(type, this.scf).concat(k)); [this.sf, this.sg] = nz("bandpass", 3000, 1.8, dest); }
     if (e.jet) { [this.jf, this.jg] = nz("lowpass", 420, 0.9); [this.jf2, this.jg2] = nz("bandpass", 2300, 0.5); }      // the jet: a low roar and the tearing hiss over it
     if (e.air !== "na") { this.wh = (e.air === "twin" ? [1, 1.004] : [1]).map(k => osc("sine", this.out).concat(k)); [this.hf, this.hg] = nz("bandpass", 5200, 2.5); }
   }
   // rpm 0..1 of the rev range, load 0..1, sp road speed m/s, gear the gear number and kind the gearbox (gearbox.js), for the change
-  update(rpm, load, sp, dead, paused, gear, kind) {
+  update(rpm, load, sp, dead, paused, gear, kind, shiftLen, pedal = 0, boost, veh, brake = 0) {
     const c = this.c, t = c.currentTime, e = this.e, P = this.P, dt = Math.min(0.1, Math.max(0.001, t - this.lastT)); this.lastT = t;
     this.out.gain.setTargetAtTime(dead || paused ? 0 : 1, t, 0.05);
     if (e.lay === "ev") {
+      if (this.electric?.drive) return this.electric.drive.update(t, dt, rpm, load, sp, dead || paused, pedal, veh, brake);
       const [f0, fk, mesh, lv] = P.ev || [80, 20, 2, 1], f = f0 + sp * fk, on = dead ? 0 : 1, roll = Math.min(1, sp / 3);
       // how hard the motor is working: the pedal, or regeneration when the foot comes off at speed. It builds and fades
       // over a moment, so nothing starts or stops with a click.
@@ -312,17 +334,19 @@ export class EngineVoice {
     // A gear going in. Up, under power: the drive is cut for as long as that kind of box takes. Down, off the
     // throttle: a box with a clutch blips the engine to meet the lower gear.
     const race = kind === "seq" || (!kind && P.shift < 0.1), quick = race || kind === "dct";
+    const detailed = this.sports?.spec.race && this.sports.bus;
     if (gear != null && this.gear != null && gear !== this.gear && !quiet) {
-      if (gear > this.gear && load > 0.25) {
-        const len = kind === "seq" ? 0.05 : kind === "dct" ? 0.09 : kind === "manual" ? 0.28 : kind === "auto" ? 0.24 : P.shift;
+      if (gear > this.gear && (load > 0.25 || detailed && gear > 1 && pedal > .4)) {
+        const len = this.sports && shiftLen || (kind === "seq" ? 0.05 : kind === "dct" ? 0.09 : kind === "manual" ? 0.28 : kind === "auto" ? 0.24 : P.shift);
         this.shiftT = t + len; this.shiftCut = kind === "seq" ? 0.04 : kind === "dct" ? 0.3 : kind === "manual" ? 0.14 : kind === "auto" ? 0.62 : race ? 0.04 : 0.5;
-        if (race && load > 0.5) this.pop(0.5 + Math.random() * 0.5, true, len);                          // the spark comes back with a crack
+        if (this.sports?.bus && kind === "dct") this.shiftCut = .12;
+        else if (!detailed && race && load > 0.5) this.pop(0.5 + Math.random() * 0.5, true, len);                          // the spark comes back with a crack
         else if (kind === "dct" && load > 0.5) this.pop(0.5 + Math.random() * 0.3, false, len);            // a twin-clutch's soft thump of unburnt fuel
         else if (kind === "manual") this.thunk(0.5, len);                                                  // the lever going home
       } else if (gear < this.gear && load < 0.3) {
-        if (kind !== "auto") this.blipT = t + (quick ? 0.12 : 0.2);
-        if (P.pops > 0.25 && rpm > 0.3 && Math.random() < P.pops) this.pop(0.3 + Math.random() * 0.4, race, quick ? 0.14 : 0.24);
-        if (kind === "manual") this.thunk(0.35, 0.2);
+        if (kind !== "auto") this.blipT = t + (this.sports && shiftLen || (quick ? 0.12 : 0.2));
+        if (!this.hemi?.bus && !this.raptor?.bus && !this.sports?.bus && P.pops > 0.25 && rpm > 0.3 && Math.random() < P.pops) this.pop(0.3 + Math.random() * 0.4, race, quick ? 0.14 : 0.24);
+        if (kind === "manual") this.thunk(0.35, this.sports && shiftLen || 0.2);
       }
     }
     if (gear != null) this.gear = gear;
@@ -354,14 +378,14 @@ export class EngineVoice {
       for (const [o, g, k] of this.sc) { o.frequency.setTargetAtTime(f * k, t, 0.03); g.gain.setTargetAtTime(a * (k === 2 ? 0.5 : 0.6), t, 0.05); }
       this.scf.frequency.setTargetAtTime(f * 1.5, t, 0.03); this.sf.frequency.setTargetAtTime(1800 + rpm * 2600, t, 0.05); this.sg.gain.setTargetAtTime(load * (0.3 + rpm) * 0.05 * fade, t, 0.05);
     }
-    if (turbo) {
+    if (turbo && !(this.sports?.big && this.sports.bus)) {
       // boost builds a moment behind the throttle and falls away fast; the whistle rides it
       const want = load * Math.max(0, Math.min(1, (rpm - 0.12) / 0.3)); this.boost += (want - this.boost) * Math.min(1, dt / (want > this.boost ? (e.air === "twin" ? 0.3 : 0.45) : 0.12));
       const b = this.boost;
       for (const [o, g, k] of this.wh) { o.frequency.setTargetAtTime(Math.min(6200, 1800 + b * 3600 + rpm * 700) * k, t, 0.05); g.gain.setTargetAtTime(Math.pow(b, 1.6) * (diesel ? 0.014 : 0.009) * P.tw, t, 0.05); }
       this.hf.frequency.setTargetAtTime(3000 + b * 2200, t, 0.05); this.hg.gain.setTargetAtTime(b * b * 0.04 * P.tw, t, 0.05);      // mostly the rush of air, with the whistle inside it
       if (this.peak == null || b > this.peak) this.peak = b;
-      if (load < 0.12 && this.lastLoad >= 0.12 && this.peak > 0.4 && t > this.bovT && !quiet) {
+      if (e.swap !== "cummins" && load < 0.12 && this.lastLoad >= 0.12 && this.peak > 0.4 && t > this.bovT && !quiet) {
         this.bovT = t + 0.5; this.blowOff(this.peak, P.bov || (diesel ? "flutter" : "sigh"));
         if (P.als) this.alsT = t + 0.35 + P.als * this.peak * 1.1;       // anti-lag: fuel burning in the manifold to keep the turbo spinning
         this.peak = 0;
@@ -370,7 +394,10 @@ export class EngineVoice {
       if (t < this.alsT && rpm > 0.2 && t > this.popT && !quiet) { this.popT = t + 0.035 + Math.random() * 0.07; this.pop(0.5 + Math.random() * 0.5, true, 0); }
     }
     // overrun: unburnt fuel popping in a hot exhaust when the throttle shuts at revs
-    if (P.pops && load < 0.06 && rpm > 0.42 && t > this.popT && !quiet) { this.popT = t + 0.06 + Math.random() * 0.22; if (Math.random() < P.pops) this.pop(0.4 + Math.random() * 0.6, false, 0); }
+    if (!this.hemi?.bus && !this.raptor?.bus && !this.sports?.bus && P.pops && load < 0.06 && rpm > 0.42 && t > this.popT && !quiet) { this.popT = t + 0.06 + Math.random() * 0.22; if (Math.random() < P.pops) this.pop(0.4 + Math.random() * 0.6, false, 0); }
+    this.sports?.update(t, dt, real, rpm, load, sp, dead, paused, gear, shiftLen || .09, cut, blip, pedal, boost);
+    this.raptor?.update(t, dt, real, rpm, load, sp, quiet, gear, shiftLen, cut);
+    this.hemi?.update(t, dt, real, rpm, load, sp, quiet, gear, shiftLen, cut);
     this.lastLoad = load;
   }
   // The turbo letting go: a blow-off valve sighs, a wastegate chatters ("stu-tu-tu"), a rally car's chirps and flutters fast.
@@ -378,10 +405,10 @@ export class EngineVoice {
     const c = this.c, t = c.currentTime, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.noise;
     const flutter = kind === "flutter", chirp = kind === "chirp", step = chirp ? 0.036 : 0.055, beats = chirp ? 5 : 6;
     f.type = "bandpass"; f.Q.value = chirp ? 2.2 : 1.1; f.frequency.setValueAtTime(flutter ? 2400 : chirp ? 6200 : 5200, t); f.frequency.exponentialRampToValueAtTime(flutter ? 900 : chirp ? 2600 : 1700, t + (chirp ? 0.22 : 0.4));
-    const a = (0.05 + k * 0.1) * (chirp ? 1.3 : 1); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.02);
+    const a = (this.raptor?.bus ? 0.07 + 0.44 * k : 0.05 + k * 0.1) * (chirp ? 1.3 : 1); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.02);
     if (flutter || chirp) for (let i = 1; i <= beats; i++) { g.gain.exponentialRampToValueAtTime(a * 0.12, t + i * step - 0.02); g.gain.exponentialRampToValueAtTime(a * Math.pow(0.72, i), t + i * step); }
-    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.45);
-    n.connect(f); f.connect(g); g.connect(this.out); n.start(t, Math.random()); n.stop(t + 0.5);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + (this.raptor?.bus ? 0.62 : 0.45));
+    n.connect(f); f.connect(g); g.connect(this.out); n.start(t, Math.random()); n.stop(t + (this.raptor?.bus ? 0.65 : 0.5));
   }
   // k 0..1 how big; sharp: a crack (anti-lag, a race box) instead of a soft pop; after: seconds from now
   pop(k, sharp, after) {
@@ -396,5 +423,5 @@ export class EngineVoice {
   }
   // k 0..1: the jet lit or not
   jet(k) { if (!this.jg) return; const t = this.c.currentTime; this.jg.gain.setTargetAtTime(k * 0.5, t, k ? 0.06 : 0.18); this.jg2.gain.setTargetAtTime(k * 0.16, t, k ? 0.06 : 0.18); this.jf.frequency.setTargetAtTime(k ? 620 : 300, t, 0.2); }
-  stop() { const t = this.c.currentTime; this.out.gain.setTargetAtTime(0, t, 0.02); for (const n of this.nodes) { try { n.stop(t + 0.15); } catch (e) {} } setTimeout(() => { try { this.out.disconnect(); } catch (e) {} }, 400); }
+  stop() { this.stopped = true; if (this.electric) this.nodes.push(...this.electric.old); const t = this.c.currentTime; this.sports?.stop?.(t); this.out.gain.setTargetAtTime(0, t, 0.02); for (const n of this.nodes) { try { n.stop(t + 0.15); } catch (e) {} } setTimeout(() => { try { this.out.disconnect(); } catch (e) {} }, 400); }
 }
