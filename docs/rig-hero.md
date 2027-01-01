@@ -6394,3 +6394,6 @@ The save is read once, through `mend()` in `js/save.js`. Anything new kept there
 
 ## Downloads on a weak connection
 A file the game cannot do without is fetched with `steady(url)` (bytes) or `steadyJson(url)` from `js/steady.js`, never with a bare `fetch`: it asks again when the connection drops it or goes silent. Sounds and decoration may still use `fetch`, as they have something to fall back on. `tests/weak-connection.mjs` drops, stalls and refuses every data and model file.
+
+## When the device takes the graphics away
+A phone may drop a page's WebGL context in the background, and a computer when its graphics chip restarts. `App._dark` pauses the drive, `App._light` puts it right when the context is back: three.js sends geometry and pictures again by itself, but not what was only ever drawn on the chip, which is the sky's reflection (`Game.setHour` draws it again). On High on a phone the page lets its own copies of pictures go (`letGo` in `js/quality.js`), so there the drive is built again on the same spot (`redraw(true)`). Anything new that is drawn once into a render target must be drawn again in one of those two places. A load cut short starts again, three times at most. `tests/picture-back.mjs [last]`.
