@@ -750,3 +750,15 @@ roof he sits on, not the ground slam the owner turned down; damage and timing ar
 Garages: looked at all three new ones, phone and desktop. Words clear, the rig and the lift in the same place, and going round the menus leaves nothing behind in memory.
 
 Hourly: read `js/steady.js` (a dropped or hanging download is asked for again, a missing file is not) and `js/save.js` (every list it checks matches what the game writes, so a good save comes through whole).
+
+## 2027-01-01, 12:15 Denver: heist crew and ways in (PR 210 at f85bd36c), racing pit wall and laps (PR 211, 2982eb9c), fight posters (PR 212, af366018)
+
+Joined on main 6dda71c7. Los Angeles and New York were joined and checked too, then taken out again: the owner, 12:05, on Los Angeles: "Those graphics look below our standard." New York's branch holds it.
+
+Mended where they meet:
+- The pit wall always spoke of miles and feet; its table, facts and board now follow the units setting (`js/units.js`), as the hourly runs had just made every other menu do. So do the race's opening words and end card.
+- `EventView.drag` asks the pit wall (`guest`) first, then the posters (`stage`). The two never stand in the same menu.
+- `App.show` clears both menus' classes.
+
+Read: the computer's drivers see laps as one long road (`LapRoad`); with one lap nothing differs from before. `PitWall.leave` puts back sky, fog, sun and floor. The fight is the one on the card (`app.bout`, used once).
+Looked at on a phone screen: table, track and board; wall, drum and gate.
