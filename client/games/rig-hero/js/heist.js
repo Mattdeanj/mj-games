@@ -17,6 +17,8 @@ import { wheelSpray } from "./scenery.js";
 import { POCKET } from "./quality.js";
 import { groundOf } from "./net.js";
 import { CITIES } from "./heist-cities.js";
+import { CALLS, callOn } from "./heist-calls.js";
+import { face } from "./heist-menu.js";
 import { Visit } from "./heist-visit.js";
 import { Actor, YOU } from "./heist-actor.js";
 import { loadFigure } from "./driver.js";
@@ -46,12 +48,12 @@ export class Heist {
   make(o) { return new Chase(o); }
   // the chase itself, and everything that stands in the city for it
   _open(S) {
-    const g = this.g, low = this.low, c = this.chase = this.make({ level: S.level, city: g.city, world: this.w, data: g.city.data, seed: S.seed, job: S.job, plan: S.plan, gadget: S.gadget, crew: S.crew, habits: S.habits, most: low ? 3 : POCKET ? 4 : 5, safe: !!g.settings.kid, me: () => g.veh, say: (k, x) => this._told(k, x) });
+    const g = this.g, low = this.low, c = this.chase = this.make({ level: S.level, city: g.city, world: this.w, data: g.city.data, seed: S.seed, job: S.job, big: S.big, plan: S.plan, gadget: S.gadget, crew: S.crew, habits: S.habits, most: low ? 3 : POCKET ? 4 : 5, safe: !!g.settings.kid, me: () => g.veh, say: (k, x) => this._told(k, x) });
     this.piles = new Map(); this.drawn = []; c.ready = c.roads.edges.length > 0; this._stage(); if (!c.shadow || c.inside) { this.visit = new Visit(this); this.going = this.visit.make().catch(e => console.error(e)); }      // (the room they work in: js/heist-visit.js)
   }
   // the rig stands at the way in that was planned; or, back in another rig, where the last one was left
   place() { const g = this.g, c = this.chase, k = this.setup.back, a = k ? k.at : c.from(); if (a) { g.veh.place(a.x, a.z, a.h); g.veh.events.length = 0; g.veh._wall = null; g.camYaw = a.h; } c.begin(); if (k) { c.resume(k.chase); for (const q in k.run) g[q] = k.run[q]; this.setup.back = null; this.again = true; } }
-  begin() { const j = jobOf(this.chase.jobId), T = this.chase.job.goal(), at = T && T.name; if (this.again) return this.g.hud.call("New rig, same job", "They are still looking for the other one", 4); this.g.hud.call(j.name, { bank: "By " + at + ". Follow the light.", museum: "First piece: by " + at + ". Drive gently.", truck: "It is on its round. Ram it until the doors give.", tram: "Pull alongside and match its speed.", prison: "Park near the bus, out of the searchlight." }[j.id], 5); }
+  begin() { const j = this.chase.job.def, T = this.chase.job.goal(), at = T && T.name; if (this.again) return this.g.hud.call("New rig, same job", "They are still looking for the other one", 4); this.g.hud.call(j.name, { bank: "By " + at + ". Follow the light.", museum: "First piece: by " + at + ". Drive gently.", truck: "It is on its round. Ram it until the doors give.", tram: "Pull alongside and match its speed.", prison: "Park near the bus, out of the searchlight." }[j.id], 5); }
 
   // ---------------------------------------------------------------- the gold: a pallet of bars by the kerb, under a light you can see from streets away
   _gold() {
@@ -93,8 +95,9 @@ export class Heist {
   }
   // What the crew does that is not in the rules of the chase: green lights ahead of you, a thing put right while you hide, the drone and its marks
   _helpers(dt) {
-    const g = this.g, c = this.chase, v = g.veh, on = !c.over && !c.shadow, sp = Math.hypot(v.v[0], v.v[2]); const hold = on && c.on && c.sk("hacker") && sp > 3 ? (Math.abs(v.v[0]) > Math.abs(v.v[2]) ? 1 : 0) : on && c.on && c.sk("hacker") ? g.city.hold : null; if (hold !== g.city.hold) { g.city.hold = hold; g.city._lights(); }
-    const m = on && c.sk("mechanic"); if (m && g.harm && g.harm.broken && (c.state === "search" || sp < 1)) { if ((this.fixT = (this.fixT || 0) + dt) > 9 - 6 * m) { this.fixT = 0; const q = g.harm.patch(); if (q) { g.sound.clunk(); g.hud.news(this._first("mechanic") + " has fixed the " + q.toLowerCase(), 2); } } } else this.fixT = 0;
+    const g = this.g, c = this.chase, v = g.veh, on = !c.over && !c.shadow, sp = Math.hypot(v.v[0], v.v[2]); const hold = on && c.green > 0 ? (Math.abs(v.v[0]) > Math.abs(v.v[2]) ? 1 : 0) : on && c.on && c.sk("hacker") && sp > 3 ? (Math.abs(v.v[0]) > Math.abs(v.v[2]) ? 1 : 0) : on && c.on && c.sk("hacker") ? g.city.hold : null; if (hold !== g.city.hold) { g.city.hold = hold; g.city._lights(); }
+    const m = on && c.sk("mechanic"); if (c.patch) { c.patch = false; for (let n = 0; n < 3 && g.harm && g.harm.broken && !g.harm.fix; n++) if (!g.harm.patch()) break; }
+    if (m && g.harm && g.harm.broken && (c.state === "search" || sp < 1)) { if ((this.fixT = (this.fixT || 0) + dt) > 9 - 6 * m) { this.fixT = 0; const q = g.harm.patch(); if (q) { g.sound.clunk(); g.hud.news(this._first("mechanic") + " has fixed the " + q.toLowerCase(), 2); } } } else this.fixT = 0;
   }
   // The lookout's drone over the rig, and a mark over every police car it can see, through walls and all
   _drone(dt) {
@@ -122,6 +125,7 @@ export class Heist {
     else if (k === "leap") h.call("Over it", c.on ? "They have to go round" : "", 2.2); else if (k === "scaffold") { h.news("It is coming down!", 1.6); g.sound.thump(1.5); } else if (k === "crash down") { g.sound.thump(3); this._dust(x.s); h.say(x.n ? (x.n === 1 ? "It came down on one of them." : "It came down on " + x.n + " of them.") : "The street behind you is shut.", 3); }
     else if (k === "quill") { h.call("Detective Quill", x, 5); } else if (k === "gadget") { if (x === "jammer") h.say("Their radios are out for twelve seconds.", 3); g.sound.clunk(); } else if (k === "radio") h.say("Their radios are back.", 2.5); else if (k === "slip") h.news("One of them is spinning", 1.8); else if (k === "tacked") h.news("Flat tires behind you", 1.8);
     else if (k === "panic") h.say(PEOPLE[x.id].name + " has lost their nerve! " + { driver: "No second rig for now.", blocker: "They are hanging back.", lookout: "The radar is down to its usual reach.", hacker: "The lights are on their own.", safe: "Loading takes longer.", muscle: "Everything feels heavier.", inside: "Keep calm.", mechanic: "No repairs for now." }[x.role], 3.5); else if (k === "nerve") h.news(PEOPLE[x.id].name + " is back at it", 2);
+    else if (k === "called") { h.say(PEOPLE[x.id].name + ": \"" + CALLS[x.role].said + "\"", 3); g.sound.clunk(); }
     else if (k === "ride") { if (this.tarp) this.g.scene.remove(this.tarp); this.g.scene.add(this.tarp = hiddenRig(this.props, x, this.h)); this.drawn.push(this.tarp); h.call(this._first("driver") + " has your other rig", "It is " + this.far_(Math.hypot(x.x - g.veh.p[0], x.z - g.veh.p[2])) + " away, at the purple sign", 4.5); }
     else if (k === "calm") h.call("They gave up", "The job is still there", 4);
     else if (k === "heat") { h.call("Heat " + c.level, x, 4); } else if (k === "lost") h.say("Out of sight. Stay hidden until the bar fills. Parked, they have to come close to spot you.", 6); else if (k === "spotted") h.say("They see you again!", 3);
@@ -166,7 +170,19 @@ export class Heist {
     const c = this.map = el("canvas", "c-radar"); c.width = c.height = 168; c.setAttribute("aria-hidden", "true"); const read = el("div", "c-read"), heat = this.heatEl = el("div", "c-heat"); this.pips = [1, 2, 3, 4, 5].map(() => { const i = el("i"); heat.append(i); return i; }); heat.setAttribute("role", "img"); this.line = el("div", "c-line"); this.line.setAttribute("role", "status"); this.fill = el("i"); this.meter = el("div", "c-meter"); this.meter.append(this.fill); read.append(heat, this.line, this.meter); bar.append(c, read); hud.top.prepend(bar);
     hud.act.reset.firstChild.textContent = "Back to street"; hud.act.reset.title = "Set your rig on its wheels on the nearest street. The police do not wait."; this._key(); this._bar(); this._radar();
   }
-  _key() { this._tool(); }
+  _key() { this._tool(); this._crewKey(); }
+  // ---- the crew's moments (js/heist-calls.js): one key, and a face for each of them to tap
+  _crewKey() {
+    if (this.crewK) this.crewK.remove(); if (this.calls) this.calls.remove(); this.crewK = this.calls = null; const c = this.chase, g = this.g; if (c.shadow) return; const L = c.crew.filter(m => m.cut && CALLS[m.role]); if (!L.length) return;
+    const k = this.crewK = el("button", "nosb lightk crewk" + (this.key ? " two" : "")); k.type = "button"; k.title = "Each of your crew can do one thing for you, once (9)"; k.setAttribute("aria-haspopup", "true"); k.append(el("b", null, "Crew"), el("i")); k.onclick = () => this.askCrew(); g.hud.feet.prepend(k); const P = this.calls = el("div", "crewcalls"); P.hidden = true; P.setAttribute("role", "group"); P.setAttribute("aria-label", "Call on your crew");
+    for (const m of L) { const b = el("button", "crewcall"), t = el("span"); b.type = "button"; b.dataset.role = m.role; b.title = CALLS[m.role].does; t.append(el("b", null, CALLS[m.role].word), el("i", null, PEOPLE[m.id].name.split(" ")[0])); b.append(face(m.id), t); b.onclick = () => { const no = callOn(c, m.role); if (no) g.hud.say(no, 2.5); else this.askCrew(false); this._crewLeft(); }; P.append(b); } g.hud.root.append(P); this._crewLeft();
+  }
+  _crewLeft() { const c = this.chase; if (!this.crewK) return; let n = 0; for (const b of this.calls.children) { const off = c.called.has(b.dataset.role); b.disabled = off; if (!off) n++; } this.crewK.lastChild.textContent = n ? n + " ready" : "all done"; this.crewK.disabled = !n; }
+  // opened and shut by its key; the key on a keyboard goes along the faces once it is open
+  askCrew(to) {
+    const P = this.calls, k = this.crewK; if (!P || !k || k.disabled) return; const open = !P.hidden; if (to === true && open) { const L = [...P.children].filter(b => !b.disabled), i = L.indexOf(document.activeElement); if (i === L.length - 1) { P.hidden = true; document.activeElement.blur(); } else L[i + 1].focus(); return; }
+    P.hidden = to === false || to === undefined && open; if (P.hidden) { if (P.contains(document.activeElement)) document.activeElement.blur(); return; } const r = k.getBoundingClientRect(), up = innerHeight > innerWidth; P.style.right = (up ? innerWidth - r.left + 8 : Math.max(8, innerWidth - r.right)) + "px"; P.style.bottom = (up ? innerHeight - r.bottom : innerHeight - r.top + 8) + "px"; if (to === true) P.children[0].focus();
+  }
   _tool() { const G = this.chase.gadget; if (G.id === "none") return; const k = this.key = el("button", "nosb lightk"); k.type = "button"; k.title = G.note + " (0)"; k.append(el("b", null, { smoke: "Smoke", oil: "Oil", tacks: "Tacks", jammer: "Jam" }[G.id]), el("i", null, G.n + " left")); k.onclick = () => this.press(); this.g.hud.feet.prepend(k); }
   far_(m) { return this.g.settings.units === "km" ? Math.round(m / 10) * 10 + " m" : m > 480 ? (m / 1609.34).toFixed(1) + " mi" : Math.round(m * 3.281 / 50) * 50 + " ft"; }
   line_() { return null; }      // (in a room: what somebody else than the driver reads, js/heist-net.js)
@@ -174,7 +190,7 @@ export class Heist {
   _bar() {
     const c = this.chase, g = this.g, hud = g.hud; if (!this.bar) return; let text, k = 0, cls = "";
     const s = c.job.goal(), d = s ? Math.hypot(s.x - g.veh.p[0], s.z - g.veh.p[2]) : 0, far = m => this.far_(m), O = this.line_(), J = !c.over && c.job.text(), W = !c.over && c.ways.text(), E = c.ways.exit;
-    if (O) ({ text, k, cls } = O); else if (c.bust > 0.02 && !c.over) { text = "Boxed in. Get moving!"; k = c.bust; cls = "bust"; } else if (W) ({ text, k, cls } = W); else if (J) ({ text, k, cls } = J); else if (c.state === "go") { text = s ? (s.moving ? "Catch " + s.name : jobOf(c.jobId).name) + ": " + far(d) : "Time to go"; cls = "gold"; } else if (c.state === "search") { text = c.hiding ? "Lying low" : E && c.bars ? "Hide, or safe house " + far(Math.hypot(E.x - g.veh.p[0], E.z - g.veh.p[2])) : "Hide until it is full"; k = c.cool; cls = "cool"; } else if (c.state === "chase") { const near = c.seen || c.unseen <= 0; text = near ? "Lose the police" : "Out of sight…"; k = near ? 0 : Math.min(1, c.unseen / 4); cls = "lose"; } else if (c.state === "away") { text = "Away clean"; k = 1; cls = "cool"; } else { text = "Busted"; k = 1; cls = "bust"; }
+    if (O) ({ text, k, cls } = O); else if (c.bust > 0.02 && !c.over) { text = "Boxed in. Get moving!"; k = c.bust; cls = "bust"; } else if (W) ({ text, k, cls } = W); else if (J) ({ text, k, cls } = J); else if (c.state === "go") { text = s ? (s.moving ? "Catch " + s.name : c.job.def.name) + ": " + far(d) : "Time to go"; cls = "gold"; } else if (c.state === "search") { text = c.hiding ? "Lying low" : E && c.bars ? "Hide, or safe house " + far(Math.hypot(E.x - g.veh.p[0], E.z - g.veh.p[2])) : "Hide until it is full"; k = c.cool; cls = "cool"; } else if (c.state === "chase") { const near = c.seen || c.unseen <= 0; text = near ? "Lose the police" : "Out of sight…"; k = near ? 0 : Math.min(1, c.unseen / 4); cls = "lose"; } else if (c.state === "away") { text = "Away clean"; k = 1; cls = "cool"; } else { text = "Busted"; k = 1; cls = "bust"; }
     const key = text + cls + Math.round(k * 50) + c.level + c.take; if (key === this._bk) return; this._bk = key; if (this.line.textContent !== text) this.line.textContent = text; this.bar.dataset.now = cls; this.fill.style.width = (k * 100).toFixed(0) + "%"; this.pips.forEach((p, i) => p.classList.toggle("on", i < c.level)); this.heatEl.setAttribute("aria-label", "Heat " + c.level + " of 5"); hud.dist.textContent = c.take ? money(c.take) : "nothing yet";
   }
   // Streets round you, turned the way you look: the police in red and blue, gold in amber, roadblocks as bars. What is farther off sits on the rim.
@@ -202,6 +218,6 @@ export class Heist {
   }
   _hush() { if (this.siren) { for (const v of this.siren) { try { v.o.stop(); v.b.stop(); } catch (e) { /* its card is gone */ } v.v.disconnect(); } try { this.rotor.n.stop(); } catch (e) { /* the same */ } this.rotor.v.disconnect(); } this.siren = this.rotor = null; }
   result() { return this.chase.result(); }
-  _unstage() { if (this.visit) this.visit.dispose(); this.visit = null; for (const M of [this.models, this.parked, this.strips]) { for (const m of M.values()) m.dispose(); M.clear(); } for (const G of this.drawn || []) this.g.scene.remove(G); for (const e of (this.piles || new Map()).values()) this.g.scene.remove(e.G); for (const m of (this.spots || new Map()).values()) this.g.scene.remove(m); if (this.truck) this.truck.dispose(); if (this.bus) this.bus.dispose(); if (this.hand) this.hand.dispose(); this.hand = this.toss = null; this.handOn = 0; this.truck = this.bus = this.tram = this.tarp = this.fly = this.flags = null; if (this.g.city && this.g.city.hold != null) this.g.city.hold = null; if (this.chase) this.chase.dispose(); this.chase = null; }
+  _unstage() { if (this.calls) this.calls.remove(); this.calls = null; if (this.visit) this.visit.dispose(); this.visit = null; for (const M of [this.models, this.parked, this.strips]) { for (const m of M.values()) m.dispose(); M.clear(); } for (const G of this.drawn || []) this.g.scene.remove(G); for (const e of (this.piles || new Map()).values()) this.g.scene.remove(e.G); for (const m of (this.spots || new Map()).values()) this.g.scene.remove(m); if (this.truck) this.truck.dispose(); if (this.bus) this.bus.dispose(); if (this.hand) this.hand.dispose(); this.hand = this.toss = null; this.handOn = 0; this.truck = this.bus = this.tram = this.tarp = this.fly = this.flags = null; if (this.g.city && this.g.city.hold != null) this.g.city.hold = null; if (this.chase) this.chase.dispose(); this.chase = null; }
   dispose() { this._hush(); this._unstage(); if (this.bird) this.bird.dispose(); if (this.props) this.props.dispose(); if (this.kit) this.kit.dispose(); for (const t of this.things || []) t.dispose(); this.things = []; }
 }

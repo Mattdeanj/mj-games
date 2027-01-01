@@ -3,11 +3,12 @@
 // 2027-01-01, wanted for the other menus what the map on the hood is for the trails; as there, the plain lists (jobScreen and planScreen
 // in js/heist-menu.js) are one tap away and are remembered once chosen. Everything picked here is kept where the lists keep it.
 import { btn, el, icon } from "./menu-parts.js";
+import { bigOf, bigSetup, have, ready } from "./heist-big.js";
 import { calm, ModelCity } from "./model-city.js";
-import { GADGETS, jobOf, JOBS, learned, mostOf, QUILL, TRICKS } from "./heist-jobs.js";
+import { GADGETS, jobOf, JOBS, learned, mostBig, mostOf, QUILL, TRICKS } from "./heist-jobs.js";
 import { crewCut, crewSave, PEOPLE, ROLES, SEATS_N } from "./heist-crew.js";
 import { layout } from "./heist-ways.js";
-import { crewScreen, face, far, faceOf, fresh, heistSave, into, jobScreen, LEVEL_NOTE, list, miles, planScreen, posterLine, secondRig, share, start, town, way } from "./heist-menu.js";
+import { bigLine, bigParts, planned, crewScreen, face, far, faceOf, fresh, heistSave, into, jobScreen, LEVEL_NOTE, list, miles, planScreen, posterLine, secondRig, share, start, town, way } from "./heist-menu.js";
 import { CITIES, money } from "./heist.js";
 import { POLICE_LEVELS } from "./police.js";
 import { RIG } from "./rigs.js";
@@ -25,7 +26,7 @@ const TABS = [["door", "Way in"], ["exit", "Getaway"], ["swap", "2nd rig"], ["cr
 
 // step: "town", "job" or "plan". tab: which part of the plan
 export function openTable(app, step = "town", tab) {
-  into(app); const H = heistSave(app), P = H.plan, over = el("div", "trip-over"), pic = el("div", "trip-pic"), bar = el("div", "bar trip-bar"), head = el("h2"), info = el("div", "trip-info table-info"); let view = null, T = null, L = null, jobs = [], pins = [], room = null, at = step, tabNow = tab || app._planAt || "door", shown = "";
+  into(app); const H = heistSave(app), P = H.plan, over = el("div", "trip-over"), pic = el("div", "trip-pic"), bar = el("div", "bar trip-bar"), head = el("h2"), info = el("div", "trip-info table-info"); let view = null, T = null, L = null, jobs = [], pins = [], room = null, at = step, tabNow = tab || app._planAt || "door", shown = "", wantBig = !!H.big;
   const toList = () => { H.list = true; app.persist(); at === "plan" ? planScreen(app, () => jobScreen(app)) : jobScreen(app); }, gone = () => !info.isConnected;
   const back = btn("Back", "key-small", () => at === "plan" ? go("job") : at === "job" ? go("town") : (app.mode = "", app.home())), lists = btn("List", "key-small table-list", toList); lists.setAttribute("aria-label", "Show it as a plain list"); bar.append(back, head, lists);
   const sheet = app.show(info); sheet.classList.add("trip-sheet"); app.menu.classList.add("trip", "tabletop"); app.menu.prepend(pic, over, bar); over.setAttribute("role", "group"); over.setAttribute("aria-label", "On the model");
@@ -34,7 +35,7 @@ export function openTable(app, step = "town", tab) {
   const keys = (name, opts, cur, set, cls = "") => { const g = el("div", "table-keys " + cls); g.setAttribute("role", "radiogroup"); g.setAttribute("aria-label", name); for (const [v, label] of opts) { const k = el("button", "table-key", label); k.type = "button"; k.dataset.v = v; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", String(v === cur)); k.onclick = () => set(v); g.append(k); } return g; };
   const police = after => keys("Police", Object.values(POLICE_LEVELS).map(l => [l.id, l.name]), H.level, v => { H.level = v; app.persist(); after(); again('[aria-label="Police"] [aria-checked="true"]'); });
   const again = q => { if (document.body.classList.contains("pad") || q && document.activeElement === document.body) { const f = info.querySelector(q); if (f) f.focus({ preventScroll: true }); } };
-  const pick = id => { if (H.job !== id) { H.job = id; const j = jobs.find(j => j.id === id); H.seed = j ? j.seed : fresh(); app.persist(); } };
+  const pick = (id, big = false) => { H.big = wantBig = big; if (H.job !== id) { H.job = id; const j = jobs.find(j => j.id === id); H.seed = j ? j.seed : fresh(); app.persist(); } };
 
   // ---------------------------------------------------------------- the pins: keys over the picture
   // spots: [{ el, at: () => a point in the picture, w, h }]. What lies on top of something else moves aside, all of it stays in the free part
@@ -47,10 +48,12 @@ export function openTable(app, step = "town", tab) {
   // ---------------------------------------------------------------- the town, and one job in it
   const townSheet = () => {
     const rail = el("div", "trip-rail job-rail"), cs = Object.entries(CITIES); for (const j of Object.values(JOBS)) { const c = el("button", "trip-card job-tile"), a = el("span", "art"), b = H.best[H.city + ":" + j.id]; c.type = "button"; c.dataset.id = j.id; a.append(icon(j.icon)); c.append(a, el("b", null, j.name), el("small", null, b ? "Your best: " + money(b.gold) : "Up to " + money(mostOf(j.id, H.level)))); c.onclick = () => { pick(j.id); go("job"); }; rail.append(c); }
-    info.replaceChildren(keys("City", cs.map(([id, c]) => [id, c.name]), H.city, v => { if (v === H.city) return; H.city = v; H.seed = fresh(); app.persist(); L = null; load(); townSheet(); again('[aria-label="City"] [aria-checked="true"]'); }, "cities" + (cs.length > 2 ? " many" : "")), rail); const c = rail.querySelector('[data-id="' + H.job + '"]'); if (c && shown) c.scrollIntoView({ block: "nearest", inline: "center" });
+    { const B = bigOf(H.city), on = ready(H), c = el("button", "trip-card job-tile big" + (on ? " ready" : "")), a = el("span", "art"); c.type = "button"; c.dataset.id = "big"; a.append(icon("gem")); c.append(a, el("b", null, B.name), el("small", null, on ? "Up to " + money(mostBig(H.level, have(H))) : "The big score. " + bigLine(H))); c.onclick = () => { pick("bank", true); go("job"); }; rail.prepend(c); }
+    info.replaceChildren(keys("City", cs.map(([id, c]) => [id, c.name]), H.city, v => { if (v === H.city) return; H.big = wantBig = false; H.city = v; H.seed = fresh(); app.persist(); L = null; load(); townSheet(); again('[aria-label="City"] [aria-checked="true"]'); }, "cities" + (cs.length > 2 ? " many" : "")), rail); const c = rail.querySelector('[data-id="' + (wantBig ? "big" : H.job) + '"]'); if (c && shown) c.scrollIntoView({ block: "nearest", inline: "center" });
   };
   const jobSheet = () => {
-    const j = jobOf(H.job), t = jobs.find(q => q.id === j.id), line = el("div", "trip-facts"); line.append(el("span", "pay", "Up to " + money(mostOf(j.id, H.level))), el("span", null, H.best[H.city + ":" + j.id] ? "Best: " + posterLine(H.best[H.city + ":" + j.id]) : "Nobody has done it yet")); const more = el("p", "trip-stop"); if (t && t.target.name) more.append(el("b", null, "By " + t.target.name)); more.append(j.note); const acts = el("div", "trip-acts"); acts.append(btn("Plan it", "", () => go("plan")), btn("Start the job", "key-amber", () => start(app))); const cops = el("div", "table-cops"); cops.append(el("span", null, "Police"), police(jobSheet)); cops.title = LEVEL_NOTE[H.level]; info.replaceChildren(line, more, cops, acts);
+    if (wantBig && !ready(H)) { const B = bigOf(H.city), line = el("div", "trip-facts"); line.append(el("span", "pay", "Up to " + money(mostBig(H.level, have(H)))), el("span", null, bigLine(H))); return info.replaceChildren(line, el("p", "trip-stop", B.note + " Any three of these will do, and the fourth still helps."), bigParts(app, id => { pick(id); go("job"); })); }
+    const j = planned(H), t = jobs.find(q => q.id === j.id), line = el("div", "trip-facts"); line.append(el("span", "pay", "Up to " + money(j.pay)), el("span", null, j.best ? "Best: " + posterLine(j.best) : j.big ? bigLine(H) : "Nobody has done it yet")); const more = el("p", "trip-stop"); if (t && t.target.name) more.append(el("b", null, "By " + t.target.name)); more.append(j.note); const acts = el("div", "trip-acts"); acts.append(btn("Plan it", "", () => go("plan")), btn("Start the job", "key-amber", () => start(app))); const cops = el("div", "table-cops"); cops.append(el("span", null, "Police"), police(jobSheet)); cops.title = LEVEL_NOTE[H.level]; info.replaceChildren(line, more, cops, acts);
   };
 
   // ---------------------------------------------------------------- the plan
@@ -77,12 +80,12 @@ export function openTable(app, step = "town", tab) {
     view.pins(M); setPins(M);
   };
   const look = now => { if (!view || at !== "plan") return; const q = plan(), xz = s => [s.x, s.z]; if (tabNow === "crew" || tabNow === "gadget") { setPins([]); return view.board(now); } planPins(q); view.over(tabNow === "door" ? [xz(L.target), ...L.doors.map(xz)] : tabNow === "swap" ? [xz(L.target), ...L.swaps.map(xz)] : [xz(L.target), ...L.exits.map(xz), ...q.OUT, ...(q.door ? [xz(q.door)] : [])], now); };
-  const pinUp = () => { const v = view; if (!v) return; const j = jobOf(H.job); photos().then(im => { if (view !== v || v.dead) return; v.pinUp({ people: Array.from({ length: SEATS_N }, (_, i) => { const p = PEOPLE[H.crew[i]]; return p ? { name: p.name, role: ROLES[p.role].name, i: faceOf(p.id) } : null; }), title: j.name, note: CITIES[H.city].name, gadget: GADGETS[H.gadget].id === "none" ? "None" : GADGETS[H.gadget].name }, im); }); };
+  const pinUp = () => { const v = view; if (!v) return; const j = planned(H); photos().then(im => { if (view !== v || v.dead) return; v.pinUp({ people: Array.from({ length: SEATS_N }, (_, i) => { const p = PEOPLE[H.crew[i]]; return p ? { name: p.name, role: ROLES[p.role].name, i: faceOf(p.id) } : null; }), title: j.name, note: CITIES[H.city].name, gadget: GADGETS[H.gadget].id === "none" ? "None" : GADGETS[H.gadget].name }, im); }); };
 
   // ---------------------------------------------------------------- from one step to the next
   const go = (s, now) => {
-    at = s; room = null; app.menu.dataset.step = s; app.menu.dataset.depth = s === "town" ? 1 : 2; head.textContent = s === "town" ? "Pick the job" : s === "job" ? jobOf(H.job).name : "Planning table"; if (s === "town") townSheet(); else if (s === "job") jobSheet(); else { L = null; planSheet(); }
-    if (!view || !jobs.length) return; if (s !== "plan" && view.rope) { view.string([]); view.pins([]); shown = ""; } if (s === "town") { jobPins(); pinUp(); view.lift(null); view.whole(now); } else { view.lift(H.job); if (s === "job") { setPins([]); view.to(H.job, now); pinUp(); } else { pinUp(); look(now); } } pad(s === "town" ? '.job-tile[data-id="' + H.job + '"]' : s === "job" ? ".key-amber" : ".key-amber");
+    at = s; room = null; app.menu.dataset.step = s; app.menu.dataset.depth = s === "town" ? 1 : 2; head.textContent = s === "town" ? "Pick the job" : s === "job" ? wantBig ? bigOf(H.city).name : jobOf(H.job).name : "Planning table"; if (s === "town") townSheet(); else if (s === "job") jobSheet(); else { L = null; planSheet(); }
+    if (!view || !jobs.length) return; if (s !== "plan" && view.rope) { view.string([]); view.pins([]); shown = ""; } if (s === "town") { jobPins(); pinUp(); view.lift(null); view.whole(now); } else { view.lift(H.job); if (s === "job") { setPins([]); view.to(H.job, now); pinUp(); } else { pinUp(); look(now); } } pad(s === "town" ? '.job-tile[data-id="' + (wantBig ? "big" : H.job) + '"]' : s === "job" ? ".key-amber" : ".key-amber");
   };
   // the town on the table: the map first, then the houses
   const load = () => { const id = H.city; if (view) view.canvas.classList.add("dark"); setPins([]); town(id).then(t => new Promise(done => setTimeout(() => done(t), view && view.seen && !calm() ? 170 : 0))).then(t => {

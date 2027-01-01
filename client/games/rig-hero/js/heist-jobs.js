@@ -5,6 +5,7 @@ import { Vehicle } from "./physics.js";
 import { trunks } from "./contact.js";
 import { COPS } from "./police.js";
 import { more, quiet } from "./heist-crew.js";
+import { bigOf, PAY } from "./heist-big.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -20,6 +21,7 @@ const WORTH = { bank: i => 150000 + 50000 * i, truck: () => 300000, museum: () =
 export const LEVEL_PAY = { easy: 0.8, medium: 1, hard: 1.5 };
 export const jobOf = id => JOBS[id] || JOBS.bank;
 export const mostOf = (id, level) => { let n = 0; for (let i = 0; i < jobOf(id).most; i++) n += WORTH[jobOf(id).id](i); return n * (LEVEL_PAY[level] || 1); };
+export const mostBig = (level, have = []) => { let n = 0; for (let i = 0; i < 8 + (have.includes("prison") ? 2 : 0); i++) n += WORTH.bank(i); return n * PAY * (LEVEL_PAY[level] || 1); };
 
 // One of these goes along on a job, in any rig. n: how many times · hold: s between two goes
 export const GADGETS = {
@@ -49,8 +51,8 @@ export function remember(habits, used) { const H = Object.assign({}, habits); fo
 // A place to stand and load: { name, x, z, tx, tz, r, n how many there are, left, first }.
 const standing = (s, n, first) => Object.assign({}, s, { n, left: n, first: !!first, r: 7 });
 class Job {
-  constructor(c, lay) { this.c = c; this.def = jobOf(c.jobId); this.id = this.def.id; this.lay = lay; this.load = 0; this.at = null; this.got = 0; this.piles = []; this.extra = c.sk("muscle") ? more(c.sk("muscle")) : 0; this.hush = c.sk("inside") ? quiet(c.sk("inside")) : 0; this.hushT = 0; }
-  worth(i, kind) { return WORTH[kind || this.id](i) * (LEVEL_PAY[this.c.L.id] || 1); }
+  constructor(c, lay) { this.c = c; this.def = jobOf(c.jobId); this.id = this.def.id; if (c.big) { const B = bigOf(c.big.city); this.def = { ...this.def, name: B.name, bag: B.bag, small: "the big score", slow: this.def.slow * (c.big.have.includes("tram") ? 0.8 : 1) }; this.hush0 = c.big.have.includes("truck") ? 2 : 0; } this.lay = lay; this.load = 0; this.at = null; this.got = 0; this.piles = []; this.extra = c.sk("muscle") ? more(c.sk("muscle")) : 0; this.hush = (c.sk("inside") ? quiet(c.sk("inside")) : 0) + (this.hush0 || 0); this.hushT = 0; }
+  worth(i, kind) { return WORTH[kind || this.id](i) * (this.c.big ? PAY : 1) * (LEVEL_PAY[this.c.L.id] || 1); }
   can(s) { return s.left > 0 && (s.first || this.c.on || this.got > 0); }
   marks() { return this.piles.filter(s => this.can(s)); }
   get bodies() { return []; }
@@ -60,7 +62,7 @@ class Job {
   stand(dt, x, z, sp, up) {
     let at = null; for (const s of this.marks()) if (Math.hypot(s.x - x, s.z - z) < s.r) at = s; if (at !== this.at) { this.at = at; this.load = 0; }
     if (!at || sp > 1.8 || up > 4) { this.load = Math.max(0, this.load - dt); return; } if (this.held || this.c.second && this.c.second.holds(at, dt)) { this.load = 0; return; }      // (held: you are doing it yourself, js/heist-hands.js)
-    this.load += dt / (this.def.slow * (1 + 0.06 * (at.n - at.left)) * (1 - 0.4 * this.c.sk("safe"))); if (this.load < 1) return; this.load = 0; at.left--; this.take(at); }
+    this.load += dt * (this.c.swift > 0 ? 3.5 : 1) / (this.def.slow * (1 + 0.06 * (at.n - at.left)) * (1 - 0.4 * this.c.sk("safe"))); if (this.load < 1) return; this.load = 0; at.left--; if (this.c.swift > 0) this.c.swift--; this.take(at); }
   take(at) { const side = at.extra ? "side" : null, i = side ? 0 : this.got; if (!side) this.got++; const S = this.c.second; this.c.bag(this.worth(i, side), this.def.kg, this.soft(at), S && S.turn(at)); }
   // the first few go without a sound when somebody who works there has let you in, but not for ever: it is found out when you leave, or a while after
   soft(at) { if (this.hush <= 0 || this.c.state !== "go") return at; this.hush--; this.hushT = this.hushT || 40; this.hx = this.c.me().p[0]; this.hz = this.c.me().p[2]; return Object.assign({}, at, { quiet: true, soft: true }); }
@@ -72,7 +74,7 @@ class Job {
   resume(k) { this.got = k.got; this.piles.forEach((s, i) => { s.left = k.left[i] == null ? s.left : k.left[i]; }); if (k.cond != null) this.cond = k.cond; }
 }
 class Bank extends Job {
-  constructor(c, lay) { super(c, lay); this.piles = [standing(lay.target, 8 + this.extra, true), ...lay.sides.map(s => Object.assign(standing(s, 1), { extra: true }))]; }
+  constructor(c, lay) { super(c, lay); this.piles = [standing(lay.target, 8 + this.extra + (c.big ? c.big.have.includes("prison") ? 2 : 0 : 0), true), ...lay.sides.map(s => Object.assign(standing(s, 1), { extra: true }))]; }
 }
 // Three rooms of it, and what is on board breaks: a knock is a change of speed no engine or brake could make.
 class Museum extends Job {
