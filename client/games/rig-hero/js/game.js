@@ -30,6 +30,7 @@ import { POD } from "./rigs.js";
 import { Coach, crawlName, hairpins, beforeBend } from "./coach.js";
 import { Convoy, STRAP_REACH } from "./convoy.js";
 import { Jobs } from "./recovery-jobs.js";
+import { laid } from "./qbranch.js";
 import { Heist } from "./heist.js";
 import { Hunted, seedOf } from "./hunted.js";
 import { Race, RESET_HOLD, SPOT_HOLD } from "./race.js";
@@ -563,7 +564,7 @@ export class Game {
     if (w.moved && w.moved.length) this.rocks.sync();
     this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); if (this.stones) this.stones.update(v.p[0], v.p[2]); this.water.update(dt); if (this.jungle) this.jungle.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.farWoods) this.farWoods.update(v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]); if (this.polar) this.polar.update(dt, v.p[0], v.p[2]);
     this.tracks.update(v, true); if (this.net) { for (const r of this.rigs()) if (r.seen || r.isJob) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
-    if (this.gadgets) this.gadgets.update(dt); if (this.cannon) this.cannon.update(dt);
+    if (this.gadgets) this.gadgets.update(dt); if (this.laid || this.net || this.rigs().some(r => r.rig && r.rig.bond)) laid(this).update(dt); if (this.cannon) this.cannon.update(dt);
     if (this.harm) this.harm.tick(dt);
     if (this.alive) this.alive.update(dt, this.camera, CALM);
     this.hud.frame(dt);
@@ -1493,7 +1494,7 @@ export class Game {
     this.sling?.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["cascade", "check", "regroup", "jungle", "night", "hill", "reflect", "clouds", "surround", "post", "jobs", "race", "heist", "hunted", "convoy", "mechanic", "model", "view", "grass", "stones", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "line3", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["cascade", "check", "regroup", "jungle", "night", "hill", "reflect", "clouds", "surround", "post", "jobs", "race", "heist", "hunted", "convoy", "mechanic", "model", "view", "grass", "stones", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "laid", "parts", "recovery", "line2", "line3", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.kit.dispose();
     if (this.amb) { this.amb.dispose(); if (this.sound.amb === this.amb) this.sound.amb = null; }
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);

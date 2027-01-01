@@ -40,6 +40,8 @@ export function sweep(rows, n = 6) {
     const s = find(p[1], p[2]), dy = p[1] - G(s, 1), dz = p[2] - G(s, 2), ty = W(s, 0), tz = W(s, 1), l = hypot(ty, tz), up = (dz * ty - dy * tz) / l, end = s <= 1e-3 || s >= N - 1 - 1e-3, lay = end ? (dy * ty + dz * tz) / l : 0, w = G(s, 3), h = up > 0 ? G(s, 4) : G(s, 5), e = G(s, 6);
     const o = pow(pow(abs(p[0] - G(s, 0)) / w, e) + pow(abs(up) / h, e), 1 / e), m = min(w, (G(s, 4) + G(s, 5)) / 2), q = lay ? hypot(o, lay / m) : o; return (q - 1) * m;      // the two ends are rounded off
   }; f.at = p => { const s = find(p[1], p[2]), i = min(N - 2, s | 0); return at[i] + (s - i) * L[i + 1]; };
+  f.rel = p => { const s = find(p[1], p[2]), i = min(N - 2, s | 0), ty = W(s, 0), tz = W(s, 1), up = ((p[1] - G(s, 1)) * tz - (p[2] - G(s, 2)) * ty) / hypot(ty, tz); return [at[i] + (s - i) * L[i + 1], up, up / (up > 0 ? G(s, 5) : G(s, 4))]; };      // how far along the axis, how far to the back of it (or the belly, less than 0), and that as a share of the body there. For an axis from the head to the tail, whose rows have the belly's side before the back's
+  f.axis = d => { let i = 0; while (i < N - 2 && at[i + 1] < d) i++; const t = clamp((d - at[i]) / L[i + 1]), s = i + t, l = hypot(W(s, 0), W(s, 1)); return { y: G(s, 1), z: G(s, 2), up: [W(s, 1) / l, -W(s, 0) / l], back: G(s, 5), belly: G(s, 4) }; };      // the point of the axis that far along it, and which way the back is there (y, z)
   return f;
 }
 

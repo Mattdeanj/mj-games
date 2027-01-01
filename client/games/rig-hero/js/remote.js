@@ -29,7 +29,7 @@ const TC = ["2H", "4H", "4L"];
 // and with their winch line on another driver (tie.js): 25 its length, 26 2 when it is doubled, else 1 (0, 0 with none, where more follows)
 // A rig with a gun (js/cannon.js) then adds 27 where its turret points, 28 how high the gun is, 29 how many rounds it has fired, 30-32 where the last one went.
 // The Tumbler, the Batpod and the DB5 (js/gadgets.js) use the same six for their blasts: 27 how big the last was, 28 nothing, 29 how many, 30-32 where
-// A rig with weapons that are aimed ends with 38 which guns are firing (the bits in STREAM, js/cannon.js) and how many rockets have gone (LAUNCH), and where a car's weapons point: 39 to the side, 40 up (33-37 are 0 until it has hit another).
+// A rig with weapons that are aimed ends with 38 which guns are firing (the bits in STREAM, js/cannon.js) how many rockets have gone (LAUNCH) and what the DB5 is laying (TAIL, js/qbranch.js), and where a car's weapons point: 39 to the side, 40 up (33-37 are 0 until it has hit another).
 // A walker's launcher (js/grenade.js) adds 41-43, where its last grenade was thrown at.
 // A bulldozer's blade and an excavator's arm (js/diggers.js) use the same three.
 // Once this rig has hit another: 33 which driver's, 34-36 all it has pushed that one so far (kN s along x and z, and turn, rad/s), 37 a number for that count (a new one starts from nothing). See RemoteRig.step.

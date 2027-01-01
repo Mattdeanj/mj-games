@@ -30,7 +30,7 @@ for (const [view, W, H] of process.env.ONLY === "race" ? [] : [["phone", 393, 85
   await page.getByText("Sports cars", { exact: true }).tap(); assert.ok(await page.evaluate(() => new Set(window.__rh.save.race.cars.map(c => c.rig)).size >= 6), view + ": all rivals dealt new cars"); await page.getByText("Off-road mix", { exact: true }).tap(); await fits(page, view + " race screen, dealt");
   const mine = await page.evaluate(() => JSON.parse(JSON.stringify(window.__rh.save)));
   // the three pickers
-  await page.locator('[aria-label="Rivals"] button').nth(2).tap(); await page.locator('[aria-label="Difficulty"] button').nth(0).tap(); await page.locator('[aria-label="Length"] button').nth(1).tap();
+  await page.locator('[aria-label="Computer opponents"] button').nth(2).tap(); await page.locator('[aria-label="Difficulty"] button').nth(0).tap(); await page.locator('[aria-label="Length"] button').nth(1).tap();
   let a = await save(page); assert.deepEqual([a.race.n, a.race.level, a.race.end], [3, "easy", "medium"], view + ": rivals, difficulty and length are kept");
   assert.equal(await page.locator(".race-car").count(), 4, view + ": one card for you and one for each rival");
   // a rival's own rig and gear, through the Garage

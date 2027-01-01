@@ -135,25 +135,26 @@ export const BEASTS = {
         { id: "leap", dull: true, name: "Leap", code: "KeyG", title: "Leap seventy feet, and shake the ground where you land", T: 2.3, hit: [0.14, 0.14], wait: 6, try: 16, up: 9.6, on: 11, quake: 14 }
       ] }
   }, 4.8),
-  // Undertow: a reptile of the deep sea, eighty feet of it, that has come ashore on four short legs. Smooth and low, violet over shell pink, with a fringe of gills behind the jaw, a fin and a fluke
-  // on its tail, and rows of amber lamps down its sides, which light up before it breathes out a jet of scalding brine.
+  // Undertow: a reptile of the deep sea that has come ashore and stands up on two legs (the owner, 2027-01-01: "I want the sea reptile to stand on two legs not 4"), thirty-seven feet to the top
+  // of its head. Smooth as a seal, violet over shell pink, with a long neck, a fringe of gills behind the jaw, webbed hands and feet, a fin and a fluke on its tail, and rows of amber lamps
+  // down its sides, which light up before it breathes out a jet of scalding brine. In deep water it lies down and swims.
   "undertow": grown({
     size: 2.4,
     joints: mirror({
-      pelvis: [0, 0.64, 0.7], spine1: [0, 0.67, 0.25], chest: [0, 0.69, -0.3], neck1: [0, 0.8, -0.74], neck2: [0, 0.97, -1.06], head: [0, 1.08, -1.34], jaw: [0, 1.0, -1.42],
-      tail1: [0, 0.62, 1.1], tail2: [0, 0.57, 1.5], tail3: [0, 0.53, 1.9], tail4: [0, 0.5, 2.3], tail5: [0, 0.48, 2.7], tail6: [0, 0.48, 3.05],
-      humR: [0.24, 0.62, -0.42], radR: [0.47, 0.42, -0.3], handR: [0.47, 0.06, -0.46], thighR: [0.21, 0.6, 0.68], shinR: [0.46, 0.43, 0.5], footR: [0.45, 0.06, 0.72], lidR: [0.118, 1.15, -1.55]
+      pelvis: [0, 1.0, 0], spine1: [0, 1.22, -0.14], chest: [0, 1.47, -0.25], neck1: [0, 1.82, -0.33], neck2: [0, 2.1, -0.38], head: [0, 2.38, -0.62], jaw: [0, 2.3064, -0.6936],
+      tail1: [0, 0.76, 0.33], tail2: [0, 0.56, 0.7], tail3: [0, 0.41, 1.1], tail4: [0, 0.315, 1.52], tail5: [0, 0.275, 1.97], tail6: [0, 0.3, 2.4],
+      thighR: [0.2, 1.0, 0.02], shinR: [0.35, 0.68, -0.25], metaR: [0.33, 0.3, 0.08], toesR: [0.34, 0.065, -0.08], armR: [0.25, 1.6, -0.34], foreR: [0.42, 1.34, -0.4], handR: [0.37, 1.2, -0.66], lidR: [0.10856, 2.4444, -0.8132]
     }),
-    tail: ["tail1", "tail2", "tail3", "tail4", "tail5", "tail6"], spine: ["spine1", "chest", "neck1", "neck2", "head"], tip: [0, 0.5, 3.5], nose: [0, 1.04, -2.04], hangs: ["chest", "pelvis"], bends: [-1, 1],
-    legs: [["humR", "radR", "handR"], ["thighR", "shinR", "footR"]], ends: [[0.5, 0.02, -0.66], [0.49, 0.02, 0.5]], gape: 0.5, shut: 0.03, at: 0,
+    tail: ["tail1", "tail2", "tail3", "tail4", "tail5", "tail6"], spine: ["spine1", "chest", "neck1", "neck2", "head"], tip: [0, 0.44, 3.1], nose: [0, 2.343, -1.264],
+    legs: [["thighR", "shinR", "metaR", "toesR"]], ends: [[0.38, 0.02, -0.36]], arms: ["armR", "foreR", "handR"], armEnd: [0.35, 1.13, -0.86], gape: 0.5, shut: 0.03, at: 0.08,
     lid: { up: [0.35, 0.93, 0], look: [0.85, 0.25, -0.45] }, hide: { kind: "scales", size: 0.3, relief: 0.0022, shade: 0.12 },
-    words: { engine: "Muscle, and a boiler of sea water", fit: "Nothing to bolt on and nothing to swap: it is all sea monster.", tip: "Breathe from far off, bite up close, and keep that tail moving.", setup: "ninety-nine tons of sea monster", figs: [["Weight", "99 tons"], ["Length", "84 ft"]],
-      note: "Eighty-four feet of deep-sea reptile, come ashore. Its breath is a jet of scalding brine that reaches a hundred feet: turn your look to sweep it. Bite, surge forward through whoever is there, or clear the ground with the tail. Slow on land and very fast in water." },
-    pose: { jaw: 0.02, stride: 0.9, wave: 5, sway: 0.03, breath: 0.018, lean: 0, hipYaw: 0.12, hipRoll: 0.03, into: 0.4, neck: 0.8, snout: 0.7, clear: 0.2, stretch: 0.1, share: [0.1, 0.16, 0.26, 0.26, 0.22], nod: [0.03, 0.08, 0.3, 0.32, 0.27], gaitNod: 0.03, steady: 0.5,
-      droop: [0.03, 0.02, 0.01, 0, -0.01, -0.02], tail: 0.17, drag: 0.16, thick: 0.14, splay: 0.3, roll: 0, fold: 0, toes: 0.5, swim: { f: 3, up: 0.2, back: 0.3, amp: 0.05, tail: 2.6 } },
-    real: { reach: 3.2, mouth: { neck: -5, out: 3.9, up: 4 }, tailAt: { z: 4.6, r: 12 },
+    words: { engine: "Muscle, and a boiler of sea water", fit: "Nothing to bolt on and nothing to swap: it is all sea monster.", tip: "Breathe from far off, bite up close, and keep that tail moving.", setup: "ninety-nine tons of sea monster", figs: [["Weight", "99 tons"], ["Height", "37 ft"]],
+      note: "A deep-sea reptile as tall as a three-storey house, come ashore on two legs. Its breath is a jet of scalding brine that reaches a hundred feet: turn your look to sweep it. Bite, surge forward through whoever is there, or clear the ground with the tail. Slow on land, and very fast in water, where it lies down and swims." },
+    pose: { jaw: 0.02, stride: 1.0, wave: 5, sway: 0.05, breath: 0.018, lean: -0.16, hipYaw: 0.1, hipRoll: 0.05, into: 0.35, neck: 0.9, snout: 0.5, clear: 0.2, stretch: 0.1, share: [0.1, 0.16, 0.26, 0.26, 0.22], nod: [0.1, 0.14, 0.28, 0.26, 0.22], gaitNod: 0.05, steady: 0.6,
+      droop: [0.02, 0.01, 0.01, 0, 0, -0.01], tail: 0.14, drag: 0.11, thick: 0.17, armIn: -0.3, splay: 0.16, roll: 0.6, fold: 0.7, toes: 0.7, swim: { f: 3, up: 0.34, back: 0.42, amp: 0.1, tail: 2.2, lay: 1.02 } },
+    real: { reach: 3.2, mouth: { neck: -4, out: 4, up: 4 }, jet: { neck: -2.9, out: 3.1, y: 10.6 }, tailAt: { z: 2.6, r: 12.5 },
       moves: [
-        { id: "bite", name: "Bite", code: "KeyF", title: "Bite whoever is in front", T: 1.2, hit: [0.4, 0.4], wait: 1.5, near: 2.4, lunge: 5, power: 1.25 },
+        { id: "bite", name: "Bite", code: "KeyF", title: "Bite whoever is in front", T: 1.35, hit: [0.42, 0.42], wait: 1.5, near: 2.6, lunge: 5, power: 1.25 },
         { id: "scald", name: "Breath", code: "KeyR", title: "Breathe out a jet of scalding brine: look round to sweep it", T: 3.4, hit: [0.24, 0.9], wait: 10, r: 32, wide: 0.13, every: 0.2 },
         { id: "tail", name: "Tail", code: "KeyB", title: "Swing the tail at whoever is behind or beside you", T: 1.5, hit: [0.32, 0.68], wait: 3.2, power: 1.3 },
         { id: "charge", name: "Surge", code: "KeyG", title: "Surge forward through whoever is there", T: 2.6, hit: [0.03, 0.99], wait: 8, lasts: 2.6, gain: 1.6, near: 1.6, try: 16 }
