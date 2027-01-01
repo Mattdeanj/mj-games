@@ -1,4 +1,4 @@
-// The home screen (the owner, 2026-12-28): your rig at camp, and the things in the camp are the menu. This is its words and
+// The home screen, which is the crawling menu (the owner, 2026-12-28): your rig at camp, and the things in the camp are the menu. This is its words and
 // keys; the picture is js/camp.js. openHome(app) is called by App.home.
 //
 // The keys are there at once and never wait for the picture. Behind them stands, in this order: the camp as it was last time
@@ -10,24 +10,9 @@ import { lightNow } from "./hour.js";
 import { loadLand } from "./land.js";
 import { RIG } from "./rigs.js";
 import { trailAhead } from "./game.js";
+import { btn, el, place as labels, menuOf, swipes, tabs, tile } from "./menu-parts.js";
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
-const miles = m => (m / 1609.34).toFixed(1) + " mi", KEPT = "rig-hero-home", LOOK = 5;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
-const ICON = {
-  trails: "M2 20 9 7l4 7 3-4 6 10z M9 7v0",
-  tracks: "M5 21V3 M5 4h13l-3 4 3 4H5",
-  garage: "M3 21V10l9-6 9 6v11 M7 21v-7h10v7 M7 17h10",
-  friends: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M16 11a3 3 0 1 0 0-6 M2 20c0-3 3-5 6-5s6 2 6 5 M16 15c3 0 6 2 6 5",
-  logbook: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M9 9h6 M9 13h6",
-  race: "M5 21V3 M5 4h4v4h4V4h4v4h-4v4h4v-4 M9 8v4H5 M9 12h4",
-  derby: "M2 16h7l-2-5H2 M22 16h-7l2-5h5 M12 4v4 M8.5 5.5l1.5 3 M15.5 5.5l-1.5 3 M5 18.5a1.5 1.5 0 1 0 0-.01 M19 18.5a1.5 1.5 0 1 0 0-.01",
-  jobs: "M3 15h6l2-5h6l3 5h1v3H3z M7 18.5a1.5 1.5 0 1 0 0-.01 M17 18.5a1.5 1.5 0 1 0 0-.01 M9 10l3-6 M12 4l2 2",
-  split: "M3 5h18v14H3z M12 5v14 M6 12h3 M15 12h3",
-  settings: "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M16 5v4 M8 15v4"
-};
-const NS = "http://www.w3.org/2000/svg";
-const tile = (id, title, sub, go, cls) => { const b = el("button", "tile" + (cls ? " " + cls : "")), svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path"), t = el("div"); b.type = "button"; b.onclick = go; svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", ICON[id]); svg.append(path); t.append(el("b", null, title), el("span", null, sub)); b.append(svg, t); return b; };
+const miles = m => (m / 1609.34).toFixed(1) + " mi", KEPT = "rig-hero-home", LOOK = 6;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
 // The picture kept from last time: { key, rig, src }
 const kept = app => { if (app._still) return app._still; try { const t = document.createElement("template"); t.innerHTML = localStorage.getItem(KEPT) || ""; const i = t.content.querySelector(".camp-still"); if (i && i.dataset.key) return app._still = { key: i.dataset.key, rig: i.dataset.rig, src: i.getAttribute("src") }; } catch (e) { /* private mode */ } return null; };
 
@@ -35,14 +20,12 @@ const kept = app => { if (app._still) return app._still; try { const t = documen
 // moved when the picture came, they jumped from under a thumb already on its way, and the tap went to another one.
 const stood = (app, shape) => { if (!app._stood) { app._stood = {}; try { const t = document.createElement("template"); t.innerHTML = localStorage.getItem(KEPT) || ""; const m = t.content.querySelector(".camp-marks"), S = m && m.dataset.shape; if (S) { const P = app._stood[S] = {}; for (const b of m.querySelectorAll(".spot")) P[b.dataset.id] = [b.style.left, b.style.top]; } } catch (e) { /* private mode */ } } return app._stood[shape]; };
 
-// The other ways to play, one key deep.
+// The other ways to play, one key deep. Racing and demolition have menus of their own (js/menus.js).
 function waysToPlay(app, places, states) {
   const go = fn => () => { app.closeSheet(); fn(); }, grid = el("div", "ways");
-  grid.append(tile("race", "Race", "Beat one to three rivals to the finish", go(() => app.raceScreen())),
-    ...(app.derbyScreen ? [tile("derby", "Demolition derby", "Last rig running wins", go(() => app.derbyScreen()))] : []),
-    tile("jobs", "Recovery jobs", "Pull stuck rigs out for a score", go(() => { app.mode = "jobs"; app.pickTrail(states()); })),
+  grid.append(tile("jobs", "Recovery jobs", "Pull stuck rigs out for a score", go(() => { app.mode = "jobs"; app.pickTrail(states()); })),
     ...(app.canSplit() ? [tile("split", "Split screen", "Two drivers on one screen", go(() => app.splitScreen()))] : []),
-    ...(places ? [tile("tracks", "Tracks and places", "Race circuits, the drag strip, cities and more", go(() => app.pickTrail("TRK", true)))] : []));
+    ...(places ? [tile("tracks", "Other places", "Sand dunes, the Amazon, Antarctica and more", go(() => app.pickTrail("TRK", true)))] : []));
   const nodes = [el("h2", null, "Ways to play"), grid];
   if (!window.RH_STANDALONE) {      // the other MJ Games
     const nav = el("nav", "mj-switch home-foot"); nav.setAttribute("aria-label", "MJ Games"); nav.append(el("span", null, "MJ Games")); const tabs = el("div", "mj-tabs");
@@ -52,12 +35,12 @@ function waysToPlay(app, places, states) {
 }
 
 export function openHome(app, warm) {
-  const S = app.save, rig = RIG[S.rig], built = app.catalog.trails.filter(t => t.built), trails = built.filter(t => t.state !== "TRK"), done = Object.keys(S.best).length, low = app.settings.quality === "low";
+  const S = app.save, rig = RIG[S.rig], built = app.catalog.trails.filter(t => t.built && menuOf(t.id) === "crawl"), trails = built.filter(t => t.state !== "TRK"), done = built.filter(t => S.best[t.id]).length, low = app.settings.quality === "low";
   const states = () => app.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => app.stateName(a).localeCompare(app.stateName(b)))[0] : undefined;
   // one big key for the thing done most: carry on with the last trail, or start the first one not yet finished
   const next = built.find(t => t.id === S.last) || built.find(t => !S.best[t.id]) || built[0];
   const pic = el("div", "camp-pic"), img = el("img", "camp-still"), top = el("header", "camp-top"), h1 = el("h1"), dock = [], marks = el("div", "camp-marks"); marks.setAttribute("role", "group"); marks.setAttribute("aria-label", "Around the camp");
-  h1.append("Rig ", el("span", null, "Hero")); top.append(h1); img.alt = "";
+  h1.append("Rig ", el("span", null, "Hero")); top.append(h1, tabs(app, "crawl")); img.alt = "";
   const was = kept(app), mine = was && was.rig === rig.id; img.src = mine ? was.src : app.rigArt(rig); img.classList.toggle("print", !mine); if (mine) { img.dataset.key = was.key; img.dataset.rig = was.rig; } pic.append(img);
   if (app.canSplit()) {      // two controllers here: say so, and offer two players
     const two = app._two = el("button", "panel split-two"); two.type = "button"; two.append(el("b", null, "Two controllers connected"), el("span", null, "Play split screen: two drivers, a rig each")); two.onclick = () => app.splitScreen(); two.hidden = true; dock.push(two); app._pads2();
@@ -80,18 +63,13 @@ export function openHome(app, warm) {
     tile("settings", "Settings", "The radio", () => app.settingsSheet(), "spot")];
   ["trails", "garage", "friends", "logbook", "settings"].forEach((id, i) => { spots[i].dataset.id = id; });
   const stems = spots.map(() => el("i", "stem")); marks.append(...stems, ...spots);
-  const sheet = app.show(...dock); sheet.classList.add("camp-dock"); app.menu.classList.add("camp"); app.menu.prepend(pic, top); app.menu.append(marks);
+  const sheet = app.show(...dock); sheet.classList.add("camp-dock"); app.menu.classList.add("camp"); app.menu.prepend(pic, top); app.menu.append(marks); swipes(app, top, sheet);
   { const P = stood(app, shape()); if (P) for (const b of spots) { const q = P[b.dataset.id]; if (q && q[0].endsWith("%")) [b.style.left, b.style.top] = q; } }
 
   // The part of the picture the title and the keys leave free: between them on an upright screen, beside them on a wide one.
   const clear = () => { if (room) return room; const m = app.menu.getBoundingClientRect(), t = top.getBoundingClientRect(), d = sheet.getBoundingClientRect(); if (!m.width) return [0, 0, 1, 1]; const side = d.width < m.width * 0.6; return room = side ? [d.right - m.left, 0, m.width - (d.right - m.left), m.height] : [0, t.bottom - m.top, m.width, Math.max(60, d.top - t.bottom)]; };
-  // Each label just over its own thing, moved aside where two would touch, and always whole and on the screen.
   let sizes = null; const place = () => {
-    if (!sizes) sizes = spots.map(b => [b.offsetWidth, b.offsetHeight]); const [fx, fy, fw, fh] = clear(), P = spots.map((b, i) => { const [x, y] = view.toScreen(view.marks[b.dataset.id]), [w, h] = sizes[i]; return { ax: x, ay: y, x, y: y - h / 2 - 16, w, h }; });
-    const keep = p => { p.x = Math.max(fx + 6 + p.w / 2, Math.min(fx + fw - 6 - p.w / 2, p.x)); p.y = Math.max(fy + 6 + p.h / 2, Math.min(fy + fh - 6 - p.h / 2, p.y)); };
-    for (let k = 0; k < 40; k++) { let hit = false; P.forEach(keep); for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const a = P[i], b = P[j], ox = (a.w + b.w) / 2 + 6 - Math.abs(a.x - b.x), oy = (a.h + b.h) / 2 + 6 - Math.abs(a.y - b.y); if (ox <= 0.2 || oy <= 0.2) continue; hit = true; if (oy < ox) { const s = (a.y <= b.y ? -1 : 1) * oy / 2; a.y += s; b.y -= s; } else { const s = (a.x <= b.x ? -1 : 1) * ox / 2; a.x += s; b.x -= s; } } if (!hit) break; } P.forEach(keep);
-    P.forEach((p, i) => { const b = spots[i], x = p.x.toFixed(1) + "px", y = p.y.toFixed(1) + "px"; if (b.style.left !== x) b.style.left = x; if (b.style.top !== y) b.style.top = y;
-      const dx = p.ax - p.x, dy = p.ay - p.y, L = Math.hypot(dx, dy), s = stems[i], inX = fx < p.ax && p.ax < fx + fw, on = L > p.h / 2 + 3 && inX && p.ay > fy && p.ay < fy + fh; s.style.opacity = on ? 1 : 0; if (on) { s.style.left = x; s.style.top = y; s.style.width = L.toFixed(1) + "px"; s.style.transform = "rotate(" + Math.atan2(dy, dx).toFixed(3) + "rad)"; } });
+    if (!sizes) sizes = spots.map(b => [b.offsetWidth, b.offsetHeight]); const P = labels(view, spots, stems, sizes, clear());
     app.menu.classList.add("placed");
     const W = view.w, H = view.h, Q = (app._stood || (app._stood = {}))[W + "x" + H] = {}; P.forEach((p, i) => { Q[spots[i].dataset.id] = [(p.x / W * 100).toFixed(2) + "%", (p.y / H * 100).toFixed(2) + "%"]; });      // (for coming back, however soon)
   };

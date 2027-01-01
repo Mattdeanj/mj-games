@@ -110,6 +110,7 @@ export class PadUI {
   // The rig's own party piece: the nitrous bottle if it has one, else the first key of its gadget panel.
   _special() {
     const g = this.app.game;
+    if (g.rig.morph) return g.forms.press();
     if (g.gear.has("nitrous")) return g.useGear("nitrous");
     const armed = g.sight ? g.sight.list.map(w => w.id) : [], k = g.gadgets && g.gadgets.keys && Object.entries(g.gadgets.keys).filter(q => !armed.includes(q[0])).map(q => q[1])[0];
     if (k) return k.click();
@@ -185,6 +186,7 @@ export class PadUI {
     for (const i of edges) {
       if (i === p.yes) { const f = this._at(); if (f && scope.contains(f)) f.click(); else this._move(scope, "down"); }
       else if (i === p.no || i === 9) this._back(scope);
+      else if ((i === 4 || i === 5) && scope === this.app.menu && scope.querySelector(".places")) { const P = [...scope.querySelectorAll(".place")], at = P.findIndex(b => b.hasAttribute("aria-current")), b = P[at + (i === 5 ? 1 : -1)]; if (b) b.click(); return; }      // from one main menu to the next
       else if ((i === 4 || i === 5) && scope.classList.contains("at-lot")) { const t = [...scope.querySelectorAll(".lot-tab")], k = t.findIndex(e => e.getAttribute("aria-pressed") === "true"); if (t.length) t[(k + (i === 5 ? 1 : -1) + t.length) % t.length].click(); }      // the garage's tabs
       else if (i === 4 || i === 5) this._scroller(scope).scrollBy({ top: (i === 5 ? 0.7 : -0.7) * innerHeight });
     }
@@ -193,7 +195,7 @@ export class PadUI {
     const r = this.rep;
     if (dir !== r.dir) { r.dir = dir; r.t = 0.4; if (dir) this._move(scope, dir); }
     else if (dir && (r.t -= dt) <= 0) { r.t = 0.13; this._move(scope, dir); }
-    const T = this.app.campView || this.app.tripView, rx = p.pad.axes[2] || 0; if (T && !T.dead && scope === this.app.menu && T.canvas.isConnected && T.at !== "board") { const y = p.pad.axes[3] || 0; if (Math.hypot(rx, y) > 0.2) { const k = T.at === "map" ? -420 : 260; T.drag(rx * k * dt, y * k * dt); } return; }      // the trail map and the land on it (trip-view.js) are moved with the right stick
+    const T = this.app.campView || this.app.eventView || this.app.tripView, rx = p.pad.axes[2] || 0; if (T && !T.dead && scope === this.app.menu && T.canvas.isConnected && T.at !== "board") { const y = p.pad.axes[3] || 0; if (Math.hypot(rx, y) > 0.2) { const k = T.at === "map" ? -420 : 260; T.drag(rx * k * dt, y * k * dt); } return; }      // the trail map and the land on it (trip-view.js) are moved with the right stick
     const ry = p.pad.axes[3] || 0; if (Math.abs(ry) > 0.2) this._scroller(scope).scrollTop += ry * 1100 * dt;
   }
   _scroller(scope) { const at = this._at(); let e = at && scope.contains(at) ? at : scope.firstElementChild; for (; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; const l = scope.querySelector(".shop-sheet"); return l && l.getClientRects().length ? l : scope; }
@@ -256,7 +258,7 @@ export class PadUI {
     else out.push(["Left stick", "Steer"], [L("gas"), "Gas: a light pull holds a walking pace, more adds power"], [L("brake"), "Brake; hold it at a stop to reverse"]);
     if (p.stickPedals) out.push(["Right stick \u2191 \u2193", "Gas and brake, as far as you push it"]);
     const rest = [...(legs ? [[L("handbrake"), flies ? "Stop and hover" : "Stand still"]] : [[p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"]]), ...(legs ? [] : guns ? guns : [[L("down"), "4 Low on and off"], [L("up"), "Tire pressure"]]), ...(legs ? [] : [[L("down") + "  " + L("up"), "In manual: gear down and up (" + (guns ? "the weapons move, see their keys" : "4 Low and tires move to the rig wheel") + ")"]]),
-      ["front", "Front locker"], ["rear", "Rear locker"], ["sway", "Sway bar"], [L("terrain"), "Terrain mode: next"], ["turn", "Turn assist"], ["special", "Nitrous or the rig's special gear"],
+      ["front", "Front locker"], ["rear", "Rear locker"], ["sway", "Sway bar"], [L("terrain"), "Terrain mode: next"], ["turn", "Turn assist"], ["special", g && g.rig.morph ? "Transform: truck or robot" : "Nitrous or the rig's special gear"],
       ["winch", "Winch (then " + L("handbrake") + " hooks it ahead, or where the right stick puts the view)"], [L("camera"), "Camera"], [L("lookback"), "Look behind"], [L("rig"), "Hold: every other rig and gear control"], [L("pause"), "Pause"]];
     for (const [k, t] of rest) if (["front", "rear", "sway", "turn", "special", "winch"].includes(k)) { if (!slots.includes(k) && !(legs && ["front", "rear", "sway", "turn"].includes(k))) out.push([L(k), t]); } else out.push([k, t]);
     return out;

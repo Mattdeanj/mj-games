@@ -261,7 +261,7 @@ export class Convoy {
     let on = 0; for (const wh of v.wheels) if (wh.surf === ASPHALT) on++; return on >= 2;
   }
   // A circuit's length (0 for a route with two ends), and a distance along it the short way round, over the line if need be.
-  _loop() { const P = this.w.meta.paved; return P && P.loop ? this.w.length : 0; }
+  _loop() { const P = this.w.meta.paved; return P && P.loop ? this.w.lapL : 0; }
   _ds(d) { const len = this._loop(); return len ? d - Math.round(d / len) * len : d; }
   _half(i) { const w = this.w; return w.meta.paved ? w.halfAt(Math.min(w.px.length - 1, i)) : 3; }
   // How fast a bend of curvature k (1/m) can be taken on tarmac.

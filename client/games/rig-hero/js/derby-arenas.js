@@ -96,7 +96,7 @@ export class Yard {
   }
   // What the place does to a rig, once a step: over the edge, through the ice, burnt, under water. Only for rigs this game drives.
   danger(c, dt, t) {
-    const v = c.veh, D = c.dmg, y = v.p[1] - v.cgH - this.y0; if (D.dead && !c.fell) return;
+    const v = c.veh, D = c.dmg, y = v.p[1] - v.cgH - this.y0; if (D.dead && !c.fell && !this.gaps) return;      // (a wreck thrown over an edge still falls clear of it)
     if (this.gaps) {
       const reach = v.L / 2, e = this.edge(v.p[0], v.p[2]); if (!c.fell && e > -0.3 && y < -0.25 && this.gap(v.p[0], v.p[2])) c.fell = true; c.hang = !c.fell && e > -reach && v.wheels.filter(w => !w.contact).length > 1 && Math.hypot(v.v[0], v.v[2]) < 1 && this.gap(v.p[0], v.p[2]) ? (c.hang || 0) + dt : 0;
       if (c.fell || c.hang > 2.5) { const s = Math.sign(v.p[2]); if (c.fell && e < reach + 0.6) { v.p[2] += s * Math.min(0.11, reach + 0.6 - e); if (v.v[2] * s < 3) v.v[2] = 3 * s; if (v.v[1] > 0) v.v[1] = 0; } else if (!c.fell) v.v[2] += s * 5 * dt; }      // (clear of the edge, so that nothing is left standing in the side of the building)
@@ -147,6 +147,8 @@ export class Yard {
   }
   // Is there a wall between two points ([x, y, z])? For shells, bullets and blasts.
   blocked(a, b) { for (const s of this.solids) { if (!s.on) continue; const u = this._cut(s, a[0], a[2], b[0], b[2], 0); if (u >= 0 && a[1] + (b[1] - a[1]) * u < this.y0 + s.h) return true; } return false; }
+  // How far inside a box a point is, m, less than nothing outside them all: no camera stands there (js/replay.js).
+  within(x, z) { let d = -99; for (const s of this.solids) { if (!s.on) continue; const X = x - s.x, Z = z - s.z, u = Math.abs(X * s.c + Z * s.s) - s.hw, v = Math.abs(-X * s.s + Z * s.c) - s.hl; d = Math.max(d, -Math.max(u, v)); } return d; }
   // Where to drive first on the way from (x, z) to (tx, tz): the corner of what is in between that makes the shortest way round, or null when
   // nothing is. r: half as wide as the rig.
   round(x, z, tx, tz, r, pit) {

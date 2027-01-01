@@ -70,7 +70,7 @@ export class Filaments {
   draw(model,s,combat){
     this.n=0;const t=s.veh.time;
     for(let i=0;model && i<2;i++){
-      const hand=model.hands[i].getWorldPosition(this.wrist).toArray(),w=s.web[i];
+      const hand=model.hands[i].getWorldPosition(this.wrist).toArray(),w=s.web[i]||s.haul&&{point:s.haul.p,len:0};
       if(w){
         const q=w.point,d=hypot(hand[0]-q[0],hand[1]-q[1],hand[2]-q[2]);
         this.rope(hand,q,s.charge?0:min(2,max(0,(w.len||d)-d-.5)*.32),min(1,(w.age??1)*17));

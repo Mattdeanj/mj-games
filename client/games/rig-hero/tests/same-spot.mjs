@@ -41,7 +41,7 @@ const same = async (q, quality, time, weather, night) => {
   assert.deepEqual([...a.errs, ...f.errs], [], name); await a.ctx.close(); await f.ctx.close(); console.log("  as loaded: " + name);
 };
 const state = page => page.evaluate(() => { const g = window.__rh.game, v = g.veh, r = a => Array.from(a, x => Math.round(x * 1e6) / 1e6); return { p: r(v.p), q: r(v.q), v: r(v.v), w: r(v.w), sw: [v.tc, v.frontLock, v.rearLock, v.sway, v.pressure, v.mode, v.fwdSpeed], c: r(v.wheels.map(w => w.c)), damage: v.damage, clock: g.clock, s: g.s, ob: [g.obNext, g.obState], uses: g.uses, res: g.resets, pen: g.penalty, night: g.night.on, cam: [g.cam, g.zoom, g.orbit], ruts: [g.world.ruts.size, g.world.rutN], dug: g.world.works ? g.world.works.at(v.p[0], v.p[2]) : 0, mud: g.grime.mud, skipped: !!g.skipped, paused: g.paused, gear: [...g.gear], rig: g.rig.id, man: v.man ? { hover: v.man.hover, alt: v.man.alt } : null }; });
-const spot = async (q, from, to, drive) => {
+const spot = async (q, from, to, drive, still) => {
   const a = await open(q, { quality: from }), name = q + " " + from + " to " + to;
   await a.page.evaluate(async src => { const g = window.__rh.game; g.running = false; await new Promise(r => setTimeout(r, 100)); await new Function("g", "return (" + src + ")(g)")(g); g.running = true; g.last = performance.now(); g.togglePause(); requestAnimationFrame(g._frame); }, drive.toString());
   const was = await state(a.page); await a.page.evaluate(() => { window.__old = window.__rh.game; }); await press(a.page, "quality", ["low", "medium", "high"].indexOf(to));
@@ -51,7 +51,8 @@ const spot = async (q, from, to, drive) => {
   assert.deepEqual(ui, { drawn: to, key: to, seen: true, post: to !== "low", casc: to === "high" }, name);
   // and it drives on from there
   const on = await a.page.evaluate(() => { const g = window.__rh.game, p = g.veh.p.slice(); g.togglePause(); g.running = false; for (let i = 0; i < 60; i++) g.tick(1 / 60); g.render(); return { d: Math.hypot(g.veh.p[0] - p[0], g.veh.p[2] - p[2]), dy: g.veh.p[1] - p[1], up: g.veh.upY, ok: isFinite(g.veh.p[1]) }; });
-  assert.ok(on.ok && on.d < 30 && Math.abs(on.dy) < 6, name + ": drives on " + JSON.stringify(on));
+  assert.ok(on.ok && on.d < Math.max(30, 1.2 * Math.hypot(...was.v)) && Math.abs(on.dy) < 6, name + ": drives on " + JSON.stringify(on));
+  if (still) assert.ok(await a.page.evaluate("(" + still + ")(window.__rh.game)"), name + ": still " + still);
   if (OUT) await shot(a.page, "spot-" + name);
   assert.deepEqual(a.errs, [], name); await a.ctx.close(); console.log("  same spot: " + name);
 };
@@ -59,10 +60,16 @@ const drove = async g => { const v = g.veh; g._spawn(g.world.obstacles[1] ? g.wo
   await g.world.want(g.s); g.app.hooks = { input: () => ({ drive: 0.5, brake: 0, steer: 0.1, reverse: false, handbrake: false }) }; for (let i = 0; i < 200; i++) g.tick(1 / 60); g.world.press(v.p[0] + 3, v.p[2], 0.1); g.app.hooks = null; g.grime.mud = 0.5; };
 const roamed = async g => { const v = g.veh; g.app.hooks = { input: () => ({ drive: 0.6, brake: 0, steer: 0.4, reverse: false, handbrake: false }) }; for (let i = 0; i < 300; i++) g.tick(1 / 60); g.app.hooks = null; };
 const flown = async g => { g.app.hooks = { input: () => ({ drive: 0.4, brake: 0, steer: 0, reverse: false, handbrake: false }) }; g.gadgets.toggle ? 0 : 0; const k = g.gadgets; k._key ? 0 : 0; document.querySelectorAll("button").forEach(b => { if (/^fly/i.test(b.textContent)) b.click(); }); for (let i = 0; i < 200; i++) g.tick(1 / 60); g.app.hooks = null; if (!g.gadgets.flying) throw new Error("did not take off"); };
+// Kestrel in a city holds on to buildings: in the middle of a swing, and half way up a wall, where he must still be afterwards.
+const swung = async g => { g.input.keys.add("KeyW"); g.sling.touch.left = true; for (let i = 0; i < 45; i++) g.tick(1 / 60); if (!g.veh.tracks.web.some(Boolean)) throw new Error("no web"); g.input.keys.delete("KeyW"); g.sling.touch.left = false; };
+const climbed = async g => { const v = g.veh, s = v.tracks, S = s.sites; S.refresh(v.p); let best, far = 1e9;
+  for (const b of S.blocks) for (const e of b.edges) { const x = e.x + e.dx / 2 + e.nx * 0.5, z = e.z + e.dz / 2 + e.nz * 0.5, d = Math.hypot(x - v.p[0], z - v.p[2]); if (e.L > 6 && b.top - v.p[1] > 9 && d < far && !S.filled(x, z, v.p[1], v.p[1] + 8)) { far = d; best = { b, e, x, z }; } }
+  const { e, x, z } = best; v.p[0] = x; v.p[2] = z; v.p[1] = g.world.height(x, z) + 4; S.refresh(v.p); s.wall = { e, k: 0.5, nx: e.nx, nz: e.nz }; g.input.keys.add("KeyW"); for (let i = 0; i < 20; i++) g.tick(1 / 60); g.input.keys.delete("KeyW"); g.tick(1 / 60); if (!s.wall) throw new Error("not on the wall"); };
 const jobs = {
   trail: () => same("?trail=t34", "medium", "golden", "rain"), low: () => same("?trail=t34", "low", "noon", "overcast"), high: () => same("?trail=t34", "high", "morning", "clear"),
   night: () => same("?trail=t34&gear=trail-lights", "medium", "noon", "snow", true), city: () => same("?trail=k20", "medium", "dusk", "clear"), arena: () => same("?trail=k4", "medium", "trail", "clear"), arenaday: () => same("?trail=k4", "medium", "noon", "rain"),
-  spot: () => spot("?trail=t34&gear=traction-boards", "medium", "low", drove), spothigh: () => spot("?trail=t34&gear=traction-boards&convoy=ford-bronco", "low", "high", drove), town: () => spot("?trail=p1", "medium", "low", roamed), fly: () => spot("?trail=t34&rig=delorean", "low", "medium", flown), tank: () => spot("?trail=t34&rig=m1-abrams", "medium", "low", roamed)
+  spot: () => spot("?trail=t34&gear=traction-boards", "medium", "low", drove), spothigh: () => spot("?trail=t34&gear=traction-boards&convoy=ford-bronco", "low", "high", drove), town: () => spot("?trail=p1", "medium", "low", roamed), fly: () => spot("?trail=t34&rig=delorean", "low", "medium", flown), tank: () => spot("?trail=t34&rig=m1-abrams", "medium", "low", roamed),
+  kestrel: () => spot("?trail=k20&rig=kestrel", "low", "medium", swung), kestrelwall: () => spot("?trail=k21&rig=kestrel", "medium", "low", climbed, g => !!g.veh.tracks.wall)
 };
 // what cannot stop to be loaded again keeps its picture, says so, and is left alone
 jobs.held = async () => { const a = await open("?trail=k4", {}), r = await a.page.evaluate(() => { const g = window.__rh.game; g.arena.state = "run"; g.togglePause(); document.querySelector('#sheet [data-set="quality"]').querySelectorAll("button")[0].click(); return { same: window.__rh.game === g && !window.__rh._loading, note: /next drive/.test(document.getElementById("sheet").textContent) }; }); assert.deepEqual(r, { same: true, note: true }); await a.ctx.close(); console.log("  held: a run in the arena"); };

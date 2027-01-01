@@ -1590,6 +1590,16 @@ it is a switch (next section). `game.derby` is not there in any other mode.
 - On screen: `2 v 3` in the sides' colours instead of `5 left`, names and plates in the side's colour, a green dashed ring and "Teammate" when you aim at one, no hit marks on them, results by team.
 - Checks: `tests/teams.mjs` (`ONLY=rules|derby|split|online|spot`). My choices, not the owner's: two teams and no more, no damage between mates, Off to begin with.
 
+### Hits that feel heavy (`js/wreck.js`, `js/tangle.js`, `js/impact.js`, `js/replay.js`; owner, 2026-12-31: "metal that folds where it's struck, bumpers that hook and lock together, a brief slow-down on a huge hit, and a replay of the final knockout")
+
+In the derby and in a demolition on the spot, alone, on a split screen and online. How much damage a hit does has not changed.
+
+- **Folding** (`Wreck._crumple`). A crash of more than 2.5 presses the metal to a flat line across the width the two met on (`HIT.wide` in `js/contact.js`), and what is behind goes up out of the hood in a tent and in pleats. The pleats stay in the same places hit after hit. `Damage.fold` shortens that end of the body too (`folds(d)`, to 0.34 m at most), so the next rig meets the metal where you see it. `Damage.reset` and the body repair make it whole.
+- **Hooked bumpers** (`Tangles`). Rigs that meet at 4.2 m/s or more with a bumper still on one of them are caught about one time in three, more often when faster or when the bumper already hangs. Each drags the other about until somebody has pulled for 0.9 to 1.7 s of the lighter rig's weight, or for 6.5 s at the most, and the weaker bumper usually comes off. Teammates, tanks, walkers, diggers, the Batpod and Kestrel never catch. In simulated heats: 5 to 8 a heat, mostly 1 to 5 s. Online the game of the rig that comes first decides and tells the other (records 22 and 23 in `js/derby-link.js`, 48 and 49 in `js/brawl.js`).
+- **Slow-down** (`Impact`). A hit of yours, dealt or taken, of 15 or more damage, or the one that finishes somebody: a fifth of the speed for 0.3 s, back to normal in 0.35 s, and not again for 5 s. Two halves of one screen slow together. Never with friends in a room, whose games would run on. The camera does not shake: the owner had all of that taken out.
+- **Knockout replay** (`Replay`). Kept in memory only while three rigs or fewer are running. When a heat ends with a real blow in its last four seconds, that blow is shown once more from the side, in slow motion, for about five seconds; then come the results. A tap, a key or a controller button skips it. There is none for a rig that was counted out or left, for Kestrel, or when `heat.game` is set (modes that are not won by wrecking). The game itself stands still: the rigs' places are borrowed for each picture and given back (`show`, `back`).
+- **Check:** `node client/games/rig-hero/tests/heavy-hits.mjs` ("Heavy hits check passed."), and the hooked bumpers of both halves in `tests/derby-split.mjs`.
+
 ### The Batpod in the derby (`js/batpod.js`; owner, 2026-12-28: "even to the point where if like the Batmobile or the tumbler breaks, then it automatically launches ... he has the weaker gun, and he's going to have a whole lot less health, and then once it breaks, he'll just fall off the bike")
 - A Tumbler that would be out for its engine, gearbox, wheels or heat has `Damage.spare`: `kill` sets `bail` instead of `dead`, and whoever steps the rig calls `launch`. Eject Batpod does the same at any time after the start. Being counted out, or leaving, ends it as it is.
 - The vehicle object stays the same and is made into the Batpod (`remake`); `Damage.become` starts it whole with the score so far, and nothing hurts it for 1.4 s. It has the light guns only. Five hits of 20 finish it, against 143 for the Tumbler and 9 for an old Toyota (`tests/derby.mjs`).
@@ -1611,6 +1621,24 @@ it is a switch (next section). `game.derby` is not there in any other mode.
 - Kid controls sit it out.
 - Checks: `tests/brawl-split.mjs [trail]` (run on t34, p1, k20, k4, k6), `tests/brawl-online.mjs [trail]` (three drivers, real room server), both with computers and teams at the end; `ONLY=spot tests/teams.mjs` (alone, from the menu).
 - Not covered: four players, a real network, real phones; two people calling at the same moment is only the ready check's own rule. Ring size and times are a guess, not played by a person.
+
+## The police chase (`js/heist.js`, `js/heist-core.js`, `js/police.js`, `js/police-model.js`; owner, 2027-01-01: "Heist sounds fun, but we should make that a CPU cop chase, right? ... I want to be able to be in any rig I want, not just a truck")
+
+In Salt Lake City (k20) or Boston (k21), alone, in any rig. `app.heistScreen()` picks the city and how sharp the police are (`save.heist`); `app.mode` is `"chase"`, `game.heist` is there only then.
+
+**How one goes.** You start by one of the city's sights, the gold is by another one 240 to 850 m off. Stand within 7 m for 2.6 seconds and it is loaded. The alarm goes, and for the first 24 to 45 seconds the police always know where you are. After that, four seconds without a police car or the helicopter seeing you (real lines of sight between the buildings) makes them search round where you were last, and a bar fills: 14 to 19 seconds, more at a high heat, a half faster while you stand still. Full is away. Two more piles are about the city; each one adds to the haul and to the heat. Under 2 m/s with a police car within reach fills the arrest bar (7, 6 or 3.5 seconds, faster with more of them).
+
+**Heat** (`HEAT` in `js/police.js`) climbs with time, wrecked cars and more gold: patrol cars; a faster pursuit car; roadblocks; heavy SUVs and spike strips; the helicopter. Easy stops at 4, so it never has the helicopter, except when you fly, which brings it at any heat. The helicopter has 70 seconds of fuel, flies over the roofs, and can be sent home by weapons. Spikes take the air out of the tires for a while; tracks, legs and rotors do not mind them.
+
+**How the police drive.** Each car is a real `Vehicle` with the same physics as yours, on the city's own street graph (`Roads`, from `data/<city>/city.json`; `clear` finds which side of a street is free of posts and trees). They take places round you (behind, ahead, the sides), tap the back corner, stand in the way head-on, slow for bends by their level, and back out when stuck. One that is wrecked, or left well behind, is replaced by another from a street you cannot see. Levels differ in the drivers, not in the cars' physics.
+
+**Any rig.** Weapons, nitrous, flying and the web slinger all work, and count on police cars, roadblocks and the helicopter (`Heist.round`, `strike`; `Chase.struck`). Off in a chase: the convoy rig, skips, retries, jumping about on the map (it shows the police and the gold instead), Change rig, kid controls (with them on nobody is arrested). Back to street stands you on the nearest street. Not online and not on a split screen.
+
+**What it costs.** About 0.2 ms of physics a step for each car (Node). Low draws and drives at most three cars at a time, phones four. `dispose` lets go of all of it.
+
+The cars, badges and departments ("Wasatch Metro", "Harbor District") are made up; nothing is taken from another game or a real department.
+
+Checks: `node tests/heist.mjs [cities] [rigs]` runs whole chases without a browser with a stand-in driver (`N=3 LEVEL=easy,medium,hard`); `node tests/heist-ui.mjs [phone|short|side|desk]` plays it on phone and desktop screens. The stand-in knows the streets but no tricks: over 36 chases it got away from every one on Easy, from about three in five that ended on Medium, and from about one in five on Hard. It is a guess at an ordinary player.
 
 ## Damage anywhere, and trail repair (`js/harm.js`, `js/damage-ui.js`; owner, 2026-12-28: "a selectable option anywhere in the game that is normally off", "when you hold trail repair, let's have me get out of the car and fix whatever's broken")
 
@@ -2254,8 +2282,8 @@ where you tap.
   does not hide it (`ASIDE`, `ANY`: one spot for a tall window, one for a wide one); `tools/rig-hero/camp-seen.mjs` measures that, run it for a new big rig. Trails is the map on the hood, or on a folding table for
   a rig with no hood to lay it on; Garage is up the road; the logbook and the radio (Settings) lie on a camp table by the rig's
   tail, since most rigs here have no tailgate that opens.
-- **Few keys.** Drive (the last trail in one tap), five labels, and Ways to play: race, recovery jobs, split screen, tracks and
-  places, and the other MJ Games. A new mode goes in `waysToPlay`. How to drive is in Settings, and on the screen until the first drive.
+- **Few keys.** Drive (the last trail in one tap), five labels, and Ways to play: recovery jobs, split screen, other
+  places, and the other MJ Games. A new crawling mode goes in `waysToPlay`; racing and demolition have menus of their own (below). How to drive is in Settings, and on the screen until the first drive.
 - **It moves.** `CampView` is a `TripView`: tapping Trails leans the same camera in to the map (`App.takeCamp` hands the picture to
   `js/trip.js`), tapping Garage rides up the road. The ride comes to
   rest where the garage's own camera stands (`_doorPose`; the camp's garage front has the workshop's measures), its last picture is
@@ -2301,6 +2329,31 @@ From the tap until the next picture is there, and the longest time nothing moved
 
 RULE: a new menu picture goes through `js/ready.js`, and anything a kept picture is told later must check that it is still this screen's
 (`here()` in `js/trip.js`).
+
+## Three main menus: crawling, racing, demolition (owner, 2027-01-01)
+
+"Maybe we should have a separate type of main menu when you go over to the racing, and then a different type of main menu when you go
+over to demolition. And then we can tailor those menus more to each of the three."
+
+- **Where you are** is `app.place`: `"crawl"` (the camp), `"race"` or `"derby"`. `app.home()` opens that one, `app.goTo(place)` changes it
+  (and the window hears `rh-place` with `{ from, to }`). A page just opened is always at the camp ("I still want that to be the menu that opens
+  up first"). `drive()` sets it to the menu that owns the map, and every result leads back to that menu.
+- **From one to the next:** the tabs under the title, a finger drawn sideways along the title or the bottom keys (not over the picture: there
+  it turns the camera), the bumpers of a controller, the left and right arrow keys. Back goes from the other two to the camp.
+- **Every map is in one menu** ("maps I want to be unique to that menu"; any rig goes in all three): `MAPS` in `js/menu-parts.js`. A map not
+  named there is crawling's. The paper map, the list and the room sheet go by it (`mapsOf`); the next trail of a room does not, so friends can go anywhere.
+- **The files:** `js/menus.js` (keys and words of racing and demolition), `js/menu-parts.js` (tabs, tiles, icons, where the labels go: shared
+  with the camp), `js/event-view.js` (the picture: rig, rival, camera, light), `js/grid-set.js` (starting grid at night), `js/yard-set.js` (scrapyard
+  at dusk), `css/menus.css`. Colors are variables set by `body[data-place]`, so every screen opened from a menu has them too. `LOOK` in
+  `js/menus.js` goes up by one when a picture changes, or Low keeps the old still.
+- **Racing:** the big key races the track raced last. Events (`js/events.js`) has the kinds of event, then a card for each map that fits: its
+  outline (from `art/land/<id>.bin`), length, best time and rig. What kind a map is: `KIND` there; anything else of racing's is a circuit. Police chase
+  shows once `app.heistScreen` exists.
+- **Free drive** (`app.cruise`, `game.cruise`): "nothing against the clock, no rivals. It's just you driving". No clock, splits, finish or convoy rig; a
+  circuit goes round and round, both ways; the rally stage has no start control.
+- **Demolition:** arena and way to win from the lists in `js/derby-picks.js` (`app.arenaSheet(after)`, `app.gameSheet(after)`), kept in `save.derby.arena` and `.game`.
+- **Memory:** a touch screen holds one main menu's picture and the garage's, a computer all of them; a drive lets every one go; Low draws one still and lets the 3D go.
+- Check: `node client/games/rig-hero/tests/menus.mjs` (`VIEW=phone|side|laptop|moves|events`). Pictures: `node tools/rig-hero/menu-shot.mjs OUT race-phone,derby-desk`.
 
 ## The trail menu is planning a trip (2026-12-28)
 
@@ -3336,6 +3389,22 @@ It is listed under More, difficulty 4, with 230 m of pit road below the start li
 - Not there: marshals, pit crews and cars in the garages, advertising, pavement kerbs, the casino's real carving.
   Not seen on a real phone.
 
+## Laguna Seca (trail `k11`; owner, 2026-12-31: "And yes, build Laguna Seca")
+
+WeatherTech Raceway Laguna Seca, Monterey, California: 2.24 miles, 11 corners, 180 ft between its lowest and highest points, and the Corkscrew. `tools/rig-hero/laguna.py measure` turns a laser survey and the map into `laguna.json`, `laguna-ground.png` and the `k11` entry of `tracks.json`; `bake.py k11` bakes it. Its docstring names the three files `measure` needs.
+
+**Measured** (USGS airborne lidar, 2018, about 12 points a square metre): the line and width of the road (9 to 14 m), its rise and fall, how far each metre of it is tilted (`paved.bank`, mm in each metre, in place of the rule in `_bankInit`), the paved run-offs and gravel, 1,815 trees each at its height, buildings and bridges. The lap comes out 3,592 m (the circuit says 3,602), the climb 55 m, the Corkscrew 18% at its steepest: all three agree with what the circuit publishes.
+**From the map** (OpenStreetMap): barriers and tyre walls, buildings, grandstands, bridges, pit lane, lakes, corner names. Where a mapped barrier lay on the measured road it is set half a metre off the edge.
+**Newer than the survey**: the steel start and finish bridge of 2023, drawn from its published size.
+**Rules, not facts**: where kerbs stand and that they are red and white, the colour of the new bridge, gates across gaps in the barriers, lorries in the paddock, corner numbers and 3-2-1 boards.
+
+- **The line overlaps itself.** It starts 110 m before the start line, so the grid stands on it (20 slots two abreast, painted from `gridSlot`), and runs 40 m past the finish. `paved.lap` is the number of points in one lap; `world.lapN` and `world.lapL` are a lap's points and metres. Anything that wraps round a loop uses `lapL`, not `length` (on other tracks they are the same). `meta.rounds` ties the two copies of the overlap together.
+- **Barriers stand where they really do** (`js/walls.js`, `paved.speedway.walls`), up to 90 m from the road, instead of at a fixed distance. The run-offs are open to drive on. Computer rivals are not held by them, as on the other tracks.
+- **`js/speedway.js`** draws it all (it builds on Monaco's `Street`). `meta.look: "golden"` gives the land its dry-hill colours while the biome stays `prairie`; the oaks come from `paved.speedway.trees`.
+- The Map key opens the fast-travel map (`paved.speedway`).
+
+Checks: `tests/barriers.mjs` (28 runs flat out into the barriers), `tests/lap.mjs k11 [rig] [grip] [pit]`, `race.mjs k11 porsche-gt3-rs`, and `k11` in the lists of `brake-line`, `guide-line`, `stands-on` and `split-places`.
+
 ## Split times on the circuits
 
 A circuit's `meta.paved.sections` are the named parts of its lap. `Game._split(j)` runs as the rig leaves part `j`: it
@@ -3790,7 +3859,7 @@ carrying twelve mods, with and without the switch.
 
 ## Racing (`js/race.js`, `js/race-core.js`, `js/race-driver.js`; owner, 2026-12-25)
 
-Asked for: a race mode against one to three computer drivers or friends, three levels for all the computer drivers
+Asked for (the field has since grown, see "A full grid" below): a race mode against one to three computer drivers or friends, three levels for all the computer drivers
 together, rivals that drive every obstacle and can only be put back on the trail, the player's usual keys (skip, map)
 left alone, and a rig with its own gear cards and mods for each rival and for the convoy rig.
 
@@ -3882,6 +3951,36 @@ A Hard rival starting behind slower rigs lost a third of its time on paved roads
 | races won, of 12 | 4 | 12 |
 
 What is left is the first 200 m, where three rigs side by side fill the road.
+
+### A full grid, and rivals with a character (`js/rivals.js`, `js/rival-far.js`; owner, 2026-12-31)
+
+Asked for: "a full grid: 12 cars on the computer and about 8 on phones, instead of 4" and "rivals with personality: named drivers
+who block, dive in late or crack under pressure, and who remember if you wrecked them".
+
+- **How many.** `MAX_RIVALS` 11, `POCKET_RIVALS` 7 (a touch screen), `SPLIT_RIVALS` 5 (two drivers on one screen). A save from before
+  starts at the full grid once (`race.grid`). Up to three rivals you start at the front as before, above that in the middle
+  (`yourSlot`), and a big grid stands far enough up the road that the sign over the trailhead is behind you (`gridSlot`).
+- **Who.** `DRIVERS`: eleven invented people with a colour (their rig's paint, but not on a rig known by its own: `OWN_PAINT`), a few
+  lines, and numbers for `block`, `dive`, `nerve`, `grudge` and `pace` (3% either way). `save.race.cars[k].who` says who sits in
+  which rig; Swap driver on a card changes it. Off-road mix, Sports cars and All like mine set every rival's rig at once.
+- **How it shows.** A `Temper` beside each `RaceDriver` moves its lane (`lane`), its brakes (`late`) and its foot (`gas`); without one
+  a driver is as it was (Kid controls, the strip, `tests/race.mjs`). Blocking is one move at a time, never across a rig that is alongside.
+  A dive is the inside of a bend with the brakes 10 to 26% late. A mistake comes after 4 to 20 s with a rig on its tail (`nerve`, longer on
+  Hard): wide and off the gas on a road, over to one side on a trail. In a city and off the road there is no diving or leaning.
+  Levels set how much of it there is (`LV`), never more speed.
+- **A grudge.** `Race._met` decides whose doing a hit was (from behind, or the one moving across); going off within 5 s of it is a wreck
+  (`_wreck`). An angry driver always covers you, goes for your inside and leans on your doors on a straight below 85 mph, a second at a
+  time. `save.rivals` keeps grudge, wrecks and who beat whom; a grudge halves with every race you leave that driver alone. Leaving a
+  race early does not wipe it. What they say follows the Announcements switch.
+- **Queues.** In a field of more than four (`crowd`), a rig leaves room behind one that is stopped on an obstacle, and waiting there is not being stuck. One that is
+  put back with somebody standing behind it is set down past the spot and held, as after three tries. Over the line, a rig is taken off the
+  road after 4 s so that the next can finish.
+- **What it costs.** A full model is about 75 to 120 drawing calls with its shadow, one from `FarRig` about 11: its body packed into a few pieces of 7,000 to
+  25,000 triangles. The nearest 5 within 55 m wear the full one (2 within 28 m on a phone); what is not shown is out of the scene. Driving eleven takes 2 to 3 ms a step here. Eight rigs on a phone hold
+  220 MB of graphics memory on t17, four held 218; the page's own arrays went from 90 to 111 MB.
+- **Checks.** `node tests/race-grid.mjs [trails]` (whole fields, then who blocks, cracks and pays back; `""` for only the second part,
+  `ONLY=1` for only the first), `tests/race-ui.mjs`, `tests/split-modes.mjs race`, `RACE=t17 GRID=7 node tests/memory.mjs`.
+- Not done or not known: never tried on a real phone. On a narrow trail the last of twelve takes about twice as long as the first. Rivals do not hold grudges against each other. Online races are people only.
 
 ## Steering in soft ground without the gas (hourly run 34, 2026-12-25)
 Snow, sand, mud and water hold a rig back because the tire has to push them out of its way. That push lands on the
@@ -5617,6 +5716,20 @@ The Imperial AT-ST appears under More. Its grey armour, hinged shutters, cheek w
   the door stands clear. The camp (`_contacts` in `js/camp.js`) draws hoof shadows and footprints for it. `VIEW=walker node tests/workshop.mjs`.
 - **Online.** Sent as the tank is; firing bit 32 is the green pair, and numbers 41-43 are where its last grenade was thrown at, so it bursts in the same place on both screens. A friend's walker walks by itself under the hull they report (`Legs.follow`). `RIG=ibex-walker node tests/tank-online.mjs`; `tests/brawl-walker.mjs` puts it in a demolition on the spot with a friend.
 - **Not done.** Trees stop it as they stop any rig. Nobody has listened to it, and it has not been driven by a person.
+
+## The Coppersmith (`js/coppersmith*.js`; owner, 2026-12-31: "a semi-truck that transforms into a robot fighter", "Black and copper should be fine")
+
+A long-nose sleeper cab that stands up as a robot about 24 ft tall. Our own design: no film or toy robot's shapes, name, face, markings or colours, and it stays that way.
+
+- **One model, two forms.** Every solid is drawn once, in the truck (`tools/rig-hero/rigs/coppersmith.mjs`). `js/coppersmith-pose.js` says where each goes in the robot, when it moves, and the robot's joints. `js/coppersmith-model.js` makes one skinned mesh per finish with a bone per piece, all in the body's own space: 18 draws and no work per vertex here. Pictures of both forms and the change: `tools/rig-hero/coppersmith-look.mjs`.
+- **Two rows, one id.** `RIG.coppersmith` is the truck (`morph: true`). `BOT` is the robot (legs, a cannon), never listed: garage, saves and friends' games all begin with the truck. `inForm(rig, bot)` gives the other.
+- **The change** (`js/coppersmith.js`, `Forms`): 2.1 s, by key, on the move. Halfway the physics are swapped inside the same `Vehicle` object (`turn`), so the camera, derby and network keep hold of it. While it changes its weapons are dead and hits count 1.35 times. Damage carries over (`Damage.reform`).
+- **The robot** (`js/coppersmith-body.js`): walks on the walker's legs code and controls. Cannon from the right forearm, a punch (12), and a grab that lifts a rig overhead and then throws it. What it can hurt, and how: `_spar` in `js/derby-core.js`, which also serves the Damage switch outside the derby.
+- **Controls.** Phone: Transform key, then two sticks and three weapon keys. Keys: E changes, F cannon, R punch, B grab and throw. Controller: the special button changes, right bumper cannon, left bumper punch, right trigger grab and throw.
+- **Online.** Two bits in the report's flags say which way it is going and which physics are under it; the derby link carries the form too, so someone who joins late finds the right one.
+- **Balance**, by computer drivers only: about 6 wins in 10 against the tank one on one. In a crowd with the tank it seldom wins. Armor 0.5.
+- **Measured.** Its drawing cost is that of an ordinary rig (444,000 triangles in the whole Hell's Revenge view on Low, 397,000 with the 4Runner). Nobody has listened to it: the change peaks at 0.38 of full scale.
+- **Checks:** `tests/coppersmith.mjs` (physics, no browser), `tests/coppersmith-ui.mjs` (phone both ways, a computer driving one, keyboard and controller, online), `tests/models.mjs`, `tests/derby-sim.mjs`.
 
 ## The helicopter (`js/chopper.js`, `js/chopper-model.js`, `js/cannon.js`; owner, 2026-12-28: "I think I'd like a helicopter", "Think about how you're going to display those in the garage too", and of its controls, "Give good options both for the phone and for remotes")
 An AH-64D Apache, `apache`, under More: chin gun and rockets, thin skin, a rival to the tank. Size, weight, power and top speed are the real one's (sources in its row in `js/rigs.js`).

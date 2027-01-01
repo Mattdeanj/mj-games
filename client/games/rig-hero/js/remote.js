@@ -1,4 +1,5 @@
 import {Filaments} from "./sling-fx.js";
+import {plant} from "./sling.js";
 // Another driver's rig in an online convoy. It stands where the convoy rig stands in the game (same strap, same
 // jump-to, same shoving apart), but nobody here drives it: its driver's browser runs its physics and sends where it
 // is about fifteen times a second. Here it is shown a moment behind (DELAY), gliding between the last two reports, so
@@ -14,6 +15,7 @@ import { WINCH_REACH } from "./aim.js";
 import { LAUNCH } from "./cannon.js";
 import { Husk, pod, remake } from "./batpod.js";
 import { POD } from "./rigs.js";
+import { formOf, OPEN } from "./coppersmith.js";
 import { Grime } from "./grime.js";
 
 export const SEND_HZ = 15;
@@ -22,7 +24,7 @@ const TC = ["2H", "4H", "4L"];
 
 // What one report holds, as plain numbers (the server passes on nothing else):
 // 0 time, 1-3 position, 4-7 orientation, 8-10 velocity, 11 steer, 12-15 spring travel, 16-19 wheel turn,
-// 20 flags (128: the Tumbler's driver is on the Batpod), 21 distance along the trail, 22 wheel slip (four digits), 23 which trail (the letter's code and the number), so
+// 20 flags (128: the Tumbler's driver is on the Batpod, or the Coppersmith is changing into the robot or is it; 256: it has the robot's legs under it), 21 distance along the trail, 22 wheel slip (four digits), 23 which trail (the letter's code and the number), so
 // that a driver still on the last trail, or already on the next, is not drawn on this one; 24 the sender's round trip to the server (ms);
 // and with their winch line on another driver (tie.js): 25 its length, 26 2 when it is doubled, else 1 (0, 0 with none, where more follows)
 // A rig with a gun (js/cannon.js) then adds 27 where its turret points, 28 how high the gun is, 29 how many rounds it has fired, 30-32 where the last one went.
@@ -37,7 +39,7 @@ export const trailNo = id => id ? id.charCodeAt(0) * 1000 + (+id.slice(1) || 0) 
 const r3 = x => Math.round(x * 1000) / 1000, r4 = x => Math.round(x * 10000) / 10000;
 export function pack(veh, s, inp, t, ms = 0) {
   const W = veh.wheels, p = veh.p, q = veh.q, v = veh.v;
-  const flags = Math.max(0, TC.indexOf(veh.tc)) | (veh.rearLock ? 4 : 0) | (veh.frontLock ? 8 : 0) | (veh.sway ? 16 : 0) | (inp && (inp.brake > 0.05 || inp.handbrake) ? 32 : 0) | (inp && inp.reverse ? 64 : 0) | (veh.rig.pod ? 128 : 0);
+  const flags = Math.max(0, TC.indexOf(veh.tc)) | (veh.rearLock ? 4 : 0) | (veh.frontLock ? 8 : 0) | (veh.sway ? 16 : 0) | (inp && (inp.brake > 0.05 || inp.handbrake) ? 32 : 0) | (inp && inp.reverse ? 64 : 0) | (veh.rig.pod || veh.form && veh.form.to ? 128 : 0) | (veh.rig.bot ? 256 : 0);
   let slip = 0; for (let i = 0; i < 4; i++) slip = slip * 10 + Math.min(9, Math.round((W[i].slip || 0) * 9));
   const G = veh.gun, h = G && G.hit, R = veh.rammed, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : veh.blasts ? [veh.blasts.size, 0, veh.blasts.n, ...veh.blasts.p.map(r3)] : R ? [0, 0, 0, 0, 0, 0] : []; if (R) gun.push(R.id, r3(R.x), r3(R.z), r3(R.turn), R.key);
   const S = veh.sight; if (G || veh.blasts) { if (!R) gun.push(0, 0, 0, 0, 0); gun.push((veh.firing || 0) + LAUNCH * (veh.launched || 0), S ? r3(S.yaw) : 0, S ? r3(S.el) : 0); }
@@ -47,8 +49,8 @@ export function pack(veh, s, inp, t, ms = 0) {
   if(veh.rig?.slinger) {
     const k=veh.tracks;
     while(gun.length<17)gun.push(0);
-    let bits=(k.wall?4:0)|(k.ground?8:0)|(k.ride?16:0)|((Math.round(Math.max(0,k.punch)*100)||0)<<5);
-    k.web.forEach((web,i)=>{
+    let bits=(k.wall?4:0)|(k.ground?8:0)|(k.ride?16:0)|((Math.round(Math.max(0,k.punch)*100)||0)<<5)|(k.brace?2048:0)|(k.rip>0?4096:0)|(k.haul?8192:0);
+    (k.haul?[{point:k.haul.p},{point:k.haul.p}]:k.web).forEach((web,i)=>{
       if(!web)return;
       bits|=1<<i;
       for(let j=0;j<3;j++)gun[3*i+j]=r3(web.point[j]);
@@ -98,8 +100,9 @@ export class RemoteRig {
     if (last && a[0] <= last[0]) { if (last[0] - a[0] < 30) return; b.length = 0; this.lead = null; }   // out of order: drop. Far back: their clock restarted
     // wheel turn is sent wrapped: unwrap it against the last report so the wheels never spin backwards between two
     if (last) for (let k = 16; k < 20; k++) { let d = a[k] - (last[k] % 6283.185); if (d > 3141.59) d -= 6283.185; else if (d < -3141.59) d += 6283.185; a[k] = last[k] + d; }
-    if (a.length > 32 && this.veh.gun) { if (last && last.length > 32 && a[29] !== last[29]) this.shot = [a[30], a[31], a[32]]; }      // a round has been fired: the cannon shows it
-    else if (!this.rig.slinger && a.length > 32 && last && last.length > 32 && a[29] !== last[29]) { const p = [a[30], a[31], a[32]], d = p.map((q, i) => q - a[1 + i]), L = Math.hypot(...d) || 1; this.blast = { p, dir: d.map(q => q / L), size: Math.max(0.1, Math.min(1, a[27])) }; }
+    if (last && (a[20] ^ last[20]) & 256) { /* in its other form since: its gun counts from nothing */ }
+    else if (a.length > 32 && this.veh.gun) { if (last && last.length > 32 && a[29] !== last[29]) this.shot = [a[30], a[31], a[32]]; }      // a round has been fired: the cannon shows it
+    else if (!this.rig.slinger && !(a[20] & 256) && a.length > 32 && last && last.length > 32 && a[29] !== last[29]) { const p = [a[30], a[31], a[32]], d = p.map((q, i) => q - a[1 + i]), L = Math.hypot(...d) || 1; this.blast = { p, dir: d.map(q => q / L), size: Math.max(0.1, Math.min(1, a[27])) }; }
     if (a.length > 37 && a[33] === num(this.g.net.you)) { const G = this.got; if (G[3] !== a[37]) { G[0] = G[1] = G[2] = 0; G[3] = a[37]; } const d = [a[0], a[34] - G[0], a[35] - G[1], a[36] - G[2]]; if (d[1] || d[2]) { this.due.push(d); G[0] = a[34]; G[1] = a[35]; G[2] = a[36]; } }      // they have hit us
     b.push(a); if (b.length > 24) b.shift();
     // their winch line, if it is on this rig: how long it is now. Once it has been in their reports and is gone, it is off
@@ -121,14 +124,15 @@ export class RemoteRig {
   // Set the rig where it was DELAY ago. Once a frame.
   advance(dt, now) {
     this.quiet += dt; const b = this.buf; if (!this.seen || !b.length) return;
-    this.veh.time += dt; if (this.rig.jet) this._bike(b[b.length - 1]);
+    this.veh.time += dt; if (this.rig.jet) this._bike(b[b.length - 1]); const M = this.rig.morph;
     const t = now + this.lead - (this.near ? 0 : this.delay);      // (the other half of a split screen reports every frame: nothing to wait for)
     { const K = this.kick, O = this.off, e = Math.exp(-dt / YIELD), f = Math.exp(-dt / BACK); for (let i = 0; i < 3; i++) { O[i] = (O[i] + K[i] * dt) * f; K[i] *= e; } const l = Math.hypot(O[0], O[1]); if (l > GIVE) { O[0] *= GIVE / l; O[1] *= GIVE / l; } }
     while (this.due.length && this.due[0][0] <= t) this._struck(this.due.shift());
     let k = b.length - 1;
     while (k > 0 && b[k - 1][0] > t) k--;
     const hi = b[k], lo = k > 0 ? b[k - 1] : hi, span = hi[0] - lo[0];
-    if (t >= hi[0]) this._pose(hi, hi, 0, Math.min(COAST, t - hi[0]));          // nothing newer yet: coast on its last speed for a moment, then hold
+    if (M) this._form(hi);
+    if (t >= hi[0] || M && (lo[20] & 256) !== (hi[20] & 256)) this._pose(hi, hi, 0, Math.min(COAST, Math.max(0, t - hi[0])));          // nothing newer yet: coast on its last speed for a moment, then hold
     else this._pose(lo, hi, span > 1e-4 ? Math.max(0, (t - lo[0]) / span) : 1, 0);
     const v = this.veh; this.i = this.w.nearestOnPath(v.p[0], v.p[2], this.i, 80); this.s = hi[21]; if (this.over && this.s < this.over - 60) this.over = 0;      // (over: where they finished, until they start again)
     const h = v.rig.roof - v.cgH + 0.7; this.tag.position.set(v.p[0] + v.m[3] * h, v.p[1] + v.m[4] * h, v.p[2] + v.m[5] * h);
@@ -165,7 +169,10 @@ export class RemoteRig {
     v.wade = wet ? 0.3 : 0; if (v.tracks) v.tracks.follow(W);
     if(v.rig.slinger){
       if(B.length>=44){
-        const k=v.tracks,bits=B[38];k.onRoof=!!(bits&16);k.punch=Math.min(.41,(bits>>>5)*.01);k.ground=!!(bits&8);k.wall=bits&4?{}:null;
+        const k=v.tracks,bits=B[38];k.onRoof=!!(bits&16);k.punch=Math.min(.41,(bits>>>5&63)*.01);
+        // Braced, he stops their car in their own game too.
+        if(!!k.brace!==!!(bits&2048))plant(v,k.brace=!!(bits&2048));
+        k.rip=bits&4096?k.rip>0?Math.max(.05,k.rip-1/60):.5:0;k.swinging=!!(bits&8192);k.ground=!!(bits&8);k.wall=bits&4?{}:null;
         k.charge=B[39];k.burst=B[40];k.kick=B[41];k.flip=B[42];k.fire=B[43];k.throwTime=-B[43];
         for(let i=0;i<2;i++)k.web[i]=bits&(1<<i)?{point:B.slice(27+i*3,30+i*3)}:null;
       }
@@ -177,6 +184,11 @@ export class RemoteRig {
   }
   // Their Tumbler has become the Batpod, or the Batpod a Tumbler again. told: by a message of its own (a derby), which can be here before
   // the first report that shows it.
+  // The Coppersmith: the same model all along; what is under it changes when theirs did, and the change itself runs here (js/coppersmith.js).
+  _form(a) {
+    const F = formOf(this.veh), to = a[20] & 128 ? 1 : 0, bot = !!(a[20] & 256), new1 = !F.told; F.told = true; if (!F.gear) F.gear = this.gear; if (!!this.veh.rig.bot !== bot) { this.g.forms.swap(this.veh, bot); this.veh.time = this.veh.time || 1e-3; }
+    if (F.to !== to) { F.to = to; if (new1) F.k = to; else { F.open = OPEN; this.g.forms._begin(this.veh); } }
+  }
   _bike(a) { const on = !!(a[20] & 128); if (on === !!this.pod) { this.podAt = 0; return; } if (this.podAt && this.veh.time - this.podAt < 3) return; this.become(on); }
   become(on, told) {
     if (!!this.pod === on || !this.rig.jet) return; const K = this.g.stock, need = on ? POD : this.rig; if (!K.has(need)) return void K.fill(need); if (on) K.fill(this.rig); const asset = K.take(need), g = this.g, v = this.veh, old = this.model, at = v.p.slice(), q = v.q.slice(), u = v.v.slice(); this.pod = on; this.podAt = told ? v.time || 1e-3 : 0; for (const h of g.husks ? g.husks.slice() : []) if (h.of === this) h.clear();

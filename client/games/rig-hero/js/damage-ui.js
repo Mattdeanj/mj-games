@@ -13,7 +13,7 @@ const FULL = { front: 100, rear: 115, left: 90, right: 90, top: 100 };
 const BUDGET = { low: [[14000, 2400], [7000, 1100]], medium: [[70000, 20000], [24000, 8000]], high: [[70000, 20000], [24000, 8000]] }, FOLD = { low: [0.3, 0.42], medium: [0.14, 0.22], high: [0.14, 0.22] };
 // The body of a rig, taken apart so it can be wrecked. mine: 1 for the one the driver looks at, 0 for another.
 export function takeApart(c, scrap, quality, mine, env) {
-  if (c.rig.tracks || c.rig.pod) return new Hull(c.rig, c.veh, c.model, scrap); const i = mine ? 0 : 1, [triangles, wheel] = (BUDGET[quality] || BUDGET.medium)[i];
+  if (c.rig.tracks || c.rig.pod || c.rig.morph) return new Hull(c.rig, c.veh, c.model, scrap); const i = mine ? 0 : 1, [triangles, wheel] = (BUDGET[quality] || BUDGET.medium)[i];
   return new Wreck(c.rig, c.veh, c.model, scrap, { triangles, wheel, merged: !mine || quality === "low", fold: (FOLD[quality] || FOLD.medium)[i], env, engine: c.dmg.eng });
 }
 
@@ -39,7 +39,7 @@ function drawPlate(c, t = c.tag.material.map) {
   const x = c.cv.getContext("2d"), h = c.dmg.health / 100; x.clearRect(0, 0, 256, 80); x.font = "600 34px 'Barlow Condensed', 'Arial Narrow', sans-serif"; const w = Math.min(248, x.measureText(c.name).width + 28), l = 128 - w / 2; x.fillStyle = c.said ? "rgba(255,190,84,.96)" : "rgba(20,18,15,.82)"; x.beginPath(); x.roundRect(l, 2, w, 74, 12); x.fill(); if (c.team) { x.strokeStyle = TEAMS[c.team].css; x.lineWidth = 5; x.beginPath(); x.roundRect(l + 2.5, 4.5, w - 5, 69, 10); x.stroke(); } x.fillStyle = c.said ? "#1b1408" : c.dmg.dead ? "#a59c8c" : c.team ? TEAMS[c.team].css : "#f1e8d6"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(c.dmg.dead ? "OUT" : c.name, 128, 30, 228); x.fillStyle = "rgba(255,255,255,.16)"; x.fillRect(l + 12, 54, w - 24, 11); x.fillStyle = h > 0.72 ? "#8fd07a" : h > 0.4 ? "#ffc65c" : "#ff7a5c"; x.fillRect(l + 12, 54, (w - 24) * h, 11); t.needsUpdate = true; c.shown = Math.round(h * 20);
 }
 export function setPlate(c, cam) {
-  const v = c.veh, h = v.rig.roof - v.cgH + 0.75; c.tag.position.set(v.p[0], v.p[1] + h, v.p[2]); const d = cam.position.distanceTo(c.tag.position), s = Math.max(0.62, Math.min(4, d * 0.052)); c.tag.scale.set(s * 3.2, s, 1); c.tag.material.opacity = Math.min(1, Math.max(0, (d - 3.5) / 3)) * (c.dmg.dead ? 0.55 : 1);
+  const v = c.veh, h = v.rig.roof - v.cgH + 0.75 + (v.ridden ? 1.8 : 0); c.tag.position.set(v.p[0], v.p[1] + h, v.p[2]); const d = cam.position.distanceTo(c.tag.position), s = Math.max(0.62, Math.min(4, d * 0.052)); c.tag.scale.set(s * 3.2, s, 1); c.tag.material.opacity = Math.min(1, Math.max(0, (d - 3.5) / 3)) * (c.dmg.dead ? 0.55 : 1);
   if (Math.round(c.dmg.health / 5) !== c.shown || !!c.dmg.dead !== !!c.drawn || c.r && !!c.r.talking !== !!c.said) { c.said = !!(c.r && c.r.talking); c.drawn = !!c.dmg.dead; drawPlate(c); }
 }
 
@@ -55,5 +55,13 @@ export function smoke(g, c, dt, age) {
 let last = 0;
 export function crunch(s, k, far = 0) {
   const c = s.ctx; if (!c || !s.master || !s.buf || c.state !== "running" || s.on === false) return; const now = c.currentTime; if (now - last < 0.05) return; last = now; const vol = (0.12 + k * 0.6) / (1 + far * 0.09); if (vol < 0.03) return;
+  if (k > 0.6) {      // a heavy one is felt under it: a low note that falls away
+    const o = c.createOscillator(), g = c.createGain(), v = vol * (k - 0.35) * 1.5; o.frequency.setValueAtTime(92, now); o.frequency.exponentialRampToValueAtTime(34, now + 0.34); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(v, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, now + 0.5); o.connect(g); g.connect(s.master); o.start(now); o.stop(now + 0.55); }
   const n = 2 + Math.round(k * 5); for (let i = 0; i <= n; i++) { const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = now + (i ? Math.random() * (0.08 + k * 0.28) : 0), len = i ? 0.05 + Math.random() * 0.16 : 0.18 + k * 0.2; src.buffer = s.buf; src.playbackRate.value = 0.7 + Math.random() * 0.7; f.type = i ? "bandpass" : "lowpass"; f.frequency.value = i ? 480 + Math.random() * 2600 : 130 + k * 60; f.Q.value = i ? 2 + Math.random() * 5 : 0.7; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * (i ? 0.55 : 1.4), t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + len); src.connect(f); f.connect(g); g.connect(s.master); src.start(t, Math.random() * 0.8); src.stop(t + len + 0.03); }
   }
+// Two rigs caught on each other, pulling: metal under strain. k: how hard.
+let groaned = 0;
+export function groan(s, k, far = 0) {
+  const c = s.ctx; if (!c || !s.master || !s.buf || c.state !== "running" || s.on === false) return; const now = c.currentTime; if (now - groaned < 0.28) return; groaned = now; const vol = 0.16 * k / (1 + far * 0.1); if (vol < 0.02) return;
+  const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), a = 130 + Math.random() * 120, len = 0.22 + Math.random() * 0.25; o.type = "sawtooth"; o.frequency.setValueAtTime(a, now); o.frequency.linearRampToValueAtTime(a * (0.75 + Math.random() * 0.6), now + len); f.type = "bandpass"; f.frequency.value = 700 + Math.random() * 900; f.Q.value = 7; g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol, now + 0.05); g.gain.exponentialRampToValueAtTime(0.0008, now + len); o.connect(f); f.connect(g); g.connect(s.master); o.start(now); o.stop(now + len + 0.02);
+}

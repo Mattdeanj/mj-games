@@ -59,7 +59,7 @@ export class Digs {
   step(dt) {
     const g = this.g; if (g.net) g.veh.no = +String(g.net.you).replace(/\D/g, "") || 0;
     for (const v of this._all()) { const T = v.tool; if (T.kind !== "arm") continue;
-      if (T.far) { const o = T.state && this._mine(T.no); if (o && T.state === 1) { carried(o, T.hang(o), dt); if (o === g.veh) this._say("held", "Caught in the bucket!"); } while (T.events.length) { const E = T.events.shift(), q = E.e === "tossed" && this._mine(E.no); if (q) { thrown(q, T.fling(q)); g.sound.thump(6); } } continue; }
+      if (T.far) { const o = T.state && this._mine(T.no); if (o && T.state === 1) { carried(o, T.hang(o), dt); if (o === g.veh) this._say("held", T.fists ? "It has you!" : "Caught in the bucket!"); } while (T.events.length) { const E = T.events.shift(), q = E.e === "tossed" && this._mine(E.no); if (q) { thrown(q, T.fling(q)); g.sound.thump(6); } } continue; }
       if (!T.near && !T.far) T.near = () => this._others(v);
       if (T.mode === "hold" && T.prey && this._ours(T.prey)) carried(T.prey, T.hang(T.prey), dt); while (T.events.length) this._happened(v, T.events.shift()); }
   }
@@ -71,16 +71,17 @@ export class Digs {
   _say(k, text) { const g = this.g; if (this.t - (this.said[k] || -99) < 6) return; this.said[k] = this.t; g.hud.say(text, 3); }
   _happened(v, E) {
     const g = this.g, me = v === g.veh, s = g.sound, o = E.veh, q = E.p || v.tool.teeth, d = Math.hypot(q[0] - g.veh.p[0], q[2] - g.veh.p[2]), near = 1 / (1 + d / 25), shake = k => { if (me || o === g.veh) { g.feel.tap(k, true); if (g.input.pads) g.input.pads.pulse(k, 200); } };
-    const B = blow(v, E); if (B && g.strike) g.strike(B); if (o && this._ours(o)) struck(v, E);
+    const B = blow(v, E); if (B && g.strike) g.strike(B); if (B && me && g.heist) g.heist.strike(B); if (o && this._ours(o)) struck(v, E);
     switch (E.e) {
       case "nodig": if (me) this._say("nodig", g.derby || g.arena ? "No digging in the arena. Grab or smash instead." : "The ground can't be dug here."); break;
       case "rock": s.clunk(); shake(0.4); break;
       case "full": if (me && E.v < 0.15) this._say("rock", "Too hard to dig here."); break;
       case "slam": { s.thump(9 * near); s.knock && s.knock(near); shake(1); this._burst(q, 26, 5); break; }
-      case "crush": s.clunk(); s.thump(7 * near); shake(0.9); break;
-      case "grab": s.clunk(); shake(0.6); if (o === g.veh) this._say("held", "Caught in the bucket!"); break;
-      case "missed": if (me) this._say("miss", "It got away."); break;
-      case "slip": if (me) this._say("slip", "It slipped out of the bucket."); break;
+      case "crush": if (E.heavy && me) this._say("heavy", "Too heavy to lift."); s.clunk(); s.thump(7 * near); shake(0.9); break;
+      case "grab": s.clunk(); shake(0.6); if (o === g.veh) this._say("held", v.tool.fists ? "It has you!" : "Caught in the bucket!"); break;
+      case "missed": if (me) this._say("miss", v.tool.fists ? "Nobody in reach." : "It got away."); break;
+      case "punch": s.clunk(); s.thump(8 * near); shake(0.95); for (let i = 0; i < 16; i++) { const a = R() * 6.283, k = 2 + R() * 6; g.parts.emit(q[0], q[1], q[2], Math.cos(a) * k + E.dir[0] * 3, R() * 4, Math.sin(a) * k + E.dir[2] * 3, 1, 0.75, 0.35, 1, 0.045 + R() * 0.04, 0.25 + R() * 0.35, 9.8, 0.4); } break;
+      case "slip": if (me) this._say("slip", v.tool.fists ? "It slipped out of your hands." : "It slipped out of the bucket."); break;
       case "throw": s.thump(6 * near); shake(0.8); break;
     }
   }

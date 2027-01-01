@@ -5,6 +5,7 @@ import { streetSigns } from "./signs.js";
 // rails, drawn from city.json (tools/rig-hero/city.py writes it from OpenStreetMap and Overture Maps), and what makes
 // the buildings, trunks and posts solid. The streets themselves are the ground: `world.coarse(x, z)` is the street
 // level anywhere in town, the blocks stand a kerb above it, and everything here is set on those heights.
+import { roofOf } from "./roofs.js";
 import { cityLine } from "./city-line.js";
 import { ROUND } from "./physics.js";
 import * as THREE from "../vendor/three.module.min.js";
@@ -217,7 +218,7 @@ export class City {
   // ---------------------------------------------------------------- buildings
   _buildings() {
     const Y = this.Y, chunks = new Map(), mat = this.wall = this.detail?.wall || facadeMaterial(this.night, !!this.data.narrow); this.mats.push(mat);
-    let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
+    this.boxes = []; let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
     for (const b of this.data.buildings) {
       const n = b.p.length / 2, X = new Float64Array(n), Z = new Float64Array(n); let area = 0, cx = 0, cz = 0, g0 = Infinity, g1 = -Infinity;
       for (let i = 0; i < n; i++) { X[i] = b.p[i * 2] / 10; Z[i] = b.p[i * 2 + 1] / 10; cx += X[i]; cz += Z[i]; const y = Y(X[i], Z[i]); if (y < g0) g0 = y; if (y > g1) g1 = y; }
@@ -226,7 +227,7 @@ export class City {
       const sign = area < 0 ? 1 : -1;       // which way the outside lies as the outline is walked
       const key = KEY(Math.floor(cx / 256), Math.floor(cz / 256)); let B = chunks.get(key); if (!B) chunks.set(key, B = new Buf());
       const st = b.s, tints = TINT[st] || TINT[1], col = b.r === "obelisk" ? [0.47, 0.47, 0.45] : tints[b.c % tints.length], seed = b.c;      // the monument is grey granite
-      const rh = b.rh || 0, base = b.m ? g1 + b.m : g0 - 0.6, top = g1 + b.h, eave = top - rh;
+      const roof = roofOf(b, Y, this.data.buildings), rh = b.rh || 0, base = b.m ? g1 + b.m : g0 - 0.6, top = g1 + b.h, eave = roof.eave;
       const solid = !b.m || b.m < 2.5, blank = b.r === "obelisk" || (st === 6 && b.c % 3 === 0) ? 0 : b.o ? 2 : 1;
       // an obelisk draws in as it rises
       const tp = b.r === "obelisk" ? 0.5 : 1, TX = i => cx + (X[i] - cx) * tp, TZ = i => cz + (Z[i] - cz) * tp;
@@ -257,17 +258,18 @@ export class City {
           if (prev) for (let i = 0; i < n; i++) { const j = (i + 1) % n; RB.quad(prev[i], prev[j], ring[j], ring[i], rc, STYLE_ROOF, seed, 0, uv, uv, uv, uv, X[i] + X[j] - 2 * cx, 0.6 + k, Z[i] + Z[j] - 2 * cz); }
           prev = ring;
         }
-      } else if (shape === "gabled" || shape === "hipped") {
+      } else if (roof.kind === "lean") {
+        // one slope from wall to wall, and the walls carried up to meet it
+        const at = i => [X[i], roof.at(X[i], Z[i]), Z[i]], pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(X[i], Z[i]));
+        for (const f of THREE.ShapeUtils.triangulateShape(pts, [])) B.tri(at(f[0]), at(f[1]), at(f[2]), rc, STYLE_ROOF, seed, 0, uv, uv, uv, 0, 1, 0);
+        for (let i = 0; i < n; i++) { const j = (i + 1) % n, l = Math.hypot(X[j] - X[i], Z[j] - Z[i]); if (l < 0.05) continue; B.quad(P(i), P(j), at(j), at(i), col, st, seed, 0, [0, eave - g1], [l, eave - g1], [l, at(j)[1] - g1], [0, at(i)[1] - g1], -(Z[j] - Z[i]) / l * sign, 0, (X[j] - X[i]) / l * sign); }
+      } else if (roof.kind === "ridge") {
         // a ridge along the long way of the building; every corner runs up to it
-        let ax = 1, az = 0, best = 0;
-        for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l > best) { best = l; ax = dx / l; az = dz / l; } }
-        let lo = Infinity, hi = -Infinity, wd = 0; const pr = i => (X[i] - cx) * ax + (Z[i] - cz) * az;
-        for (let i = 0; i < n; i++) { const q = pr(i); if (q < lo) lo = q; if (q > hi) hi = q; wd = Math.max(wd, Math.abs(-(X[i] - cx) * az + (Z[i] - cz) * ax)); }
-        const inset = shape === "hipped" ? Math.min(wd, (hi - lo) * 0.4) : 0, R = i => { const q = Math.max(lo + inset, Math.min(hi - inset, pr(i))); return [cx + ax * q, top, cz + az * q]; };
+        const R = roof.ridge;
         for (let i = 0; i < n; i++) { const j = (i + 1) % n, mx = (X[i] + X[j]) / 2 - cx, mz = (Z[i] + Z[j]) / 2 - cz; B.quad(P(i), P(j), R(j), R(i), rc, STYLE_ROOF, seed, 0, uv, uv, uv, uv, mx, 0.4, mz); }
       } else {
         // a flat roof sits below the top of its walls, which stand up round it as a parapet
-        const A = Math.abs(area) / 2, ry = b.h > 7 && st !== 4 ? top - 0.8 : top;
+        const A = Math.abs(area) / 2, ry = roof.deck;
         const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(X[i], Z[i]));
         for (const f of THREE.ShapeUtils.triangulateShape(pts, [])) B.tri([X[f[0]], ry, Z[f[0]]], [X[f[1]], ry, Z[f[1]]], [X[f[2]], ry, Z[f[2]]], rc, STYLE_ROOF, seed, 0, uv, uv, uv, 0, 1, 0);
         // what stands on it: plant rooms and air handlers, where there is room for them
@@ -278,7 +280,7 @@ export class City {
             const h1 = Math.sin(b.c * 12.9898 + k * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1), h2 = Math.sin(b.c * 39.3 + k * 11.1) * 24634.6, r2 = h2 - Math.floor(h2);
             const hx = Math.min(9, Math.max(1.6, R * (0.07 + 0.09 * r1))), hz = Math.min(9, Math.max(1.6, R * (0.07 + 0.09 * r2))), px = cx + (r1 - 0.5) * R * 0.4, pz = cz + (r2 - 0.5) * R * 0.4, ph = (b.h > 50 ? 4.5 : 1.6) + 2 * r1;
             if (![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(q => inPoly(px + q[0] * (hx + 1.2), pz + q[1] * (hz + 1.2)))) continue;
-            this.detail?.roof(px, ry + ph, pz);
+            this.detail?.roof(px, ry + ph, pz); this.boxes.push({ p: [px - hx, pz - hz, px + hx, pz - hz, px + hx, pz + hz, px - hx, pz + hz], bottom: ry, top: ry + ph });      // (Kestrel stands on them and climbs them)
             const c4 = [[px - hx, pz - hz], [px + hx, pz - hz], [px + hx, pz + hz], [px - hx, pz + hz]];
             for (let i = 0; i < 4; i++) { const a = c4[i], d = c4[(i + 1) % 4]; B.quad([a[0], ry, a[1]], [d[0], ry, d[1]], [d[0], ry + ph, d[1]], [a[0], ry + ph, a[1]], pc, STYLE_ROOF, seed, 0, uv, uv, uv, uv, (a[0] + d[0]) / 2 - px, 0, (a[1] + d[1]) / 2 - pz); }
             B.quad([c4[0][0], ry + ph, c4[0][1]], [c4[1][0], ry + ph, c4[1][1]], [c4[2][0], ry + ph, c4[2][1]], [c4[3][0], ry + ph, c4[3][1]], pc, STYLE_ROOF, seed, 0, uv, uv, uv, uv, 0, 1, 0);
@@ -678,7 +680,7 @@ export class City {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(p), 3));
     const mat = new THREE.MeshBasicMaterial({ color: 0xffb02e, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); this.mats.push(mat);
-    const m = new THREE.Mesh(g, mat); m.renderOrder = 2; this.group.add(m);
+    const m = this.arrows = new THREE.Mesh(g, mat); m.renderOrder = 2; this.group.add(m);
     if (D.line !== "brick") return;
     // the Freedom Trail's own mark: a line of red brick set in the ground from end to end
     const q = [], uv = []; let pl = null, pr = null, ps = 0;

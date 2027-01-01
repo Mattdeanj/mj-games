@@ -3,10 +3,10 @@
 // It has to keep every rig on the road, and not by crawling. Ends "Braking line check passed."
 import { loadWorld, makeRig } from "./harness.mjs";
 import { BrakeLine, BrakeHelp, POINTS } from "../js/brake-line.js";
-const trails = (process.argv[2] || "k7,k6,k1,k5").split(","), rigs = (process.argv[3] || "jeep-wrangler-jl,ford-f150-raptor-r,unimog,porsche-gt3-rs").split(",");
+const trails = (process.argv[2] || "k7,k6,k1,k5,k11").split(","), rigs = (process.argv[3] || "jeep-wrangler-jl,ford-f150-raptor-r,unimog,porsche-gt3-rs").split(",");
 const DT = 1 / 60, MPH = 0.44704; let bad = 0;
 const check = (ok, t) => { if (!ok) bad++; console.log((ok ? "ok   " : "FAIL ") + t); };
-const least = { k7: [34, 27], k6: [36, 27], k1: [45, 36], k5: [32, 25] };      // mph on average: a rig, and the Unimog
+const least = { k7: [34, 27], k6: [36, 27], k1: [45, 36], k5: [32, 25], k11: [44, 30] };      // mph on average: a rig, and the Unimog
 for (const id of trails) {
   const w = await loadWorld(id), top = 40;
   for (const rig of rigs) {
