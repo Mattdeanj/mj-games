@@ -687,3 +687,4 @@ Matt, 01:24 and 01:47 Denver: everything built tonight goes live in one push onc
 To know about the push with 200 in it: the site build packs the trail data and takes 1.5 to 4 minutes, and the trail files on the site are no longer plain PNGs.
 A page opened before the push, or opened on a very slow signal by its older saved list, cannot read a trail it has not saved yet; opening the game again puts it right.
 The packed files come out of zlib, so another Node version may give other fingerprints than a build made here: compare with the same Node, or unpack.
+- **The DB5's Oil and Smoke buttons with Kid controls** still read the old timers after 197, so they never showed that they were at work. They do again, and `tests/kid-moves.mjs` knows a laid mine.
