@@ -7,6 +7,8 @@ const clamp = (x, a, b) => max(a, min(b, x));
 export function cycleLength(speed) {
   return Math.max(.9,speed/Math.min(2.28,.98+.135*speed));
 }
+// How far the middle of the body hangs from a wall: palms and soles just touch it.
+const GRIP=.415;
 export class Slinger {
   constructor(veh) {
     this.veh = veh;
@@ -18,7 +20,7 @@ export class Slinger {
     this.jump = this.grace = this.buffer = this.land = this.flip = this.cool = 0;
     this.ride=this.vault=null;this.roof=[0,0,0];this.punch=this.launchPower=0;
     this.throwTime=this.kick=this.hurt=this.fire=0;
-    this.events = []; this.web = [null,null]; this.wall = null; this.charge = 0;
+    this.events = []; this.web = [null,null]; this.wall = null; this.gap=GRIP; this.charge = 0;
     this.free=0; this.held=[0,0]; this.pressure=[0,0]; this.pushOff=0; this.dodging=false; this.lock=0; this.wait=0; this.burst=0; this.scan=0; this.buffer=0;
   }
   stand() {}
@@ -40,20 +42,22 @@ export class Slinger {
       this.wall=this.cliff();
       return;
     }
+    const S=this.sites,lo=p[1]-.85,hi=p[1]+.75;
     let e=W.e;
     if(W.mantle) {
       W.mantle+=h/.42;
-      const t=min(1,W.mantle),r=.34-1.12*t*t*(3-2*t);
+      const t=min(1,W.mantle),r=GRIP-(GRIP+.78)*t*t*(3-2*t);
       p[0]=e.x+e.dx*W.k+r*e.nx;p[2]=e.z+e.dz*W.k+r*e.nz;
-      p[1]=e.block.top+b.cgH-.85*(1-t)**2;
-      if(t===1){this.wall=null;this.ground=true;}
+      p[1]=W.rim+(W.over-W.rim)*t*t+b.cgH-.85*(1-t)**2;
+      if(t===1){this.wall=null;this.ground=W.over>=W.rim;}
       return;
     }
     const dir=Math.sign(e.dz*e.nx-e.dx*e.nz);
     const step=-x*dir*3.7*h;
+    const was=[p[0],p[2],W.k];
     if(W.turn) {
       const t=W.turn;
-      t.a+=step*t.sign/.34;
+      t.a+=step*t.sign/GRIP;
       if(t.a>=Math.abs(t.angle)){W.e=t.to;W.k=t.sign>0?0:1;W.turn=null;}
       else if(t.a<0) W.turn=null;
       else {
@@ -64,16 +68,75 @@ export class Slinger {
       W.k+=step/e.L;
       if(W.k<0 || W.k>1) {
         const sign=W.k<0?-1:1,to=sign>0?e.next:e.prev;
-        W.k=sign>0?1:0;
-        W.turn={sign,to,a:0,angle:atan2(e.nx*to.nz-e.nz*to.nx,e.nx*to.nx+e.nz*to.nz)};
+        const on=this.onward(e,sign,lo,hi);
+        if(on){W.e=on.e;W.k=on.k;this.gap=on.gap;}
+        else {
+          W.k=sign>0?1:0;
+          W.turn={sign,to,a:0,angle:atan2(e.nx*to.nz-e.nz*to.nx,e.nx*to.nx+e.nz*to.nz)};
+        }
       }
     }
     e=W.e;
     if(!W.turn){W.nx=e.nx;W.nz=e.nz;}
-    p[0]=e.x+e.dx*W.k+.34*W.nx;p[2]=e.z+e.dz*W.k+.34*W.nz;
-    p[1]+=y*h*4.5;
-    if(p[1]>=e.block.top && y>0)W.mantle=.001;
-    else if(p[1]<=b.world.height(p[0],p[2])+b.cgH && y<0){this.wall=null;this.free=.25;}
+    const out=S.out(p[0],p[2],e,p[1])+GRIP;
+    this.gap+=clamp(out-this.gap,-3.2*h,3.2*h);
+    p[0]=e.x+e.dx*W.k+this.gap*W.nx;p[2]=e.z+e.dz*W.k+this.gap*W.nz;
+    // Something else stands in the way: another building, or the next wall
+    // of this one at an inside corner. Take hold of that wall instead.
+    const mx=p[0]-was[0],mz=p[2]-was[1],far=hypot(mx,mz);
+    if(far>1e-5) {
+      const q=(GRIP-.02)/far,hit=S.filled(p[0]+mx*q,p[2]+mz*q,lo,hi)||S.filled(p[0],p[2],lo,hi);
+      if(hit) {
+        const to=step && this.across(hit,mx/far,mz/far,lo,hi);
+        if(to){this.wall=to;this.gap=to.gap;return;}
+        p[0]=was[0];p[2]=was[1];W.k=was[2];
+        if(W.turn && W.turn.a<.05)W.turn=null;
+      }
+    }
+    // Slower past a balcony, while he swings out round it.
+    p[1]+=y*h*4.5*(this.gap<out-.15?.35:1);
+    const rim=S.rim(e,clamp(W.k,0,1));
+    if(y>0) {
+      const lid=S.filled(p[0],p[2],p[1]+.6,p[1]+.8);
+      if(lid && lid!==e.block)p[1]-=y*h*4.5;
+      else if(p[1]>=rim) {
+        const X=e.x+e.dx*W.k-.78*e.nx,Z=e.z+e.dz*W.k-.78*e.nz,over=S.floorAt(X,Z,rim);
+        const up=S.filled(X,Z,max(rim,over)+.3,rim+1.6,e.block);
+        if(!up){W.mantle=.001;W.rim=rim;W.over=over;W.turn=null;}
+        else {
+          const to=this.across(up,-e.nx,-e.nz,p[1]-.2,hi);
+          if(to){this.wall=to;this.gap=to.gap;}else p[1]=min(p[1],rim);
+        }
+      }
+    } else if(y<0) {
+      const below=S.filled(p[0],p[2],p[1]-b.cgH-.02,p[1]);
+      if(below && below.deck(p[0],p[2])<p[1]-.5){p[1]=below.deck(p[0],p[2])+b.cgH;this.wall=null;this.ground=true;this.free=.25;}
+      else if(p[1]<=b.world.height(p[0],p[2])+b.cgH || p[1]<e.block.bottom){this.wall=null;this.free=.25;}
+    }
+  }
+  // The wall next door that carries on in the same line, as in a row of houses.
+  onward(e,sign,lo,hi) {
+    const S=this.sites,{p}=this.veh,x=p[0]+sign*e.dx/e.L*.12,z=p[2]+sign*e.dz/e.L*.12;
+    for(const o of S.blocks||[]) {
+      if(o===e.block || x<o.x0-1 || x>o.x1+1 || z<o.z0-1 || z>o.z1+1 || o.bottom>lo)continue;
+      for(const f of o.edges) {
+        if(f.nx*e.nx+f.nz*e.nz<.9)continue;
+        const X=x-f.x,Z=z-f.z,gap=X*f.nx+Z*f.nz,k=(X*f.dx+Z*f.dz)/(f.L*f.L);
+        if(k>=0 && k<=1 && gap>.1 && gap<GRIP+.45 && S.rim(f,k)>hi-.5 && !S.filled(f.x+f.dx*k+f.nx*GRIP,f.z+f.dz*k+f.nz*GRIP,lo,hi))return {e:f,k,gap};
+      }
+    }
+  }
+  // A wall of this block that faces someone coming along (mx,mz), within arm's reach.
+  across(block,mx,mz,lo,hi) {
+    const S=this.sites,{p}=this.veh;let best;
+    for(const f of block.edges) {
+      if(f.nx*mx+f.nz*mz>-.3)continue;
+      const X=p[0]-f.x,Z=p[2]-f.z,gap=X*f.nx+Z*f.nz,k=clamp((X*f.dx+Z*f.dz)/(f.L*f.L),0,1);
+      const x=f.x+f.dx*k+f.nx*GRIP,z=f.z+f.dz*k+f.nz*GRIP,d=hypot(x-p[0],z-p[2]);
+      if(gap<-.3 || d>1.3 || best && d>=best.d || S.rim(f,k)<lo+.6 || S.filled(x,z,lo,hi))continue;
+      best={e:f,k,nx:f.nx,nz:f.nz,gap:max(.2,min(gap,GRIP+.9)),d};
+    }
+    return best;
   }
   cliff() {
     const b=this.veh,[x,,z]=b.p,w=b.world;
@@ -84,21 +147,41 @@ export class Slinger {
   }
   surface(floor,dx,dz) {
     const b=this.veh,{p,v}=b;
-    for(const block of this.sites.blocks||[]) {
-      if(p[1]+.7<block.bottom)continue;
-      if(p[1]-b.cgH>=block.top-.24) {
-        if(inside(block,p[0],p[2]))floor=max(floor,block.top+b.cgH);
+    const S=this.sites,feet=p[1]-b.cgH;
+    for(const block of S.blocks||[]) {
+      if(p[1]+.7<block.bottom || p[0]<block.x0-.5 || p[0]>block.x1+.5 || p[2]<block.z0-.5 || p[2]>block.z1+.5)continue;
+      const within=inside(block,p[0],p[2]),deck=within?block.deck(p[0],p[2]):0;
+      if(within && feet>=deck-.5) {
+        floor=max(floor,deck+b.cgH);
+        if(block.parapet==null || feet>=block.top+.6)continue;
+        // The low wall round a flat roof: stand on it, or hop over it.
+        for(const e of block.edges) {
+          const x=p[0]-e.x,z=p[2]-e.z,d=-(x*e.nx+z*e.nz),k=(x*e.dx+z*e.dz)/(e.L*e.L);
+          if(d<0 || d>.36 || k<0 || k>1)continue;
+          if(feet>=block.top-.06){if(d<.3)floor=max(floor,block.top+b.cgH);continue;}
+          const away=v[0]*e.nx+v[2]*e.nz;
+          if(away>.2){
+            if(this.ground)v[1]=5.9;
+            p[0]-=(.36-d)*e.nx;p[2]-=(.36-d)*e.nz;v[0]-=away*e.nx;v[2]-=away*e.nz;
+          }
+        }
         continue;
       }
+      if(feet>=block.peak-.24)continue;
       for(const e of block.edges) {
         const x=p[0]-e.x,z=p[2]-e.z,d=x*e.nx+z*e.nz;
-        if(d<-.04 || d>.34)continue;
+        if(d<(within?-1.2:-.04) || d>GRIP)continue;
         const k=(x*e.dx+z*e.dz)/(e.L*e.L);
         if(k<0 || k>1)continue;
+        const rim=S.rim(e,k);
+        if(feet>=rim-.24)continue;
+        // Part of this wall is inside the building next door: that one stops him.
+        const X=e.x+e.dx*k+e.nx*GRIP,Z=e.z+e.dz*k+e.nz*GRIP;
+        if(S.filled(X,Z,feet+.3,p[1]+.6))continue;
         const speed=v[0]*e.nx+v[2]*e.nz;
-        p[0]+=(.34-d)*e.nx;p[2]+=(.34-d)*e.nz;
-        if(this.free<=0 && (speed<-.4 || dx*e.nx+dz*e.nz<-.2 || this.web.some(Boolean))) {
-          this.wall={e,k,nx:e.nx,nz:e.nz}; this.web.fill(null);this.charge=0;v.fill(0);
+        p[0]+=(GRIP-d)*e.nx;p[2]+=(GRIP-d)*e.nz;
+        if(this.free<=0 && !this.brace && rim>feet+1.5 && (speed<-.4 || dx*e.nx+dz*e.nz<-.2 || this.web.some(Boolean))) {
+          this.wall={e,k,nx:e.nx,nz:e.nz};this.gap=GRIP;this.web.fill(null);this.charge=0;v.fill(0);
           this.emit("grip",.3);return -Infinity;
         }
         if(speed<0){v[0]-=speed*e.nx;v[2]-=speed*e.nz;}
