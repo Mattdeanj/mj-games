@@ -9,7 +9,7 @@ import { costars } from "./co-stars.js";
 import { arenaOf, ARENAS, gameOf, GAMES } from "./derby-picks.js";
 import { DERBY_LEVELS } from "./derby-core.js";
 import { JOBS } from "./heist-jobs.js";
-import { friendsScreen, heistSave, jobs, plan, planned, start, stash, wallScreen, warmTown } from "./heist-menu.js";
+import { friendsScreen, heistSave, jobs, plan, planned, spendScreen, start, stash, wallScreen, warmTown } from "./heist-menu.js";
 import { CITIES, money } from "./heist.js";
 import { DOORS } from "./heist-ways.js";
 import { lootOf } from "./hideout-set.js";
@@ -60,7 +60,7 @@ function heists(app) {
   const S = app.save, H = heistSave(app), j = planned(H), best = j.best, n = Object.keys(H.best).filter(k => !k.endsWith(":big")).length, towns = Object.entries(CITIES).filter(([id]) => app.catalog.trails.some(t => t.id === id && t.built)), to = (id, name) => ["free", name, "No police, no clock", () => { app.mode = ""; app.cruise = true; app.trip = null; app.drive(id); }], race = (id, name) => ["race", "Race " + name, "Through the streets against the others", () => { app.mode = "race"; app.trip = null; app.drive(id); }];
   return {
     drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === H.city)), kicker: best ? "Your best: " + money(best.gold) : "Up to " + money(j.pay), name: j.name, sub: CITIES[H.city].name + " · " + POLICE_LEVELS[H.level].name.toLowerCase() + " · " + DOORS[H.plan.door].name.toLowerCase(), go: "Go", fn: () => start(app) },
-    spots: [["board", "Jobs", j.name, () => jobs(app)], ["plan", "Plan it", "Ways in, ways out, gadgets, crew", () => plan(app)], ["wanted", "Wanted", n ? n + " of " + Object.keys(CITIES).length * Object.keys(JOBS).length + " jobs done" : "Nobody knows you yet", () => wallScreen(app)], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("heist", () => app.home())],
+    spots: [["board", "Jobs", j.name, () => jobs(app)], ["plan", "Plan it", "Ways in, ways out, gadgets, crew", () => plan(app)], ["wanted", "Wanted", n ? n + " of " + Object.keys(CITIES).length * Object.keys(JOBS).length + " jobs done" : "Nobody knows you yet", () => wallScreen(app)], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("heist", () => app.home())], ["spend", "Spend it", "Things for the hideout", () => spendScreen(app)],
       ["friends", "Friends", "One crew, or cops and robbers", () => friendsScreen(app)]],
     more: [...towns.map(([id, c]) => to(id, "Cruise " + c.name)), ...towns.map(([id, c]) => race(id, c.name)),
       ["hunted", "Hunted", "Night in the Amazon, with a T-Rex after you", () => app.huntScreen()]], moreName: "More ways to play"
@@ -113,7 +113,7 @@ export function openEvent(app, place, warm) {
   const tap = (x, y) => { let best = null, d = 74; for (const b of spots) { const [a, c] = view.toScreen(view.marks[b.dataset.id]), e = Math.hypot(a - x, c - y); if (e < d) { d = e; best = b; } } if (best) best.click(); };
 
   // ---- the picture
-  const scene = [loot ? [lootOf(loot.total), loot.job, loot.posters].join(",") : "", rig.id, ids.join("+"), company.map(c => c.rig.id).join("+"), mud ? Math.round(mud.m * 9) + "." + Math.round(mud.d * 9) : ""].join("|"), keyOf = () => [scene, low ? "low" : "", shape(), LOOK].join("|");
+  const scene = [loot ? [lootOf(loot.total), loot.job, loot.posters, ...loot.things].join(",") : "", rig.id, ids.join("+"), company.map(c => c.rig.id).join("+"), mud ? Math.round(mud.m * 9) + "." + Math.round(mud.d * 9) : ""].join("|"), keyOf = () => [scene, low ? "low" : "", shape(), LOOK].join("|");
   const here = () => pic.isConnected && app.place === place, calls = { clear, onmarks: put, ontap: tap }; let run = 0;
   const wait = (test, ms) => new Promise(done => { const t0 = performance.now(), look = () => { if (test()) return done(true); if (!here() || performance.now() - t0 > ms) return done(false); setTimeout(look, 60); }; look(); });
   const start = async () => {

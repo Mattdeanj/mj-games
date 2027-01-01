@@ -20,7 +20,7 @@ const at = page => page.evaluate(() => [__rh.place, document.querySelector(".pla
 const shot = (page, n) => SHOT ? page.screenshot({ path: SHOT + "/menus-" + n + ".png" }) : null;
 // never two of the same beside each other, whatever you drive (js/co-stars.js)
 for (const p of ["race", "derby", "heist"]) for (const c of [...costars(p, "ford-bronco").map(c => c.rig.id), "m1-abrams", "tumbler", "toyota-supra-mk4"]) { const L = costars(p, c).map(q => q.rig.id); assert.ok(!L.includes(c) && new Set(L).size === costars(p, "").length, p + " in a " + c + ": " + L); }
-const SPOTS = { race: ["Tracks", "Opponents", "Garage", "Friends", "Records"], derby: ["Arena", "Ways to win", "Opponents", "Garage", "Friends"], heist: ["Jobs", "Plan it", "Wanted", "Garage", "Friends"] };
+const SPOTS = { race: ["Tracks", "Opponents", "Garage", "Friends", "Records"], derby: ["Arena", "Ways to win", "Opponents", "Garage", "Friends"], heist: ["Jobs", "Plan it", "Wanted", "Garage", "Spend it", "Friends"] };
 const looks = (view, w, h, touch) => async () => {
   const page = await open(w, h, touch, "medium"), say = t => view + ": " + t; for (const p of ["race", "derby", "heist"]) {
     await page.hit(page.locator('.place[data-place="' + p + '"]')); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".spot b")].map(b => b.textContent)), SPOTS[p]); assert.deepEqual(await keys(page), [], say(p + " keys before the picture")); await ready(page, p); assert.deepEqual(await keys(page), [], say(p + " keys")); await shot(page, view + "-" + p);
