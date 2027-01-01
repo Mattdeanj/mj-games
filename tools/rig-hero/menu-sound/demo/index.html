@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Rig Hero menu music</title>
+<meta name="claude:search" content="A listening page for Rig Hero menu music. Tap Crawling, Racing or Demolition to hear the music change from one game menu to the next, and choose between three racing tunes, three demolition tunes and three kinds of transition. Dark night scenes of a camp, a start grid and a scrapyard. Also a soundboard or music demo player.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#17130f;color:#f4ece0;font:16px/1.5 Barlow,system-ui,sans-serif;color-scheme:dark;overflow-x:clip;--a:#f0a04b}
+body[data-p=race]{--a:#5fd0e6}body[data-p=derby]{--a:#ff7350}
+main{max-width:1000px;margin:auto}
+h1,h2,b,#tabs button{font-family:"Barlow Condensed",Impact,sans-serif}
+h1{font-size:clamp(32px,7vw,46px);line-height:1.05;margin:0}h2{font-size:25px;line-height:1.1;margin:0 0 10px}
+header{padding:20px 16px 14px}header p{margin:6px 0 0;max-width:62ch;color:#cfc3b2}
+#stage{position:relative;aspect-ratio:5/4;max-height:56vh;width:100%;overflow:hidden;background:#0d0b0a}
+#stage svg{position:absolute;inset:0;width:100%;height:calc(100% - 44px);opacity:0;transition:opacity .35s}#stage svg.on{opacity:1}
+#say{position:absolute;left:16px;right:16px;bottom:78px;font-size:17px;font-weight:600;text-shadow:0 1px 6px #000,0 0 2px #000}
+#tabs{position:absolute;left:10px;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#tabs button{min-height:56px;border-radius:9px;background:#2b2520;font-size:clamp(18px,5vw,24px);font-weight:700;box-shadow:inset 0 1px #51473d,0 3px #0b0908}
+#tabs button[aria-pressed=true]{background:var(--a);color:#17100a;box-shadow:inset 0 1px #fff8,0 3px #0b0908}
+section{padding:22px 16px 4px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:8px}
+.row button{display:block;text-align:left;padding:12px 14px;min-height:64px;border-radius:9px;background:#26201b}
+.row b{display:block;font-size:21px;line-height:1.15}.row span{color:#cfc3b2}
+.row button[aria-pressed=true]{background:#463a2e;box-shadow:inset 0 0 0 2px var(--a)}.row button[aria-pressed=true] span{color:#efe4d3}
+#end{padding:22px 16px 40px}#end p{margin:0 0 12px;max-width:62ch}#off{min-height:48px;padding:0 20px;border-radius:9px;background:#2b2520;font-weight:600}
+#pick{font:600 22px/1.25 "Barlow Condensed",Impact,sans-serif}
+@media(prefers-reduced-motion:reduce){#stage svg{transition:none}}
+</style></head><body data-p="crawl"><main>
+<header><h1>Rig Hero menu music</h1><p>Tap a menu to hear the change. Tap a tune or a change below to swap it in.</p></header>
+<div id="stage">
+<svg data-s="crawl" class="on" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="n" x2="0" y2="1"><stop stop-color="#1d2440"/><stop offset="1" stop-color="#a65a3c"/></linearGradient><radialGradient id="f"><stop stop-color="#ffc36b"/><stop offset="1" stop-color="#ff8a3000"/></radialGradient></defs><path fill="url(#n)" d="M0 0h800v340H0z"/><g fill="#fff3da"><circle cx="90" cy="60" r="2"/><circle cx="210" cy="110" r="1.6"/><circle cx="330" cy="40" r="2"/><circle cx="470" cy="90" r="1.5"/><circle cx="600" cy="50" r="2"/><circle cx="720" cy="120" r="1.7"/></g><path fill="#6b3b36" d="M0 300V210l60-6 12-54h130l16 52 90 10 40 88zM480 300l26-96 34-6 8-60h120l14 64 118 20v78z"/><path fill="#3a2422" d="M0 290q200-36 400-6t400-10v226H0z"/><circle class="glow" cx="300" cy="345" r="150" fill="url(#f)"/><path fill="#ff9d3c" d="M300 300q30 34 12 58h-36q-14-26 10-36 2-12 14-22z"/><path stroke="#1d1110" stroke-width="9" stroke-linecap="round" d="m264 364 70-10m-68-8 68 20"/><g><path fill="#4f6a3f" d="M470 290h66l20-46h92l16 46h32v46H470z"/><path fill="#20180f" d="m546 290 16-36h36v36zm60 0v-36h36l12 36z"/><path fill="#2f4127" d="M470 322h226v16H470z"/><circle cx="520" cy="346" r="32" fill="#14100e"/><circle cx="650" cy="346" r="32" fill="#14100e"/><circle cx="520" cy="346" r="13" fill="#8b8379"/><circle cx="650" cy="346" r="13" fill="#8b8379"/><circle cx="474" cy="300" r="7" fill="#ffe9b0"/></g></svg>
+<svg data-s="race" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="r" x2="0" y2="1"><stop stop-color="#07131d"/><stop offset="1" stop-color="#1c4355"/></linearGradient></defs><path fill="url(#r)" d="M0 0h800v300H0z"/><path fill="#0c1c26" d="M0 210h800v90H0z"/><g class="glow" fill="#d9f6ff"><path opacity=".16" d="M90 70 0 320h260L130 70zM670 70 540 320h260L710 70z"/><path d="M78 56h64v18H78zM658 56h64v18h-64z"/></g><path fill="#24343d" d="M104 74h10v226h-10zM686 74h10v226h-10zM190 96h420v14H190z"/><path fill="#10181d" d="M290 84h220v64H290z"/><g id="lights" fill="#3a1512"><circle cx="328" cy="116" r="20"/><circle cx="376" cy="116" r="20"/><circle cx="424" cy="116" r="20"/><circle cx="472" cy="116" r="20" fill="#123a1f"/></g><path fill="#2a3136" d="M330 270h140l330 230H0z"/><path fill="#e9eef0" d="M394 290h12l6 34h-24zm-10 56h32l12 80h-56z"/><g><path fill="#c8342c" d="m190 372 22-40q6-10 20-10h100q14 0 20 10l22 40v42H190z"/><path fill="#0d1519" d="m222 360 14-26h92l14 26z"/><path fill="#8e1f1b" d="M190 394h184v22H190z"/><path fill="#111" d="M196 410h38v26h-38zm134 0h38v26h-38z"/><path fill="#ffb0a0" d="M198 374h40v10h-40zm128 0h40v10h-40zM196 310h172v8H196z"/></g><g><path fill="#e2b93a" d="m470 332 17-31q5-8 16-8h78q11 0 16 8l17 31v33H470z"/><path fill="#0d1519" d="m495 322 11-20h72l11 20z"/><path fill="#111" d="M475 361h30v20h-30zm104 0h30v20h-30z"/><path fill="#ffb0a0" d="M476 334h31v8h-31zm101 0h31v8h-31z"/></g></svg>
+<svg data-s="derby" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="d" x2="0" y2="1"><stop stop-color="#3a1c2a"/><stop offset="1" stop-color="#e0603a"/></linearGradient></defs><path fill="url(#d)" d="M0 0h800v330H0z"/><circle class="glow" cx="560" cy="270" r="66" fill="#ffc27a"/><path fill="#3b2230" d="M560 330V70h16v260zM430 78h300l40 20H430zM444 98h6v70h-6z"/><path fill="#2a1822" d="M424 168h46l10 26h-66z"/><g><path fill="#7d4a3a" d="M30 290h210v40H30z"/><path fill="#4d6b73" d="m44 250 190-8 8 46H36z"/><path fill="#a08a3e" d="m30 208 196 4 6 32-196 8z"/><path fill="#8c3a31" d="m52 170 168-4 10 42-184 2z"/><path fill="#221419" d="M64 262h60v12H64zm84-2h64v12h-64zM60 220h70v12H60zm90 2h54v12h-54zM74 180h56v12H74zm76-2h50v12h-50z"/></g><path fill="#4a2a22" d="M0 326q400-20 800 0v174H0z"/><path fill="#35201b" d="M0 380q300-26 520 6t280-14v128H0z"/><g transform="rotate(-5 470 370)"><path fill="#d98a2b" d="M330 350h50l34-46h120l30 46h58v56H330z"/><path fill="#1e1316" d="m398 350 24-34h46v34zm82 0v-34h46l20 34z"/><path fill="#9c5a1c" d="M330 384h292v22H330z"/><path fill="#1e1316" d="m560 352 22 10-10 12 24 8-40 2 8-12-18-6z"/><text x="455" y="398" text-anchor="middle" font-family="Barlow Condensed,Impact" font-weight="700" font-size="46" fill="#fff1dc">13</text><circle cx="388" cy="410" r="30" fill="#140d0d"/><circle cx="566" cy="410" r="30" fill="#140d0d"/><circle cx="388" cy="410" r="12" fill="#7c726c"/><circle cx="566" cy="410" r="12" fill="#7c726c"/></g><g fill="#e6c9b0" opacity=".45"><circle cx="630" cy="330" r="18"/><circle cx="654" cy="302" r="25"/><circle cx="690" cy="262" r="34"/></g></svg>
+<div id="say" role="status">Tap Crawling to start</div>
+<div id="tabs"><button data-p="crawl" aria-pressed="false">Crawling</button><button data-p="race" aria-pressed="false">Racing</button><button data-p="derby" aria-pressed="false">Demolition</button></div></div>
+<section><h2>Racing tune</h2><div class="row" id="race"></div></section>
+<section><h2>Demolition tune</h2><div class="row" id="derby"></div></section>
+<section><h2>The change between menus</h2><div class="row" id="way"></div></section>
+<div id="end"><p>Your mix right now: <br><span id="pick"></span></p><p>If you hear nothing on an iPhone, turn off silent mode.</p><button id="off">Stop the music</button></div>
+</main><script src="mix.js"></script><script>
+{
+const $ = i => document.getElementById(i), NAME = { crawl: "Crawling", race: "Racing", derby: "Demolition" };
+const LIST = {
+  race: [["getaway", "1. Getaway", "Surf guitar running from the law, with two trumpets"], ["nightgrid", "2. Night Grid", "Eighties synths and a big lead over a city at night"], ["hotlap", "3. Hot Lap", "Seventies car chase: funk bass, wah guitar, horns"]],
+  derby: [["stomp", "1. Junkyard Stomp", "Boots, chains, fuzz guitar and a crowd shouting hey"], ["crusher", "2. Crusher", "Heavy metal, two guitars in harmony, a slow breakdown"], ["fair", "3. Crooked Fair", "A bent fairground organ, until the band crashes in"]],
+  way: [["event", "A. Sound of the place", "Start lights and a launch, a crash, an engine dying and a whistle"], ["fill", "B. The new band cuts in", "On the beat, playing the crawling theme's first five notes its own way"], ["radio", "C. Turn the radio dial", "Static, a slip of another station, then the new tune"]] };
+const pick = { race: "getaway", derby: "stomp", way: "event" }; let ctx, deck, place = null, ask = 0; const got = new Map();
+const draw = () => { for (const k in LIST) $(k).innerHTML = LIST[k].map(([id, n, t]) => `<button id="${k}-${id}" data-k="${k}" data-id="${id}" aria-pressed="${pick[k] === id}"><b>${n}</b><span>${t}</span></button>`).join("");
+  const n = k => LIST[k].find(x => x[0] === pick[k])[1]; $("pick").textContent = `Racing ${n("race")}, Demolition ${n("derby")}, change ${n("way")}`; };
+const tuneOf = p => p === "crawl" ? "trail" : pick[p];
+// 32,000 samples a second, and only the tunes in the mix kept: decoded music is large and a phone's memory is not.
+const load = n => { if (!got.has(n)) got.set(n, fetch(`sound/${n}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => new OfflineAudioContext(2, 1, 32000).decodeAudioData(b)).catch(e => { got.delete(n); throw e; })); return got.get(n); };
+const tidy = () => { const keep = ["trail", pick.race, pick.derby, place && tuneOf(place)]; for (const n of got.keys()) if (n in TUNES && !keep.includes(n)) got.delete(n); };
+const ahead = () => { const all = ["trail", pick.race, pick.derby, ...["crawl", "race", "derby"].map(p => changeFile(pick.way, p, tuneOf(p)))]; return all.reduce((q, n) => q.then(() => load(n)).catch(() => {}), Promise.resolve()); };
+const wake = () => { if (!ctx) { try { navigator.audioSession.type = "playback"; } catch (e) { /* not an iPhone */ } ctx = new (window.AudioContext || window.webkitAudioContext)(); deck = new Deck(ctx, ctx.destination); } if (ctx.state !== "running") ctx.resume(); };
+const show = p => { place = p; document.body.dataset.p = p; document.querySelectorAll("#stage svg").forEach(s => s.classList.toggle("on", s.dataset.s === p)); document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === p)); };
+const title = p => p === "crawl" ? "Outlaw, the theme you have now" : LIST[p].find(x => x[0] === pick[p])[1].slice(3);
+async function go(p, straight) {
+  wake(); const mine = ++ask, tune = tuneOf(p), from = deck.now && !straight; show(p); $("say").textContent = got.has(tune) ? title(p) : "Loading " + title(p);
+  try {
+    const other = p === "race" ? pick.derby : p === "derby" ? pick.race : pick.race, [b, s, o] = await Promise.all([load(tune), from ? load(changeFile(pick.way, p, tune)) : null, from && pick.way === "radio" ? load(other) : null]); if (mine !== ask) return;
+    if (from) { const at = deck.change(pick.way, p, tune, b, s, o); if (p === "race" && pick.way === "event") lights(at - HIT.event_race); } else deck.play(b, tune);
+    $("say").textContent = title(p); tidy(); ahead();
+  } catch (e) { if (mine === ask) $("say").textContent = "That tune did not load. Tap again."; console.warn(e); }
+}
+const lights = t => [0, .4, .8, 1.2].forEach((d, i) => setTimeout(() => { const L = $("lights").children; if (i < 3) L[i].setAttribute("fill", "#ff4030"); else { for (let j = 0; j < 3; j++) L[j].removeAttribute("fill"); L[3].setAttribute("fill", "#3dff7c"); setTimeout(() => L[3].setAttribute("fill", "#123a1f"), 1500); } }, Math.max(0, (t + d - ctx.currentTime) * 1000)));
+document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => { if (b.dataset.p !== place || !deck || !deck.now) go(b.dataset.p); }));
+document.addEventListener("click", e => { const b = e.target.closest(".row button"); if (!b) return; const { k, id } = b.dataset; pick[k] = id; draw(); $(`${k}-${id}`).focus({ preventScroll: true });
+  if (k !== "way") go(k, place === k || !place); else if (deck && deck.now) go(place === "crawl" ? "race" : place === "race" ? "derby" : "crawl"); else { wake(); ahead(); } });
+$("off").addEventListener("click", () => { ask++; if (deck) deck.stop(); $("say").textContent = "Stopped. Tap a menu to start."; });
+document.addEventListener("visibilitychange", () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
+draw();
+}
+</script></body></html>
