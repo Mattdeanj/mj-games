@@ -1083,4 +1083,4 @@ button.side-key { appearance: none; min-height: 44px; cursor: pointer; touch-act
 .touch .pause, .touch .fullk, .touch .acts-fold, .touch .d-hide { position: relative; }
 .touch .pause::after, .touch .fullk::after, .touch .acts-fold::after, .touch .d-hide::after { content: ""; position: absolute; }
 .touch .pause::after { inset: -8px -4px -6px -6px; } .touch .fullk::after { inset: -8px -8px -6px -4px; }
-.touch .acts-fold::after { inset: -4px -8px -10px -3px; } .touch .d-hide::after { inset: -2px -14px -2px 0; }
+.touch .acts-fold::after { inset: -4px -8px -9px -3px; } @media (orientation: landscape) { .touch .acts-fold::after { inset: -11px -8px -2px -3px; } } .touch .d-hide::after { inset: -2px -14px -2px 0; }
