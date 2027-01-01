@@ -35,7 +35,7 @@ export function movesOf(g) {
   if (g.rig.jet && !g.derby) L.push(g.pod ? { id: "back", name: "Car", down: () => g.resetTumbler() } : { id: "eject", name: "Bike", down: () => g.ejectPod() });
   if (G && !g.heat) {
     const armed = new Set(K ? K.list.map(w => w.id) : []), has = id => G.list.some(q => q[0] === id) && !armed.has(id);
-    for (const [id, name] of [["seat", "Eject"], ["smoke", "Smoke"], ["oil", "Oil"], ["slash", "Slash"], ["grapple", "Grapple"]]) if (has(id)) L.push({ id, name, down: () => G.use(id), state: () => ({ wait: id === "seat" ? !!G.seat : id === "oil" ? G.oilT > 0 : id === "smoke" ? G.smokeT > 0 : false, on: !!G.on[id] }) });
+    for (const [id, name] of [["seat", "Eject"], ["smoke", "Smoke"], ["oil", "Oil"], ["slash", "Slash"], ["grapple", "Grapple"]]) if (has(id)) L.push({ id, name, down: () => G.use(id), state: () => ({ wait: id === "seat" ? !!G.seat : id === "oil" ? G.tail.oil > 0 : id === "smoke" ? G.tail.smoke > 0 : false, on: !!G.on[id] }) });
     if (has("jump")) { let n = 0; L.push({ id: "jump", name: "Jump", down: () => G.use("jump") }, { id: "trick", name: "Trick", down: () => { const m = v.man, a = v.v[1]; G.use(TRICKS[n]); if (v.man !== m || v.man && v.man.ang === 0 || v.v[1] !== a) n = (n + 1) % TRICKS.length; } }); }      // (a different one each time)
     if (G.time) L.push({ id: "time", name: "Time", down: () => G.leapNow(), state: () => ({ wait: !!G.tj && G.tj.state !== "idle" }) });
   }

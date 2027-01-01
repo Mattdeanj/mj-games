@@ -333,7 +333,7 @@ export class Hud {
     this.tires.setAttribute("aria-label", label);
     this.axF.classList.toggle("on", v.frontLock); this.axR.classList.toggle("on", v.rearLock);
     { const on = !!v.absOn; if (on !== this._absOn) { this._absOn = on; this.abs.classList.toggle("on", on); } }
-    const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? SURFACES[sf.surf].name + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : v.man && v.man.hover ? (v.man.cut ? "Free fall · " : "Flying · ") + (km ? Math.round(v.man.alt) + " m" : Math.round(v.man.alt * 3.281) + " ft") : v.tracks && v.tracks.swims ? "Deep water" : "Airborne";
+    const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? (sf.surf === 8 && this.g.play && this.g.play.paved || SURFACES[sf.surf].name) + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : v.man && v.man.hover ? (v.man.cut ? "Free fall · " : "Flying · ") + (km ? Math.round(v.man.alt) + " m" : Math.round(v.man.alt * 3.281) + " ft") : v.tracks && v.tracks.swims ? "Deep water" : "Airborne";
     if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) this.hint.classList.remove("show"); }
   }
   // What an animal is doing, in a word (where a rig has its drive).

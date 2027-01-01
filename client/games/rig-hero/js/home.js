@@ -25,6 +25,7 @@ function waysToPlay(app, places, states) {
   const go = fn => () => { app.closeSheet(); fn(); }, grid = el("div", "ways");
   grid.append(tile("jobs", "Recovery jobs", "Pull stuck rigs out for a score", go(() => { app.mode = "jobs"; app.pickTrail(states()); })),
     tile("hunted", "Hunted", "Night in the Amazon, with a T-Rex after you", go(() => app.huntScreen())),
+    tile("castle", "Kingdom of Rosemere", "A castle, a joust, a maze and a dragon", go(() => { app.mode = ""; app.drive("p3"); })),
     ...(places ? [tile("tracks", "Other places", "Sand dunes, the Amazon, Antarctica and more", go(() => app.pickTrail("TRK", true)))] : []));
   const nodes = [el("h2", null, "Ways to play"), grid];
   if (!window.RH_STANDALONE) {      // the other MJ Games

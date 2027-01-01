@@ -307,7 +307,7 @@ export class Race {
     const g = this.g, cam = g.camera.position, L = this._seen || (this._seen = []); L.length = 0;
     for (const r of this.cars) { const v = r.veh, d = r.cd = Math.hypot(v.p[0] - cam.x, v.p[2] - cam.z); if (d < SEEN && !r.away) L.push(r); else { this._show(r, 0); r.tag.visible = false; } }
     // While the lights run, one rival a frame has its full model's shaders made ready, or the first time it came near you the picture would stop for them.
-    if (this.state === "lights" && (this._warm || 0) < this.cars.length) { const r = this.cars[this._warm || 0]; this._warm = (this._warm || 0) + 1; if (r.far && r.how !== 2) { r.model.root.updateMatrixWorld(true); r.grime._scan(); g.renderer.compile(r.model.root, g.camera, g.scene); } }
+    if (this.state === "lights" && (this._warm || 0) < this.cars.length) { const r = this.cars[this._warm || 0]; this._warm = (this._warm || 0) + 1; if (r.far && r.how !== 2) { r.model.root.updateMatrixWorld(true); r.grime._scan(); g._ask(r.model.root); } }
     L.sort((a, b) => a.cd - b.cd); const T = [];
     for (let i = 0; i < L.length; i++) {
       const r = L[i], v = r.veh, d = r.cd; this._show(r, !r.far || i < FULL[0] && d < FULL[1] * (r.full ? 1.15 : 1) ? 2 : 1);

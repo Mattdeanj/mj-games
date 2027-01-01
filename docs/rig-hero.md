@@ -354,9 +354,13 @@ device. A phone's browser pays for every draw call, so a change that saves trian
   then. If the smallest picture is no faster, pixels are not the limit (Low Power Mode caps the screen at 30; a slow
   processor) and the full picture goes back. Where a device settled is kept in `settings.pace` for the next drive.
   `node client/games/rig-hero/tests/pace.mjs` runs it against made-up devices. The HUD is page elements and stays sharp.
-- Trail data is unpacked by a worker (`js/decode-worker.js`, used by `decode()` in `js/world.js`); the tiles of a pack are
-  then cut out a few milliseconds at a time. Without a worker (Node, a page that may not start one, a worker that fails
-  or does not answer in 10 s) the same work is done on the main thread, as before.
+- Trail data is unpacked by two workers (`js/decode-worker.js`, handed out by `js/work.js`): the files are read, the tiles of a
+  pack cut out and, on pavement and bare sand, evened out there (`js/unpack.js`), and the ground's and leaves' photos turned
+  into pixels. Without a worker (Node, a page that may not start one, one that fails or does not answer in 10 s) the page
+  does the same work itself, the tiles a few milliseconds at a time.
+- The mirrored picture in pools and wet ground (`js/reflect.js`) is the whole scene drawn again. It is drawn every other
+  frame: the one between uses the last, found by the matrix it was drawn with, unless the view jumped or swung over a degree.
+  On the Amazon road (wet all the way) that is a fifth fewer draw calls over a drive.
 - Ground (`js/terrain-view.js`): the sheet to the horizon is drawn as 4 by 4 pieces so the ones out of view are skipped
   (`_pieces`; the pieces share one set of points). Lowering the 16 m sheet under detailed ground (`_depress`) works a
   point out once and leaves it alone once it is settled. The picture's colours come from a table (`linT`).
@@ -404,9 +408,16 @@ filled the phone. Counted on Medium at a phone's size, in a headless browser (wh
   side and kept in memory (`file` in `js/rig-model.js`), and the menus ask for the chosen rig's ahead of time (`warmRig`).
 - Measured from the menu in the headless browser on a 20 Mbit/s link with 80 ms delay and a CPU slowed three times:
   forest trail 4.4 to 2.9 s (again in the same visit: 3.4 to 2.1 s), Pikes Peak 5.3 to 3.9 s, Salt Lake City 6.6 to 5.4 s.
-- Tried and dropped: handing every shader to the driver before the first frame (`compileAsync`). The rig's materials
-  change on their first view, so each was built twice. Not measured on a real phone: how long its graphics driver takes to
-  build the 34 or so shaders a scene needs, which on iPhones and iPads may be the larger part of the wait.
+- **Shaders are asked for together, before the loading screen goes** (`_ask` and `_shaders` in `js/game.js`, 2027-01-01). The first
+  picture used to ask for its 35 to 45 one at a time and wait for each. An earlier try built each twice; they must be asked for as
+  they will be drawn: into the finishing pass's picture (`post.rt`), and with the dirt already on the rigs' paint (`grime._scan`).
+  RULE: a new material that changes itself on its first frame has to do that before `_ask`. Check: `tests/ready.mjs`.
+- The website's trail files are packed by `tools/rig-hero/grid.mjs` (the phone copy's way, to the bit the same): 169 MB became
+  116. The names stay `.png`; the reader is added to the built copy only. It adds about a minute and a half to the site's build.
+- Built site, 20 Mbit/s, 80 ms, CPU slowed three times, menu to driving (headless browser, 2027-01-01): Rubicon 5.2 to 4.2 s,
+  Salt Lake City 8.1 to 6.1 s, Amazon 4.5 to 4.2 s; the longest freeze as the drive opens 158 to 310 ms before, 76 to 94 after.
+  Not measured on a real phone, where building shaders takes a larger share.
+- Left, largest first: building the ground round the start (`_grid`, `_buildNear`), a city's pavements (`_walks`), drawing the signs.
 
 ### Opening the game (owner, 2026-12-28: "when you first open the game ... sometimes that takes awhile")
 - The screen used to stay blank until 93 script files were there, each found only once the one before it had been read.
@@ -5910,6 +5921,25 @@ It is in the Demolition menu (owner, 2027-01-01), as a key beside the freestyle 
 - **The rest:** mounds and dead trees to smash, eight nests to find, a skeleton, steam vents, and a geyser every 30 seconds that throws what stands on it.
 - **Check:** `node tests/habitat.mjs` (parts can be named and run side by side). Simple drivers finish each run inside its goal time and catch a runner or a fish.
 - **Not done:** the herds are not shared online; nothing there hunts the player ("Hunted" is its own mode); the sounds were not listened to; not tried on a real phone.
+
+## The Kingdom of Rosemere (`p3`; `js/kingdom.js`, `js/kingdom-build.js`, `tools/rig-hero/kingdom.mjs`; owner, 2027-01-01: "I need you to create a kingdom map in line with the princess. Should go in crawl")
+
+The princess's home: a round green valley 560 m across with a castle on an island in a lake. It is in the crawling menu (Ways to play, and Other places). It is a made-up place and our own design: no castle, village or creature out of a film or a storybook. Any rig can go there.
+
+- **The ground** is made by `tools/rig-hero/kingdom.mjs`: `node tools/rig-hero/kingdom.mjs && node tools/rig-hero/catalog.mjs && node tools/rig-hero/relief.mjs p3`. The layout is the constants at the top (pool, lake, castle, bridge, square, lists, steeplechase, maze, mill, glade, mountain) and the same numbers go into `meta.play`.
+  `tools/rig-hero/made-place.mjs` has what this tool and Lost Basin's share: smoothing a line, writing the ground's tiles, the route and the index entry.
+- **The class** is `Kingdom extends Habitat`: the waterfall, the rings, the runs against the clock and the underwater view are Lost Basin's. `js/game.js` fetches it only when `meta.play.kingdom` is set.
+- **The buildings** (`js/kingdom-build.js`) are made in code. `Mason` gathers boxes, towers, roofs, arches and flags into one shape for each site, and one material (`masonry`) draws every stone, tile, timber, window, hedge and cobble by a number at each corner (`aKind`), so there are no picture files. `U.lit` is 1 at night: windows, lanterns and toadstools glow.
+  Walls and posts that stop a rig are given as each thing is built (`T.wall`, `T.post`). `Kingdom.sight` brings the camera in when a wall comes between it and the rig.
+  The cobbles are a skin 3.5 cm over the ground (`_cobbles`); `w.walkY` tells the rig's model how high they are.
+- **Runs** (best times in `hab-<id>`, goals in `kingDone`): Queen's Gallop round the valley, under 1:30; the joust, twelve straw knights, under 40 s (the princess's stars knock one down from a distance, one a throw); the steeplechase, ten fences, under 45 s, where a rail knocked down costs two seconds; the rose maze, under 50 s; Dragonback, foot to summit, under 4:00.
+- **Dragonback** is the crawl: 350 m of rock trail up the mountain with four obstacles, difficulty 3, 3, 4 and 4. Measured with a simple driver: a Wrangler with lockers on 37s climbs it in about two minutes without backing up once; on its stock setup it cleared three of the four and did not reach the top in 330 s. The princess's horse walks up in 71 s.
+- **The dragon** sleeps on its gold at the top. Come within 11.5 m and it wakes, flies round the castle for about a minute breathing fire, and comes home. It harms nobody and nobody can hurt it. It sleeps on until you have gone 22 m away and come back.
+- **Who lives there** (`KINDS` added to `js/critters.js`'s `Herd`): townsfolk who look at you, step out of any rig's way and go back to where they were; a crowd at the joust that jumps about when you win; deer that bolt from speed and let a slow walker come close; swans.
+- **Magic:** eight fallen stars to find (`kingStars` in the save) and fireworks when the last is found; three times round the fairy ring lifts you; the castle at night.
+- **Weight:** 1.0 MB of ground, no pictures but its card. On Medium it draws fewer triangles and calls than Lost Basin from the same kind of view.
+- **Check:** `node tests/kingdom.mjs` (parts can be named and run side by side).
+- **Not done:** people, deer, fences, knights and the dragon are each player's own, not shared online; Kid controls have no button of their own for the jump there; the sounds were not listened to; not tried on a real phone.
 
 ## The riders (`js/rider-data.js`, `js/rider-pose.js`; owner, 2027-01-01: "I want you to build to horseback riders. 1 a princess and 1 a cowboy.")
 Two more animals, `princess` and `cowboy`, under Heroes and beasts: a horse with somebody in the saddle. Everything in "The animals" holds for them; this is what is different. Both are our own: nobody out of a film or a storybook.

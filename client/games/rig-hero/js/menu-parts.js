@@ -29,6 +29,7 @@ export const ICON = {
   board: "M5 4h14v17H5z M9 2h6v4H9z M8 11h8 M8 15h8 M8 18h5",
   plan: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16",
   wanted: "M5 3h14v18H5z M8 6h8 M12 9a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5 M8 18c0-2 2-3 4-3s4 1 4 3",
+  castle: "M3 21V9h3v3h3V9h6v3h3V9h3v12z M10 21v-4a2 2 0 0 1 4 0v4 M12 9V3l4 1.500-4 1.500",
   settings: "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M16 5v4 M8 15v4"
 };
 const NS = "http://www.w3.org/2000/svg";
