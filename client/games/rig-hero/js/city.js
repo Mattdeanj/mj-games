@@ -788,7 +788,7 @@ export class City {
     if (this._line) return this._line;
     const at = (x, z) => { const l = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = this.grid.get(KEY(Math.floor(x / CELL) + i, Math.floor(z / CELL) + j)); if (c) l.push(c); } return l; };
     const on = Object.create(this); on.world = cityLine(this.world, at); on._room = new Map();
-    return this._line = { world: on.world, room: s => on.room(s) };
+    return this._line = { world: on.world, room: Object.assign(s => on.room(s), { narrow: !!this.data.narrow }) };
   }
   _wall(o, q, y) { let a = 0, b = 8; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (this.sight(o.x, o.z, o.x - o.hz * m * q, o.z + o.hx * m * q, y) < 1) b = m; else a = m; } return a; }
   // How far along the line from the rig (ax, az) to the camera (bx, bz, at height y) the view stays clear of walls: 1 for

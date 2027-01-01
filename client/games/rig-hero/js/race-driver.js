@@ -252,15 +252,15 @@ export class RaceDriver {
   // The same on a road, which is wide enough to choose from: every quarter of a second it looks at the lanes across it, half a
   // metre apart, works out how fast each would let it go (the rigs in it, and the bends ahead), and takes the best one.
   _lanes(s, lat, sp) {
-    const w = this.w, me = this.v, o = this._o, list = this.others ? this.others() : null; let cap = Infinity, behind = null;
+    const w = this.w, me = this.v, o = this._o, list = this.others ? this.others() : null; let cap = Infinity, behind = null; const wide = !(this.room && this.room.narrow);      // (in an old town's narrow streets there is no going round: there it pushes on through as it always did)
     const lim = w.halfAt ? Math.max(1, Math.min(Math.max(LAT, w.halfAt(Math.min(w.px.length - 1, this.i)) - ROAD_EDGE), w.halfAt(Math.min(w.px.length - 1, this.i)) - me.halfTrack - 0.3)) : LAT, near = this._near; near.length = 0;      // (on a narrow road never a lane with a wheel off the tarmac)
     if (list) for (const q of list) {
-      if (q.veh === me || !q.veh || q.done || this._t < this._shoveT && (!q.car || !this._shoved || q === this._shoved)) continue;      // (a city car is shouldered past one at a time: the next in the queue is still stopped for)
+      if (q.veh === me || !q.veh || q.done || this._t < this._shoveT && (!wide || !q.car || !this._shoved || q === this._shoved)) continue;      // (a city car is shouldered past one at a time: the next in the queue is still stopped for)
       const ds = q.s - s, u = q.veh; if (ds < -7 || ds > (q.car ? Math.max(70, sp * sp / 10 + 14) : 45)) continue;      // (a long avenue is taken at 80 mph: a queue at the lights has to be seen in time to stop behind it)
       w.pathAt(q.s, o); const ql = (u.p[0] - o.x) * -o.hz + (u.p[2] - o.z) * o.hx, gap = Math.abs(ds) - (u.L + me.L) / 2, need = u.halfTrack + me.halfTrack + 0.45, v = Math.max(0, u.fwdSpeed);
       near.push({ ds, ql, gap, need, v, car: !!q.car });
       if (q.car && ds > 0 && (Math.abs(ql - lat) < need - 0.1 || gap > 0 && Math.abs(ql - this._pass) < need - 0.1)) cap = Math.min(cap, Math.sqrt(Math.max(0, v * v + 6 * (gap - 1.5 + Math.min(0, u.fwdSpeed) * 1.5))));      // a city car is slow or standing: in time to stop behind it, also when the street narrows and its lane is the only one
-      if (q.car && ds > 0 && Math.min(Math.abs(ql - lat), Math.abs(ql - this._pass)) < need + 0.9) cap = Math.min(cap, Math.sqrt((v + THREAD[this.L.id || "medium"]) ** 2 + 6 * Math.max(0, gap)));      // close by a slower one: not at a speed where a twitch is a crash
+      if (wide && q.car && ds > 0 && Math.min(Math.abs(ql - lat), Math.abs(ql - this._pass)) < need + 0.9) cap = Math.min(cap, Math.sqrt((v + THREAD[this.L.id || "medium"]) ** 2 + 6 * Math.max(0, gap)));      // close by a slower one: not at a speed where a twitch is a crash
       if (ds > 0 && Math.abs(ql - lat) < need - 0.1 && gap < 10) { if (gap < 3) behind = q; cap = Math.min(cap, Math.max(0, v + (gap - 1.2) * 0.8)); }      // right behind it: its pace, closing gently
     }
     let lo = -lim, hi = lim; if (this.room) { for (let k = 0; k <= 8 + sp * 1.2; k += 2) { const r = this.room(s + k); lo = Math.max(lo, me.halfTrack + 0.8 - r[0]); hi = Math.min(hi, r[1] - me.halfTrack - 0.8); } if (lo > hi) lo = hi = (lo + hi) / 2; }      // between the walls of a street
