@@ -41,6 +41,16 @@ The owner: "he really struggles to keep altitude". A web used to be a slack rope
 - Outside a demolition, L and R pass over cars (`Slinger.passing`): they used to take hold of traffic and pull him down to it. Look down at a car, tap it or press Y to board one.
 - `tools/rig-hero/sling-swing.mjs` plays seven kinds of thumb along the streets of both cities. Now: 17 to 26 m up at an easy rhythm, 9 m mashing, two to seven landings a minute.
 
+## Dive, wall run, perch (2027-01-01)
+
+The owner picked all three ("Yes do all three of those").
+
+- **Dive.** Hold Jump in the air, 9 m up or more: he goes head first, twice as fast as falling. Any web that catches a fall faster than 18 m/s (`plunge`, `pull`) bends it round into flight and keeps the speed, on the widest circle that clears what is below. Afterwards a swing eases him back to `CRUISE`. Coming down without a web he just lands: the owner does not want a ground slam.
+- **Wall run.** Meeting a wall at an angle faster than 9 m/s (`wallrun`, `along`): about two seconds along it, feet `RUN` from the wall. Jump leaps off, a web swings off, stick back or hard into the wall holds on, the end of the wall throws him on, and near the top he vaults over. Head on he takes hold, as before.
+- **Perch.** Airborne with no web, no key and the stick let go for .3 s, he settles on the nearest roof edge or pole he would come down by (`roost`, `sit`, `perched`); standing still by an edge for .6 s does it too. Tapping a pole or the edge of a roof pulls him up to sit on it. Jump launches where he looks, L and R charge a launch from there, the stick takes him off.
+- On the wire: pose bits 16384 and 32768 (wall on the left, on the right), 65536 (dive), 131072 (perched). An older copy of the game ignores them.
+- `tools/rig-hero/sling-moves.mjs`: made-up streets, then 150 wall runs and 150 edges in each city.
+
 ## Ground animation
 
 sling.js now advances the footfall phase by distance and speed without changing velocity. sling-model.js solves hip, knee and boot angles from the support and recovery phases, blends a staggered rest pose and adjusts shoulder rotation, arm drive and forward lean. The contact plane is local to the player. Check steep terrain, abrupt turns and transitions after a long swing in play.

@@ -36,7 +36,8 @@ for(const id of ["k20","k21"]){
   const kinds={};
   for(const b of data.buildings){const r=roofOf(b,city.Y),n=b.r||"flat";if((kinds[n]||0)>=8)continue;
     const x=r.cx,z=r.cz;S.refresh([x,0,z]);if(S.blocks.filter(o=>inside(o,x,z)).length!==1||b.h<5||r.wd<1.5)continue;
-    const want=r.at(x,z);s.reset();v.p[0]=x;v.p[1]=want+2.5;v.p[2]=z;v.v.fill(0);for(let i=0;i<90;i++)step({x:0,y:0});
+    const want=r.at(x,z);s.reset();v.p[0]=x;v.p[1]=want+2.5;v.p[2]=z;v.v.fill(0);s.idle=-9;for(let i=0;i<90;i++)step({x:0,y:0});      // (idle: not looking for an edge to perch on)
+   
     kinds[n]=(kinds[n]||0)+1;roofs++;assert(s.ground,n+" holds him");assert(Math.abs(v.p[1]-v.cgH-want)<.06,n+" roof "+(v.p[1]-v.cgH-want).toFixed(2)+" m off");
   }
   console.log(id,{walls:tried,frames,insidePct:+(inBody/frames*100).toFixed(2),stuck,crossed,roofs,kinds},worst.slice(0,6).map(q=>JSON.stringify(q)).join(" "));
