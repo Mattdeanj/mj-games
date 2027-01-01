@@ -462,11 +462,13 @@ filled the phone. Counted on Medium at a phone's size, in a headless browser (wh
   Getaway, Night Grid and Hot Lap, and Junkyard Stomp, Crusher and Crooked Fair, about a minute each, written by
   `tools/rig-hero/menu-sound/bands.py`. One plays through, then the next, on the beat; every visit begins with the one after the last, and
   the first of a session is picked at random. A new tune: its file, its `LOOP` (bands.py prints it) and its name in `TUNES`.
+- **Heist has three too** (owner, 2027-01-01: "does the heist menu have a main theme yet?", and of the demos "Push those live"): Inside Job
+  (sneaky jazz), The Vault (a ticking clock) and Hot Money (funk and a flute), written by `tools/rig-hero/menu-sound/heist.py`, 64 to 73 seconds.
 - **The change from one menu to another** (owner: "some clever transitions"; the kind was the thread's pick) is the sound of the place:
-  start lights and a launch, a crash that cuts the old tune dead, an engine dying and a whistle. All three are in `menu-changes.m4a`
-  (bands.py `changes`; laid in one file at the seconds in `CHANGE`). `App.goTo` sends `rh-place`; the old tune plays on until the new one is down, 2.5 s at most.
+  start lights and a launch, a crash that cuts the old tune dead, a safe coming open for heist, an engine dying and a whistle. All four are in `menu-changes.m4a`
+  (bands.py `changes`, heist.py `event`; laid in one file at the seconds in `CHANGE`). `App.goTo` sends `rh-place`; the old tune plays on until the new one is down, 2.5 s at most.
 - A tune is fetched only when its menu opens, and only the one that plays is kept, with the next one for its last 15 seconds.
-- Music plays in every menu, fades out for a drive and gives its memory back (24 MB for the camp's, about 11 for the others, decoded at
+- Music plays in every menu, fades out for a drive and gives its memory back (24 MB for the camp's, 11 to 15 for the others, decoded at
   24 kHz), and goes on where it was if the player is back in the same menu within 90 seconds. Settings, Menu music: On, Quiet, Off. Not in a
   split screen, nor while voice chat is on. It goes through `Sound.gate`, so leaving the game stops it. Check: `tests/menu-music.mjs`.
 
