@@ -5624,6 +5624,22 @@ Four rigs that are alive: `t-rex`, `utahraptor`, `hippo`, `crocodile`, under Her
 - **Online.** A friend's animal is told by which move it is doing; each game plays the move itself (`Hunt.before` steps it) and throws its own rig when it is hit. Damage is told by whoever did it.
 - **Not done:** wild ones that chase you; anyone driving them on a real phone.
 
+## Lost Basin, the animals' map (`p2`; `js/habitat.js`, `js/critters.js`, `tools/rig-hero/habitat.mjs`; owner, 2027-01-01: "you also need to build like a habitat for them to play in")
+
+A walled crater 560 m across, green, with a waterfall. It is not a real place and it is nobody's film park: the plants, the rock and the animals come from nature. Any rig can drive there; only an animal can catch anything.
+
+- **The ground** is made by `tools/rig-hero/habitat.mjs` from height functions (as the Playground is): `node tools/rig-hero/habitat.mjs && node tools/rig-hero/catalog.mjs && node tools/rig-hero/relief.mjs p2`. The layout is the constants at the top of that
+  file (pool, river, fords, lagoon, island, wallow, mesa, pillars, vents, nest hill, bones, walls), and the same numbers go into `meta.play`, which `js/habitat.js` reads. Move something there and both follow. `clearings` keeps trees from a spot and from the camera behind it.
+- **Water** is one sheet at `meta.play.level` (`water: [{ lay: true }]`, `layWater` in `js/scenery.js`). `aEdge` is how deep it is at each vertex, so it is clear at the edge. `water.see` makes it clearer for an animal under it. Under the surface `_dive` swaps the scene's fog, and
+  `_below` is the surface seen from below.
+- **A run for each animal** (`runs` in the tool): Thunder Road (T-Rex, smash twelve mounds), The Leaps (raptor, seven pillars to the mesa), River Run (crocodile), Sunken Road (hippo, along the bottom), and a Grand Tour for anybody. The clock starts at the first move. Best times are saved with the game's other bests (`hab-<id>`), goals in `habDone`, nests in `habNests`.
+  The pillars are at most 12.5 m apart and about 2 m higher each time: that is what the raptor's `leap` does from a slow run. Change the leap and they must be measured again.
+- **What lives there** (`js/critters.js`, shapes made in code): each kind is one instanced mesh whose legs, neck, tail and wings move in the vertex shader (`Herd`). Runners graze, notice what comes (a creeping animal later than a running one), bolt and tire; fish; three long-necked giants on the ring path, too big to hurt and solid to
+  big rigs, while the small animals can walk between their legs; pterosaurs; birds that go up from the island. The herds are each player's own: with friends in the room everybody has their own to chase.
+- **The rest:** mounds and dead trees to smash, eight nests to find, a skeleton, steam vents, and a geyser every 30 seconds that throws what stands on it.
+- **Check:** `node tests/habitat.mjs` (parts can be named and run side by side). Simple drivers finish each run inside its goal time and catch a runner or a fish.
+- **Not done:** the herds are not shared online; nothing there hunts the player ("Hunted" is its own mode); the sounds were not listened to; not tried on a real phone.
+
 ## The helicopter (`js/chopper.js`, `js/chopper-model.js`, `js/cannon.js`; owner, 2026-12-28: "I think I'd like a helicopter", "Think about how you're going to display those in the garage too", and of its controls, "Give good options both for the phone and for remotes")
 An AH-64D Apache, `apache`, under More: chin gun and rockets, thin skin, a rival to the tank. Size, weight, power and top speed are the real one's (sources in its row in `js/rigs.js`).
 - **Flight** (`Chopper`, a driving model of its own beside `Tracks` and `Legs`; `tracks.rotor` in the row). The stick asks for a speed over the ground, whichever way it is pushed; the rotor leans to get
