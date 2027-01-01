@@ -2609,7 +2609,7 @@ over to demolition. And then we can tailor those menus more to each of the three
 - **Heist** ("The heists"): the two cities are its maps, so they left racing; "More" there has cruising and street races in both, so nothing is lost. The warehouse (`js/hideout-set.js`) shows what you got away with.
 - **The cars beside yours** (`js/co-stars.js`; owner, 2027-01-01: "The Ford Broncos and all the menus. I don't think that should be the car that appears for racing and all
   these other ones", and "That sounds good" to this list). Crawling: the green Wrangler (`js/camp.js`). Racing: Porsche GT3 RS with the Corvette ZR1X behind. Demolition: Grave Digger under the
-  gate and a wrecked Blazer. Heist: the DB5 inside, and an unmarked Charger across the street (drawn by code in `js/hideout-set.js`). While you drive one of them, the Supra, the tank or
+  gate and a wrecked Blazer. Heist: the DB5. (An unmarked Charger across the street was there for a day; he did not like it, so the back door is closed. Don't bring it back.) While you drive one of them, the Supra, the tank or
   the Tumbler has its place, so there are never two of the same. They do not follow the opponents you picked. Places are in metres there; a bigger rig of yours pushes them outward.
   They come from `models/<id>-menu.glb` (`tools/rig-hero/menu-cars.py`, run it again after such a car's model changes), reflect the set and not the 14 MB studio, and are joined into a few
   pieces (`settle`). The Blazer is folded by the derby's own `js/wreck.js` (`beat`). Medium at 393x852, before and after: racing 197 and 176 draws, demolition 179 and 161, heist 132 and

@@ -10,7 +10,7 @@ import { RIG } from "./rigs.js";
 const CAST = {
   race: { cars: [{ rig: "porsche-gt3-rs", at: [2.5, 5.9, 0] }, { rig: "corvette-zr1x", at: [0.95, 11.4, 0] }], spare: "toyota-supra-mk4" },
   derby: { cars: [{ rig: "grave-digger", at: [0.4, 11.6, 0.08], spare: [-0.4, 15, 0.15] }, { rig: "chevy-k5", at: [3, 6.6, -0.65], beaten: true, spare: [3.6, 8.2, -0.3] }], spare: "m1-abrams" },
-  heist: { cars: [{ rig: "aston-db5", at: [-3.6, 4.2, 0.75], spare: [-3.8, 4.4, 0.75] }], spare: "tumbler" }      // (the Charger across the street is a part of js/hideout-set.js)
+  heist: { cars: [{ rig: "aston-db5", at: [-3.6, 4.2, 0.75], spare: [-3.8, 4.4, 0.75] }], spare: "tumbler" }
 };
 export const COVERS = Object.fromEntries(Object.entries(CAST).map(([k, v]) => [k, v.spare]));
 // Who is in this menu while you drive `mine`.
