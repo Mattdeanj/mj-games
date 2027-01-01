@@ -29,6 +29,7 @@ import { Swipe } from "./crosshair.js";
 import { Digs } from "./digger-ui.js";
 import { Forms } from "./coppersmith.js";
 import { Hunt } from "./beast-ui.js";
+import { nose } from "./nose.js";
 import { footfalls } from "./walker.js";
 import { POD } from "./rigs.js";
 import { Coach, crawlName, hairpins, beforeBend } from "./coach.js";
@@ -1225,13 +1226,18 @@ export class Game {
     const kx = on("ArrowRight") - on("ArrowLeft"), ky = on("ArrowDown") - on("ArrowUp"); W.k = kx || ky ? Math.min(1, (W.k || 0.25) + dt * 1.8) : 0; if (W.k && !this.paused) this._look_by(kx * 2 * W.k * dt, ky * 0.9 * W.k * dt);
     if (V.orbit && !V.yaw) { this.camYaw += this.orbit; this.orbit = 0; }      // (its view belongs to the world and not to its nose: set down anew, both start together again)
     const sight = V.orbit ? this.camYaw + this.orbit : hd, eye = sight + (V.orbit ? V.yaw : 0); let face; W.m = m;
+    if (W.nose = this._nosed()) {      // (an animal goes nose first: js/nose.js)
+      if (m > 0.02) { W.rel = Math.atan2(x, y); W.to = eye + W.rel; } W.astern = W.turning = false; const T = v.tool, sq = T.square ? T.square() : undefined; Object.assign(inp, nose(v, W.to, m, W, v.winch ? undefined : sq)); return;
+    }
     if (m > 0.02) {
       const rel = W.rel = Math.atan2(x, y); W.astern = Math.abs(rel) > (W.astern ? 1.65 : 2.05); W.turning = false; const way = W.to = eye + rel, a = W.astern ? way + Math.PI : way, off = wrap(a - sight);
       face = V.orbit && !V.yaw ? sight + Math.max(-FACING, Math.min(FACING, off)) : a; inp.go = { x: Math.sin(way) * m, z: -Math.cos(way) * m, face }; inp.drive = m * (Math.cos(way - hd) < -0.2 ? -1 : 1);
     } else { const off = Math.abs(wrap(sight - hd)); if (off > FACING + 0.15) W.turning = true; else if (off < 0.25) W.turning = false; W.astern = false; inp.go = { x: 0, z: 0, face: W.turning && !v.winch ? sight : undefined }; }
   }
+  // Does it go nose first now? Everything alive does, and the robot while its hands and its cannon are at rest.
+  _nosed() { const v = this.veh, T = v.tool; if (this.rig.beast) return true; if (!this.rig.bot || !T) return false; const S = this.sight, at = T.busy || S && S.list.some(q => q.down); this.fought = at ? 0.9 : Math.max(0, (this.fought || 0) - 1 / 60); return !(this.fought > 0); }
   // How far the view of a walker turns by itself in dt: pushed up and to one side it walks a curve, the view coming round after it. Straight to the side, back, or while its driver aims, it stays put.
-  _follow(dt) { const W = this.way, S = this.sight; if (!W || W.m < 0.05 || S && (S.aiming || S.swipes && S.swipes.size || S.list.some(q => q.down)) || this.input.keys.size && W.k) return 0; return Math.sin(W.rel) * Math.max(0, Math.cos(W.rel)) * FOLLOW * Math.min(1, W.m * 1.4) * dt; }
+  _follow(dt) { const W = this.way, S = this.sight; if (!W || W.m < 0.05 || S && (S.aiming || S.swipes && S.swipes.size || S.list.some(q => q.down)) || this.input.keys.size && W.k) return 0; return Math.sin(W.rel) * Math.max(W.nose ? 0.45 : 0, Math.cos(W.rel)) * (W.nose ? 1.25 : 1) * FOLLOW * Math.min(1, W.m * 1.4) * dt; }
   // A controller in the hand (gamepad.js): the right stick looks around, one button looks behind, and the rumble
   // carries what the rig is doing: the ground (feel.js), the engine under load, tyres spinning or sliding, the limiter,
   // a gear going in.

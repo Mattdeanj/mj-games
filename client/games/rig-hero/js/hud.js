@@ -4,6 +4,7 @@ import { SURFACES } from "./surfaces.js";
 import { GEAR_BY_ID } from "./rigs.js";
 import { buildDash } from "./dash.js";
 import { Shifter } from "./shifter.js";
+import { Vitals } from "./vitals.js";
 import { landing, slideFrom } from "./input.js";
 import { hold, quiet, forget, sweep, taps, anyHeld, full } from "./touch.js";
 
@@ -95,7 +96,8 @@ export class Hud {
     const pw = this.pow = $("div", "pow"); pw.title = "Horsepower and torque the engine is making right now"; pw.setAttribute("role", "img"); pw.setAttribute("aria-label", "Engine output");
     pw.innerHTML = "<b>0</b><small>hp</small><b>0</b><small>lb-ft</small>"; this.powHp = pw.children[0]; this.powTq = pw.children[2]; this._out = [0, 0]; this._pw = [0, 0]; this._pwT = 0;
     tele.append(pw, sp, this.range, this.tires, this.tilt, this.ground);
-    if (game.rig.tracks && game.rig.tracks.rotor || game.rig.beast) this.tires.style.display = "none"; if (game.rig.beast) { pw.innerHTML = "<b>100</b><small>health</small><b></b><small></small>"; this.powHp = pw.children[0]; this.powTq = pw.children[2]; pw.title = "How much it can still take, out of 100"; pw.setAttribute("aria-label", "Health"); }      // nothing drives its wheels
+    if (game.rig.tracks && game.rig.tracks.rotor) this.tires.style.display = "none";      // nothing drives its wheels
+    this.vitals = new Vitals(game, tele);      // (and what is not a car has a dash of its own: js/vitals.js)
     if (touch) top.insertBefore(tele, stats); else feet.append(tele);      // a phone or tablet has it in the top row; a desktop at the bottom right
     // --- the rig's controls, always on screen above the steering pad
     this.dash = buildDash(game); left.append(this.dash.el);
@@ -246,7 +248,7 @@ export class Hud {
   }
   // Driven by touch or a controller: hints leave the letter keys out.
   form(bot) {
-    const S = this.sets; if (!S) return; for (const h of this.holds) h.drop(); const was = S[bot ? 0 : 1], now = S[bot ? 1 : 0]; this.aimAt = [0, 0]; for (const e of was) e.style.display = "none"; for (const e of now) e.style.display = ""; this.touchEls = now; this.pad = bot ? null : this.padOf;
+    this.vitals.form(); const S = this.sets; if (!S) return; for (const h of this.holds) h.drop(); const was = S[bot ? 0 : 1], now = S[bot ? 1 : 0]; this.aimAt = [0, 0]; for (const e of was) e.style.display = "none"; for (const e of now) e.style.display = ""; this.touchEls = now; this.pad = bot ? null : this.padOf;
     const T = this.g.input.touch; T.gas = T.brake = T.steer = T.climb = T.wayX = T.wayY = 0; T.hand = false; this._formSays(bot); if (this.nos) this.nos.style.display = bot ? "none" : ""; const m = this.act.manual; if (m) { if (bot && this.shifter.on) this.shifter.toggle(); m.hidden = bot; } for (const e of [this.dash.el, this.dashShow]) e.style.setProperty("display", bot ? "none" : "", "important"); this.fit();
   }
   // What the Transform key makes of it next.
@@ -304,7 +306,7 @@ export class Hud {
       if (on && this.again._ob !== ob) { this.again._ob = ob; this.again.setAttribute("aria-label", "Retry " + ob.name); } }
     const g = this.g, v = g.veh, km = g.settings.units === "km";
     this.speed.textContent = Math.round((g.flies ? Math.hypot(v.v[0], v.v[2]) : Math.abs(v.fwdSpeed)) * (km ? 3.6 : 2.237));
-    { const r = g.rig.beast ? this._gait(v) : g.flies ? Math.round(Math.max(0, v.tracks.clear) * (km ? 1 : 3.281) / (v.tracks.clear > 30 ? 10 : 1)) * (v.tracks.clear > 30 ? 10 : 1) + (km ? " m up" : " ft up") : (v.kit.ranges.length > 1 ? v.tc : v.tc === "2H" ? "RWD" : "AWD") + (v.stalled > 0 ? " · stalled" : ""); if (r !== this._range) { this._range = r; this.range.textContent = r; } }      // the gear is on the rev readout under it
+    { const r = g.rig.beast ? "" : g.flies ? Math.round(Math.max(0, v.tracks.clear) * (km ? 1 : 3.281) / (v.tracks.clear > 30 ? 10 : 1)) * (v.tracks.clear > 30 ? 10 : 1) + (km ? " m up" : " ft up") : (v.kit.ranges.length > 1 ? v.tc : v.tc === "2H" ? "RWD" : "AWD") + (v.stalled > 0 ? " · stalled" : ""); if (r !== this._range) { this._range = r; this.range.textContent = r; } }      // the gear is on the rev readout under it
     if (g.cruise) this.time.hidden = true; else this.time.textContent = fmtTime(g.clock);
     const left = Math.max(0, g.world.length - g.s) / (km ? 1000 : 1609.34); if (!g.jobs && !g.heist && !g.hunted) this.dist.textContent = g.cruise ? "Free drive" : g.race && g.race.state !== "idle" ? g.race.line(km) : g.rally ? g.rally.line(km) : (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + (km ? " km" : " mi") + " to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";
@@ -329,7 +331,7 @@ export class Hud {
     const pt = this.tilt.firstChild, rl = this.tilt.lastChild, pd = Math.round(v.pitch * 57.3), rd = Math.round(v.roll * 57.3);
     pt.textContent = (pd > 0 ? "▲ " : pd < 0 ? "▼ " : "") + Math.abs(pd) + "°"; rl.textContent = "tilt " + Math.abs(rd) + "°";
     pt.classList.toggle("hot", Math.abs(pd) > 28); rl.classList.toggle("hot", Math.abs(rd) > 24);
-    this.altitude(dt, v, km); this.output(dt, v);
+    this.altitude(dt, v, km); this.output(dt, v); this.vitals.frame(dt);
     let label = "";
     for (let i = 0; i < 4; i++) {
       const w = v.wheels[i], e = this.tireEls[i];
@@ -344,11 +346,9 @@ export class Hud {
     const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? (sf.surf === 8 && this.g.play && this.g.play.paved || SURFACES[sf.surf].name) + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : v.man && v.man.hover ? (v.man.cut ? "Free fall · " : "Flying · ") + (km ? Math.round(v.man.alt) + " m" : Math.round(v.man.alt * 3.281) + " ft") : v.tracks && v.tracks.swims ? "Deep water" : "Airborne";
     if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) { if (this.more.length) this._line(this.more.shift(), 3.5); else this.hint.classList.remove("show"); } }
   }
-  // What an animal is doing, in a word (where a rig has its drive).
-  _gait(v) { const s = Math.hypot(v.v[0], v.v[2]), L = v.tracks; return v.tool.out ? "Down" : L.swims ? "Swimming" : L.deep > v.rig.roof ? "On the bottom" : v.tool.act ? v.tool.act.name : s < 0.4 ? "Standing" : s < v.rig.vmax * 0.5 ? "Walking" : "Running"; }
   // The engine's horsepower and torque: eased a little and written ten times a second, so the figures can be read.
   output(dt, v) {
-    if (v.rig.beast) { const h = String(Math.ceil((1 - v.tool.hurt) * 100)); if (this.powHp.textContent !== h) this.powHp.textContent = h; return; }
+    if (v.rig.beast) return;
     v.output(this._out); const k = dt > 0 ? Math.min(1, dt * 10) : 1; for (let i = 0; i < 2; i++) this._pw[i] += (this._out[i] - this._pw[i]) * k;
     if (dt > 0 && (this._pwT -= dt) > 0) return; this._pwT = 0.1;
     const a = Math.round(this._pw[0]).toLocaleString("en-US"), b = Math.round(this._pw[1]).toLocaleString("en-US");
