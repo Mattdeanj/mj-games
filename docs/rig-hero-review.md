@@ -628,3 +628,24 @@ Mended:
 Checked on the two together: high on k10, memory high, signs, trees, offline-update, types, syntax. Before joining: high on k50, trail-trees, leave.
 
 Known and left: never drawn on a real graphics chip. High keeps two painted leaf sheets, 21 MB each, for as long as the page is open.
+
+## 2026-12-31, 23:05 to 2027-01-01, 01:30 Denver: nine updates read one by one and joined (PRs 177 to 185)
+
+Kestrel (177), Laguna Seca (178), the police chase (179), Coppersmith (180), heavier hits (181), bigger race grids (182), three menus (183),
+the arenas and ways to win (184) and four animals (185). Everything together is the branch `claude/project-thread-l1ud3k`; don't join the
+single ones again, because what goes wrong where they meet is mended only there.
+
+Mended where they met:
+- Two different hits were both called "toss": Kestrel's throw (6) and the hippo's (24). The animals' one is "tusk". KINDS in
+  `js/derby-link.js` and its copy in `js/harm.js` must stay the same list in the same order.
+- Kestrel tore doors, bumpers and then the legs off a T-Rex. On an animal a pull is a plain blow (`take` in `js/derby-core.js`).
+- Blows by Kestrel, Coppersmith, the excavator and the animals did nothing to police cars. They count now (`BLOW` in `js/heist.js`).
+- A knockout replay is not shown across Coppersmith's change of form, where it drew the wrong shape (`js/replay.js`).
+- `reset` keeps what the later updates added to `Damage` (lives, dents, who threw it), and a change of form sets the shape again.
+- The chase belongs to the racing menu, and Back goes there. Rivals in a race leave Coppersmith's own paint alone.
+
+Animals on their own (11cecf7a): the walker's 37 lines of results are the same as on main, `js/jungle.js` leaves the river as it was for
+everybody else, and the barriers at Laguna Seca hold them. Not mended, and the same on main: driver-seat and reverse fail on Kestrel,
+road-grip on the walker and the helicopter.
+
+For the owner to decide: in a demolition Coppersmith wins nearly every heat it is in, and the T-Rex nearly all of the others.
