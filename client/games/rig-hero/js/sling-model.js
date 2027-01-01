@@ -1,8 +1,72 @@
-// Kestrel. Ring sections in bind space, one indexed skin for the suit and hardware.
+// SpiderMan. Ring sections in bind space, one indexed skin for the suit and hardware.
 import {cycleLength} from "./sling.js";
 import * as T from "../vendor/three.module.min.js";
 const {sin,cos,min,max,PI}=Math;
-const navy=0x152943, blue=0x244f75, ember=0xe73322, gold=0xffae41, dark=0x081323, white=0xa7f8ff;
+const blue=0x113d82, ember=0xd11025, dark=0x101222;
+// One atlas for the whole skin. The side seam leaves the two spiders uninterrupted.
+function suitMap(low){
+  if(typeof document==="undefined")return null;
+  const canvas=document.createElement("canvas"),size=low?512:1024;
+  canvas.width=canvas.height=size;
+  const g=canvas.getContext("2d"),red="#d11025",blue="#113d82",ink="#101222";
+  g.scale(size/1024,size/1024);
+  function fill(path,c){g.fillStyle=c;g.fill(new Path2D(path));}
+  function web(x,y,w,h,n,step){
+    g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
+    g.fillStyle=red;g.fillRect(x,y,w,h);
+    g.strokeStyle="#450f20";g.lineWidth=1.8;g.beginPath();
+    const dx=w/n;
+    for(let i=0;i<n;i++){
+      const a=x+i*dx;
+      g.moveTo(a,y);g.lineTo(a,y+h);
+      for(let b=y;b<y+h;b+=step){
+        g.moveTo(a,b);g.quadraticCurveTo(a+dx/2,b+step*.27,a+dx,b);
+      }
+    }
+    g.stroke();g.restore();
+  }
+  function spider(x,y,k,c){
+    g.save();g.translate(x,y);g.scale(k,k);
+    for(const s of [-1,1]){
+      g.save();g.scale(s,1);
+      fill("M-1 -13 L6 -18 5 -12 Q15 -6 9 5 L14 15 0 47 -1 47 Z",c);
+      fill("M4 -6 L35 -20 27 -44 15 -57 34 -44 44 -17 10 -3 Z M6 -3 L53 -12 64 -18 56 -47 42 -62 62 -48 73 -14 57 -5 8 0 Z M7 1 L50 4 76 20 60 59 40 130 52 53 65 23 48 11 7 4 Z M6 4 L39 22 31 63 19 135 23 60 30 25 7 8 Z",c);
+      g.restore();
+    }
+    g.restore();
+  }
+  web(0,0,1024,512,24,38);
+  fill("M0 92 Q90 214 189 201 L198 374 H0 Z M512 92 Q422 214 323 201 L314 374 H512 Z M512 92 Q630 47 768 64 Q906 47 1024 92 V374 H512 Z",blue);
+  fill("M0 410 H170 L256 445 342 410 H1024 V512 H0 Z",blue);
+  spider(256,146,.82,ink);spider(768,164,1.31,"#ff2433");
+  web(512,512,512,512,16,45);
+  fill("M512 514 H1024 V710 L860 672 768 693 676 672 512 710 Z",blue);
+  // Mask spokes converge between the lenses. Scalloped rings follow the brow and jaw.
+  g.save();g.translate(256,773);g.beginPath();g.rect(-256,-261,512,512);g.clip();
+  g.fillStyle=red;g.fillRect(-256,-261,512,512);
+  g.scale(1,1.85);g.lineWidth=1.55;g.strokeStyle="#380e1a";g.beginPath();
+  for(let i=0;i<16;i++){
+    const a=i*PI/8,b=a+PI/8;
+    g.moveTo(9*cos(a),9*sin(a));g.lineTo(315*cos(a),315*sin(a));
+    for(let r=10;r<310;r+=26){
+      g.moveTo(r*cos(a),r*sin(a));
+      g.quadraticCurveTo(.9*r*cos((a+b)/2),.9*r*sin((a+b)/2),r*cos(b),r*sin(b));
+    }
+  }
+  g.stroke();g.restore();
+  // Regular cells at the nape, with a shared centre line at the rear seam.
+  for(const x of [0,384])web(x,512,128,512,4,47);
+  for(const s of [-1,1]){
+    g.save();g.translate(256,773);g.scale(s,1);
+    fill("M7 1 Q25 -45 100 -105 C102 4 71 63 32 44 Q17 37 7 1",ink);
+    fill("M17 1 Q34 -34 85 -74 C82 -4 62 41 35 28 Q24 23 17 1","#fafcff");
+    g.restore();
+  }
+  g.fillStyle="#fff";g.fillRect(980,980,44,44);
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  return map;
+}
+
 const V=T.Vector3,down=new V(0,-1,0);
 export function buildKestrel(v,low=false){
   const root=new T.Group(),body=new T.Group(),bones=[],sides=[];
@@ -12,16 +76,20 @@ export function buildKestrel(v,low=false){
   }
   const hip=joint(body,0,.96),spine=joint(hip,0,.17),head=joint(spine,0,.46,-.02);
   const pos=[],idx=[],color=[],weights=[],joints=[],uv=[];
+  const map=suitMap(low),seams=[];
+  let panel=null;
   function section(b,c,rows,N=low?10:24){
     const base=pos.length/3;
     for(let j=0;j<rows.length;j++){
       const [y,w,d,x=0,z=0,mix=0,shade=c]=rows[j];
-      for(let i=0;i<N;i++){
-        const a=i*2*PI/N,X=x+w*sin(a),Z=z-d*cos(a);
-        pos.push(X,y,Z);uv.push(i/N,y);
-        const col=new T.Color(typeof shade==="function"?shade(X,y,Z,a):shade);
+      for(let i=0;i<=N;i++){
+        const a=i*2*PI/N-(panel?.offset||0),X=x+w*sin(a),Z=z-d*cos(a);
+        pos.push(X,y,Z);if(panel)uv.push((panel.u+i/N*panel.w)/1024,1-(panel.v+(panel.top-y)*panel.scale)/1024);
+        else uv.push(.98,.02);
+        const col=new T.Color(panel&&map?0xffffff:shade);
         color.push(col.r,col.g,col.b);joints.push(bones.indexOf(b),max(0,bones.indexOf(b.parent)),0,0);weights.push(1-mix,mix,0,0);
-        if(j){const k=base+j*N+i,l=base+j*N+(i+1)%N;idx.push(k-N,k,l,l,l-N,k-N);}
+        if(i===0)seams.push(base+j*(N+1));
+        if(j&&i<N){const k=base+j*(N+1)+i,l=k+1;idx.push(k-N-1,k,l,l,l-N-1,k-N-1);}
       }
     }
   }
@@ -30,13 +98,15 @@ export function buildKestrel(v,low=false){
     for(let i=0;i<=n;i++){const a=i*PI/n,k=sin(a);rows.push([y-h*cos(a),w*k,d*k,x,z]);}
     section(b,c,rows,low?8:16);
   }
-  section(spine,navy,[
+  panel={u:0,w:1024,v:5,top:1.65,scale:620,offset:PI/2};
+  section(spine,ember,[
     [.85,.055,.065,0,0,1],[.91,.14,.115,0,.012,1],[.99,.164,.12,0,.014,1],
-    [1.04,.156,.108,0,0,.82,dark],[1.055,.158,.109,0,0,.74,gold],[1.065,.155,.106,0,0,.65,dark],
+    [1.04,.156,.108,0,0,.82,dark],[1.055,.158,.109,0,0,.74,ember],[1.065,.155,.106,0,0,.65,dark],
     [1.12,.143,.102,0,0,.48],[1.22,.158,.112,0,0,.14,blue],
-    [1.32,.197,.133,0,0,0,navy],[1.39,.212,.144,0,-.005,0,ember],
+    [1.32,.197,.133,0,0,0,blue],[1.39,.212,.144,0,-.005,0,ember],
     [1.46,.226,.13,0,0,0,ember],[1.495,.202,.106,0,0,0,ember],
     [1.53,.128,.087],[1.56,.074,.073],[1.65,.067,.068,0,-.02]]);
+  panel={u:1,w:510,v:516,top:1.858,scale:1690,offset:PI};
   section(head,ember,[[1.565,.037,.04,0,-.079],[1.59,.068,.079,0,-.052],[1.63,.089,.104,0,-.031],
     [1.7,.104,.121,0,-.017],[1.755,.105,.122,0,-.012],[1.805,.091,.103,0,-.01],
     [1.84,.06,.069],[1.852,.035,.04],[1.858,0,0]]);
@@ -44,80 +114,45 @@ export function buildKestrel(v,low=false){
     const arm=joint(spine,s*.214,.315),elbow=joint(arm,0,-.311),hand=joint(elbow,0,-.269);
     const leg=joint(hip,.094*s,0),knee=joint(leg,0,-.447),foot=joint(knee,0,-.428);
     const x=s*.214,L=s*.094,fingers=[];
-    section(arm,navy,[[1.089,.025,.026,x],[1.13,.054,.057,x],[1.18,.059,.068,x],[1.27,.074,.09,x],[1.324,.072,.081,x],
-      [1.37,.07,.081,x,0,.04,ember],[1.44,.083,.099,x,0,.07,ember],[1.49,.068,.076,x,0,.1,ember],[1.523,.012,.016,x,0,.2,ember]]);
-    section(elbow,ember,[[.825,.032,.031,x],[.878,.047,.044,x],[.91,.049,.047,x,0,0,dark],[.921,.051,.048,x,0,0,gold],
-      [.94,.05,.047,x],[1.036,.065,.07,x],[1.09,.059,.062,x,0,.13,navy],[1.14,.054,.054,x,0,.45,navy],[1.17,.015,.016,x,0,.65]]);
-    oval(elbow,dark,x+s*.043,.933,0,.023,.079,.036);
-    oval(elbow,white,x+s*.062,.927,0,.006,.041,.009);
+    panel={u:514,w:508,v:822,top:1.523,scale:-650,offset:PI};
+    section(arm,blue,[[1.089,.025,.026,x],[1.13,.055,.058,x],[1.18,.059,.068,x],[1.27,.074,.09,x],[1.324,.072,.081,x],
+      [1.37,.07,.081,x,0,.04,ember],[1.44,.083,.099,x,0,.07,ember],[1.478,.075,.088,x,0,.1,ember],[1.501,.056,.063,x-s*.006,0,.15,ember],[1.513,.028,.036,x-s*.012,0,.18,ember],[1.516,0,0,x-s*.014,0,.2,ember]]);
+    panel={u:514,w:508,v:547,top:1.17,scale:1200,offset:PI};
+    section(elbow,ember,[[.825,.032,.031,x],[.878,.047,.044,x],[.91,.049,.047,x,0,0,dark],[.921,.051,.048,x,0,0,ember],
+      [.94,.05,.047,x],[1.036,.065,.07,x],[1.09,.059,.062,x,0,.13,blue],[1.14,.049,.051,x,0,.45,blue],[1.17,.015,.016,x,0,.65]]);
+    panel=null;
+    oval(elbow,dark,x,.879,-.042,.02,.012,.006);
     oval(hand,ember,x,.821,0,.035,.067,.047);
     for(let i=0;i<5;i++){
       const z=i===4?-.047:(i-1.5)*.021,y=i===4?.824:.78;
       const f=joint(hand,i===4?-s*.016:0,y-.865,z);fingers.push(f);
-      oval(f,i===4?ember:dark,x+f.position.x,y-.029,z,.012,i===2?.048:.04,.011,5);
+      oval(f,ember,x+f.position.x,y-.029,z,.012,i===2?.048:.04,.011,5);
     }
     section(leg,blue,[[.465,.03,.04,L],[.512,.065,.078,L],[.59,.07,.085,L],[.718,.092,.114,L],
-      [.797,.101,.124,L],[.89,.098,.117,L,.01,.08,navy],[.963,.087,.098,L,.01,.25,navy],[1.014,.057,.075,L,0,.5,navy]]);
-    section(knee,navy,[[.05,.048,.05,L],[.135,.045,.055,L],[.214,.049,.067,L,.01,0,ember],[.32,.066,.083,L,.016,0,ember],
-      [.359,.07,.088,L,.016,0,gold],[.37,.07,.087,L,.016,0,navy],[.42,.065,.08,L,.012],[.49,.061,.068,L,0,.18],[.547,.054,.062,L,0,.48],[.564,.02,.02,L,0,.7]]);
-    oval(knee,dark,L,.493,-.053,.059,.084,.035);
-    section(foot,dark,[[.002,.001,.002,L,-.061],[.003,.057,.13,L,-.061],[.016,.065,.144,L,-.063],[.032,.066,.142,L,-.064,0,gold],
-      [.048,.065,.139,L,-.06,0,ember],[.069,.062,.127,L,-.05,0,ember],[.1,.054,.077,L,-.013],[.14,.042,.051,L]]);
-    // Swept, inset optics and a split wing insignia on chest and back.
-    for(const rim of [true,false]){
-      const rows=[];
-      for(let i=0;i<=14;i++){
-        const t=i/14, k=sin(PI*t)**.65, X=.009+.089*t;
-        rows.push([1.678+.076*t,(rim?.028:.022)*k,(rim?.015:.012)*k,s*X,-.135+.060*t*t-(rim?0:.006)]);
-      }
-      section(head,rim?dark:white,rows);
-    }
-    for(const back of [-1,1]) for(let j=0;j<2;j++){
-      const rows=[];
-      for(let i=0;i<=12;i++){
-        const t=i/12,X=(.185-j*.055)*t;
-        rows.push([1.319+.145*t-j*.057,(1-t)*.033,.009,s*X,back*(.139-.055*t*t-.012*j)-.005]);
-      }
-      section(spine,j?dark:gold,rows);
-    }
-    // Extra suit details use the same skin and material.
-    // Raised brow rail and swept cheek vents follow the mask's elliptical section.
-    if(!low){
-      for(let j=0;j<3;j++){
-        const rows=[];
-        for(let i=0;i<=12;i++){
-          const t=i/12,y=1.637+j*.011+.031*t,x=.047+.05*t;
-          rows.push([y,.004*sin(t*PI),.004*sin(t*PI),x*s,-.028-.111*Math.sqrt(max(0,1-(x/.098)**2))]);
-        }
-        section(head,j===2?gold:dark,rows,6);
-      }
-      for(let j=0;j<2;j++){
-        const rows=[];
-        for(let i=0;i<=16;i++){
-          const t=i/16;
-          rows.push([1.736+.111*t,.004*sin(PI*t),.005*sin(PI*t),s*(.073-.048*t+j*.01),-.017-.12*Math.sqrt(max(0,1-((.073-.048*t+j*.01)/.105)**2-((.016+.111*t)/.133)**2))]);
-        }
-        section(head,j?dark:gold,rows,6);
-      }
-      // Reinforced seam over the outside of the quadriceps and forearm.
-      for(const face of [-1,1]){
-        section(leg,dark,[[.568,.001,.002,L+s*.065],[.688,.009,.017,L+s*.086,.025*face],[.78,.007,.014,L+s*.097,.036*face],[.85,.002,.005,L+s*.097,.027*face]],8);
-        section(arm,gold,[[1.345,.001,.001,x+.07*s],[1.39,.005,.009,x+.075*s,face*.027],[1.432,.005,.01,x+.08*s,face*.023],[1.48,.002,.004,x+.071*s]],8);
-      }
-      for(let j=0;j<3;j++)oval(elbow,gold,x+s*.061,.918+.015*j,-.014,.005,.004,.005,4);
-      oval(elbow,dark,x,.879,-.042,.025,.015,.008);
-      oval(elbow,white,x,.879,-.049,.013,.008,.005);
-    }
+      [.797,.101,.124,L],[.89,.098,.117,L,.01,.08,blue],[.963,.087,.098,L,.01,.25,blue],[1.014,.057,.075,L,0,.5,blue]]);
+    panel={u:514,w:508,v:521,top:.564,scale:890,offset:PI};
+    section(knee,blue,[[.05,.048,.05,L],[.135,.045,.055,L],[.214,.049,.067,L,.01,0,ember],[.32,.066,.083,L,.016,0,ember],
+      [.359,.07,.088,L,.016,0,ember],[.37,.07,.087,L,.016,0,blue],[.42,.065,.08,L,.012],[.49,.061,.068,L,0,.18],[.547,.054,.062,L,0,.48],[.564,.02,.02,L,0,.7]]);
+    panel=null;
+    section(foot,dark,[[.002,.001,.002,L,-.061],[.003,.057,.13,L,-.061],[.016,.065,.144,L,-.063],[.032,.066,.142,L,-.064,0,ember],
+      [.048,.065,.139,L,-.06,0,ember],[.069,.062,.127,L,-.05,0,ember],[.1,.054,.077,L,-.013,0,ember],[.14,.042,.051,L,0,0,ember]]);
     sides.push({s,arm,elbow,hand,leg,knee,foot,fingers});
   }
   const geo=new T.BufferGeometry();
   for(const [name,data,n] of [["position",pos,3],["color",color,3],["skinWeight",weights,4],["uv",uv,2]])geo.setAttribute(name,new T.Float32BufferAttribute(data,n));
   geo.setAttribute("skinIndex",new T.Uint16BufferAttribute(joints,4));geo.setIndex(idx);geo.computeVertexNormals();
-  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.51,metalness:.18});
+  // Average the split UV seam normals so no vertical highlight splits the suit.
+  const normal=geo.attributes.normal;
+  for(let j=0;j<seams.length;j++){
+    const a=seams[j],b=(seams[j+1]??normal.count)-1;
+    const n=new V().fromBufferAttribute(normal,a).add(new V().fromBufferAttribute(normal,b)).normalize();
+    for(const i of [a,b])normal.setXYZ(i,n.x,n.y,n.z);
+  }
+  const mat=new T.MeshStandardMaterial({map,vertexColors:true,roughness:.56,metalness:.05});
   if(!low)mat.onBeforeCompile=shader=>{
     shader.vertexShader="varying vec2 knit;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nknit=uv;");
     shader.fragmentShader="varying vec2 knit;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
-      vec2 thread=knit*vec2(700.,1350.);
+      vec2 thread=knit*vec2(1800.,2100.);
       float detail=1.-smoothstep(.8,3.,length(fwidth(thread)));
       diffuseColor.rgb*=1.+.13*detail*sin(thread.x+thread.y)*sin(thread.y-thread.x);
     `);
@@ -358,5 +393,5 @@ export function buildKestrel(v,low=false){
     root.updateMatrixWorld(true);
   }
   sync();
-  return {root,body,wheels:[],sync,paint:mat,hands:sides.map(l=>l.hand),dispose(){geo.dispose();mat.dispose();skin.skeleton.dispose();}};
+  return {root,body,wheels:[],sync,paint:mat,hands:sides.map(l=>l.hand),dispose(){map?.dispose();geo.dispose();mat.dispose();skin.skeleton.dispose();}};
 }

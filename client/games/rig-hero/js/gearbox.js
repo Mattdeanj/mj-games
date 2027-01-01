@@ -18,6 +18,7 @@
 // kind: "auto" torque-converter automatic, "manual" a clutch and a lever, "dct" twin-clutch, "seq" a race dog box.
 //   t      seconds a change takes            up     revs (share of redline) it changes up at: up[0] + up[1] * throttle
 //   brake  revs it holds above when braking   slip   (not used now: pulling away follows the engine's own launch revs)
+import { biteOf } from "./bite.js";
 export const BOX_KIND = {
   auto:   { t: 0.26, up: [0.32, 0.64], brake: 0.3, slip: 0.3 },
   manual: { t: 0.3, up: [0.4, 0.56], brake: 0.4, slip: 0.24 },
@@ -101,7 +102,7 @@ const UP_LAST = 0.985, PEAK_LATE = 0.88;
 const FOOT_HOLD = 1, FOOT_FALL = 0.35, HOLD_FROM = 5;
 export class Gearbox {
   constructor(rig, eng, curve) {
-    const b = boxOf(rig, eng); this.kind = b.kind; this.gears = b.n; this.r = b.r; this.ref = b.ref; this.lo = b.lo; this.K = BOX_KIND[b.kind] || null;
+    const b = boxOf(rig, eng); this.kind = b.kind; this.gears = b.n; this.r = b.r; this.ref = b.ref; this.lo = b.lo; this.rr = b.r[b.ref - 1]; this.K = BOX_KIND[b.kind] || null;
     this.idle = eng && eng.idle ? eng.idle : 700; this.red = eng && eng.red ? eng.red : 6000;
     // how quickly the revs can move: a race engine has almost no flywheel, a diesel a heavy one
     this.rate = !eng ? 8 : eng.fuel === "diesel" ? 5 : this.red > 7400 ? 14 : 9;
@@ -113,6 +114,9 @@ export class Gearbox {
     // manual mode (the shifter on screen, shifter.js): the box changes only when the driver does. Gear 0 is neutral
     // and -1 reverse. rev: going backwards (in manual mode that is the gear; otherwise the driving model says so).
     // over: how far past the redline a change down has put the engine (0..1): the driving model brakes the rig with it.
+    // clutch (a steering wheel's third pedal, rim-drive.js): e is how much of it is gripping, real that changes need it and the engine can stall, dump what the
+    // flywheel still has to give after it was let out at high revs
+    this.e = 1; this.real = false; this.dump = 0; this.full = { gears: b.n, r: b.r, lo: b.lo };
     this.manual = false; this.rev = false; this._v = 0; this._top = 50; this.refused = 0; this.over = 0;
     // the revs the engine is held at to pull away: a converter's stall speed, or where a driver slips the clutch (just under peak torque)
     const i0 = this.idle / this.red; this.xL = this.kind === "auto" || !curve || curve.ev ? i0 + 0.3 : Math.max(i0 + 0.2, Math.min(0.6, curve.xT * 0.85));
@@ -123,7 +127,18 @@ export class Gearbox {
   }
   // the ratio of gear g (reverse is about as short as first), and the road speed that puts it on the redline
   rat(g) { return this.r[Math.max(1, Math.min(this.gears, g)) - 1]; }
-  vr(g, top) { return top * this.r[this.ref - 1] / this.rat(g); }
+  vr(g, top) { return top * this.rr / this.rat(g); }
+  // A lever with n gears on a box with more (a G920's has six, a Jeep's automatic eight): it gets n of the box's own ratios, first and top among them and the
+  // rest as evenly spaced as they come. 0: all of them again.
+  fit(n) {
+    const F = this.full, was = this.gears, at = this.g > 0 ? this.rat(this.g) : 0; let pick = F.r.map((_, i) => i);
+    if (n > 1 && F.gears > n) { pick = [0]; for (let s = 1; s < n; s++) { const t = F.r[0] * Math.pow(F.r[F.gears - 1] / F.r[0], s / (n - 1)); let b = pick[s - 1] + 1; for (let i = b; i <= F.gears - n + s; i++) if (Math.abs(Math.log(F.r[i] / t)) < Math.abs(Math.log(F.r[b] / t))) b = i; pick.push(b); } }
+    this.r = pick.map(i => F.r[i]); this.gears = this.r.length; this.lo = pick.findIndex(i => i + 1 >= F.lo) + 1;
+    if (at && this.gears !== was) { let b = 0; this.r.forEach((q, i) => { if (Math.abs(Math.log(q / at)) < Math.abs(Math.log(this.r[b] / at))) b = i; }); this.g = b + 1; }
+    return this.gears !== was;
+  }
+  // The clutch pedal, 0 up to 1 down.
+  press(t) { const e = this.manual && this.gate ? biteOf(t) : 1; if (e > this.e && this.g && this._top) this.dump = Math.max(this.dump, Math.min(0.6, this.x - Math.abs(this._v) / this.vr(this.g, this._top))); this.e = e; }
   // v: speed of the driven wheels (m/s). top: speed at the redline in the reference gear. thr, brake 0..1. spin: wheelspin (m/s).
   // Returns the revs as 0..1 of the way from idle to redline.
   // load: how hard the engine is being worked (0..1), whoever is asking: it kicks down and revs up for a climb at the
@@ -161,7 +176,9 @@ export class Gearbox {
     }
     // neutral (manual mode): the engine is free, the revs follow the right foot
     if (this.g === 0) { this.shiftT = 0; this.over = 0; this.x += (i0 + thr * (0.96 - i0) - this.x) * Math.min(1, this.rate * 0.6 * h); return Math.max(0, Math.min(1, (this.x - i0) / (1 - i0))); }
-    let x = at(this.g);
+    let x = at(this.g); this.dump = this.dump > 0 ? Math.max(0, this.dump - 2 * h) : 0;
+    // the clutch slipping: the engine goes its own way with the foot, and is drawn to the road as much as the clutch grips
+    if (this.e < 1) { this.shiftT = 0; const q = Math.max(i0, Math.min(1.02, x)); this.x += (i0 + thr * (0.96 - i0) - this.x) * (1 - this.e) * Math.min(1, this.rate * 0.6 * h) + (q - this.x) * this.e * Math.min(1, this.rate * h); return Math.max(0, Math.min(1, (this.x - i0) / (1 - i0))); }
     // pulling away: the converter or clutch lets the engine run ahead of the road
     // (in manual mode only first gear and reverse are slipped like that: in a taller gear the clutch just keeps the
     // engine from stalling, so the revs sit low and the engine bogs until the driver changes down)
@@ -197,7 +214,7 @@ export class Gearbox {
   }
   // what the box behaves and sounds like right now: a manual while the driver has the gate
   get feel() { return this.manual && this.gate ? "manual" : this.kind; }
-  get neutral() { return this.manual && this.g === 0; }
+  get neutral() { return this.manual && (this.g === 0 || this.e < 0.1); }
   shiftBy(d) { return this.shiftTo(this.g + d); }
   // the rig was set down somewhere (a retry, a skip, back to the trail): the lever goes back to first
   home() { if (this.manual) { this.g = 1; this.rev = false; } this.shiftT = 0; this.over = 0; }
@@ -224,7 +241,9 @@ export class Gearbox {
       const L = low ? 1 : this.lo; if (this.g < L) out[0] *= this.rat(this.g) / this.rat(L);
       if (this.g > L) { const xb = Math.max(xg, i0); out[0] = curve.tn(xb) * this.rat(this.g) / this.rat(L); out[1] = Math.max(curve.pn(xb), 0.02); }
       out[2] = (this.shiftT > 0 && this.hard ? (this.hard === "manual" ? 0 : this.hard === "seq" ? 0.3 : this.hard === "dct" ? 0.9 : 0.7) : 1) * Math.max(0, Math.min(1, (1.015 - xg) / 0.02));
-      this.over = Math.max(0, Math.min(1, (xg - 1.005) / 0.05));
+      if (this.e < 1) { const L1 = this.rat(this.g) / this.rat(L); out[0] = curve.tn(this.x) * L1; out[1] = Math.max(curve.pn(this.x), 0.02); }      // (slipping, it gives what it has at its own revs; physics.js lets through as much as grips)
+      if (this.dump > 0) out[2] *= 1 + this.dump;
+      this.over = Math.max(0, Math.min(1, (xg - 1.005) / 0.05)) * this.e;
       return out;
     }
     // a hard change up: a manual has the clutch in, a race box cuts the spark, an automatic and a twin-clutch ease it

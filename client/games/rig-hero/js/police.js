@@ -15,6 +15,9 @@ export const COPS = {
   // a Charger built for chasing: lower, stiffer, more power
   pursuit: car("toyota-supra-mk4", { id: "police-pursuit", name: "Pursuit Charger", type: "sports", mass: 1900, wb: 3.05, track: 1.62, tire: 28.5, kw: 440, hp: 590, lbft: 560, tq: 12000, pave: 1.12, cg: 0.46, travel: 0.12, clr: 0.13,
     fo: 0.945, ro: 1.035, w: 1.905, hood: 0.96, belt: 0.99, roof: 1.48, ws: 0.6, rake: 0.85, tail: 0.8, vmax: 72, kind: "pursuit", hp100: 90 }),
+  // the detective's own: a plain dark Charger that takes more than it looks
+  quill: car("toyota-supra-mk4", { id: "police-quill", name: "Quill's Charger", type: "sports", mass: 2050, wb: 3.05, track: 1.62, tire: 28.5, kw: 440, hp: 590, lbft: 560, tq: 12600, pave: 1.12, cg: 0.46, travel: 0.12, clr: 0.13,
+    fo: 0.945, ro: 1.035, w: 1.905, hood: 0.96, belt: 0.99, roof: 1.48, ws: 0.6, rake: 0.85, tail: 0.8, vmax: 72, kind: "quill", hp100: 140 }),
   // an Explorer with armor and a ram on its nose
   heavy: car("toyota-supra-mk4", { id: "police-heavy", name: "Armored Explorer", type: "suv", mass: 3100, wb: 3.025, track: 1.7, tire: 30, kw: 390, hp: 523, lbft: 560, tq: 14200, pave: 0.94, cg: 0.62, travel: 0.17, clr: 0.2, steer: 37,
     fo: 0.93, ro: 1.09, w: 2.0, hood: 1.14, belt: 1.16, roof: 1.76, ws: 0.6, rake: 0.6, tail: 0.3, vmax: 58, kind: "heavy", hp100: 230 })

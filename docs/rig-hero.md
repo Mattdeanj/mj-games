@@ -591,6 +591,25 @@ On the split screen's own menu: Just us, Host a room, or Join a room (the code c
 - **Not covered**: more than four drivers, and a real
   network: tried with two browsers and the real room code on one machine.
 
+## Steering wheels: the Logitech G920 (owner, 2027-01-01: "optimize this game for a G920 steering setup with manual")
+
+A wheel has no standard layout in a browser, so `js/rim.js` turns one into the shape of a controller (menus, prompts and each rig's buttons then work as
+for a pad) and adds the wheel's angle, a clutch and the lever's gear (`pads.rim`). "Rim" is the steering wheel in the code; "wheel" is the ring of rig controls.
+`js/rim-drive.js` works the gearbox and the motor while driving, `js/rim-force.js` is the motor, and the sheet is `_rimSheet` in `js/pad-ui.js`. Check: `node tests/rim.mjs`.
+
+- **Never tried on a real wheel.** The G920's axis and button numbers are from other projects' notes (reverse, button 11, from one source only). Any control can be
+  taught again in the sheet (`Teach`, saved in `settings.pad.rim.map`), which is also how another make of wheel is set up. The wheel must be in PC mode (G HUB does that).
+- **Steering** goes straight to the front tires: no dead centre, curve or smoothing (`veh.direct`). Full lock comes in 540 degrees unless another turn is picked.
+  The driving model holds the lock back with speed; `rimSteer` with "Real" undoes that, so the tires follow the rim at one ratio, "Calm" leaves it, "Standard" is half way.
+- **Gears.** Plugged in, it is shifted by hand: paddles until the lever is first seen in a gear, then the lever, and the paddles go back to 4 Low and tire pressure.
+  The lever has six gears, so a box with more gives it six of its own ratios, first to top, evenly spread (`Gearbox.fit`). The lever is the truth every frame:
+  a gear the rig lacks is neutral, and reverse goes in once the rig has all but stopped. The F1 car and the Batpod stay on the paddles.
+- **Clutch** (`box.e`, how much grips): it slips, frees the engine, and let out at high revs the flywheel gives a kick (`dump`). Helped (default): changes go in without
+  it, no stalling. Real: no change without it, and it stalls when let out too early; clutch in starts it again.
+- **Force feedback** is over WebHID (Chrome, Edge), in the HID++ commands the Linux driver uses. Each push fades in 250 ms unless renewed, nothing but a soft nudge is sent until
+  that nudge has shown which way the motor turns, and it lets go on a pause. Not in split screen. Felt: the front tires' pull, going light when they slide, rocks, and the end of the lock.
+- On legs and tracks: pedals go ahead and back, the wheel turns, the paddles fire. A wheel cannot aim a view or fly a thruster rig up and down; use a controller for those.
+
 ## Controllers
 
 `js/gamepad.js` reads the controller and holds the feel; `js/pad-ui.js` does everything on the page (buttons while
@@ -1258,6 +1277,14 @@ All three work in an online room, in a split screen, and with both at once (up t
   phone with the older worker still showed the old truck for three openings.) A driving game opened under the older
   worker is opened again once by itself, and trails that worker saved are kept.
   Check: `node tests/e2e/offline-update.mjs`.
+- Play offline (owner, 2027-01-01: "make it so this game supports offline play on phone or desktop"): Settings, "Play offline" (`js/offline.js`). It saves
+  every place (245 MB; 279 with High's photos, which a phone below High leaves out) or the ones picked, each after the game itself and every rig. The page asks
+  the worker for one file a message (`{ save: path }`), so a closed game or a lost connection only stops it, and it goes on the next time the game opens; an update's
+  changed files come the same way. What is saved is read from the store, never from a note. With no connection a place that is not saved says so at once.
+  The sheet is only there where the built site has `<meta name="rh-offline">`. In the Windows app (`window.rigHeroApp`) everything is saved without being asked.
+  An older copy of a changed file stays until the new one is here. `/offline-files.json` has `sizes`, in the order of `files`. A new folder of big files
+  that is not a place needs a line in `partOf`, and in `tooBigToPrefetch` in `tools/vercel-build.mjs`. iPhone: the Home Screen icon and Safari keep separate copies.
+  Check: `node tools/vercel-build.mjs vercel-site`, then `node tests/offline.mjs` from the game folder. Never tried on a real iPhone.
 - `api/rig.ts`: the rooms as a Vercel Function (Socket.IO, WebSocket only, at `/api/rig` exactly: Vercel sends only that path to the function). On the free plan a
   connection is cut every 300 s: the game retakes its seat and, with `revive`, reopens a room that was lost. Rooms are in
   one instance's memory; if two friends ever land on different instances, the fix is a shared store (Redis).
@@ -1791,11 +1818,44 @@ The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in 
 - Then they drive it away, or get in with you: what they have moves over, and the gadget key is theirs.
 - The main driver's game runs it all. About a third of the police go after the second car (`Cop.prey`); it hides and is stopped like the first, but not within 120 m of the job. Caught, it loses only what was in it; what got away is kept when the first is caught (`saved`).
 
-**One big score for each city** (`js/heist-big.js`: names, pieces, pay). Three of the four other jobs in the same city bring a piece each: silent first bags (truck), 8 s more before the police (museum), a fifth quicker loading (tram), two more bags (prison). Then the bank is the big one: 2.5 times the pay, and half a level more heat at the alarm. Winning it uses the pieces up; losing it doesn't. Kept in `save.heist.prep[city]` and `save.heist.big`; the best one is under `city:bank:big`.
+**One big score for each city** (`js/heist-big.js`: names, pieces, pay). Three of the four other jobs in the same city bring a piece each: silent first bags (truck), 8 s more before the police (museum), a fifth quicker loading (tram), two more bags (prison). Then the bank is the big one: 2.5 times the pay, and no more heat than any bank job: how much you take decides that. Away with the silent bags before the alarm, and the police are called 8 s later still. (It began half a level hotter at first: with the same three bags on Medium a stand-in driver, without crew or gadget, then got away in 3 of 20 against 12 of 20 from the ordinary bank. Now it is 22 of 47, and 17 of 47 with the detective there, against 27 of 46.) Winning it uses the pieces up; losing it doesn't. Kept in `save.heist.prep[city]` and `save.heist.big`; the best one is under `city:bank:big`.
 
 **The crew's moments** (`js/heist-calls.js`). The Crew key (9 on a keyboard) opens who is with you; each does one thing once a job: Bring it, Hit them, Dazzle, All green, Wide open, Lighten up, False alarm, Patch it. Better people do it for longer. On an upright or a small sideways phone the key is away while you look inside.
 
 Checks: `node tests/heist-moments.mjs` (rules of all four, no browser), `node tests/heist-inside.mjs` (two players, the friend inside), and both are tried by tap in `tests/heist-ui.mjs`. Not tried: a real phone, real people, the sounds by ear, the Crew key on a controller.
+
+**Quiet or loud** (owner, 2027-01-01, on the idea: "I'm fine with all that"; `WAYS` and `waySaid` in `js/heist-jobs.js`, `plan.way`). Two keys on
+the planning table, under "Way in". Quiet: two bags or crates leave without a sound (one piece at the museum; never more than four with a good inside man
+on top), and each takes 1.25 times as long. The truck is not rammed: stay within 11 m behind it for about eight seconds and the crew picks the lock; a
+knock makes it a chase. Loud: each takes 0.6 times as long, the truck's doors start 30% gone, the prison's passengers run light or no light, the inside
+job is one thing shorter (nobody minds the bell), and the heat starts a level higher. Without `way` (the tests) it is as it was before there was a choice.
+In a room the host's choice goes along with the way in.
+
+**Things go wrong** (`js/heist-trouble.js`; the owner wanted this, "except for the rival crew. I don't want a rival crew showing up"). At most one a job,
+14 to 40 seconds after the alarm, in 35, 55 or 70% of them by level, never with Kid controls. It changes where you drive, not what you have on board:
+police at your safe house, so another one at least 350 m off is ready; whoever minds the second rig has moved it; or a water main bursts on the way out,
+75 to 260 m ahead, which slows whatever drives through it, throws it up in the middle, and sends the police round for 70 seconds. (A bridge that goes up was the first idea:
+none of the four cities has one with traffic on it.) The driver's game decides, friends are told (`M.thing` 6 and 7). Checks: `tests/heist-moments.mjs`,
+`tests/heist-online.mjs`; `TROUBLE=water WAY=loud node tests/heist.mjs` for whole chases.
+
+**Spending the money** (`js/heist-spend.js`, `js/hideout-things.js`; owner, 2027-01-01: "all getaway cards should be unlocked, but I'm okay with the
+other spending money stuff"). "Spend it" in the hideout has eight things. Four help a little: the radar reaches a quarter further, new paint is free,
+arrested crew are out a job sooner, and the bolt hole, a safe house about halfway out in every city, without the 15% (not in a room, where the others
+would not see it). Four are to look at: a neon sign, a pool table, an arcade corner and a golden rig. Each is paid once and stands in the warehouse. No
+rig, gear card, job or city has a price, and none may get one. Money spent comes off `cash(H)`, never off the posters. New jobs are not part of it.
+
+**Quill gets personal** (`js/heist-quill.js` the rules, `js/heist-phone.js` her call on the screen; owner, 2027-01-01: "I'm fine with all that"). Besides the notebook:
+she calls once or twice in a chase (first after 16 s, never while you are boxed in) and nothing has to be done about it. "Keep her talking" (8) for six seconds and she says where she is
+waiting, a red Q on the radar; the heat does not go down meanwhile. Waiting: the places you drove through with loot are kept by city in squares of 64 m (`H.quill.roads`, older jobs count
+70%), and from the second time on she puts a roadblock in the most used one that is at least 170 m from the job, two of them once you have got away four times in a row. For the big score she
+comes herself, in a dark red Charger (`COPS.quill`), from 45 s on and heat 3, in the place of one of the other cars. Get away with the big score and she is beaten: notebook and streets are
+forgotten, for three jobs nobody is ready for you, and her badge hangs in the hideout. Alone only; in a room (`quill: null`) and with Kid controls there is the notebook and no more.
+Checks: `tests/heist-moments.mjs`, `tests/heist-ui.mjs`; `BIG=1 QUILL=1 node tests/heist.mjs` for whole chases.
+
+**The getaway on the news** (`js/heist-film.js`; the same message). "Watch it on the news" on the result plays about half a minute from a helicopter: how you left, the best one or two moments
+(`NEWS` says what counts, how much, and the line for it), and the end. Places of all cars within reach are kept ten times a second, only for the last seven seconds and the pieces that
+may be shown, under a megabyte. To play them each picture borrows the cars' places and gives them back, as in `js/replay.js`, whose `read` and `write` it uses; `game.replay` is the film meanwhile. The
+camera goes where it can see the rig over the houses, and cuts to another shot when it cannot for a third of a second. The station is made up. Alone only, and after a change of rig it starts with the new one.
 
 **A new city for the heists.** Build the map first ("Cities"), then:
 
@@ -2604,12 +2664,19 @@ over to demolition. And then we can tailor those menus more to each of the three
 - **Every map is in one menu** ("maps I want to be unique to that menu"; any rig goes in all four): `MAPS` in `js/menu-parts.js`. A map not
   named there is crawling's. The paper map, the list and the room sheet go by it (`mapsOf`); the next trail of a room does not, so friends can go anywhere.
 - **The files:** `js/menus.js` (keys and words of racing and demolition), `js/menu-parts.js` (tabs, tiles, icons, where the labels go: shared
-  with the camp), `js/event-view.js` (the picture: rig, rival, camera, light), `js/grid-set.js` (starting grid at night), `js/yard-set.js` (scrapyard
+  with the camp), `js/event-view.js` (the picture: rig, the cars beside it, camera, light), `js/grid-set.js` (starting grid at night), `js/yard-set.js` (scrapyard
   at dusk), `css/menus.css`. Colors are variables set by `body[data-place]`, so every screen opened from a menu has them too. `LOOK` in
   `js/menus.js` goes up by one when a picture changes, or Low keeps the old still.
 - **Racing:** the big key races the track raced last. Events (`js/events.js`) has the kinds of event, then a card for each map that fits: its
   outline (from `art/land/<id>.bin`), length, best time and rig. What kind a map is: `KIND` there; anything else of racing's is a circuit.
 - **Heist** ("The heists"): the two cities are its maps, so they left racing; "More" there has cruising and street races in both, so nothing is lost. The warehouse (`js/hideout-set.js`) shows what you got away with.
+- **The cars beside yours** (`js/co-stars.js`; owner, 2027-01-01: "The Ford Broncos and all the menus. I don't think that should be the car that appears for racing and all
+  these other ones", and "That sounds good" to this list). Crawling: the green Wrangler (`js/camp.js`). Racing: Porsche GT3 RS with the Corvette ZR1X behind. Demolition: Grave Digger under the
+  gate and a wrecked Blazer. Heist: the DB5. (An unmarked Charger across the street was there for a day; he did not like it, so the back door is closed. Don't bring it back.) While you drive one of them, the Supra, the tank or
+  the Tumbler has its place, so there are never two of the same. They do not follow the opponents you picked. Places are in metres there; a bigger rig of yours pushes them outward.
+  They come from `models/<id>-menu.glb` (`tools/rig-hero/menu-cars.py`, run it again after such a car's model changes), reflect the set and not the 14 MB studio, and are joined into a few
+  pieces (`settle`). The Blazer is folded by the derby's own `js/wreck.js` (`beat`). Medium at 393x852, before and after: racing 197 and 176 draws, demolition 179 and 161, heist 132 and
+  153 (it had no second car); triangles 293,000 and 261,000, 429,000 and 433,000, 199,000 and 250,000. `tests/menu-memory.mjs` shows the same memory as before.
 - **Free drive** (`app.cruise`, `game.cruise`): "nothing against the clock, no rivals. It's just you driving". No clock, splits, finish or convoy rig; a
   circuit goes round and round, both ways; the rally stage has no start control.
 - **Demolition:** arena and way to win from the lists in `js/derby-picks.js` (`app.arenaSheet(after)`, `app.gameSheet(after)`), kept in `save.derby.arena` and `.game`.
