@@ -6,6 +6,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { Alive } from "./alive.js";
 import { Wrecker } from "./wrecker.js";
+import { borrow, giveBack, shrink, sweep } from "./easel.js";
 import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { engineOf } from "./rigs.js";
@@ -58,8 +59,7 @@ export class GarageView {
   // got ready out of sight (`ahead`), and `open` puts it on the screen. place: the main menu whose garage it is; `dress` changes it.
   constructor(host, { quality = "medium", clear = null, place = "crawl" } = {}) {
     this.high = quality === "high"; this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear || (() => [0, 0, host.clientWidth, host.clientHeight]);
-    const c = this.canvas = document.createElement("canvas"); c.className = "rig-live"; c.setAttribute("role", "img"); c.hidden = true;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" });
+    const r = this.renderer = borrow(), c = this.canvas = r.domElement; c.className = "rig-live"; c.setAttribute("role", "img"); c.hidden = true;
     r.debug.checkShaderErrors = false;      // asking makes the browser wait for each one
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;      // drawn again only when something has moved
@@ -104,7 +104,7 @@ export class GarageView {
     const pm = new THREE.PMREMGenerator(this.renderer), old = this.shineOn; this.shineOn = pm.fromScene(room, 0.03); this.env = this.scene.environment = this.shineOn.texture; pm.dispose(); if (old) old.dispose(); room.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
   }
   // ---- between visits it is kept, still and off the page, and the next visit begins with it whole (App.show, App._shopReady)
-  put() { if (this.dead || this.lost || !this.model) return false; this.away = true; cancelAnimationFrame(this.raf); this.canvas.remove(); this.coming = null; return true; }
+  put() { if (this.dead || this.lost || !this.model) return false; this.away = true; cancelAnimationFrame(this.raf); this.canvas.remove(); this.w = this.hgt = 0; shrink(this.renderer); this.coming = null; return true; }
   open(host, clear) {
     this.away = false; this.host = host; this.clear = clear; host.append(this.canvas); this.at = "lot"; this.spot = BAYS.lot; this.yaw = this.spot.yaw; this.turn = this.tilt = this.sway = this.idle = 0; this.zoom = 1; this.set = false; this.win = this.coming = this.roll = null; this._free = ""; this.w = this.hgt = 0;
     this.fx = {}; this.shop.hang(0, 0); this.h = this.arm = 0; this.shop.lift(0, 0); this.z = this._home(); this.moved = this.dirty = true; this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this._frame);
@@ -112,7 +112,7 @@ export class GarageView {
   // Out of sight: the rig built, the shaders and pictures handed over, and one picture drawn, so that the first one seen costs no more than the next.
   async ahead(rig, gearIds, w, h) {
     const gone = () => this.dead || !this.away; this.renderer.setPixelRatio(Math.min(this.cap, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); await this.show(rig, gearIds); if (gone() || !this.model) return;
-    await pictures(this.renderer, this.scene, gone); if (gone()) return; const c = this.cam; c.aspect = w / h; c.position.set(4, 2, -ROOM.z - 9); c.lookAt(0, 1, 0); this.shop.look(c, true); this._pose(0, 0, this.z = this._home()); await inPieces(this.renderer, this.scene, c, gone); this.made = true;
+    await pictures(this.renderer, this.scene, gone); if (gone()) return; const c = this.cam; c.aspect = w / h; c.position.set(4, 2, -ROOM.z - 9); c.lookAt(0, 1, 0); this.shop.look(c, true); this._pose(0, 0, this.z = this._home()); await inPieces(this.renderer, this.scene, c, gone); if (!gone()) shrink(this.renderer); this.made = true;
   }
   _zoom(k) { this.zoom = clamp(this.zoom * k, 0.55, 1.5); this.idle = 0; this.dirty = true; }
   // Go to a part of the menu: a key of BAYS. With a gear card, to where that card goes on the rig.
@@ -280,9 +280,8 @@ export class GarageView {
   // For the tests: where things are, and what the last picture cost.
   info() { const r = this.renderer.info; return { place: this.place, at: this.at, z: +this.z.toFixed(2), home: Math.abs(this.z - this._home()) < 0.01, up: +this.h.toFixed(3), arm: +this.arm.toFixed(2), busy: !!(this.fx.wheels || this.fx.settle || this.fx.engine) || this.dirty, calls: r.render.calls, triangles: r.render.triangles, textures: r.memory.textures, geometries: r.memory.geometries, reach: +this.reach.toFixed(2), wheels: this.veh ? this.veh.wheels.map(q => +(q.cy - this.veh.r).toFixed(3)) : null, engine: this.shop.key }; }
   dispose() {
-    if (this.dead) return; this.dead = true; cancelAnimationFrame(this.raf);
+    if (this.dead) return; this.dead = true; cancelAnimationFrame(this.raf); sweep(this.renderer, this.scene);
     this._drop(); this._letGo(); this.shop.dispose(); this.shineOn.dispose(); this.sun.shadow.map?.dispose();
-    this.renderer.dispose(); try { this.renderer.forceContextLoss(); } catch (e) { /* already gone */ }
-    this.canvas.remove();
+    giveBack(this.renderer);
   }
 }

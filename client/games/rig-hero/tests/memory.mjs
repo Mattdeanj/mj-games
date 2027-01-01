@@ -3,30 +3,15 @@
 //   node client/games/rig-hero/tests/memory.mjs [quality]      ("Memory check passed.")      RIGS=a,b,c names the rivals, ROUNDS=2 goes again, MENU=0 goes straight in
 // Counted here, not read from the browser: every buffer, picture and drawing surface handed to the graphics chip, on every canvas,
 // and what the page's own arrays hold. Sizes are what was asked for; a real chip rounds up.
+import { METER } from "./meter.mjs";
 import { serve } from "./serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw;
 const quality = process.argv[2] || "medium", RIGS = (process.env.RIGS || "tumbler,aston-db5,m1-abrams,ibex-walker,apache").split(","), ROUNDS = +(process.env.ROUNDS || 2), ME = process.env.ME || "jeep-wrangler-jl";
 const RACE = process.env.RACE || "", GRID = +(process.env.GRID || 7);      // RACE=t17 GRID=7: a race with that many rivals on that trail instead of the pit
 const s = await serve(), b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const ctx = await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }), p = await ctx.newPage(), errs = []; p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
-await p.addInitScript(([q, me, rigs]) => {
+await p.addInitScript(METER); await p.addInitScript(([q, me, rigs]) => {
   localStorage.setItem("rig-hero-v1", JSON.stringify({ rig: me, settings: { quality: q, look: 2, sound: false }, derby: { n: rigs.length, level: "medium", weapons: true, who: "pick", cars: rigs.map(rig => ({ rig, gear: ["stock"], fit: {} })) } }));
-  const M = window.__mem = { buf: 0, tex: 0, rb: 0, peak: 0, big: [], live: new Set() }, G = WebGL2RenderingContext.prototype, own = new WeakMap(), of = gl => own.get(gl) || (own.set(gl, { b: new Map(), t: new Map(), r: new Map(), vao: new Map() }), M.live.add(own.get(gl)), own.get(gl));
-  const sum = () => { const t = M.buf + M.tex + M.rb; if (t > M.peak) M.peak = t; };
-  const B = { 0x8058: 4, 0x8c43: 4, 0x881a: 8, 0x8814: 16, 0x8229: 1, 0x822b: 2, 0x822d: 2, 0x822f: 4, 0x8230: 8, 0x822e: 4, 0x8c3a: 4, 0x81a5: 2, 0x81a6: 4, 0x8cac: 4, 0x88f0: 4, 0x8cad: 8, 0x1908: 4, 0x1907: 4, 0x8051: 4, 0x8c41: 4 }, size = f => B[f] || 4;
-  const wrap = (n, f) => { const o = G[n]; if (o) G[n] = function (...a) { const r = o.apply(this, a); try { f(this, a, r); } catch (e) { /* only counting */ } return r; }; };
-  const put = (kind, map, key, n, note) => { const was = map.get(key); M[kind] += n - (was ? was.n : 0); map.set(key, { n, note }); sum(); };
-  const drop = (kind, map, key) => { const was = map.get(key); if (was) { M[kind] -= was.n; map.delete(key); } };
-  const bound = (gl, t) => gl.getParameter(t === gl.ARRAY_BUFFER ? gl.ARRAY_BUFFER_BINDING : t === gl.ELEMENT_ARRAY_BUFFER ? gl.ELEMENT_ARRAY_BUFFER_BINDING : t === gl.UNIFORM_BUFFER ? gl.UNIFORM_BUFFER_BINDING : gl.PIXEL_UNPACK_BUFFER_BINDING);
-  const tex = (gl, t) => gl.getParameter(t === gl.TEXTURE_2D ? gl.TEXTURE_BINDING_2D : t === gl.TEXTURE_3D ? gl.TEXTURE_BINDING_3D : t === gl.TEXTURE_2D_ARRAY ? gl.TEXTURE_BINDING_2D_ARRAY : gl.TEXTURE_BINDING_CUBE_MAP);
-  wrap("bufferData", (gl, a) => put("buf", of(gl).b, bound(gl, a[0]), typeof a[1] === "number" ? a[1] : a[1] ? a[1].byteLength : 0));
-  wrap("deleteBuffer", (gl, a) => drop("buf", of(gl).b, a[0]));
-  wrap("texStorage2D", (gl, a) => { let n = 0; for (let l = 0; l < a[1]; l++) n += Math.max(1, a[3] >> l) * Math.max(1, a[4] >> l); put("tex", of(gl).t, tex(gl, a[0]), n * size(a[2]) * (a[0] === gl.TEXTURE_CUBE_MAP ? 6 : 1), a[3] + "x" + a[4] + " " + a[2].toString(16) + " m" + a[1]); });
-  wrap("texStorage3D", (gl, a) => { let n = 0; for (let l = 0; l < a[1]; l++) n += Math.max(1, a[3] >> l) * Math.max(1, a[4] >> l); put("tex", of(gl).t, tex(gl, a[0]), n * size(a[2]) * a[5], a[3] + "x" + a[4] + "x" + a[5]); });
-  wrap("texImage2D", (gl, a) => { const cube = a[0] >= 0x8515 && a[0] <= 0x851a, k = tex(gl, cube ? gl.TEXTURE_CUBE_MAP : a[0]); let w, h; if (a.length >= 8) { w = a[3]; h = a[4]; } else { w = a[5].width; h = a[5].height; } if (a[1] === 0) put("tex", of(gl).t, k, w * h * size(a[2]) * (cube ? 6 : 1), w + "x" + h + " img " + a[2].toString(16)); });
-  wrap("deleteTexture", (gl, a) => drop("tex", of(gl).t, a[0]));
-  const rb = (gl, n, f, w, h) => put("rb", of(gl).r, gl.getParameter(gl.RENDERBUFFER_BINDING), Math.max(1, n) * w * h * size(f), w + "x" + h + " x" + n); wrap("renderbufferStorage", (gl, a) => rb(gl, 1, a[1], a[2], a[3])); wrap("renderbufferStorageMultisample", (gl, a) => rb(gl, a[1], a[2], a[3], a[4])); wrap("deleteRenderbuffer", (gl, a) => drop("rb", of(gl).r, a[0]));
-  const lose = WebGL2RenderingContext.prototype.getExtension; G.getExtension = function (n) { const x = lose.call(this, n), gl = this; if (n === "WEBGL_lose_context" && x && !x._w) { const f = x.loseContext.bind(x); x._w = 1; x.loseContext = () => { const o = of(gl); for (const [k, m] of [["buf", o.b], ["tex", o.t], ["rb", o.r]]) { for (const v of m.values()) M[k] -= v.n; m.clear(); } f(); }; } return x; };
 }, [quality, ME, RIGS]);
 const cdp = await ctx.newCDPSession(p), MB = n => Math.round(n / 1048576), rows = [];
 const look = async (name, gc = true) => { if (gc) await cdp.send("HeapProfiler.collectGarbage"); const h = await cdp.send("Runtime.getHeapUsage"), m = await p.evaluate(() => { const M = window.__mem, r = { buf: M.buf, tex: M.tex, rb: M.rb, peak: M.peak }; M.peak = M.buf + M.tex + M.rb; return r; }); const r = { at: name, "graphics MB": MB(m.buf + m.tex + m.rb), shapes: MB(m.buf), pictures: MB(m.tex), surfaces: MB(m.rb), "most since": MB(m.peak), "objects MB": MB(h.usedSize), "arrays MB": MB(h.backingStorageSize || 0) }; r.total = r["graphics MB"] + r["objects MB"] + r["arrays MB"]; rows.push(r); console.log(JSON.stringify(r)); return r; };
