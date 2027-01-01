@@ -1835,6 +1835,10 @@ where. **A new rig** says `tab: "<id>"` on its own row, or is added to `IN_TAB`;
   rival or the convoy rig it is the tab of the rig in hand. Any rig can be picked from anywhere ("selectable in any of the 3 menus").
 - Over the tabs is your own row: starred rigs, then the last four driven, whatever tab they are in, and the rig in hand when it would be in
   neither that row nor the open tab. With nothing in it, it is not there.
+- **The most capable rig stands first in every tab**, by the score of the menu you are in (owner, 2027-01-01: "organize the rigs from ... most capable to
+  least capable ... and that will change from menu to menu"). The order is of the rigs as they come, from `js/rig-ranks.js`, so mods move nothing; the
+  Crawl Index has two orders, with Stock capability and with the full kit. After adding a rig or changing how one drives or scores:
+  `node tools/rig-hero/rank.mjs`. `tests/indexes.mjs` fails when the order has gone stale.
 - A controller's bumpers step through the tabs. Anything but an off-road rig stands on the back lot at night (`Workshop.back`).
 - Recovery jobs still never strand the Unimog or the dune buggy (`TOO_ODD`).
 
