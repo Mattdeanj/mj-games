@@ -329,7 +329,7 @@ export class Cannon {
       if (!S.tracer || R() < S.tracer) this._tracer(a, d, far, heavy);
     }
     if (g.heist && h && h.veh && by === g.veh) g.heist.round(S.kind, h.veh); if (g.hunted && h && h.veh && by === g.veh) g.hunted.shot(S.kind, h.veh);
-    const met = g.derby ? g.derby.round(S.kind, by, a, d) : g.harm && h && h.veh ? g.harm.round(S.kind, by, a, d) : false; if (!h) return null; const [x, y, z] = h.p;      // (a derby, and the Damage switch, count what each round does, and draw their own sparks)
+    const met = h && (h.tree || h.loose) ? false : g.derby ? g.derby.round(S.kind, by, a, d) : g.harm && h && h.veh ? g.harm.round(S.kind, by, a, d) : false; if (!h) return null; const [x, y, z] = h.p;      // (a derby, and the Damage switch, count what each round does, and draw their own sparks)
     if (by === g.veh && g.sight && (h.veh || met)) g.sight.hit(1, h.veh);
     if (h.veh) {
       const v = h.veh; if (!g.derby && g.owns(v)) for (let i = 0; i < 3; i++) v.v[i] += d[i] * S.shove / v.mass;      // (online each game moves its own rig)

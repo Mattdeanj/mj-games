@@ -705,3 +705,16 @@ In the checks: `heist-online` gives a page a minute to open instead of 15 s (thr
 
 Seen on the way, older than tonight: in the Boston race a rival sometimes leans on a stopped city car in the narrow part about 750 to 780 m in for up to 9 s, so `city-race k21`
 fails one run in three, on the old `main` too. For an hourly run to mend.
+
+## 2027-01-01, 05:50 Denver: weapons break the surroundings (PR 194's last commit, 156405b0)
+
+On top of what is live (`6839dc44`). Not for the website until the owner says yes to it.
+
+Read: `ruin.js`, `ruin-link.js`, and its changes in `city.js`, `scenery.js`, `cannon.js`, `beast-ui.js`, `buildings-high.js`, `sling-*.js`. Mended:
+- It and the heist both spoke under number -10, so in a room one would have taken the other's news. The ruins now use -11 (`net.js`, `split.js`).
+- Meridian's laser did nothing to a wall, and went through trunks and parked cars when a wall stood behind them: it has a path of its own in `ranger-play.js`. It now stops there and counts. New part `laser` in `tests/ruin.mjs`.
+- A round that a trunk or a parked car had stopped still hurt the rig behind it in a demolition (`cannon.js`).
+- The stumps, flying pieces and dust clouds were not given back when a drive ended.
+
+Tried: a police chase in both cities with the blocks around the start flattened first, from alarm to arrest; holes, rubble and wrecks on a phone screen.
+Left as it is: "Try again" after a chase is the same drive, so what was broken stays broken; Painted Gap's buildings and the arenas cannot be broken.
