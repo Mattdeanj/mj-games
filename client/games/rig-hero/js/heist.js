@@ -20,6 +20,7 @@ import { CITIES } from "./heist-cities.js";
 import { CALLS, callOn } from "./heist-calls.js";
 import { face } from "./heist-menu.js";
 import { Visit } from "./heist-visit.js";
+import { Phone } from "./heist-phone.js";
 import { Actor, YOU } from "./heist-actor.js";
 import { loadFigure } from "./driver.js";
 
@@ -33,6 +34,9 @@ const RADAR = 150;      // m from the middle of the radar to its edge
 const ROUND = { wrist: 9, mini: 0.7, gun: 1.6, cannon: 11, laser: 16, slash: 12, fire: 3, smash: 60, crush: 50, thrown: 40 };
 // A blow struck by hand, tooth or claw is worth what it is in a demolition, 1.8 times over (WEAPONS, js/derby-core.js).
 
+// where the detective is waiting
+function quillMark(x, u, w, r) { x.fillStyle = "#c22f25"; x.strokeStyle = "#0c0d0f"; x.lineWidth = 3; x.beginPath(); x.arc(u, w, r, 0, 7); x.stroke(); x.fill(); x.fillStyle = "#fff"; x.font = "800 " + Math.round(r * 1.5) + "px Archivo, Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("Q", u, w + 1); }
+
 export class Heist {
   constructor(game, setup) { this.g = game; this.setup = setup; this.w = game.world; this.things = []; this.models = new Map(); this.parked = new Map(); this.strips = new Map(); this.siren = null; this._r = 0; }
   // the rigs of the police, for whoever asks what else is on the street (js/game.js, js/cannon.js, js/city-traffic.js)
@@ -41,14 +45,14 @@ export class Heist {
   get on() { return !!this.chase && !this.chase.over; }
   async load() {
     const g = this.g, low = g.settings.quality === "low"; this.low = low;
-    const S = this.setup; this._gold(); this.kit = new PoliceKit({ low, name: (CITIES[groundOf(g.trailId)] || {}).dept, style: (CITIES[groundOf(g.trailId)] || {}).style, night: g.city.night }); this.props = new PropKit(low);
+    const S = this.setup; this._gold(); this.kit = new PoliceKit({ low, quill: !!S.big && !!S.quill, name: (CITIES[groundOf(g.trailId)] || {}).dept, style: (CITIES[groundOf(g.trailId)] || {}).style, night: g.city.night }); this.props = new PropKit(low);
     { const b = S.crew.map(asMember).find(m => m && m.role === "blocker"); if (b && !this.online) { const r = RIG[PEOPLE[b.id].rig] || RIG["ford-bronco"]; this.mateArt = await loadRig(r, { low: true, kit: g.kit }).catch(e => (console.error(e), null)); } }
     this._open(S); await this.going; if (g.markers) g.markers.hide(); if (g.city.arrows) g.city.arrows.visible = false; g.city.told = true;      // (the city's own tour, its arch and its arrows, is not what you follow here)
   }
   make(o) { return new Chase(o); }
   // the chase itself, and everything that stands in the city for it
   _open(S) {
-    const g = this.g, low = this.low, c = this.chase = this.make({ level: S.level, city: g.city, world: this.w, data: g.city.data, town: groundOf(g.trailId), seed: S.seed, job: S.job, big: S.big, plan: S.plan, gadget: S.gadget, crew: S.crew, perks: S.perks, habits: S.habits, most: low ? 3 : POCKET ? 4 : 5, safe: !!g.settings.kid, trouble: S.trouble === undefined ? true : S.trouble, me: () => g.veh, say: (k, x) => this._told(k, x) });
+    const g = this.g, low = this.low, c = this.chase = this.make({ level: S.level, city: g.city, world: this.w, data: g.city.data, town: groundOf(g.trailId), seed: S.seed, job: S.job, big: S.big, plan: S.plan, gadget: S.gadget, crew: S.crew, perks: S.perks, habits: S.habits, quill: S.quill, most: low ? 3 : POCKET ? 4 : 5, safe: !!g.settings.kid, trouble: S.trouble === undefined ? true : S.trouble, me: () => g.veh, say: (k, x) => this._told(k, x) });
     this.piles = new Map(); this.drawn = []; c.ready = c.roads.edges.length > 0; this._stage(); if (!c.shadow || c.inside) { this.visit = new Visit(this); this.going = this.visit.make().catch(e => console.error(e)); }      // (the room they work in: js/heist-visit.js)
   }
   // the rig stands at the way in that was planned; or, back in another rig, where the last one was left
@@ -82,7 +86,7 @@ export class Heist {
     const g = this.g, c = this.chase; c.update(dt); this.kit.tick(dt); this._show(dt); this._flood(dt); this._helpers(dt); if (this.visit) this.visit.update(dt);
     for (const q of c.cops) { if (q.out) continue; const d = Math.hypot(q.veh.p[0] - g.veh.p[0], q.veh.p[2] - g.veh.p[2]); if (d < 60 && !this.low) wheelSpray(g.parts, q.veh, g.view.pal, dt, g.q * 0.5); if (q.wreck && d < 120) this._smoke(q, dt); }
     if (c.chop && c.chop.home && c.chop.hurt > 200) { const p = c.chop.p; if (Math.random() < dt * 22) g.parts.emit(p[0], p[1] + 1, p[2], 0, 1.5, 0, 0.12, 0.12, 0.12, 0.6, 0.9, 2.2, -0.6, 2); }
-    this._sound(dt); if ((this._r -= dt) <= 0) { this._r = 0.1; this._radar(); this._bar(); }
+    this._sound(dt); if ((this._r -= dt) <= 0) { this._r = 0.1; this._radar(); this._bar(); if (this.phone) { if (c.over) this.phone = this.phone.dispose(); else this.phone.tick(); } }
     if (c.over && !this.online && !g.done && c.endT > 0.05) { g.hud.call(c.state === "away" ? "You got away" : "Busted", c.state === "away" ? money(c.take) + " of it yours" : c.bars ? "It all goes back" : "Empty hands", 4); g._finish(); }
   }
   // what there is to take, and what the gadgets left behind
@@ -123,6 +127,8 @@ export class Heist {
     else if (k === "swap") { c.held = true; g._busy(0.8, "Changing rigs", () => setTimeout(() => { if (!g.gone && this.chase) this._swap(); }, 0)); } else if (k === "swapgone") { if (this.tarp) this.tarp.visible = false; h.say("Quill got here first: the second rig is gone.", 5); } else if (k === "swapseen") h.say("Not while they can see you, or they will know both rigs.", 3); else if (k === "boltseen") h.say("Do not lead them here. Lose them first.", 3.5); else if (k === "safeseen") h.say(c.quill.on("safe") ? "Quill has the safe house watched. Lose them the old way." : "Do not lead them here. Lose them first.", 3.5);
     else if (k === "garage") { g.camYaw = g.veh.heading(); g._camera(1, true); g.hud.sync(); h.call("Out the other side", c.tip ? "They saw you go in, and will work it out" : c.wiped ? this._first("hacker") + " has wiped the cameras" : "Nobody saw you go in", 3.5); } else if (k === "tip") h.say("They have worked out where you came out.", 3);
     else if (k === "leap") h.call("Over it", c.on ? "They have to go round" : "", 2.2); else if (k === "scaffold") { h.news("It is coming down!", 1.6); g.sound.thump(1.5); } else if (k === "crash down") { g.sound.thump(3); this._dust(x.s); h.say(x.n ? (x.n === 1 ? "It came down on one of them." : "It came down on " + x.n + " of them.") : "The street behind you is shut.", 3); }
+    else if (k === "quillcall") { if (this.phone) this.phone.dispose(); this.phone = new Phone(c.quill, h.top); this._ring(); } else if (k === "quilltalk" || k === "quillslip" || k === "quillhang") { if (this.phone) { this.phone.show(); if (this.phone.gone) this.phone = null; } if (k === "quillslip") h.say("Now you know where she is waiting: the red Q on the radar.", 3.5); }
+    else if (k === "quilltrap") h.call("Quill was waiting here", x.known ? "Right where she said. Turn off, or squeeze by" : "You use this street a lot. Turn off, or squeeze by", 4.5); else if (k === "quillcar") h.call("Detective Quill", "She has come herself, in the dark red Charger", 5); else if (k === "quillout") { h.call("Quill is out of it", "Her car is done. Now get away with it", 5); g.sound.thump(2); }
     else if (k === "quill") { h.call("Detective Quill", x, 5); } else if (k === "gadget") { if (x === "jammer") h.say("Their radios are out for twelve seconds.", 3); g.sound.clunk(); } else if (k === "radio") h.say("Their radios are back.", 2.5); else if (k === "slip") h.news("One of them is spinning", 1.8); else if (k === "tacked") h.news("Flat tires behind you", 1.8);
     else if (k === "panic") h.say(PEOPLE[x.id].name + " has lost their nerve! " + { driver: "No second rig for now.", blocker: "They are hanging back.", lookout: "The radar is down to its usual reach.", hacker: "The lights are on their own.", safe: "Loading takes longer.", muscle: "Everything feels heavier.", inside: "Keep calm.", mechanic: "No repairs for now." }[x.role], 3.5); else if (k === "nerve") h.news(PEOPLE[x.id].name + " is back at it", 2);
     else if (k === "called") { h.say(PEOPLE[x.id].name + ": \"" + CALLS[x.role].said + "\"", 3); g.sound.clunk(); }
@@ -131,7 +137,7 @@ export class Heist {
     else if (k === "calm") h.call("They gave up", "The job is still there", 4);
     else if (k === "heat") { h.call("Heat " + c.level, x, 4); } else if (k === "lost") h.say("Out of sight. Stay hidden and the heat goes down, a light at a time. Parked, they have to come close to spot you.", 6); else if (k === "inside") h.say(x.grade > 0 ? "Beautiful work inside. 15% more, and the police start cooler." : x.grade < 0 ? "That went badly inside. 10% less, and a level more heat." : x.how === "play" ? "Good enough. They are in." : "They are in. An ordinary night.", 4); else if (k === "spotted") h.say("They see you again!", 3);
     else if (k === "block") h.say(x.spikes ? "Spike strip ahead!" : "Roadblock ahead!", 3); else if (k === "spiked") { h.say("Spiked! Your tires are flat. They pump themselves up again in a little while.", 5); g.sound.thump(1.2); } else if (k === "air") h.say("Tires are back up.", 2.5);
-    else if (k === "wreck") { if (x.by === "wall") h.news("A police car hit a wall.", 2.5); else if (x.by !== "own" && x.by !== "roll") h.say("One police car out of it.", 2.5); } else if (k === "chopper") h.say("Police helicopter. Keep buildings between you, or wait: it runs low on fuel.", 5); else if (k === "fuel") h.say("The helicopter is going back for fuel.", 3); else if (k === "chopdown") h.say("The helicopter is smoking. It is going home.", 3.5);
+    else if (k === "wreck") { if (x.kind === "quill") return; if (x.by === "wall") h.news("A police car hit a wall.", 2.5); else if (x.by !== "own" && x.by !== "roll") h.say("One police car out of it.", 2.5); } else if (k === "chopper") h.say("Police helicopter. Keep buildings between you, or wait: it runs low on fuel.", 5); else if (k === "fuel") h.say("The helicopter is going back for fuel.", 3); else if (k === "chopdown") h.say("The helicopter is smoking. It is going home.", 3.5);
   }
   // Something has gone wrong (js/heist-trouble.js): what it is, and what to do about it
   _trouble(x) {
@@ -147,6 +153,8 @@ export class Heist {
   }
   // A new color, one that is well away from the old one
   _paint() { const p = this.g.model && this.g.model.paint; if (!p || !p.color) return; const was = {}; p.color.getHSL(was); const L = [0x1f5fa8, 0xb3261e, 0x1f7a4c, 0xe0a81c, 0x6b3fa0, 0xe8e6e0, 0x15181c, 0xd8662a].filter(c => { const q = {}; new THREE.Color(c).getHSL(q); const d = Math.abs(q.h - was.h); return Math.min(d, 1 - d) * Math.min(q.s, was.s) > 0.12 || Math.abs(q.l - was.l) > 0.3; }); p.color.set(L[Math.floor(Math.random() * L.length)] || 0x1f5fa8); const v = this.g.veh; for (let i = 0; i < 24; i++) this.g.parts.emit(v.p[0] + (Math.random() - 0.5) * 3, v.p[1] + Math.random() * 1.4, v.p[2] + (Math.random() - 0.5) * 4, 0, 0.5, 0, p.color.r * 0.8 + 0.2, p.color.g * 0.8 + 0.2, p.color.b * 0.8 + 0.2, 0.5, 1, 1.4, -0.1, 1.5); }
+  // her phone: two short buzzes, and the same in a controller
+  _ring() { const g = this.g, s = g.sound, A = s.ctx; if (g.input.pads) g.input.pads.pulse(0.3, 160); if (!A || !s.master || s.on === false) return; const o = A.createOscillator(), v = A.createGain(), t = A.currentTime; o.type = "triangle"; o.frequency.value = 660; v.gain.value = 0; o.connect(v); v.connect(s.master); for (const d of [0, 0.3]) { v.gain.setValueAtTime(0, t + d); v.gain.linearRampToValueAtTime(0.07, t + d + 0.02); v.gain.linearRampToValueAtTime(0, t + d + 0.18); } o.start(t); o.stop(t + 0.6); o.onended = () => v.disconnect(); }
   _first(role) { const m = this.chase.who(role); return m ? PEOPLE[m.id].name : "Your crew"; }
   _dust(s) { for (let i = 0; i < 34; i++) { const a = (Math.random() - 0.5) * s.w, x = s.mx - s.tz * a + (Math.random() - 0.5) * 4, z = s.mz + s.tx * a + (Math.random() - 0.5) * 4; this.g.parts.emit(x, this.h(x, z) + 0.4, z, (Math.random() - 0.5) * 3, 1.2 + Math.random(), (Math.random() - 0.5) * 3, 0.62, 0.57, 0.5, 0.6, 1.2 + Math.random(), 2.2, 0.1, 1.4); } }
   // Into the second rig: the city is loaded again with it, and the chase goes on where it was (App.heistSwap)
@@ -215,12 +223,13 @@ export class Heist {
     this.others_(dot); if (!this.blind) for (const [kind, X, Z, open] of c.ways.signs()) { let [u, w] = at(X, Z); const d = Math.hypot(u - H, w - H), m = H - 14; if (d > m) { if (kind !== "safe" && kind !== "swap" || !c.bars) continue; u = H + (u - H) * m / d; w = H + (w - H) * m / d; } sign(x, kind, u, w, 11, open); }
     for (const q of c.ways.junk) dot(q.p[0], q.p[2], 6, "#b0875a", false); for (const q of c.mates) if (!q.out) dot(q.veh.p[0], q.veh.p[2], 7, "#59d98a", true);
     if (this.tram && !this.blind) for (const q of c.job.cars) dot(q.p[0], q.p[2], 6, "#ffb02e", false); for (const s of c.over || this.blind ? [] : c.job.marks()) dot(s.x, s.z, s.first ? 9 : 7.5, "#ffb02e", true); if (c.state === "search") { const [u, w] = at(c.known.x, c.known.z); x.strokeStyle = "rgba(95,200,255,.8)"; x.lineWidth = 3; x.beginPath(); x.arc(u, w, 15, 0, 7); x.stroke(); }
+    for (const t of c.quill.shown) { let [u, w] = at(t.x, t.z); const d = Math.hypot(u - H, w - H), m = H - 13; if (d > m) { u = H + (u - H) * m / d; w = H + (w - H) * m / d; } quillMark(x, u, w, 10); }
     for (const b of c.blocks) { const o = b.spikes ? 6 : 8, A = at(b.x - b.tz * o, b.z + b.tx * o), B = at(b.x + b.tz * o, b.z - b.tx * o); x.strokeStyle = b.spikes ? "#ff7a3c" : "#ff4d3d"; x.lineWidth = 7; x.beginPath(); x.moveTo(A[0], A[1]); x.lineTo(B[0], B[1]); x.stroke(); }
     for (const q of c.cops) { if (q.out || q.wreck) continue; const m = q.veh.m, X = q.veh.p[0], Z = q.veh.p[2]; if (c.state === "search") { const A = at(X, Z), B = at(X - m[6] * 46 + m[8] * 20, Z - m[8] * 46 - m[6] * 20), D = at(X - m[6] * 46 - m[8] * 20, Z - m[8] * 46 + m[6] * 20); x.fillStyle = "rgba(255,90,70,.28)"; x.beginPath(); x.moveTo(A[0], A[1]); x.lineTo(B[0], B[1]); x.lineTo(D[0], D[1]); x.fill(); } dot(X, Z, q.kind === "heavy" ? 8.5 : 7, this.kit.lit ? "#5b8cff" : "#ff4d3d", true); } if (c.chop && !c.chop.home) { const [u, w] = at(c.chop.p[0], c.chop.p[2]); x.strokeStyle = "#f1e8d6"; x.lineWidth = 4; x.beginPath(); x.moveTo(u - 9, w - 9); x.lineTo(u + 9, w + 9); x.moveTo(u + 9, w - 9); x.lineTo(u - 9, w + 9); x.stroke(); }
     x.restore(); x.save(); x.translate(H, H); x.rotate(v.heading() + a); x.fillStyle = "#fff"; x.strokeStyle = "#0c0d0f"; x.lineWidth = 4; x.beginPath(); x.moveTo(0, -12); x.lineTo(8, 9); x.lineTo(0, 5); x.lineTo(-8, 9); x.closePath(); x.stroke(); x.fill(); x.restore(); x.strokeStyle = c.state === "chase" && c.seen ? (this.kit.lit ? "#5b8cff" : "#ff4d3d") : "rgba(241,232,214,.35)"; x.lineWidth = 4; x.beginPath(); x.arc(H, H, H - 3, 0, 7); x.stroke();
   }
   // what the city's own map (js/city-map.js) shows of it
-  onMap(x, PX, PZ) { const c = this.chase, dot = (X, Z, r, col) => { x.fillStyle = col; x.strokeStyle = "#111"; x.lineWidth = 2; x.beginPath(); x.arc(PX(X), PZ(Z), r, 0, 7); x.stroke(); x.fill(); }; this.others_(dot); if (!this.blind) { for (const [kind, X, Z, open] of c.ways.signs()) sign(x, kind, PX(X), PZ(Z), 10, open); for (const s of c.job.marks()) dot(s.x, s.z, 7, "#ffb02e"); } for (const q of c.cops) if (!q.out && !q.wreck) dot(q.veh.p[0], q.veh.p[2], 5, "#ff4d3d"); }
+  onMap(x, PX, PZ) { const c = this.chase, dot = (X, Z, r, col) => { x.fillStyle = col; x.strokeStyle = "#111"; x.lineWidth = 2; x.beginPath(); x.arc(PX(X), PZ(Z), r, 0, 7); x.stroke(); x.fill(); }; this.others_(dot); if (!this.blind) { for (const [kind, X, Z, open] of c.ways.signs()) sign(x, kind, PX(X), PZ(Z), 10, open); for (const s of c.job.marks()) dot(s.x, s.z, 7, "#ffb02e"); for (const t of c.quill.shown) quillMark(x, PX(t.x), PZ(t.z), 10); } for (const q of c.cops) if (!q.out && !q.wreck) dot(q.veh.p[0], q.veh.p[2], 5, "#ff4d3d"); }
 
   // ---------------------------------------------------------------- sirens: the two nearest cars that are after you, rising and falling, farther ones faint; and the rotor
   _sound(dt) {
@@ -231,6 +240,6 @@ export class Heist {
   }
   _hush() { if (this.siren) { for (const v of this.siren) { try { v.o.stop(); v.b.stop(); } catch (e) { /* its card is gone */ } v.v.disconnect(); } try { this.rotor.n.stop(); } catch (e) { /* the same */ } this.rotor.v.disconnect(); } this.siren = this.rotor = null; }
   result() { return this.chase.result(); }
-  _unstage() { if (this.calls) this.calls.remove(); this.calls = null; if (this.visit) this.visit.dispose(); this.visit = null; for (const M of [this.models, this.parked, this.strips]) { for (const m of M.values()) m.dispose(); M.clear(); } for (const G of this.drawn || []) this.g.scene.remove(G); for (const e of (this.piles || new Map()).values()) this.g.scene.remove(e.G); for (const m of (this.spots || new Map()).values()) this.g.scene.remove(m); if (this.truck) this.truck.dispose(); if (this.bus) this.bus.dispose(); if (this.hand) this.hand.dispose(); this.hand = this.toss = null; this.handOn = 0; this.truck = this.bus = this.tram = this.tarp = this.fly = this.flags = null; if (this.g.city && this.g.city.hold != null) this.g.city.hold = null; if (this.chase) this.chase.dispose(); this.chase = null; }
+  _unstage() { if (this.phone) this.phone.dispose(); this.phone = null; if (this.calls) this.calls.remove(); this.calls = null; if (this.visit) this.visit.dispose(); this.visit = null; for (const M of [this.models, this.parked, this.strips]) { for (const m of M.values()) m.dispose(); M.clear(); } for (const G of this.drawn || []) this.g.scene.remove(G); for (const e of (this.piles || new Map()).values()) this.g.scene.remove(e.G); for (const m of (this.spots || new Map()).values()) this.g.scene.remove(m); if (this.truck) this.truck.dispose(); if (this.bus) this.bus.dispose(); if (this.hand) this.hand.dispose(); this.hand = this.toss = null; this.handOn = 0; this.truck = this.bus = this.tram = this.tarp = this.fly = this.flags = null; if (this.g.city && this.g.city.hold != null) this.g.city.hold = null; if (this.chase) this.chase.dispose(); this.chase = null; }
   dispose() { this._hush(); this._unstage(); if (this.bird) this.bird.dispose(); if (this.props) this.props.dispose(); if (this.kit) this.kit.dispose(); for (const t of this.things || []) t.dispose(); this.things = []; }
 }
