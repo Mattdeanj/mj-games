@@ -32,9 +32,9 @@ const MENU = {
   "ways to play": "a.goTo('crawl'); tap('Ways to play')",
   "how to drive": "a.how()", "settings": "a.home(); a.settingsSheet()", "controller": "a.home(); a.settingsSheet(); a.padUI.sheet()", "friends": "a.home(); a.onlineSheet()", "friends online": "a.home(); a.params.set('server', 'http://127.0.0.1:9'); a.onlineSheet(); a.params.delete('server')", "logbook": "a.home(); a.logbook()",
   "garage lot": "a.garage()", "garage lot, long name": "a.save.rig = 'ford-bronco-raptor' in RIG ? 'ford-bronco-raptor' : a.save.rig; a.save.fav = ['jeep-wrangler-jl', 'kestrel', 'm1-abrams']; a.garage()",
-  "garage lot, heavy": "a.save.rig = 'm1-abrams'; a.garage(false, null, null, null, 'heavy')", "garage shop": "a.garage(); tap('Mods and gear')", "garage shop, gear": "a.garage(); tap('Mods and gear'); tap('Gear')", "garage shop, reset": "a.garage(); tap('Mods and gear'); tap('Reset to factory')",
+  "garage lot, heavy": "a.save.rig = 'm1-abrams'; a.garage(false, null, null, null, 'heavy')", "garage shop": "a.garage(); tap('Mods')", "garage shop, gear": "a.garage(); tap('Gear')", "garage shop, reset": "a.garage(); tap('Mods'); tap('Reset to factory')",
   "garage from racing": "a.goTo('race'); tap('Garage')", "garage from demolition": "a.goTo('derby'); tap('Garage')",
-  "a rival's garage": "a.raceScreen(); tap('Change rig and setup')", "a rival's shop": "a.raceScreen(); tap('Change rig and setup'); tap('Mods and gear')",
+  "a rival's garage": "a.raceScreen(); tap('Change rig and setup')", "a rival's shop": "a.raceScreen(); tap('Change rig and setup'); tap('Mods')",
   "events": "a.goTo('race'); a.save.pitList = true; a.home(); tap('Tracks')", "race": "a.raceScreen()", "records": "a.goTo('race'); tap('Records')", "derby": "a.derbyScreen()", "arenas": "a.save.arenaList = true; a.goTo('derby'); tap('Arena')", "fight posters": POSTERS, "arena on the drum": POSTERS + DRUM, "fight card": POSTERS + DRUM + GATE, "fight card, waves": "a._derbySave().game = 'waves';" + POSTERS + DRUM + GATE, "ways to win": "a.goTo('derby'); tap('Ways to win')",
   "hunted": "a.huntScreen()", "the hideout": "a.goTo('heist')", "heist jobs": "a.goTo('heist'); [...document.querySelectorAll('.spot')].find(b => b.dataset.id === 'board').click()", "heist plan": "a.goTo('heist'); [...document.querySelectorAll('.spot')].find(b => b.dataset.id === 'plan').click()", "heist friends": "a.goTo('heist'); [...document.querySelectorAll('.spot')].find(b => b.dataset.id === 'friends').click()", "heist posters": "a.goTo('heist'); [...document.querySelectorAll('.spot')].find(b => b.dataset.id === 'wanted').click()", "trail list": "a.goTo('crawl'); a.save.tripList = true; a.pickTrail()", "rally car": "a.home(); a._rallyAsk('k50')",
   "trail map": "a.goTo('crawl'); a.save.tripList = false; a.pickTrail()", "trail land": "a.goTo('crawl'); a.save.tripList = false; a.pickTrail(); await wait('.trip-card'); document.querySelector('.trip-card[data-id=\"t34\"]').click(); await until(() => a.menu.dataset.step === 'land')",
@@ -47,7 +47,7 @@ const PIT = {
 };
 const DRIVE = {
   "paused": "g.togglePause()", "paused, settings below": "g.togglePause(); a.sheet.querySelector('.sheet-box').scrollTop = 1e4", "controller from a drive": "g.togglePause(); a.padUI.sheet()",
-  "change rig": "g.togglePause(); tap('Change rig')", "change gear": "g.togglePause(); tap('Change rig'); tap('Mods and gear')",
+  "change rig": "g.togglePause(); tap('Change rig')", "change gear": "g.togglePause(); tap('Change rig'); tap('Mods')",
   "trail result": "g.done = true; a.finished({ " + R + ", score: { got: 41, of: 60, plus: 3 } })",
   "race result": "g.done = true; a.raceDone({ " + R + ", race: { level: 'medium', pos: 2, of: 4, fin: 9000, rows: [1, 2, 3, 4].map(k => ({ name: 'Montgomery ' + k, rig: 'ford-bronco', me: k === 2, done: k < 4, time: 1800 + k * 9, behind: 900, resets: k, wrecked: 0 })) } })",
   "jobs result": "g.done = true; a.jobsDone({ " + R + ", jobs: { total: 2400, jobs: [1, 2, 3, 4].map(k => ({ rig: 'ford-bronco', done: k < 4, what: 'Nose down in a wash', how: 'strap', t: 90, score: { total: 800, quick: 200, heavy: 100, first: 50 } })) } })",

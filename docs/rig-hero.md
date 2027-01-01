@@ -1368,7 +1368,7 @@ the wheel still turns. Grip and flotation from pressure are unchanged.
 
 ## Afterburner card
 
-A gear card of this game's own (not in Mud, Steel, and Glory; `own` in `GEAR`, picture in `art/gear/afterburner.webp`).
+A gear card of this game's own (not in Mud, Steel, and Glory).
 `js/gear-looks.js` straps a jet to the roof of any rig, with a disc whose material is named `Afterburner`; from there it
 is the Tumbler's jet: `Vehicle.afterburner` lights `jetOn` at full throttle and doubles the drive force, `game._jet`
 draws the flame on the disc, and `engineOf` adds the jet's roar to the engine. A Jimny reaches 82 mph in 10 seconds on
@@ -2334,7 +2334,7 @@ seen against the black. City streets are the ground itself and already showed it
 
 ## Nitrous
 
-A gear card of this game's own (`nitrous`, picture `art/gear/nitrous.webp`). The key (G) gives `NITRO_SECS` = 6 s of
+A gear card of this game's own (`nitrous`). The key (G) gives `NITRO_SECS` = 6 s of
 `NITRO_GAIN` = 1.5 times the drive force (`Vehicle.nitro` counts down in the physics), then `NITRO_COOL` = 60 s before it
 can be used again (`Game.nosCool`; the key shows the seconds). `gear-looks.js` straps a blue bottle along the roof edge
 (skipped where the roof is not flat there) and leaves two empty `NosFlame` marks under the tail, where `Game._nos` draws
@@ -2374,7 +2374,7 @@ The owner: "I'd like the garage to look more like a garage, like in the mod menu
 garage getting fitted", and the page where you pick a rig is the lot of the same shop.
 
 - **Two places, one scene.** `App.garage()` lays out both and `App.garagePlace("lot" | "shop")` moves between them. The lot
-  is where a rig is picked: name, three figures, the star, "Mods and gear", the onward key, the tabs and a row of picture
+  is where a rig is picked: name, three figures, the star, "Mods", "Gear", the onward key, the tabs and a row of picture
   cards. The shop is the mods sheet with a strip of bays (Stats, Tires, Suspension, Engine, Gear); scrolling the sheet moves
   the strip and the camera, and a tap on the strip scrolls the sheet.
 - **Which cards**: the five tabs and your own row, above.
@@ -2405,7 +2405,7 @@ Crawling keeps the off-road workshop. Racing has a pit garage at night with the 
 front; demolition the shop of a scrapyard at dusk; heists the crew's hideout, with the plan on the wall and a vault door leaning by it.
 
 - **The same in all four:** every rig, its mods, the lift, the engine on its hoist, the camera's places and the building's measures. So a
-  rig is picked and fitted the same way wherever you are, and one saved build goes everywhere. Only what is round it changes, and the panels' colors (`css/menus.css`).
+  rig is picked and fitted the same way wherever you are, and its mods go everywhere. The gear cards do not: each menu has its own (next section). Only what is round it changes, and the panels' colors (`css/menus.css`).
 - **A look** is an object in `LOOKS` (its parts are listed at the top of the file); `new Workshop({ lite, look })` draws it, and none means the
   off-road one. A new main menu without a look gets the off-road garage.
 - **Which one:** `App._menuHere`, the menu you are in, or in the middle of a drive the menu that owns the map.
@@ -2416,6 +2416,23 @@ front; demolition the shop of a scrapyard at dusk; heists the crew's hideout, wi
   triangles against 298,000. Pictures 30 to 38 MB against 41; building the room 71 to 94 ms against 114. On Low: 10 to 16 MB against 13.
 - Text on the back wall stands left of its middle, or the lift's post cuts it in two. The signs are 4.6 to 5 m wide: wider goes under the Back key on a phone.
 - Check: `node client/games/rig-hero/tests/garages.mjs`. Pictures: `node tools/rig-hero/garage-shot.mjs OUT race-phone-lot,heist-desk-rig`.
+
+## Gear belongs to a menu (`GEAR_IN` in `js/rigs.js`; owner, 2027-01-01: gear should "be a separate tab and unique to the menu")
+
+- **A tab of its own.** The lot has Mods, Gear and the onward key; in the shop, Gear is the last key of the strip, set apart, with a count of
+  what is on. It opens a page that replaces the mods: this menu's heading, six slots (a tap takes that card off), then the cards. The Off-road controls and the convoy rig are with the mods.
+- **Which cards:** `GEAR_IN`, its own first. Nitrous, Afterburner and Thrusters are in all four. The greyed cards are at the end of crawling's. It only decides
+  what a garage offers: a card works wherever a rig carries it, and a computer's rig keeps what it came with.
+- **Whose picks:** `save.gear` is crawling's list and `save.kits = { race, derby, heist }` the others', six each. A save from before is shared out once: each menu gets
+  those of the old picks that it has. Always read them with `App.gearOf(place)` and `App.build(rigId, place)`. With no place it is the menu you are in, or the one that
+  owns the map being driven (`placeFor`). A room is joined with the gear of its map's menu, and when a room moves to a map of another menu the seat is taken again with that gear (`App.moved`).
+  Reset to factory takes off this menu's cards only.
+- **The nine that came with this** (numbers by their names in the files): Big Brakes, Rear Wing, Lightweight Kit (`js/physics.js`); Armor Plating, Ram Bumper, Radiator Guard, Run-Flat Tires (`js/derby-core.js`,
+  run-flats also in `js/physics.js`); Police Scanner, Fake Plates (`js/heist-core.js`, `js/heist.js`). On the rig they are drawn by `js/gear-looks-road.js`, which finds the bodywork with rays, so they sit on any rig.
+- **Pictures:** `node tools/rig-hero/gear-cards.mjs` takes them all, from models in `tools/rig-hero/gear-items.js`, onto four sheets (`art/gear/sheet-1.webp` on, eight to a sheet in the order of `GEAR`, `gearArt` finds one).
+  Sheets, because the phone copy has room for few files. The painted ones in Mud, Steel, and Glory's folder are that game's alone now.
+- **A new card:** a row at the END of `GEAR` (the order is the pictures'), its id in `GEAR_IN`, its effect, its look on the rig, a model in `gear-items.js`, a place for the camera (`ON` in `js/garage-view.js`), then the pictures again.
+- Check: `node client/games/rig-hero/tests/gear-menus.mjs`.
 
 ## The home screen is your camp (`js/home.js`, `js/camp.js`; owner, 2026-12-28)
 
@@ -2481,7 +2498,7 @@ RULE: a new menu picture goes through `js/ready.js`, and anything a kept picture
 
 "Especially if you hold your phone sideways, sometimes some of the buttons are covered up by other menus." In the garage opened from a
 drive (Change rig) or for an opponent, the note made the rig's plate taller than the room over the rail of pictures, and the pictures lay
-over Mods and gear and Drive on or Done.
+over Mods, Gear and Drive on or Done.
 
 - Check: `node client/games/rig-hero/tests/menu-cover.mjs` ("Menu cover check passed."; `side-short` for one view, `garage` for some screens,
   `SHOTS=dir` for pictures). It opens every menu, sheet and result on twelve screens and asks the page what a tap on each key would hit. Give
@@ -3575,7 +3592,7 @@ It is listed under More, difficulty 4, with 230 m of pit road below the start li
   last setting (`save.playNight`). The freestyle arena picks its own hour, so the row is not shown there.
 - `Night.set` turns the one sky down in place (sun to a dim moon, sky light, fog, clouds, reflections, the haze in
   `post.js`), shows stars, and dims what is drawn unlit: painted signs, dust, rain and snow. Day puts every value back exactly.
-- Every rig has headlights at night. The Trail Lights card (`trail-lights`, picture `art/gear/trail-lights.webp`) adds a
+- Every rig has headlights at night. The Trail Lights card (`trail-lights`) adds a
   roof light bar (far), ditch lights (wide) and rock lights (under the rig). `HEAD`, `BAR`, `DITCH` and `ROCK` at the top of
   `night.js` are their colour, power, reach and spread; the figures are mine, tuned by eye on Hell's Revenge and Black Tail.
 - The parts are in `gear-looks.js`, sat on each model by measuring it. Their lenses share a material named `TrailLamp`.

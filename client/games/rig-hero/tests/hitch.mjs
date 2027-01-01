@@ -22,11 +22,11 @@ const shot = (page, n) => out ? page.screenshot({ path: out + "/" + n + ".png" }
   const g = await page.evaluate(async () => {
     const c = document.querySelector('.card-pick[data-id="hitch"]'), img = c.querySelector("img"); c.scrollIntoView(); await new Promise(r => { if (img.complete) r(); else { img.onload = img.onerror = r; } });
     const fitted = [...document.querySelectorAll("[data-id]")].filter(e => e.getAttribute("aria-pressed") === "true" && ["winch", "tow-strap"].includes(e.dataset.id)).map(e => e.dataset.id);
-    const head = [...document.querySelectorAll("h3, h4, .sub, p")].map(e => e.textContent).find(t => /^Gear: /.test(t)) || "";
+    const head = [...document.querySelectorAll("h3, h4, .sub, p")].map(e => e.textContent).find(t => /^\d of \d slots/.test(t)) || "";
     return { shown: !c.hidden, name: c.textContent, pic: img.naturalWidth, fitted, head, save: __rh.save.gear.length };
   });
   ok(g.shown && /Mater/.test(g.name) && g.pic === 960, "he is under the Garage's Gadget cars, with his own picture");
-  ok(g.fitted.includes("winch") && g.fitted.includes("tow-strap") && /Gear: 0 of/.test(g.head) && g.save === 0, "his winch and tow strap show as fitted and take no slot (" + g.head + ")");
+  ok(g.fitted.includes("winch") && g.fitted.includes("tow-strap") && /^0 of/.test(g.head) && g.save === 0, "his winch and tow strap show as fitted and take no slot (" + g.head + ")");
   await shot(page, "garage"); await page.context().close();
 }
 // ---- on a recovery job
