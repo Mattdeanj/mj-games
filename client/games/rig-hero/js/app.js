@@ -26,7 +26,8 @@ import { AXLE, axleChoices, axleOf, matchedAxle, crawlRatio, gearTire, tireOf, s
 const ANY_AXLE = AXLE["ford-f150-raptor-r"];      // the keys shown, greyed, where there is nothing to regear
 import { Feel } from "./feel.js";
 import { LEVELS, raceEnds, RESET_HOLD } from "./race.js";
-import { MAX_RIVALS, place } from "./race-core.js";
+import { MAX_RIVALS, POCKET_RIVALS, SPLIT_RIVALS, place } from "./race-core.js";
+import { DRIVERS, DRIVER, history } from "./rivals.js";
 import { DERBY_LEVELS, armorOf, armsOf, TEAMS } from "./derby-core.js";
 import { sides, seatKeys, setMode, move as moveSide, modes, noteFor, roster, tidy as tidyTeams, MODES, LEAST } from "./teams.js";
 import { guard, releaseAll, full, taps } from "./touch.js";
@@ -56,6 +57,7 @@ const DERBY_WHO = {
   pick: { name: "Your pick", small: "choose each", note: "Choose what each of them drives, below." }
 };
 
+const FAST = ["porsche-gt3-rs", "corvette-zr1x", "toyota-supra-mk4", "audi-quattro-s1", "lancia-delta-s4", "aston-db5", "delorean", "red-bull-rb1"];      // the race screen's "Sports cars"
 class App {
   constructor() {
     this.kept = { camp: null, shop: null };      // see _putAway
@@ -144,12 +146,37 @@ class App {
   _raceSave() {
     const ok = id => RIG[id] && !RIG[id].off, R = this.save.race = Object.assign({ n: 1, level: "medium", end: "short", cars: [] }, this.save.race);
     const first = ["ford-bronco", "toyota-4runner", "land-rover-defender"].filter(ok).concat(RIGS.filter(r => !r.off && !r.more).map(r => r.id));
-    R.n = Math.max(1, Math.min(MAX_RIVALS, R.n | 0)); if (!LEVELS[R.level]) R.level = "medium"; if (!Array.isArray(R.cars)) R.cars = [];
-    for (let k = 0; k < MAX_RIVALS; k++) { const c = R.cars[k] = Object.assign({ rig: first[k % first.length], gear: ["air-lockers"], fit: {} }, R.cars[k]); if (!ok(c.rig)) c.rig = first[k % first.length]; if (!c.fit || typeof c.fit !== "object") c.fit = {}; c.gear = (Array.isArray(c.gear) ? c.gear : []).filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS); }
+    if (!R.grid) { R.grid = 1; R.n = this.maxRivals(); }      // (the owner, 2026-12-31: a full grid "instead of 4": everybody starts from one, once)
+    R.n = Math.max(1, Math.min(this.maxRivals(), R.n | 0)); if (!LEVELS[R.level]) R.level = "medium"; if (!Array.isArray(R.cars)) R.cars = [];
+    for (let k = 0; k < MAX_RIVALS; k++) { const c = R.cars[k] = Object.assign({ rig: first[k % first.length], gear: ["air-lockers"], fit: {} }, R.cars[k]); if (!ok(c.rig)) c.rig = first[k % first.length]; if (!DRIVER[c.who] || R.cars.slice(0, k).some(q => q.who === c.who)) c.who = ""; if (!c.fit || typeof c.fit !== "object") c.fit = {}; c.gear = (Array.isArray(c.gear) ? c.gear : []).filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS); }
+    for (const c of R.cars) if (!c.who) c.who = DRIVERS.find(d => !R.cars.some(q => q.who === d.id)).id;      // one seat each
     const cb = this.save.convoyBuild; if (cb && (!cb.fit || !Array.isArray(cb.gear))) delete this.save.convoyBuild;
     return R;
   }
-  raceSetup() { const R = this.save.race; return { level: R.level, end: R.end, cars: R.cars.slice(0, R.n).map(c => ({ rig: c.rig, gear: this.buildOf(c) })) }; }
+  // How many rivals this screen can hold: eleven on a computer, seven on a phone or tablet, five with two drivers on one screen.
+  maxRivals(split) { return split ? SPLIT_RIVALS : POCKET ? POCKET_RIVALS : MAX_RIVALS; }
+  raceSetup(split) { const R = this._raceSave(); return { level: R.level, end: R.end, mem: this.save.rivals, cars: R.cars.slice(0, Math.min(R.n, this.maxRivals(split))).map(c => ({ rig: c.rig, who: c.who, gear: this.buildOf(c) })) }; }
+  // The race screen's rows about the rivals: how many, and a card for each with its driver, its rig and what is between you.
+  _rivalsPick(R, pick, split) {
+    const top = this.maxRivals(split), n = Math.min(R.n, top), opts = Array.from({ length: top }, (_, k) => k + 1);
+    return pick("Rivals", n + (split ? 2 : 1) + " on the grid" + (n > 3 ? ", and you start in the middle of it." : ", and you start at the front."), opts.map(k => [k, String(k), k === top ? "full" : k > 1 ? "rivals" : "rival"]), n, v => { R.n = v; });
+  }
+  // Eleven rigs are a lot to pick one by one: all of them at once, and each can still be changed.
+  _rivalsDeal(split) {
+    const R = this.save.race, row = el("div", "row"), mix = l => { const a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const deal = (ids, like) => { ids = ids.filter(id => RIG[id] && !RIG[id].off); R.cars.forEach((c, k) => { c.rig = ids[k % ids.length]; c.gear = like ? this.save.gear.slice() : ["air-lockers"]; c.fit = like && this.save.fit[c.rig] ? { [c.rig]: JSON.parse(JSON.stringify(this.save.fit[c.rig])) } : {}; if (like && this.save.stock === false) c.stock = false; else delete c.stock; }); this.persist(); this.raceScreen(split); };
+    row.append(btn("Off-road mix", "key-small", () => deal(mix(RIGS.filter(r => !r.more && !r.tracks).map(r => r.id)))), btn("Sports cars", "key-small", () => deal(mix(FAST))), ...(split ? [] : [btn("All like mine", "key-small", () => deal([this.save.rig], true))]));
+    const box = el("div", "race-deal"); box.append(el("span", "sub", "Put every rival in:"), row); return box;
+  }
+  _rivalCard(c, k, split) {
+    const r = RIG[c.rig], D = DRIVER[c.who], R = this.save.race, card = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy"; card.dataset.who = D.id; card.style.setProperty("--who", D.color);
+    const past = history(this.save.rivals, D.id), body = el("div", "body"), row = el("div", "row"); body.append(el("h3", "who", D.name), el("div", "sub", D.about)); if (past) body.append(el("div", "sub past", past));
+    body.append(el("div", "sub", "Drives the " + r.name + " · " + this.setupLine(c)));
+    const again = () => { this.persist(); const y = this.menu.scrollTop; this.raceScreen(split); this.menu.scrollTop = y; };
+    row.append(btn("Change rig and setup", "key-small", () => this.garage(false, { build: c, title: D.name, note: "What " + D.name + " drives: pick the rig, then its tires, lift, engine and gear cards. The computer uses lockers, low range, tire pressure and nitrous by itself; it does not use the winch, boards or shovel.", back: this._backTo(() => this.raceScreen(split)) })),
+      Object.assign(btn("Swap driver", "key-small", () => { const out = DRIVERS.map(d => d.id), at = out.indexOf(c.who), to = out[(at + 1) % out.length], other = R.cars.find(q => q.who === to); if (other) other.who = c.who; c.who = to; again(); }), { title: "Somebody else in this rig" }));
+    body.append(row); card.append(img, body); return card;
+  }
   // The demolition derby (js/derby.js): how many rivals, how good, whether weapons work, and who they are.
   _derbySave() {
     const ok = id => RIG[id] && !RIG[id].off, D = this.save.derby = Object.assign({ n: 4, mates: 2, level: "medium", weapons: true, who: "mix", cars: [], best: {}, teams: null }, this.save.derby), first = ["toyota-older", "chevy-k5", "ford-bronco", "defender-classic", "jeep-wrangler-jl"].filter(ok);
@@ -255,14 +282,14 @@ class App {
   raceScreen(split) {
     this._editOff(); this.state = "menu"; this._raceOnce = false; if (!split) this.mode = "race"; const back = split ? () => this.split.lobby() : () => { this.mode = ""; this.home(); };
     const R = this._raceSave(), bar = el("div", "bar"); bar.append(btn("Back", "key-small", back), el("h2", null, split ? "Split screen: the rivals" : "Race"));
-    bar.append(Object.assign(el("p", "sub", (split ? "The two of you line up at the trailhead with one to three computer rivals." : "Line up at the trailhead against one to three other rigs.") + " Three lights, then first to the finish wins. They drive every foot of it; you keep all your usual keys."), { style: "flex-basis:100%;margin:0" }));
+    bar.append(Object.assign(el("p", "sub", (split ? "The two of you line up at the trailhead with up to " + this.maxRivals(true) + " computer rivals." : "Line up against up to " + this.maxRivals() + " other rigs, each with its own driver.") + " Three lights, then first to the finish wins. They drive every foot of it; you keep all your usual keys."), { style: "flex-basis:100%;margin:0" }));
     const pick = (title, note, opts, cur, set) => { const box = el("div", "panel fit race-row"), row = el("div", "fit-row"), keys = el("div", "fit-keys"); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title);
       for (const [v, big, small] of opts) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", v === cur ? "true" : "false"); k.append(el("b", null, big), el("small", null, small)); k.onclick = () => { set(v); this.persist(); this.raceScreen(split); }; keys.append(k); }
       const head = el("div", "fit-head"); head.append(el("h3", null, title), el("span", "sub", note)); row.append(head, keys); box.append(row); return box; };
     const LV = { easy: "Beginners. Slow off the lights, careful in the bends, late back on the gas, and slow to sort themselves out when stuck.", medium: "Ordinary drivers. They misread a bend, fluff a gear change or forget to set the rig up now and then. A steady run should beat them.", hard: "Experts, as quick as each rig will go. You will need the better build or a perfect run." };
     const ENDS = { short: ["Short", "past the first obstacle, or a mile where there are none"], medium: ["Medium", "past the third obstacle, or three miles"], full: ["Full", "the whole trail or lap"] };
     const nodes = [bar,
-      pick("Rivals", R.n === 1 ? "One other rig." : R.n + " other rigs.", [1, 2, 3].map(n => [n, String(n), n > 1 ? "rivals" : "rival"]), R.n, v => { R.n = v; }),
+      this._rivalsPick(R, pick, split),
       pick("Difficulty", LV[R.level], Object.values(LEVELS).map(l => [l.id, l.name, "all rivals"]), R.level, v => { R.level = v; }),
       pick("Length", "Ends " + ENDS[R.end][1] + ". A trail too short for this runs to its end.", Object.keys(ENDS).map(k => [k, ENDS[k][0], k === "full" ? "all of it" : "race"]), R.end, v => { R.end = v; })];
     const list = el("div", "race-cars");
@@ -271,14 +298,9 @@ class App {
       const body = el("div", "body"); body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(this.save)), el("div", "sub", "Crawl Index " + rigStats(r, this.build()).score + " · " + (isStock(this.save) ? STOCK_NAME : KIT_NAME).toLowerCase()), btn("Change your rig", "key-small", () => this._myRig("race", () => this.raceScreen())));
       card.append(img, body); list.append(card);
     }
-    R.cars.slice(0, R.n).forEach((c, k) => {
-      const r = RIG[c.rig], card = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy";
-      const body = el("div", "body"); body.append(el("p", "kicker", "Rival " + (k + 1)), el("h3", null, r.name), el("div", "sub", this.setupLine(c)), el("div", "sub", "Crawl Index " + rigStats(r, this.buildOf(c)).score + " · " + (isStock(c) ? STOCK_NAME : KIT_NAME).toLowerCase()));
-      body.append(btn("Change rig and setup", "key-small", () => this.garage(false, { build: c, title: "Rival " + (k + 1), note: "What this rival drives: pick the rig, then its tires, lift, engine and gear cards. The computer uses lockers, low range, tire pressure and nitrous by itself; it does not use the winch, boards or shovel.", back: this._backTo(() => this.raceScreen(split)) })));
-      card.append(img, body); list.append(card);
-    });
+    R.cars.slice(0, Math.min(R.n, this.maxRivals(split))).forEach((c, k) => list.append(this._rivalCard(c, k, split)));
     const foot = el("div", "garage-foot"); foot.append(...(split ? [btn("Done", "key-amber", back)] : [btn("Pick a trail", "key-amber", () => this.pickTrail(this.pickedState)), btn("Race friends online", "", () => this.onlineSheet())]));
-    nodes.push(el("h3", null, split ? R.n > 1 ? "The rivals" : "The rival" : "On the grid"), list, ...(split ? [] : [el("p", "sub", "With friends, host or join a room and press the Race key on the trail.")]), foot);
+    nodes.push(el("h3", null, split ? R.n > 1 ? "The rivals" : "The rival" : "On the grid"), this._rivalsDeal(split), list, ...(split ? [] : [el("p", "sub", "With friends, host or join a room and press the Race key on the trail.")]), foot);
     this.show(...nodes); if (split) this.menu.dataset.depth = 2;
   }
 
@@ -388,7 +410,7 @@ class App {
     if (move) move.state = stateId; else this.pickedState = stateId;
     const go = move ? t => this.goNext(t.id) : t => this.drive(t.id), goText = move ? "Go here" : "Drive";
     const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => move ? this.pickDone() : race ? this.raceScreen() : split ? this.split.lobby() : this.trailsBack()), el("h2", null, move ? "Pick the next trail for everyone" : split ? "Split screen: pick a trail" + (what === "jobs" ? " for the jobs" : what === "race" ? " to race" : "") : jobs ? "Recovery jobs: pick a trail" : race ? "Race: pick a trail" : "Pick a state, then a trail"), ...(move ? [btn("Demolition derby", "key-small", () => this.goNext(PIT))] : [btn("Map", "key-small", () => { this.save.tripList = false; this.persist(); this.pickTrail(stateId); })]));
-    if (noRace) { const R = this.main._raceSave(); bar.append(Object.assign(el("p", "sub", LEVELS[R.level].name + " · " + R.cars.slice(0, R.n).map(c => RIG[c.rig].name).join(", ") + ". Lights at the trailhead, first to the finish wins."), { style: "flex-basis:100%;margin:0" })); }
+    if (noRace) { const R = this.main._raceSave(); bar.append(Object.assign(el("p", "sub", LEVELS[R.level].name + " · " + (R.n > 3 ? R.n + " rivals" : R.cars.slice(0, R.n).map(c => DRIVER[c.who].name + " in the " + RIG[c.rig].name).join(", ")) + ". Lights at the trailhead, first to the finish wins."), { style: "flex-basis:100%;margin:0" })); }
     if (noTrk) bar.append(Object.assign(el("p", "sub", "Rigs are stuck beside the trail. Find each one, hook up your strap or winch, and pull it clear. Bring the Winch card for the heavy ones."), { style: "flex-basis:100%;margin:0" }));
     const grid = el("div", "states"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "States");
     ids.forEach(s => {
@@ -749,7 +771,7 @@ class App {
       ["Recovery", "Dug in? Lay traction boards or dig. Out of grip on a climb? Press Winch, then tap the spot to hook it to, ahead or behind, inside the ring (100 feet of rope on the winch, 150 with the extension, which goes on by itself when it is needed; doubled with 2x line, half that). While you pick, drag the ground to look around, pinch to zoom and twist two fingers to turn. It takes up line while you give it throttle, or press Pull in and it pulls on its own. Rolled it? Back to trail sets the rig upright for 30 seconds."],
       ["Night", "Night, in the pause menu (or 0 on a keyboard), turns the trail to night, and Off brings the day back. It never gets dark by itself. Every rig has headlights; the Trail Lights gear card adds a roof light bar, ditch lights and rock lights that show far more of the trail."],
       ["Recovery jobs", "A game mode from the home screen. A few rigs are stuck beside the trail and the bar at the top shows where. Pull up within 40 feet and press Strap, then drive away gently until the strap is tight and pull the rig out of its hole. Low range and lockers give you the pull; a gentle run at the strap helps when grip runs out. With the Winch card, press Winch and tap the stuck rig instead, then hold your brake while it reels in. You score more for a quick job, for a first hook-up that works, and for pulling out a rig heavier than yours. Skip sets you down beside the next one."],
-      ["Race", "A game mode from the home screen. Pick one to three rivals, what each drives and how it is set up (rig, tires, lift, engine and gear cards), and how good they all are: Easy, Medium or Hard. Everyone lines up at the trailhead; three lights, then go. The clock box shows your place and the coloured dots on the bar are the others. First through the finish gate wins. The computer's rigs drive every foot of it and cannot skip. You keep all your keys, but a skip ahead means the result is not counted, and Back to trail costs only the ground you lose" + (RESET_HOLD ? " and " + RESET_HOLD + " seconds standing still" : "") + "; a third one at the same spot sets you down past it and holds you 25 seconds. With friends, online or on a split screen, the Race key asks everyone first; the lights start when all are ready."],
+      ["Race", "A game mode from the home screen. Pick how many rivals, who they are, what each drives and how it is set up (rig, tires, lift, engine and gear cards), and how good they all are: Easy, Medium or Hard. The drivers have habits: some block, some dive in late on the brakes, some crack if you sit on their bumper, and one you wreck will remember it in the next race. Everyone lines up at the trailhead, you in the middle of a big field; three lights, then go. The clock box shows your place and the coloured dots on the bar are the others. First through the finish gate wins. The computer's rigs drive every foot of it and cannot skip. You keep all your keys, but a skip ahead means the result is not counted, and Back to trail costs only the ground you lose" + (RESET_HOLD ? " and " + RESET_HOLD + " seconds standing still" : "") + "; a third one at the same spot sets you down past it and holds you 25 seconds. With friends, online or on a split screen, the Race key asks everyone first; the lights start when all are ready."],
       ["Demolition derby", "A game mode from the home screen, in a small pit in the arena. One to five rivals, and the last rig running wins. The picture at the top is your rig from above: each side, each tire and the engine go from green to red as they are beaten in. A side soaks up hits until it is flat, and then what is behind it fails: the engine and radiator in front, the gearbox behind, the steering at the front wheels. Hit with your tail to save your engine, aim at the other rig's engine and wheels, and do not sit still: a rig that hits nobody for most of a minute is counted out. Weapons need a few seconds between uses. On your roof, Flip upright or a short wait puts you back on your wheels. A Tumbler that breaks is not out yet: the Batpod launches by itself, or whenever you press Eject Batpod. It has the light guns only and takes far less, and when it breaks its rider comes off, unhurt, and that rig is out."],
       ["Teams", "Any demolition can be Red against Blue, in the derby or right on a trail, with friends, with computers or both. Under Teams pick Even to share everyone out, Together for all the people against the computers, or Custom, then tap a name to move it to the other side: any split goes, as long as each side has a rig. Teammates can shove each other but do no damage, their names have your colour, and the computers on your side leave you alone. The last team with a rig running wins, and everyone on it has won, wrecked or not."],
       ["Demolition right here", "On any trail, city or track. Alone: open the menu and pick Demolition here, against one to four computers. In a room or on a split screen: press Demolition, add computers or teams if you like, and everyone is asked. Those who are in are set down facing each other, damage and weapons are on for all of them, and the last rig running wins. Stay inside the amber ring: ten seconds outside it and you are out. Back to trail sets you upright, or back on a clear spot, at a small cost. When it is over the rigs are whole, everyone is back where they were on the trail, and each driver's own Damage setting is as it was. Kid controls sit it out."],
@@ -941,11 +963,12 @@ class App {
   }
   // A race: the finishing order, and your best place on this trail at each level.
   raceDone(r) {
+    if (this.game && this.game.race && this.game.race.setup) { const m = this.main, L = this.game.race.lead ? this.game.race : this.game.race.mate; if (L) { L.memory(m.save.rivals || (m.save.rivals = {})); m.persist(); } }
     const t = this.catalog.trails.find(x => x.id === r.trail), R = r.race, counts = !r.skipped, key = r.trail;
     if (counts && !R.online && !R.pair) { const all = this.save.raceBest || (this.save.raceBest = {}), was = all[key], lv = ["easy", "medium", "hard"]; if (!was || lv.indexOf(R.level) > lv.indexOf(was.level) && R.pos === 1 || (R.level === was.level && R.pos < was.pos)) all[key] = { pos: R.pos, of: R.of, level: R.level, rig: r.rig, time: Math.round(r.time) }; this.persist(); }
     const dl = el("dl", "result"), row = (a, b, cls) => { dl.append(el("dt", cls, a), el("dd", cls, b)); };
     R.rows.forEach((q, k) => { row(place(k + 1) + " · " + q.name + (q.me || !q.rig ? "" : ""), q.done ? fmtTime(q.time) : (q.behind >= 320 ? (q.behind / 1609.34).toFixed(1) + " mi" : Math.round(q.behind * 3.281 / 50) * 50 + " ft") + " to go", q.me ? "total" : "");
-      const why = [q.me ? this.rigName(q.rig) : "", q.resets ? "put back on the trail " + q.resets + (q.resets === 1 ? " time" : " times") : "", q.spotted ? "spotted through " + q.spotted : ""].filter(Boolean).join(" · "); if (why) dl.append(el("dd", "why", why)); });
+      const why = [q.me || q.who ? this.rigName(q.rig) : "", q.wrecked ? "you wrecked them" + (q.wrecked > 1 ? " " + q.wrecked + " times" : "") + ", and they will remember" : "", q.resets ? "put back on the trail " + q.resets + (q.resets === 1 ? " time" : " times") : "", q.spotted ? "spotted through " + q.spotted : ""].filter(Boolean).join(" · "); if (why) dl.append(el("dd", "why", why)); });
     const head = r.skipped ? "Over the line" : R.pos === 1 ? "You won" : "You finished " + place(R.pos);
     const sub = (R.pair ? LEVELS[R.level].name + " · you, " + this.seat.other + " and " + R.rivals + (R.rivals > 1 ? " rivals" : " rival") : this.seat ? "Race against " + this.seat.other : R.online ? "Race with friends" : LEVELS[R.level].name + " · " + (R.of - 1) + (R.of > 2 ? " rivals" : " rival")) + " · " + (R.fin / 1609.34).toFixed(1) + " miles" + (r.skipped ? " · " + (r.kid ? "Kid controls were on" : "you skipped ahead") + ", so this one is not counted" : "");
     this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, head), el("p", "sub", sub), dl,
