@@ -300,7 +300,9 @@ def ground(E, N, far=False):
         if not use.any(): continue
         t = B.Terr(z, lo[use].min() - .01, la[use].min() - .01, lo[use].max() + .01, la[use].max() + .01); h += k * (np.maximum(t.sample(lo, la), 0) + p.up)
     s = _coast(x, y); shore = np.where(s < 0, np.maximum(0.06 * s, -7.0), 0.055 * s)
-    h = np.where(s < 0, shore, np.minimum(np.maximum(h, 1.2), np.maximum(shore, 0) + 0.5 * np.maximum(s - 700, 0)))
+    # (Hollywood lies 50 m up in life and has come down to the sea here: its ground climbs to that over the first few hundred metres, gently)
+    shore = shore + np.clip((y - 1700) / 300, 0, 1) * 0.07 * np.maximum(s - 120, 0)
+    h = np.where(s < 0, np.minimum(shore, 0), np.minimum(np.maximum(h, 1.2), np.maximum(shore, 0) + 0.5 * np.maximum(s - 700, 0)))
     return h.astype(np.float32)
 
 

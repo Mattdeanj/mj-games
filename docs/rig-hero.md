@@ -1691,6 +1691,16 @@ In the derby and in a demolition on the spot, alone, on a split screen and onlin
 - Checks: `tests/brawl-split.mjs [trail]` (run on t34, p1, k20, k4, k6), `tests/brawl-online.mjs [trail]` (three drivers, real room server), both with computers and teams at the end; `ONLY=spot tests/teams.mjs` (alone, from the menu).
 - Not covered: four players, a real network, real phones; two people calling at the same moment is only the ready check's own rule. Ring size and times are a guess, not played by a person.
 
+### Los Angeles (trail `k23`, friends' room `k94`; owner, 2027-01-01: "Let's do LA as well")
+
+- **Three real parts set side by side.** Downtown, Hollywood and Santa Monica lie 10 to 25 km apart, so `tools/rig-hero/la.py` moves and turns each one until they meet: real streets, buildings (Overture, OpenStreetMap) and heights inside a part, made-up where they meet: two freeways on the seams (drawn as wide boulevards with junctions), the strip with the LA River, the hill with the Hollywood sign. 3.3 by 2.7 km, 2,900 buildings, a 5.7 mile signposted drive.
+- **A made town.** `"made": "la"` in `cities.json` hands `city.py` a module of its own (`osm`, `overture`, `ground`, `streets`, `picture`, `slabs`, `extras` ...), and `data.made` in `city.json` switches on `js/city-la.js`, which draws what only this town has: palms, river, beach, pier, landmarks, signs, the low town past the edge. Another city passes all of it by. Places in `la.py` are metres east and north of the map's south-west corner: game x = east - 1664.5, z = 1280.5 - north.
+- **Marks in the data:** a street with `x` (the river bed, the pier) can be driven, with no paint, signs or traffic; a building with `x` is only solid, and `city-la.js` draws it. `"heist": {"x1": 1470}` keeps jobs out of the river bed.
+- **Ground:** Hollywood is 50 m up in life and comes down to the sea here. `ground()` holds the land down near the coast; too sharp a release there once left the Chinese Theatre standing above its forecourt, so look at it after changing that line.
+- **Memory:** it has nearly twice the pavement of the others, so that is laid in slabs 24 m across (`slabs`); as whole outlines it took 96 MB, now 14.
+- Names and lettering are of places; the arena, the police and the shops have made-up ones.
+- Bake: `cd tools/rig-hero && python3 -W ignore city.py k23`, then `catalog.mjs` and `relief.mjs k23`. Checks: `heist-layout.mjs k23`, `heist.mjs k23`, `stands-on.mjs k23`, `heist-ui.mjs side`, `TRAILS=k20,k23 node tests/memory.mjs`.
+
 ## The heists (`js/heist.js`, `js/heist-core.js`, `js/heist-jobs.js`, `js/heist-ways.js`, `js/heist-net.js`; owner, 2027-01-01: "I really like the idea of the heist. I could see it becoming its own menu if we're able to beef it up enough")
 
 The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in any rig. It grew out of the police chase (owner: "we should make that a CPU cop chase, right? ... I want to be able to be in any rig I want, not just a truck"), and he said "Go ahead and build all of those" to nine ideas: different jobs, a plan, a crew of friends, playing the police, greed, ways to escape, smarter police, getaway gadgets and the hideout itself. `app.mode` is `"chase"` and `game.heist` is there only in one. Places, people and jobs are made up.
