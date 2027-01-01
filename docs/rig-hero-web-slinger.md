@@ -34,12 +34,23 @@ The owner: "he's supposed to be a superhero, but he's incredibly weak in demolit
 
 The owner: "he really struggles to keep altitude". A web used to be a slack rope for most of a swing: he flew at its anchor faster than it was reeled in, so nothing held him up. A scripted player averaged 2.5 to 3.5 m up and was in the street about every two seconds.
 
-- `Slinger.swing` carries him while one web holds something overhead: a dip, then up at `climb(pitch)` metres a second. The camera's pitch is the height control: level climbs gently, up climbs faster, down comes down. The dip gets shallower near the street. Letting go after .3 s keeps the climb; Jump in the middle of a swing leaps about 3 m higher.
+- (Replaced on 2027-01-01, see "Swinging like a weight on a line".) `Slinger.swing` carried him at a steady climb while one web held something overhead.
 - No height limit is set. Above the roofs there is nothing to hang from, so he falls until something is overhead again. A web key held with nothing in reach keeps looking (`seek`).
 - Webs not aimed by a tap add no speed past `CRUISE` (34 m/s), so there is time to steer. The stick bends the path (`TURN`), and the camera follows him round.
 - `Sites.pick` prefers anchors well overhead, and a wall ahead only when there is nothing better. Brushing along a wall faster than 9 m/s no longer stops him; push the stick into it to hold.
 - Outside a demolition, L and R pass over cars (`Slinger.passing`): they used to take hold of traffic and pull him down to it. Look down at a car, tap it or press Y to board one.
 - `tools/rig-hero/sling-swing.mjs` plays seven kinds of thumb along the streets of both cities. Now: 17 to 26 m up at an easy rhythm, 9 m mashing, two to seven landings a minute.
+
+## Swinging like a weight on a line, and the crouch on a car (2027-01-01)
+
+The owner: "definitely keeps his altitude but it looks fake", and "him wacking the car on top looks so goofy. Make him more crouched on the car like he is climbing a wall and his hits look cooler". Strobe pictures showed why: one speed, one upright pose, up a ramp.
+
+- **Path.** `Slinger.swing` keeps his way square to the web: down while the anchor is ahead, up once he is past it, so it is an arc round the anchor. The web only bends his path (`HEAVE` down, `LIFT` up). Falling gives him speed and climbing costs it (about 28 to 36 m/s). He pulls himself up the web, so the bottom comes by `BOTTOM` seconds at the latest.
+- **Height.** `top(pitch)` is how steep the way up gets. Near the street it is steeper and the dip shallower; above about 16 m, looking level only holds his height (`EASE`) and looking up climbs. Letting go tips his path up a little at the speed he has (`off`). Past `SPENT` the web lets go by itself, and a key still held throws the next one once he is coming down.
+- Anchors are nearer and higher than before (`Sites.pick`), so the web passes over him during a swing.
+- **Body.** `hang` in sling-model.js lays him along the web. Legs trail on the way down, tuck at the bottom and kick out in front; the free hand goes back, then up to the web, then reaches for the next. Thrown well up, every other time he turns over once.
+- **On a car.** On hands and feet, square to the roof however the car leans. Blows go right, left, both fists. They still land at `s.punch` .17, and damage is unchanged. Sparks, a ring of dust and a small jolt of the view (not with reduced motion) come from `feedback`.
+- `tools/rig-hero/sling-strobe.mjs <folder> [swing|car] [rig id]` draws all of it for judging by eye. Look at it after any change here: the other checks cannot tell graceful from goofy.
 
 ## Dive, wall run, perch (2027-01-01)
 

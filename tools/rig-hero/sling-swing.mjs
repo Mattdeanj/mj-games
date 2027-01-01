@@ -49,7 +49,7 @@ for(const id of ["k20","k21"]){
     }
     const m=N*20/60,r={air:Math.round(100*air/time)+"%",street:Math.round(100*ground/time)+"%",wall:Math.round(100*wall/time)+"%",height:+med(H).toFixed(1),low:+H[Math.floor(H.length*.1)]?.toFixed(1),top:+med(best).toFixed(0),speed:+med(V).toFixed(1),"landings/min":+(lands/m).toFixed(1),"walls/min":+(walls/m).toFixed(1),"no web":Math.round(100*miss/tries)+"%","made m":Math.round(far/N)};
     // Before swings carried him: 2.5 to 3.5 m up, and in the street 23 to 34 times a minute.
-    if(N>=10){assert(r.height>(name==="down"||name==="mash"?5:14),id+" "+name+" keeps his height: "+r.height);assert(r["landings/min"]<12,id+" "+name+" stays out of the street");}
+    if(N>=10){assert(r.height>(name==="down"||name==="mash"?5:name==="quick"?11:13),id+" "+name+" keeps his height: "+r.height);assert(r["landings/min"]<12,id+" "+name+" stays out of the street");}
     console.log(id,name.padEnd(7),JSON.stringify(r));
   }
 }

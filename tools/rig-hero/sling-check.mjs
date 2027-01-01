@@ -10,7 +10,8 @@ assert(s.sites.ray(b.p,[40,6,-10]).t<.4);
 for(const hand of ['left','right']){
   b.p=[0,10,0];b.v=[0,0,-15];s.reset();step(70,{[hand]:1});
   assert(s.web[+(hand==='right')]);const speed=b.v.slice();step(1);
-  assert(!s.web.some(Boolean));assert(Math.hypot(...b.v.map((n,i)=>n-speed[i]))<.1);
+  assert(!s.web.some(Boolean));assert(Math.abs(Math.hypot(...b.v)-Math.hypot(...speed))<.1);assert(b.v[1]>=speed[1]-.1);      // letting go turns him upward, at the speed he had
+ 
 }
 b.p=[0,1,0];b.v=[0,0,0];s.reset();step(10);step(250,{left:1,right:1});
 assert(s.charge>.99);assert(s.web[0].point[0]<0 && s.web[1].point[0]>0);
@@ -38,7 +39,7 @@ const l=combat.lines[0];assert(l.car===car);
 car.p[2]+=2;tick();assert(l.load>0);
 car.p[2]+=5;tick();assert.equal(combat.lines.length,0);car.p[2]=-15;
 tick({bomb:true});tick({},28);assert(combat.lines.some(l=>l.to===truck));assert(combat.reload>8);
-const pads={connected:true,pad:{buttons:Array.from({length:12},()=>({pressed:true}))},squeezeL:.56,squeezeR:.83};
+const pads={connected:true,held:{handbrake:1,special:1,turn:1,down:1,up:1,winch:1,camera:1,lookback:1},pad:{buttons:Array.from({length:12},()=>({pressed:true}))},squeezeL:.56,squeezeR:.83};
 const inp=controls({keys:new Set(),pads},{},0,0);
 assert(inp.left===.56&&inp.right===.83);assert(inp.jump&&inp.dodge&&inp.sprint&&inp.cannon&&inp.bomb&&inp.melee&&inp.strike&&inp.centre);
 console.log('snare, break, burst and simulated buttons OK');
