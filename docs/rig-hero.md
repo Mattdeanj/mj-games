@@ -1644,6 +1644,23 @@ The cars, badges and departments ("Wasatch Metro", "Harbor District") are made u
 
 Checks: `node tests/heist.mjs [cities] [rigs]` runs whole chases without a browser with a stand-in driver (`N=3 LEVEL=easy,medium,hard`); `node tests/heist-ui.mjs [phone|short|side|desk]` plays it on phone and desktop screens. The stand-in knows the streets but no tricks: over 36 chases it got away from every one on Easy, from about three in five that ended on Medium, and from about one in five on Hard. It is a guess at an ordinary player.
 
+
+## Hunted (`js/hunted.js`, `js/hunted-core.js`, `js/hunted-ground.js`; owner, 2027-01-01: "Haunted sounds like a lot of fun ... I want to be able to be in any rig I want, not just a truck", and of the mud road: "it doesn't give you a lot of left and right to run, just straight")
+
+Night on the Amazon mud road with a wild T-Rex after you. Get down 2.7 miles of road to the ferry, call it over, and be aboard when it leaves. Any rig. At the camp it is the pair of eyes in the dark trees, and a tile under Ways to play; `app.huntScreen()`.
+
+**Where.** It is place `k98` (`HUNT` in `js/net.js`), which stands on k10's ground the way the derby pit (k99) stands on k4's, so a room can be on it and the server needs nothing new. The ordinary mud road (k10) is not touched: everything here is added to the loaded ground by `HuntedGround` while this mode loads. That is: nine logging tracks that leave the road and come back to it, clearings with stumps, a shallow creek you can drive along, nooks in the thick of it to hide in, and giants fallen across the road (always with a track round them). The road's holes outside the two named ones are kept to one side, so a rear-drive car can get through. It changes with a seed: a new one each hunt alone, the same one for everybody in a room. Tiles the road's own packs do not have are made from the coarse heights, out to 205 m either side.
+
+**How it hunts** (`Hunting`, no drawing in it, so Node can play whole hunts). It hears you (speed and gas; a creek drowns most of it, electric rigs are quieter), sees you (lights from far off, much less without, hardly at all parked dark in a nook), and loses you when both have been gone long enough. Then it goes to where it last had you and noses about. Between goes it keeps level with you in the trees and comes in closer. Leave it far behind and it takes the short way through and comes out ahead, never where you could see it put down. A bite costs part of your rig (`health`), after which it stands and roars, and mostly goes off for a while. Weapons send it off; nothing kills it. `HUNT_LEVELS` has every number. Flying rigs are held under about 7 m ("the storm sits on the treetops"). With Kid controls on it bites and does no harm.
+
+**What you hear and see first.** Its steps in the ground out to 130 m, the insects falling silent (`Ambience.hush`), branches, leaves shaking where it walks (`STIR` in `js/hill-shade.js`, read by the plant shaders), two eyes when it looks your way. The little map in the bar has the ways through the trees and the hiding spots, but never the animal: only an arc on the rim for where the sound comes from. Fireflies hang where there is somewhere to hide. Lights are the round key and 0 (`night.dark`); the moon is a bit brighter and the headlights stronger than in ordinary night driving (`night.dim`, `night.beam`).
+
+**With friends.** Whoever has picked the T-Rex in the Garage hunts; the rest run, and there is no computer T-Rex. The host's game starts a round once there is one of each. The T-Rex waits 14 s, hears engines as an arc on its map, and has Ambush, a short cut ahead of whoever is nearest, every 38 s. Each driver's own game decides what a bite did to them. Messages are numbers over the derby's line, first number -9 (`onHunt` in `js/net.js` and `js/split.js`; `MSG` in `js/hunted.js`). Rounds follow one another until you leave.
+
+**A wild animal** is a `Vehicle` with `v.wild = true`, kept out of `game._rigs()`: its own rules decide who it hits, and `Hunt._happened` only makes the noise, the dust and the shake for it.
+
+**Checks.** `node tests/hunted.mjs` (the ground on three seeds, then whole hunts with a stand-in driver; `N=`, `LEVEL=`, `GROUND=1`, `LOG=1`, a list of rigs; about 10 s a hunt), `tests/hunted-ui.mjs [phone|short|side|desk]` (camp to result sheet; `SHOT=dir`), `tests/hunted-online.mjs` (two in a room). The stand-in gets away in a Jeep nearly always on Easy, most times on Medium and one time in five on Hard; a low rear-drive car has it much harder. It is a guess at a player: nobody has played it by hand yet, the sounds have not been listened to, and no real phone has run it.
+
 ## Damage anywhere, and trail repair (`js/harm.js`, `js/damage-ui.js`; owner, 2026-12-28: "a selectable option anywhere in the game that is normally off", "when you hold trail repair, let's have me get out of the car and fix whatever's broken")
 
 The derby's damage as a switch: Damage in Settings and in the pause menu, off until it is turned on. The rules (`Damage`) and the metal (`Wreck`)
@@ -5756,6 +5773,7 @@ Four rigs that are alive: `t-rex`, `utahraptor`, `hippo`, `crocodile`, under Her
 ## Lost Basin, the animals' map (`p2`; `js/habitat.js`, `js/critters.js`, `tools/rig-hero/habitat.mjs`; owner, 2027-01-01: "you also need to build like a habitat for them to play in")
 
 A walled crater 560 m across, green, with a waterfall. It is not a real place and it is nobody's film park: the plants, the rock and the animals come from nature. Any rig can drive there; only an animal can catch anything.
+It is in the Demolition menu (owner, 2027-01-01), as a key beside the freestyle arena; "Demolition here" in the pause menu starts a fight where you stand.
 
 - **The ground** is made by `tools/rig-hero/habitat.mjs` from height functions (as the Playground is): `node tools/rig-hero/habitat.mjs && node tools/rig-hero/catalog.mjs && node tools/rig-hero/relief.mjs p2`. The layout is the constants at the top of that
   file (pool, river, fords, lagoon, island, wallow, mesa, pillars, vents, nest hill, bones, walls), and the same numbers go into `meta.play`, which `js/habitat.js` reads. Move something there and both follow. `clearings` keeps trees from a spot and from the camera behind it.

@@ -19,6 +19,8 @@ export const ICON = {
   records: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M12 13V9 M10 2h4 M12 2v3 M18.5 6.5l1.5-1.5",
   drag: "M9 3h6v18H9z M12 6v0.01 M12 10v0.01 M12 14v0.01 M12 18v0.01 M5 21h14",
   chase: "M4 17v-4l2-4h12l2 4v4z M9 9V6h6v3 M7 20v-3 M17 20v-3 M3 5l2 1 M21 5l-2 1 M12 3V1.5",
+  hunted: "M2 12c2-3.5 4.5-3.5 7 0-2.500 3-5 3-7 0z M15 12c2.500-3.500 5-3.500 7 0-2 3-4.500 3-7 0z M5.500 11v2 M18.500 11v2",
+  claws: "M7 3c2 6 1 11-2 17 M13 3c2 7 1 12-2 18 M19 3c2 6 1 11-2 17",
   settings: "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M16 5v4 M8 15v4"
 };
 const NS = "http://www.w3.org/2000/svg";
@@ -29,7 +31,7 @@ export const tile = (id, title, sub, go, cls) => { const b = el("button", "tile"
 export const PLACES = [["crawl", "Crawling"], ["race", "Racing"], ["derby", "Demolition"]];
 // Every map belongs to one menu (the owner, 2027-01-01: "maps I want to be unique to that menu"); any rig goes in all three. What is not
 // named here, a new trail among them, is crawling's.
-const MAPS = { race: ["k1", "k2", "k3", "k5", "k6", "k7", "k11", "k50", "k20", "k21"], derby: ["k4"] };
+const MAPS = { race: ["k1", "k2", "k3", "k5", "k6", "k7", "k11", "k50", "k20", "k21"], derby: ["k4", "p2"] };
 export const menuOf = id => MAPS.race.includes(id) ? "race" : MAPS.derby.includes(id) ? "derby" : "crawl";
 // Those of them that the menu you are in has. All of them where that leaves nothing (split screen opened from a menu without a map for what is played).
 export const mapsOf = (app, list) => { const own = list.filter(t => menuOf(t.id) === app.place); return own.length ? own : list; };
