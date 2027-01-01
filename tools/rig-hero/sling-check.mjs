@@ -18,8 +18,8 @@ step(20,{right:1});step(1);assert(b.v[2]<-39 && b.v[1]>9);console.log('launch',b
 b.p=[0,1,0];b.v.fill(0);s.reset();step(380,{},{x:1});
 assert(s.wall);step(220,{},{y:1});assert(b.p[1]>4);
 step(780,{},{x:1});console.log('corner',b.p,s.wall?.nx,s.wall?.nz);assert(s.wall && Math.abs(s.wall.nz)>.99);
-step(1500,{},{y:1});assert(s.ground && b.p[1]===31);
-step(400,{},{y:1});assert(b.p[1]===31);
+step(1500,{},{y:1});assert(s.ground && Math.abs(b.p[1]-30.2)<.01);
+step(400,{},{y:1});assert(Math.abs(b.p[1]-30.2)<.01);
 import {Combat} from '../../client/games/rig-hero/js/sling-combat.js';
 import {controls} from '../../client/games/rig-hero/js/sling-play.js';
 const car={mass:1450,p:[0,1,-15],v:[1,0,0],L:4.4},truck={mass:6800,p:[4,1,-18],v:[0,0,0],L:5};

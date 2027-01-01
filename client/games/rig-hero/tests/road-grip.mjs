@@ -7,7 +7,7 @@ import { RIG } from "../js/rigs.js";
 
 const w = await loadWorld("k3"), o = {}; w.pathAt(300, o); let bad = 0;
 const STOP = { "porsche-gt3-rs": 35, "corvette-zr1x": 36, "red-bull-rb1": 34, "toyota-supra-mk4": 40, "jeep-wrangler-jl": 47, "ford-bronco": 47, "suzuki-jimny": 47, "dune-buggy": 65 };      // metres from 60 mph
-for (const id in RIG) {
+for (const id in RIG) { if (RIG[id].beast) continue;      // (an animal has no tyres: tests/beasts.mjs)
   w.restore(); const v = new Vehicle(RIG[id], [], w, {}); v.place(o.x, o.z, Math.atan2(o.hx, -o.hz));
   let light = 0, n = 0, t = 0; const go = (drive, brake) => {
     v.step(1 / 60, { drive, brake, steer: 0, reverse: false, handbrake: false }); t += 1 / 60;

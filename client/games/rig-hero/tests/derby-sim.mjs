@@ -5,6 +5,7 @@ import { Vehicle } from "../js/physics.js";
 import { RIG } from "../js/rigs.js";
 import { CLAY, Damage, DerbyDriver, Heat, Pit, grid, armsOf, WAIT_OF, ROUND_OF, HELD, ray, strike, blasted, ceiling, rotors } from "../js/derby-core.js";
 import { carried, blow, struck } from "../js/diggers.js";
+import { blow as bitten, struck as thrown } from "../js/beasts.js";
 import { MAGS, loaded, spend, reload } from "../js/mags.js";
 
 const SHELL = 420;      // m/s, SPEED in js/cannon.js
@@ -27,7 +28,8 @@ export function heat(w, pit, cars, max = 480, till = null) {      // till: stop 
       // (the game's own guns are in js/gadgets.js: here each fires straight ahead at its real rate)
       if (c.shoot && (c.shoot.t -= 1 / 60) > 0) { const k = ROUND_OF[c.shoot.id], rate = { cannon: 1 / 0.2, gun: 2 / 0.11, mini: 4 / 0.03, chin: 1 / 0.096, hydra: 2 / 0.55 }[k], one = k === "rocket" || k === "shell", d = aim(c, k), h = d && (rate || one) && ray(cars, c.veh, c.veh.p, d); if (h) c.idle = 0; if (h && k === "hydra") { if (Math.random() < rate / 60) { const p = [0, 1, 2].map(i => c.veh.p[i] + d[i] * h.t); blasted(cars, "hydra", c.veh, ...p, s => strike(cars, s, t)); } } else if (h) strike(cars, { kind: k, by: c.veh, veh: h.car.veh, power: one ? 1 : rate / 60 * (HELD[k] || 1), at: h.at, dir: d }, t); if (one) c.shoot = null; else if (rate && spend(c.veh, c.shoot.id, rate / 60)) c.shoot = null; }
     }
-    for (const c of cars) { const v = c.veh, T = v.tool; if (!T) continue; if (T.kind === "arm" && !T.near) T.near = () => cars.filter(q => q !== c && !q.gone).map(q => q.veh); c.drv.work(1 / 60, c, cars); if (T.mode === "hold" && T.prey) carried(T.prey, T.hang(T.prey), 1 / 60); while (T.events && T.events.length) { const E = T.events.shift(), B = blow(v, E); c.did = c.did || {}; c.did[E.e] = (c.did[E.e] || 0) + 1; if (B) strike(cars, B, t); struck(v, E); } }
+    for (const c of cars) { const v = c.veh, T = v.tool; if (!T) continue; const beast = T.kind === "beast"; if (beast) { T.hurt = 1 - c.dmg.health / 100; T.out = !!c.dmg.dead; }
+      if ((beast || T.kind === "arm") && !T.near) T.near = () => cars.filter(q => q !== c && !q.gone).map(q => q.veh); c.drv.work(1 / 60, c, cars); if (T.mode === "hold" && T.prey) carried(T.prey, T.hang(T.prey), 1 / 60); while (T.events && T.events.length) { const E = T.events.shift(), B = (beast ? bitten : blow)(v, E); c.did = c.did || {}; c.did[E.e] = (c.did[E.e] || 0) + 1; if (B) strike(cars, B, t); (beast ? thrown : struck)(v, E); if (beast && E.e === "flinch") { const q = cars.find(q => q.veh === E.veh); if (q) q.drv.dazed = Math.max(q.drv.dazed || 0, 0.9 + 0.9 * E.power); } } }
     H.step(1 / 60);
   }
   return { t: H.t, out: H.out, hits, ms: ms / n, H };
