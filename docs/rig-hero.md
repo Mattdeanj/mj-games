@@ -5889,6 +5889,18 @@ Two giant monsters of our own, built on the animals. They are not the film chara
 - **Balance**, computer drivers, medium, 6 heats a pair: Undertow beat the T-Rex, the tank and the hippo 6 to 0 each; Tamarack beat the T-Rex 6 to 0; Undertow beat Tamarack 5 to 1 alone in the pit, and in two heats in each of the other 11 arenas with a Jeep and a Bronco it was Tamarack 12, Undertow 10.
 - **Not done:** buildings do not break and trees do not fall; nobody has listened to the voices, or played either on a real phone.
 
+## What weapons break (`js/ruin.js`, `js/ruin-link.js`; owner, 2027-01-01: "Let's make the environment destroyable when using weapons by anything")
+
+- What breaks: trees everywhere (streets and trails), and in the two cities street lamps, traffic lights, parked cars, garden walls, High's street furniture and every building. What does not: hills, boulders, roads, trail signs, moving traffic (a blast throws it and it stops), the Constitution, Eagle Gate, and the buildings of Painted Gap and the arenas, which are not made by `js/city.js`. A new drive is a new `City`, so all of it is whole again. Under the easy controls nothing breaks. The Damage switch is about rigs and has no say here.
+- Ways in: `blast` (`Cannon._land`, so every shell, rocket, grenade, mine and Kestrel's web bomb), `chip` (`Cannon._round`, each round of a gun), `blow` (`BeastUI._wreck` and `_trample`: fists, teeth, tails, stamps, the breath) and `tread` (a giant walking). A new weapon that calls `guns().burst` needs nothing more. The Coppersmith's fists and the excavator's bucket do not count yet; its cannon does.
+- How much: `HOLDS` and `CHIP` are in `js/ruin.js`; a tank's shell is 120, a giant's fist about 180. `holds(area, height)` for a building: a house of three floors about five shells, a tower of a hundred metres thirteen or more.
+- Shots now meet trunks, posts and parked cars (`Ruin.along`, asked by `Cannon.trace` and `_fly`), which they used to fly through.
+- Holes: a struck wall is drawn again with the hole cut out of it (`_patch`), in the city's own wall material. At zero the building's corners are copied to a mesh of its own that sinks in its dust, its walls leave `City.grid`, and a heap (`heapOf`) rises that `world.height` counts, so rigs climb it.
+- What `js/city.js` keeps for this: `loose` (things that stand alone and where each is drawn), `blocks` (buildings: their stretch of the mesh and their walls), `fences`, `down`. Anything new that stands in a street should go in `loose`.
+- Friends: whoever's weapon it was tells the others what broke, by the derby's relay under number -10; who comes late, or comes back, asks for all of it. A building is named by its place in `city.json`, a tree by where it stands.
+- Cost: 0.1 ms a frame in the middle value, 3 ms once for a hole or a fall, about 20 to 30 more draw calls while it lasts (one computer, no real phone tried). Low has fewer pieces, clouds and fallen trees.
+- Checks: `node tests/ruin.mjs`, `node tests/ruin-online.mjs`.
+
 ## Lost Basin, the animals' map (`p2`; `js/habitat.js`, `js/critters.js`, `tools/rig-hero/habitat.mjs`; owner, 2027-01-01: "you also need to build like a habitat for them to play in")
 
 A walled crater 560 m across, green, with a waterfall. It is not a real place and it is nobody's film park: the plants, the rock and the animals come from nature. Any rig can drive there; only an animal can catch anything.

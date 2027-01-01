@@ -1,3 +1,5 @@
+import { Ruin } from "./ruin.js";
+import { RuinLink } from "./ruin-link.js";
 import { sportsBank, warmSports } from "./sports-six.js";
 import { SlingPlay } from "./sling-play.js";
 import { RangerPlay } from "./ranger-play.js";
@@ -276,6 +278,7 @@ export class Game {
     if (meta.free) { this.play = meta.dunes ? new Dunes(this) : meta.play.town ? new Town(this) : this.Place ? new this.Place(this) : meta.play.habitat ? new Habitat(this) : new Playground(this); if (this.view.full) for (const m of [this.play.road, this.play.road2]) if (m) roadLook(m); if (this.play.road) rubberOn(this.play.road, this.tracks); if (this.play.road2) rubberOn(this.play.road2, this.tracks); }      // a place to roam: no trail end, its own keys (js/playground.js)
     if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time || this.gear.has("thrusters")) this.gadgets = new Gadgets(this);
     if (this.rig.cannon || this.rig.morph || this.convoyRig && this.convoyRig.cannon) this.guns();      // the tank's gun (js/cannon.js)
+    this.ruin = new Ruin(this); if (this.net && this.net.pit && !world.meta.arena) this.ruin.link = new RuinLink(this, this.ruin);      // what weapons break: trees, parked cars, buildings (js/ruin.js)
     this.digs = new Digs(this); this.hunt = new Hunt(this);      // the bulldozer's blade and the excavator's bucket, this rig's and everyone's (js/digger-ui.js)
     this.forms = new Forms(this);      // the Coppersmith's two forms, this driver's and everyone's (js/coppersmith.js)
     if (this.rig.alive) this.alive = new Alive(this.model, veh, this.rig);        // the living race car's eyes and mouth
@@ -581,7 +584,7 @@ export class Game {
     if (w.moved && w.moved.length) this.rocks.sync();
     this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); if (this.stones) this.stones.update(v.p[0], v.p[2]); this.water.update(dt); if (this.jungle) this.jungle.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.farWoods) this.farWoods.update(v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]); if (this.polar) this.polar.update(dt, v.p[0], v.p[2]);
     this.tracks.update(v, true); if (this.net) { for (const r of this.rigs()) if (r.seen || r.isJob) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
-    if (this.gadgets) this.gadgets.update(dt); if (this.laid || this.net || this.rigs().some(r => r.rig && r.rig.bond)) laid(this).update(dt); if (this.cannon) this.cannon.update(dt);
+    if (this.gadgets) this.gadgets.update(dt); if (this.laid || this.net || this.rigs().some(r => r.rig && r.rig.bond)) laid(this).update(dt); if (this.cannon) this.cannon.update(dt); this.ruin.update(dt);
     if (this.harm) this.harm.tick(dt);
     if (this.alive) this.alive.update(dt, this.camera, CALM);
     this.hud.frame(dt);
@@ -1080,7 +1083,7 @@ export class Game {
     n.onJoined = d => { this._driver(d); if (!d.near) this.hud.news(d.name + (this.derby ? " is on the way to the pit." : " joined the convoy."), 4); };
     n.onLeft = id => { const r = this.remotes.get(id); this._drop(id); if (!r || r.near) return; this.hud.news(r.name + (this.derby ? " left." : " left the convoy."), 4); };
     n.onState = (id, a) => { const r = this.remotes.get(id); if (r) r.take(a, performance.now() / 1000); };
-    n.onRoster = list => { if (this.derby && this.derby.link) this.derby.link.reseated(); if (this.brawl) this.brawl.reseated(); for (const id of [...this.remotes.keys()]) this._drop(id); list.forEach(d => this._driver(d)); };
+    n.onRoster = list => { if (this.ruin.link) this.ruin.link.again(); if (this.derby && this.derby.link) this.derby.link.reseated(); if (this.brawl) this.brawl.reseated(); for (const id of [...this.remotes.keys()]) this._drop(id); list.forEach(d => this._driver(d)); };
     n.onLink = (up, why) => { this.hud.say(up ? "Back online." : why || "Connection lost. Trying to get back to the room…", up ? 3 : 6); this.hud.sync(); };
     n.onEvent = e => {
       const r = this.remotes.get(e.from); if (!r) return;
@@ -1508,7 +1511,7 @@ export class Game {
     if (this.farWoods) this.farWoods.dispose();
     if (this.rally) this.rally.dispose();
     this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.cannon) this.cannon.dispose(); if (this.digs) this.digs.dispose(); if (this.hunt) this.hunt.dispose(); if (this.forms) this.forms.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
-    this.sling?.dispose();
+    this.sling?.dispose(); this.ruin.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
     for (const k of ["cascade", "check", "regroup", "jungle", "night", "hill", "reflect", "clouds", "surround", "post", "jobs", "race", "heist", "hunted", "convoy", "mechanic", "model", "view", "grass", "stones", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "laid", "parts", "recovery", "line2", "line3", "sky", "hud"]) if (this[k]) this[k].dispose();
