@@ -108,6 +108,7 @@ node client/games/rig-hero/tests/playground-online.mjs # the Playground in a roo
 node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends, one of them only reachable through the server, then a split screen ("Voice chat check passed."; PART=friends and PART=split side by side)
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
+node client/games/rig-hero/tests/rig-pictures.mjs    # every rig has a studio picture no older than its model ("Rig pictures check passed.")
 node client/games/rig-hero/tests/workshop.mjs        # the lot and the shop on a phone both ways up, an iPad and a laptop, and with no WebGL ("Workshop check passed."; VIEW=phone, side, ipad or laptop runs one, SHOT=dir keeps pictures)
 node client/games/rig-hero/tests/trip.mjs            # the trail menu: every trail's land, then the map, land and board on four screens ("Trip planning check passed."; VIEW, SHOT as above, DATA=1 for the land files alone)
 ```
@@ -1746,11 +1747,27 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   reappeared after a Go to; on t34 it followed 8 m off the trail; sent ahead it went back to the route. Not checked: long drives far
   from the route on a surveyed trail, where the ground beyond the trail corridor is coarse.
 
-## The garage's "More" list
+## The garage's five tabs (owner, 2026-12-31; they replace the "More" list)
 
-Owner's rule (2026-12-24): every vehicle added to the game other than the Grenadier (film cars, track cars) sits under a
-"More" key at the end of the rig list, "so it doesn't take from the off roading experience". `MORE` in `js/rigs.js`. On the lot, More is the last filter key, and it
-swaps the lot for the back lot at night (`Workshop.back`).
+Off-road, Race and street, Gadget cars, Heavy machines, Heroes and beasts: `TABS` in `js/rigs.js`, and `IN_TAB` under it says which rig is
+where. **A new rig** says `tab: "<id>"` on its own row, or is added to `IN_TAB`; one that says neither goes by what it is.
+
+- The lot opens on the tab that fits where you came from: the off-road rigs from the camp, Race and street from a race, Heavy machines from
+  a demolition (by the event's name, or `tab` on the event handed to `App.garage`). In the middle of a drive, on a split screen and for a
+  rival or the convoy rig it is the tab of the rig in hand. Any rig can be picked from anywhere ("selectable in any of the 3 menus").
+- Over the tabs is your own row: starred rigs, then the last four driven, whatever tab they are in, and the rig in hand when it would be in
+  neither that row nor the open tab. With nothing in it, it is not there.
+- A controller's bumpers step through the tabs. Anything but an off-road rig stands on the back lot at night (`Workshop.back`).
+- Recovery jobs still never strand the Unimog or the dune buggy (`TOO_ODD`).
+
+## Rig pictures: one studio (owner, 2026-12-31: "we need to standardize the picture for everything")
+
+`node tools/rig-hero/cards.mjs` takes them all (about 4 minutes), `cards.mjs <ids>` some, `cards.mjs --stale` only those whose model changed since.
+Same lens, lights, angle and turned wheels, a dark floor, the tab's colour behind, and the rig filling the frame. (A figure
+for size was tried; the owner: "Let's do no figure".) The rig is the game's own, built and settled on its springs, so what code
+draws is in the picture too. `art/rigs/taken.json` keeps what each picture was taken of; `tests/rig-pictures.mjs` fails when one is missing or
+older than its model. **After changing a rig's model, run `--stale` and commit the picture and `taken.json`.** If two branches clash in
+`taken.json`, take either side and run `--stale`.
 
 ## Road manners (`js/physics.js`, 2026-12-24)
 
@@ -2206,11 +2223,10 @@ The owner: "I'd like the garage to look more like a garage, like in the mod menu
 garage getting fitted", and the page where you pick a rig is the lot of the same shop.
 
 - **Two places, one scene.** `App.garage()` lays out both and `App.garagePlace("lot" | "shop")` moves between them. The lot
-  is where a rig is picked: name, three figures, the star, "Mods and gear", the onward key, filter keys and a row of picture
+  is where a rig is picked: name, three figures, the star, "Mods and gear", the onward key, the tabs and a row of picture
   cards. The shop is the mods sheet with a strip of bays (Stats, Tires, Suspension, Engine, Gear); scrolling the sheet moves
   the strip and the camera, and a tap on the strip scrolls the sheet.
-- **Order of the cards**: starred rigs (`save.fav`), then the last four driven (`save.recent`, set in `drive()`), then the
-  list. Crawlers, SUVs and Trucks come from `CRAWLERS` and `KIND` in `js/app.js`; they are a grouping of mine.
+- **Which cards**: the five tabs and your own row, above.
 - **It goes back where it was opened from** (owner, 2026-12-28: "it should bring you back to the demolition derby or the race"). The derby's and the
   race's own screens open it with `App._myRig(name, show)`: the onward key, in the lot and in the shop, reads "Back to the derby" or "Back to the race",
   and so does the Back key, also after a visit to the convoy rig's setup. The event's choices and its place on the page are kept. A new event with a
@@ -2663,7 +2679,7 @@ technical specification sheets: Ranger Raptor 405 hp, 430 lb-ft, 5,325 lb, 10.7 
 wheelbase, 37x12.5R17, 13.0 and 14.1 in of wheel travel. Not on Ford's sheets: the Raptor R's kerb weight (about 5,950 lb
 as reported), the Ranger's wheel travel (estimated) and the engines' idle and redline. Body lines are estimates from
 photographs. Garage pictures are studio renders of the models (`art/rigs/<id>.webp`). Retake them with
-`node tools/rig-hero/cards.mjs [ids]` after a model changes; rigs without `art: true` show the board game's prints instead.
+`node tools/rig-hero/cards.mjs --stale` after a model changes.
 
 The US Ranger has its own generator. Run `node tools/rig-hero/rigs/ford-ranger-raptor.mjs` from the repository
 root with the detail kit dependencies installed. Leave `DRAFT` unset for baked shading and meshopt packing.
@@ -5867,6 +5883,12 @@ makes its power at the top now changes at 98.5% (the GT3 RS at 8,630 to 8,860). 
 Estimated, no road test found: K5 with the 350 (12.5, from 11.9 for the 400 V8), Willys, Unimog, Supra at 1,000 hp, Hitch, Cherry Bomb, Tumbler, buggy,
 Batpod, RB1, Delta S4. The Cybertruck's quarter mile and the redline of some rigs are from memory. The DB5's and Grenadier's low `PULL` shares stand for
 gross ratings and losses together. Consequences of real gearing: the Grave Digger is out of revs at 72 mph (it did 156; low range still runs to its old 90), the Unimog at 66, the Humvee at 76.
+
+Where the power peaks (owner, 2026-12-31: "Double check that all of our revs and redline and engine" output "is really good right now"). Every rig and
+swap ran out its gears and reached its published figures, but the curve put most power peaks on the redline itself, and the 4Runner's at 3,720 rpm. An engine
+can now carry `hpAt` (`js/rigs.js`), the rpm its horsepower is published at; `pinned` in `js/powertrain.js` puts the peak there and lets power ease off to the
+redline. Sixteen rigs and three swaps have it (all checked against published listings but the Unimog's). The extra power under
+the curve is taken back in `PULL`, so 0 to 60 times hold. The trail test rig, the Wrangler, has none, so obstacle grades did not move. Check: `tests/engine-output.mjs`.
 
 Climbing (owner, 2026-12-30, a Land Cruiser on a hill in first or second: "with full throttle, was not letting me get up to redline"). Altitude was
 already in (`altK`: about a quarter less at 8,000 ft without a turbo, 6% with one). Two things were wrong. The box changed on speed alone, so on a
