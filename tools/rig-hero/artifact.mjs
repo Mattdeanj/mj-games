@@ -49,7 +49,7 @@ for (const t of fs.readdirSync(path.join(OUT, "data"))) {
   const d = path.join(OUT, "data", t); if (!fs.statSync(d).isDirectory()) continue;
   const pics = fs.readdirSync(d).filter(f => f.endsWith(".png")); for (let i = 0; i < pics.length; i += 6) await Promise.all(pics.slice(i, i + 6).map(async f => fs.writeFileSync(path.join(d, f), await grid(fs.readFileSync(path.join(d, f)), decodePNG))));
   const meta = JSON.parse(fs.readFileSync(path.join(d, "meta.json"), "utf8")), map = {};
-  const names = fs.readdirSync(d).filter(f => f !== "meta.json").sort(), groups = {}, per = names.filter(f => f.startsWith("near-")).length > 60 ? 12 : 6;      // (Antarctica alone has 119 stretches)
+  const names = fs.readdirSync(d).filter(f => f !== "meta.json").sort(), groups = {}, per = names.filter(f => f.startsWith("near-")).length > 24 ? 12 : 6;      // (Antarctica alone has 119 stretches)
   for (const f of names) { const m = /^(near|surf)-(\d+)\./.exec(f); const g = m ? "n" + String(Math.floor(+m[2] / per)).padStart(2, "0") : "base"; (groups[g] = groups[g] || []).push(f); }
   for (const g in groups) {
     const head = Buffer.from("RHBUNDLE"), parts = [head]; let off = head.length;   // a name first, so no host takes a bundle for the picture it starts with

@@ -1078,3 +1078,9 @@ button.side-key { appearance: none; min-height: 44px; cursor: pointer; touch-act
 #hud .ranger-keys .fires .nosb { width: 72px; height: 72px; margin: 0; } .ranger-keys > .ranger-status { grid-area: say; position: static; transform: none; justify-self: end; }
 .ranger-status { position: absolute; bottom: calc(5% + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); padding: 5px 10px; border-radius: 10px; background: rgba(13, 24, 28, .8); color: #fff; font: 600 13px/1 var(--display); font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
 @media (orientation: landscape) and (max-height: 520px) { .ranger-keys > button, .ranger-keys > .r-jump, .ranger-keys > .r-down { height: 46px; width: 66px; } #hud .ranger-keys .fires .nosb { width: 60px; height: 60px; } .ranger-status { bottom: 2%; } }
+/* A thumb is wider than the smallest keys on the driving screen: Menu, Full screen and the two folding arrows take a touch a little outside
+   their own box, into room nothing else uses (tests/thumb-room.mjs). */
+.touch .pause, .touch .fullk, .touch .acts-fold, .touch .d-hide { position: relative; }
+.touch .pause::after, .touch .fullk::after, .touch .acts-fold::after, .touch .d-hide::after { content: ""; position: absolute; }
+.touch .pause::after { inset: -8px -4px -6px -6px; } .touch .fullk::after { inset: -8px -8px -6px -4px; }
+.touch .acts-fold::after { inset: -4px -8px -9px -3px; } .touch .d-hide::after { inset: -2px -14px -2px 0; }
