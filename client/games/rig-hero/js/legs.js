@@ -138,7 +138,8 @@ export class Legs {
   follow(W) {
     const V = this.veh, m = V.m, t = V.time, h = this.t === undefined ? 0 : Math.min(0.1, t - this.t); this.t = t; if (!V.world) return;
     if (!h || Math.hypot(this.feet[0].x - V.p[0], this.feet[0].z - V.p[2]) > 6) { if (this.t0 === undefined || h) { this.t0 = 1; this.reset(); } }
-    const u = V.fwdSpeed, s = V.v[0] * m[0] + V.v[1] * m[1] + V.v[2] * m[2]; for (let i = 0; i < 3; i++) this._step(h / 3, u, s, V.w[1] || 0); this.run[0] += u * h; this.run[1] += u * h; this._read(W, h);
+    const u = V.fwdSpeed, s = V.v[0] * m[0] + V.v[1] * m[1] + V.v[2] * m[2]; if (this.g.swim) { const deep = this.deep = V.world.waters.length || V.world.sea != null ? V.world.waterDepth(V.p[0], V.p[2], V.p[1] - V.cgH) : 0; this.swims = this.g.swim.lift > 1 && deep > this.g.swim.draft * 0.5 && V.world.height(V.p[0], V.p[2]) < V.p[1] - V.cgH - 0.15; }
+    for (let i = 0; i < 3; i++) this._step(h / 3, u, s, V.w[1] || 0); this.run[0] += u * h; this.run[1] += u * h; this._read(W, h);
   }
   // The four readings everything else looks at.
   _read(W, h) {

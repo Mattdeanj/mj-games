@@ -27,6 +27,7 @@ export class Hunt {
   _car(v) { for (const D of [this.g.derby, this.g.brawl && this.g.brawl.on && this.g.brawl, this.g.harm]) if (D && D.cars) { const c = D.cars.find(c => c.veh === v && c.dmg); if (c) return c; } return null; }
   // Before the physics, once a frame: what the head turns to, and a controller's triggers.
   before(dt) {
+    for (const v of this._all()) if (v.tool.far) { if (!v.tool.near) v.tool.near = () => this._others(v); v.tool.step(dt); }      // (a friend's: no physics here moves it on)
     this.t += dt; const g = this.g, T = this.T, S = this.sight; if (!T || !S) return; S.update(); const v = g.veh, view = g.kid ? v.heading() : g.sightLine(); let best = null, top = 1e9;
     for (const o of this._others(v)) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], L = Math.hypot(dx, dz); if (L > SEES || Math.abs(o.p[1] - v.p[1]) > 7) continue; const a = Math.abs(wrap(Math.atan2(dx, -dz) - view)) - 1.1 / Math.max(1.5, L), k = a + L * 0.02; if (a < WIDE && k < top) { top = k; best = o; } }
     this.prey = best; const far = 18; T.aim = best ? [best.p[0], best.p[1], best.p[2], best] : g.kid ? null : [v.p[0] + Math.sin(view) * far, v.p[1] + 0.8 - (g.camPitch || 0) * 9, v.p[2] - Math.cos(view) * far, null];
