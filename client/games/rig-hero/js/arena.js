@@ -409,10 +409,11 @@ export class Arena {
     this.stage(); this._keys(); this._board();
     this.g.hud.say("The clock starts when you touch the gas. In the air, gas lifts the nose, brake drops it and steering rolls the rig.", 7);
   }
-  // Set the rig down on its mark at the west end, facing the mound.
+  // Set the rig down on its mark at the west end, facing the mound. `spool`: in here Grave Digger drives both wheels of an axle, so that it can spin
+  // donuts with Stock capability too (js/physics.js); on a trail it is as it was.
   stage() {
     const g = this.g, v = g.veh;
-    v.place(-52, g.net ? [0, 9, -9, 18][g.net.slot % 4] : 0, Math.PI / 2); v.winch = null; v.strap = null; v.push = null; v.steer = 0; v.rearSteer = 0; v.man = null;
+    v.spool = !!v.rig.rearSteer; v.place(-52, g.net ? [0, 9, -9, 18][g.net.slot % 4] : 0, Math.PI / 2); v.winch = null; v.strap = null; v.push = null; v.steer = 0; v.rearSteer = 0; v.man = null;
     for (const wh of v.wheels) { wh.spin = 0; wh.dLat = 0; wh.dLong = 0; }
     for (let i = 0; i < 90; i++) v.step(1 / 60, HOLD);
     v.events.length = 0; v.damage = 0; this.w.boards.length = 0; g.aim = false;
