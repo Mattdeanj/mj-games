@@ -15,7 +15,7 @@ const STONE = [0.40, 0.37, 0.30], PALE = [0.44, 0.42, 0.37], STEEL = [0.55, 0.57
 const OFFICE = [[0.38, 0.34, 0.27], [0.38, 0.28, 0.18], [0.27, 0.26, 0.245], [0.21, 0.13, 0.085], [0.46, 0.44, 0.40], [0.24, 0.11, 0.075], [0.42, 0.35, 0.25], [0.11, 0.095, 0.08], [0.34, 0.31, 0.26]];
 
 // Coloured pieces gathered into one mesh.
-class Kit {
+export class Kit {
   constructor() { this.p = []; this.n = []; this.c = []; }
   add(geo, col, x = 0, y = 0, z = 0, ry = 0) {
     const g = geo.index ? geo.toNonIndexed() : geo; if (ry) g.rotateY(ry); g.translate(x, y, z); const P = g.attributes.position.array, N = g.attributes.normal.array;
@@ -32,7 +32,7 @@ class Kit {
   geometry() { const g = new THREE.BufferGeometry(); for (const [k, a] of [["position", this.p], ["normal", this.n], ["color", this.c]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), 3)); g.computeBoundingSphere(); return g; }
 }
 // a round-headed opening, w wide and h high in all
-const arch = (w, h, n = 10) => { const P = [[-w / 2, 0], [w / 2, 0], [w / 2, h - w / 2]]; for (let i = 1; i < n; i++) { const a = Math.PI * i / n; P.push([Math.cos(a) * w / 2, h - w / 2 + Math.sin(a) * w / 2]); } P.push([-w / 2, h - w / 2]); return P; };
+export const arch = (w, h, n = 10) => { const P = [[-w / 2, 0], [w / 2, 0], [w / 2, h - w / 2]]; for (let i = 1; i < n; i++) { const a = Math.PI * i / n; P.push([Math.cos(a) * w / 2, h - w / 2 + Math.sin(a) * w / 2]); } P.push([-w / 2, h - w / 2]); return P; };
 
 // ---------------------------------------------------------------- the adverts: eight wide ones over eight tall ones
 const WIDE = [["NOVA COLA", "ICE COLD SINCE NEVER", "#c8102e", "#ffffff"], ["SKYLARK AIR", "WINDOW SEATS ONLY", "#0b4fa0", "#ffe14d"], ["MIDNIGHT HEIST", "IN THEATERS NOW", "#0a0a12", "#ffb02e"], ["LUMEN 9", "SEE EVERYTHING", "#5b1fb0", "#9bf6ff"], ["GRIPWELL", "TIRES THAT HOLD", "#f2b705", "#15171a"], ["BIG SLICE", "PIZZA, ALL NIGHT", "#e2531b", "#fff3d6"], ["HOTEL ORBIT", "STAY UP HERE", "#07323a", "#5df0c0"], ["RIG HERO", "TAKE THE LONG WAY", "#1f3b24", "#ffb02e"]];

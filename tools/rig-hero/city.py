@@ -89,6 +89,7 @@ def osm(cfg, cdir):
 def street_width(t, S={}):
     """Kerb to kerb, from the mapped lanes. Salt Lake's streets are 132 feet between property lines; an old town
     like Boston gives its own figures in cities.json ("streets")."""
+    if t.get("name") in S.get("named", {}): return S["named"][t["name"]]
     try: return float(t["width"])
     except Exception: pass
     hw = t["highway"]
@@ -128,14 +129,21 @@ def bake(cid):
         if t.get("ghost"): continue          # a way a rig can drive that is not a street: a river bed, a pier (only a made-up town has them)
         for n_ in nd: use[n_] = use.get(n_, 0) + 1
     def named(name): return {n_ for nd, t in streets.values() if (t.get("name") or "").lower() == name.lower() for n_ in nd}
+    def main_part():
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        K = sorted(set(G) | {v for q in G.values() for v, _ in q}); at = {k: i for i, k in enumerate(K)}; E = [(at[u], at[v]) for u, q in G.items() for v, _ in q]
+        n, lab = connected_components(coo_matrix(([1] * len(E), ([a_ for a_, _ in E], [b_ for _, b_ in E])), shape=(len(K), len(K))), connection="strong"); big = np.bincount(lab).argmax()
+        return [k for k in K if lab[at[k]] == big and use.get(k, 0) > 1]
     def corner(a, b):
+        if not isinstance(a, str): return min(main_part(), key=lambda k: math.hypot(P[k][0] - loc(a, b)[0], P[k][1] - loc(a, b)[1]))      # a place on the map: the nearest corner that can be driven to and from
         A, Bn = named(a), named(b); both = sorted(A & Bn)
         if both: return both[0]
         # no shared node (a divided street): the closest pair
         best = min(((nodes[p][0] - nodes[q][0]) ** 2 + (nodes[p][1] - nodes[q][1]) ** 2, p) for p in A for q in Bn)
         return best[1]
     TRAIL = C.get("trail")
-    lon0, lat0 = M.origin() if M else C["sights"][0][1:3] if TRAIL else nodes[corner(*C.get("origin", (C.get("tour") or [0])[0]))][:2]
+    lon0, lat0 = M.origin() if M else C["sights"][0][1:3] if TRAIL else C["origin"] if C.get("origin") and not isinstance(C["origin"][0], str) else nodes[corner(*C.get("origin", (C.get("tour") or [0])[0]))][:2]
     zone = int((lon0 + 180) // 6) + 1
     utm = (26900 if lon0 < -30 else 32600) + zone
     tr = pyproj.Transformer.from_crs(4326, utm, always_xy=True); tr_inv = pyproj.Transformer.from_crs(utm, 4326, always_xy=True)
@@ -154,6 +162,7 @@ def bake(cid):
         from shapely.ops import transform as stf
         return stf(lambda x, y: (np.asarray(x) + M.E0 - e_org, -(np.asarray(y) + M.N0 - n_org)), g)
     city = box(X0, Z0, X1, Z1); inner = box(X0 + 6, Z0 + 6, X1 - 6, Z1 - 6)
+    if C.get("shape"): city = unary_union([box(*q) for q in C["shape"]]); inner = city.buffer(-6, join_style=2)      # a town that is not one oblong: boxes of whole 128 m tiles, side by side
     log("  city %d x %d m" % (X1 - X0, Z1 - Z0))
 
     G = {}
@@ -235,7 +244,7 @@ def bake(cid):
     raw_road = prep(road); raw = road
     def buried(o, q):
         if not C.get("most"): return False
-        if q.area > C["most"]: return True
+        if q.area > C["most"] and (o.get("names") or {}).get("primary") not in C.get("tall", {}): return True
         return q.area > 400 and not o.get("num_floors") and (not o.get("height") or o.get("class") == "train_station") and raw_road.intersects(q) and q.intersection(raw).area > 0.12 * q.area
     side_walks = None
     if C.get("paved"):
@@ -264,7 +273,8 @@ def bake(cid):
             if t.get("type") == "multipolygon" and t.get("leisure") in ("park", "garden"):
                 for ty, ref, role in mem:
                     if ty == "way" and role == "outer" and ref in ways and ways[ref][0][0] == ways[ref][0][-1] and all(n_ in P for n_ in ways[ref][0]): gr_.append(Polygon([P[n_] for n_ in ways[ref][0]]).buffer(0))
-        road = road.difference(unary_union([side_walks, unary_union(fp_).buffer(1.8, resolution=2), unary_union(gr_).buffer(2.4, resolution=2)])).buffer(-0.7).buffer(0.7, resolution=3)
+        gates_ = unary_union([LineString([P[n_] for n_ in nd if n_ in P]).buffer(street_width(t, SW) / 2, cap_style=2) for nd, t in streets.values() if (t.get("tunnel") or t.get("covered")) and sum(n_ in P for n_ in nd) > 1]) if C.get("rows") else Polygon()
+        road = road.difference(unary_union([side_walks, unary_union(fp_).buffer(1.8, resolution=2).difference(gates_), unary_union(gr_).buffer(2.4, resolution=2)])).buffer(-0.7).buffer(0.7, resolution=3)
         if ALSO: road = road.union(unary_union([LineString([P[n_] for n_ in nd if n_ in P]).buffer(street_width(t, SW) / 2, resolution=6) for nd, t in streets.values() if t.get("name") in ALSO and sum(n_ in P for n_ in nd) > 1]).difference(unary_union(fp_).buffer(1.0)))      # (the park's own drives)
 
     # ---- water: the sea side of the mapped coastline, and mapped lakes and rivers; piers, bridges and the tour stay land
@@ -296,6 +306,9 @@ def bake(cid):
                 # a river runs on past the fetched box: close it along the box
                 for g in polygonize(unary_union(outer + [fb.exterior])):
                     if unary_union(outer).distance(g.representative_point()) < 400 and g.area < fb.area * 0.45: lakes.append(g)
+    if C.get("quay"):          # the islands in a river mapped as one shape
+        isles = [LineString([P[n_] for n_ in ways[ref][0] if n_ in P]) for mem, t in rels.values() if t.get("natural") == "water" for ty, ref, role in mem if ty == "way" and role == "inner" and ref in ways and sum(n_ in P for n_ in ways[ref][0]) > 1]
+        isles = list(polygonize(unary_union(isles))) if isles else []; lakes = [q.difference(unary_union(isles)) if isles else q for q in lakes if not any(i.buffer(1).contains(q) for i in isles)]; log("  islands: %d" % len(isles))
     if lakes: water = unary_union([water] + lakes)
     if not water.is_empty:
         dry = [road.buffer(1.2)]
@@ -367,6 +380,12 @@ def bake(cid):
                 if ty == "way" and role == "outer" and ref in ways:
                     g = way_poly(ways[ref][0])
                     if g is not None: green.append(g)
+    gravel = []
+    if C.get("gravel"):          # a garden laid out in sand, with lawns of its own inside it (the Tuileries)
+        own_ = [g for g in ([way_poly(nd) for nd, t in ways.values() if t.get("name") in C["gravel"] and t.get("leisure") in ("park", "garden") or t.get("surface") in ("gravel", "fine_gravel", "compacted") and t.get("area") == "yes" and "highway" in t]) if g is not None]
+        for mem, t in rels.values():
+            if t.get("name") in C["gravel"]: own_ += [g for g in (way_poly(ways[r][0]) for ty, r, role in mem if ty == "way" and role == "outer" and r in ways) if g is not None]
+        gravel = own_; green = [g for g in green if not any(g.equals(q) for q in own_)]; log("  gravel gardens: %d" % len(gravel))
     yards = []          # burying grounds: slate headstones stand in them
     for k, (nd, t) in ways.items():
         if t.get("landuse") == "cemetery":
@@ -378,6 +397,7 @@ def bake(cid):
     if PAVED:           # the walks through the parks are gravel; everything else that is not lawn or street is paved (drawn by js/city.js)
         cls[raster([], [q for q in paths if len(q[0]) > 1]) & (cls == GRASS)] = DIRT
         lawn = unary_union(green).buffer(0) if green else Polygon()
+        if gravel: cls[raster(gravel) & (cls == GRASS) & ~raster(green)] = DIRT; lawn = lawn.union(unary_union(gravel)).buffer(0)
         lawn = lawn.difference(side_walks).buffer(-0.6)          # a border of paving round every lawn
         cls[raster([side_walks]) & (cls == GRASS)] = DIRT
     cls[raster(lots, service)] = ASPHALT
@@ -399,6 +419,8 @@ def bake(cid):
         OB = ovt.scan("buildings", "building", bb, ["id", "height", "num_floors", "names", "geometry", "roof_shape", "roof_height", "min_height", "class", "subtype"], os.path.join(cdir, "ovb.pkl"))
         OP = ovt.scan("buildings", "building_part", bb, ["id", "height", "num_floors", "names", "geometry", "roof_shape", "roof_height", "min_height"], os.path.join(cdir, "ovbp.pkl"))
     OB = list(OB.values())[0]; OP = list(OP.values())[0]
+    for o in OB:          # heights the open data has wrong or leaves out
+        if (o.get("names") or {}).get("primary") in C.get("tall", {}): o["height"] = C["tall"][o["names"]["primary"]]; o["num_floors"] = None
     if C.get("far_bbox"):          # what stands outside the town's own box is only there for the skyline
         def own(o): q = shapely.wkb.loads(o["geometry"]).centroid; return W_ <= q.x <= E_ and S_ <= q.y <= N_
         OFF = OB; OB = [o for o in OB if own(o)]; OP = [o for o in OP if own(o)]
@@ -416,8 +438,10 @@ def bake(cid):
     ptree = cKDTree(np.array([[g.centroid.x, g.centroid.y] for o, g in parts])) if parts else None
     marks = C["marks"] if M else {v: k for k, v in C.get("marks", {}).items()}; mstyle = C.get("markStyle", {}); BRICK = C.get("brick")
     out_b = []; cover = []; shown = city.buffer(C["beyond"], join_style=2) if C.get("beyond") else city
+    ROWS = importlib.import_module("paris") if C.get("rows") else None
     def height(o, g, parent=None):
         if o.get("height"): return float(o["height"])
+        if ROWS and o.get("num_floors"): return o["num_floors"] * ROWS.FLOOR + 0.9
         if o.get("num_floors"): return o["num_floors"] * 3.7 + 1.2
         if parent: return parent
         c = o.get("class"); a = g.area; r = h01(round(g.centroid.x), round(g.centroid.y))
@@ -428,6 +452,7 @@ def bake(cid):
     def style(o, g, h, name, mark):
         c = o.get("class"); st = o.get("subtype"); a = g.area
         if mark in mstyle: return mstyle[mark]
+        if ROWS: return 5 if st == "religious" or c in ("church", "cathedral") or name in C.get("stone", []) else 0 if name in C.get("glass", []) else 1 if h > 8 else 4
         if mark or c in ("temple", "church", "cathedral", "public", "government") or st in ("religious",) or (st == "civic" and h > 12): return 5        # stone
         if c == "parking" or "parking" in (name or "").lower() or "terrace" == (name or "").lower()[-7:]: return 3
         if c in ("house", "terrace", "garage", "shed", "carport") or (st == "residential" and a < 320 and h < 11): return 2 if BRICK else 4
@@ -451,9 +476,20 @@ def bake(cid):
         if mark in mstyle and st == 2 and not M: e["o"] = 1; e["c"] = 7 * (e["c"] // 7)               # an old brick landmark: red brick, round-headed windows, no shop fronts
         out_b.append(e)
         if not mh or mh < 2.5: cover.append(g)
-    for o in OB:
+    todo = None
+    if ROWS:          # joined houses: eased together, given heights from their neighbours, cut where a street runs through; what js/city-paris.js draws itself is left out
+        own_d = [Polygon([loc(x, y) for x, y in q.exterior.coords]).buffer(1) for o in OB if (o.get("names") or {}).get("primary") in C["own"] for q in getattr(shapely.wkb.loads(o["geometry"]), "geoms", [shapely.wkb.loads(o["geometry"])])]
+        own_u = unary_union(own_d); own_p = prep(own_u); parts = [q for q in parts if not own_p.contains(q[1].centroid)]; ptree = cKDTree(np.array([[g.centroid.x, g.centroid.y] for o, g in parts]))
+        if OFF is OB: pass
+        todo = [(o, [g for g in geom(o) if g.intersects(shown) and not buried(o, g)]) for o in OB if (o.get("names") or {}).get("primary") not in C["own"] and not (o.get("names") or {}).get("primary") in C.get("omit", [])]
+        todo = [(o, [g for g in gs if own_u.intersection(g).area < 0.5 * g.area]) for o, gs in todo if gs]; todo = [q for q in todo if q[1]]
+        ROWS.heights(todo); todo = ROWS.ease(todo, C["rows"])
+        thru = [LineString([P[n_] for n_ in nd if n_ in P]).buffer(street_width(t, SW) / 2 + 0.4, cap_style=2) for nd, t in streets.values() if (t.get("tunnel") or t.get("covered")) and sum(n_ in P for n_ in nd) > 1]
+        todo = ROWS.openings(todo, thru) if thru else todo; parts = [(o2, g2) for o2, gs in ROWS.openings([(o, [g]) for o, g in parts], thru) for g2 in gs] if thru else parts; ptree = cKDTree(np.array([[g.centroid.x, g.centroid.y] for o, g in parts]))
+        cover.append(own_u); log("  rows: %d buildings, %d gates" % (len(todo), len(thru)))
+    for o, mine_ in (todo if todo is not None else ((o, None) for o in OB)):
         name = (o.get("names") or {}).get("primary")
-        for g in geom(o):
+        for g in (mine_ if mine_ is not None else geom(o)):
             mark = marks.get(name)
             if buried(o, g): continue
             if mark == "ship":              # a ship at her berth is drawn as a ship
@@ -475,7 +511,7 @@ def bake(cid):
                 big = sorted({round(height(po, pg, h) / 6) for po, pg in mine if pg.area > 60}); o["glass"] = name in C.get("glass", []) or (name not in C.get("stone", []) and len(big) < 4 and h > 70 and g.area > 700 and h01("gl", o["id"]) < 0.6)
             st = style(o, g, h, name, mark)
             if M: st = M.wall(st, h, g, h01(o["id"]), mark, g.centroid.x + e_org - M.E0, n_org - g.centroid.y - M.N0)
-            if mine and sum(pg.area for po, pg in mine) > 0.4 * g.area:
+            if mine and sum(pg.area for po, pg in mine) > 0.4 * g.area and name not in C.get("tall", {}):
                 for po, pg in mine:
                     ph = height(po, pg, h); roof = po.get("roof_shape") or "flat"
                     if mark == "temple" and roof == "gabled": ph = 36.0          # the body of the temple; its towers carry the height
@@ -484,7 +520,8 @@ def bake(cid):
                     add(po, pg, ph, po.get("min_height") or 0, roof, min(rh, ph * 0.6), name, mark, 5 if (mstyle.get(mark) == 2 and pg.area < 30) else st)
                 cover.append(g)
             else:
-                roof = o.get("roof_shape") or ("gabled" if st == 4 and g.area < 420 else "flat")
+                if ROWS and st == 1 and not o.get("roof_shape") and not o.get("over") and h > 9 and g.area > 50 and name not in C.get("flatroof", []): o["roof_shape"] = "mansard"; o["roof_height"] = ROWS.MANSARD; h += ROWS.MANSARD
+                roof = o.get("roof_shape") or ("gabled" if st == 4 and g.area < 420 and not ROWS else "flat")
                 w_ = math.sqrt(g.area)
                 rh = o.get("roof_height") or {"dome": min(w_ * 0.28, h * 0.6), "gabled": min(w_ * 0.28, 3.2), "hipped": min(w_ * 0.28, 3.2), "pyramidal": min(h * 0.3, w_)}.get(roof, 0)
                 if roof in ("gabled", "hipped") and not o.get("height"): h += rh
@@ -523,7 +560,8 @@ def bake(cid):
 
     if C.get("closed"):
         # the town goes on past the square but the streets do not: barriers across them at the edge, and along any open ground there
-        rim = box(X0 + 2.5, Z0 + 2.5, X1 - 2.5, Z1 - 2.5).exterior.difference(footprint.buffer(0.3))
+        rim = city.buffer(-2.5, join_style=2).exterior.difference(footprint.buffer(0.3))
+        if C.get("quay"): rim = rim.difference(water.buffer(0.5))
         edge_walls = [list(q.coords) for q in (rim.geoms if hasattr(rim, "geoms") else [rim]) if q.length > 1]
         open_way = road.buffer(0.8); cut_ = []
         for pts, h_ in wall_lines:
@@ -628,6 +666,7 @@ def bake(cid):
     # ---- street furniture
     trees, lamps, signals = [], [], []
     inside = lambda p: X0 + 3 < p[0] < X1 - 3 and Z0 + 3 < p[1] < Z1 - 3
+    if C.get("shape"): in_city = prep(city.buffer(-3, join_style=2)); inside = lambda p: in_city.contains(Point(p))
     block_edge = unary_union([b.exterior for b in blocks])
     road_in = prep(road.buffer(-1.2)); road_lamp = prep(road.buffer(-0.8)); foot_p = prep(footprint)
     for k, (lo, la, t) in nodes.items():
@@ -712,7 +751,7 @@ def bake(cid):
             for q in (g.geoms if hasattr(g, "geoms") else [g]):
                 if q.geom_type == "LineString" and q.length > 3: add_wall(list(q.simplify(0.3).coords), h_, k_)
     elif not water.is_empty:
-        edge_box = box(X0 + 1.5, Z0 + 1.5, X1 - 1.5, Z1 - 1.5)
+        edge_box = city.buffer(-1.5, join_style=2)
         for g in (water.geoms if water.geom_type == "MultiPolygon" else [water]):
             for r in [g.exterior] + list(g.interiors):
                 ln = LineString(r.coords).intersection(edge_box)
@@ -733,6 +772,7 @@ def bake(cid):
 
     # ---- ground heights
     near = {(tx, tz) for tx in range(X0 // NEAR, X1 // NEAR) for tz in range(Z0 // NEAR, Z1 // NEAR)}
+    if C.get("shape"): near = {t for t in near if city.contains(Point((t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR))}
     mid = set()
     for x in range(X0, X1 + 1, 256):
         for z in range(Z0, Z1 + 1, 256):
@@ -756,9 +796,9 @@ def bake(cid):
         wm = ndimage.binary_dilation(wmask, iterations=10)[ji, ii] & inbox
         idx = ndimage.distance_transform_edt(wm, return_distances=False, return_indices=True)
         shore = ndimage.binary_dilation(wm, iterations=6) & ~wm & inbox
-        level = max(0.0, float(np.percentile(midh[shore], 20)) - 1.4) if shore.any() else 0.0
+        level = max(0.0, float(np.percentile(midh[shore], 20)) - C.get("quay", 1.4)) if shore.any() else 0.0
         midh = midh[idx[0], idx[1]]
-        midh = np.where(inbox, np.maximum(midh, level + 1.5), midh).astype(np.float32)
+        midh = np.where(inbox, np.maximum(midh, level + C.get("quay", 1.4) + 0.1), midh).astype(np.float32)
     # in town the ground is graded: take the lumps of the 10 m survey out, keep the lie of the land
     town = smooth(260, 60, np.maximum(np.maximum(X0 - GX, GX - X1), np.maximum(Z0 - GZ, GZ - Z1)))
     midh = ndimage.gaussian_filter(midh, 0.6) * (1 - town) + ndimage.gaussian_filter(midh, 3.0) * town
@@ -889,6 +929,7 @@ def bake(cid):
             if best is None or best[1] - best[0] < 2: return [0, 0]
             lo, hi = best
         return [round(lo, 1), round(hi, 1)]
+    if ROWS: log("  walls: %d between houses, %d drawn, %d of them on a street" % ROWS.faces(out_b, segs))
     if C.get("dense"):      # a part of a building mapped as starting high up, with nothing mapped under it: bring it down to what is there, unless a street runs beneath
         PB = [Polygon([(b["p"][i] / 10, b["p"][i + 1] / 10) for i in range(0, len(b["p"]), 2)]).buffer(0) for b in out_b]; BT = STRtree(PB); gone = set(); n_dn = 0
         RD_ = unary_union([LineString(g["p"]).buffer(3) for g in segs])
@@ -925,15 +966,26 @@ def bake(cid):
         for o in OFF or OB:
             hs = [float(o["height"] or 0)]; g = shapely.wkb.loads(o["geometry"]).convex_hull
             if g.geom_type != "Polygon": continue
-            c_ = loc(g.centroid.x, g.centroid.y); d_ = max(X0 - c_[0], c_[0] - X1, Z0 - c_[1], c_[1] - Z1)
-            if d_ < C.get("beyond", 0) or hs[0] < C["skyline"][0] + d_ * C["skyline"][1]: continue
+            c_ = loc(g.centroid.x, g.centroid.y); d_ = city.distance(Point(c_)) if C.get("shape") else max(X0 - c_[0], c_[0] - X1, Z0 - c_[1], c_[1] - Z1)
+            if ROWS and not hs[0]: hs[0] = (o.get("num_floors") or 5) * ROWS.FLOOR + 4
+            if d_ < C.get("beyond", 0) or hs[0] < C["skyline"][0] + d_ * C["skyline"][1] and not (ROWS and d_ < C.get("roofs", 0) and hs[0] > 12 and g.area * 8.1e9 > 200): continue
             q = Polygon([loc(x, y) for x, y in g.exterior.coords]); 
             if q.area < 120 or q.intersects(shown): continue
             r = list(q.minimum_rotated_rectangle.exterior.coords); ax, az = r[1][0] - r[0][0], r[1][1] - r[0][1]; bx_, bz_ = r[2][0] - r[1][0], r[2][1] - r[1][1]
             k_ = math.sqrt(q.area / (math.hypot(ax, az) * math.hypot(bx_, bz_) + 1e-6))
             sky += [round(c_[0]), round(c_[1]), round(math.hypot(ax, az) * k_ / 2, 1), round(math.hypot(bx_, bz_) * k_ / 2, 1), round(math.atan2(az, ax), 2), round(hs[0]), int(h01(o["id"]) * 255)]
         cityj["skyline"] = sky; log("  skyline of %d" % (len(sky) // 7))
-    for k_ in ("cabs", "parkfar"):
+    if ROWS:
+        cityj["rows"] = 1; br_ = []; from shapely.ops import linemerge; same = {}
+        cityj["own"] = [{"n": n_, "p": [dm(v) for xz in max((q for q in geom(o) or [Polygon([loc(x, y) for x, y in shapely.wkb.loads(o["geometry"]).convex_hull.exterior.coords])]), key=lambda q: q.area).exterior.coords[:-1] for v in xz]} for n_ in C["own"] for o in [max((o for o in OB if (o.get("names") or {}).get("primary") == n_), key=lambda o: shapely.wkb.loads(o["geometry"]).area, default=None)] if o]
+        for nd, t in streets.values():          # the bridges over the river, for their arches
+            if t.get("bridge") not in (None, "no"):
+                q = [P[n_] for n_ in nd if n_ in P and city.contains(Point(P[n_]))]
+                if len(q) > 1: same.setdefault((t.get("name") or "", round(street_width(t, SW), 1)), []).append(LineString(q))
+        for (n_, w_), L_ in same.items():
+            m_ = linemerge(L_) if len(L_) > 1 else L_[0]; br_ += [{"n": n_, "w": w_, "p": [dm(v) for xz in g.coords for v in xz]} for g in getattr(m_, "geoms", [m_])]
+        cityj["bridges"] = br_
+    for k_ in ("cabs", "parkfar", "white"):
         if C.get(k_): cityj[k_] = C[k_]
     if C.get("quiet"): 
         for g, e_ in zip(segs, cityj["streets"]):
@@ -960,7 +1012,7 @@ def bake(cid):
         "id": cid, "name": C["name"], "state": C["state"], "difficulty": C["difficulty"], "stages": [],
         "length": round(L), "gain": round(sum(max(0, b - a) for a, b in zip(elev, elev[1:]))), "elevMin": round(min(elev)), "elevMax": round(max(elev)),
         "origin": {"lat": round(lat0, 6), "lon": round(lon0, 6), "utmZone": zone, "e": e_org, "n": n_org},
-        "biome": "city", **({"turn": C["turn"]} if C.get("turn") else {}), **({"sea": 0.0, "sky": M.SKY} if M else {}), **({"sky": C["sky"]} if C.get("sky") else {}), "lidar": 0.0, "pathStep": step, "path": [[dm(px[i]), dm(pz[i])] for i in pidx], "startHeading": round(hstart, 4),
+        "biome": "city", **({"rows": C.get("shape") or [[X0, Z0, X1, Z1]]} if ROWS else {}), **({"turn": C["turn"]} if C.get("turn") else {}), **({"sea": 0.0, "sky": M.SKY} if M else {}), **({"sky": C["sky"]} if C.get("sky") else {}), "lidar": 0.0, "pathStep": step, "path": [[dm(px[i]), dm(pz[i])] for i in pidx], "startHeading": round(hstart, 4),
         "near": {"size": NEAR, "n": n1, "q": HQ, "packs": packs},
         "mid": {"size": MID, "n": n2, "res": MIDRES, "q": HQ * 5, "packs": mid_packs},
         "far": {"file": "far.png", "x0": fx0, "z0": fz0, "size": fsize, "n": fn, "base": fbase, "q": 0.1},
