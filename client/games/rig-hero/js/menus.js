@@ -5,6 +5,7 @@
 //
 // What stands behind the keys comes in the same order as at the camp: a still from last time, or the rig's print; then the live
 // picture. Low keeps the still and lets the 3D go. Elsewhere the picture is kept between menus (App._putAway).
+import { costars } from "./co-stars.js";
 import { arenaOf, ARENAS, gameOf, GAMES } from "./derby-picks.js";
 import { DERBY_LEVELS } from "./derby-core.js";
 import { JOBS } from "./heist-jobs.js";
@@ -29,7 +30,7 @@ import { RIG } from "./rigs.js";
 import { drivable } from "./trip.js";
 import { miles } from "./units.js";
 
-const LOOK = 1, KEPT = p => "rig-hero-still-" + p;      // LOOK: one more each time a picture is drawn differently
+const LOOK = 2, KEPT = p => "rig-hero-still-" + p;      // LOOK: one more each time a picture is drawn differently
 const many = (n, one) => n + " " + one + (n === 1 ? "" : "s");
 
 // ---------------------------------------------------------------- what each menu offers
@@ -92,7 +93,7 @@ const keep = (app, place) => { const q = app._stills[place]; try { localStorage.
 
 export function openEvent(app, place, warm) {
   const S = app.save, rig = RIG[S.rig], low = app.settings.quality === "low", M = place === "race" ? racing(app) : place === "heist" ? heists(app) : demolition(app), was = kept(app, place), ids = app.build(), mud = S.mud && S.mud[rig.id];
-  const cars = place === "race" ? app._raceSave().cars : place === "heist" ? [] : app._derbySave().cars, foe = cars.find(c => c.rig !== rig.id) || cars[0], loot = place === "heist" ? stash(app) : null;
+  const company = costars(place, rig.id), loot = place === "heist" ? stash(app) : null;
   const pic = el("div", "camp-pic"), img = el("img", "camp-still"), top = el("header", "camp-top"), h1 = el("h1"), dock = [], marks = el("div", "camp-marks"); marks.setAttribute("role", "group"); marks.setAttribute("aria-label", place === "race" ? "Around the grid" : place === "heist" ? "Around the hideout" : "Around the yard");
   h1.append("Rig ", el("span", null, "Hero")); top.append(h1, tabs(app, place)); img.alt = ""; const mine = was.src && was.rig === rig.id; img.src = mine ? was.src : app.rigArt(rig); img.classList.toggle("print", !mine); if (mine) img.dataset.key = was.key; pic.append(img);
   if (M.drive) {
@@ -112,7 +113,7 @@ export function openEvent(app, place, warm) {
   const tap = (x, y) => { let best = null, d = 74; for (const b of spots) { const [a, c] = view.toScreen(view.marks[b.dataset.id]), e = Math.hypot(a - x, c - y); if (e < d) { d = e; best = b; } } if (best) best.click(); };
 
   // ---- the picture
-  const scene = [loot ? [lootOf(loot.total), loot.job, loot.posters, ...loot.things].join(",") : "", rig.id, ids.join("+"), foe ? foe.rig + app.buildOf(foe).join("+") : "", mud ? Math.round(mud.m * 9) + "." + Math.round(mud.d * 9) : ""].join("|"), keyOf = () => [scene, low ? "low" : "", shape(), LOOK].join("|");
+  const scene = [loot ? [lootOf(loot.total), loot.job, loot.posters, ...loot.things].join(",") : "", rig.id, ids.join("+"), company.map(c => c.rig.id).join("+"), mud ? Math.round(mud.m * 9) + "." + Math.round(mud.d * 9) : ""].join("|"), keyOf = () => [scene, low ? "low" : "", shape(), LOOK].join("|");
   const here = () => pic.isConnected && app.place === place, calls = { clear, onmarks: put, ontap: tap }; let run = 0;
   const wait = (test, ms) => new Promise(done => { const t0 = performance.now(), look = () => { if (test()) return done(true); if (!here() || performance.now() - t0 > ms) return done(false); setTimeout(look, 60); }; look(); });
   const start = async () => {
@@ -120,7 +121,7 @@ export function openEvent(app, place, warm) {
     let v = app._take(place); const same = v && v.shows === scene;
     try { if (v) v.wake(pic, calls, same); else v = new EventView(pic, place, { quality: app.settings.quality, loot, ...calls }); } catch (e) { console.error(e); return; }      // no picture to be had: the print stays
     view = app.eventView = v; if (v.stage) v.stage.go("yard"); v.q = app.settings.quality; v.held = () => !app.sheet.hidden;
-    if (!same) { v.shows = ""; if (loot) v.set.stock(loot); await v.setRig(rig, ids, mud).catch(e => console.error(e)); if (v.dead || view !== v || !here()) return; await wait(() => v.dead || v.settled(), 60000); if (v.dead || app.eventView !== v) return; if (!low) v.canvas.classList.add("up"); if (foe && !navigator.connection?.saveData) await v.rival(RIG[foe.rig], app.buildOf(foe)); if (v.dead || !here()) return; v.shows = scene; }
+    if (!same) { v.shows = ""; if (loot) v.set.stock(loot); await v.setRig(rig, ids, mud).catch(e => console.error(e)); if (v.dead || view !== v || !here()) return; await wait(() => v.dead || v.settled(), 60000); if (v.dead || app.eventView !== v) return; if (!low) v.canvas.classList.add("up"); if (!navigator.connection?.saveData) await v.cast(company); if (v.dead || !here()) return; v.shows = scene; }
     await new Promise(r => setTimeout(r, 120)); if (v.stage) await wait(() => v.dead || v.stage.settled, 5000); if (v.dead || app.eventView !== v || !here()) return; const key = keyOf();
     if (was.key !== key) { const src = await v.still(); if (!src || !here()) return; Object.assign(was, { key, rig: rig.id, src }); const n = el("img", "camp-still"); n.alt = ""; n.src = src; n.dataset.key = key; try { await n.decode(); } catch (e) { /* shown all the same */ } if (!here()) return; pic.querySelector(".camp-still").replaceWith(n); }
     keep(app, place); if (low) { app.eventView = view = null; v.dispose(); } else { if (place === "derby" && !navigator.connection?.saveData) try { await stageOf(v).ready; } catch (e) { console.warn("The posters are not ready", e); } if (here() && app.eventView === v) app._shopReady(); }

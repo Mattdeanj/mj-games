@@ -51,7 +51,7 @@ export function gridSet(view) {
   for (let i = 0; i <= BAYS * 2; i++) steel.rod(V(WALL + 0.5, doorH + 1.36, Z0 + i * BAY / 2), V(WALL + 0.5, doorH + 2.3, Z0 + i * BAY / 2), 0.025, "#aab3bc", 5); for (const y of [1.8, 2.3]) steel.rod(V(WALL + 0.5, doorH + y, Z0), V(WALL + 0.5, doorH + y, Z0 + LONG), 0.022, "#aab3bc", 5);
   // ---- things on the apron: tires with their colored bands, a jack, the air line's arm, cones
   const tire = [[0.2, -0.13], [0.27, -0.155], [0.325, -0.13], [0.35, -0.08], [0.35, 0.08], [0.325, 0.13], [0.27, 0.155], [0.2, 0.13]].map(q => new THREE.Vector2(...q)), stack = (x, z, n, band) => { for (let k = 0; k < n; k++) K.add(new THREE.LatheGeometry(tire, 24), k % 2 ? "#24262b" : "#1e2024", x + r() * 0.05, 0.16 + k * 0.33, z); steel.add(new THREE.RingGeometry(0.235, 0.275, 26).rotateX(-PI / 2), band, x, 0.325 + (n - 1) * 0.33, z); steel.add(new THREE.CylinderGeometry(0.2, 0.2, 0.2, 14), "#565d67", x, 0.18 + (n - 1) * 0.33, z); };
-  for (const [x, z, n, c] of [[-4.9, -1.7, 4, "#e02b2b"], [-5.65, -1.55, 4, "#e02b2b"], [-5.2, -2.45, 3, "#f0c419"], [-5.1, 5, 4, "#f0c419"], [-5.85, 5.15, 3, "#f3f5f7"], [-5.2, 11.5, 4, "#e02b2b"], [3.1, 1.7, 3, "#f0c419"], [3.85, 1.9, 2, "#f0c419"]]) stack(x, z, n, c);
+  for (const [x, z, n, c] of [[-4.9, -1.7, 4, "#e02b2b"], [-5.65, -1.55, 4, "#e02b2b"], [-5.2, -2.45, 3, "#f0c419"], [-5.1, 5, 4, "#f0c419"], [-5.85, 5.15, 3, "#f3f5f7"], [-5.2, 11.5, 4, "#e02b2b"]]) stack(x, z, n, c);
   steel.rod(V(WALL + 0.3, 3.05, 2.2), V(-3.9, 2.95, 2.2), 0.05, "#d6dbe0"); steel.rod(V(-3.95, 2.95, 2.2), V(-3.95, 1.1, 2.3), 0.022, "#e0271f", 6); steel.box(0.16, 0.3, 0.16, "#b9c0c7", -3.95, 1, 2.3);      // the arm with the wheel gun's air line
   K.rod(V(-4.2, 0.12, 3.6), V(-3.2, 0.2, 2.9), 0.05, "#d12029"); K.rod(V(-4.2, 0.12, 3.6), V(-4.6, 1, 3.9), 0.03, "#d12029"); for (const q of [[-3.15, 0.1, 2.75], [-3.05, 0.1, 2.98]]) K.add(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 12), "#17191c", q[0], q[1], q[2], PI / 2, 0, 0.9);
   const cone = (x, z) => { K.box(0.3, 0.03, 0.3, "#1a1a1a", x, 0.02, z); K.add(new THREE.ConeGeometry(0.11, 0.48, 12), "#f0561d", x, 0.27, z); K.add(new THREE.CylinderGeometry(0.055, 0.075, 0.1, 12), "#f2f2f2", x, 0.3, z); }; for (const z of [-5, 9.4, 14, 19]) cone(WALL + 1.9, z); cone(3.4, -2.6);
@@ -85,7 +85,7 @@ export function gridSet(view) {
   put0(K, { roughness: 0.72 }); put0(steel, { roughness: 0.34, metalness: 0.55 }); G.add(glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
   const warm = new THREE.PointLight("#ffe2bd", 30, 15, 1.7); warm.position.set(-5.3, 2.8, 1.5); G.add(warm); const red = new THREE.PointLight("#ff3020", 0, 22, 1.5); red.position.set(2, 4.6, GANTRY - 5); if (!lite) G.add(red);
   return {
-    group: G, own, floor, yaw: [0.25, 0.44], rival: [2.5, 5.1, 0], hold: [],
+    group: G, own, floor, yaw: [0.25, 0.44], tall: [[3.3, 0.6, 4.4]], hold: [],
     marks: { tracks: V(-0.5, top - 0.5, GANTRY - 0.6), rivals: V(2.5, 1.9, 5.1), garage: V(WALL + 0.2, doorH * 0.62, 9.6), friends: V(WALL - 0.5, doorH + 2.3, 11.5), records: V(tx, 6.6, tz - 0.5) },
     sky: ["#070b18", "#26355c", "#1a1d23"], fog: ["#1b2540", 45, 170], sun: { color: "#e6eeff", k: 2.5, dir: [0.62, 1, -0.5] }, hemi: ["#8fa8dc", "#3a3532", 0.75],
     lamps: [[16, 3, 6, 12, -4, 8, "#e6eeff"], [3, 16, -12, 3, 3, 3.4, "#ffe4c4"], [18, 2, 18, 10, 6, 4, "#dfe8ff"], [8, 1.2, 3, 6, 18, 2.4, "#ff5a48"], [10, 2, 2, 4, -18, 1.6, "#9fb4e0"]],
