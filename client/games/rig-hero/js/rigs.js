@@ -222,8 +222,8 @@ for (const r of RIGS) r.ax = AXLES[r.id] || "ii";      // (a tank has torsion ba
 // engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
 // ("na", "turbo", "twin"), fuel ("petrol", "carb" for a carburettor, "diesel"), idle and redline rpm.
 // hpAt: the rpm the published horsepower is made at, where that is well short of the redline; without it the curve peaks wherever the
-// two published figures put it, mostly at the redline. Checked against spec sheets 2026-12-31 (80 Series, FJ40, K5, 4Runner, Raptor R, GT3 RS,
-// ZR1X's LT7, Grenadier, LS3); from memory for the Bronco and Ranger Raptors, GX, G 63, OCTA, DB5, Unimog, Cummins and Predator.
+// two published figures put it, mostly at the redline. All checked against published spec listings 2026-12-31, but for the Unimog's: its
+// sheets give no rpm for the power, so 2,200 is from memory. (Bronco Raptor: 5,750 in one listing, 5,650 in another.)
 // lay: "v8" cross-plane (the burble), "v6", "i4", "i5", "i6", "ev".
 export const ENGINES = {
   "willys-mb":        { name: "2.2 L flathead four, carburettor", lay: "i4", air: "na", fuel: "carb", idle: 600, red: 3900 },
@@ -235,7 +235,7 @@ export const ENGINES = {
   "jeep-wrangler-jl": { name: "6.4 L HEMI V8", lay: "v8", air: "na", fuel: "petrol", idle: 650, red: 6200, pops: true },
   "ford-bronco":      { name: "3.0 L twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 700, red: 6200, hpAt: 5750 },
   "toyota-trd-pro":   { name: "2.4 L turbo four hybrid", lay: "i4", air: "turbo", fuel: "petrol", idle: 750, red: 6000, hpAt: 6000 },
-  "lexus-gx":         { name: "3.4 L twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 650, red: 6000, hpAt: 5000 },
+  "lexus-gx":         { name: "3.4 L twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 650, red: 6000, hpAt: 4800 },
   "suzuki-jimny":     { name: "1.5 L four", lay: "i4", air: "na", fuel: "petrol", idle: 800, red: 6300 },
   "mercedes-g-class": { name: "4.0 L twin-turbo V8", lay: "v8", air: "twin", fuel: "petrol", idle: 650, red: 6800, hpAt: 6000, pops: true },
   "defender-new":     { name: "4.4 L twin-turbo V8", lay: "v8", air: "twin", fuel: "petrol", idle: 650, red: 6700, hpAt: 6000, pops: true },
