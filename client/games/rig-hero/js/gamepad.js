@@ -18,6 +18,8 @@
 //   make and whatever the grown-up's layout is (kidPad).
 // Nothing here touches the page: pad-ui.js does the menus, the prompts and the settings sheet.
 import { BASE_GAS } from "./physics.js";
+import { Rim, RIM, isRim, rimGas, rimBrake, rimName } from "./rim.js";
+import { RimForce } from "./rim-force.js";
 
 export const PACE_ZONE = 0.22;      // the share of the trigger's travel that asks for the pace
 const THR_EXP = { soft: 1.6, std: 1.25, direct: 1 };
@@ -62,22 +64,24 @@ export function kidPad(p, go = KID_KEYS.go) {
 }
 
 export function padType(id) {
-  const s = String(id || "").toLowerCase();
+  const s = String(id || "").toLowerCase(); if (isRim({ id })) return "rim";
   if (/dualsense|dualshock|playstation|ps[345]\b|054c|wireless controller/.test(s) && !/xbox|nintendo|switch/.test(s)) return "ps";
   if (/switch|pro controller|joy-?con|nintendo|057e/.test(s)) return "switch";
   if (/xbox|xinput|045e/.test(s)) return "xbox";
   return "pad";
 }
-export const TYPE_NAME = { ps: "PlayStation controller", switch: "Switch Pro controller", xbox: "Xbox controller", pad: "Controller" };
+export const TYPE_NAME = { ps: "PlayStation controller", switch: "Switch Pro controller", xbox: "Xbox controller", pad: "Controller", rim: "Steering wheel" };
+export const nameOf = p => p.type === "rim" ? rimName(p.id) : TYPE_NAME[p.type];
 const LABELS = {
   ps: ["\u2715", "\u25CB", "\u25A1", "\u25B3", "L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", "\u2191", "\u2193", "\u2190", "\u2192", "PS", "Pad"],
   switch: ["B", "A", "Y", "X", "L", "R", "ZL", "ZR", "\u2212", "+", "LS", "RS", "\u2191", "\u2193", "\u2190", "\u2192", "Home", "Capture"],
   xbox: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu", "LS", "RS", "\u2191", "\u2193", "\u2190", "\u2192", "Xbox", "Share"],
+  rim: ["A", "B", "X", "Y", "LP", "RP", "Brake pedal", "Gas pedal", "View", "Menu", "LSB", "RSB", "\u2191", "\u2193", "\u2190", "\u2192", "Xbox", "Share"],
 };
 LABELS.pad = LABELS.xbox;
 export const labelsFor = type => LABELS[type] || LABELS.pad;
 // Said aloud by a screen reader, where the label is only a shape.
-const SPOKEN = { "\u2715": "Cross", "\u25CB": "Circle", "\u25A1": "Square", "\u25B3": "Triangle", "\u2191": "D-pad up", "\u2193": "D-pad down", "\u2190": "D-pad left", "\u2192": "D-pad right", "\u2212": "Minus", "+": "Plus" };
+const SPOKEN = { "\u2715": "Cross", "\u25CB": "Circle", "\u25A1": "Square", "\u25B3": "Triangle", "\u2191": "D-pad up", "\u2193": "D-pad down", "\u2190": "D-pad left", "\u2192": "D-pad right", "\u2212": "Minus", "+": "Plus", LP: "Left paddle", RP: "Right paddle" };
 export const spoken = label => SPOKEN[label] || label;
 
 // What a button can do while driving: [id, name, button by default]. Gas and brake read how far the button is pulled.
@@ -89,7 +93,7 @@ export const ACTIONS = [
   ["turn", "Turn assist", 10], ["lookback", "Look behind", 11], ["rig", "Rig and gear controls", 8], ["pause", "Pause", 9],
 ];
 export const DEFAULT_MAP = Object.fromEntries(ACTIONS.map(a => [a[0], a[2]]));
-export const DEFAULTS = { rumble: 1, steer: "std", thr: "std", dead: 0.08, sticks: "auto", invert: false, map: {} };
+export const DEFAULTS = { rumble: 1, steer: "std", thr: "std", dead: 0.08, sticks: "auto", invert: false, map: {}, rim: RIM };
 
 export class Pads {
   // settings: the app's saved settings (the controller's own live under settings.pad)
@@ -101,13 +105,14 @@ export class Pads {
     this._rw = 0; this._rs = 0; this._pulse = 0; this._pt = 0; this._rt = 0; this._tr = [0, 0];
     this.wayX = 0; this.wayY = 0; this.squeezeL = 0; this.squeezeR = 0; this.twin = false;      // the left stick as a direction, to the right and ahead; twin: a rig of two sticks (set by Input.read), whose triggers are only squeezeL and squeezeR, 0 to 1
     this.kid = false; this.kidGo = undefined; this.small = null;      // Kid controls for whoever holds this one, and what they are pressing (kidPad)
+    this.rim = null; this.rims = new Map(); this.lever = false; this.force = null;      // rim: a steering wheel's angle, clutch and gear (rim.js), lever: its lever changes the gears, force: its motor
     this.onchange = null;
     if (typeof addEventListener === "function") {
       // Safari only lists a controller after one of its buttons is pressed; these wake the list up
       addEventListener("gamepadconnected", () => this.poll()); addEventListener("gamepaddisconnected", () => this.poll());
     }
   }
-  get cfg() { const s = this.settings; if (!s.pad || typeof s.pad !== "object") s.pad = {}; for (const k in DEFAULTS) if (s.pad[k] === undefined) s.pad[k] = k === "map" ? {} : DEFAULTS[k];
+  get cfg() { const s = this.settings; if (!s.pad || typeof s.pad !== "object") s.pad = {}; for (const k in DEFAULTS) if (s.pad[k] === undefined) s.pad[k] = k === "map" ? {} : k === "rim" ? { ...RIM } : DEFAULTS[k];
     // a layout saved when this button was trail control's: terrain mode has its place now (trail control is on the rig wheel)
     const m = s.pad.map; if (m && m.crawl !== undefined) { if (m.terrain === undefined && m.crawl !== DEFAULT_MAP.terrain) m.terrain = m.crawl; delete m.crawl; }
     return s.pad; }
@@ -127,13 +132,13 @@ export class Pads {
   poll(now = typeof performance !== "undefined" ? performance.now() : 0) {
     if (this.asleep) return this;      // split screen: the two halves have the controllers
     const dt = Math.max(0, Math.min(0.1, (now - (this._t || now)) / 1000)); this._t = now;
-    const list = this._list(), given = this.source && list.length === 1;      // (a half is handed its one controller: another one is a swap, not this one gone)
+    const list = this._shaped(this._list()), given = this.source && list.length === 1;      // (a half is handed its one controller: another one is a swap, not this one gone)
     let best = null;
     for (const p of list) {
       if (!p || !p.connected || !p.buttons || p.buttons.length < 4) continue;
       // the one in the hand: the last to have had a button or a stick moved
       let live = false; for (const b of p.buttons) if (b && (b.pressed || b.value > 0.15)) { live = true; break; }
-      if (!live) for (let i = 0; i < Math.min(4, p.axes.length); i++) if (Math.abs(p.axes[i]) > 0.3) { live = true; break; }
+      if (p.rim) live = p.rim.live; else if (!live) for (let i = 0; i < Math.min(4, p.axes.length); i++) if (Math.abs(p.axes[i]) > 0.3) { live = true; break; }
       if (live && p.index !== this.index) { best = p; break; }
       if (p.index === this.index) best = best || p; else if (!best && (this.index < 0 || given)) best = p;
     }
@@ -153,7 +158,7 @@ export class Pads {
     // triggers: has this one any travel, or is it a switch? (two full presses with nothing in between: a switch)
     const gi = this.button("gas"), bi = this.button("brake"), gv = val(gi), bv = val(bi);
     for (const v of [gv, bv]) if (v > 0.08 && v < 0.92) this._mid = true;
-    if (this.type !== "switch") { const full = gv >= 0.99 || bv >= 0.99; if (full && !this._wasFull) this._full++; this._wasFull = full; this.digital = !this._mid && this._full >= 2; }
+    if (this.type !== "switch") { const full = gv >= 0.99 || bv >= 0.99; if (full && !this._wasFull) this._full++; this._wasFull = full; this.digital = !this._mid && this._full >= 2; } if (p.rim) this.digital = false;
     const ped = (name, v, first, secs, fall) => {
       if (!this.digital) { this._ramp[name] = 0; return travel(v); }
       // on or off: a press is the first touch at once, holding it runs the pedal down over a moment, and it comes
@@ -162,22 +167,31 @@ export class Pads {
       return r[name];
     };
     const gt = ped("gas", gv, PACE_ZONE, 0.6, 2.5), bt = ped("brake", bv, 0.5, 0.35, 6);
-    this.stickPedals = !this.twin && (c.sticks === "on" || (c.sticks === "auto" && this.digital));
+    this.stickPedals = !p.rim && !this.twin && (c.sticks === "on" || (c.sticks === "auto" && this.digital));
     if (this.wheelOpen) this.lookX = 0;      // the rig wheel has the right stick
     let g = gasCurve(gt, c.thr, this.low && !this.digital), b = brakeCurve(bt);
     if (this.wheelOpen) this.lookY = 0; else if (this.stickPedals) { if (ryv < 0) g = Math.max(g, gasCurve(-ryv, c.thr, this.low)); else if (ryv > 0) b = Math.max(b, brakeCurve(ryv)); this.lookY = 0; }
     else this.lookY = c.invert ? -ryv : ryv;
     this.wayX = stickAxis(lx, ly, c.dead); this.wayY = -stickAxis(ly, lx, c.dead); this.squeezeL = travel(bv); this.squeezeR = travel(gv); if (this.twin) { g = b = 0; if (!this.wheelOpen) this.lookY = c.invert ? -ryv : ryv; }      // the walker: one stick walks, the other aims, and no pedals
+    this.rim = p.rim || null;
+    if (p.rim) { this.steer = A[0]; this.navX = this.navY = this.climb = 0; g = this.twin ? 0 : rimGas(p.rim.gas, this.low); b = this.twin ? 0 : rimBrake(p.rim.brake); if (this.twin) { this.wayX = A[0]; this.wayY = p.rim.gas - p.rim.brake; } }      // (two sticks: the pedals walk it ahead and back, the wheel turns it, the paddles are the triggers)
     this.gas = g; this.brake = b;
     if (this.kid) {
       const k = this.small = kidPad(p, this.kidGo); this.steer = k.steer; this.gas = g = k.go ? 1 : 0; this.brake = b = 0; this.climb = this.lookX = this.lookY = 0; this.held = {};
     } else this.small = null;
-    if (any || g > 0.03 || b > 0.03 || Math.abs(this.steer) > 0.2 || Math.abs(this.lookX) > 0.3 || Math.abs(ryv) > 0.3) this.used = now;
+    if (any || g > 0.03 || b > 0.03 || (p.rim ? p.rim.live : Math.abs(this.steer) > 0.2) || Math.abs(this.lookX) > 0.3 || Math.abs(ryv) > 0.3) this.used = now;
     this._rumble(now, dt);
     if (fresh && this.onchange) this.onchange("on");
     return this;
   }
-  _drop() { this.pad = null; this.index = -1; this.id = ""; this.steer = this.climb = this.gas = this.brake = this.lookX = this.lookY = this.navX = this.navY = this.wayX = this.wayY = 0; this.held = {}; this.small = null; this._down = []; this._ramp.gas = this._ramp.brake = 0; }
+  // Steering wheels in the shape of a controller (rim.js); the rest as they are.
+  _shaped(list) {
+    let out = list; for (let i = 0; i < list.length; i++) { const p = list[i]; if (!isRim(p) || !p.connected) continue; if (out === list) out = [...list]; let r = this.rims.get(p.index); if (!r) this.rims.set(p.index, r = new Rim()); out[i] = r.read(p, this.cfg.rim, this.twin); }
+    return out;
+  }
+  // The motor in the wheel, made when a wheel is first seen. Not in half a split screen: two pages would fight over it.
+  motor() { if (!this.force && !this.source) { this.force = new RimForce(); this.force.dir = this.cfg.rim.dir || 0; } return this.force; }
+  _drop() { this.rim = null; if (this.force) this.force.rest(); this.pad = null; this.index = -1; this.id = ""; this.steer = this.climb = this.gas = this.brake = this.lookX = this.lookY = this.navX = this.navY = this.wayX = this.wayY = 0; this.held = {}; this.small = null; this._down = []; this._ramp.gas = this._ramp.brake = 0; }
   // Button presses since the last call (button numbers).
   take() { const e = this.edges; this.edges = []; return e; }
   // The action a button is set to, if any.
