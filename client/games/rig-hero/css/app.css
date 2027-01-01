@@ -899,11 +899,26 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .kid-btn { appearance: none; border-radius: 50%; border: 4px solid var(--bone); display: grid; place-items: center; cursor: pointer; font-family: var(--display); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
 .kid-go { width: clamp(104px, 18vmin, 140px); aspect-ratio: 1; background: var(--amber); color: #1b1408; font-size: clamp(42px, 7.6vmin, 60px); font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: .02em; }
 .kid-horn, .kid-fly { width: clamp(74px, 13vmin, 100px); aspect-ratio: 1; background: rgba(24, 20, 15, .82); padding: 0; }
-.kid-horn svg { width: 62%; fill: var(--bone); stroke: var(--bone); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; } .kid-horn .w { fill: none; } .kid-horn.boom { background: #a33a16; } .kid-horn.boom svg { fill: #ffc04a; stroke: #ffc04a; }
+.kid-horn svg { width: 62%; fill: var(--bone); stroke: var(--bone); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; } .kid-horn .w { fill: none; }
 .kid-fly { background: var(--bone); color: #1b1408; padding: 0; align-content: center; font-size: clamp(22px, 4vmin, 32px); font-weight: 800; line-height: 1; text-transform: uppercase; }
 .kid-fly svg { width: 44%; fill: none; stroke: currentColor; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; margin-top: -4px; } .kid-fly.down { background: #ffd07a; transform: scale(.94); }
 /* a phone on its side has little height to give away */
 @media (orientation: landscape) and (max-height: 520px) { .kid-row { bottom: calc(10px + var(--safe-b)); gap: 14px; } .kid-go { width: 72px; font-size: 30px; border-width: 3px; } .kid-horn, .kid-fly { width: 58px; font-size: 18px; border-width: 3px; } .kid-side > svg { width: 52px; } }
+/* a button for each thing the rig can do: in rows over Go on an upright screen, either side of it on a wide one */
+.kid-dock { --b: clamp(66px, 12.5vmin, 100px); --g: clamp(8px, 2vmin, 14px); position: absolute; left: 50%; bottom: calc(20px + var(--safe-b)); transform: translateX(-50%); width: calc(var(--n) * (var(--b) + var(--g))); max-width: calc(100vw - 8px); display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: var(--g) 0; pointer-events: none; }
+.kid-dock .kid-moves { display: contents; } .kid-dock .kid-row { position: static; transform: none; order: 2; flex: 1 0 100%; justify-content: center; margin-top: 4px; }
+.kid-move { pointer-events: auto; touch-action: none; flex: none; width: var(--b); aspect-ratio: 1; margin: 0 calc(var(--g) / 2); padding: 0; border-width: 3px; border-radius: 24%; align-content: center; gap: 1px; overflow: visible; color: #fff; background: linear-gradient(0deg, var(--c, #2b5d8a) var(--f, 100%), #2a251e var(--f, 100%)); }
+.kid-move svg { width: 54%; fill: currentColor; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; margin: 0 auto; } .kid-move .w { fill: none; stroke-width: 4; }
+.kid-move span:not(.kid-signs) { font-size: calc(var(--b) * .2); font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: 0; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+.kid-moves:first-child .kid-move:nth-child(1) { --c: #a8341a; } .kid-moves:first-child .kid-move:nth-child(2) { --c: #1f6a9c; } .kid-moves:first-child .kid-move:nth-child(3) { --c: #2e7540; } .kid-moves:first-child .kid-move:nth-child(n + 4) { --c: #7a4a9c; }
+.kid-moves:last-child .kid-move:nth-child(1) { --c: #8a5a10; } .kid-moves:last-child .kid-move:nth-child(2) { --c: #9c3468; } .kid-moves:last-child .kid-move:nth-child(3) { --c: #19706e; } .kid-moves:last-child .kid-move:nth-child(n + 4) { --c: #5b5f2a; }
+.kid-move.wait { color: #cfc6b6; border-color: #9b927f; } .kid-move.on, .kid-move.lit, .kid-move.live { border-color: #ffd07a; box-shadow: 0 0 0 3px #ffd07a; } .kid-move.down { transform: scale(.94); }
+.kid-move .kid-signs { left: auto; right: -8px; bottom: auto; top: -10px; transform: none; } .kid-move .kid-sign { min-width: 26px; height: 26px; padding: 0 4px; font-size: 13px; border-width: 2px; border-radius: 9px; } .kid-move .kid-sign.face { width: 26px; font-size: 14px; border-radius: 50%; }
+@media (orientation: landscape) and (max-height: 520px) { .kid-dock { --b: 50px; --g: 7px; bottom: calc(10px + var(--safe-b)); } .kid-move span:not(.kid-signs) { font-size: 12px; } .kid-move svg { width: 46%; } }
+@media (orientation: landscape) and (min-width: 640px) {
+  .kid-dock { width: calc(100vw - 20px - var(--safe-l) - var(--safe-r)); max-width: 1180px; flex-wrap: nowrap; } .kid-dock .kid-moves { display: flex; flex: 1 1 0; min-width: 0; align-items: flex-end; } .kid-dock .kid-moves:first-child { justify-content: flex-end; } .kid-dock .kid-moves:last-child { justify-content: flex-start; order: 3; } .kid-dock .kid-row { flex: none; margin: 0 8px; }
+}
+@media (orientation: landscape) and (min-width: 780px) and (max-height: 520px) { .kid-dock { --b: 60px; } }
 .kid-go.down { background: #ffd07a; transform: scale(.94); } .kid-horn.down { background: var(--rust); transform: scale(.94); }
 .kid-menu.key { position: absolute; top: calc(10px + var(--safe-t)); right: calc(10px + var(--safe-r)); background: var(--panel); opacity: .85; }
 /* with a controller: its buttons, on the controls they work */
@@ -919,7 +934,7 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .on-pad .kid-menu { background: linear-gradient(90deg, var(--amber) var(--k, 0%), var(--panel) var(--k, 0%)); }
 @media (orientation: landscape) and (max-height: 520px) { .kid-sign { min-width: 28px; height: 28px; font-size: 14px; border-width: 2px; padding: 0 5px; } .kid-sign.face { width: 28px; font-size: 16px; } .kid-side .kid-signs { top: calc(50% + 28px); } .kid-sign.stick, .kid-sign.stick svg { width: 34px; height: 34px; } }
 .kid-note { margin: -4px 0 4px; }
-@media (prefers-reduced-motion: reduce) { .kid-go.down, .kid-horn.down, .kid-fly.down { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .kid-go.down, .kid-horn.down, .kid-fly.down, .kid-move.down { transform: none; } }
 .row[hidden] { display: none; }
 
 /* ---- split screen (js/split.js): the join screen, the two halves, and a half's own small differences */

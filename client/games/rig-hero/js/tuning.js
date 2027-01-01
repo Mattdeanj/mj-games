@@ -67,6 +67,7 @@ export const AXLE = {
 AXLE["chevy-c10"] = AXLE["jeep-wrangler-jl"];
 // A rig with no row (an electric rig given a petrol engine, a rig added later): the axle that comes with the swap.
 const ANY = A(4.10, [3.73, 4.10, 4.56, 4.88], true);
+AXLE.coppersmith = ANY;      // (a highway tractor: 4.10 is a usual ratio for one that pulls heavy loads)
 
 const idsOf = gearIds => gearIds ? [...gearIds] : [];
 // The Regear row for a build: null when there is nothing to swap (electric drive, as the build is powered now).

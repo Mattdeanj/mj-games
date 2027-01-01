@@ -468,7 +468,7 @@ export class Game {
       if (this.net) v.push = null;
       if (w.cross) w.cross.update(1 / 60, this._riders());
       v.step(1 / 60, inp);
-      this.sling?.combat.step(1/60,inp.sling,this.derby,this.heist||this.hunted||this);
+      this.sling?.combat.step(1/60,inp.sling?.hands||inp.sling,this.derby,this.heist||this.hunted||this);
       if (this.net) { for (const r of this.rigs()) { const note = r.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } } }
       else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { if (/strap/.test(note)) this.hud.say(note, 3); else this.hud.news(note, 3); this.hud.sync(); } }
       this.digs.step(1 / 60); this.hunt.step();

@@ -96,6 +96,7 @@ node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, k
 node client/games/rig-hero/tests/kid.mjs             # Kid controls: four "children" drive trails and roads ("Kid controls check passed."; LONG=1 drives them end to end)
 node client/games/rig-hero/tests/kid-fly.mjs         # Kid controls in the air ("Kid flying check passed.")
 node client/games/rig-hero/tests/kid-pad.mjs         # Kid controls with a controller ("Kid controller check passed.")
+node client/games/rig-hero/tests/kid-moves.mjs       # Kid controls: a button for each thing each rig can do, Kestrel, a controller ("Kid moves check passed."; a name runs part)
 node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the browser: switch, screen, touches, flip, stuck, places, race ("Kid screen check passed.")
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
 node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
@@ -190,9 +191,22 @@ A switch in Settings, off by default. Off, `g.kid` is null and nothing of it run
 - **Rescue.** On its side 1.4 s: stood up on the trail. Sliding over an edge (1 m down and past the room) 0.4 s, or 9 m
   off: put back. No progress for 5 s: a gentle push for 2.5 s, then set down past the place. With no trail, 12 s
   inside 4 m counts as stuck too. No time is added.
-- **Screen.** The ordinary controls are hidden. Each half of the screen steers; Go, the horn and a small Menu key are all
-  there is, with Fly on a rig that flies. "Kid steering" can be Tilt: iOS asks permission, and if it is refused the setting goes back to touching.
+- **Screen.** The ordinary controls are hidden. Each half of the screen steers; Go, the horn and a small Menu key are
+  there, with Fly on a rig that flies and a button for each thing the rig can do (next). "Kid steering" can be Tilt: iOS asks permission, and if it is refused the setting goes back to touching.
 - A run with it on is marked skipped (no time) and conquers nothing in the logbook.
+- **Moves** (`js/kid-moves.js`; owner, 2027-01-01: "if something has cool capabilities ... it should be buttons for those"). `movesOf(g)`
+  gives one button for each weapon or move in the rig's `Crosshair` list (`g.sight.list`), in its order, so a new rig that uses
+  one has them with nothing written for it (add an icon to `ICONS`, or it gets a star). Added by hand: the gadgets' other keys,
+  Jump and Trick, the DeLorean's Time (`Gadgets.leapNow`, at any speed), Boost, the Tumbler's Bike, the Coppersmith's change, and
+  the helicopter's Up (held it climbs, Go holds the height, with neither it floats down). A rig with something else hands it in
+  as `g.kidMoves`. When the rig changes form (`formKey`) the buttons are made again. Held, a move repeats; a gun fires 0.8 s at least.
+  The horn goes where there are six moves or the rig has weapons of its own.
+- **Aim.** Nobody aims: `aim` in `kid-moves.js` picks the nearest rig more or less ahead that is no friend's, or the ground 42 m on.
+  Cannons, car guns, the walker's head and the animals turn to it.
+- **Kestrel** (`js/kid-sling.js`, in the place of `KidHelp`). It presses his own buttons for the child; his rules are untouched. He
+  strolls along the way, runs with Go, and a side turns him. Swing held: up, and web after web, climbing; with Go he keeps the height;
+  with neither he comes down. Punch goes to the nearest car (across a gap by web, onto its roof) and punches there. Web ties one up,
+  or held close by swings it round. Burst, Jump and Flip (Rip on a roof) are as they were. `tests/kid-moves.mjs` checks all of it.
 - **Flying** (owner, 2026-12-27: "make sure they can still fly with thrusters"). A rig that can fly gets a third button, Fly:
   held, it takes off and climbs; let go, it rests a moment and floats down (`KidHelp.fly`). Go holds the height and flies on, up to
   35 mph. The higher it is the further it may wander (28 m at most); it climbs over ground, trees and walls in front, comes
@@ -200,7 +214,9 @@ A switch in Settings, off by default. Off, `g.kid` is null and nothing of it run
   14 s it is put back. On keys, Page Up is Fly.
 - **Controller** (owner, 2026-12-27: "you need to create kid controls for a controller"). A layout of its own (`kidPad` in
   `js/gamepad.js`, whatever the grown-up's layout is): either stick or the D-pad steers, either trigger or the lower button is Go, the
-  top button flies, the other face buttons and the bumpers are the horn. No brake, no camera, nothing that changes the rig. The
+  top button flies, the other face buttons and the bumpers are the horn. A rig with moves has them on those, in order: B, X, right
+  bumper, left bumper, top button, D-pad (`PAD` in `kid-ui.js`); the spare ones are the horn, or the first move. Kestrel: either trigger
+  swings, X punches, B webs, and the lower button alone is Go. On a keyboard the moves are 1 to 9. No brake, no camera. The
   menu is Options, Menu or + held for 1.2 s (`KID_HOLD`). The screen's controls wear the pad's own signs and light up as they are
   pressed. It is a flag on that player's `Pads` (`pads.kid`, set by `Kid`), so in split screen one player can have it and the
   other not.
@@ -3448,6 +3464,21 @@ WeatherTech Raceway Laguna Seca, Monterey, California: 2.24 miles, 11 corners, 1
 - The Map key opens the fast-travel map (`paved.speedway`).
 
 Checks: `tests/barriers.mjs` (28 runs flat out into the barriers), `tests/lap.mjs k11 [rig] [grip] [pit]`, `race.mjs k11 porsche-gt3-rs`, and `k11` in the lists of `brake-line`, `guide-line`, `stands-on` and `split-places`.
+
+## Top Gear test track (trail `k12`; owner, 2027-01-01: "Now build the top gear test track")
+
+Dunsfold Aerodrome, Surrey: a lap of 2,844 m (the published figure is 1.75 miles) over the perimeter road and the old runways, with its eight named corners. `tools/rig-hero/dunsfold.py measure` turns the map and two surveys into `dunsfold.json`, `dunsfold-ground.png` and the `k12` entry of `tracks.json`; `bake.py k12` bakes it. Its docstring names the files `measure` needs and where they are from.
+
+**From the map** (OpenStreetMap): the lap's line and corner names, runways, grass, woods, aprons, 90 buildings, fences, where the three parked 747s stand, their size and which way they point.
+**Measured**: the ground's height and tilt (Environment Agency lidar; the whole lap rises and falls 3 m), the trees and their heights (canopy height map), the width of the perimeter road between its grass edges.
+**Rules, not facts**: the 12 m width across the open runways, exactly where the tyre stacks, cones and white lines are, the runway's own paint, how the buildings look (33 of the 90 have a height by size alone), plain white 747s. The map has one short wall at Chicago, 3 m from where the rule puts that tyre stack.
+
+- **The lap crosses itself twice, on the flat**, 630 and 2,002 m, 848 and 2,211 m. Two roads cannot each level the ground across themselves where they meet, so here none does: `paved.flush` means the tarmac is laid on one even surface, `bankAt` is 0 (the tilt is in the ground) and the road itself is only its rubber and start line. White course lines stop where the other pass goes through.
+- **`js/airfield.js`** draws it (it builds on `js/speedway.js`): tarmac and concrete as flat pieces, runway paint, hangars, control tower, 747s, cones. `meta.look: "airfield"` gives the grass its colours.
+- **Barriers** (`js/walls.js`): fences, tyre stacks, and kind `h`, not drawn, for buildings and the wheels and engines of the 747s. Everything else is open to drive on.
+- A lap starts as at Laguna Seca: the line starts 110 m before the start line, and `world.lapL` is a lap.
+
+Checks: `tests/barriers.mjs k12` (on an open airfield it drives straight at the barriers), `tests/lap.mjs k12 [rig] [grip]`, and `k12` in the lists of `brake-line`, `guide-line`, `stands-on` and `split-places`.
 
 ## Split times on the circuits
 
