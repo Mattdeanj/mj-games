@@ -43,4 +43,8 @@ export const BODY = {
   "excavator": [2.64, 2.22, 1.79],      // (its tracks and house: the arm is over the top of this)
   "apache": [5.55, 9.35, 0.75],      // (by hand: fuselage and tail. The wings and the rotor pass over things)
   "ibex-walker": [1.15, 1.0, 1.2],      // (by hand: its legs, which move, under a cab that reaches a little further)
+  "utahraptor": [1.3, 0.9, 0.38],
+  "hippo": [1.95, 1.4, 0.62],
+  "crocodile": [1.7, 1.9, 0.36],
+  "t-rex": [2.6, 1.9, 0.9],      // (by hand: the chest and the hips; its neck and its tail pass over whoever is there)
 };
