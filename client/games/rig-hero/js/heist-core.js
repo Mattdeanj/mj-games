@@ -13,7 +13,8 @@ import { CITIES } from "./heist-cities.js";
 import { Trouble } from "./heist-trouble.js";
 import { COPS, HEAT, HEAT_SAID, POLICE_LEVELS } from "./police.js";
 import { RIG } from "./rigs.js";
-import { GADGETS, learned, makeJob, QUILL, TRICKS } from "./heist-jobs.js";
+import { GADGETS, makeJob } from "./heist-jobs.js";
+import { Quill } from "./heist-quill.js";
 import { layout, NARROW, Ways } from "./heist-ways.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -196,8 +197,8 @@ export class Chase {
     Object.assign(this, { city: o.city, world: o.world, me: o.me, tell: o.say || (() => {}), safe: !!o.safe, most: o.most || 5, plan: Object.assign({ door: 1, exit: 0, swap: -1, second: "" }, o.plan) }); this.L = POLICE_LEVELS[o.level] || POLICE_LEVELS.medium; this.seed = o.seed || 1 + Math.floor(Math.random() * 1e6); this.R = rnd(this.seed);
     this.town = CITIES[o.town] || {}; this.sights = (o.data.sights || []).map(s => ({ name: s[0], x: s[1], z: s[2] })); this.jobId = o.job || "bank"; this.big = this.jobId === "bank" && o.big || null; this.called = new Set(); this.dazzle = this.green = this.swift = this.fooled = this.rush = 0; this.lay = o.lay || layout(townRoads(o.data, o.town), this.sights, this.jobId, this.seed); this.roads = new Roads(o.data.streets); this.roads.clear(o.city, o.world);
     this.state = "go"; this.t = 0; this.heat = 0; this.top = 0; this.take = 0; this.bars = 0; this.cool = 0; this.bust = 0; this.cops = []; this.mates = []; this.blocks = []; this.wrecks = 0; this.hits = 0; this.pace = 20; this.fast = 0; this.unseen = 0; this.calls = []; this.blockT = 14; this.chop = null; this.chopT = 0; this.spiked = 0; this.known = { x: 0, z: 0, y: 0, vx: 0, vz: 0, v: 0, fx: 0, fz: -1, r: 1, L: 4.5 }; this.fieldT = 0; this._w = []; this.entry = 0; this.lostAt = 0; this.escaped = 0; this.peak = 1; this.credit = 0; this.form = null;
-    this.used = {}; this.bonus = 0; this.masked = 0; this.tip = null; this.clouds = []; this.tacks = []; this.oil = this.world.spill = []; this.jam = 0; this.gadget = GADGETS[o.gadget] || GADGETS.none; this.shots = this.gadget.n; this.hold = 0; this.puff = 0; this.crew = (o.crew || []).map(asMember).filter(Boolean); this.shy = {}; this.rides = this.sk("driver") >= 1 ? 2 : this.sk("driver") ? 1 : 0; this.rideT = 0; this.quill = new Quill(this, o.habits); this.posse = this.friends = () => []; this.along = along; this.steerTo = steerTo;
-    this.ways = new Ways(this, this.lay, this.plan); this.loud = this.plan.way === "loud"; this.job = makeJob(this, this._stand(this.lay)); this.trouble = new Trouble(this, !this.safe && o.trouble); const D = this.lay.doors[this.plan.door]; this.late = (D ? D.late || 0 : 0) + 14 * this.sk("hacker") + (this.big && this.big.have.includes("museum") ? 8 : 0);
+    this.used = {}; this.bonus = 0; this.masked = 0; this.tip = null; this.clouds = []; this.tacks = []; this.oil = this.world.spill = []; this.jam = 0; this.gadget = GADGETS[o.gadget] || GADGETS.none; this.shots = this.gadget.n; this.hold = 0; this.puff = 0; this.crew = (o.crew || []).map(asMember).filter(Boolean); this.shy = {}; this.rides = this.sk("driver") >= 1 ? 2 : this.sk("driver") ? 1 : 0; this.rideT = 0; this.quill = new Quill(this, o.habits, this.safe ? null : o.quill); this.posse = this.friends = () => []; this.along = along; this.steerTo = steerTo;
+    this.perks = new Set(o.perks || []); this.ways = new Ways(this, this.lay, this.plan); this.loud = this.plan.way === "loud"; this.job = makeJob(this, this._stand(this.lay)); this.trouble = new Trouble(this, !this.safe && o.trouble); const D = this.lay.doors[this.plan.door]; this.late = (D ? D.late || 0 : 0) + 14 * this.sk("hacker") + (this.big && this.big.have.includes("museum") ? 8 : 0);
   }
   // the job's places, moved onto streets that are clear
   _stand(l) { const R = this.roads, W = this.world, go = (s, curb) => { const q = R.near(s.x, s.z); if (!q) return s; const e = q.e, far = Math.hypot(q.x - s.x, q.z - s.z), o = Object.assign({}, s, { off: e.off }); if (far > e.w / 2 + 3) { o.tx = (R.x[e.b] - R.x[e.a]) / e.len; o.tz = (R.z[e.b] - R.z[e.a]) / e.len; o.w = e.w; o.x = q.x; o.z = q.z; if (curb) { o.x -= o.tz * s.side * (e.w / 2 - 1.8); o.z += o.tx * s.side * (e.w / 2 - 1.8); } } if (curb && this.city.clear) { const p = this.city.clear(o.x, o.z, W.coarse(o.x, o.z) + 0.6, 1, 4); o.x = p[0]; o.z = p[1]; } return o; }; const shop = this.jobId === "bank" || this.jobId === "museum"; return Object.assign({}, l, { target: go(l.target, shop), sides: l.sides.map(s => go(s, true)), round: l.round.map(s => go(s)) }); }
@@ -241,7 +242,7 @@ export class Chase {
   lighten(k) { const d = (this.kg || 0) * k; weigh(this.me(), -d); this.kg -= d; }
   // ---- what the job tells
   alarm(at) {
-    if (this.state !== "go") return; const v = this.me(), x = v.p[0], z = v.p[2]; this.state = "chase"; this.heat = this.L.start; this.top = this.level; if (this.credit < 0) { this.credit = 0; this._hotter(1); } this._hotter((this.loud ? 1 : 0) + (this.big ? 0.5 : 0) + this.job.def.hot * Math.max(0, this.bars - 1)); this.t = 0; this.unseen = 0; this.lostAt = 0; this.seen = false; const K = this.known; K.x = x; K.z = z; this.roads.field(x, z); this.calls = []; this._callAll(2.5 + this.late + (this.job.id === "truck" && !this.job.open ? 7 : 0));      // (a truck still has to be opened, in the middle of the street)
+    if (this.state !== "go") return; const v = this.me(), x = v.p[0], z = v.p[2]; this.state = "chase"; this.heat = this.L.start; this.top = this.level; if (this.credit < 0) { this.credit = 0; this._hotter(1); } this._hotter((this.loud ? 1 : 0) + this.job.def.hot * Math.max(0, this.bars - 1)); this.t = 0; this.unseen = 0; this.lostAt = 0; this.seen = false; const K = this.known; K.x = x; K.z = z; this.roads.field(x, z); this.calls = []; this._callAll(2.5 + this.late + (this.big && at && at.found ? 8 : 0) + (this.job.id === "truck" && !this.job.open ? 7 : 0));      // (a truck still has to be opened, in the middle of the street)
     this.tell("alarm", at); this._panic(0.55);
   }
   // Something is on board: worth so much, and so heavy. Each one makes them angrier.
@@ -305,14 +306,14 @@ export class Chase {
         c.sees = !(this.dazzle > 0) && !this.foggy(c.veh.p[0], c.veh.p[2], x, z) && sees(this.city, c.veh.p[0], c.veh.p[1] + 0.7, c.veh.p[2], x, ty, z); if (c.sees && d > 5 && up < 4 && hidden(this.world, c.veh.p[0], c.veh.p[2], x, z, c.veh)) { c.sees = false; fog = true; } any = any || c.sees; }
       const h = this.chop; if (h) { h.sees = false; const d = Math.hypot(h.p[0] - x, h.p[2] - z); if (!h.home && !(this.dazzle > 0) && d < (this.state === "chase" ? 110 : still ? 34 : 60)) { h.sees = !(this.jam > 0) && !this.foggy(x, z, x, z) && sees(this.city, h.p[0], h.p[1], h.p[2], x, ty, z); if (h.sees && smokeAt(this.world, x, ty, z) > 0.6) { h.sees = false; fog = true; } any = any || h.sees; } } if (!any) for (const q of this.posse()) if (Math.hypot(q.p[0] - x, q.p[2] - z) < R * 1.3 && !this.foggy(q.p[0], q.p[2], x, z) && sees(this.city, q.p[0], q.p[1] + 0.7, q.p[2], x, ty, z) && !(up < 4 && hidden(this.world, q.p[0], q.p[2], x, z, q))) any = true; this.seen = any; this.fogged = fog && !any; }
     if (this.tip && (this.tip.t -= dt) <= 0) { const K = this.known; if (this.state === "search") { K.x = this.tip.x; K.z = this.tip.z; this.searchT = 0; for (const c of this.cops) c.goal = null; this.tell("tip"); } this.tip = null; }
-    if (this.seen) { this.masked = 0; this.unseen = 0; this.lostAt = this.t; if (this.state === "search") { this._found(); this.tell("spotted"); for (const c of this.cops) c.goal = null; } } else this.unseen += dt; if (this.t < this.L.hot) this.unseen = Math.min(this.unseen, 0);      // (right after the alarm everybody in the street is on the phone: no slipping away unseen before they are even there)
+    if (this.seen) { this.masked = 0; this.unseen = 0; this.lostAt = this.t; if (this.state === "search") { this._found(); this.tell("spotted"); for (const c of this.cops) c.goal = null; } } else if (!this.quill.tracing) this.unseen += dt; if (this.t < this.L.hot) this.unseen = Math.min(this.unseen, 0);      // (right after the alarm everybody in the street is on the phone: no slipping away unseen before they are even there)
     if (this.state === "chase" && this.unseen > (this.jam > 0 ? 1.6 : LOST_S)) { this._hide(0); this.searchT = 0; this.tell("lost"); for (const c of this.cops) c.goal = null; }
     // what they know: where you are while you are in sight (a moment late), then where you were
     { const K = this.known, lag = Math.min(1, dt / Math.max(dt, L.slow * 0.5)); if (this.fogged) { K.vx *= 0.97; K.vz *= 0.97; } else if (this.state === "chase") { K.x += (x - K.x) * (Math.abs(x - K.x) + Math.abs(z - K.z) > 30 ? 1 : lag); K.z += (z - K.z) * (Math.abs(x - K.x) + Math.abs(z - K.z) > 30 ? 1 : lag); K.vx = v.v[0]; K.vz = v.v[2]; K.v = sp; K.y = v.p[1]; K.fx = sp > 3 ? v.v[0] : -v.m[6]; K.fz = sp > 3 ? v.v[2] : -v.m[8]; K.r = Math.max(v.halfTrack + 0.12, v.rig.w / 2); K.L = v.L; } else { K.vx = K.vz = K.v = 0; } }
     if ((this.fieldT -= dt) <= 0) { this.fieldT = this.state === "chase" ? 0.45 : 2; this.roads.field(this.known.x, this.known.z); }
     // nobody's car is given more than it has, but they drive to your pace: a little quicker than you have lately gone
     this.pace = clamp(Math.max(13, this.fast) * L.pace + (this.state === "chase" ? 4 : 0), 15, 72);
-    if (this.state === "search") { this.searchT += dt; const still = sp < 1.2 && !this.flying; this.hiding = still; this.cool += dt * (still ? 1.5 : 1) * (1 + 0.35 * this.sk("lookout")) * (this.has("fake-plates") ? 1.25 : 1) / (L.cool * (this.town.hide || 1) * (0.72 + 0.14 * this.peak)); this._fade(); this.seek = this.searchT < 6 ? "go" : "near"; if (this.cool >= 1) return this.bars ? this._end("away") : this._calm(); this._search(); if (this.cool < 0.85) this._ride(dt, x, z); }
+    if (this.state === "search") { this.searchT += dt; const still = sp < 1.2 && !this.flying; this.hiding = still; this.cool += this.quill.tracing ? 0 : dt * (still ? 1.5 : 1) * (1 + 0.35 * this.sk("lookout")) * (this.has("fake-plates") ? 1.25 : 1) / (L.cool * (this.town.hide || 1) * (0.72 + 0.14 * this.peak)); this._fade(); this.seek = this.searchT < 6 ? "go" : "near"; if (this.cool >= 1) return this.bars ? this._end("away") : this._calm(); this._search(); if (this.cool < 0.85) this._ride(dt, x, z); }
     this._units(dt, x, z); this._slots(x, z); this._blocks(dt, x, z, sp, v); this._chopper(dt);
     // the arrest
     let n = 0; for (const c of this.cops) if (!c.out && !c.wreck && Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z) < NEAR_M + v.L / 2 - 2) n++; for (const q of this.posse()) if (Math.hypot(q.p[0] - x, q.p[2] - z) < NEAR_M + v.L / 2 - 1) n++; this.close = n;
@@ -324,14 +325,16 @@ export class Chase {
   _roster() { const H = HEAT[Math.max(1, this.level)]; let a = H.cars.slice(0, Math.max(1, Math.min(this.most, H.cars.length - (this.level > 1 ? this.L.fewer : 0)))); if (this.L.fewer && this.level >= 4) a = [...a.slice(0, -1), "heavy"]; for (let k = Math.floor((this.bars - 1) / 3) - this.L.fewer; k > 0 && a.length < this.most; k--) a.push("pursuit"); return a; }      // (and one more for every three things after the first)
   _callAll(t) { const n = this._roster().length; for (let i = 0; i < n; i++) this.calls.push(t + i * 2.2); }
   _units(dt, x, z) {
-    const R = this._roster(), live = this.cops.filter(c => !c.out); for (let i = this.calls.length - 1; i >= 0; i--) this.calls[i] -= dt;
+    const R = this._roster(), live = this.cops.filter(c => !c.out), her = this.quill.car; if (her && !her.out && !her.wreck && R.length > 1) R.shift();      // (the detective comes in place of one of them)
+    for (let i = this.calls.length - 1; i >= 0; i--) this.calls[i] -= dt;
     // one that is out of it, or left far behind, goes home; its place is taken by another
     for (const c of live) { const T = c.prey ? c.prey.known : null, d = T ? Math.hypot(c.veh.p[0] - T.x, c.veh.p[2] - T.z) : Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z); c.down = c.veh.upY < 0.35 ? c.down + dt : 0; if (c.down > 2.2 && !c.wreck) c.take(999, "roll"); if (c.wreck) { if (c.wreck > 8 && d > 70 || c.wreck > 30 && d > 25) c.out = true; } else if (d > (T ? 700 : 330) || d > 150 && this.state === "chase" && !c.sees && !T && (c.gone = (c.gone || 0) + dt) > 6) { c.out = true; c.gone = 0; } else if (d < 150) c.gone = 0; }
-    const up = live.filter(c => !c.wreck && !c.out); if (up.length + this.calls.length < R.length) this.calls.push(2 + this.R() * 3);
+    const up = live.filter(c => !c.wreck && !c.out && c.kind !== "quill"); if (up.length + this.calls.length < R.length) this.calls.push(2 + this.R() * 3);
     if (this.jam > 0) return; if (up.length >= R.length) { this.calls = this.calls.filter(t => t > 0); return; } const k = this.calls.findIndex(t => t <= 0); if (k < 0) return;
     const have = {}; for (const c of up) have[c.kind] = (have[c.kind] || 0) + 1; const want = R.find(q => { if (have[q] > 0) { have[q]--; return false; } return true; }) || R[0];
-    let c = this.cops.find(c => c.out && c.kind === want); if (!c) { if (this.cops.filter(c => c.out === false).length >= this.most + 2) return; this.cops.push(c = new Cop(this, want)); this.tell("unit", c); } if (this._send(c, x, z)) this.calls.splice(k, 1); else this.calls[k] = 0.7;
+    let c = this.cops.find(c => c.out && c.kind === want); if (!c) { if (this.cops.filter(c => c.out === false && c.kind !== "quill").length >= this.most + 2) return; c = this.hire(want); } if (this._send(c, x, z)) this.calls.splice(k, 1); else this.calls[k] = 0.7;
   }
+  hire(kind) { const c = new Cop(this, kind); this.cops.push(c); this.tell("unit", c); return c; }
   // Brings one in on a street some way off that you cannot see, already rolling.
   _send(c, x, z) {
     const R = this.roads, E = R.edges, fresh = this.t < 25, n = fresh ? 60 : this.state === "chase" ? 90 : 120, far = (fresh ? 130 : 215) + (c.miss || 0) * 25, v = this.me(), sp = Math.hypot(v.v[0], v.v[2]);
@@ -356,12 +359,17 @@ export class Chase {
     for (let i = this.blocks.length - 1; i >= 0; i--) { const b = this.blocks[i]; b.t += dt; const d = Math.hypot(b.x - x, b.z - z), behind = (b.x - x) * v.v[0] + (b.z - z) * v.v[2] < 0; if (d > 260 || d > 90 && behind && b.t > 8) { this.blocks.splice(i, 1); this.tell("unblock", b); } }
     const H = HEAT[Math.max(1, this.level)]; if (!H.block && !this.trap || this.jam > 0 || this.state !== "chase" || sp < 7 || this.flying || (this.blockT -= dt) > 0 || this.blocks.length > 1) return;
     const far = clamp(sp * 6.5, 85, 190) * (1 + 0.2 * this.sk("lookout")) * (this.has("police-scanner") ? 1.2 : 1), A = this.roads.ahead(x, z, v.v[0] / sp, v.v[2] / sp, far + 30, 10).filter(a => a.d > far * 0.72 && a.end > 7 && (a.w > NARROW || this.trap && a.w > 5)); if (!A.length) { this.blockT = 1.5; return; }
-    const a = A[Math.floor(this.R() * A.length)], slim = a.w <= NARROW, spikes = slim || !!H.spikes && this.R() < 0.55, gap = this.R() < 0.5 ? 1 : -1; this.blockT = 17 + this.R() * 12 - this.level; const room = a.hi - a.lo, mid = (a.lo + a.hi) / 2, L = 4.96, cars = [], b = { x: a.x, z: a.z, tx: a.tx, tz: a.tz, t: 0, cars, strip: null, hit: false, spikes };
+    const a = A[Math.floor(this.R() * A.length)], slim = a.w <= NARROW, spikes = slim || !!H.spikes && this.R() < 0.55, gap = this.R() < 0.5 ? 1 : -1; this.blockT = 17 + this.R() * 12 - this.level; if (spikes) this.trap = false; this._wall(a, spikes, gap);
+  }
+  // The detective's own, across a street you use too often (js/heist-quill.js). known: you were told
+  wall(a, spikes, known) { const b = this._wall(a, spikes, this.R() < 0.5 ? 1 : -1, true); b.known = known; this.tell("quilltrap", b); }
+  _wall(a, spikes, gap, hers = false) {
+    const slim = a.w <= NARROW, room = a.hi - a.lo, mid = (a.lo + a.hi) / 2, L = 4.96, cars = [], b = { x: a.x, z: a.z, tx: a.tx, tz: a.tz, t: 0, cars, strip: null, hit: false, spikes };
     // one car across a narrow street, two across a wide one; always room to squeeze by on one side
     const spot = (off, turn) => { const px = a.x - a.tz * off, pz = a.z + a.tx * off, heavy = this.level >= 4 && !cars.length; cars.push(this._parked(px, pz, Math.atan2(a.tx, -a.tz) + Math.PI / 2 + turn, heavy)); };
     if (!spikes) { const w = Math.max(2.6, room * 0.24), side = gap; if (room > 13) { spot(mid - side * (room / 2 - L / 2 - 0.3), 0.18 * side); spot(mid - side * (room / 2 - L * 1.5 - 0.9), -0.14 * side); } else spot(mid - side * Math.max(0.2, room / 2 - L / 2 - 0.1), 0.15 * side); b.gap = w; }
-    else { if (!slim) spot(mid - gap * (room / 2 - 1.2), Math.PI / 2 + 0.1); this.trap = false; const len = Math.min(room * (slim ? 0.75 : 0.62), 9), c = mid + gap * (room / 2 - len / 2 - 0.6) * 0.55; b.strip = { ax: a.x - a.tz * (c - len / 2) - a.tx * 6, az: a.z + a.tx * (c - len / 2) - a.tz * 6, bx: a.x - a.tz * (c + len / 2) - a.tx * 6, bz: a.z + a.tx * (c + len / 2) - a.tz * 6 }; }
-    this.blocks.push(b); this.tell("block", b);
+    else { if (!slim) spot(mid - gap * (room / 2 - 1.2), Math.PI / 2 + 0.1); const len = Math.min(room * (slim ? 0.75 : 0.62), 9), c = mid + gap * (room / 2 - len / 2 - 0.6) * 0.55; b.strip = { ax: a.x - a.tz * (c - len / 2) - a.tx * 6, az: a.z + a.tx * (c - len / 2) - a.tz * 6, bx: a.x - a.tz * (c + len / 2) - a.tx * 6, bz: a.z + a.tx * (c + len / 2) - a.tz * 6 }; }
+    b.hers = hers; this.blocks.push(b); if (!hers) this.tell("block", b); return b;
   }
   _parked(x, z, yaw, heavy) { const kind = heavy ? "heavy" : Math.floor(x + z) & 1 ? "suv" : "patrol", r = COPS[kind], L = r.wb + r.fo + r.ro, q = { block: true, kind, p: [x, this.world.coarse(x, z) + 0.6, z], v: [0, 0, 0], w: [0, 0, 0], yaw, m: [1, 0, 0, 0, 1, 0, 0, 0, 1], body: [L / 2, L / 2, r.w / 2], L, halfTrack: 0.85, cgH: 0.6, a: 9, rig: { roof: r.roof, w: r.w }, noseZ: -L / 2, tailZ: L / 2, mass: r.mass, inv: 1 / r.mass, Iy: r.mass * 2.3 }; this._turn(q); return q; }
   // A tire over the spikes goes flat; it is the police's strip, so theirs do not. Tracks, legs and rotors have none to lose.
@@ -384,26 +392,14 @@ export class Chase {
   }
   // put them out of reach of a rig that has been set back on its wheels: nobody is stood on top of it
   spread() { const v = this.me(); for (const c of this.cops) if (!c.out && Math.hypot(c.veh.p[0] - v.p[0], c.veh.p[2] - v.p[2]) < 7) { c.stun = 1.5; c.back = 1; } }
-  result() { return { how: this.state, gold: this.state === "away" ? this.take : 0, had: this.haul == null ? this.take : this.haul, cut: this.cut || 0, crew: this.crew.filter(m => m.cut).map(m => m.id), bonus: this.bonus, cond: this.job.cond, job: this.jobId, big: this.big, form: this.form, used: Object.assign({}, this.used), bars: this.bars, time: this.t, heat: this.top, wrecks: this.wrecks, level: this.L.id }; }
+  result() { return { how: this.state, gold: this.state === "away" ? this.take : 0, had: this.haul == null ? this.take : this.haul, cut: this.cut || 0, crew: this.crew.filter(m => m.cut).map(m => m.id), bonus: this.bonus, cond: this.job.cond, job: this.jobId, big: this.big, form: this.form, used: Object.assign({}, this.used), bars: this.bars, time: this.t, heat: this.top, wrecks: this.wrecks, level: this.L.id, trod: [...this.quill.trod], quillOut: this.quill.out }; }
   // ---- changing rigs in the middle of it: the city is loaded again with the other one, and this is what goes along
-  save() { return { seed: this.seed, exit: this.ways.exits.indexOf(this.ways.exit), fate: this.trouble.done, form: this.form, credit: this.credit, heat: this.heat, top: this.top, t: this.t, take: this.take, bars: this.bars, kg: this.kg || 0, wrecks: this.wrecks, cool: this.cool, used: this.used, shots: this.shots, job: this.job.save(), paint: this.ways.paint.map(s => s.cool), said: [...this.quill.said], rides: this.rides, called: [...this.called] }; }
-  resume(k) { this.job.resume(k.job); Object.assign(this, { heat: k.heat, top: k.top, t: k.t, take: k.take, bars: k.bars, wrecks: k.wrecks, used: k.used, shots: k.shots, rides: k.rides | 0 }); this.ways.swap = null; if (k.exit >= 0) this.ways.exit = this.ways.exits[k.exit] || this.ways.exit; if (k.fate) this.trouble.done = true; this.ways.paint.forEach((s, i) => { s.cool = k.paint[i] || 0; }); for (const q of k.said) this.quill.said.add(q); for (const q of k.called || []) this.called.add(q); weigh(this.me(), k.kg); this.kg = k.kg; this.calls = []; this._callAll(6); this.form = k.form || null; this.credit = k.credit || 0; if (this.state !== "search") this.heat = k.heat; this._vanish(0); this.cool = k.cool; if (k.cool > 0) { this.peak = Math.max(1, k.heat / (1 - Math.min(0.9, k.cool))); this._fade(); } }
+  save() { return { seed: this.seed, exit: this.ways.exits.indexOf(this.ways.exit), fate: this.trouble.done, form: this.form, credit: this.credit, heat: this.heat, top: this.top, t: this.t, take: this.take, bars: this.bars, kg: this.kg || 0, wrecks: this.wrecks, cool: this.cool, used: this.used, shots: this.shots, job: this.job.save(), paint: this.ways.paint.map(s => s.cool), quill: this.quill.save(), rides: this.rides, called: [...this.called] }; }
+  resume(k) { this.job.resume(k.job); Object.assign(this, { heat: k.heat, top: k.top, t: k.t, take: k.take, bars: k.bars, wrecks: k.wrecks, used: k.used, shots: k.shots, rides: k.rides | 0 }); this.ways.swap = null; if (k.exit >= 0) this.ways.exit = this.ways.exits[k.exit] || this.ways.exit; if (k.fate) this.trouble.done = true; this.ways.paint.forEach((s, i) => { s.cool = k.paint[i] || 0; }); this.quill.load(k.quill); for (const q of k.called || []) this.called.add(q); weigh(this.me(), k.kg); this.kg = k.kg; this.calls = []; this._callAll(6); this.form = k.form || null; this.credit = k.credit || 0; if (this.state !== "search") this.heat = k.heat; this._vanish(0); this.cool = k.cool; if (k.cool > 0) { this.peak = Math.max(1, k.heat / (1 - Math.min(0.9, k.cool))); this._fade(); } }
   dispose() { this.ways.dispose(); this.world.spill = null; }
 }
 // What is on board makes the rig heavier: slower away, longer to stop, harder to turn.
 export function weigh(v, kg) { if (!kg || !v.mass) return; const k = (v.mass + kg) / v.mass; v.mass += kg; v.inv = 1 / v.mass; v.Ix *= k; v.Iy *= k; v.Iz *= k; }
-
-// ---------------------------------------------------------------- the detective: what you did on earlier jobs, she is ready for on this one
-class Quill {
-  constructor(c, habits) { this.c = c; this.list = learned(habits).slice(0, 3); this.said = new Set(); this.sly = 0; }
-  // has she an answer to that, at this point of the chase? One from level 3, two from level 4, all she knows at level 5; a level sooner on Hard.
-  on(k) { const i = this.list.indexOf(k); return i >= 0 && this.c.top + (this.c.L.id === "hard" ? 1 : 0) - 2 > i; }
-  update(dt) {
-    for (const k of this.list) if (this.on(k) && !this.said.has(k)) { this.said.add(k); this.c.tell("quill", TRICKS[k].said); if (k === "scaffold") this.c.ways.scaffolds.forEach((s, i) => { if (i % 2 === 0 && s.t < 0) s.gone = true; }); return; }
-    if (this.c.inAlley && this.on("alley") && this.c.state === "chase" && (this.sly -= dt) <= 0) { this.sly = 20; this.c.trap = true; this.c.blockT = 0; }
-  }
-  get name() { return QUILL; }
-}
 
 // ---------------------------------------------------------------- a computer driver on your side, who gets in their way
 class Mate extends Cop {

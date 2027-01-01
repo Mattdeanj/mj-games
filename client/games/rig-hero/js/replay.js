@@ -9,13 +9,14 @@
 import * as THREE from "../vendor/three.module.min.js";
 const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const KEEP = 4.2, EVERY = 1.6, BEFORE = 1.25, AFTER = 0.95, SLOW = 0.28, FEW = 3;       // s kept; s between two pictures of the metal; s shown before the blow, and after it; how fast it runs round the blow; rigs still running when it starts to record
-const WHEEL = ["cx", "cy", "cz", "px", "py", "pz", "roll", "steer", "c"], N = 17 + 4 * WHEEL.length;
+const WHEEL = ["cx", "cy", "cz", "px", "py", "pz", "roll", "steer", "c"];
+export const N = 17 + 4 * WHEEL.length;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 // A rig's place and the way it is turned, its wheels and its turret, as a row of numbers; and the same put back, part of the way (k) from one row to another.
-function read(v, o, at) { let i = at; for (let k = 0; k < 3; k++) o[i++] = v.p[k]; for (let k = 0; k < 9; k++) o[i++] = v.m[k]; const G = v.gun || v.sight; o[i++] = G ? G.yaw : 0; o[i++] = G ? G.el : 0; o[i++] = v.fwdSpeed || 0; o[i++] = v.steer || 0; o[i++] = v.time || 0; for (const w of v.wheels) for (const f of WHEEL) o[i++] = typeof w[f] === "number" ? w[f] : 0; }
-function write(v, A, B, at, k, exact = false) {
+export function read(v, o, at) { let i = at; for (let k = 0; k < 3; k++) o[i++] = v.p[k]; for (let k = 0; k < 9; k++) o[i++] = v.m[k]; const G = v.gun || v.sight; o[i++] = G ? G.yaw : 0; o[i++] = G ? G.el : 0; o[i++] = v.fwdSpeed || 0; o[i++] = v.steer || 0; o[i++] = v.time || 0; for (const w of v.wheels) for (const f of WHEEL) o[i++] = typeof w[f] === "number" ? w[f] : 0; }
+export function write(v, A, B, at, k, exact = false) {
   let i = at; const g = () => { const a = A[i], b = B[i]; i++; return a + (b - a) * k; }; for (let n = 0; n < 3; n++) v.p[n] = g(); const m = v.m; for (let n = 0; n < 9; n++) m[n] = g();
   if (!exact) { let l = 1 / (Math.hypot(m[3], m[4], m[5]) || 1); m[3] *= l; m[4] *= l; m[5] *= l; const d = m[0] * m[3] + m[1] * m[4] + m[2] * m[5]; m[0] -= d * m[3]; m[1] -= d * m[4]; m[2] -= d * m[5]; l = 1 / (Math.hypot(m[0], m[1], m[2]) || 1); m[0] *= l; m[1] *= l; m[2] *= l;
   m[6] = m[1] * m[5] - m[2] * m[4]; m[7] = m[2] * m[3] - m[0] * m[5]; m[8] = m[0] * m[4] - m[1] * m[3]; } const G = v.gun || v.sight, yaw = g(), up = g(); if (G) { G.yaw = yaw; G.el = up; } v.fwdSpeed = g(); v.steer = g(); v.time = g(); for (const w of v.wheels) for (const f of WHEEL) { const x = g(); if (typeof w[f] === "number") w[f] = x; }
