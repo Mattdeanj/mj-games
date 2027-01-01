@@ -526,5 +526,17 @@
   "biome": "city",
   "elevMax": 76,
   "approx": false
+ },
+ "k25": {
+  "id": "k25",
+  "length": 11058,
+  "gain": 56,
+  "lidar": 0.0,
+  "bytes": 8121147,
+  "lat": 51.5062,
+  "lon": -0.109,
+  "biome": "city",
+  "elevMax": 20,
+  "approx": false
  }
 }

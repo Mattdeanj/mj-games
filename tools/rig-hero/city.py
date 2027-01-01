@@ -99,6 +99,27 @@ def street_width(t, S={}):
     return float(np.clip(lanes * S.get("lane", 3.5) + (S.get("side1", 2.6) if one else S.get("side2", 5.2)), S.get("min", 7), 32))
 
 
+def level_crossings(streets, nodes):
+    """Two streets that cross one above the other (a bridge's ramp over an embankment) share no point on the map. Our cities are
+    drawn at one level, so there they get a junction: one new node, put into both."""
+    kx = 111320 * math.cos(math.radians(next(iter(nodes.values()))[1])); pt = lambda n_: (nodes[n_][0] * kx, nodes[n_][1] * 110950)
+    S = [(k, i, LineString([pt(a), pt(b)])) for k, (nd, t) in streets.items() for i, (a, b) in enumerate(zip(nd, nd[1:])) if a in nodes and b in nodes and a != b]
+    T = STRtree([q[2] for q in S]); put = {}; made = []
+    for n, (k, i, g) in enumerate(S):
+        for m in T.query(g):
+            if m <= n: continue
+            k2, i2, g2 = S[m]; nd, nd2 = streets[k][0], streets[k2][0]
+            if k == k2 or {nd[i], nd[i + 1]} & {nd2[i2], nd2[i2 + 1]} or not g.crosses(g2): continue
+            p = g.intersection(g2); own = next((q for q in made if math.hypot(q[1] - p.x, q[2] - p.y) < 0.5), None)
+            if not own: own = ("x%d" % len(made), p.x, p.y); made.append(own); nodes[own[0]] = (p.x / kx, p.y / 110950, {})
+            put.setdefault(k, []).append((i, g.project(p), own[0])); put.setdefault(k2, []).append((i2, g2.project(p), own[0]))
+    for k, L_ in put.items():
+        nd = list(streets[k][0])
+        for i, d, q in sorted(L_, reverse=True): nd.insert(i + 1, q)
+        streets[k] = (nd, streets[k][1])
+    log("  %d crossings made level" % len(made))
+
+
 def h01(*a):
     return int(hashlib.md5(repr(a).encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
 
@@ -120,9 +141,10 @@ def bake(cid):
     def drivable(t):
         if t.get("area") == "yes" or t.get("tunnel") == "yes": return False
         if C.get("flat") and t.get("bridge") not in (None, "no") and t.get("name") not in ALSO: return False      # a street up on a viaduct has no place on a town drawn at one level
-        return t.get("highway") in DRIVE or ((t.get("name") in ALSO or t.get("name") in C.get("plazas", [])) and t.get("highway") in ("pedestrian", "service", "unclassified"))
+        return t.get("highway") in DRIVE or t.get("highway") in C.get("roads", []) or ((t.get("name") in ALSO or t.get("name") in C.get("plazas", [])) and t.get("highway") in ("pedestrian", "service", "unclassified"))
     streets = {k: v for k, v in ways.items() if drivable(v[1])}
     for k in C.get("drop", []): streets.pop(k, None)
+    if C.get("cross"): level_crossings(streets, nodes)
     use = {}
     for k, (nd, t) in streets.items():
         if t.get("ghost"): continue          # a way a rig can drive that is not a street: a river bed, a pier (only a made-up town has them)
@@ -135,7 +157,7 @@ def bake(cid):
         best = min(((nodes[p][0] - nodes[q][0]) ** 2 + (nodes[p][1] - nodes[q][1]) ** 2, p) for p in A for q in Bn)
         return best[1]
     TRAIL = C.get("trail")
-    lon0, lat0 = M.origin() if M else C["sights"][0][1:3] if TRAIL else nodes[corner(*C.get("origin", (C.get("tour") or [0])[0]))][:2]
+    lon0, lat0 = M.origin() if M else C["centre"] if C.get("centre") else C["sights"][0][1:3] if TRAIL else nodes[corner(*C.get("origin", (C.get("tour") or [0])[0]))][:2]
     zone = int((lon0 + 180) // 6) + 1
     utm = (26900 if lon0 < -30 else 32600) + zone
     tr = pyproj.Transformer.from_crs(4326, utm, always_xy=True); tr_inv = pyproj.Transformer.from_crs(utm, 4326, always_xy=True)
@@ -205,9 +227,15 @@ def bake(cid):
         tk = list(G); tt = cKDTree(np.array([P[k] for k in tk]))
         wp = [tk[tt.query(loc(lo, la))[1]] for name, lo, la in C["sights"]]
     elif M: wp = [M.corner(q, use, P, lambda x, z: (x + e_org - M.E0, n_org - z - M.N0)) for q in M.TOUR]
-    else: wp = [corner(*c) for c in C["tour"]]
+    else:
+        on_ = [k for k in G if use.get(k, 0) > 1]; ot_ = cKDTree(np.array([P[k] for k in on_]))      # (a corner can also be given as a longitude and latitude: the junction nearest to it)
+        wp = [corner(*c) if isinstance(c[0], str) else on_[ot_.query(loc(*c))[1]] for c in C["tour"]]
     tour = [wp[0]]
     for a, b in zip(wp, wp[1:]): tour += route(a, b)[1:]
+    while C.get("through"):          # no going down a side street only to turn round in it: a corner of the tour that is off the way is cut out
+        i = next((i for i in range(1, len(tour) - 1) if P[tour[i - 1]] == P[tour[i + 1]]), None)
+        if i is None: break
+        del tour[i:i + 2]
     px = np.array([P[k][0] for k in tour]); pz = np.array([P[k][1] for k in tour])
     # a metre apart, with the street corners eased into curves a rig can hold
     seg = np.hypot(np.diff(px), np.diff(pz)); keep = np.r_[True, seg > 0.01]; px, pz = px[keep], pz[keep]
@@ -234,10 +262,11 @@ def bake(cid):
     # a station under the streets is mapped like any building: what has no height of its own, or is a whole precinct, and lies across the roadway
     raw_road = prep(road); raw = road
     def buried(o, q):
+        if (o.get("names") or {}).get("primary") in C.get("skip", []): return True          # the game draws it itself (js/city-lon.js)
         if not C.get("most"): return False
         if q.area > C["most"]: return True
         return q.area > 400 and not o.get("num_floors") and (not o.get("height") or o.get("class") == "train_station") and raw_road.intersects(q) and q.intersection(raw).area > 0.12 * q.area
-    side_walks = None
+    side_walks = None; open_ = None
     if C.get("paved"):
         # an old town's streets are narrower than their lanes suggest: the mapped pavements stay pavement, and every
         # building keeps a strip of pavement at its foot
@@ -265,6 +294,9 @@ def bake(cid):
                 for ty, ref, role in mem:
                     if ty == "way" and role == "outer" and ref in ways and ways[ref][0][0] == ways[ref][0][-1] and all(n_ in P for n_ in ways[ref][0]): gr_.append(Polygon([P[n_] for n_ in ways[ref][0]]).buffer(0))
         road = road.difference(unary_union([side_walks, unary_union(fp_).buffer(1.8, resolution=2), unary_union(gr_).buffer(2.4, resolution=2)])).buffer(-0.7).buffer(0.7, resolution=3)
+        if C.get("open"):          # the through streets stay open whatever the map has over them: a station's roof, a bridge's abutment, a tunnel's offices
+            open_s = [LineString([P[n_] for n_ in nd if n_ in P]).buffer(min(street_width(t, SW) / 2, 7.4) - 0.2, cap_style=2, resolution=3) for nd, t in streets.values() if t.get("highway") in C["open"] and sum(n_ in P for n_ in nd) > 1]
+            open_ = STRtree(open_s); road = road.union(unary_union(open_s).buffer(0.01))
         if ALSO: road = road.union(unary_union([LineString([P[n_] for n_ in nd if n_ in P]).buffer(street_width(t, SW) / 2, resolution=6) for nd, t in streets.values() if t.get("name") in ALSO and sum(n_ in P for n_ in nd) > 1]).difference(unary_union(fp_).buffer(1.0)))      # (the park's own drives)
 
     # ---- water: the sea side of the mapped coastline, and mapped lakes and rivers; piers, bridges and the tour stay land
@@ -286,7 +318,7 @@ def bake(cid):
                     elif g.contains(Point(mx_ - rx * 0.8, mz_ - rz * 0.8)): no += 1
             if yes > no: wet.append(g)
         water = unary_union(wet)
-    lakes = []
+    lakes = []; river = []
     for k, (nd, t) in ways.items():
         if t.get("natural") == "water" and nd[0] == nd[-1] and sum(n_ in P for n_ in nd) > 3: lakes.append(Polygon([P[n_] for n_ in nd if n_ in P]).buffer(0))
     for mem, t in rels.values():
@@ -295,10 +327,12 @@ def bake(cid):
             if outer:
                 # a river runs on past the fetched box: close it along the box
                 for g in polygonize(unary_union(outer + [fb.exterior])):
-                    if unary_union(outer).distance(g.representative_point()) < 400 and g.area < fb.area * 0.45: lakes.append(g)
+                    if C.get("wet") and t.get("water") == "river":          # (a river that cuts the town in two: points known to lie in it, not guesses from size)
+                        if g.area < fb.area * 0.2 and any(g.contains(Point(loc(*q))) for q in C["wet"]): lakes.append(g); river.append(g)
+                    elif unary_union(outer).distance(g.representative_point()) < 400 and g.area < fb.area * 0.45: lakes.append(g)
     if lakes: water = unary_union([water] + lakes)
     if not water.is_empty:
-        dry = [road.buffer(1.2)]
+        dry = [road.buffer(3.2 if C.get("wet") else 1.2)]          # (a river's bridges have room to walk either side)
         for k, (nd, t) in ways.items():
             if t.get("man_made") in ("pier", "quay", "breakwater", "groyne"):
                 pts = [P[n_] for n_ in nd if n_ in P]
@@ -416,10 +450,19 @@ def bake(cid):
     ptree = cKDTree(np.array([[g.centroid.x, g.centroid.y] for o, g in parts])) if parts else None
     marks = C["marks"] if M else {v: k for k, v in C.get("marks", {}).items()}; mstyle = C.get("markStyle", {}); BRICK = C.get("brick")
     out_b = []; cover = []; shown = city.buffer(C["beyond"], join_style=2) if C.get("beyond") else city
+    tall_ = None
+    if C.get("guess"):          # where half the town has no height: what stands round about, give or take a floor
+        kn = [(q.x, q.y, float(o.get("height") or o["num_floors"] * 3.5 + 1.2)) for o in OB if o.get("height") or o.get("num_floors") for q in [shapely.wkb.loads(o["geometry"]).centroid]]
+        kn = np.array([(*loc(x, y), h_) for x, y, h_ in kn]); kn = kn[(kn[:, 2] > 9) & (kn[:, 2] < 48)]; tall_ = (cKDTree(kn[:, :2]), kn[:, 2])
     def height(o, g, parent=None):
+        for w_, h_ in C.get("heights", {}).items():
+            if (o.get("names") or {}).get("primary") == w_: return h_
         if o.get("height"): return float(o["height"])
         if o.get("num_floors"): return o["num_floors"] * 3.7 + 1.2
         if parent: return parent
+        if tall_ and o.get("class") not in ("garage", "shed", "carport", "shelter", "roof", "kiosk") and g.area > 45:
+            d_, i_ = tall_[0].query((g.centroid.x, g.centroid.y), 7); r_ = h01(round(g.centroid.x), round(g.centroid.y))
+            return float(np.median(tall_[1][i_])) * (0.86 + 0.28 * r_) * (0.7 if g.area < 110 else 1)
         c = o.get("class"); a = g.area; r = h01(round(g.centroid.x), round(g.centroid.y))
         if c in ("garage", "shed", "carport", "shelter", "roof"): return 3.0 + r
         if c in ("house", "terrace") or (o.get("subtype") == "residential" and a < 320): return 5.5 + 3 * r
@@ -439,6 +482,16 @@ def bake(cid):
         return 2
     def add(o, g, h, mh, roof, rh, name, mark, st):
         if not g.intersects(shown): return
+        through = [open_s[i] for i in open_.query(g) if open_s[i].intersects(g)] if open_ is not None and mh < 5.5 else None
+        if through:          # what crosses a through street stands either side of it, and a tall one goes on over it
+            through = unary_union(through); over = g.intersection(through)
+            if over.area > 1:
+                left = g.difference(through.buffer(0.3)).buffer(-0.4).buffer(0.4, join_style=2)
+                for q in (left.geoms if hasattr(left, "geoms") else [left]):
+                    if q.geom_type == "Polygon" and q.area > 12: add(o, q, h, mh, roof if left.geom_type == "Polygon" else None, rh, name, mark, st)
+                for q in (over.geoms if hasattr(over, "geoms") else [over]):
+                    if h > 9.5 and q.geom_type == "Polygon" and not q.buffer(-2.5).is_empty: add(o, q, h, 5.7, None, 0, name, mark, st)
+                return
         ring = list(g.exterior.coords)[:-1]
         if Polygon(ring).exterior.is_ccw: ring = ring[::-1]       # x east, z south: this order puts the outside on the left
         e = {"p": [int(round(v * 10)) for xz in ring for v in xz], "h": round(h, 1), "s": st, "c": int(h01(o["id"]) * 255)}
@@ -497,6 +550,16 @@ def bake(cid):
                     rh = po.get("roof_height") or {"pyramidal": min(ph * 0.3, w_ * 1.6), "cone": min(ph * 0.3, w_ * 1.6), "dome": w_ * 0.45, "onion": w_ * 0.9}.get(roof, 0)
                     if ph < h + 1.5: ph = h + rh
                     add(po, pg, ph, 0, roof, min(rh, ph * 0.6), name, mark, 5 if (mark in mstyle and pg.area < 30) else st)
+    if C.get("viaducts"):          # railways on brick arches: a long low building, cut open where a street runs beneath
+        vi = unary_union([LineString([P[n_] for n_ in nd if n_ in P]).buffer(3.1, cap_style=2, resolution=3) for nd, t in ways.values() if t.get("railway") in ("rail", "light_rail") and t.get("bridge") not in (None, "no") and t.get("tunnel") in (None, "no") and sum(n_ in P for n_ in nd) > 1])
+        vi = vi.buffer(2).buffer(-2).intersection(city).difference(unary_union(cover).buffer(0.4)).difference(water.buffer(4)).simplify(0.5); lay = road.buffer(1.5)
+        for over, g_ in ((0, vi.difference(lay)), (1, vi.intersection(lay))):
+            for q in (g_.geoms if hasattr(g_, "geoms") else [g_]):
+                if q.geom_type != "Polygon" or q.area < 40 or q.buffer(-1.2).is_empty: continue
+                q = Polygon(q.exterior, [r for r in q.interiors if Polygon(r).area > 60]); n_0 = len(out_b); hole = list(q.interiors)
+                if hole: q = q.difference(unary_union([LineString([(Polygon(r).representative_point().x, Polygon(r).representative_point().y), (Polygon(r).representative_point().x, q.bounds[3] + 1)]).buffer(0.01, cap_style=2) for r in hole]))
+                for r in (q.geoms if hasattr(q, "geoms") else [q]):
+                    if r.geom_type == "Polygon" and r.area > 30: add({"id": "via%.0f,%.0f" % (r.centroid.x, r.centroid.y)}, r, 8.2, 5.7 if over else 0, None, 0, None, "via", 6)
     footprint = unary_union(cover) if cover else Polygon()
     cls[raster([footprint]) & (cls == GRASS)] = DIRT
     log("  %d buildings and parts" % len(out_b))
@@ -781,6 +844,7 @@ def bake(cid):
         return ndimage.map_coordinates(midh, [(Z - gz[0]) / MIDRES, (X - gx[0]) / MIDRES], order=1, mode="nearest")
     near_h = {}; near_s = {}
     if M: pier_m = raster([to_loc(M.PIER)]); pier_by = raster([to_loc(M.PIER.buffer(26).intersection(M.pier_reach()))])
+    wcut = raster([water.buffer(-1.7)]) if C.get("wet") and not water.is_empty else wmask          # (the edge of the cut falls outside the rail, not under the wheels)
     for (tx, tz) in near:
         xs = tx * NEAR + np.arange(NEAR + 1); zs = tz * NEAR + np.arange(NEAR + 1)
         X, Z = np.meshgrid(xs.astype(np.float64), zs.astype(np.float64))
@@ -789,9 +853,24 @@ def bake(cid):
         if M:          # beside the pier the beach and the sea bed are their own height, not the slope the 8 m grid makes of the deck's edge
             off_ = ~pier_m[j0:j0 + NEAR + 1, i0:i0 + NEAR + 1] & pier_by[j0:j0 + NEAR + 1, i0:i0 + NEAR + 1]
             near_h[(tx, tz)] = np.where(off_, ndimage.map_coordinates(bare, [(Z - gz[0]) / MIDRES, (X - gx[0]) / MIDRES], order=1, mode="nearest"), near_h[(tx, tz)]).astype(np.float32)
-        elif level is not None: near_h[(tx, tz)] = np.where(wmask[j0:j0 + NEAR + 1, i0:i0 + NEAR + 1], level - 2.5, near_h[(tx, tz)]).astype(np.float32)
+        elif level is not None: near_h[(tx, tz)] = np.where(wcut[j0:j0 + NEAR + 1, i0:i0 + NEAR + 1], level - 2.5, near_h[(tx, tz)]).astype(np.float32)
         c = cls[j0:j0 + NEAR + 1, i0:i0 + NEAR + 1]
         near_s[(tx, tz)] = (c, (c == ASPHALT).astype(np.float32), np.zeros(c.shape, np.float32))
+
+    # A wide river is seen from far off, where only the 8 m ground is drawn: cut the water into that as well, but only
+    # well clear of the banks and the bridges, whose street level is read from this same grid.
+    ponds = []
+    if C.get("wet") and level is not None:
+        run = prep(unary_union(river)); ponds_ = [g for g in (water.geoms if water.geom_type == "MultiPolygon" else [water]) if not run.contains(g.representative_point())]; log("  %d ponds" % len(ponds_))
+        mid_w = ndimage.binary_erosion(wmask & ~raster(ponds_), iterations=13)[ji, ii] & inbox
+        # a fountain or a lake in a park lies just under its own banks, not down at the river
+        for g in ponds_:
+            rim = np.array(g.exterior.coords); y_ = float(np.percentile(street(rim[:, 0], rim[:, 1]), 5)) - 0.3; ponds.append((g, y_)); pm = raster([g]); a_, b_, c_, d_ = g.bounds
+            for tx in range(int(a_ // NEAR), int(c_ // NEAR) + 1):
+                for tz in range(int(b_ // NEAR), int(d_ // NEAR) + 1):
+                    if (tx, tz) not in near_h: continue
+                    i0 = tx * NEAR - X0; j0 = tz * NEAR - Z0; near_h[(tx, tz)] = np.where(pm[j0:j0 + NEAR + 1, i0:i0 + NEAR + 1], y_ - 1.2, near_h[(tx, tz)]).astype(np.float32)
+        midh = np.where(mid_w, np.round((level - 2.5) / (HQ * 5)) * (HQ * 5), midh).astype(np.float32)
 
     # ---- colour: the satellite picture round the city, the city's own surfaces inside it
     cx0, cz0, cx1, cz1 = mx0 * MID, mz0 * MID, mx1 * MID, mz1 * MID
@@ -866,8 +945,8 @@ def bake(cid):
             if q.geom_type != "Polygon" or q.area < 2: continue
             # (a made town has so much pavement that a whole block's outline at once falls into a great many slivers:
             # it is laid in slabs, which meet exactly)
-            for q in (M.slabs(q) if M else [q]):
-                q = q.segmentize(5.0)
+            for q in (M.slabs(q) if M else __import__("la").slabs(q, 32) if C.get("slabs") else [q]):
+                q = q.segmentize(8.0 if C.get("slabs") else 5.0)
                 walks.append({"o": flat(q.exterior), "h": [flat(r) for r in q.interiors if Polygon(r).area > 1]})
     # the roadway traffic can really use: for each stretch, how far left and right of its middle line stays clear of
     # pavements and buildings from one junction to the next (an old town's lanes narrow, and some are squares now)
@@ -923,7 +1002,7 @@ def bake(cid):
         # the town beyond the square: a plain block for each building tall enough to be seen over what is nearer
         sky = []
         for o in OFF or OB:
-            hs = [float(o["height"] or 0)]; g = shapely.wkb.loads(o["geometry"]).convex_hull
+            hs = [float(o["height"] or (C.get("guess") and o["num_floors"] or 0) * 3.6)]; g = shapely.wkb.loads(o["geometry"]).convex_hull
             if g.geom_type != "Polygon": continue
             c_ = loc(g.centroid.x, g.centroid.y); d_ = max(X0 - c_[0], c_[0] - X1, Z0 - c_[1], c_[1] - Z1)
             if d_ < C.get("beyond", 0) or hs[0] < C["skyline"][0] + d_ * C["skyline"][1]: continue
@@ -933,12 +1012,19 @@ def bake(cid):
             k_ = math.sqrt(q.area / (math.hypot(ax, az) * math.hypot(bx_, bz_) + 1e-6))
             sky += [round(c_[0]), round(c_[1]), round(math.hypot(ax, az) * k_ / 2, 1), round(math.hypot(bx_, bz_) * k_ / 2, 1), round(math.atan2(az, ax), 2), round(hs[0]), int(h01(o["id"]) * 255)]
         cityj["skyline"] = sky; log("  skyline of %d" % (len(sky) // 7))
-    for k_ in ("cabs", "parkfar"):
+    for k_ in ("cabs", "parkfar", "left", "town", "slabs"):
         if C.get(k_): cityj[k_] = C[k_]
+    if C.get("spots"):          # places the town's own file stands things at: named ones from here, and every mapped node of a kind: [x, z, ...]
+        sp = cityj["spots"] = {}
+        for n_, q in C["spots"].get("at", {}).items(): sp[n_] = [dm(v) for i in range(0, len(q), 2) for v in loc(q[i], q[i + 1])]
+        for n_, (key, val) in C["spots"].get("nodes", {}).items(): sp[n_] = [dm(v) for k, (lo, la, t) in nodes.items() if t.get(key) == val and inside(P[k]) for v in P[k]]
     if C.get("quiet"): 
         for g, e_ in zip(segs, cityj["streets"]):
             if g["name"] in C["quiet"]: e_["q"] = 1          # no traffic, no paint and nothing parked: a drive through the park
     if level is not None: cityj["water"] = {"y": round(level, 2), "polys": rings(water)}
+    if ponds:
+        cityj["water"]["polys"] = rings(MultiPolygon([g for g in water.geoms if not any(g is q for q in ponds_)]))
+        for g, y_ in ponds: cityj["water"]["polys"] += [dict(e_, y=round(y_, 2)) for e_ in rings(g)]
     if M:
         cityj["water"]["polys"] += rings(to_loc(M.ocean())); cityj["made"] = M.extras(loc_v := (lambda x, y: (round(x + M.E0 - e_org, 1), round(-(y + M.N0 - n_org), 1))), nodes, ways)
         cityj["lots"] = [dm(v) for r in stalls for v in r]

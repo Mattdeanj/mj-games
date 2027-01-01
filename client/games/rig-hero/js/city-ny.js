@@ -15,7 +15,7 @@ const STONE = [0.40, 0.37, 0.30], PALE = [0.44, 0.42, 0.37], STEEL = [0.55, 0.57
 const OFFICE = [[0.38, 0.34, 0.27], [0.38, 0.28, 0.18], [0.27, 0.26, 0.245], [0.21, 0.13, 0.085], [0.46, 0.44, 0.40], [0.24, 0.11, 0.075], [0.42, 0.35, 0.25], [0.11, 0.095, 0.08], [0.34, 0.31, 0.26]];
 
 // Coloured pieces gathered into one mesh.
-class Kit {
+export class Kit {
   constructor() { this.p = []; this.n = []; this.c = []; }
   add(geo, col, x = 0, y = 0, z = 0, ry = 0) {
     const g = geo.index ? geo.toNonIndexed() : geo; if (ry) g.rotateY(ry); g.translate(x, y, z); const P = g.attributes.position.array, N = g.attributes.normal.array;
@@ -32,24 +32,24 @@ class Kit {
   geometry() { const g = new THREE.BufferGeometry(); for (const [k, a] of [["position", this.p], ["normal", this.n], ["color", this.c]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), 3)); g.computeBoundingSphere(); return g; }
 }
 // a round-headed opening, w wide and h high in all
-const arch = (w, h, n = 10) => { const P = [[-w / 2, 0], [w / 2, 0], [w / 2, h - w / 2]]; for (let i = 1; i < n; i++) { const a = Math.PI * i / n; P.push([Math.cos(a) * w / 2, h - w / 2 + Math.sin(a) * w / 2]); } P.push([-w / 2, h - w / 2]); return P; };
+export const arch = (w, h, n = 10) => { const P = [[-w / 2, 0], [w / 2, 0], [w / 2, h - w / 2]]; for (let i = 1; i < n; i++) { const a = Math.PI * i / n; P.push([Math.cos(a) * w / 2, h - w / 2 + Math.sin(a) * w / 2]); } P.push([-w / 2, h - w / 2]); return P; };
 
 // ---------------------------------------------------------------- the adverts: eight wide ones over eight tall ones
 const WIDE = [["NOVA COLA", "ICE COLD SINCE NEVER", "#c8102e", "#ffffff"], ["SKYLARK AIR", "WINDOW SEATS ONLY", "#0b4fa0", "#ffe14d"], ["MIDNIGHT HEIST", "IN THEATERS NOW", "#0a0a12", "#ffb02e"], ["LUMEN 9", "SEE EVERYTHING", "#5b1fb0", "#9bf6ff"], ["GRIPWELL", "TIRES THAT HOLD", "#f2b705", "#15171a"], ["BIG SLICE", "PIZZA, ALL NIGHT", "#e2531b", "#fff3d6"], ["HOTEL ORBIT", "STAY UP HERE", "#07323a", "#5df0c0"], ["RIG HERO", "TAKE THE LONG WAY", "#1f3b24", "#ffb02e"]];
 const TALL = [["CITY", "LIGHTS", "THE MUSICAL", "#1b0f3b", "#ff5fa8"], ["MOXIE", "JEANS", "WEAR THEM OUT", "#14233c", "#f3ead8"], ["ZEST", "SODA", "LEMON OR NOT", "#ffe100", "#0c7a3c"], ["VAULT", "WATCHES", "TIME IS MONEY", "#0c0c0e", "#d9b45b"], ["DINO", "NIGHTS", "LIVE ON STAGE", "#0f3d1e", "#d7ff5c"], ["GLOW", "BEAUTY", "LIGHTS UP", "#ff86a8", "#3a0018"], ["RUN", "FASTER", "STRIDE SHOES", "#f4f4f4", "#e01f26"], ["TAXI", "TAXI!", "STAGE DOOR, 8 PM", "#f7b500", "#111111"]];
-function adverts(small) {
+export function adverts(small, WIDE_ = WIDE, TALL_ = TALL) {
   const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const x = c.getContext("2d"); x.textAlign = "center"; x.textBaseline = "middle";
   const back = (X, Y, w, h, a, b, k) => {
     const g = x.createLinearGradient(X, Y, X + w, Y + h); g.addColorStop(0, a); g.addColorStop(1, a); x.fillStyle = g; x.fillRect(X, Y, w, h); x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.fillStyle = b; x.strokeStyle = b; x.globalAlpha = 0.22;
     const m = k % 4; if (m === 0) for (let i = 0; i < 12; i++) { x.beginPath(); x.arc(X + w * hash(k, i), Y + h * hash(i, k), 10 + 60 * hash(k, i, 2), 0, 7); x.fill(); } else if (m === 1) for (let i = -4; i < 12; i++) { x.beginPath(); x.moveTo(X + i * 64, Y + h); x.lineTo(X + i * 64 + h, Y); x.lineTo(X + i * 64 + h + 26, Y); x.lineTo(X + i * 64 + 26, Y + h); x.fill(); } else if (m === 2) for (let i = 0; i < 18; i++) { const q = 20 + 70 * hash(i, k); x.fillRect(X + i * w / 18 + 2, Y + h - q, w / 18 - 4, q); } else { x.lineWidth = 9; for (let r = 30; r < 420; r += 44) { x.beginPath(); x.arc(X + w / 2, Y + h * 0.5, r, 0, 7); x.stroke(); } } x.restore();
   }, fit = (t, X, Y, w, size, face) => { let s = size; do { x.font = "900 " + s + "px " + face; s -= 4; } while (x.measureText(t).width > w && s > 12); x.fillText(t, X, Y); };
-  WIDE.forEach(([a, b, bg, fg], i) => { const X = (i % 4) * 512, Y = (i >> 2) * 256; back(X, Y, 512, 256, bg, fg, i); x.fillStyle = fg; fit(a, X + 256, Y + 112, 452, 118, i % 2 ? "Georgia, serif" : "'Arial Black', Impact, sans-serif"); fit(b, X + 256, Y + 204, 420, 38, "Arial, sans-serif"); });
-  TALL.forEach(([a, b, d, bg, fg], i) => { const X = i * 256, Y = 512; back(X, Y, 256, 512, bg, fg, i + 1); x.fillStyle = fg; fit(a, X + 128, Y + 170, 222, 110, "'Arial Black', Impact, sans-serif"); fit(b, X + 128, Y + 270, 222, 84, i % 2 ? "'Arial Black', Impact, sans-serif" : "Georgia, serif"); fit(d, X + 128, Y + 410, 214, 32, "Arial, sans-serif"); });
+  WIDE_.forEach(([a, b, bg, fg], i) => { const X = (i % 4) * 512, Y = (i >> 2) * 256; back(X, Y, 512, 256, bg, fg, i); x.fillStyle = fg; fit(a, X + 256, Y + 112, 452, 118, i % 2 ? "Georgia, serif" : "'Arial Black', Impact, sans-serif"); fit(b, X + 256, Y + 204, 420, 38, "Arial, sans-serif"); });
+  TALL_.forEach(([a, b, d, bg, fg], i) => { const X = i * 256, Y = 512; back(X, Y, 256, 512, bg, fg, i + 1); x.fillStyle = fg; fit(a, X + 128, Y + 170, 222, 110, "'Arial Black', Impact, sans-serif"); fit(b, X + 128, Y + 270, 222, 84, i % 2 ? "'Arial Black', Impact, sans-serif" : "Georgia, serif"); fit(d, X + 128, Y + 410, 214, 32, "Arial, sans-serif"); });
   let from = c; if (small) { from = document.createElement("canvas"); from.width = 1024; from.height = 512; from.getContext("2d").drawImage(c, 0, 0, 1024, 512); c.width = c.height = 1; }
   const t = new THREE.CanvasTexture(from); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 // Lit panels that change their picture every few seconds, each in its own time.
-function screenMaterial(map, time, night, still) {
+export function screenMaterial(map, time, night, still) {
   const m = new THREE.MeshBasicMaterial({ map }); m.userData.night = night; m.userData.lit = true;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uTime: time, uNight: night, uStill: { value: still ? 1 : 0 } });

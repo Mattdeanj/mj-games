@@ -10,6 +10,7 @@ import { roofOf } from "./roofs.js";
 import { cityLine } from "./city-line.js";
 import { ROUND } from "./physics.js";
 import * as THREE from "../vendor/three.module.min.js";
+import { London } from "./city-lon.js";
 import { NewYork } from "./city-ny.js";
 import { CityMap } from "./city-map.js";
 import { cityTrees, LEAVES_OF, scannedTrees } from "./scenery.js";
@@ -194,7 +195,7 @@ export class City {
     // a walked route hugs the kerb: note where it runs, 3 m squares, so nothing is parked on it
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
     world.walkY = (x, z) => this.walkY(x, z);
-    const Own = { k22: NewYork }[world.meta.id]; if (Own) Own.ready(data);      // what one city has and no other
+    const Own = { k22: NewYork, k25: London }[world.meta.id]; if (Own) Own.ready(data);      // what one city has and no other
     if (this.high || ((data.made || data.skyline) && !this.low)) this.detail = new Streets(this, sky);      // (Los Angeles and New York have its fronts and street furniture on Medium too)
     this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide(); if (data.made) this.made = new LosAngeles(this, Line);      // a town with a file of its own for what only it has
     if (this.detail) { this.detail.furnish(Line); this.detail.seal(); this.people = new Pedestrians(this); }
@@ -250,7 +251,7 @@ export class City {
         u += l;
       }
       // the roof
-      const shape = b.r, house = st === 4, rc = (shape === "dome" || shape === "onion" ? [0.34, 0.37, 0.39] : st === 5 && shape ? col : house || (b.o && shape) ? (this.data.made ? TILES : SHINGLE)[b.c % 4] : ROOF[b.c % 4]).slice(); if (b.k === "plaza" && shape) rc[0] = 0.10, rc[1] = 0.24, rc[2] = 0.19;      // green copper
+      const shape = b.r, house = st === 4, rc = (b.slate ? [0.105, 0.115, 0.13] : shape === "dome" || shape === "onion" ? [0.34, 0.37, 0.39] : st === 5 && shape ? col : house || (b.o && shape) ? (this.data.made ? TILES : SHINGLE)[b.c % 4] : ROOF[b.c % 4]).slice(); if (b.k === "plaza" && shape) rc[0] = 0.10, rc[1] = 0.24, rc[2] = 0.19;      // green copper
       if (rh > 60 && !b.k && this.data.skyline) rc.splice(0, 3, 0.10, 0.15, 0.19);      // a tower that leans in all the way up is glass, not roof
       const uv = [0, 0], P = i => [TX(i), eave, TZ(i)];
       // the State House dome and the lantern on it are gilded
@@ -350,7 +351,7 @@ export class City {
     this.detail?.pave(mat); if (this.detail && this.data.made) mat.color.setRGB(1.2, 1.27, 1.17); else if (this.detail && this.data.skyline) mat.color.setRGB(0.82, 0.76, 0.64);      // (warm, sun-worn concrete; New York's is grey and trodden)
     const kerb = new THREE.MeshStandardMaterial({ color: brick ? 0xa9a7a2 : 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
     // (a made town's pavement comes in slabs: where two of them meet there is no kerb)
-    const met = new Set(); if (this.data.made) for (const w of this.data.walks) for (let o = w.o, i = 0, n = o.length; i < n; i += 2) met.add(o[i] + "," + o[i + 1] + "," + o[(i + 2) % n] + "," + o[(i + 3) % n]);
+    const met = new Set(); if (this.data.made || this.data.slabs) for (const w of this.data.walks) for (let o = w.o, i = 0, n = o.length; i < n; i += 2) met.add(o[i] + "," + o[i + 1] + "," + o[(i + 2) % n] + "," + o[(i + 3) % n]);
     const chunks = new Map(), bucket = (x, z) => { const k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = chunks.get(k); if (!c) chunks.set(k, c = { p: [], u: [], kp: [] }); return c; };
     for (const w of this.data.walks) {
       const ring = f => { const a = []; for (let i = 0; i < f.length; i += 2) a.push(new THREE.Vector2(f[i] / 10, f[i + 1] / 10)); return a; };
@@ -423,7 +424,7 @@ export class City {
       const o = ring(w.o), holes = w.h.map(ring), all = o.concat(...holes);
       for (const f of THREE.ShapeUtils.triangulateShape(o, holes)) {
         const a = all[f[0]], b = all[f[1]], d = all[f[2]], up = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x) < 0;
-        for (const v of up ? [a, b, d] : [a, d, b]) p.push(v.x, W.y, v.y);
+        for (const v of up ? [a, b, d] : [a, d, b]) p.push(v.x, w.y === undefined ? W.y : w.y, v.y);
       }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(p), 3));
@@ -511,7 +512,7 @@ export class City {
     };
     // a band along a line from s0 to s1, `hw` either side of `off`
     const band = (L, s0, s1, off, hw, col, dy = 0.035, step = 7) => {
-      if (s1 - s0 < 0.2) return;
+      if (s1 - s0 < 0.1) return;
       const n = Math.max(1, Math.ceil((s1 - s0) / step)); let pl = null, pr = null;
       for (let i = 0; i <= n; i++) {
         const s = s0 + (s1 - s0) * i / n; L.at(s, off - hw, o); L.at(s, off + hw, q);
@@ -520,20 +521,26 @@ export class City {
         pl = l; pr = r;
       }
     };
+    const near = this.data.left ? -1 : 1;      // the side you drive on
     const dashes = (L, s0, s1, off, col) => { for (let s = s0; s + 3 < s1; s += 12) band(L, s, s + 3, off, 0.07, col); };
+    // where people cross: bars, or in London two rows of studs
+    const walkway = (L, s0, s1, w) => { if (near < 0) for (let x = -w / 2 + 0.5; x <= w / 2 - 0.5; x += 1.1) { band(L, s0, s0 + 0.12, x, 0.06, WHITE); band(L, s1 - 0.12, s1, x, 0.06, WHITE); } else for (let x = -w / 2 + 1; x <= w / 2 - 1; x += 1.3) band(L, s0, s1, x, 0.3, WHITE); };
+    // (London paints them only where there are lights)
+    const sig = near < 0 ? this.data.signals || [] : null, crossed = (x, z) => { if (!sig) return true; for (let i = 0; i < sig.length; i += 4) if (Math.hypot(sig[i + 2] - x, sig[i + 3] - z) < 240) return true; return false; };
     for (const st of this.data.streets) {
       if (st.q || st.x) continue;      // (`x`: a way to drive that is no street, as a river bed)
       const L = new Line(st.p), w = st.w, a = Math.min(st.a, L.len * 0.45), b = Math.min(st.b, L.len * 0.45), run = L.len - a - b;
       if (run < 6 || w < 7.5) continue;
       const m0 = a + (st.a ? 5.2 : 0), m1 = L.len - b - (st.b ? 5.2 : 0);
       // crossings: bars across the mouth of the street, and the line to stop at on the side that drives up to it
-      if (st.a && run > 16) { for (let x = -w / 2 + 1; x <= w / 2 - 1; x += 1.3) band(L, a, a + 3, x, 0.3, WHITE); if (!st.o) band(L, a + 4, a + 4.4, -w / 4, w / 4 - 0.3, WHITE); }
-      if (st.b && run > 16) { for (let x = -w / 2 + 1; x <= w / 2 - 1; x += 1.3) band(L, L.len - b - 3, L.len - b, x, 0.3, WHITE); band(L, L.len - b - 4.4, L.len - b - 4, st.o ? 0 : w / 4, st.o ? w / 2 - 0.4 : w / 4 - 0.3, WHITE); }
+      if (st.a && run > 16 && crossed(st.p[0], st.p[1])) { walkway(L, a, a + 3, w); if (!st.o) band(L, a + 4, a + 4.4, -w / 4 * near, w / 4 - 0.3, WHITE); }
+      if (st.b && run > 16 && crossed(st.p[st.p.length - 2], st.p[st.p.length - 1])) { walkway(L, L.len - b - 3, L.len - b, w); band(L, L.len - b - 4.4, L.len - b - 4, st.o ? 0 : w / 4 * near, st.o ? w / 2 - 0.4 : w / 4 - 0.3, WHITE); }
       if (m1 - m0 < 6) continue;
       const park = w >= 12.5 ? 2.4 : 0, lw = Math.max(2.8, Math.min(3.6, (w - park * 2) / Math.max(1, st.l)));
       if (st.o) { for (let k = 1; k < st.l; k++) dashes(L, m0, m1, (k - st.l / 2) * lw, WHITE); }
       else {
-        band(L, m0, m1, -0.14, 0.06, YELLOW); band(L, m0, m1, 0.14, 0.06, YELLOW);
+        if (this.data.left) { for (let s = m0; s + 3.5 < m1; s += 6.5) band(L, s, s + 3.5, 0, 0.06, WHITE); }      // (London: broken white down the middle; the yellow is at the kerb, js/city-lon.js)
+        else { band(L, m0, m1, -0.14, 0.06, YELLOW); band(L, m0, m1, 0.14, 0.06, YELLOW); }
         for (let k = 1; k < Math.floor(st.l / 2); k++) { dashes(L, m0, m1, k * lw, WHITE); dashes(L, m0, m1, -k * lw, WHITE); }
       }
       if (park) { band(L, m0, m1, w / 2 - park, 0.05, WHITE); band(L, m0, m1, -w / 2 + park, 0.05, WHITE); }
@@ -581,16 +588,17 @@ export class City {
 
   // ---------------------------------------------------------------- parked cars along the kerbs of the wide streets
   _cars() {
-    const Y = this.Y, o = {}, cars = [];
+    const Y = this.Y, o = {}, cars = [], near = this.data.left ? -1 : 1, full = this.data.left ? 0.3 : 0.42;      // (London: on the left, and fewer)
     // mostly white, black, gray and silver, as streets are; a red, a blue, a green or a sand one now and then
     const PAINT = [[0.72, 0.72, 0.71], [0.4, 0.42, 0.44], [0.025, 0.025, 0.028], [0.13, 0.14, 0.155], [0.7, 0.71, 0.72], [0.34, 0.03, 0.03], [0.045, 0.045, 0.05], [0.24, 0.25, 0.265], [0.03, 0.07, 0.17], [0.55, 0.56, 0.57], [0.08, 0.085, 0.095], [0.36, 0.33, 0.27], [0.74, 0.73, 0.69], [0.045, 0.1, 0.085], [0.18, 0.24, 0.31]];
     for (const st of this.data.streets) {
       if (st.q || st.x) continue; const slim = st.w < 12.5; if (slim && !(this.data.narrow && st.w >= 8.4)) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
-      for (const sd of st.o || slim ? [1] : [-1, 1]) for (let s = a; s + 6 < b; s += 6.3) {
-        const h = Math.sin(st.p[0] * 0.129 + st.p[1] * 0.782 + s * 3.77 + sd) * 43758.5453, r = (h - Math.floor(h)) * (slim ? 0.7 : 1); if (r > 0.42) continue;
+      for (const sd of st.o || slim ? [near] : [-1, 1]) for (let s = a; s + 6 < b; s += 6.3) {
+        const h = Math.sin(st.p[0] * 0.129 + st.p[1] * 0.782 + s * 3.77 + sd) * 43758.5453, r = (h - Math.floor(h)) * (slim ? 0.7 : 1); if (r > full) continue;
         const kerb = Math.min(st.w / 2, st.c ? (sd > 0 ? st.c[1] : -st.c[0]) : 99); if (st.c && st.c[1] - st.c[0] < 5.3) continue;      // the real kerb, and room left to pass
+        if (this.data.left) { L.at(s + 2.6, sd * (kerb + 0.6), o); if (!Number.isFinite(this.walkY(o.x, o.z))) continue; }      // (a street mapped as several side by side has a kerb only at its outer edges)
         L.at(s + 2.6, sd * (kerb - 1.15), o); if (this._onRoute(o.x, o.z)) continue;
-        const r2 = r / 0.42; cars.push({ x: o.x, y: Y(o.x, o.z), z: o.z, yaw: Math.atan2(-o.tx * sd, -o.tz * sd), r: r2, paint: PAINT[Math.floor(r2 * 97) % PAINT.length] });
+        const r2 = r / full; cars.push({ x: o.x, y: Y(o.x, o.z), z: o.z, yaw: Math.atan2(-o.tx * sd * near, -o.tz * sd * near), r: r2, paint: PAINT[Math.floor(r2 * 97) % PAINT.length] });
         const two = [-1.25, 1.25].map(q => [o.x + o.tx * q, o.z + o.tz * q]); for (const q of two) this._dot(q[0], q[1], 0.95, Y(o.x, o.z) + 1.7); this.loose.push({ kind: "car", x: o.x, z: o.z, y: Y(o.x, o.z), r: 0.95, h: 1.55, dots: two, car: cars[cars.length - 1] });
       }
     }
@@ -623,7 +631,7 @@ export class City {
         a.computeBoundingSphere(); b.computeBoundingSphere(); this.group.add(a, b);
       } }
     // traffic lights: a mast on the kerb, an arm out over the street, a head on the end of it
-    { const n = D.signals.length / 4, H = 6.3;
+    { const n = D.signals.length / 4, H = D.left ? 3.95 : 6.3;      // (London's stand on the pavement with no arm)
       const pole = new THREE.CylinderGeometry(0.1, 0.15, H + 0.3, 6); pole.translate(0, (H + 0.3) / 2, 0);
       const arm = new THREE.BoxGeometry(1, 0.13, 0.13); arm.translate(0.5, 0, 0);
       const a = inst(pole, dark, n), b = inst(arm, dark, n), c = inst(new THREE.BoxGeometry(0.36, 1.1, 0.34), dark, n);
@@ -632,10 +640,10 @@ export class City {
       this.lights = [0, 1].map(() => [0xff2a1c, 0xffb21c, 0x2ee06a].map(col => { const m = new THREE.MeshBasicMaterial({ color: col }); m.userData.on = new THREE.Color(col); m.userData.off = new THREE.Color(col).multiplyScalar(0.13); this.mats.push(m); return m; }));
       const sets = [[], []];
       for (let i = 0; i < n; i++) {
-        const px = D.signals[i * 4] / 10, pz = D.signals[i * 4 + 1] / 10, hx = D.signals[i * 4 + 2] / 10, hz = D.signals[i * 4 + 3] / 10, y = Y(px, pz) + KERB_Y;
-        const dx = hx - px, dz = hz - pz, l = Math.hypot(dx, dz), ang = Math.atan2(-dz, dx);
+        let hx = D.signals[i * 4 + 2] / 10, hz = D.signals[i * 4 + 3] / 10; const px = D.signals[i * 4] / 10, pz = D.signals[i * 4 + 1] / 10, y = Y(px, pz) + KERB_Y;
+        const dx = hx - px, dz = hz - pz, l = Math.hypot(dx, dz), ang = Math.atan2(-dz, dx); if (D.left) { hx = px + dx / l * 0.3; hz = pz + dz / l * 0.3; }
         M.makeTranslation(px, y, pz); a.setMatrixAt(i, M);
-        Q.setFromAxisAngle(up, ang); M.compose(Pv.set(px, y + H, pz), Q, S.set(l + 0.2, 1, 1)); b.setMatrixAt(i, M);
+        Q.setFromAxisAngle(up, ang); M.compose(Pv.set(px, y + H, pz), Q, S.set(D.left ? 0.3 : l + 0.2, 1, 1)); b.setMatrixAt(i, M);
         M.compose(Pv.set(hx, y + H - 0.62, hz), Q, S.set(1, 1, 1)); c.setMatrixAt(i, M);
         const it = { kind: "signal", x: px, z: pz, y, r: 0.17, h: H, parts: [[a, i], [b, i], [c, i]] }; this.loose.push(it);
         sets[Math.abs(dx) > Math.abs(dz) ? 0 : 1].push([hx, y + H - 0.62, hz, -dz / l, dx / l, it]);

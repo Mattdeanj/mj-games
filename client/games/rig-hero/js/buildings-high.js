@@ -64,6 +64,21 @@ const cityShops = [
   ["FRESH & FAST", "SALADS SOUPS JUICE", "#f4f2ea", "#2c7a3f"],
   ["Larkmoor", "HOTEL & LOBBY BAR", "#101010", "#d8b56a"]
 ];
+// London: a caff, a chippy, a hatter and the rest of the parade; nobody runs these either
+const londonShops = [
+  ["THE TEAPOT CAFF", "FRY UPS ALL DAY", "#16324a", "#f4e7c5"],
+  ["Codfather & Chips", "FRIED FRESH", "#0d5c63", "#ffffff"],
+  ["BROLLY & SON", "UMBRELLAS SINCE RAIN", "#15171c", "#d9b45b"],
+  ["The Gilded Goose", "ALES & PIES", "#3b1410", "#e9c46a"],
+  ["PAPERS", "NEWS SWEETS TRAVEL", "#b3141b", "#ffffff"],
+  ["Pettigrew's", "BOOKS OLD & NEW", "#173d2b", "#f1e3bb"],
+  ["SPICE QUARTER", "CURRY HOUSE", "#5a1e4a", "#ffc857"],
+  ["Marlow & Finch", "TAILORS", "#1c2230", "#e9dfc8"],
+  ["CRUMB BAKERY", "BUNS AT SEVEN", "#e8ddc4", "#7a2e1d"],
+  ["Petal Row", "FLOWERS", "#24533f", "#ffd1dc"],
+  ["CORNER GROCER", "OPEN TILL LATE", "#f2efe4", "#1f6b3a"],
+  ["Thimble Street", "THEATRE BAR", "#7c1224", "#f7e2b0"]
+];
 function lettering(shops, size = 1024) {
   const c = document.createElement("canvas"),
     ctx = c.getContext("2d");
@@ -105,7 +120,7 @@ function lettering(shops, size = 1024) {
 const face = `
 uniform sampler2D brickMap,stoneMap,cementMap,graniteMap,signMap;
 uniform samplerCube street;
-uniform float mirrorOn,dark,sunny,tall;
+uniform float mirrorOn,dark,sunny,tall,london;
 uniform vec3 airLow,airHigh;
 varying vec2 bay;
 varying vec4 kind;
@@ -157,6 +172,7 @@ vec3 front(vec3 tint){
   vec4 texel=s==2?texture2D(brickMap,bay/1.32):ashlar?texture2D(graniteMap,uv):s==5?texture2D(stoneMap,uv):(s==1&&sunny<.5)||s==0?texture2D(graniteMap,uv):texture2D(cementMap,uv);
   relief=texel.a*(s==5?.048:s==2?.018:.012);
   vec3 wall=s==2?texel.rgb*(.55+1.35*tint.r)*mix(vec3(.78,.65,.63),vec3(1.,1.09,1.2),fract(seed*.37)):ashlar?tint*vec3(.95,.90,.82)*(.56+texel.rgb*3.)*(1.-.28*nearWall*max(1.-smoothstep(.0,.03,fract(bay.y/.7)),1.-smoothstep(.0,.015,fract(bay.x/1.4+.5*mod(floor(bay.y/.7),2.))))):s==5?texel.rgb*vec3(.93,1.,1.15):tint*(.58+texel.rgb*(s<2?5.:1.65));
+  if(london>.5&&s==2)wall=mix(vec3(dot(texel.rgb,vec3(.42,.42,.16))),texel.rgb*vec3(.55,1.,1.2),.35)*tint*6.2;      // (stock brick is yellow and grey: the wall's own colour, with the bricks drawn in it)
   if(sunny>.5&&(s==1||s==4)){
     // stucco: painted render, patched and sun-bleached, with rain streaks under the sills
     float old=texture2D(graniteMap,bay/19.+seed*.13).r, coat=texture2D(cementMap,bay/9.+seed*.31).r;
@@ -299,6 +315,8 @@ function blank() {
   return t;
 }
 
+const C_LONDON = (city) => city.data.town === "london";      // (no iron balconies or fire ladders on its fronts)
+
 export class Streets {
   constructor(city, sky) {
     this.city = city;
@@ -317,10 +335,11 @@ export class Streets {
       city.texs.push(t);
       return t;
     };
-    const lite = !city.high, sunny = !!city.data.made, tall = !!city.data.skyline;
+    const lite = !city.high, sunny = !!city.data.made, tall = !!city.data.skyline, london = city.data.town === "london";
     this.awnings = sunny ? [0x1f6f78, 0xb8442c, 0xd9a23c, 0x2f4d7a, 0xe8dcc2, 0x3f7a4e, 0xc96a86] : tall ? [0x1d4a33, 0x6e1d1f, 0x1c2b4b, 0x17181a, 0x8c2a20, 0x2e5a50, 0xb9a77f] : [0x275449, 0x812f28, 0x293752, 0x805334];
     this.lite = lite;
-    const signs = lettering(sunny ? sunnyShops : tall ? cityShops : null, lite ? 512 : 1024);
+    if (london) this.awnings = [0x1d4a33, 0x6e1d1f, 0x1c2b4b, 0x17181a, 0x8a7f63];
+    const signs = lettering(sunny ? sunnyShops : london ? londonShops : tall ? cityShops : null, lite ? 512 : 1024);
     city.texs.push(signs);
     const U = {
       street: SHINE.tex,
@@ -328,6 +347,7 @@ export class Streets {
       dark: { value: city.night },
       sunny: { value: sunny ? 1 : 0 },
       tall: { value: tall ? 1 : 0 },
+      london: { value: london ? 1 : 0 },
       airLow: { value: new T.Color(sky.S.horizon) },
       airHigh: { value: new T.Color(sky.S.zenith) },
       signMap: { value: signs },
@@ -493,7 +513,7 @@ export class Streets {
           B(a - len / 2, 2.37, 0.98, w * 0.9, 0.025, 0.06, 0xe5c999);
           this.ledges.push([X, Z, nx, nz, w * 0.45, 1.02, y + 2.3, y + 2.95]);
         }
-        if (b.o || b.m || i !== Math.floor(n / 2) || !((s === 2 && b.c % 4 === 0) || (s === 4 && b.c % 2))) continue;
+        if (b.o || b.m || C_LONDON(this.city) || i !== Math.floor(n / 2) || !((s === 2 && b.c % 4 === 0) || (s === 4 && b.c % 2))) continue;
         for (let k = 1; k <= 5 && k * dy + 2.7 < H; k++) {
           const u = a - len / 2,
             v = k * dy + 0.62;
@@ -520,7 +540,7 @@ export class Streets {
   }
   furnish(Line) {
     const C = this.city;
-    const kerbClear = C.data.made ? () => true : roadIndex({ streets: C.data.walks.map(({ o }) => ({ p: o.concat(o[0], o[1]), w: 0 })) });
+    const kerbClear = C.data.made || C.data.slabs ? () => true : roadIndex({ streets: C.data.walks.map(({ o }) => ({ p: o.concat(o[0], o[1]), w: 0 })) });
     const blocks = new Map();
     for (const { p, m } of C.data.buildings) {
       if (m > 2.5) continue;
