@@ -30,7 +30,7 @@ import { RIG } from "./rigs.js";
 import { drivable } from "./trip.js";
 import { miles } from "./units.js";
 
-const LOOK = 2, KEPT = p => "rig-hero-still-" + p;      // LOOK: one more each time a picture is drawn differently
+const LOOK = 3, KEPT = p => "rig-hero-still-" + p;      // LOOK: one more each time a picture is drawn differently
 const many = (n, one) => n + " " + one + (n === 1 ? "" : "s");
 
 // ---------------------------------------------------------------- what each menu offers
