@@ -281,7 +281,7 @@ class App {
   _letGo() { this._leaveCamp(); for (const k of Object.keys(this.kept)) { const v = this.kept[k]; this.kept[k] = null; if (v) v.dispose(); } if (this.tripView) { this.tripView.dispose(); this.tripView = null; } }
   // The garage made ready out of sight, while the camp stands on the home screen.
   _shopReady() {
-    if (!this.keeps() || this.kept.shop || document.hidden) return; try { const w = this.menu.clientWidth, h = this.menu.clientHeight, v = this.kept.shop = new GarageView(null, { quality: this.settings.quality, clear: () => [0, 0, w, h] }); v.q = this.settings.quality; v.ahead(RIG[this.save.rig], this.build(), w, h).catch(e => console.warn("The garage was not made ready", e)); } catch (e) { this.kept.shop = null; }
+    if (!this.keeps() || document.hidden) return; const here = this.main.place, k = this.kept.shop, sized = (w, h) => ({ quality: this.settings.quality, clear: () => [0, 0, w, h], place: here }); if (k && k.place === here) return; try { const w = this.menu.clientWidth, h = this.menu.clientHeight, v = k || (this.kept.shop = new GarageView(null, sized(w, h))); v.dress(here); v.q = this.settings.quality; v.ahead(RIG[this.save.rig], this.build(), w, h).catch(e => console.warn("The garage was not made ready", e)); } catch (e) { this.kept.shop = null; }
   }
   // The camp behind the home screen, taken over by the trail map as it stands, or the one kept.
   _leaveCamp() { for (const k of ["campView", "eventView"]) { const v = this[k]; this[k] = null; if (v) v.dispose(); } }
@@ -562,7 +562,7 @@ class App {
       const r = RIG[this.save.rig]; detail.innerHTML = "";
       // the picture is the model itself, as built (garage-view.js); the print shows until it is ready, or stays if there is no WebGL
       img.src = this.rigArt(r); img.alt = r.name;
-      if (view === undefined) { try { const was = onTrail || seat ? null : this._take("shop"); if (was) was.open(pic, free); view = this.shopView = was || new GarageView(pic, { quality: this.settings.quality, clear: free }); view.q = this.settings.quality; if (from) view.enter(from, arrived); } catch (e) { console.error(e); view = this.shopView = null; this.menu.classList.add("shop-still"); arrived(); } }
+      if (view === undefined) { try { const was = onTrail || seat ? null : this._take("shop"), place = this._menuHere(onTrail); if (was) { was.dress(place); was.open(pic, free); } view = this.shopView = was || new GarageView(pic, { quality: this.settings.quality, clear: free, place }); view.q = this.settings.quality; if (from) view.enter(from, arrived); } catch (e) { console.error(e); view = this.shopView = null; this.menu.classList.add("shop-still"); arrived(); } }
       if (view) view.show(r, this.build()).then(ahead);
       detail.append(el("h3", null, r.name), el("div", "sub", r.trim + (r.tracks?.legs || r.tracks?.rotor ? "" : " · " + AXLE_NAMES[r.ax])));
       // every number as the rig left the factory, then what the gear on it adds: the bar carries on in red past where

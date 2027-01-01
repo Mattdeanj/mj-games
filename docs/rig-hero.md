@@ -2387,6 +2387,24 @@ garage getting fitted", and the page where you pick a rig is the lot of the same
   With no WebGL the print stays (`shop-still`). The context is freed when the garage closes.
 - Check: `node client/games/rig-hero/tests/workshop.mjs`. Not seen on a real phone or iPad.
 
+## Each main menu has its own garage (`js/garage-looks.js`; owner, 2027-01-01: "I think different menus need their own garage")
+
+Crawling keeps the off-road workshop. Racing has a pit garage at night with the lane, the other teams' garages and the grandstand out
+front; demolition the shop of a scrapyard at dusk; heists the crew's hideout, with the plan on the wall and a vault door leaning by it.
+
+- **The same in all four:** every rig, its mods, the lift, the engine on its hoist, the camera's places and the building's measures. So a
+  rig is picked and fitted the same way wherever you are, and one saved build goes everywhere. Only what is round it changes, and the panels' colors (`css/menus.css`).
+- **A look** is an object in `LOOKS` (its parts are listed at the top of the file); `new Workshop({ lite, look })` draws it, and none means the
+  off-road one. A new main menu without a look gets the off-road garage.
+- **Which one:** `App._menuHere`, the menu you are in, or in the middle of a drive the menu that owns the map.
+- **One garage is kept, as before**, not four. `GarageView.dress(place)` changes the building round the rig; `App._shopReady` does it out of
+  sight once a menu has settled. The new building asks for its shaders before the old one is let go, since nearly all are the same.
+- **Rigs too big for the door** stand on that garage's own yard: the paddock, the dirt yard, the docks (`yard` of a look).
+- **Cost** beside the off-road one (software browser, Medium, the Bronco out front): 159 to 170 draw calls against 156, 275,000 to about 350,000
+  triangles against 298,000. Pictures 30 to 38 MB against 41; building the room 71 to 94 ms against 114. On Low: 10 to 16 MB against 13.
+- Text on the back wall stands left of its middle, or the lift's post cuts it in two. The signs are 4.6 to 5 m wide: wider goes under the Back key on a phone.
+- Check: `node client/games/rig-hero/tests/garages.mjs`. Pictures: `node tools/rig-hero/garage-shot.mjs OUT race-phone-lot,heist-desk-rig`.
+
 ## The home screen is your camp (`js/home.js`, `js/camp.js`; owner, 2026-12-28)
 
 The owner took all five ideas: your own rig at camp, things in it to tap, one big Drive key, fewer choices, and a camera that goes

@@ -5,11 +5,11 @@ import * as THREE from "../vendor/three.module.min.js";
 import { Bits, drawn } from "./camp.js";
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const PAINT = ["#a33426", "#4a7490", "#c39a34", "#8d897f", "#5b7f57", "#b85d31", "#d6cdb9", "#47586a", "#7f3244", "#9d8d6a"];
+export const PAINT = ["#a33426", "#4a7490", "#c39a34", "#8d897f", "#5b7f57", "#b85d31", "#d6cdb9", "#47586a", "#7f3244", "#9d8d6a"];
 
 // A car that has been through the press: body sides, hood and a roof that has come most of the way down, all of it buckled.
 // Along Z, its underside at y 0. squash: how much of its height is left. Painted parts are left white, for each one's own color.
-function hulk(seed, squash) {
+export function hulk(seed, squash) {
   const r = seeded(seed), L = 4.3, W = 1.72, nz = 18, nx = 5, ny = 5, pos = [], col = [], P = [r() * 9, r() * 9, r() * 9, r() * 9], cab = r() < 0.4 ? 0.22 : 0;
   const roof = z => { const u = z / L + 0.5, a = clamp((u - 0.27) / 0.13, 0, 1), b = clamp((0.86 + cab - u) / 0.13, 0, 1), k = Math.min(a, b); return 0.86 + 0.56 * k * k * (3 - 2 * k); };
   const at = (u, v, z) => {      // u across -1..1, v up 0..1
