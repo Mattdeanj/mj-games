@@ -4,12 +4,15 @@
 //   key     the map's id, data/<id>                      room    the id of its room for friends, same ground (k99 downward; a number of its own)
 //   name    what it is called                            dept    what its police cars say (made up)      style  "east": the police livery of Boston
 //   short   under its name on a small key                sub     a few words about its streets
+//   pay     how much more a job brings there       run     how much of the way to the far end of town the safe houses are, where that is a long way
+//   hide    how much longer they look for you (owner, 2027-01-01: "the bigger cities should have the further away hideouts ... you can get more
+//           money from those bigger cities with the bigger banks, but you have a much further way to drive with the police on your tail")
 // Taken: k22 and k95 for New York.
 export const CITIES = {
-  k20: { name: "Salt Lake City", room: "k97", dept: "WASATCH METRO", short: "room to run", sub: "wide streets, room to run" },
-  k21: { name: "Boston", room: "k96", dept: "HARBOR DISTRICT", style: "east", short: "tight corners", sub: "narrow streets, tight corners" },
-  k22: { name: "New York", room: "k95", dept: "HUDSON METRO", style: "east", short: "crowds and towers", sub: "long avenues, one-way side streets, a park to cut through" },
-  k23: { name: "Los Angeles", room: "k94", dept: "PACIFIC DIVISION", short: "long boulevards", sub: "long boulevards, a pier, a river bed" }
+  k20: { name: "Salt Lake City", room: "k97", dept: "WASATCH METRO", short: "room to run", sub: "wide streets, room to run", pay: 1.2 },
+  k21: { name: "Boston", room: "k96", dept: "HARBOR DISTRICT", style: "east", short: "tight corners", sub: "narrow streets, tight corners", pay: 1 },
+  k22: { name: "New York", room: "k95", dept: "HUDSON METRO", style: "east", short: "crowds and towers", sub: "bigger banks, and a long way out through the avenues", pay: 1.8, run: 0.84, hide: 1.25 },
+  k23: { name: "Los Angeles", room: "k94", dept: "PACIFIC DIVISION", short: "long boulevards", sub: "the biggest money, and the longest way to the safe house", pay: 2, run: 0.84, hide: 1.25 }
 };
 // the rooms: { id of the room: [id of the map, what the room is called] }
 export const HEISTS = Object.fromEntries(Object.entries(CITIES).map(([id, c]) => [c.room, [id, "Heist in " + c.name]]));

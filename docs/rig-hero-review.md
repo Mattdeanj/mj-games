@@ -791,3 +791,10 @@ Fixed:
 
 Known: memory on Medium at phone size is about 630 MB in New York and 547 in Los Angeles, against 417 in Salt Lake City.
 No real phone tried.
+
+### Second version the same evening (`c23a3447`, PR 210): heat 1 to 5, play, watch or skip, and bigger cities
+
+Read in full, nothing to mend. Online heists, the inside job, the moments, the simulated chases, the heist's screens and its
+layouts pass on the joined head. With it: the first tap after the page opens is no longer dropped (`js/menu-parts.js`).
+For the owner: prison and tram jobs in New York and Los Angeles are hard on Medium; a stand-in driver did not get away
+in four tries.
