@@ -786,7 +786,7 @@ export class Vehicle {
     // The right mode for soft ground also holds the throttle, as Mud, Sand and Snow modes do in a real rig: the tyres may
     // turn a little faster than the ground, enough to clear the tread, and no more. Free to spin they dig their own hole.
     const hold = matched && this.kit.tcs && this.mode !== "rock" ? MODE_SPIN : Infinity;
-    if (!this.kit.tcs) tbr = 1;      // no traction control: an open axle pulls only as hard as its lighter tyre
+    if (!this.kit.tcs && !this.spool) tbr = 1;      // no traction control: an open axle pulls only as hard as its lighter tyre
     if (this.lsd) tbr = Math.max(tbr, 2.8);
     if (this.kit.tv) tbr = Math.max(tbr, 4.5);      // a motor for each wheel sends the torque to the tyre with grip
     if (this.crawl && crawlOk) tbr = Math.max(tbr, 4.5);

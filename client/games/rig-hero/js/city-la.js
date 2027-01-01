@@ -102,11 +102,11 @@ function datePalm(seed, near) {
 
 export class LosAngeles {
   constructor(city, Line) {
-    this.city = city; this.Line = Line; this.t = 0; this.D = city.data; this.m = city.data.made; this.glow = []; this.turn = []; const Y = this.Y = city.Y;
+    this.city = city; this.Line = Line; this.t = 0; this.D = city.data; this.m = city.data.made; this.glow = []; this.turn = []; this.tops = []; const Y = this.Y = city.Y;
     this.matte = this._mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide })); this.shiny = this._mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.45, side: THREE.DoubleSide }));
     this.lit = this._mat(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     this.K = new Map(); this.S = new Sheet(city.low ? 1024 : 2048);
-    this._palms(); this._river(); this._beach(); this._pier(); this._hollywood(); this._downtown(); this._sign(); this._signs(); this._stars(); this._beyond();
+    this._palms(); this._river(); this._beach(); this._pier(); this._hollywood(); this._downtown(); this._sign(); this._signs(); this._stars(); this._beyond(); this._stays();
     for (const [k, K] of this.K) { const [, kind] = k.split("|"); if (K.p.length) city._add(K.geometry(), this[kind], kind !== "lit"); } this.K = null; this._sheet();
     this.hour(city.night);
   }
@@ -134,7 +134,7 @@ export class LosAngeles {
         const m = L.length / 2; if (!m) return; const a = new THREE.InstancedMesh(shapes[v], mat, m), b = new THREE.InstancedMesh(plain[v], mat, m);
         for (let i = 0; i < m; i++) {
           const x = L[i * 2], z = L[i * 2 + 1], r1 = hash(x + 3, z), r2 = hash(x, z + 9), y = this.Y(x, z) - 0.05, tall = v === 2 ? 0.85 + 0.35 * r1 : x < AX(600) ? 0.5 + 0.35 * r1 : 0.62 + 0.55 * r1, w = v === 2 ? tall : 0.95 + 0.25 * r2, t = 0.85 + 0.3 * r2;
-          Q.setFromAxisAngle(up, r1 * TAU); M.compose(P.set(x, y, z), Q, S.set(w, tall, w)); a.setMatrixAt(i, M); b.setMatrixAt(i, M); a.setColorAt(i, col.setRGB(t, t * (0.96 + 0.06 * r1), t * 0.95)); b.setColorAt(i, col); C._dot(x, z, v === 2 ? 0.5 : 0.3, y + 5);
+          Q.setFromAxisAngle(up, r1 * TAU); M.compose(P.set(x, y, z), Q, S.set(w, tall, w)); a.setMatrixAt(i, M); b.setMatrixAt(i, M); a.setColorAt(i, col.setRGB(t, t * (0.96 + 0.06 * r1), t * 0.95)); b.setColorAt(i, col); C._dot(x, z, v === 2 ? 0.5 : 0.3, y + 5); C.loose.push({ kind: "tree", x, z, y, r: v === 2 ? 0.5 : 0.3, h: (v === 2 ? 9 : 20) * tall, parts: [[a, i], [b, i]] });
         }
         for (const q of [a, b]) { q.computeBoundingSphere(); q.castShadow = !C.low; C.group.add(q); } a.visible = false; grove.near.push(a); grove.far.push(b);
       });
@@ -328,12 +328,12 @@ export class LosAngeles {
   _signs() {
     const S = this.S, C = this.city, K = this.kit("signs"), Y = this.Y;
     // [what, tall picture, on the map: x, y; the side of the street it stands on (+1 north), foot above the pavement, height]
-    for (const [t, bg, fg, ed, vx, vy, s, h] of [["PANTAGES", "#3a1230", "#ffd66b", "#fff1b8", 1634, 2299, 1, 13], ["EL CAPITAN", "#12305c", "#ffe9b0", "#ffcf4d", 322, 2266, -1, 13], ["EGYPTIAN", "#5a2a0c", "#ffd27a", "#ffe7a8", 612, 2267, -1, 11], ["WARNER", "#5c1212", "#ffe9c8", "#ffcf4d", 1172, 2300, 1, 11], ["VINE", "#0d3b3b", "#9ff3e6", "#dffcf6", 1515, 2299, 1, 9]]) { const r = S.put(100, 400, blade(t, bg, fg, ed)), x = AX(vx), z = AZ(vy), y = Y(x, z) + 5, d = -s * 1.4; K.box(x, y + h / 2, z + d, 0.5, h + 0.3, 2.3, lin(bg)); for (const q of [-1, 1]) S.face(r, x + q * 0.28, y + h / 2, z + d, q * Math.PI / 2, 2.2, h); }
+    for (const [t, bg, fg, ed, vx, vy, s, h] of [["PANTAGES", "#3a1230", "#ffd66b", "#fff1b8", 1634, 2299, 1, 13], ["EL CAPITAN", "#12305c", "#ffe9b0", "#ffcf4d", 322, 2266, -1, 13], ["EGYPTIAN", "#5a2a0c", "#ffd27a", "#ffe7a8", 612, 2267, -1, 11], ["WARNER", "#5c1212", "#ffe9c8", "#ffcf4d", 1172, 2300, 1, 11], ["VINE", "#0d3b3b", "#9ff3e6", "#dffcf6", 1515, 2299, 1, 9]]) { const r = S.put(100, 400, blade(t, bg, fg, ed)), x = AX(vx), z = AZ(vy), y = Y(x, z) + 5, d = -s * 1.4; this.tops.push([x, z]); K.box(x, y + h / 2, z + d, 0.5, h + 0.3, 2.3, lin(bg)); for (const q of [-1, 1]) S.face(r, x + q * 0.28, y + h / 2, z + d, q * Math.PI / 2, 2.2, h); }
     // letters on the roofs, on frames
-    const roof = (t, col, vx, vy, up, w, h, yaw) => { const r = S.put(512, 96, neon(t, col)), x = AX(vx), z = AZ(vy), y = Y(x, z) + up; S.face(r, x, y + 1.6 + h / 2, z, yaw, w, h, true); const cs = Math.cos(yaw), sn = Math.sin(yaw); for (let i = 0; i <= 6; i++) { const a = (i / 6 - 0.5) * w; K.bar([x + cs * a - sn * 0.2, y, z - sn * a - cs * 0.2], [x + cs * a - sn * 0.2, y + 1.6 + h, z - sn * a - cs * 0.2], 0.07, DARK, 4); } for (const q of [1.6, 1.6 + h]) K.bar([x - cs * w / 2, y + q, z + sn * w / 2], [x + cs * w / 2, y + q, z - sn * w / 2], 0.07, DARK, 4); };
+    const roof = (t, col, vx, vy, up, w, h, yaw) => { const r = S.put(512, 96, neon(t, col)), x = AX(vx), z = AZ(vy), y = Y(x, z) + up; this.tops.push([x, z]); S.face(r, x, y + 1.6 + h / 2, z, yaw, w, h, true); const cs = Math.cos(yaw), sn = Math.sin(yaw); for (let i = 0; i <= 6; i++) { const a = (i / 6 - 0.5) * w; K.bar([x + cs * a - sn * 0.2, y, z - sn * a - cs * 0.2], [x + cs * a - sn * 0.2, y + 1.6 + h, z - sn * a - cs * 0.2], 0.07, DARK, 4); } for (const q of [1.6, 1.6 + h]) K.bar([x - cs * w / 2, y + q, z + sn * w / 2], [x + cs * w / 2, y + q, z - sn * w / 2], 0.07, DARK, 4); };
     roof("Hollywood Roosevelt", "#ff4636", 113, 2226, 55.8, 34, 5.6, Math.PI); roof("The Broadway Hollywood", "#ff5a3c", 1494, 2256, 48.7, 30, 5, 0); roof("Knickerbocker", "#ff3f5e", 1432, 2362, 39.1, 24, 4.4, 0); roof("The Georgian", "#4fd7ff", 750, 1003, 32.7, 15, 2.8, -Math.PI / 2); roof("Hotel Shangri-La", "#ff74b8", 750, 1253, 26.3, 17, 2.9, -Math.PI / 2); roof("Eastern", "#5af0d0", 2669, 712, 57.8, 20, 4, 0); roof("Biltmore Hotel", "#ffb347", 2400, 1400, 45, 26, 4.4, 0);
     // billboards along Sunset and the freeways: nothing that exists
-    const ads = [["RIG HERO", "ANY ROAD. ANY RIG.", "#1d2f4f", "#e0752a", "#fff6e0"], ["MUD, STEEL & GLORY", "THE BOARD IS SET", "#3b2414", "#a8622a", "#ffe9c4"], ["HEIST", "ONE CITY. ONE NIGHT.", "#08090d", "#7d0f1c", "#ffffff"], ["SUN ALL YEAR", "KEEP IT RUBBER SIDE DOWN", "#ff8a3c", "#e8387c", "#fff8e8"], ["37 INCH TIRES", "YES, FOR THE CITY", "#123c34", "#5aa83a", "#f6ffe8"], ["DETECTIVE QUILL", "HE ALWAYS CALLS BACK", "#20242c", "#4f6b8a", "#ffe08a"]].map(a => S.put(600, 180, poster(...a)));
+    const ads = [["RIG HERO", "ANY ROAD. ANY RIG.", "#1d2f4f", "#e0752a", "#fff6e0"], ["MUD, STEEL & GLORY", "THE BOARD IS SET", "#3b2414", "#a8622a", "#ffe9c4"], ["HEIST", "ONE CITY. ONE NIGHT.", "#08090d", "#7d0f1c", "#ffffff"], ["SUN ALL YEAR", "KEEP IT RUBBER SIDE DOWN", "#ff8a3c", "#e8387c", "#fff8e8"], ["37 INCH TIRES", "YES, FOR THE CITY", "#123c34", "#5aa83a", "#f6ffe8"], ["DETECTIVE QUILL", "SHE ALWAYS CALLS BACK", "#20242c", "#4f6b8a", "#ffe08a"]].map(a => S.put(600, 180, poster(...a)));
     const board = (vx, vy, yaw, i, up = 9, w = 14.6, h = 4.8) => { const x = AX(vx), z = AZ(vy), y = Y(x, z); K.cyl(x, y - 0.3, z, 0.42, 0.36, up, lin("#5b5e60"), 8); K.box(x, y + up + h / 2, z, w + 0.5, h + 0.5, 0.5, DARK, yaw); K.box(x + Math.sin(yaw) * 0.7, y + up - 0.35, z + Math.cos(yaw) * 0.7, w, 0.1, 1.3, STEEL, yaw); S.face(ads[i % ads.length], x + Math.sin(yaw) * 0.3, y + up + h / 2, z + Math.cos(yaw) * 0.3, yaw, w, h); S.face(ads[(i + 3) % ads.length], x - Math.sin(yaw) * 0.3, y + up + h / 2, z - Math.cos(yaw) * 0.3, yaw + Math.PI, w, h); C._dot(x, z, 0.5, y + up); };
     this._spots((x, z, yaw, i) => board(x, z, yaw, i));
     // green signs over the freeways: [x, y on the map, which way the road runs, what the two sides say]
@@ -373,6 +373,13 @@ export class LosAngeles {
     const cells = new Map(); for (const q of at) { const k = Math.floor(q[0] / 400) * 100 + Math.floor(q[2] / 400); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(q); }
     const g = K.geometry(), mat = this._mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), A = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0); C.geos.push(g);
     for (const c of cells.values()) { const m = new THREE.InstancedMesh(g, mat, c.length); c.forEach((q, i) => m.setMatrixAt(i, M.compose(A.set(q[0], q[1], q[2]), Q.setFromAxisAngle(up, q[3]), one))); m.computeBoundingSphere(); m.receiveShadow = true; C.group.add(m); } this.starred = at.length;
+  }
+
+  // What has a crown, a sign or a front of its own built onto it takes holes from a weapon and stays up (js/ruin.js), or that would be left hanging in the air.
+  _stays() {
+    const L = this.city.blocks, inside = (o, x, z) => { let hit = false; for (let i = 0, j = o.X.length - 1; i < o.X.length; j = i++) if (o.Z[i] > z !== o.Z[j] > z && x < o.X[i] + (z - o.Z[i]) * (o.X[j] - o.X[i]) / (o.Z[j] - o.Z[i])) hit = !hit; return hit; };
+    const near = (o, x, z) => x > o.x0 - 7 && x < o.x1 + 7 && z > o.z0 - 7 && z < o.z1 + 7; for (const o of L) if (o.b.k || this.tops.some(q => near(o, q[0], q[1]))) o.keep = true;
+    const set = L.filter(o => o.keep); for (const o of L) if (!o.keep && set.some(q => near(o, q.cx, q.cz) && inside(o, q.cx, q.cz) || near(q, o.cx, o.cz) && inside(q, o.cx, o.cz))) o.keep = true;
   }
 
   // ---------------------------------------------------------------- the town that runs on past the edge of the map: low blocks, to the hills and to the south
