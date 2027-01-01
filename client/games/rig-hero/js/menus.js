@@ -61,7 +61,8 @@ function heists(app) {
     drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === H.city)), kicker: best ? "Your best: " + money(best.gold) : "Up to " + money(mostOf(H.job, H.level)), name: j.name, sub: CITIES[H.city].name + " · " + POLICE_LEVELS[H.level].name.toLowerCase() + " · " + DOORS[H.plan.door].name.toLowerCase(), go: "Go", fn: () => start(app) },
     spots: [["board", "Jobs", j.name, () => jobs(app)], ["plan", "Plan it", "Ways in, ways out, gadgets, crew", () => plan(app)], ["wanted", "Wanted", n ? n + " of " + Object.keys(CITIES).length * Object.keys(JOBS).length + " jobs done" : "Nobody knows you yet", () => wallScreen(app)], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("heist", () => app.home())],
       ["friends", "Friends", "One crew, or cops and robbers", () => friendsScreen(app)]],
-    more: [...towns.map(([id, c]) => to(id, "Cruise " + c.name)), ...towns.map(([id, c]) => race(id, c.name))], moreName: "More to do in town"
+    more: [...towns.map(([id, c]) => to(id, "Cruise " + c.name)), ...towns.map(([id, c]) => race(id, c.name)),
+      ["hunted", "Hunted", "Night in the Amazon, with a T-Rex after you", () => app.huntScreen()]], moreName: "More ways to play"
   };
 }
 
