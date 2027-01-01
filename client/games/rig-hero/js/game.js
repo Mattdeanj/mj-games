@@ -1,5 +1,6 @@
 import { sportsBank, warmSports } from "./sports-six.js";
 import { SlingPlay } from "./sling-play.js";
+import { RangerPlay } from "./ranger-play.js";
 // One run of one trail: loads the ground, puts the rig at the trailhead, runs the physics and the rules.
 import { BrakeHelp } from "./brake-line.js";
 import { AID_MODES, draftOf } from "./road.js";
@@ -60,6 +61,7 @@ import { Antarctica } from "./antarctica.js";
 import { City } from "./city.js";
 import { Drag } from "./drag.js";
 import { Arena, rearSteerKey } from "./arena.js";
+import { gunLabel, extras } from "./pad-map.js";
 import { Derby } from "./derby.js";
 import { ceiling } from "./derby-core.js";
 import { Brawl, CALL } from "./brawl.js";
@@ -91,6 +93,8 @@ import { RoadMap } from "./road-map.js";
 import { Walls } from "./walls.js";
 import { Jungle } from "./jungle.js";
 import { rigStats } from "./stats.js";
+import { INDEX } from "./indexes.js";
+import { menuOf } from "./menu-parts.js";
 import { Kid } from "./kid-ui.js";
 const DRY_LIGHT = ["slickrock", "desert"];      // pale rock and sand (and a city's concrete) throw the light back: the brighter sun of High would bleach them
 import { Regroup, ReadyCheck } from "./together.js";
@@ -259,7 +263,7 @@ export class Game {
     this.amb = this.sound.amb = new Ambience(this);      // birds, wind, a town: what is heard when the engine idles
     this.night = new Night(this);                          // night is the driver's choice (Night in the menu, or 0): js/night.js
     this.hud = new Hud(this.app.hudEl, this); leanHud(this.hud);
-    if(this.rig.slinger)this.sling=new SlingPlay(this);
+    if(this.rig.slinger)this.sling=this.rig.ranger?new RangerPlay(this):new SlingPlay(this);
     if ((meta.paved && (meta.paved.road || meta.paved.speedway)) || meta.places) this.map = new RoadMap(this);      // a road has the fast-travel map (the Map key), like the cities and the Playground
     if (this.world.meta.paved && this.world.meta.paved.rally && !this.cruise) { this.rally = new Rally(this); this.rally.ui(); }      // a rally stage is its own event: a counted start, pace notes, splits (js/rally.js)
     if (this.drag) this.drag.ui();
@@ -418,7 +422,7 @@ export class Game {
     else if (this.jobs) this.hud.flash(this.net ? "Recovery jobs together" : "Recovery jobs", m.name + " · " + this.jobs.list.length + (this.jobs.list.length > 1 ? " rigs to pull out" : " rig to pull out"));
     else if (this.derby) { if (!this.net) this.hud.flash("Demolition derby", this.derby.slogan); }
     else this.hud.flash(m.name, m.arena ? "Ramps, crush cars and a freestyle clock" : this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
-    const P = this.app.seat && this.input.pads; this.hud.tip(this.sling ? this.input.pads?.connected ? "Take turns with LT and RT to swing, look up to climb. Hold both and release to launch. A jumps, held in the air it dives. Let go of the stick by a ledge to perch. X punches." : this.hud.fingers ? "Take turns with L and R to swing, swipe to look up and climb. Jump mid-swing to leap, hold it to dive. Let go of the stick by a ledge to perch. Hold both, then release to launch." : "WASD · Q/E in turn to swing, look up to climb · Hold both and release to launch · Space jump, hold it in the air to dive · Let go of the keys by a ledge to perch · X punch" : this.rig.beast ? this.hunt.tip(P && P.connected ? P : null, !matchMedia("(pointer: coarse)").matches) : this.veh.tool && !this.rig.morph ? this.digs.tip(P && P.connected ? P : null, !matchMedia("(pointer: coarse)").matches) : P && P.connected ? this.flies ? this._flyTip(P) : this.walks ? this._walkTip(P) : P.label("gas") + " is gas, " + P.label("brake") + " brakes and reverses. Hold " + P.label("rig") + " for the rest of the rig's controls." : matchMedia("(pointer: coarse)").matches ? this.flies ? this._flyTip() : this.walks ? this._walkTip() : this.rig.cannon ? "Steer left, pedals right. Hold the brake to reverse. Drag the view to aim, then tap Cannon or Guns." : "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : this.flies ? this._flyTip(null, true) : this.walks ? this._walkTip(null, true) : "W A S D or the arrow keys to drive. Hold S to reverse. " + (this.rig.cannon ? "Drag the view to aim, F to fire." : "The rig's controls are bottom left."), 8);
+    const P = (this.app.seat || document.body.classList.contains("pad")) && this.input.pads; this.hud.tip(this.rig.ranger ? this.input.pads?.connected ? (q => "Left stick runs. " + q("handbrake") + " jumps, press it again in the air to fly, hold it to climb. " + q("special") + " comes down. " + q("brake") + " boosts, " + q("gas") + " or " + q("up") + " fires the laser.")(a => this.input.pads.label(a)) : this.hud.fingers ? "Full stick sprints. Tap Jump, then tap it again in the air to fly. Hold Up and Down for height, tap Boost to go fast. Hold Laser to shoot, and slide on it to aim." : "WASD runs, Shift sprints. Space jumps, press it again in the air to fly. Space or E up, Q down, Shift to boost. F or the mouse button fires. Drag the view to aim." : this.sling ? this.input.pads?.connected ? (q => "Take turns with " + q("brake") + " and " + q("gas") + " to swing, look up to climb. Hold both and release to launch. " + q("handbrake") + " jumps, held in the air it dives. Let go of the stick by a ledge to perch. " + q("winch") + " punches.")(a => this.input.pads.label(a)) : this.hud.fingers ? "Take turns with L and R to swing, swipe to look up and climb. Jump mid-swing to leap, hold it to dive. Let go of the stick by a ledge to perch. Hold both, then release to launch." : "WASD · Q/E in turn to swing, look up to climb · Hold both and release to launch · Space jump, hold it in the air to dive · Let go of the keys by a ledge to perch · X punch" : this.rig.beast ? this.hunt.tip(P && P.connected ? P : null, !matchMedia("(pointer: coarse)").matches) : this.veh.tool && !this.rig.morph ? this.digs.tip(P && P.connected ? P : null, !matchMedia("(pointer: coarse)").matches) : P && P.connected ? this.flies ? this._flyTip(P) : this.walks ? this._walkTip(P) : P.label("gas") + " is gas, " + P.label("brake") + " brakes and reverses. " + extras(this, P).map(([b, n]) => b + " " + n + ". ").join("") + "Hold " + P.label("rig") + " for the rest of the rig's controls." : matchMedia("(pointer: coarse)").matches ? this.flies ? this._flyTip() : this.walks ? this._walkTip() : this.rig.cannon ? "Steer left, pedals right. Hold the brake to reverse. Drag the view to aim, then tap Cannon or Guns." : "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : this.flies ? this._flyTip(null, true) : this.walks ? this._walkTip(null, true) : "W A S D or the arrow keys to drive. Hold S to reverse. " + (this.rig.cannon ? "Drag the view to aim, F to fire." : "The rig's controls are bottom left."), 8);
     if (this.rally) this.rally.greet();
     requestAnimationFrame(this._frame);
   }
@@ -473,7 +477,7 @@ export class Game {
     // brake help (Settings, off unless asked for): on a paved road it lifts and brakes for a bend the rig is too fast for (brake-line.js)
     if (!this.sling && this.settings.brakeHelp && !inp.go && w.meta.paved && !this.drag && !this.done && !(this.busy > 0) && !v.winch && !v.strap && !v.strap2 && !(G && G.flying) && !(this.race && this.race.holding) && !(this.rally && this.rally.holding)) {
       const b = this.brakeHelp || (this.brakeHelp = new BrakeHelp(w)); this.inp = inp = b.step(dt, inp, v, this.s, this.offRoad || 0, w.halfAt(Math.max(0, Math.min(w.px.length - 1, this.pi | 0)))); }
-    if(this.sling && inp.sling && (inp.way?.x || inp.way?.y || inp.sling.left || inp.sling.right || inp.sling.jump || inp.sling.dodge))this.started=true;
+    if(this.sling && inp.sling && (inp.way?.x || inp.way?.y || inp.sling.left || inp.sling.right || inp.sling.jump || inp.sling.dodge || this.sling.firing))this.started=true;
     if (!this.started && (Math.abs(inp.drive) > 0.05)) { this.started = true; this.sound.start(this.engineNow()); }
     if (this.started && !this.done && !brawl && !this.cruise) this.clock += dt;
     this.acc += dt; let steps = 0;
@@ -482,7 +486,7 @@ export class Game {
       if (this.net) v.push = null;
       if (w.cross) w.cross.update(1 / 60, this._riders());
       v.step(1 / 60, inp);
-      this.sling?.combat.step(1/60,inp.sling,this.derby,this.heist||this.hunted||this);
+      this.sling?.combat.step(1/60,inp.sling?.hands||inp.sling,this.derby,this.heist?this.heist.sling:this.hunted||this);
       if (this.net) { for (const r of this.rigs()) { const note = r.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } } }
       else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { if (/strap/.test(note)) this.hud.say(note, 3); else this.hud.news(note, 3); this.hud.sync(); } }
       this.digs.step(1 / 60); this.hunt.step();
@@ -1176,7 +1180,7 @@ export class Game {
     this.hud.say("You are with " + c.name + ", part way down the trail. This run will not count as a time.", 5);
   }
   // A rig on legs, in its own driver's hands: one stick for the way it goes, and one that aims.
-  _walkTip(P, keys) { return P ? "Left stick walks any way you push it, right stick aims. " + P.label("down") + " green lasers, " + P.label("up") + " heavy laser, " + P.label("gas") + " grenades." : keys ? "W A S D walks, any direction. The arrow keys or a drag aim. F heavy laser, R green lasers, B grenades." : "Left stick walks any way you push it. The right one aims, or drag the screen."; }
+  _walkTip(P, keys) { return P ? "Left stick walks any way you push it, right stick aims. " + gunLabel(this, P, 0) + " heavy laser, " + gunLabel(this, P, 1) + " green lasers, " + gunLabel(this, P, 2) + " grenades." : keys ? "W A S D walks, any direction. The arrow keys or a drag aim. F heavy laser, R green lasers, B grenades." : "Left stick walks any way you push it. The right one aims, or drag the screen."; }
   engineNow() { return engineOf(this.rig, this.gear); }
   get walks() { return !!(this.rig.tracks && this.rig.tracks.legs) && !this.kid; }
   // The view stays where its driver points it, and the rig goes its own way under it: the walker, the excavator, the helicopter.
@@ -1261,7 +1265,7 @@ export class Game {
   _tilt(V) { return V.pitch + (V.pitch < 0.6 ? this.rig.high || 0 : 0); }
   // Turn and tilt the view: yaw + to the right, pitch + down. A view that circles the rig cannot tilt below the ground line or past straight down.
   _look_by(yaw, pitch) {
-    if (this.aim) return this.aimer.stick(yaw, pitch);
+    if (this.aim) return this.aimer.stick(yaw, pitch); if (this.sling && this.sling.look) return this.sling.look(yaw, pitch);
     const V = VIEWS[this.cam]; if (!V.orbit && !V.look) return;
     const was = this.camPitch; this._swung = (this._swung || 0) + yaw;
     this.orbit += yaw; while (this.orbit > Math.PI) this.orbit -= 2 * Math.PI; while (this.orbit < -Math.PI) this.orbit += 2 * Math.PI;
@@ -1299,7 +1303,7 @@ export class Game {
     if (this.race && this.race.on) this.race.crossed();
     let splits = null;
     if (this.world.sections && !this.drag && !this.rally) { const n = this.world.sections.length; this._split(n - 1); const sp = this.splits; let ok = sp.length === n; for (let k = 0; k < n; k++) if (!(sp[k] >= 0)) ok = false; if (ok) splits = sp.map(x => Math.round(x * 10) / 10); }
-    this.result = { heist: this.heist ? this.heist.result() : null, hunted: this.hunted ? this.hunted.result() : null, jobs: this.jobs ? this.jobs.result() : null, race: this.race && this.race.state === "over" ? this.race.result() : null, trail: this.trailId, rig: this.rig.id, ci: this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, kid: !!this.kidRun, time: this.clock, resets: this.resets, length: this.world.startS ? this.world.finishS - this.world.startS : this.world.length, obstacles: this.world.obstacles.length, score: this.scoring() ? this.card.total() : null, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length, splits, rally: this.rally ? this.rally.result() : null };
+    this.result = { heist: this.heist ? this.heist.result() : null, hunted: this.hunted ? this.hunted.result() : null, jobs: this.jobs ? this.jobs.result() : null, race: this.race && this.race.state === "over" ? this.race.result() : null, trail: this.trailId, rig: this.rig.id, ci: menuOf(this.trailId) === "race" ? INDEX.race.stats(this.rig, [...this.gear]).score : this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, kid: !!this.kidRun, time: this.clock, resets: this.resets, length: this.world.startS ? this.world.finishS - this.world.startS : this.world.length, obstacles: this.world.obstacles.length, score: this.scoring() ? this.card.total() : null, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length, splits, rally: this.rally ? this.rally.result() : null };
     if (this.net && !this.jobs && !this.raceSetup) this.net.event("finish", { n: [Math.round(this.clock), this.skipped ? 1 : 0] });
     const r = this.result; setTimeout(() => { if (this.done && this.result === r && !this.gone) this.app.finished(r); }, 1600);      // (not when a new race or the next trail has begun by then)
   }
@@ -1400,7 +1404,8 @@ export class Game {
       // in the derby's small pit the camera stays inside the wall: it comes in and keeps its height, never into the seats. (Before the ground is
       // looked at: that goes up past the wall, and with a rig backed up to it the view was thrown 10 m up, looking down at the bonnet.)
       const wx = tx, wy = ty, wz = tz, tight = S && S.armed; let near = 1;
-      if (this.derby) { let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > (this.flies && v.tracks.clear > 2 ? 4 : -0.4)) u -= 0.02;      // (from up there it may stand over the wall)
+      if (this.derby) { const gate = this.derby.yard && this.derby.yard.id === "coliseum";      // (its two gates stand out from the wall, and a low view of a horse was inside the stone over one)
+        let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > (this.flies && v.tracks.clear > 2 ? 4 : gate && Math.abs(p[2] + (tz - p[2]) * u) < 6.5 ? -1.35 : -0.4)) u -= 0.02;      // (from up there it may stand over the wall)
         if (u < 1) { near = u; ty += (1 - u) * dist * 0.2; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; } }
       // keep the ground from getting between the camera and the rig
       let lift = 0;

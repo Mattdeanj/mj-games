@@ -5,7 +5,14 @@
 // `tail`, `spine`: the bones of the back from the hips out; each one carries the skin from its own joint to the next. `tip`, `nose`: where the two ends are.
 // `legs`, `arms`: the right one, hip to toe; the left is its mirror image (x turned round, L for R).
 // `gape`: how far open the jaw is sculpted, rad. `at`: where the middle of the mass is, ahead of the hips (the physics' own z = 0).
+import { RIDERS } from "./rider-data.js";
+
 const mirror = q => { const o = { ...q }; for (const k in q) if (k.endsWith("R")) o[k.slice(0, -1) + "L"] = [-q[k][0], q[k][1], q[k][2]]; return o; };
+
+// The giants are sculpted at the size of an ordinary animal and grown `k` times: every joint and every length of the pose with them. `sketch` is the small one
+// (tools/rig-hero/beasts/ works in it), `grow` is k. What is in `real` is in metres of the grown animal already.
+const grown = (B, k) => { const up = a => a.map(v => v * k), P = { ...B.pose }; for (const n of ["stride", "sway", "clear", "snout", "thick"]) P[n] *= k; if (P.swim) P.swim = { ...P.swim, up: P.swim.up * k, back: P.swim.back * k, amp: P.swim.amp * k };
+  return { ...B, ...B.real, pose: P, sketch: B, grow: k, size: B.size, joints: Object.fromEntries(Object.entries(B.joints).map(([n, a]) => [n, up(a)])), tip: up(B.tip), nose: up(B.nose), ends: B.ends.map(up), at: B.at * k, hide: { ...B.hide, size: B.hide.size * k * 0.6, relief: B.hide.relief * k * 0.6 } }; };
 
 export const BEASTS = {
   // Tyrannosaurus rex: 11.5 m, 3 m at the hips, 8.8 t. Proportions after FMNH PR 2081 (thigh, shin and long foot of a runner's build, forearms a
@@ -102,5 +109,55 @@ export const BEASTS = {
       { id: "tail", name: "Tail", code: "KeyB", title: "Slap whoever is behind or beside you with the tail", T: 0.85, hit: [0.3, 0.64], wait: 2.2, power: 0.75 },
       { id: "roar", dull: true, name: "Bellow", code: "KeyG", title: "Bellow: the computer's drivers flinch, and for a while your bite is stronger", T: 2.2, hit: [0.3, 0.3], wait: 13, r: 20 }
     ]
-  }
+  },
+  // ---- The giants (the owner, 2027-01-01, asked for a giant ape and a giant sea monster). Both are this game's own animals, with their own names, shapes, colours and voices, and are to
+  // stay so: nothing of any film's monsters goes into them.
+  // Tamarack: a mountain ape as tall as a three-storey house, in a coat the gold of a larch in autumn, slate skinned, with broad cheek pads and slabs of its own mountain grown into its back.
+  // It walks on its knuckles, and rears up to use its hands.
+  "tamarack": grown({
+    size: 2.2,
+    joints: mirror({
+      pelvis: [0, 0.92, 0.44], spine1: [0, 1.02, 0.2], chest: [0, 1.2, -0.14], neck1: [0, 1.4, -0.46], head: [0, 1.48, -0.64], jaw: [0, 1.37, -0.72],
+      humR: [0.37, 1.2, -0.33], radR: [0.49, 0.73, -0.22], handR: [0.45, 0.1, -0.45], thighR: [0.2, 0.86, 0.4], shinR: [0.34, 0.5, 0.14], footR: [0.31, 0.09, 0.4], lidR: [0.078, 1.55, -0.876]
+    }),
+    tail: [], spine: ["spine1", "chest", "neck1", "head"], tip: [0, 0.84, 0.62], nose: [0, 1.44, -1.0], hangs: ["chest", "pelvis"], bends: [-1, 1],
+    legs: [["humR", "radR", "handR"], ["thighR", "shinR", "footR"]], ends: [[0.45, 0.04, -0.6], [0.33, 0.03, 0.12]], gape: 0.4, shut: 0.06, at: 0,
+    lid: { up: [0.25, 0.95, 0.1], look: [0.3, 0.0, -1] }, hide: { kind: "feathers", size: 0.34, relief: 0.004, shade: 0.3 },
+    words: { engine: "Muscle, and a mountain to practise on", fit: "Nothing to bolt on and nothing to swap: it is all ape.", tip: "Leap into the middle of them, then pound.", setup: "forty-four tons of ape", figs: [["Weight", "44 tons"], ["Height", "29 ft"]],
+      note: "An ape taller than a house, with slabs of its own mountain grown into its back. Swing at what is in front, pick a rig up and throw it, or pound the ground with both fists: everybody near is knocked about. It leaps seventy feet, and where it lands the ground shakes." },
+    pose: { jaw: 0.03, stride: 0.8, wave: 8, sway: 0.03, breath: 0.03, lean: -0.02, hipYaw: 0.06, hipRoll: 0.05, into: 0.3, neck: 0.9, snout: 0.35, clear: 0.2, stretch: 0.05, share: [0.08, 0.17, 0.35, 0.4], nod: [0.04, 0.12, 0.42, 0.42], gaitNod: 0.08, steady: 0.6,
+      droop: [], tail: 0, drag: 0, thick: 0, splay: 0.12, roll: 0, fold: 0, toes: 0.35, swim: { f: 2.6, up: 0.28, back: 0.1, amp: 0.25, tail: 0 } },
+    real: { reach: 3.2, mouth: { neck: -3.4, out: 3.2, up: 3 },
+      moves: [
+        { id: "swing", name: "Swing", code: "KeyF", title: "Swing a fist at whoever is in front", T: 1.15, hit: [0.44, 0.44], wait: 1.4, near: 3, lunge: 5 },
+        { id: "toss", name: "Throw", code: "KeyR", title: "Pick up whoever is in front and throw them", T: 1.5, hit: [0.46, 0.46], wait: 4.5, near: 2.8, lunge: 5 },
+        { id: "pound", name: "Pound", code: "KeyB", title: "Both fists into the ground: everybody near is knocked about", T: 1.7, hit: [0.52, 0.52], wait: 7, r: 17, out: 5 },
+        { id: "leap", dull: true, name: "Leap", code: "KeyG", title: "Leap seventy feet, and shake the ground where you land", T: 2.3, hit: [0.14, 0.14], wait: 6, try: 16, up: 9.6, on: 11, quake: 14 }
+      ] }
+  }, 4.8),
+  // Undertow: a reptile of the deep sea, eighty feet of it, that has come ashore on four short legs. Smooth and low, violet over shell pink, with a fringe of gills behind the jaw, a fin and a fluke
+  // on its tail, and rows of amber lamps down its sides, which light up before it breathes out a jet of scalding brine.
+  "undertow": grown({
+    size: 2.4,
+    joints: mirror({
+      pelvis: [0, 0.64, 0.7], spine1: [0, 0.67, 0.25], chest: [0, 0.69, -0.3], neck1: [0, 0.8, -0.74], neck2: [0, 0.97, -1.06], head: [0, 1.08, -1.34], jaw: [0, 1.0, -1.42],
+      tail1: [0, 0.62, 1.1], tail2: [0, 0.57, 1.5], tail3: [0, 0.53, 1.9], tail4: [0, 0.5, 2.3], tail5: [0, 0.48, 2.7], tail6: [0, 0.48, 3.05],
+      humR: [0.24, 0.62, -0.42], radR: [0.47, 0.42, -0.3], handR: [0.47, 0.06, -0.46], thighR: [0.21, 0.6, 0.68], shinR: [0.46, 0.43, 0.5], footR: [0.45, 0.06, 0.72], lidR: [0.118, 1.15, -1.55]
+    }),
+    tail: ["tail1", "tail2", "tail3", "tail4", "tail5", "tail6"], spine: ["spine1", "chest", "neck1", "neck2", "head"], tip: [0, 0.5, 3.5], nose: [0, 1.04, -2.04], hangs: ["chest", "pelvis"], bends: [-1, 1],
+    legs: [["humR", "radR", "handR"], ["thighR", "shinR", "footR"]], ends: [[0.5, 0.02, -0.66], [0.49, 0.02, 0.5]], gape: 0.5, shut: 0.03, at: 0,
+    lid: { up: [0.35, 0.93, 0], look: [0.85, 0.25, -0.45] }, hide: { kind: "scales", size: 0.3, relief: 0.0022, shade: 0.12 },
+    words: { engine: "Muscle, and a boiler of sea water", fit: "Nothing to bolt on and nothing to swap: it is all sea monster.", tip: "Breathe from far off, bite up close, and keep that tail moving.", setup: "ninety-nine tons of sea monster", figs: [["Weight", "99 tons"], ["Length", "84 ft"]],
+      note: "Eighty-four feet of deep-sea reptile, come ashore. Its breath is a jet of scalding brine that reaches a hundred feet: turn your look to sweep it. Bite, surge forward through whoever is there, or clear the ground with the tail. Slow on land and very fast in water." },
+    pose: { jaw: 0.02, stride: 0.9, wave: 5, sway: 0.03, breath: 0.018, lean: 0, hipYaw: 0.12, hipRoll: 0.03, into: 0.4, neck: 0.8, snout: 0.7, clear: 0.2, stretch: 0.1, share: [0.1, 0.16, 0.26, 0.26, 0.22], nod: [0.03, 0.08, 0.3, 0.32, 0.27], gaitNod: 0.03, steady: 0.5,
+      droop: [0.03, 0.02, 0.01, 0, -0.01, -0.02], tail: 0.17, drag: 0.16, thick: 0.14, splay: 0.3, roll: 0, fold: 0, toes: 0.5, swim: { f: 3, up: 0.2, back: 0.3, amp: 0.05, tail: 2.6 } },
+    real: { reach: 3.2, mouth: { neck: -5, out: 3.9, up: 4 }, tailAt: { z: 4.6, r: 12 },
+      moves: [
+        { id: "bite", name: "Bite", code: "KeyF", title: "Bite whoever is in front", T: 1.2, hit: [0.4, 0.4], wait: 1.5, near: 2.4, lunge: 5, power: 1.25 },
+        { id: "scald", name: "Breath", code: "KeyR", title: "Breathe out a jet of scalding brine: look round to sweep it", T: 3.4, hit: [0.24, 0.9], wait: 10, r: 32, wide: 0.13, every: 0.2 },
+        { id: "tail", name: "Tail", code: "KeyB", title: "Swing the tail at whoever is behind or beside you", T: 1.5, hit: [0.32, 0.68], wait: 3.2, power: 1.3 },
+        { id: "charge", name: "Surge", code: "KeyG", title: "Surge forward through whoever is there", T: 2.6, hit: [0.03, 0.99], wait: 8, lasts: 2.6, gain: 1.6, near: 1.6, try: 16 }
+      ] }
+  }, 4.6),
+  ...RIDERS      // (a princess and a cowboy, each on a horse)
 };

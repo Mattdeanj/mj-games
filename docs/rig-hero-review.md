@@ -649,3 +649,32 @@ everybody else, and the barriers at Laguna Seca hold them. Not mended, and the s
 road-grip on the walker and the helicopter.
 
 For the owner to decide: in a demolition Coppersmith wins nearly every heat it is in, and the T-Rex nearly all of the others.
+
+### 01:00 to 02:30 Denver: four more, and newer heads (PRs 184, 180, 186 to 189)
+
+The coliseum's wild T-Rex (184), Coppersmith's round Transform key (180), Lost Basin (186, in the Demolition menu on the owner's word),
+Hunted (187), Meridian the space ranger (188) and the princess and the cowboy (189) are in the same branch. The animals and Kestrel are live.
+
+Mended:
+- Hunted: `this.round = 0` hid the method `round(kind, veh)`, so a bullet or a laser pulse that met the T-Rex threw an error. It is `shot` now.
+- Hunted: when every runner had left a room in the middle of a hunt, the T-Rex's game never got out of that round. It ends after 7 s alone.
+- Kestrel could not hit the wild T-Rex at all, and his punch from the ground never reached a T-Rex anywhere: it was measured to the
+  body's middle, which is over his head (`reach` in `js/sling-combat.js`).
+- The laser, the rope, the stars and the kick have a weight against police cars and the wild T-Rex. A laser leaves bullet marks.
+- Nobody holds the hill or takes a flag from up in the air (`low` in `js/derby-games.js`).
+- Meridian stands on what is in each arena (`place` in `js/ranger-play.js`, from the phone copy's thread).
+- Coliseum: the seat by a gate put the view of a low animal inside the stone over the gate (`js/game.js`).
+
+A new weapon or creature has to be added or tried in: KINDS (two lists), BLOW and ROUND in `js/heist.js`, `shot` and `strike` in
+`js/hunted.js`, the list of bullets in `js/wreck.js` and `js/harm.js`, `low`, every arena's first view, and Kestrel's blows on it.
+
+### 02:30 Denver on: the rest of the night's work (PRs 190 to 192, and newer heads of 178, 179, 187, 189; the giants)
+
+Matt, 01:24 and 01:47 Denver: everything built tonight goes live in one push once it is finished and reviewed.
+
+- **Race and Battle Index (191, 192)**: read and run with `LIST=1`. Mended: the riders' rope, stars and kick were worth nothing in the Battle Index (they stood at 279 to 295; now 375 and 386). After any new rig: `node tools/rig-hero/rank.mjs`.
+- **Top Gear test track (178)**: `k12` was not in the racing menu's list of maps, so it would have shown under crawling.
+- **Kid controls for every ability (190)** knew nothing of Meridian, the riders or the giants. Mended in the join: Meridian has Laser, Boost and Fly, finds his own way along the trail (`KidRanger`, `js/kid-sling.js`) instead of standing still, hops over what stops him, and comes down by himself; the riders and the giants have their moves with pictures of their own. `tests/kid-moves.mjs` covers all five.
+- **Police chase with Chargers and Explorers (179)**: two ways of telling a police car it was hit had met, and every bite and bucket counted twice. Once now.
+- **Resculpted horses (189)**, **Hunted (187)**, **the giants**: joined; garage pictures of the riders taken again, since the animals' shared drawing code had moved on.
+- **Stock lines** for Kestrel and Meridian and an axle row for the Coppersmith were missing (`stock` and `tuning` failed). `tuning` also asked the helicopter to drive off on wheels, on main too; it is left out of that one check.

@@ -351,7 +351,7 @@ export class World {
     let t0 = clock();
     for (let k = 0; k < p.tiles.length; k++) {
       const t = p.tiles[k], tile = { tx: t[0], tz: t[1], h: cut[k].h, s: cut[k].s };
-      if (paved && !this.meta.city) this._roadTile(tile);
+      if (paved && !this.meta.city && !this.meta.paved.flush) this._roadTile(tile);
       if (this.bank) this._bankTile(tile); else if (this.shelves) this._shelfTile(tile);
       this.near.set(KEY(t[0], t[1]), tile);
       if (this.onTile) this.onTile("near", t[0], t[1], tile);
@@ -424,6 +424,7 @@ export class World {
   }
   // How far the banking and kerbs lift the ground at a spot (negative on the low side).
   bankAt(x, z) {
+    if (this.meta.paved.flush) return 0;      // the baked ground has the road's tilt in it already (a lap that crosses itself on the flat)
     const B = this.bank, cx = Math.floor(x / 16), cz = Math.floor(z / 16); let best = -1, bd = 400;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = B.cells.get(KEY(cx + a, cz + b)); if (!c) continue; for (const i of c) { const dx = this.px[i] - x, dz = this.pz[i] - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } } }
     if (best < 0) return 0;
@@ -566,6 +567,7 @@ export class World {
       } else if (surf === ASPHALT) d = this.trackLift;
       if (i >= 0) { const o = (x - this.px[i]) * -tz + (z - this.pz[i]) * tx, ao = Math.abs(o), hw = this.halfAt(i);
         if (ao <= hw - ROAD_LIP || B && ao <= hw + KERB_W - ROAD_LIP && B.kerb[i] & (o > 0 ? 2 : 1)) d = this.trackLift; }
+      if (!d && P && P.flush && surf === ASPHALT) d = this.trackLift;      // (an airfield's paving is all drawn)
     }
     if (this.walkY) { const y = this.walkY(x, z); if (y === y) { const k = y - this.height(x, z); if (k > d && k < SHOWN_MAX) d = k; } }
     return d;

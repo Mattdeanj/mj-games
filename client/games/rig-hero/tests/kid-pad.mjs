@@ -1,6 +1,6 @@
 // node tests/kid-pad.mjs : a controller in the hand with Kid controls on (js/kid.js, js/gamepad.js), with a made-up DualSense.
 // The rig goes along by itself; either trigger and the lower button are Go, either stick and the D-pad steer and cannot leave the
-// trail, the top button flies, the rest are the horn or nothing, Options has to be held for the menu, the screen shows each make's own
+// trail, the top button flies, the rest (on a rig with no moves of its own: tests/kid-moves.mjs has those) are the horn or nothing, Options has to be held for the menu, the screen shows each make's own
 // buttons, and switching Kid controls off gives the controller everything back. Turn assist left on is put away. SHOTS=dir saves pictures. Prints "Kid controller check passed."
 import assert from "node:assert/strict";
 import { serve } from "./serve.mjs";
@@ -9,7 +9,7 @@ const { chromium } = pw.default || pw;
 const s = await serve(), b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const page = await (await b.newContext({ viewport: { width: 1180, height: 820 } })).newPage(), errs = []; page.on("pageerror", e => errs.push(e.message));
 await page.addInitScript(() => { const p = { id: "DualSense Wireless Controller Extended Gamepad", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; window.__p = p; navigator.getGamepads = () => [p, null, null, null]; });
-await page.goto(s.url + "?trail=t34&rig=jeep-wrangler-jl&gear=winch,nitrous&hook=1");
+await page.goto(s.url + "?trail=t34&rig=jeep-wrangler-jl&gear=winch&hook=1");
 await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 180000 });
 await page.evaluate(() => {
   const rh = window.__rh, g = rh.game, p = window.__p; g.running = false; let t = performance.now() + 1e6;
@@ -34,7 +34,7 @@ await set(9, 1); await go(0.5); await set(9, 0); await go(0.5); assert.equal(awa
 await page.evaluate(() => window.__rh.game.togglePause()); await go(2); assert.equal(await paused(), false, "still held as the menu closes: it does not come back"); await set(9, 0); await go(0.2);
 // each make's own signs, nothing on anything else, on a phone, a tablet, a laptop and half of a laptop
 for (const [id, signs] of [["DualSense Wireless Controller", ["\u2715", "R2", "\u25CB", "\u25B3", "Options"]], ["Xbox Wireless Controller", ["A", "RT", "B", "Y", "Menu"]], ["Nintendo Switch Pro Controller", ["B", "ZR", "A", "X", "+"]]]) {
-  await page.evaluate(([id, fly]) => { window.__p.id = id; const g = window.__rh.game; if (!g.kid.flies) { g.gadgets = { canFly: true, flying: false, set() {}, use() {}, dispose() {}, post() {}, step() {}, keys: {} }; g.setKid(false); g.setKid(true); } window.__rh.padUI.frame(performance.now() + 3e6); g.kid._pad(0); }, [id]);
+  await page.evaluate(([id, fly]) => { window.__p.id = id; const g = window.__rh.game; if (!g.kid.flies) { g.gadgets = { canFly: true, list: [], on: {}, flying: false, set() {}, use() {}, dispose() {}, post() {}, step() {}, keys: {} }; g.setKid(false); g.setKid(true); } window.__rh.padUI.frame(performance.now() + 3e6); g.kid._pad(0); }, [id]);
   for (const [n, W, H] of [["side", 852, 393], ["up", 393, 660], ["ipad", 1180, 820], ["laptop", 1366, 700], ["half", 683, 700], ["strip", 1366, 350]]) {
     await page.setViewportSize({ width: W, height: H }); const q = await page.evaluate(() => { const b = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, e.textContent]; }; return { text: document.querySelector(".kidpad").textContent, all: [...document.querySelectorAll(".kid-signs"), document.querySelector(".kid-menu"), ...document.querySelectorAll(".kid-side > svg")].map(b), btns: [...document.querySelectorAll(".kid-btn")].map(b) }; });
     for (const t of signs) assert.ok(q.text.includes(t), id + " shows " + t + ": " + q.text); assert.equal(q.all.length, 8);

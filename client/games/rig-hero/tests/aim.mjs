@@ -24,7 +24,7 @@ await Promise.all(Object.entries(CASES).filter(([r]) => !process.env.ONLY || pro
     };
   });
   const ids = await page.evaluate(() => window.__rh.game.sight.list.map(w => w.id).join()); check(ids === IDS[rig], rig + ": a key for each weapon", ids);
-  const pads = await page.evaluate(() => window.__rh.game.sight.buttons()); check(pads.up === 0 && pads.down === 1 && pads.special === undefined, rig + ": the heavier on the right bumper, the lighter on the left", JSON.stringify(pads));
+  const pads = await page.evaluate(() => window.__rh.game.sight.buttons()); check(rig === "ibex-walker" ? pads.gas === 0 && pads.brake === 1 && pads.up === 2 : pads.up === 0 && pads.down === 1 && pads.special === undefined, rig + (rig === "ibex-walker" ? ": a weapon on each trigger, the third on the right bumper" : ": the heavier on the right bumper, the lighter on the left"), JSON.stringify(pads));
   for (const [id, code, pod] of list) {
     if (pod) await page.evaluate(async () => { const g = window.__rh.game; g.ejectPod(); for (let i = 0; i < 200 && !g.pod; i++) await new Promise(r => setTimeout(r, 50)); });
     const name = rig + " " + id, r = await page.evaluate(({ id, code }) => {
