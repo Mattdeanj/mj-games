@@ -28,7 +28,7 @@ const LEAN = 0.75, BACK = 0.65, RIDE = 1.5, PULL = 2.8;      // seconds: in to t
 const PAL = "jeep-wrangler-jl", PAL_GEAR = ["40s-with-a-lift"];      // who drives up: the Wrangler of the start screen, always, on its big tires and with its light bar on (owner, 2026-12-28: "the thing that starts it is always in the next scene")
 
 // Shapes with a colour each, gathered into one mesh.
-class Bits {
+export class Bits {
   constructor() { this.p = []; this.n = []; this.c = []; this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
   add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
     const g = geo.index ? geo.toNonIndexed() : geo, k = new THREE.Color(color); g.applyMatrix4(this.m.makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z).premultiply(this.at)); g.computeVertexNormals();
@@ -40,7 +40,7 @@ class Bits {
   flat(pts, color) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts.flat(), 3)); return this.add(g, color); }      // triangles, three corners each
   mesh(mat) { const g = new THREE.BufferGeometry(); for (const [k, a] of [["position", this.p], ["normal", this.n], ["color", this.c]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); return new THREE.Mesh(g, mat); }
 }
-const drawn = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+export const drawn = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
 const skyOf = set => ({ biome: set.biome, dunes: false, time: set.light === "night" ? "dusk" : set.light, weather: "clear", night: set.light === "night" });
 let boot = null;      // the camp's country and light, for the picture's first look at them: they are asked for before this class has had its turn

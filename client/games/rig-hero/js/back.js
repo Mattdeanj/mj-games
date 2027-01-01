@@ -62,7 +62,7 @@ export class Back {
     if (a.split && a.split.root || a._loading) return 2;
     if (a.game && a.menu.hidden) return a.game.paused && sheet && !a.game.done ? 1 : 2;
     const m = a.menu, d = +m.dataset.depth || 0;
-    return d + (m.classList.contains("at-shop") ? 1 : 0) + ({ land: 1, board: 2 }[m.dataset.step] || 0) + sheet;
+    return d + (a._raceFrom && !m.classList.contains("camp") && !m.querySelector(".event-screen") ? 1 : 0) + (a.place !== "crawl" ? 1 : 0) + (m.classList.contains("at-shop") ? 1 : 0) + ({ land: 1, board: 2 }[m.dataset.step] || 0) + sheet;
   }
   sync() {
     // (a step taken twice would leave the game, so a slow one is waited for: by frames, as a page busy with a 3D menu runs none)

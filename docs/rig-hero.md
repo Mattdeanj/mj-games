@@ -2226,8 +2226,8 @@ where you tap.
   does not hide it (`ASIDE`, `ANY`: one spot for a tall window, one for a wide one); `tools/rig-hero/camp-seen.mjs` measures that, run it for a new big rig. Trails is the map on the hood, or on a folding table for
   a rig with no hood to lay it on; Garage is up the road; the logbook and the radio (Settings) lie on a camp table by the rig's
   tail, since most rigs here have no tailgate that opens.
-- **Few keys.** Drive (the last trail in one tap), five labels, and Ways to play: race, recovery jobs, split screen, tracks and
-  places, and the other MJ Games. A new mode goes in `waysToPlay`. How to drive is in Settings, and on the screen until the first drive.
+- **Few keys.** Drive (the last trail in one tap), five labels, and Ways to play: recovery jobs, split screen, other
+  places, and the other MJ Games. A new crawling mode goes in `waysToPlay`; racing and demolition have menus of their own (below). How to drive is in Settings, and on the screen until the first drive.
 - **It moves.** `CampView` is a `TripView`: tapping Trails leans the same camera in to the map (`App.takeCamp` hands the picture to
   `js/trip.js`), tapping Garage rides up the road. The ride comes to
   rest where the garage's own camera stands (`_doorPose`; the camp's garage front has the workshop's measures), its last picture is
@@ -2273,6 +2273,31 @@ From the tap until the next picture is there, and the longest time nothing moved
 
 RULE: a new menu picture goes through `js/ready.js`, and anything a kept picture is told later must check that it is still this screen's
 (`here()` in `js/trip.js`).
+
+## Three main menus: crawling, racing, demolition (owner, 2027-01-01)
+
+"Maybe we should have a separate type of main menu when you go over to the racing, and then a different type of main menu when you go
+over to demolition. And then we can tailor those menus more to each of the three."
+
+- **Where you are** is `app.place`: `"crawl"` (the camp), `"race"` or `"derby"`. `app.home()` opens that one, `app.goTo(place)` changes it
+  (and the window hears `rh-place` with `{ from, to }`). A page just opened is always at the camp ("I still want that to be the menu that opens
+  up first"). `drive()` sets it to the menu that owns the map, and every result leads back to that menu.
+- **From one to the next:** the tabs under the title, a finger drawn sideways along the title or the bottom keys (not over the picture: there
+  it turns the camera), the bumpers of a controller, the left and right arrow keys. Back goes from the other two to the camp.
+- **Every map is in one menu** ("maps I want to be unique to that menu"; any rig goes in all three): `MAPS` in `js/menu-parts.js`. A map not
+  named there is crawling's. The paper map, the list and the room sheet go by it (`mapsOf`); the next trail of a room does not, so friends can go anywhere.
+- **The files:** `js/menus.js` (keys and words of racing and demolition), `js/menu-parts.js` (tabs, tiles, icons, where the labels go: shared
+  with the camp), `js/event-view.js` (the picture: rig, rival, camera, light), `js/grid-set.js` (starting grid at night), `js/yard-set.js` (scrapyard
+  at dusk), `css/menus.css`. Colors are variables set by `body[data-place]`, so every screen opened from a menu has them too. `LOOK` in
+  `js/menus.js` goes up by one when a picture changes, or Low keeps the old still.
+- **Racing:** the big key races the track raced last. Events (`js/events.js`) has the kinds of event, then a card for each map that fits: its
+  outline (from `art/land/<id>.bin`), length, best time and rig. What kind a map is: `KIND` there; anything else of racing's is a circuit. Police chase
+  shows once `app.heistScreen` exists.
+- **Free drive** (`app.cruise`, `game.cruise`): "nothing against the clock, no rivals. It's just you driving". No clock, splits, finish or convoy rig; a
+  circuit goes round and round, both ways; the rally stage has no start control.
+- **Demolition:** arena and way to win from the lists in `js/derby-picks.js` (`app.arenaSheet(after)`, `app.gameSheet(after)`), kept in `save.derby.arena` and `.game`.
+- **Memory:** a touch screen holds one main menu's picture and the garage's, a computer all of them; a drive lets every one go; Low draws one still and lets the 3D go.
+- Check: `node client/games/rig-hero/tests/menus.mjs` (`VIEW=phone|side|laptop|moves|events`). Pictures: `node tools/rig-hero/menu-shot.mjs OUT race-phone,derby-desk`.
 
 ## The trail menu is planning a trip (2026-12-28)
 
