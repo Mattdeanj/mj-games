@@ -1,0 +1,24 @@
+// node tests/taps.mjs [seed,seed] [taps] : an impatient player. Presses whatever key is in sight, at random and quickly, through the menus,
+// the garage, settings, loading and driving; turns the phone (not while it is full screen), and uses the browser's Back. Nothing may throw, and there must always be a
+// key that can be pressed. The same seed presses the same keys as far as the clock allows. Ends "Taps check passed."
+import { serve } from "./serve.mjs";
+const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw, s = await serve();
+const seeds = (process.argv[2] || "1,2,3").split(",").map(Number), N = +process.argv[3] || 250, bad = [];
+const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+await Promise.all(seeds.map(async seed => {
+  const R = (a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(seed), up = { width: 393, height: 760 }, side = { width: 760, height: 360 };
+  const page = await (await browser.newContext({ viewport: up, isMobile: true, hasTouch: true })).newPage(), log = []; let turned = false, still = 0, drives = 0;
+  const say = t => bad.push("seed " + seed + " after " + log.length + ": " + t + "\n      " + log.slice(-12).join(" > ")); page.on("dialog", d => d.dismiss()); page.on("pageerror", e => say(e.message + " " + (e.stack || "").split("\n").slice(1, 3).join(" "))); page.on("console", m => { if (m.type() === "error" && !/GL Driver|ERR_|Failed to load resource|WebSocket/.test(m.text())) say(m.text().slice(0, 300)); });
+  await page.addInitScript(() => { if (!localStorage.getItem("rig-hero-v1")) localStorage.setItem("rig-hero-v1", JSON.stringify({ settings: { look: 2, quality: "low", voice: false } })); }); await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh && window.__rh.state === "menu", null, { timeout: 60000 }); await page.evaluate(() => { if (window.RH_OPENING) RH_OPENING.end(); });
+  for (let k = 0; k < N; k++) {
+    const d = R(); if (d < 0.02) { turned = !turned; log.push("turn"); await page.setViewportSize(turned ? side : up).catch(() => {}); continue; } if (d < 0.05) { log.push("Back"); await page.evaluate(() => history.back()).catch(() => {}); await page.waitForTimeout(200); if (!/rig-hero/.test(page.url())) { await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh && window.__rh.state === "menu"); } continue; }
+    const at = R(), what = await page.evaluate(at => { const A = window.__rh; if (!A) return { wait: 1 }; if (A._loading) return { wait: 1, load: 1 }; const all = [...document.querySelectorAll("button, [role=button], input[type=range], select")].filter(b => { if (b.disabled || !b.getClientRects().length) return false; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false; const t = document.elementFromPoint(x, y); return t && (b === t || b.contains(t)); });
+      const far = all.length ? null : [...document.querySelectorAll("button")].filter(b => !b.disabled && b.getClientRects().length); if (!all.length) { if (far[0]) far[0].scrollIntoView({ block: "center" }); return { none: 1, far: far.length, state: A.state, game: !!A.game, busy: A.game ? A.game.busy : 0, done: A.game ? A.game.done : 0, sheet: !A.sheet.hidden, menu: !A.menu.hidden, load: !A.loading.hidden }; }
+      const b = all[Math.floor(at * all.length)], r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, name: (b.getAttribute("aria-label") || b.textContent || b.id || b.className).trim().replace(/\s+/g, " ").slice(0, 26), drive: A.state === "drive" }; }, at).catch(e => ({ wait: 1 }));
+    if (what.wait) { await page.waitForTimeout(400); still += 400; if (still > 90000) { say("still loading after 90 s"); break; } k -= 0.7; continue; }
+    if (what.none) { await page.waitForTimeout(300); still += 300; if (still > 12000) { say("no key to press: " + JSON.stringify(what)); break; } k -= 0.9; continue; }
+    still = 0; if (what.drive) drives++; log.push((what.drive ? "*" : "") + what.name); await page.touchscreen.tap(what.x, what.y).catch(() => {}); await page.waitForTimeout(R() < 0.3 ? 20 : 180);
+  }
+  console.log("seed " + seed + ": " + log.length + " taps, " + drives + " of them on the driving screen"); await page.close();
+}));
+await browser.close(); s.close(); for (const b of [...new Set(bad)].slice(0, 12)) console.log("  " + b.slice(0, 900)); if (bad.length) { console.log(bad.length + " problems"); process.exit(1); } console.log("Taps check passed."); process.exit(0);
