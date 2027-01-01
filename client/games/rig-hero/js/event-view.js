@@ -70,13 +70,14 @@ export class EventView {
   _off(m) { if (!m) return; m.root.removeFromParent(); m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const q of [].concat(o.material)) for (const t of Object.values(q)) if (t && t.isTexture && t !== this.env) t.dispose(); }); m.dispose(); }
   async _warm(what) { const gone = () => this.dead; await shaders(this.renderer, what, this.cam, this.scene, gone); if (!gone() && what === this.scene) await inPieces(this.renderer, this.scene, this.cam, gone); }
   // The cars beside yours (js/co-stars.js), one after another: each pushed out of your rig's way by what it is longer than a Bronco. The first is who "Opponents" points at.
+  // Asked again while the first ones are still coming (away to another menu and back): those give way, or a car would stand there twice.
   async cast(list) {
-    const was = this.others; this.others = []; for (const m of was) { m.root.parent.removeFromParent(); this._off(m); } const room = Math.max(0, this.box ? this.box.max.z - 2.6 : 0), side = Math.max(0, this.box ? this.box.max.x - 1.15 : 0);
+    const me = this._cast = (this._cast || 0) + 1, gone = () => this.dead || me !== this._cast, was = this.others; this.others = []; for (const m of was) { m.root.parent.removeFromParent(); this._off(m); } const room = Math.max(0, this.box ? this.box.max.z - 2.6 : 0), side = Math.max(0, this.box ? this.box.max.x - 1.15 : 0);
     for (const { rig, at: [x, z, turn], beaten } of list) {
       let m = null; const hold = new THREE.Group(); try {
-        m = await this._rig(rig, [], true, true); if (!m) return; if (beaten) await beat(rig, m.v, m, this.lite); if (this.dead) return this._off(m); settle(m.root);
+        m = await this._rig(rig, [], true, true); if (!m) return; if (beaten && !gone()) await beat(rig, m.v, m, this.lite); if (gone()) return this._off(m); settle(m.root);
         m.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = !this.lite; }); hold.add(m.root); const b = new THREE.Box3().setFromObject(m.root); hold.rotation.y = turn; hold.position.set(x + Math.sign(x) * side, 0, z + room);
-        await this._warm(hold); if (this.dead) return sweep(this.renderer, hold), this._off(m); this.others.push(m); this.scene.add(hold); if (this.others.length === 1 && this.marks.rivals) this.marks.rivals.set(hold.position.x, b.max.y + 0.1, hold.position.z); this.shade = this.dirty = true;
+        await this._warm(hold); if (gone()) { if (this.dead) sweep(this.renderer, hold); return this._off(m); } this.others.push(m); this.scene.add(hold); if (this.others.length === 1 && this.marks.rivals) this.marks.rivals.set(hold.position.x, b.max.y + 0.1, hold.position.z); this.shade = this.dirty = true;
       } catch (e) { console.warn("A car of this menu stayed away", rig.id, e); if (m && !this.others.includes(m)) this._off(m); }
     }
   }
