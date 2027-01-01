@@ -50,7 +50,8 @@ These nine are part of the game and are not offered here as sounds to take: get 
 
 map-birds-2, map-birds-3, map-jungle, map-jungle-night, map-hawk, map-wind-2 and map-raven are themselves under CC BY-SA 3.0.
 
-opening.m4a and trail.m4a were written for this game (tools/rig-hero/menu-sound). The instruments in them are from the
+opening.m4a, trail.m4a and the menu- files were written for this game (tools/rig-hero/menu-sound); the crash in menu-changes.m4a
+also holds hit-3 and plate-1, credited above, so that one file is under CC BY-SA 3.0 with them. The instruments in them are from the
 FluidR3 GM soundfont by Frank Wen, under the MIT licence:
   Copyright (c) 2000-2002, 2008 Frank Wen <getfrank@gmail.com>
   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files

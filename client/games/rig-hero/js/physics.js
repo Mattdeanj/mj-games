@@ -41,6 +41,7 @@ import { Chopper } from "./chopper.js";
 import { Paws } from "./paws.js";
 import { Legs } from "./legs.js";
 import { BotLegs, Fists } from "./coppersmith-body.js";
+import { oilGrip } from "./slicks.js";
 import { roadOf, shareOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
 const G = 9.81;
@@ -250,6 +251,7 @@ export class Vehicle {
 
   place(x, z, heading) {
     if (this.box) this.box.home();      // manual mode: set down in first gear
+    for (const wh of this.wheels) wh.oil = 0;
     const h = heading / 2;
     this.q = [0, -Math.sin(h), 0, Math.cos(h)];      // heading 0 = north (-z), turning right is positive
     this._basis();
@@ -552,8 +554,9 @@ export class Vehicle {
       const drop = wh.board ? 0.1 : wh.surf === MUD && this.mudTires ? -0.08 : sd.drop;
       mu *= 1 - drop * Math.min(1, wh.spin / 4);
       if (wh.flat) mu *= wh.gone ? 0.35 : 0.55;      // (gone: a derby can take the whole wheel off, and the corner rides on its hub)
-      // an oil slick on the ground (js/gadgets.js): next to no grip for any tyre on it
-      if (world.slicks && world.slicks.length) for (const sl of world.slicks) { const dx = wh.px - sl.x, dz = wh.pz - sl.z; if (dx * dx + dz * dz < sl.r * sl.r) { mu *= 0.28; break; } }
+      // an oil slick on the ground (js/slicks.js): next to no grip for any tyre on it, and not much for a few seconds after. Going
+      // at any speed, the end that meets it first steps out.
+      if (wh.oil > 0 || world.slicks && world.slicks.length) { const was = wh.oil || 0; mu *= oilGrip(world, wh, h, roll); if (wh.oil === 1 && was < 0.3 && roll > 6 && !(this.time - this.slid < 1.5)) { this.slid = this.time; this.w[1] += (Math.abs(this.w[1]) > 0.05 ? Math.sign(this.w[1]) : wh.lx < 0 ? 1 : -1) * Math.min(0.9, roll * 0.035); } }
       if (wh.surf === ASPHALT && !wh.board) mu *= this.pave;
       else if (wh.surf === SAND && this.rig.sand && this.tread.id === "sand") mu *= this.rig.sand / 1.7;      // the buggy's paddles are bigger than the catalogue's
       else if (this.rig.loose && (wh.surf === DIRT || wh.surf === GRAVEL)) mu *= this.rig.loose;      // gravel rally tyres

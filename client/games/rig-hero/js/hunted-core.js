@@ -12,6 +12,7 @@
 //    stands over you and roars, which is your chance. Weapons drive it off for a while. Nothing kills it.
 import { Vehicle } from "./physics.js";
 import { touch } from "./contact.js";
+import { hidden } from "./slicks.js";
 import { RIG } from "./rigs.js";
 import { blow, struck } from "./beasts.js";
 import { START, END, rnd } from "./hunted-ground.js";
@@ -53,7 +54,7 @@ export class Hunting {
     const thick = still && !lit && this.ground.cover(x + 2, z) + this.ground.cover(x - 2, z) + this.ground.cover(x, z + 2) + this.ground.cover(x, z - 2) > 2.6;
     this.hidT = nook || thick ? this.hidT + dt : 0; const hid = this.hidden = (!!nook || thick) && this.hidT > 0.8 && this.hidT < 80 && !(this.hunting && d < 16);      // (it watched you go in; and it smells you out in the end)
     const far = lit ? L.see : hid ? L.nose : still ? 24 : 46, m = b.m, l = Math.hypot(m[6], m[8]) || 1, front = (dx * -m[6] + dz * -m[8]) / (l * d), R = far * (front > -0.1 ? 1 : 0.35);
-    let see = false; if (d < R) { const q = d < 8 ? 1 : this.ground.sight(b.p[0], b.p[1] + 2.4, b.p[2], x, v.p[1] + 0.9, z); see = q > 0.14 + 0.3 * d / R; } if (d < 8 && !hid) see = true;
+    let see = false; if (d < R) { const q = d < 8 ? 1 : this.ground.sight(b.p[0], b.p[1] + 2.4, b.p[2], x, v.p[1] + 0.9, z); see = q > 0.14 + 0.3 * d / R && !(d > 5 && hidden(this.w, b.p[0], b.p[2], x, z, b)); } if (d < 8 && !hid) see = true;
     const wet = this.wet = this.ground.inCreek(x, z), ev = v.rig.ev || v.ev, loud = hid || still && gas < 0.05 ? 5 : (12 + 3.1 * sp + 42 * gas) * (wet ? 0.4 : 1) * (ev ? 0.6 : 1) * L.hear; this.loud = loud; const hear = d < loud;
     this.sees = see; this.hears = hear; if (see) { Object.assign(this.known, { x, z, vx: v.v[0], vz: v.v[2], t: this.t }); this.gone = 0; } else if (hear) { const e = d * 0.13; if (this.t - this.known.t > 0.9) Object.assign(this.known, { x: x + (this.R() - 0.5) * 2 * e, z: z + (this.R() - 0.5) * 2 * e, vx: v.v[0] * 0.6, vz: v.v[2] * 0.6, t: this.t }); this.gone = Math.max(0, this.gone - dt * 0.4); if (d > loud * 0.65) this.gone += dt * 0.8; } else this.gone += dt;
   }

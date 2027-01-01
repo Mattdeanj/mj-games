@@ -7,6 +7,8 @@ import { inside, swing, pointed, STREAM } from "./cannon.js";
 import { loaded, spend, reload, counter } from "./mags.js";
 import { Rocket, flight, leaves } from "./rocket.js";
 import { Crosshair } from "./crosshair.js";
+import { OIL, SMOKE, MINE, SLASH, cuts } from "./slicks.js";
+import { Tail, TAIL, dropMine, liftMine, watchMines, cityCars, throwCars } from "./qbranch.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { FLY_ALT } from "./physics.js";
 import { Vapour } from "./vapour.js";
@@ -47,10 +49,9 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 export class Gadgets {
   constructor(game) {
-    this.g = game; this.bond = !!game.rig.bond; this.strap = !game.rig.rocket && !game.rig.bond && !game.rig.jet && !game.rig.time && !game.rig.pod && game.gear.has("thrusters"); this.rocket = !!game.rig.rocket || this.strap; this.time = !!game.rig.time; this.tj = { state: "idle", k: 0, t: 0, n: 0 }; this.foldK = 0; this.fanK = 0; this.wingK = 0; this.t = 0; this.on = {}; this.keys = {}; this.mines = []; this.rockets = []; this.slickMesh = [];
-    this.fire = { guns: 0, minis: 0, cannons: 0 }; this.gunT = {}; this.oilT = 0; this.smokeT = 0; this.washT = 0; this.ramT = 0; this.ramK = 0; this.shieldK = 0; this.slashK = 0;
+    this.g = game; this.bond = !!game.rig.bond; this.strap = !game.rig.rocket && !game.rig.bond && !game.rig.jet && !game.rig.time && !game.rig.pod && game.gear.has("thrusters"); this.rocket = !!game.rig.rocket || this.strap; this.time = !!game.rig.time; this.tj = { state: "idle", k: 0, t: 0, n: 0 }; this.foldK = 0; this.fanK = 0; this.wingK = 0; this.t = 0; this.on = {}; this.keys = {}; this.mines = []; this.rockets = []; this.flats = []; this.slashT = 0; this.laidMines = 0; this.tail = new Tail(game, game.veh);
+    this.fire = { guns: 0, minis: 0, cannons: 0 }; this.gunT = {}; this.washT = 0; this.ramT = 0; this.ramK = 0; this.shieldK = 0; this.slashK = 0;
     this.seat = null; this.camT = 0; this.plate = 0; this.plateT = 0; this.obSeen = game.obNext; this.cork = 0;
-    if (!game.hud.bare || !game.world.slicks) game.world.slicks = [];
     // its explosions are the tank's (js/cannon.js), and friends online are told of each one through `veh.blasts` (js/remote.js)
     if (game.rig.jet || this.bond) { game.guns(); if (!game.hud.bare) this.sent = game.veh.blasts = { n: 0, p: [0, 0, 0], size: 1 }; }
     this.bind();
@@ -78,10 +79,10 @@ export class Gadgets {
       ["spin", "Flat spin", "Leap and spin a full turn, level"],
     ] : B ? [
       ["seat", "Ejector seat", "Fire the passenger out through the roof"],
-      ["oil", "Oil slick", "Spray oil behind you. Tyres that cross it lose most of their grip."],
-      ["smoke", "Smoke screen", "Lay smoke from the tail"],
-      ["slash", "Tyre slashers", "Wind the cutters out of the wheel hubs. A rig alongside is pushed off.", true],
-      ["mine", "Mines", "Drop a mine from the tail. It goes off after two and a half seconds, digs a crater and throws any rig near it."],
+      ["oil", "Oil slick", "Spray oil behind you for five seconds. Tires on it have next to no grip, and stay greasy for a while after."],
+      ["smoke", "Smoke screen", "Lay a wall of smoke behind you. Nobody sees through it: computer drivers, the police and friends lose you."],
+      ["slash", "Tire slashers", "Wind the cutters out of the wheel hubs. Pull up beside a rig: its tires pop and its side is torn open.", true],
+      ["mine", "Mines", "Drop a mine from the tail. A second later it is armed, and the next rig to move near it sets it off. It knows your own rig, but the blast does not."],
       ["minis", "Miniguns", "Fire the miniguns behind the headlamps", true],
     ] : [
       ["rocket", "Rockets", "Fire a rocket ahead. The blast digs a crater and throws any rig near it."],
@@ -133,7 +134,7 @@ export class Gadgets {
   }
   // A point on the rig, in the world: x right, y up from the ground under the rig, z back, in metres.
   at(x, y, z, out = []) { const v = this.g.veh, m = v.m, p = v.p; y -= v.cgH; out[0] = p[0] + m[0] * x + m[3] * y + m[6] * z; out[1] = p[1] + m[1] * x + m[4] * y + m[7] * z; out[2] = p[2] + m[2] * x + m[5] * y + m[8] * z; return out; }
-  others() { const g = this.g, o = []; if (g.derby) return g.derby.targets(g.veh); if (g.net) { for (const r of g.remotes.values()) if (r && r.veh) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); if (g.brawl && g.brawl.on) { o.push(...g.brawl.vehs); return o.filter(v => !g.pal(v)); } if (g.heist) o.push(...g.heist.targets); if (g.hunted) o.push(...g.hunted.targets); return o; }
+  others() { const g = this.g, o = []; if (g.derby) return g.derby.targets(g.veh); if (g.net) { for (const r of g.remotes.values()) if (r && r.veh && r.seen) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); if (g.race && g.race.cars) for (const c of g.race.cars) if (c.veh && !c.away) o.push(c.veh); if (g.brawl && g.brawl.on) { o.push(...g.brawl.vehs); return o.filter(v => !g.pal(v)); } if (g.heist) o.push(...g.heist.targets); if (g.hunted) o.push(...g.hunted.targets); return o; }
   set(id, on) { this.on[id] = on; const b = this.keys[id]; if (b) b.setAttribute("aria-pressed", String(!!on)); }
   // Can this rig fly (its own thrusters or hover conversion, or the Thrusters card)?
   get canFly() { return !!this.keys.fly && !this.g.heat; }
@@ -155,7 +156,7 @@ export class Gadgets {
   _ready(id) {
     if (STREAM[id]) return counter(this.g.veh, id);
     const D = this.g.heat, left = D && !this.on[id] ? D.left(id) : 0; if (left > 0) return { wait: true, text: Math.ceil(left) + "s", fill: 1 - left / D.wait(id) };
-    const n = id === "rocket" ? 2 - this.rockets.length : id === "mine" ? 3 - this.mines.length : 1; return n > 0 ? {} : { wait: true, text: "wait", fill: 0 };
+    const n = id === "rocket" ? 2 - this.rockets.length : 1; return n > 0 ? {} : { wait: true, text: "wait", fill: 0 };
   }
   use(id) {
     const g = this.g, v = g.veh, hud = g.hud, say = (t, s = 3.5) => hud.say(t, s);
@@ -177,12 +178,11 @@ export class Gadgets {
         break;
       }
       case "slash": this.set(id, !this.on[id]); g.sound.clunk(); break;
-      case "oil": if (this.oilT <= 0) { this.oilT = 3; say("Oil away. Mind your own tyres if you back up."); } break;
-      case "smoke": if (this.smokeT <= 0) { this.smokeT = 5; this.hiss(1.2); } break;
+      case "oil": if (this.tail.oil <= 0) { this.tail.oil = OIL.spray; say("Oil away. It is just as slippery for you if you come back."); } break;
+      case "smoke": if (this.tail.smoke <= 0) { this.tail.smoke = SMOKE.lay; this.hiss(2.2); } break;
       case "mine": {
-        if (this.mines.length >= 3) return say("Three mines down already.");
-        const a = this.at(0, 0.3, v.tailZ + 0.3), m = new THREE.Mesh(this.mineGeo || (this.mineGeo = new THREE.SphereGeometry(0.16, 12, 8)), this.mineMat || (this.mineMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, metalness: 0.7, roughness: 0.4, emissive: 0xff2010, emissiveIntensity: 0 })));
-        m.castShadow = true; m.position.set(a[0], g.world.ground(a[0], a[2]) + 0.12, a[2]); g.scene.add(m); this.mines.push({ m, t: 2.5 }); g.sound.clunk(); break;
+        if (this.mines.length >= MINE.most) { liftMine(g, this.mines.shift()); }      // (the oldest is switched off for it)
+        const a = this.at(0, 0.3, v.tailZ + 0.3); dropMine(g, this.mines, a[0], g.world.ground(a[0], a[2]), a[2]); this.laidMines = (this.laidMines + 1) % 4; if (!this.mined) { this.mined = 1; say("Mine laid. It goes off when something moves near it.", 4); } g.sound.clunk(); break;
       }
       case "rocket": {
         if (this.rockets.length >= 2) return;
@@ -301,6 +301,21 @@ export class Gadgets {
     if (S) { S.n = (S.n + 1) % 1000; S.p = [x, y, z]; S.size = size; }
     if (Math.hypot(v.p[0] - x, v.p[1] - y, v.p[2] - z) < 60) { g.feel.tap(k, true); if (g.input.pads) g.input.pads.pulse(k, 90 + 170 * size); }
   }
+  // The cutters in the hubs, ten times a second, on whoever is beside them (js/slicks.js: cuts). Where damage counts it is worked out there (js/derby.js,
+  // js/harm.js). Where it does not, a computer's tire still pops, and is up again after a while; a friend's rig goes by their own Damage switch.
+  _slash(dt) {
+    for (let i = this.flats.length - 1; i >= 0; i--) { const q = this.flats[i]; if ((q.t -= dt) <= 0) { this._air(q); this.flats.splice(i, 1); } }
+    if (!this.on.slash || (this.slashT -= dt) > 0) return; this.slashT = SLASH.every; const g = this.g, v = g.veh, P = g.parts, R = Math.random, D = g.derby || g.harm;
+    for (const o of this.others()) {
+      const C = D ? D.slash(v, o, SLASH.every) : cuts(v, o); if (!C.length) continue; if (g.heist) g.heist.round("slash", o); if (g.hunted) g.hunted.shot("slash", o);
+      for (const c of C) for (let i = 0; i < 9; i++) P.emit(c.x, c.y, c.z, v.v[0] * 0.6 + v.m[0] * c.s * (1 + R() * 3) + (R() - 0.5) * 4, v.v[1] + 1 + R() * 3.5, v.v[2] * 0.6 + v.m[2] * c.s * (1 + R() * 3) + (R() - 0.5) * 4, 1, 0.8, 0.35, 1, 0.05, 0.4, 9.8, 0);
+      this._burst(2600 + R() * 1400, "bandpass", 4, 0.3, 0.13); if (g.input.pads) g.input.pads.pulse(0.35, 90); if (g.derby) continue;
+      const s = C[0].s; o.v[0] += v.m[0] * s * 0.12; o.v[2] += v.m[2] * s * 0.12;
+      if (!o.wheels || o.tracks || g.net && [...g.remotes.values()].some(r => r && r.veh === o) || g.harm && g.harm.live && g.harm.of(o)) continue;
+      for (const c of C) { const w = c.i >= 0 && o.wheels[c.i]; if (!w || w.flat || w.gone || (w.cut = (w.cut || 0) + SLASH.every) < SLASH.pop) continue; w.flat = true; this.flats.push({ w, t: SLASH.flat }); this.hiss(0.9); this._burst(240, "lowpass", 0.7, 0.8, 0.16); g.hud.say("Tire slashed.", 2); }
+    }
+  }
+  _air(q) { if (!q.w.gone) q.w.flat = false; q.w.cut = 0; }
   // The guns that are firing (js/cannon.js flies the rounds): each has its own beat, and for as long as its key is held it goes on.
   _fire(dt) {
     const g = this.g, v = g.veh; let bits = 0; const stop = id => { this.fire[id] = 0; this.set(id, false); if (this.n[id]) this.n[id].visible = false; };
@@ -312,7 +327,7 @@ export class Gadgets {
       const e = g.guns().volley(v, id); if (S.heavy && e && !e.water) this.blast(e.p[0], e.p[1] + (e.veh ? 0 : 0.05), e.p[2], ROUND, e.veh ? e : null, e.d);      // every cannon round bursts
       if (!this.shown && spend(v, id, S.turn ? 1 : S.at(v).length)) { stop(id); if (this.sight) { g.sound.clunk(); g.hud.say(ROUNDS[id] + " empty. Reloading.", 2); } }
     }
-    v.firing = bits;
+    v.firing = bits + (this.bond ? (this.tail.oil > 0 ? TAIL.oil : 0) + (this.tail.smoke > 0 ? TAIL.smoke : 0) + (this.on.slash ? TAIL.slash : 0) + TAIL.mine * this.laidMines : 0);
   }
   // The marks on the view, after the camera has moved.
   draw() { if (!this.sight) return; const g = this.g, S = g.veh.sight, on = !g.done && !g.kid && !(g.derby && g.derby.watch); this.sight.draw(on && S ? S.aim : null, on && S ? pointed(g.veh) : null, { on, off: S && S.off }); }
@@ -349,35 +364,23 @@ export class Gadgets {
     // the moving parts
     this.slashK = ease(this.slashK, this.on.slash, 5);
     for (const s of this.slashers) { s.visible = this.slashK > 0.02; s.position.x = -(1 - this.slashK) * 0.3; }
-    if (this.on.slash) for (const o of this.others()) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], fw = dx * -m[6] + dz * -m[8], side = dx * m[0] + dz * m[2]; if (Math.abs(fw) < 2.6 && Math.abs(side) < 2.5) { const s = Math.sign(side) || 1; if (g.heist) g.heist.round("slash", o); if (g.hunted) g.hunted.shot("slash", o); if (g.harm) g.harm.slash(v, o, s, dt); if (g.derby) g.derby.slash(v, o, s, dt); else {
-      o.v[0] += m[0] * s * 6 * dt; o.v[2] += m[2] * s * 6 * dt; } const a = this.at(s * 1.0, 0.34, 0); for (let i = 0; i < 3; i++) P.emit(a[0], a[1], a[2], m[0] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1 + R() * 3, m[2] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1, 0.8, 0.35, 1, 0.05, 0.35, 9.8, 0); if (R() < 0.2) this._burst(3200, "bandpass", 4, 0.2, 0.08); } }
+    this._slash(dt);
     // the passenger, and the roof panel that went first; both are back a few seconds later
     if (this.seat) {
       this.seatT += dt; this.seatV -= 9.8 * dt; const p = this.seat; p.position.y += this.seatV * dt; p.position.z += 2.2 * dt; p.rotation.x -= 2.4 * dt;
       const h = n.hatch; if (h && this.hatchV) { h.position.x += this.hatchV[0] * dt; h.position.y += this.hatchV[1] * dt; h.position.z += this.hatchV[2] * dt; this.hatchV[1] -= 9.8 * dt; h.rotation.z += 5 * dt; h.rotation.x += 3 * dt; }
       if (this.seatT > 5) { p.visible = false; p.position.set(0, 0, 0); p.rotation.set(0, 0, 0); this.seat = null; if (h) { h.position.set(0, 0, 0); h.rotation.set(0, 0, 0); } this.hatchV = null; g.sound.clunk(); }
     }
-    // from the tail: oil, smoke, water
-    const tail = (y) => this.at((R() - 0.5) * 0.8, y, v.tailZ + 0.1);
-    if (this.oilT > 0) {
-      this.oilT -= dt; this.oilD = (this.oilD || 0) - dt;
-      for (let i = 0; i < 2; i++) { const a = tail(0.4); P.emit(a[0], a[1], a[2], v.v[0] + m[6] * 3, v.v[1], v.v[2] + m[8] * 3, 0.03, 0.03, 0.03, 0.9, 0.1, 0.5, 9.8, 0.3); }
-      if (this.oilD <= 0) { this.oilD = 0.22; const a = this.at(0, 0, v.tailZ + 1.2), w = g.world; w.slicks.push({ x: a[0], z: a[2], r: 1.9, t: 45 });
-        const d = new THREE.Mesh(this.oilGeo || (this.oilGeo = new THREE.CircleGeometry(1.9, 18).rotateX(-Math.PI / 2)), this.oilMat || (this.oilMat = new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })));
-        const nn = [0, 1, 0]; w.normal(a[0], a[2], nn); d.position.set(a[0], w.ground(a[0], a[2]) + 0.03, a[2]); d.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nn[0], nn[1], nn[2]).normalize()); d.scale.setScalar(0.85 + R() * 0.3); d.renderOrder = 2; g.scene.add(d); this.slickMesh.push(d); }
-    }
-    if (!g.hud.bare) { const s = g.world.slicks; for (let i = s.length - 1; i >= 0; i--) { s[i].t -= dt; if (s[i].t <= 0) { s.splice(i, 1); const d = this.slickMesh.splice(i, 1)[0]; if (d) g.scene.remove(d); } } }
-    if (this.smokeT > 0) { this.smokeT -= dt; for (let i = 0; i < 3; i++) { const a = tail(0.45), c = 0.55 + R() * 0.2; P.emit(a[0], a[1], a[2], v.v[0] * 0.3 + m[6] * 2 + (R() - 0.5) * 2, 0.6 + R(), v.v[2] * 0.3 + m[8] * 2 + (R() - 0.5) * 2, c, c, c, 0.75, 0.7 + R() * 0.6, 5 + R() * 3, -0.25, 1.5); } }
-    // mines and rockets
-    for (let i = this.mines.length - 1; i >= 0; i--) { const mn = this.mines[i]; mn.t -= dt; if (g.heat && mn.t < 1.2 && (mn.w = (mn.w || 0) + dt) < 25 && !this.others().some(o => Math.hypot(o.p[0] - mn.m.position.x, o.p[2] - mn.m.position.z) < o.L * 0.5 + 0.4)) mn.t = 1.2; else if (g.heat && mn.w > 0 && mn.t < 1.19) mn.t = 0;      // in the derby it lies there until somebody drives onto it
-      mn.m.material.emissiveIntensity = Math.sin(this.t * (mn.t < 1 ? 30 : 12)) > 0 ? 3 : 0; if (mn.t <= 0) { const p = mn.m.position; g.scene.remove(mn.m); this.mines.splice(i, 1); this.blast(p.x, p.y, p.z, 1, null, [0, 0, 0], "mine"); } }
+    // from the tail: oil and smoke; and the mines that wait behind it
+    this.tail.veh = v; this.tail.step(dt);
+    if (this.mines.length) watchMines(g, this.mines, dt, () => [...this.others(), ...cityCars(g)], p => { this.blast(p.x, p.y, p.z, 1, null, [0, 0, 0], "mine"); throwCars(g, p); }, () => this._burst(2400, "bandpass", 9, 0.25, 0.09));
     for (let i = this.rockets.length - 1; i >= 0; i--) { const r = this.rockets[i], q0 = [...r.p]; r.step(dt); const p = r.p; let on = null, at = p;
       // what it met on the way, a step at a time: at its fastest it goes a metre and a third in a frame
       const n = Math.max(1, Math.ceil(r.sp * dt / 0.5)); for (let k = 1; k <= n && !on; k++) { const u = k / n, q = q0.map((x, j) => x + (p[j] - x) * u); for (const o of g.guns().targets(v)) { const w = inside(o, q[0], q[1], q[2], 0.25); if (w) { on = { veh: o, at: w }; at = q; break; } } if (!on && q[1] < g.world.ground(q[0], q[2]) + 0.1) { at = q; on = { veh: null }; } }
       if (on || r.t > 5) { r.end(); this.rockets.splice(i, 1); this.blast(at[0], at[1], at[2], 1, on && on.veh ? on : null, r.d, "rocket"); } }
   }
   // The Tumbler has become the Batpod, or the Batpod a Tumbler again: new parts, new keys.
-  podded() { if (this.sent) this.g.veh.blasts = this.sent; if (this.on.stealth) this.use("stealth"); for (const mn of this.mines) this.g.scene.remove(mn.m); this.mines.length = 0; this.bind(); this._panel(); }
+  podded() { if (this.sent) this.g.veh.blasts = this.sent; if (this.on.stealth) this.use("stealth"); for (const q of this.mines) liftMine(this.g, q); this.mines.length = 0; this.bind(); this._panel(); }
   // ------------------------------------------------------------ the DeLorean's time circuits
   // From 60 mph the flux bands begin to glow; by the high seventies sparks and arcs crawl over the body and a field of
   // light builds on the nose; at 88 there is a white flash, the car is gone and two trails of fire run on where its
@@ -497,5 +500,5 @@ export class Gadgets {
     this.wn.forEach((nd, i) => { if (!nd) return; const sd = i % 2 ? 1 : -1, out = sd * k * 0.1, up = k * 0.06; FOLD.setFromAxisAngle(ZAX, -sd * k * Math.PI / 2); nd.quaternion.multiply(FOLD); nd.position.x += m[0] * out + m[3] * up; nd.position.y += m[1] * out + m[4] * up; nd.position.z += m[2] * out + m[5] * up; });
     if (on && Math.random() < 0.7) for (const wh of v.wheels) { const a = this.at(wh.lx * 1.1, 0.25, wh.lz); g.parts.emit(a[0], a[1], a[2], v.v[0] + (Math.random() - 0.5), v.v[1] - 3 - Math.random() * 2, v.v[2] + (Math.random() - 0.5), 0.75, 0.88, 1, 0.5, 0.16, 0.3, 0, 1.4); }
   }
-  dispose() { this.vapour?.dispose(); if (this.sight) this.sight.dispose(); const g = this.g; if (this.tj.flash) { this.tj.flash.remove(); this.tj.sparks.dispose(); for (const tr of this.tj.trails) { g.scene.remove(tr.mesh); tr.mesh.dispose(); } } if (this.wh) { try { this.wh.g.gain.value = 0; for (const x of this.wh.o) x.stop(); } catch (e) {} this.wh = null; } if (this.fn) { try { this.fn.out.gain.value = 0; this.fn.n.stop(); for (const x of this.fn.o) x.stop(); } catch (e) {} this.fn = null; } if (this.th) { try { this.th.out.gain.value = 0; this.th.n.stop(); this.th.sub.stop(); this.th.lfo.stop(); } catch (e) {} this.th = null; } g.veh.suck = false; g.veh.man = null; for (const d of this.slickMesh) g.scene.remove(d); for (const mn of this.mines) g.scene.remove(mn.m); for (const r of this.rockets) r.end(); g.world.slicks = []; if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; if (this.open) { this.open.remove(); this.panel.remove(); } }
+  dispose() { this.vapour?.dispose(); if (this.sight) this.sight.dispose(); const g = this.g; if (this.tj.flash) { this.tj.flash.remove(); this.tj.sparks.dispose(); for (const tr of this.tj.trails) { g.scene.remove(tr.mesh); tr.mesh.dispose(); } } if (this.wh) { try { this.wh.g.gain.value = 0; for (const x of this.wh.o) x.stop(); } catch (e) {} this.wh = null; } if (this.fn) { try { this.fn.out.gain.value = 0; this.fn.n.stop(); for (const x of this.fn.o) x.stop(); } catch (e) {} this.fn = null; } if (this.th) { try { this.th.out.gain.value = 0; this.th.n.stop(); this.th.sub.stop(); this.th.lfo.stop(); } catch (e) {} this.th = null; } g.veh.suck = false; g.veh.man = null; for (const q of this.mines) liftMine(g, q); for (const q of this.flats) this._air(q); for (const r of this.rockets) r.end(); if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; if (this.open) { this.open.remove(); this.panel.remove(); } }
 }
