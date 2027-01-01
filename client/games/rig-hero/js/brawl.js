@@ -23,15 +23,19 @@ import { sides, seatKeys, tidy } from "./teams.js";
 import { trunks } from "./contact.js";
 import { RemoteRig } from "./remote.js";
 import { loadRig } from "./rig-model.js";
-import { LEFT, AWAY } from "./derby-link.js";
-import { diagram, plate, setPlate, crunch } from "./damage-ui.js";
+import { LEFT, AWAY, BUMPS, hooked } from "./derby-link.js";
+import { Tangles } from "./tangle.js";
+import { Impact } from "./impact.js";
+import { Replay } from "./replay.js";
+import { HIT } from "./contact.js";
+import { diagram, plate, setPlate, crunch, groan } from "./damage-ui.js";
 import { place } from "./race-core.js";
 import { fmtTime } from "./hud.js";
 import { RIG, POD } from "./rigs.js";
 import { leave } from "./batpod.js";
 
 export const CALL = -1;      // what a call for a demolition carries, where one for a race carries its distance
-const SPOTS = 40, HERE = 41, START = 42, DONE = 43, QUIT = 44, BIKE = 45, BOTS = 46, SIDE = 47, BOT = 900;
+const SPOTS = 40, HERE = 41, START = 42, DONE = 43, QUIT = 44, BIKE = 45, BOTS = 46, SIDE = 47, HOOK = 48, FREE = 49, BOT = 900;
 export const RING = 45, COUNT = 10, MOST_BOTS = 4, MOST = 6;      // metres from the middle to the ring; seconds outside it
 const LIGHTS = 3.4, GATHER = 12, QUIET = 12, SETTLED = 0.7, AGAIN = 6;      // seconds: from set to go; for everyone's ground to load; without a word before a driver is out; for the last two to be out together; between two uses of Back to trail
 const OUTSIDE = "Left the ring", GAVE_UP = "Dropped out", HOLD = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
@@ -106,7 +110,8 @@ export class Brawl {
   // The same for one rig against another: nobody hurts their own side.
   hurts(c, by) { return this.fair(by) && !this.same(c, by); }
   pal(veh) { return this.same(this.h.of(veh), this.h.me); }
-  touched(a, b) { if (b && !this.same(a, b) && (a.you || b.you)) this.idle = 0; }
+  // (vn: 9 from a weapon. Two people's rigs may catch on each other here; where a computer's is one of them, `_met` sees to it.)
+  touched(a, b, vn) { if (b && !this.same(a, b) && (a.you || b.you)) this.idle = 0; if (this.hooks && b && vn !== 9 && !a.bot && !b.bot && !this.same(a, b) && this.phase === "run") this.hooks.met({ a, b, vn, x: HIT.px, z: HIT.pz }); }
   // Is a rig to stay where it is? True while a demolition is on, except when it moves one itself.
   holds() { return this.on && !this.moving; }
   name(id) { const c = this.car(id); return id === this.you ? "You" : c && c.name || this.names && this.names.get(id) || (id >= BOT ? "A computer" : "A friend"); }
@@ -138,6 +143,7 @@ export class Brawl {
     if (what === SPOTS) { if (this.on) return; const ids = r.filter((_, i) => i > 2 && i % 4 === 3); if (this.g.check) this.g.check.close(); if (!ids.includes(this.you) || this.g.kid) { this.next = null; return this.g.hud.say(this.name(from) + "'s demolition is on without you. Drive on.", 4); } return void this.open(from, r); }      // (its sides and computers are not for the next one)
     if (what === DONE && !this.on && this.was) { this.was = false; return this.g.hud.news((this.team(r[1]) ? TEAMS[this.team(r[1])].name + " team" : r[1] === this.you ? "You" : this.name(r[1])) + " won the demolition.", 4); }
     if (!this.on || !this.men.includes(from)) return;
+    if (what === HOOK || what === FREE) { const a = this.car(r[0]), b = this.car(r[1]); if (a && b && this.hooks && this.phase === "run") if (what === HOOK) this.hooks.hook(a, b, r.slice(2, 5).map(x => x / 100), r.slice(5, 8).map(x => x / 100), r[8] / 100, BUMPS[r[9]], BUMPS[r[10]]); else this.hooks.freed(a, b, r[2]); return; }
     if (what === HERE) this.here.add(from); else if (what === START) { if (this.phase === "set") { this.men = r.slice(); if (!r.includes(this.you)) { this.g.hud.say("They started without you.", 4); this.end(); } else this.count(); } }
     else if (what === DONE) this.finish(r.slice(1), r[0] / 10); else if (what === QUIT) this.off.add(from);
     else if (what === BIKE) { const c = this.car(from); if (c && c.far) { c.r.become(true, true); this.h.sync(); } }
@@ -180,6 +186,7 @@ export class Brawl {
   }
   // Their part of one step of the physics.
   step(dt) {
+    if (this.on && this.hooks && (this.phase === "run" || this.phase === "over")) this.hooks.step(dt);
     if (!this.on || !this.bots.length) return; const g = this.g, run = this.phase === "run", F = this._field(), pit = this.pit || (this.pit = { open: true, out: (x, z) => Math.hypot(x - this.pit.cx, z - this.pit.cz) - this.R + 5 }); pit.cx = this.x; pit.cz = this.z;
     if (this.keeps && this.bots.some(b => !b.mine)) this._adopt();
     for (const b of this.bots) {
@@ -192,7 +199,7 @@ export class Brawl {
     }
     const some = (a, b) => !!(a.bot || b.bot); if (run) clash(F, this.t, h => this._met(h), this.h.link ? (a, b, h) => this.h.link.ram(a, b, h) : null, some); else clash(Object.assign(F.map(c => c.gone ? c : { veh: c.veh, far: c.far, bot: c.bot }), { last: this.touches }), this.secs, null, null, some);
   }
-  _met(h) { for (const [c, d] of [[h.a, h.da], [h.b, h.db]]) { if (!h.pals) { if (c.you) this.idle = 0; else c.idle = 0; } if (c.drv) c.drv.bumped(h.vn); this.h.felt(c, Math.max(d, h.pals ? h.vn : 0)); } if ((h.a.you || h.b.you) && this.g.input.pads) this.g.input.pads.pulse(Math.min(1, 0.2 + h.vn / 13), 140); }
+  _met(h) { if (this.hooks) this.hooks.met(h); if (this.g.impact && !h.pals && (h.a.you || h.b.you)) this.g.impact.hit(Math.max(h.da || 0, h.db || 0), !!(h.a.dmg.dead || h.b.dmg.dead)); for (const [c, d] of [[h.a, h.da], [h.b, h.db]]) { if (!h.pals) { if (c.you) this.idle = 0; else c.idle = 0; } if (c.drv) c.drv.bumped(h.vn); this.h.felt(c, Math.max(d, h.pals ? h.vn : 0)); } if ((h.a.you || h.b.you) && this.g.input.pads) this.g.input.pads.pulse(Math.min(1, 0.2 + h.vn / 13), 140); }
   // Another game says one of its rigs met one of ours (js/harm.js).
   rammed(c, by, hit) { if (this.phase !== "run") return; const F = this._field(); if (!F.includes(c) || !F.includes(by)) return; const got = rammed(F, c, by, hit, this.t); if (!this.same(c, by)) { if (c.you) this.idle = 0; else c.idle = 0; } if (c.drv) c.drv.bumped(hit.vn); if (got) this.h.felt(c, got); }
   // The keeper has gone: they are ours to drive from here on.
@@ -208,7 +215,18 @@ export class Brawl {
     v.place(x, z, hd); if (!settle()) { const o = {}; if (g.play || g.arena) { v.place(x, z, hd); } else { w.nearestOnPath(x, z); w.pathAt(w.ns, o); v.place(o.x, o.z, Math.atan2(o.hx, -o.hz)); settle(); } }
     for (const k of v.wheels) k.spin = 0; v.events.length = 0; v.damage = 0; g.pi = w.nearestOnPath(v.p[0], v.p[2]); g.s = w.ns; g.camYaw = v.heading(); g.camPitch = 0; g.orbit = 0; g.feel.reset(); if (g.view && g.view.update) for (let i = 0; i < 12; i++) if (!g.view.update(v.p[0], v.p[2], 6)) break; g._camera(1, true); g.hud.sync(); this.moving = false;
   }
-  count() { this.phase = "count"; this.secs = -LIGHTS; this.last = 9; this._ring(); this.g.app.clearDrive(); this.keyShow(); }
+  count() { this._heavy(); this.phase = "count"; this.secs = -LIGHTS; this.last = 9; this._ring(); this.g.app.clearDrive(); this.keyShow(); }
+
+  // Bumpers that hook, time that slows on a huge hit, and the last knockout once more: the derby's, for as long as this lasts.
+  _heavy() {
+    const g = this.g, id = c => this.id(c), near = (a, b) => a.you || b.you; if (g.replay) g.replay.dispose(); this.hooks = new Tangles(id, g.net ? { hook: h => this.tell(HOOK, ...hooked(h, id)), free: (h, torn) => this.tell(FREE, id(h.a), id(h.b), torn) } : null, 7 + Math.round(Math.abs(this.x)));
+    this.hooks.told = (what, h) => { const n = near(h.a, h.b), up = !this.out && this.phase === "run"; if (what === "hook") { if (n) { crunch(g.sound, 0.45, 0); if (up) { this.call("Hooked together", false, true); g.hud.say("Your bumpers are locked. Pull away to tear loose.", 3); } } } else if (h.torn) { crunch(g.sound, 0.5, n ? 0 : 12); if (n && up) g.hud.say((h.torn === "bumperF" ? "A front" : "A rear") + " bumper tore off. You are loose.", 2.5); } };
+    this.again = false; if (g.sling) return; g.impact = new Impact(g); g.replay = new Replay(g, { scrap: this.h.scrap, out: (x, z) => fits(g, x, z, null, 3) ? Math.hypot(x - this.x, z - this.z) - this.R : 4, floor: (x, z) => g.world.height(x, z) || 0, crunch: (k, far) => crunch(g.sound, k, far), hide: on => { for (const p of this.plates.values()) if (p.tag) p.tag.visible = !on; if (this.band) this.band.visible = !on; } }); g.replay.done = () => { this.secs = Math.max(this.secs, 2.7); };
+  }
+  _again() {
+    this.again = true; const g = this.g, o = this.outs[this.outs.length - 1], c = o && this.car(o.id), by = c && c.dmg.last && this.h.cars.find(q => q.dmg === c.dmg.last); if (!c || this.box || this.t - o.t > 2.5 || !/dead|gone|No wheels|Overheated/.test(o.why)) return false; const n = c.you ? "you" : this.name(o.id);
+    return g.replay.play(c, by && by !== c ? this.name(this.id(by)) + " finished " + n : c.you ? "You are out" : n + " is out");
+  }
 
   // ---------------------------------------------------------------- once a frame
   update(dt) {
@@ -222,6 +240,8 @@ export class Brawl {
     if (this.phase === "count") { const n = Math.ceil(-this.secs); if (n !== this.last && n > 0 && n < 4) { this.call(String(n)); g.sound.click(); } this.last = n; if (this.secs < 0) return; this.phase = "run"; this.t = 0; g.started = true; this.call("Go", true); g.sound.clunk(); }
     this.t += dt; for (const id of this.men) if (!this.isOut(id)) { const c = this.car(id); if (!c && id >= BOT) continue; const why = !c || this.off.has(id) ? LEFT : c.dmg.dead || (c.far && !c.bot && !c.r.near && c.r.quiet > QUIET ? AWAY : ""); if (why) this._outed(id, c, why); }
     for (const b of this.bots) if (!b.mine) b.r.advance(dt, performance.now() / 1000);
+    if (g.replay && (this.phase === "run" || this.phase === "over" && this.secs < 1.05)) g.replay.record(dt, this.men.map(id => this.car(id)).filter(Boolean), this.standing.length); { const q = this.hooks && this.hooks.of(h.me); if (q && q.load > 0.25) groan(g.sound, q.load); }
+    if (this.phase === "over" && g.replay && !this.again && this.secs >= 1.05 && this._again()) return;
     if (this.phase === "over") { if (!this.shown && this.secs > 2.6) this._result(); if (this.secs > 7.5) this.end(); return; }
     if (!this.out) this._mine(dt, D); else if (!this.shown && this.t - this.outAt > 3) this._result();
     if (this.settled && (this.alone += dt) > SETTLED && this.lead === this.you) { const p = this.order(); this.tell(DONE, i1(this.t), ...p); this.finish(p, this.t); }
@@ -273,13 +293,14 @@ export class Brawl {
   // ---------------------------------------------------------------- the end of it
   // You are out and drive on, or it is over: whole again, your own switch, your own place.
   async end() {
-    if (!this.on || this.ending) return; const g = this.g, h = this.h, v = g.veh, K = this.keep, run = this.run; this.ending = true; if (this.phase !== "over") this.tell(QUIT); else this.was = false;
+    if (!this.on || this.ending) return; this._light(); const g = this.g, h = this.h, v = g.veh, K = this.keep, run = this.run; this.ending = true; if (this.phase !== "over") this.tell(QUIT); else this.was = false;
     try { if (g.pod) await g.resetTumbler(true); if (g.gone) return; h.fresh(h.me); h.sync(); g.clock = K.clock; g.started = K.started; if (!K.open && !g.drag) { if (K.done) { K.s = g.world.startS || 0; g.clock = g.penalty = 0; g.obNext = 0; g.obState = []; g.obTold = -1; g.skipped = false; } g.world.pathAt(K.s, this._o = this._o || {}); await this._ground(this._o.x, this._o.z); if (g.gone) return; } }
     catch (e) { console.error(e); } finally { this.ending = false; }
     if (g.gone || this.run !== run) return; this.phase = ""; this._clear(); this._unpark(); if (this.band) { g.scene.remove(this.band); this.band.geometry.dispose(); this.band.material.dispose(); this.band = null; } for (const c of this.plates.values()) this._unplate(c); this.plates.clear(); for (const r of g.remotes.values()) if (r) r.tag.visible = r.seen;
     if (K.open) { const at = [v.p[0], v.p[2], v.heading()]; if (!(v.upY > 0.8) || !fits(g, at[0], at[1], null, 1.6)) { if (g.arena) g._spawn(0); else this._put(...this.at.get(this.you)); } else this._put(...at); } else { g._spawn(K.s, true); if (g.view && g.view.update) for (let i = 0; i < 12; i++) if (!g.view.update(v.p[0], v.p[2], 6)) break; g._camera(1, true); }
     h.turn(K.on); h.fresh(h.me); h._bar(true); g._podKeys(); if (g.gadgets && g.rig.jet) g.gadgets._panel(); g.hud.sync(); this.keyShow(); if (!K.open && !g.drag) g.hud.say("Your rig is whole again, and back where you were.", 4);
   }
+  _light() { const g = this.g; if (g.replay) g.replay.dispose(); g.replay = g.impact = null; this.hooks = null; }
   _unpark() { const C = this.parked; if (!C) return; this.parked = null; this.g.convoy = C; this.g.convoyRig = this.parkedRig; C.model.root.visible = true; }
   // Somebody in it has loaded the game again, so they are not in it any more; and we have, or our connection was gone long enough for a new seat.
   back(id) { if (this.phase === "run" && this.men.includes(id)) this.off.add(id); }
@@ -313,6 +334,6 @@ export class Brawl {
     const box = el("div", "readycard panel"); box.setAttribute("role", "status"); box.append(el("b", null, this.sided ? done ? this.victors ? "Your team won" : TEAMS[this.team(this.won)].name + " team won" : "You're out. Your team fights on" : done ? this.won === this.you ? "You won" : this.name(this.won) + " won" : "You're out, " + place(pos) + " of " + n)); if (done) box.append(list, el("p", "rc-sum", (this.sided ? "" : place(pos) + " of " + n + " · ") + fmtTime(this.t)));
     if (done) keys.append(key("Again", "key-amber", () => { this._card(null); this.end().then(() => this.ask()); }), key("Change", "", () => { this._card(null); this.end().then(() => this.press()); }), key("Drive on", "", () => { this._card(null); this.end(); })); else keys.append(key("Drive on", "key-amber", () => { this._card(null); this.end(); }), key("Keep watching", "", () => this._card(null))); box.append(keys); this._card(box);
   }
-  _card(box) { const m = this.g.hud.msg; clearTimeout(this.cardT); if (this.box) this.box.remove(); this.box = box; m.classList.toggle("asking", !!box || !!(this.g.check && this.g.check.box)); if (box) { m.prepend(box); if (this.phase === "over") this.cardT = setTimeout(() => this._card(null), 20000); } this.g.hud.fit(true); }
-  dispose() { this.run = -1; this._unpark(); this._clear(); this.phase = ""; clearTimeout(this.cardT); if (this.box) this.box.remove(); for (const c of this.plates.values()) this._unplate(c); this.plates.clear(); if (this.band) { this.g.scene.remove(this.band); this.band = null; } }
+  _card(box) { if (box && this.g.replay && this.g.replay.on) this.g.replay.dispose(); const m = this.g.hud.msg; clearTimeout(this.cardT); if (this.box) this.box.remove(); this.box = box; m.classList.toggle("asking", !!box || !!(this.g.check && this.g.check.box)); if (box) { m.prepend(box); if (this.phase === "over") this.cardT = setTimeout(() => this._card(null), 20000); } this.g.hud.fit(true); }
+  dispose() { this._light(); this.run = -1; this._unpark(); this._clear(); this.phase = ""; clearTimeout(this.cardT); if (this.box) this.box.remove(); for (const c of this.plates.values()) this._unplate(c); this.plates.clear(); if (this.band) { this.g.scene.remove(this.band); this.band = null; } }
 }

@@ -8,6 +8,7 @@
 // shield, a face, a turret) is left as the rig's model has it.
 import * as THREE from "../vendor/three.module.min.js";
 import { thin, thinReady } from "./lighter.js";
+import { folds } from "./derby-core.js";
 
 const LEAVE = /^(Axle|Link|Arms|Coil|Shield|Rams|Guns|Minis|Hatch|Passenger|Fan|Skirts|Wing|Lids|Mouth|Eye|Buck|Drum|Cable|Hook|Turret|Gun|Track|Wheel|Sprocket|Idler|Barrel|Muzzle)/;
 const HULL = 0, NAMES = ["", "bumperF", "bumperR", "hood", "trunk", "fenderFL", "fenderFR", "doorL", "doorR", "fenderRL", "fenderRR"];
@@ -60,12 +61,15 @@ class Pool {
   }
 }
 
+const tri = q => { q = q / 4 - Math.floor(q / 4); return q < 0.5 ? 1 - 4 * q : 4 * q - 3; }, soft = (x, a, b) => { x = (x - a) / (b - a); return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x); };      // a crease and the next one back; a smooth step
+const PLEAT = 0.17, TENT = 0.55;      // m from a crease to where the sheet bulges next; how much of the folding stands up as one tent and not as pleats
+
 export { thinReady as wreckReady };
 
 export class Wreck {
   // o: { triangles: budget for the body, wheel: for each wheel, merged: few plain materials (a rival) or the rig's own (yours), fold: longest edge }
   constructor(rig, veh, model, scrap, o) {
-    this.rig = rig; this.v = veh; this.model = model; this.scrap = scrap; this.o = o; this.state = {}; this.panels = []; this.bend = [0, 0, 0, 0]; this.gone = [false, false, false, false]; this.pocks = 0; this.char = 0; this.old = []; this.time = 0; this.was = { view: model.view, seen: [], wheels: [], mats: [] };
+    this.rig = rig; this.v = veh; this.model = model; this.scrap = scrap; this.o = o; this.state = {}; this.panels = []; this.bend = [0, 0, 0, 0]; this.gone = [false, false, false, false]; this.pocks = 0; this.char = 0; this.seed = (rig.id.length * 1.7) % 6; this.old = []; this.time = 0; this.was = { view: model.view, seen: [], wheels: [], mats: [] };
     const shell = this.shell = model.body.children.find(c => c.name === "Body") || model.body; this.zShift = 0.49 * (veh.a + veh.b) - veh.a;
     model.view = undefined;      // (its own distance models and mirror would put the whole body back)
     this._take(shell); this._wheels(); this._cut(); this._guts(); this._build();
@@ -138,28 +142,55 @@ export class Wreck {
 
   // One line of the Damage's log.
   play(e, quiet = false) {
+    this.quiet = quiet;
     if (e.t === "crush") return this.crush(e, quiet); if (e.t === "part") return this.panel(e.id, e.s, e.dir, e.hard, quiet);
     if (e.t === "tire") { this.bend[e.i] = Math.max(this.bend[e.i], 0.06); if (!quiet) { const w = this.v.wheels[e.i]; this.scrap.bits(w.cx, w.cy, w.cz, 7, "rubber"); } } else if (e.t === "wheel") this.wheel(e.i, quiet);
   }
   crush(e, quiet) {
-    const [x, y, z] = this._in(e.at), gun = e.kind === "mini" || e.kind === "gun" || e.kind === "cannon" || e.kind === "chin", d = e.d; if (gun) { this.pocks += d; if (!quiet && Math.random() < 0.3) this._sparks(e, 2); if (this.pocks < 2) return; this.pocks = 0; return this._push(x, y, z, e.dir, 0.22, 0.035, 0.75, 0.3, false); }
-    if (d < 0.6) return; const R = 0.48 + Math.min(0.75, d * 0.024), deep = Math.min(0.44, 0.03 * Math.pow(d, 0.85)), blast = e.kind !== "ram" && e.kind !== "wall";
+    let d = e.d; const [x, y, z] = this._in(e.at), gun = e.kind === "mini" || e.kind === "gun" || e.kind === "cannon" || e.kind === "chin"; if (gun) { this.pocks += d; if (!quiet && Math.random() < 0.3) this._sparks(e, 2); if (this.pocks < 2) return; this.pocks = 0; return this._push(x, y, z, e.dir, 0.22, 0.035, 0.75, 0.3, false); }
+    if (d < 0.6) return; if ((e.kind === "ram" || e.kind === "wall") && d > 2.5 && e.side !== "top") { this._crumple(x, y, z, e); d *= 0.45; }
+    const R = 0.48 + Math.min(0.75, d * 0.024), deep = Math.min(0.44, 0.03 * Math.pow(d, 0.85)), blast = e.kind !== "ram" && e.kind !== "wall";
     this._push(x, y, z, e.dir, blast ? R * 1.2 : R, deep, Math.min(0.7, d * 0.03) + (blast ? 0.25 : 0), e.side === "front" || e.side === "rear" ? 0.62 : 0.3, d > 4.5); if (!quiet) this._sparks(e, Math.min(14, d));
   }
   _sparks(e, n) { this.v.toWorld(e.at[0], e.at[1], e.at[2], T3); this.scrap.sparks(T3[0], T3[1], T3[2], n); }
+  // A crash folds a side of the body the way sheet metal goes: what was struck stays flat against what struck it, over the whole width they met on, and the metal
+  // behind has to go somewhere. It goes up out of the hood and out of the fenders, in pleats that stay in the same place hit after hit and get steeper.
+  // The line the metal is pressed to, and how far back it gives (never past the windshield), are the body's own.
+  _crumple(x, y, z, e) {
+    const r = this.rig, end = e.side === "front" || e.side === "rear", l = Math.hypot(e.dir[0], e.dir[2]); if (l < 0.3) return; const ux = e.dir[0] / l, uz = e.dir[2] / l, tx = -uz, tz = ux, w = r.w / 2, zF = -(0.49 * r.wb + r.fo), zR = 0.51 * r.wb + r.ro, scr = -0.49 * r.wb + r.ws;
+    const way = Math.min(ux ? (ux > 0 ? x + w : w - x) / Math.abs(ux) : 9, uz ? (uz > 0 ? z - zF : zR - z) / Math.abs(uz) : 9), s0 = x * ux + z * uz - Math.max(0, way), t0 = x * tx + z * tz;      // (the hit is somewhere inside: back out to the side it came in by)
+    const len = end ? e.side === "front" ? Math.max(0.5, Math.min(1.25, scr - zF - 0.1)) : 0.85 : 0.5, deep = folds(e.d) * (end ? 1 : 0.62), half = Math.max(0.3, Math.min(2.4, e.wide || 1) / 2), ease = end ? 0.5 : 0.8, belt = r.belt || r.hood, hood = e.side === "front" ? r.hood : belt, most = end ? 0.62 : 0.34, amp = PLEAT * 1.15 * Math.sqrt(deep / len);
+    this._shape((sx, sy, sz, a) => {
+      const s = sx * ux + sz * uz - s0; if (s >= len) return 0; const k = 1 - Math.max(0, s) / len, t = Math.abs(sx * tx + sz * tz - t0), wt = 1 - soft(t, half, half + ease), up = 1 - soft(sy, hood - 0.05, end ? hood + 0.35 : belt + 0.3); let W = wt * (end ? up : 0.18 + 0.82 * up); if (W < 0.01) return 0;
+      // pleats: across the way the blow went, each leaning a little, along the metal's own length so that hit after hit finds the same ones
+      const q = (end ? Math.abs(sz - (e.side === "front" ? zF : zR)) : Math.max(0, sy - r.clr)) / PLEAT, lean = Math.sin(sx * 3.1 + this.seed) * 0.35 + fold(sx * 0.35, sy * 0.3, sz * 0.2, this.seed) * 0.25, f = tri(q * 1.0 + lean), A = amp * W * Math.sqrt(k) * (s < 0.03 ? 0.35 : 1), c = deep * W * k;
+      if (end) { const top = soft(sy, hood - 0.34, hood - 0.08), out = soft(Math.abs(sx) / w, 0.62, 0.95) * soft(sy, r.clr + 0.05, r.clr + 0.3), tent = Math.sin(Math.min(1, Math.max(0, s) / len) * Math.PI); a[0] = ux * c + Math.sign(sx) * out * A * (0.25 + f); a[1] = top * (A * f * (1 - TENT) + (amp * 1.5 * tent) * W * TENT); a[2] = uz * c; }
+      else { a[0] = ux * (c + A * f * 0.5); a[1] = 0; a[2] = uz * (c + A * f * 0.5); }
+      a[3] = (most * (0.25 + 0.75 * k) + 0.05) * (0.9 + 0.12 * f); a[4] = 0.35 * (1 - f) * W * Math.min(1, e.d / 12); return W;
+    }, (sx, sy, sz) => end ? sx * ux + sz * uz - s0 < deep * 1.1 && sy < belt + 0.1 : false);
+  }
   _push(x, y, z, dir, R, deep, scrape, most, glass) {
-    const R2 = R * R, [dx, dy, dz] = dir; let broke = 0;
+    const R2 = R * R, [dx, dy, dz] = dir;
+    return this._shape((sx, sy, sz, a, px, py, pz) => {
+      const ax = px - x, ay = (py - y) * 0.62, az = pz - z, r2 = ax * ax + ay * ay + az * az; if (r2 >= R2) return 0; const w = (1 - r2 / R2) ** 2; if (w < 0.004) return 0;
+      const q = deep * w, k = q * (1 + 0.55 * fold(sx, sy, sz, 1)); a[0] = dx * k + (fold(sy, sz, sx, 2) * 0.34 + noise(sx, sy, sz, 1) * 0.09) * q; a[1] = dy * k + (fold(sz, sx, sy, 5) * 0.34 + noise(sx, sy, sz, 2) * 0.09) * q; a[2] = dz * k + (fold(sx, sz, sy, 8) * 0.3 + noise(sx, sy, sz, 3) * 0.09) * q;
+      a[3] = most * (0.85 + 0.3 * fold(sx, sy, sz, 4)); a[4] = scrape * w * (0.62 + 0.55 * noise(sx, sy, sz, 7)); return w;
+    }, glass ? () => true : null, [x, y, z]);
+  }
+  // Moves every point of the metal that `move` has something to say about. It is given where the point was when the rig was whole, and where it is; it answers how much it is
+  // meant (0: not at all) and leaves in a: the way it goes, how far from whole it may ever be, how much paint it loses. glass(x, y, z): does a pane that moved there break?
+  _shape(move, glass, from) {
+    let broke = 0, bx = 0, by = 0, bz = 0; const a = MOVE;
     for (const p of this.parts) {
       const P = p.at.position.array, N = p.at.normal.array, C = p.at.color.array, S = p.rest, n = P.length / 3, moved = MOVED.length >= n ? MOVED : (MOVED = new Uint8Array(n * 2)); let any = false; moved.fill(0, 0, n);
       for (let i = 0; i < n; i++) {
-        const j = i * 3, ax = P[j] - x, ay = (P[j + 1] - y) * 0.62, az = P[j + 2] - z, r2 = ax * ax + ay * ay + az * az; if (r2 >= R2) continue; const w = (1 - r2 / R2) ** 2; if (w < 0.004) continue; any = true; moved[i] = w > 0.12 ? 2 : 1;
-        const sx = S[j], sy = S[j + 1], sz = S[j + 2], a = deep * w, k = a * (1 + 0.55 * fold(sx, sy, sz, 1)), nx = fold(sy, sz, sx, 2) * 0.34 + noise(sx, sy, sz, 1) * 0.09, ny = fold(sz, sx, sy, 5) * 0.34 + noise(sx, sy, sz, 2) * 0.09, nz = fold(sx, sz, sy, 8) * 0.3 + noise(sx, sy, sz, 3) * 0.09;
-        let ux = P[j] + dx * k + nx * a - sx, uy = P[j + 1] + dy * k + ny * a - sy, uz = P[j + 2] + dz * k + nz * a - sz; const l = Math.hypot(ux, uy, uz), lim = most * (0.85 + 0.3 * fold(sx, sy, sz, 4)); if (l > lim) { const q = lim / l; ux *= q; uy *= q; uz *= q; }
+        const j = i * 3, sx = S[j], sy = S[j + 1], sz = S[j + 2], w = move(sx, sy, sz, a, P[j], P[j + 1], P[j + 2]); if (!(w > 0)) continue; any = true; moved[i] = w > 0.12 ? glass && glass(sx, sy, sz) ? 2 : 1 : 1;
+        let ux = P[j] + a[0] - sx, uy = P[j + 1] + a[1] - sy, uz = P[j + 2] + a[2] - sz; const l = Math.hypot(ux, uy, uz), lim = a[3]; if (l > lim) { const q = lim / l; ux *= q; uy *= q; uz *= q; }
         P[j] = sx + ux; P[j + 1] = Math.max(0.05, sy + uy); P[j + 2] = sz + uz;
-        if (p.kind !== "glass") { const s = 1 - Math.min(0.8, scrape * w * (0.62 + 0.55 * noise(sx, sy, sz, 7))); C[j] = C[j] * s + 0.012 * (1 - s); C[j + 1] = C[j + 1] * s + 0.011 * (1 - s); C[j + 2] = C[j + 2] * s + 0.01 * (1 - s); }
+        if (p.kind !== "glass") { const s = 1 - Math.max(0, Math.min(0.8, a[4])); C[j] = C[j] * s + 0.012 * (1 - s); C[j + 1] = C[j + 1] * s + 0.011 * (1 - s); C[j + 2] = C[j + 2] * s + 0.01 * (1 - s); }
       }
       if (!any) continue; p.at.position.needsUpdate = true; p.at.color.needsUpdate = true; const I = p.idx;
-      if (p.kind === "glass") { if (glass) { for (let t = 0; t < I.length; t += 3) if (I[t] !== I[t + 1] && (moved[I[t]] === 2 || moved[I[t + 1]] === 2 || moved[I[t + 2]] === 2)) { I[t + 1] = I[t + 2] = I[t]; broke++; } this.reglaze = true; } continue; }
+      if (p.kind === "glass") { if (glass) { for (let t = 0; t < I.length; t += 3) if (I[t] !== I[t + 1] && (moved[I[t]] === 2 || moved[I[t + 1]] === 2 || moved[I[t + 2]] === 2)) { { const q = I[t] * 3; bx = S[q]; by = S[q + 1]; bz = S[q + 2]; } I[t + 1] = I[t + 2] = I[t]; broke++; } this.reglaze = true; } continue; }
       // the shading of what moved, from the triangles that touch it
       for (let i = 0; i < n; i++) if (moved[i]) N[i * 3] = N[i * 3 + 1] = N[i * 3 + 2] = 0;
       for (let t = 0; t < I.length; t += 3) {
@@ -168,7 +199,7 @@ export class Wreck {
       }
       for (let i = 0; i < n; i++) if (moved[i]) { const j = i * 3, l = Math.hypot(N[j], N[j + 1], N[j + 2]) || 1; N[j] /= l; N[j + 1] /= l; N[j + 2] /= l; } p.at.normal.needsUpdate = true;
     }
-    if (broke && this.reglaze) { this.reglaze = false; for (const p of this.parts) if (p.kind === "glass") p.mesh.geometry.setIndex(new THREE.BufferAttribute(this._pick(p, t => !this.state[NAMES[t]]), 1)); this.v.toWorld(x, y + this.shell.position.y, z + this.zShift, T3); this.scrap.bits(T3[0], T3[1] + 0.2, T3[2], 9, "glass"); }
+    if (broke && this.reglaze) { this.reglaze = false; for (const p of this.parts) if (p.kind === "glass") p.mesh.geometry.setIndex(new THREE.BufferAttribute(this._pick(p, t => !this.state[NAMES[t]]), 1)); if (from) [bx, by, bz] = from; if (!this.quiet) { this.v.toWorld(bx, by + this.shell.position.y, bz + this.zShift, T3); this.scrap.bits(T3[0], T3[1] + 0.2, T3[2], 9, "glass"); } }
   }
   // A panel works loose (1), hanging by what still holds it, or comes away (2).
   panel(id, s, dir, hard = 5, quiet = false) {
@@ -204,6 +235,17 @@ export class Wreck {
     this._hull();
   }
   wheelBack(i) { this.bend[i] = 0; if (!this.gone[i]) return; this.gone[i] = false; if (this.model.wheels[i]) this.model.wheels[i].g.visible = true; }
+  // What it looks like now, to be put back a little later (js/replay.js). into: an older one, whose arrays are used again.
+  save(into) {
+    const o = into || { parts: this.parts.map(p => ({ pos: new Float32Array(p.at.position.array.length), nor: new Float32Array(p.at.normal.array.length), col: new Float32Array(p.at.color.array.length), idx: p.whole ? new Uint32Array(p.idx.length) : null })) };
+    this.parts.forEach((p, i) => { const q = o.parts[i]; q.pos.set(p.at.position.array); q.nor.set(p.at.normal.array); q.col.set(p.at.color.array); if (q.idx) q.idx.set(p.idx); }); o.state = { ...this.state }; o.bend = this.bend.slice(); o.gone = this.gone.slice(); o.pocks = this.pocks; o.char = this.char; return o;
+  }
+  get whole() { return { parts: this.parts.map(p => ({ pos: p.rest, nor: p.nor, col: p.hue, idx: p.whole })), state: {}, bend: [0, 0, 0, 0], gone: [false, false, false, false], pocks: 0, char: 0 }; }
+  load(o) {
+    this.parts.forEach((p, i) => { const q = o.parts[i]; for (const [a, b] of [[p.at.position, q.pos], [p.at.normal, q.nor], [p.at.color, q.col]]) { a.array.set(b); a.needsUpdate = true; } if (q.idx) p.idx.set(q.idx); });
+    for (const q of this.panels) { this.group.remove(q.g); q.g.traverse(m => m.geometry && m.geometry.dispose()); } this.panels = []; this.state = {}; for (const id in o.state) if (o.state[id] === 2) this.state[id] = 2; for (const id in o.state) if (o.state[id] === 1) this.panel(id, 1, null, 5, true); this._hull();
+    for (let i = 0; i < 4; i++) if (this.gone[i] && !o.gone[i]) this.wheelBack(i); this.bend = o.bend.slice(); this.pocks = o.pocks; this.char = o.char;
+  }
   // The model exactly as it was before any of this, with its own distance shapes again.
   restore() {
     for (let i = 0; i < 4; i++) this.wheelBack(i); this.dispose(); const W = this.was; for (const [o, v, m] of W.seen) { o.visible = v; o.layers.mask = m; } for (const [o, g] of W.wheels) o.geometry = g;
@@ -219,7 +261,7 @@ export class Wreck {
   }
   dispose() { for (const p of this.parts) { p.mesh.geometry.dispose(); } for (const q of this.panels) q.g.traverse(o => o.geometry && o.geometry.dispose()); for (const m of this.mats) m.dispose(); if (this.thinned) for (const g of this.thinned) g.dispose(); this.group.removeFromParent(); }
 }
-let MOVED = new Uint8Array(4096); const T3 = [0, 0, 0], Q1 = new THREE.Quaternion(), Z1 = new THREE.Vector3(0, 0, 1);
+let MOVED = new Uint8Array(4096); const MOVE = [0, 0, 0, 0, 0]; const T3 = [0, 0, 0], Q1 = new THREE.Quaternion(), Z1 = new THREE.Vector3(0, 0, 1);
 // What a loose panel hangs from: a place in its own box (0 to 1), the axis it turns about, and how far it opens.
 const HINGE = { hood: { at: [0.5, 0.5, 1], axis: 0, open: 0.5 }, trunk: { at: [0.5, 0, 0], axis: 0, open: 0.7 }, doorL: { at: [0, 0.5, 0], axis: 1, open: -0.7 }, doorR: { at: [1, 0.5, 0], axis: 1, open: 0.7 }, bumperF: { at: [0, 1, 0.5], axis: 2, open: -0.17 }, bumperR: { at: [1, 1, 0.5], axis: 2, open: 0.17 },
   fenderFL: { at: [0.5, 1, 1], axis: 1, open: 0.16 }, fenderFR: { at: [0.5, 1, 1], axis: 1, open: -0.16 }, fenderRL: { at: [0.5, 1, 0], axis: 1, open: -0.16 }, fenderRR: { at: [0.5, 1, 0], axis: 1, open: 0.16 } };
@@ -240,12 +282,14 @@ export class Hull {
 // Everything lying about: panels and wheels that fall, tumble and stay where they land (the oldest go first), kicked along by
 // whoever drives over them, and small bits of glass, rubber and sparks.
 export class Scrap {
-  constructor(scene, pit, parts, max = 26) { this.scene = scene; this.pit = pit; this.parts = parts; this.max = max; this.list = []; }
+  constructor(scene, pit, parts, max = 26) { this.scene = scene; this.pit = pit; this.parts = parts; this.max = max; this.list = []; this.n = 0; }
   add(o, p, v, thick, round = false) {
     const box = new THREE.Box3(), size = new THREE.Vector3(); o.position.set(0, 0, 0); const q = o.quaternion.clone(); o.quaternion.identity(); box.setFromObject(o); box.getSize(size); o.quaternion.copy(q); const ax = size.x <= size.y && size.x <= size.z ? 0 : size.y <= size.z ? 1 : 2;
-    o.position.set(p[0], p[1], p[2]); this.scene.add(o); this.list.push({ o, p: o.position, v, w: [(Math.random() - 0.5) * 9, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 9], thick: Math.max(thick, [size.x, size.y, size.z][ax] / 2), big: Math.max(size.x, size.y, size.z) / 2, ax, still: false, round, t: 0 });
+    o.position.set(p[0], p[1], p[2]); this.scene.add(o); this.list.push({ n: ++this.n, o, p: o.position, v, w: [(Math.random() - 0.5) * 9, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 9], thick: Math.max(thick, [size.x, size.y, size.z][ax] / 2), big: Math.max(size.x, size.y, size.z) / 2, ax, still: false, round, t: 0 });
     while (this.list.length > this.max) this._drop(this.list.shift());
   }
+  // Everything that has come off since there were n pieces is taken away again: it is about to come off once more (js/replay.js).
+  since(n) { for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].n > n) this._drop(this.list.splice(i, 1)[0]); }
   // One lying near p is picked up and put back on: a wheel, or a piece of the body.
   pick(p, round) { let k = -1, far = 12; this.list.forEach((s, i) => { const d = Math.hypot(s.p.x - p[0], s.p.z - p[2]); if (!!s.round === round && d < far) { far = d; k = i; } }); if (k >= 0) this._drop(this.list.splice(k, 1)[0]); }
   _drop(s) { this.scene.remove(s.o); s.o.traverse(o => { if (o.isMesh && !s.round) o.geometry.dispose(); }); }
