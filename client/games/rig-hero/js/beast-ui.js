@@ -41,7 +41,7 @@ export class Hunt {
   _clear(a, b) { const g = this.g, Y = g.derby && g.derby.yard; return !(g.city && g.city.sight(a[0], a[2], b[0], b[2], Math.max(a[1], b[1])) < 1) && !(Y && Y.blocked(a, b)); }
   _happened(v, E) {
     const g = this.g, T = v.tool, me = v === g.veh, s = g.sound, o = E.veh, id = v.rig.id, d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]), near = 1 / (1 + d / 20), shake = (k, all) => { if (me || o === g.veh || all) { const q = k * (me || o === g.veh ? 1 : near); g.feel.tap(Math.min(1, q), true); if (g.input.pads) g.input.pads.pulse(Math.min(1, q), 200); if (!CALM) this.jolt = Math.max(this.jolt || 0, q); } };
-    if (!v.wild) { if (o && !T.far) { const B = blow(v, E); if (B && g.strike) g.strike(B); if (B && me && g.hunted) g.hunted.strike(B); if (B && me && g.heist) g.heist.strike(B); } if (o && this._ours(o)) struck(v, E); if (T.far && o === g.veh && g.hunted) g.hunted.bitten(E); }      // (a wild one's own rules see to that: js/hunted-core.js)
+    if (!v.wild) { if (o && !T.far) { const B = blow(v, E); const H = g.heist ? g.heist.sling : g; if (B && H.strike) H.strike(B); if (B && me && g.hunted) g.hunted.strike(B); } if (o && this._ours(o)) struck(v, E); if (T.far && o === g.veh && g.hunted) g.hunted.bitten(E); }      // (a wild one's own rules see to that: js/hunted-core.js)
     switch (E.e) {
       case "swing-go": whoosh(s, 1, d); case "toss-go": case "pound-go": case "leap-go": if (v.rig.huge) call(s, id, E.e === "pound-go" ? "roar" : "grunt", 0.9, d); break;
       case "scald-go": call(s, id, "grunt", 1, d); hiss(s, E.T || 2.6, d); shake(0.3); break;

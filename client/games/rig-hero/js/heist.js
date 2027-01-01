@@ -4,13 +4,14 @@
 // bar with the radar at the top of the driving screen, and hands the result over.
 import * as THREE from "../vendor/three.module.min.js";
 import { Chase, GOLD } from "./heist-core.js";
-import { HEAT, POLICE_LEVELS } from "./police.js";
+import { WEAPONS } from "./derby-core.js";
+import { POLICE_LEVELS } from "./police.js";
 import { CopCar, PoliceChopper, PoliceKit, spikeStrip } from "./police-model.js";
 import { wheelSpray } from "./scenery.js";
 import { POCKET } from "./quality.js";
 
 export { POLICE_LEVELS };
-export const CITIES = { k20: { name: "Salt Lake City", dept: "WASATCH METRO", sub: "wide streets, room to run" }, k21: { name: "Boston", dept: "HARBOR DISTRICT", sub: "narrow streets, tight corners" } };
+export const CITIES = { k20: { name: "Salt Lake City", dept: "WASATCH METRO", sub: "wide streets, room to run" }, k21: { name: "Boston", dept: "HARBOR DISTRICT", style: "east", sub: "narrow streets, tight corners" } };
 const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");
@@ -18,7 +19,6 @@ const RADAR = 150;      // m from the middle of the radar to its edge
 // what each kind of hit from a weapon is worth, in hundredths of a patrol car (js/heist-core.js: struck)
 const ROUND = { wrist: 9, mini: 0.7, gun: 1.6, cannon: 11, laser: 16, slash: 3, fire: 3, smash: 60, crush: 50, thrown: 40 };
 // and each blow struck by hand: Kestrel's (js/sling-combat.js; a punch down through the roof, a part torn off, a car swung and let go) and the Coppersmith's (js/coppersmith-body.js)
-const BLOW = { fist: 40, rip: 12, toss: 20, punch: 30, bite: 45, tail: 25, stomp: 50, claw: 25, roll: 12, tusk: 40, rope: 12, star: 24, kick: 42, maul: 110, scald: 14 };      // (and the animals', js/beasts.js)
 
 export class Heist {
   constructor(game, setup) { this.g = game; this.setup = setup; this.w = game.world; this.models = new Map(); this.parked = new Map(); this.strips = new Map(); this.siren = null; this._r = 0; }
@@ -29,7 +29,7 @@ export class Heist {
   async load() {
     const g = this.g, low = g.settings.quality === "low"; this.low = low;
     const c = this.chase = new Chase({ level: this.setup.level, city: g.city, world: this.w, data: g.city.data, seed: this.setup.seed, most: low ? 3 : POCKET ? 4 : 5, safe: !!g.settings.kid, me: () => g.veh, say: (k, x) => this._told(k, x) });
-    this.kit = new PoliceKit({ low, name: (CITIES[g.trailId] || {}).dept, night: g.city.night }); this.things = []; c.ready = c.roads.edges.length > 0;
+    this.kit = new PoliceKit({ low, name: (CITIES[g.trailId] || {}).dept, style: (CITIES[g.trailId] || {}).style, night: g.city.night }); this.things = []; c.ready = c.roads.edges.length > 0;
     this._gold(); if (g.markers) g.markers.hide(); if (g.city.arrows) g.city.arrows.visible = false; g.city.told = true;      // (the city's own tour, its arch and its arrows, is not what you follow here)
   }
   // the rig stands on its start: pick where the gold is
@@ -66,8 +66,10 @@ export class Heist {
     else if (k === "wreck") { if (x.by === "wall") h.news("A police car hit a wall.", 2.5); else if (x.by !== "own" && x.by !== "roll") h.say("One police car out of it.", 2.5); } else if (k === "chopper") h.say("Police helicopter. Keep buildings between you, or wait: it runs low on fuel.", 5); else if (k === "fuel") h.say("The helicopter is going back for fuel.", 3); else if (k === "chopdown") h.say("The helicopter is smoking. It is going home.", 3.5);
   }
   // A hit from a weapon: one round of a stream, or a blast (js/cannon.js, js/sling-combat.js)
-  round(kind, veh) { return veh && this.chase.struck(veh, ROUND[kind] || 2); }
-  strike(s) { if (!s.veh || s.veh === this.g.veh) return; const k = s.kind === "shell" ? 150 : s.kind === "cannon" ? 9 : BLOW[s.kind] || ROUND[s.kind] || 110; this.chase.struck(s.veh, k * (s.power == null ? 1 : s.power)); }
+  round(kind, veh) { return veh && this.chase.struck(veh, ROUND[kind] || (WEAPONS[kind] ? WEAPONS[kind].dmg * 1.8 : 2)); }
+  strike(s) { if (!s.veh || s.veh === this.g.veh) return; const k = s.kind === "shell" ? 150 : s.kind === "cannon" ? 9 : WEAPONS[s.kind] ? WEAPONS[s.kind].dmg * 1.8 : 30; this.chase.struck(s.veh, k * (s.power == null ? 1 : s.power)); }
+  // Hands, teeth and buckets (js/sling-combat.js, js/beast-ui.js, js/digger-ui.js) tell one place: it counts here and, with the Damage switch on, there.
+  get sling() { return this._hands || (this._hands = { strike: s => { this.strike(s); if (this.g.strike) this.g.strike(s); } }); }
   // Back on the street: on its wheels, on the nearest street, pointing along it. The police do not wait.
   upright() {
     const g = this.g, v = g.veh, c = this.chase, R = c.roads, s = R.near(v.p[0], v.p[2], [-v.m[6], -v.m[8]]); if (!s || g.done || g.busy > 0) return; const e = s.e, dx = (R.x[e.b] - R.x[e.a]) / e.len, dz = (R.z[e.b] - R.z[e.a]) / e.len, w = v.m[6] * dx + v.m[8] * dz < 0 ? 1 : -1, h = Math.atan2(dx * w, -dz * w);
@@ -75,10 +77,10 @@ export class Heist {
   }
 
   // ---------------------------------------------------------------- once a drawn frame
-  sync(dt) {
+  sync(dt) { if (this.kit) this.kit.night.value = this.g.city.night;
     const g = this.g, c = this.chase, cam = g.camera.position, shadow = g.settings.quality !== "low", seen = new Set(); if (g.paused && this.siren) { const t = this.sc.currentTime; for (const v of this.siren) v.v.gain.setTargetAtTime(0, t, 0.03); this.rotor.v.gain.setTargetAtTime(0, t, 0.03); }      // (nothing wails over the menu)
-    for (const q of c.cops) { let m = this.models.get(q); if (q.out) { if (m) m.show(false); continue; } if (!m) this.models.set(q, m = new CopCar(this.kit, q.kind, g.scene, shadow)); m.show(Math.hypot(q.veh.p[0] - cam.x, q.veh.p[2] - cam.z) < 420); if (!q.wreck !== m.on) m.light(!q.wreck); if (m.root.visible) m.sync(q.veh, dt); }
-    for (const b of c.blocks) { for (const q of b.cars) { seen.add(q); let m = this.parked.get(q); if (!m) this.parked.set(q, m = new CopCar(this.kit, q.kind, g.scene, shadow)); m.park(q, this.w); } if (b.strip) { seen.add(b); if (!this.strips.has(b)) this.strips.set(b, spikeStrip(this.kit, g.scene, b.strip, this.w)); } }
+    for (const q of c.cops) { let m = this.models.get(q); if (q.out) { if (m) m.show(false); continue; } if (!m) this.models.set(q, m = new CopCar(this.kit, q.kind, g.scene, shadow)); { const d = Math.hypot(q.veh.p[0] - cam.x, q.veh.p[2] - cam.z); m.show(d < 420); m.far(d); } if (!q.wreck !== m.on) m.light(!q.wreck); if (m.root.visible) m.sync(q.veh, dt); }
+    for (const b of c.blocks) { for (const q of b.cars) { seen.add(q); let m = this.parked.get(q); if (!m) this.parked.set(q, m = new CopCar(this.kit, q.kind, g.scene, shadow)); m.park(q, this.w); m.far(Math.hypot(q.p[0] - cam.x, q.p[2] - cam.z)); } if (b.strip) { seen.add(b); if (!this.strips.has(b)) this.strips.set(b, spikeStrip(this.kit, g.scene, b.strip, this.w)); } }
     for (const M of [this.parked, this.strips]) for (const [q, m] of M) if (!seen.has(q)) { m.dispose(); M.delete(q); }
     if (c.chop) { if (!this.bird) this.bird = new PoliceChopper(this.kit, g.scene, this.low); this.bird.root.visible = true; this.bird.sync(c.chop, [c.known.x, 0, c.known.z], this.w, dt, this.kit.night.value = g.city.night || 0); } else if (this.bird) { this.bird.root.visible = this.bird.beam.visible = this.bird.pool.visible = false; }
   }
