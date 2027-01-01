@@ -15,8 +15,8 @@ export const REST = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: t
 export async function pitWorld() { const w = await loadWorld("k4"); const pit = new Pit(38, 25, 13, w.meta.arena.y); pit.w = w; w.props = pit; w.clay = CLAY; return { w, pit }; }
 // The same pit as one of the other arenas (js/derby-arenas.js), in a game where wrecked rigs come back or not.
 export function lay(pit, id, back = false) { pit.a = 38; pit.b = 25; pit.r = 13; if (pit.ground == null) pit.ground = pit.y0; pit.yard = id === "pit" ? null : new Yard(id, [38, 25, 13], pit.ground, back); pit.y0 = pit.yard ? pit.yard.y0 : pit.ground; if (pit.w) pit.w.sea = pit.yard ? pit.yard.sea : null; return pit; }
-export function field(w, pit, rigs, level, seed = 1) {
-  w.restore(); if (pit.yard) lay(pit, pit.yard.id, pit.yard.back); const cars = rigs.map((id, k) => { const veh = new Vehicle(RIG[id], new Set(), w), c = { veh, name: RIG[id].name, id, k, arms: armsOf(RIG[id]), ready: {} }; c.dmg = new Damage(RIG[id], veh); c.drv = new DerbyDriver(level, seed * 31 + k * 7 + 1); const g = grid(pit, k, rigs.length); veh.place(g.x, g.z, g.hd); for (let i = 0; i < 60; i++) veh.step(1 / 60, REST); return c; });
+export function field(w, pit, rigs, level, seed = 1, wild = "") {
+  w.restore(); if (pit.yard) lay(pit, pit.yard.id, pit.yard.back); const cars = [...rigs, ...(wild ? [wild] : [])].map((id, k) => { const veh = new Vehicle(RIG[id], new Set(), w), c = { veh, name: RIG[id].name, id, k, arms: armsOf(RIG[id]), ready: {} }; c.dmg = new Damage(RIG[id], veh); c.drv = new DerbyDriver(level, seed * 31 + k * 7 + 1); const g = grid(pit, k, rigs.length); veh.place(g.x, g.z, g.hd); for (let i = 0; i < 60; i++) veh.step(1 / 60, REST); if (wild && k === rigs.length) { c.wild = true; c.gate = seed % 2 ? 1 : -1; } return c; });
   return cars;
 }
 export function heat(w, pit, cars, max = 480, till = null, play = null) {      // till: stop once this says so
@@ -26,7 +26,7 @@ export function heat(w, pit, cars, max = 480, till = null, play = null) {      /
     for (const c of cars) {
       if (c.gone) continue; if (c.dmg.dead && t - c.outT > 2 && Math.hypot(...c.veh.v) < 0.12) continue;      // (as in the game: a dead rig at rest costs nothing)
       if (rotors(c.veh)) ceiling(c.veh, c.dmg, true); const inp = c.dmg.drive(c.drv.input(1 / 60, c, cars, pit)); c.dmg.step(1 / 60, inp.drive); const t0 = performance.now(); c.veh.step(1 / 60, inp); ms += performance.now() - t0; n++; c.veh.events.length = 0;
-      if (!isFinite(c.veh.p[0]) || pit.out(c.veh.p[0], c.veh.p[2]) > (pit.yard && pit.yard.gaps ? 60 : 3)) throw new Error(c.name + " is out of the pit");
+      if (!isFinite(c.veh.p[0]) || !c.coming && pit.out(c.veh.p[0], c.veh.p[2]) > (pit.yard && pit.yard.gaps ? 60 : 3)) throw new Error(c.name + " is out of the pit");
       let on = true; if (c.veh.rig.tracks && !c.veh.rig.tracks.legs && c.drv.goal && rotors(c.drv.goal.veh)) { const T = c.drv.goal.veh, m = c.veh.m, x = T.p[0] - c.veh.p[0], y = T.p[1] - c.veh.p[1], z = T.p[2] - c.veh.p[2], want = Math.atan2(x * m[0] + z * m[2], -(x * m[6] + z * m[8])), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), d = wrap(want - (c.tur || 0)); c.tur = wrap((c.tur || 0) + Math.max(-0.7 / 60, Math.min(0.7 / 60, d))); on = Math.abs(d) < 0.05 && Math.atan2(y, Math.hypot(x, z)) < 0.349; }      // (a tank's turret takes its time to come round to something that flies past)
       const id = c.dmg.dead ? "" : c.drv.trigger(1 / 60, c, c.arms, q => on && !(c.ready[q] > t) && loaded(c.veh, q) && !(c.shoot && c.shoot.id === q)); reload(c.veh, 1 / 60); if (id) { c.ready[id] = t + (MAGS[id] ? 0 : WAIT_OF[id] || 7); c.shoot = { id, t: id === "minis" ? 5 : 3 }; }
       // (the game's own guns are in js/gadgets.js: here each fires straight ahead at its real rate)

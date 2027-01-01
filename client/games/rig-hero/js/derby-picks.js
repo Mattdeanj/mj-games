@@ -21,7 +21,7 @@ export const ARENAS = [
   { id: "roof", name: "Rooftop", small: "mind the edge", note: "The top of a parking garage in downtown Salt Lake City. Parts of the edge have no wall, and it is a long way down." },
   { id: "carrier", name: "Aircraft carrier", small: "ocean all round", note: "A flight deck with parked jets and nothing along the sides but the sea." },
   { id: "volcano", name: "Volcano", small: "lava creeps in", note: "An island of black rock. The lava comes in from the shore, and the ground that is left gets smaller." },
-  { id: "coliseum", name: "Ancient coliseum", small: "pillars that topple", note: "Sand, stone walls and eight pillars. Hit one hard and it comes down on whoever is under it." },
+  { id: "coliseum", name: "Ancient coliseum", small: "pillars that topple", note: "Sand, stone walls and eight pillars that come down on whoever is under them. Something hungry is behind the gates." },
   { id: "quarry", name: "Flooded quarry", small: "two deep pools", note: "A shallow causeway between two deep pools. Shove them in: an engine under water does not run." }
 ];
 export const GAMES = [
@@ -31,6 +31,8 @@ export const GAMES = [
   { id: "waves", name: "Waves of rivals", small: "how long will you last?", note: "You, and any friends, against the computers. Each wave is tougher than the last, and you get some repairs in between.", teams: "never" }
 ];
 export const arenaOf = D => ARENAS.find(a => a.id === D.arena) || ARENAS[0];
+// The one that comes out of this arena's gates in the middle of a heat, or "": only where the last one running wins (js/derby-core.js, WILD).
+export const wildOf = D => arenaOf(D).id === "coliseum" && gameOf(D).id === "last" ? "t-rex" : "";
 export const gameOf = D => GAMES.find(g => g.id === D.game) || GAMES[0];
 export const fits = (game, arena) => !game.arenas || game.arenas.includes(arena.id);
 // Put a saved choice right, in place: both still there, and the game playable in that arena (the game wins).
