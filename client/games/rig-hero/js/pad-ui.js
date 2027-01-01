@@ -249,7 +249,10 @@ export class PadUI {
   // The layout as lines for the pause sheet.
   helpRows() {
     const p = this.pads, out = [], L = a => p.label(a);
-    if (p.kid) { const N = labelsFor(p.type), k = this.app.game && this.app.game.kid; out.push(["Either stick, or \u2190 \u2192", "Steer"], [N[0] + "  " + N[6] + "  " + N[7], "Go"]); if (k && k.flies) out.push([N[3], "Hold to fly, let go to float down"]); out.push([N[1] + "  " + N[2] + "  " + N[4] + "  " + N[5], "Horn"], ["Hold " + N[9], "This menu"]); return out; }
+    if (p.kid) {
+      const N = labelsFor(p.type), k = this.app.game && this.app.game.kid, all = l => l.map(i => N[i]).join("  "); out.push(["Either stick, or \u2190 \u2192", "Steer"], [all(k ? k.goes : [0, 6, 7]), "Go"]); if (k && k.flies) out.push([N[3], "Hold to fly, let go to float down"]);
+      if (k) k.moves.forEach((m, i) => { if (k.on[i].length) out.push([all(k.on[i]), m.word]); }); if (!k || k.keys.horn && k.toots.length) out.push([all(k ? k.toots : [1, 2, 4, 5]), "Horn"]); out.push(["Hold " + N[9], "This menu"]); return out;
+    }
     // a rig with weapons: what its buttons do instead
     const g = this.app.game, B = g && !g.kid && g.sight ? g.sight.buttons() : null, NAME = { nos: "Nitrous", psi: "Tire pressure", low: "4 Low on and off" }, slots = B ? Object.keys(B) : [], guns = B && slots.map(q => [L(q), NAME[B[q]] || g.sight.list[B[q]].name + (g.sight.list[B[q]].mag ? ": hold to keep firing" : "")]);
     if (guns) { const got = Object.values(B), left = [!got.includes("psi") && !g.veh.tracks && "tire pressure", !got.includes("low") && g.veh.kit.ranges.indexOf("4L") >= 0 && "4 Low"].filter(Boolean).join(" and "); if (left) guns.push([L("rig"), "Rig wheel: " + left]); }

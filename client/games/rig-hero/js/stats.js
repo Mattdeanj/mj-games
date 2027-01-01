@@ -43,7 +43,7 @@ function angle(reach, height, r, half) {
   return Math.round((lo + hi) * 5) / 10;
 }
 
-const cache = new Map();
+const cache = new Map(), ready = new Set();      // ready: those with their ramp test done ahead
 export function rigStats(rig, gearIds) {
   const key = keyOf(rig, gearIds); if (cache.has(key)) return cache.get(key);
   const gear = new Set(gearIds), v = new Vehicle(rig, gear, rampWorld), kit = v.kit, boost = v.power / (rig.kw * 1000 * 0.85);
@@ -53,7 +53,7 @@ export function rigStats(rig, gearIds) {
     hp, lbft: Math.round(v.eng && (v.eng.swap || v.eng.mod) ? v.eng.lbft * (hp / v.eng.hp) : rig.lbft * boost), lb, p2w: Math.round(hp / (lb / 2000)),
     gc: Math.round(v.clr / 0.0254 * 10) / 10,
     app: angle(rig.fo, v.hApp, v.r), brk: angle(rig.wb / 2, v.hBelly, v.r, true), dep: angle(rig.ro, v.hDep, v.r),
-    tire: rig.tracks ? undefined : tire, travel: Math.round(v.travel * 39.37 * 10) / 10, rti: rti(rig, gear, !kit.sway), rtiOn: rti(rig, gear, true),      // a sway bar that cannot be freed stays connected for the ramp
+    tire: rig.tracks ? undefined : tire, travel: Math.round(v.travel * 39.37 * 10) / 10,
     float: rig.tracks ? 190 : Math.round(100 / (v.mass * 9.81 / 4 / (v.r * v.r) * (0.4445 * 0.4445 / 5980))),
     wb: Math.round(rig.wb * 39.37), axles: rig.ax
   };
@@ -61,21 +61,24 @@ export function rigStats(rig, gearIds) {
   if (v.clr === rig.clr && v.r === rig.tire * 0.0127) { s.app = rig.app; s.brk = rig.brk; s.dep = rig.dep; s.gc = rig.gc; }
   else { const b = rigStats(rig, []), k = (x, st, pub) => Math.round((pub + x - st) * 10) / 10; s.app = k(s.app, b._app, rig.app); s.brk = k(s.brk, b._brk, rig.brk); s.dep = k(s.dep, b._dep, rig.dep); s.gc = Math.round((rig.gc + (v.clr - rig.clr) / 0.0254) * 10) / 10; }
   if (!gearIds.length) { s._app = angle(rig.fo, v.hApp, v.r); s._brk = angle(rig.wb / 2, v.hBelly, v.r, true); s._dep = angle(rig.ro, v.hDep, v.r); }
-  s.score = Math.max(0, crawlIndex(s, gear) - stockCost(kit));
+  // the ramp test is slow, so it waits until its number, or the score it is part of, is asked for (the racing and demolition menus never do)
+  const late = (k, f) => Object.defineProperty(s, k, { enumerable: true, configurable: true, get() { const value = f(); Object.defineProperty(s, k, { value, enumerable: true }); return value; } });
+  late("rti", () => rti(rig, gear, !kit.sway)); late("rtiOn", () => rti(rig, gear, true));      // a sway bar that cannot be freed stays connected for the ramp
+  late("score", () => Math.max(0, crawlIndex(s, gear) - stockCost(kit)));
   cache.set(key, s); return s;
 }
 
 // The same numbers worked out ahead of being asked for, one lift of the ramp test at a time (a whole rig in one go stops the picture
 // for a quarter of a second or more). breath: waits, then says whether to carry on.
 export async function statsAhead(rig, gearIds, breath) {
-  if (cache.has(keyOf(rig, gearIds))) return true;
+  if (ready.has(keyOf(rig, gearIds))) return true;
   const gear = new Set(gearIds), v = new Vehicle(rig, gear, rampWorld);
   if (gearIds.length && !(v.clr === rig.clr && v.r === rig.tire * 0.0127) && !await statsAhead(rig, [], breath)) return false;      // (its angles are read off the bare rig's)
   if (!rig.tracks) for (const on of new Set([!v.kit.sway, true])) {
     const key = keyOf(rig, gear) + "|" + on, c = climb(rig, gear, on);
     while (!ramps.has(key)) { if (!await breath()) return false; const q = c.next(); if (q.done) ramps.set(key, q.value); }
   }
-  rigStats(rig, gearIds); return true;
+  rigStats(rig, gearIds).score; ready.add(keyOf(rig, gearIds)); return true;
 }
 
 // The rows of the garage readout: [key, label, low end of the bar, high end, unit, digits]. The same ranges weigh the score.

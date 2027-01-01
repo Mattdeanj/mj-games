@@ -1,7 +1,7 @@
 // Barriers that stand wherever the real ones do (Laguna Seca), instead of a fixed way out from the road's edge: each is a
 // line of points on the ground, and a rig that drives into one is held on the side it came from. No three.js in here.
-// kinds: c concrete, t tyres (an outline), w the pit wall (an outline too), g a closed gate, f a chain-link fence. TALL: how high each stands, m.
-export const TALL = { c: 0.95, t: 1.0, w: 1.05, g: 1.1, f: 2.4 };
+// kinds: c concrete, t tyres (an outline), w the pit wall (an outline too), g a closed gate, f a chain-link fence, h a building or what stands under an aircraft (drawn elsewhere). TALL: how high each stands, m.
+export const TALL = { c: 0.95, t: 1.0, w: 1.05, g: 1.1, f: 2.4, h: 3 };
 const CELL = 12, SKIN = 0.14, KEY = (i, j) => i * 100003 + j;
 export class Walls {
   constructor(world, list) {
