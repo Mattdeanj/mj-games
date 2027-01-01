@@ -40,10 +40,11 @@ const one = async job => {
     for (const k of [0, 1]) { await page.evaluate(k => { const q = window.__pads[k].buttons[0]; q.value = 1; q.pressed = true; }, k); await page.waitForTimeout(150); await page.evaluate(k => { const q = window.__pads[k].buttons[0]; q.value = 0; q.pressed = false; }, k); await page.waitForTimeout(150); }
     await click(0, "^Into the "); for (const n of [1, 2]) await until(n, () => window.__rh && /pick your rig/i.test(document.getElementById("menu").innerText)); for (const n of [1, 2]) await click(n, "^Ready$");
     for (const n of [1, 2]) if (!check(await until(n, () => window.__rh.game && window.__rh.game.running && window.__rh.game.derby), "half " + n + " is in")) throw new Error("no derby");
-    await hold(); await page.evaluate(() => S.wait(60, () => S.D.every(d => !d.held))); await page.evaluate(() => S.run(6, () => S.D.every(d => d.state === "run")));
+    await hold(); check(await page.evaluate(() => S.wait(90, () => S.D.every(d => !d.held))), "both have built every rig", await page.evaluate(() => S.D.map(d => [d.held, d.cars.length, d.link && d.link.phase]))); await page.evaluate(() => S.run(6, () => S.D.every(d => d.state === "run")));
     const at = await page.evaluate(() => S.D.map(d => [d.arenaId, d.gameId, d.y0])); check(JSON.stringify(at[0]) === JSON.stringify(at[1]) && at[0][0] === arena && at[0][1] === way, "both in the same place, the same way", at);
     const far = await page.evaluate(async () => { await S.run(2); return Math.max(...S.D[0].cars.filter(c => !c.gone).map(c => { const o = S.D[1].cars.find(q => q.k === c.k); return Math.hypot(...[0, 1, 2].map(i => c.veh.p[i] - o.veh.p[i])); })); }); check(far < 1, "every rig stands in the same place", far.toFixed(2) + " m");
     const r = await page.evaluate("(" + acts[way].toString() + ")()"), more = r.pop(); for (const [ok, what] of r) check(ok, what, ok ? null : more);
   } catch (e) { check(false, "stopped: " + e.message.slice(0, 500)); } await ctx.close(); console.log(say.join("\n"));
 };
-await Promise.all(jobs.map(one)); await b.close(); web.close && web.close(); console.log(bad ? bad + " split screen arenas check(s) failed." : "Split screen arenas check passed."); process.exit(bad ? 1 : 0);
+// (two at a time: each is two games)
+await Promise.all([0, 1].map(async () => { while (jobs.length) await one(jobs.shift()); })); await b.close(); web.close && web.close(); console.log(bad ? bad + " split screen arenas check(s) failed." : "Split screen arenas check passed."); process.exit(bad ? 1 : 0);
