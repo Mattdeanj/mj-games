@@ -5,6 +5,7 @@
 //
 // The rig's nose points down -Z and the reader stands in front of it looking +Z: east on the map is -X.
 import * as THREE from "../vendor/three.module.min.js";
+import { borrow, giveBack, sweep } from "./easel.js";
 import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { buildSky, Weather } from "./scenery.js";
@@ -61,8 +62,8 @@ export class TripView {
   // onpins(groups): pins gathered or spread anew: [{ ids, key }]. onframe(): after each picture. ontap(): a tap on the picture.
   constructor(host, { quality = "medium", clear, onpins, onframe, ontap } = {}) {
     this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear; this.onpins = onpins || (() => {}); this.onframe = onframe || (() => {}); this.ontap = ontap || (() => {});
-    const c = this.canvas = document.createElement("canvas"); c.className = "trip-live"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "A trail map spread on your rig");
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" }); r.debug.checkShaderErrors = false; /* asking makes the browser wait for each one */ r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.82; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
+    const r = this.renderer = borrow(), c = this.canvas = r.domElement; c.className = "trip-live"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "A trail map spread on your rig");
+    r.debug.checkShaderErrors = false; /* asking makes the browser wait for each one */ r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.82; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(36, 1, 0.08, 2400); this.place = new Trailhead(this.scene, { lite: this.lite });
     this.at = "map"; this.view = { x: WIDE / 2, y: TALL / 2, w: WIDE }; this.now = null; this.turn = 0; this.tilt = 0; this.zoom = 1; this.idle = 0; this.rise = 0; this.trails = []; this.groups = []; this.dirty = this.shade = true; this.token = 0; this.top = null; this._v = new THREE.Vector3(); this._w = new THREE.Vector3();
     this.setting({ biome: "slickrock" }); this._mapMesh(); this._pins(); this._touch(c); host.append(c);
@@ -256,7 +257,7 @@ export class TripView {
   // For the tests.
   info() { const r = this.renderer.info; return { at: this.at, map: !!this.paper && this.map.visible, hood: this.onHood, rig: this.canvas.dataset.rig || "", w: this.view.w, rise: this.rise, pins: this.groups.length, calls: r.render.calls, triangles: r.render.triangles, textures: r.memory.textures, geometries: r.memory.geometries, busy: this.dirty || !!this.going || !!this._settle || this.canvas.classList.contains("dark") }; }
   dispose() {
-    if (this.dead) return; this.dead = true; readyLands([]); /* a drive that is starting needs the line to itself */ cancelAnimationFrame(this.raf); clearTimeout(this._ct); this._dropLand(); if (this.model) this._dropRig(); this.place.dispose(); if (this.fall) { this.fall.geo.dispose(); this.fall.mat.dispose(); } this.sky.dispose(); this.sky.sun.shadow.map?.dispose(); this.sheet.dispose(); this.detail.dispose(); this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material.dispose) o.material.dispose(); });
-    this.renderer.dispose(); try { this.renderer.forceContextLoss(); } catch (e) { /* already gone */ } this.canvas.remove();
+    if (this.dead) return; this.dead = true; sweep(this.renderer, this.scene); readyLands([]); /* a drive that is starting needs the line to itself */ cancelAnimationFrame(this.raf); clearTimeout(this._ct); this._dropLand(); if (this.model) this._dropRig(); this.place.dispose(); if (this.fall) { this.fall.geo.dispose(); this.fall.mat.dispose(); } this.sky.dispose(); this.sky.sun.shadow.map?.dispose(); this.sheet.dispose(); this.detail.dispose(); this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material.dispose) o.material.dispose(); });
+    giveBack(this.renderer);
   }
 }

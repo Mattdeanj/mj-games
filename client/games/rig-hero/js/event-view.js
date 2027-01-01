@@ -18,6 +18,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
+import { borrow, giveBack, shrink, sweep } from "./easel.js";
 import { Grime } from "./grime.js";
 import { inPieces, letDown, shaders } from "./ready.js";
 import { gridSet } from "./grid-set.js";
@@ -34,8 +35,8 @@ export class EventView {
   // onmarks(): after each picture, with what `marks` names where it is. ontap(x, y): a tap on the picture. Throws where there is no WebGL.
   constructor(host, place, { quality = "medium", clear, onmarks, ontap, loot } = {}) {
     this.loot = loot; this.host = host; this.place = place; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear; this.onmarks = onmarks || (() => {}); this.ontap = ontap || (() => {});
-    const c = this.canvas = document.createElement("canvas"); c.className = "camp-live"; c.setAttribute("role", "img"); c.setAttribute("aria-label", place === "race" ? "Your rig on the starting grid" : place === "heist" ? "Your rig in the hideout" : "Your rig in the scrapyard");
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" }); r.debug.checkShaderErrors = false; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
+    const r = this.renderer = borrow(), c = this.canvas = r.domElement; c.className = "camp-live"; c.setAttribute("role", "img"); c.setAttribute("aria-label", place === "race" ? "Your rig on the starting grid" : place === "heist" ? "Your rig in the hideout" : "Your rig in the scrapyard");
+    r.debug.checkShaderErrors = false; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400); this.turn = this.tilt = this.sway = this.t = this.idle = 0; this.dirty = this.shade = true; this._v = V(0, 0, 0);
     const S = this.set = SETS[place](this), Q = this.scene; this.marks = S.marks; Q.add(S.group); Q.fog = new THREE.Fog(...S.fog);
     const sun = this.sun = new THREE.DirectionalLight(S.sun.color, S.sun.k), sc = sun.shadow.camera; sun.position.set(...S.sun.dir).normalize().multiplyScalar(20); sun.castShadow = !this.lite; sun.shadow.mapSize.setScalar(1024); Object.assign(sc, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04; sun.shadow.radius = 2; Q.add(sun, sun.target, this.hemi = new THREE.HemisphereLight(...S.hemi));
@@ -52,7 +53,7 @@ export class EventView {
     const S = this.set, room = new THREE.Scene(), col = new THREE.Color(); room.add(new THREE.Mesh(new THREE.SphereGeometry(60, 24, 12), new THREE.MeshBasicMaterial({ color: col.set(S.sky[1]).multiplyScalar(0.7).clone(), side: THREE.BackSide })));
     const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 24).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: S.sky[2] })); floor.position.y = -0.05; room.add(floor);
     for (const [w, h, x, y, z, k, color = "#ffffff"] of S.lamps) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col.set(color).multiplyScalar(k).clone(), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0.8, 0); room.add(m); }
-    const pm = new THREE.PMREMGenerator(this.renderer), old = this.env; this.env = this.scene.environment = pm.fromScene(room, 0.03).texture; pm.dispose(); if (old) old.dispose(); room.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
+    const pm = new THREE.PMREMGenerator(this.renderer), old = this.shineOn; this.shineOn = pm.fromScene(room, 0.03); this.env = this.scene.environment = this.shineOn.texture; pm.dispose(); if (old) old.dispose(); room.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
   }
   // ---- your rig, with the dirt of its last drive, and then the first of those you are up against
   async _rig(rig, ids, low) {
@@ -69,11 +70,11 @@ export class EventView {
   async rival(rig, ids) {
     try {
       const m = await this._rig(rig, ids, true); if (!m) return; if (this.other) this.other.root.parent.removeFromParent(); this._off(this.other); this.other = null; const [x, z, turn] = this.set.rival, hold = new THREE.Group(); hold.add(m.root); const b = new THREE.Box3().setFromObject(m.root), wide = Math.max(0, (b.max.x - b.min.x) / 2 - 1.05), long = Math.max(0, (b.max.z - b.min.z) / 2 - 2.4); hold.rotation.y = turn; hold.position.set(x + Math.sign(x) * wide, 0, z + Math.sign(z) * long + Math.max(0, this.box ? this.box.max.z - 2.6 : 0));
-      await this._warm(hold); if (this.dead) return; this.other = m; this.scene.add(hold); this.marks.rivals.set(hold.position.x, b.max.y + 0.1, hold.position.z); this.foe = rig.id; this.shade = this.dirty = true;
+      await this._warm(hold); if (this.dead) return sweep(this.renderer, hold), this._off(m); this.other = m; this.scene.add(hold); this.marks.rivals.set(hold.position.x, b.max.y + 0.1, hold.position.z); this.foe = rig.id; this.shade = this.dirty = true;
     } catch (e) { console.warn("The rival's rig stayed away", e); }
   }
   // ---- kept between the menus, still and off the page
-  put() { if (this.dead || this.lost || !this.stood) return false; this.away = true; cancelAnimationFrame(this.raf); this.canvas.remove(); this.onmarks = this.ontap = () => {}; return true; }
+  put() { if (this.dead || this.lost || !this.stood) return false; this.away = true; cancelAnimationFrame(this.raf); this.canvas.remove(); this.w = this.h = 0; shrink(this.renderer); this.onmarks = this.ontap = () => {}; return true; }
   wake(host, { clear, onmarks, ontap }, same) { if (this.guest) this.guest.leave(); Object.assign(this, { host, clear, onmarks, ontap, away: false, dirty: true, shade: true, turn: 0, tilt: 0, last: performance.now() }); host.append(this.canvas); this.canvas.classList.toggle("up", !!same); if (!same) this.stood = false; cancelAnimationFrame(this.raf); this._frame(performance.now()); }
   // ---- the camera
   _touch(c) {
@@ -110,7 +111,7 @@ export class EventView {
   }
   info() { const r = this.renderer.info; return { at: this.place, rig: this.canvas.dataset.rig || "", foe: this.foe || "", calls: r.render.calls, triangles: r.render.triangles, geometries: r.memory.geometries }; }
   dispose() {
-    if (this.dead) return; if (this.guest) this.guest.leave(); this.dead = true; cancelAnimationFrame(this.raf); if (this.stage) this.stage.dispose(); this._off(this.model); this._off(this.other);
-    this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh || o.isLight && o.dispose) o.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); }); for (const t of this.set.own) t.dispose(); if (this.env) this.env.dispose(); this.renderer.dispose(); try { this.renderer.forceContextLoss(); } catch (e) { /* already gone */ } this.canvas.remove();
+    if (this.dead) return; if (this.guest) this.guest.leave(); this.dead = true; cancelAnimationFrame(this.raf); if (this.stage) this.stage.dispose(); sweep(this.renderer, this.scene); this._off(this.model); this._off(this.other);
+    this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh || o.isLight && o.dispose) o.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); }); for (const t of this.set.own) t.dispose(); if (this.shineOn) this.shineOn.dispose(); giveBack(this.renderer);
   }
 }
