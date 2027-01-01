@@ -78,5 +78,5 @@ export const standIn = role => ({ ...asMember(role), cut: 0 });      // (nobody 
 // After a job. won: they have all learned something. Otherwise the better they are the sooner they slip away; the rest are locked up. What became of whom.
 export function settle(H, ids, won, R = Math.random) {
   const o = { up: [], held: [], free: [] }; for (const [id, q] of Object.entries(H.people)) if (q.out && !ids.includes(id) && --q.out === 0) o.free.push(id);
-  for (const id of ids) { if (!PEOPLE[id]) continue; const q = H.people[id] || (H.people[id] = { jobs: 0, out: 0 }), was = skill(H, id); if (won) { q.jobs++; if (skill(H, id) > was) o.up.push(id); } else if (R() > 0.35 + 0.5 * was) { q.out = AWAY_JOBS; o.held.push(id); } } H.crew = H.crew.filter(id => !record(H, id).out); return o;
+  for (const id of ids) { if (!PEOPLE[id]) continue; const q = H.people[id] || (H.people[id] = { jobs: 0, out: 0 }), was = skill(H, id); if (won) { q.jobs++; if (skill(H, id) > was) o.up.push(id); } else if (R() > 0.35 + 0.5 * was) { q.out = AWAY_JOBS - (H.things && H.things.includes("lawyer") ? 1 : 0); o.held.push(id); } } H.crew = H.crew.filter(id => !record(H, id).out); return o;
 }

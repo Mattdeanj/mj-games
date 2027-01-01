@@ -1,6 +1,6 @@
 // The pictures behind the racing and the demolition menus (the owner, 2027-01-01: "a separate type of main menu when you go over to
 // the racing, and then a different type of main menu when you go over to demolition"). What the camp is to the crawling menu: your own
-// rig, standing in the place where that kind of driving is done. This file has what the two share: the rig, a rival's rig, the
+// rig, standing in the place where that kind of driving is done. This file has what the two share: the rig, the cars beside it, the
 // camera, the light and the upkeep. The places are js/grid-set.js, js/yard-set.js and js/hideout-set.js; the words and keys are js/menus.js.
 //
 // Metres, as in js/camp.js: the rig at the origin, nose toward -Z, the camera off its left front corner (+X, -Z), so that the far side
@@ -10,8 +10,8 @@
 // and draw() before each picture, pose(the menu's own pose, width, height), drag(dx, dy) true when it took it, quick while every frame counts, dispose().
 //
 // A set: (view) => { group, marks: { id: Vector3 }, sky: [zenith, horizon, ground], fog: [color, near, far], sun: { color, k, dir }, hemi:
-// [above, below, k], floor: the ground, lamps: [[w, h, x, y, z, k, color]] what the paint reflects, yaw: [upright, wide], turn: the rig's, rival: [x, z, turn], hold: [[x, y, z]] points the
-// picture must not cut off, update(t, calm), own: [things to let go of] }
+// [above, below, k], floor: the ground, lamps: [[w, h, x, y, z, k, color]] what the paint reflects, yaw: [upright, wide], turn: the rig's, hold: [[x, y, z]] points the
+// picture must not cut off, tall: and these on an upright screen, update(t, calm), own: [things to let go of] }
 //
 // A guest has the camera and the finger for a while, in the same place: the racing menu's pit wall (js/pit-view.js). `view.guest`:
 // { step(dt, now, calm): true to have it drawn, pose(fw, fh): { pos, look }, drag(dx, dy), near(k), onframe(), leave() }
@@ -24,10 +24,12 @@ import { inPieces, letDown, shaders } from "./ready.js";
 import { gridSet } from "./grid-set.js";
 import { yardSet } from "./yard-set.js";
 import { hideoutSet } from "./hideout-set.js";
+import { beat, settle } from "./co-stars.js";
 
 const SETS = { race: gridSet, derby: yardSet, heist: hideoutSet }, PI = Math.PI, FOV = 38, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const FLOOR = { waters: [], boards: [], meta: {}, height() { return 0; }, normal(x, z, out) { out[0] = 0; out[1] = 1; out[2] = 0; return out; }, surface() { return 1; }, waterDepth() { return 0; }, board() { return null; } };
+const NO_PROBE = { probe: Promise.resolve(null) };      // the cars beside yours reflect the place they stand in, not a studio of their own (14 MB each)
 const HOLD = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
 
 export class EventView {
@@ -37,7 +39,7 @@ export class EventView {
     this.loot = loot; this.host = host; this.place = place; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear; this.onmarks = onmarks || (() => {}); this.ontap = ontap || (() => {});
     const r = this.renderer = borrow("camp-live"), c = this.canvas = r.domElement; c.className = "camp-live"; c.setAttribute("role", "img"); c.setAttribute("aria-label", place === "race" ? "Your rig on the starting grid" : place === "heist" ? "Your rig in the hideout" : "Your rig in the scrapyard");
     r.debug.checkShaderErrors = false; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
-    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400); this.turn = this.tilt = this.sway = this.t = this.idle = 0; this.dirty = this.shade = true; this._v = V(0, 0, 0);
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400); this.others = []; this.turn = this.tilt = this.sway = this.t = this.idle = 0; this.dirty = this.shade = true; this._v = V(0, 0, 0);
     const S = this.set = SETS[place](this), Q = this.scene; this.marks = S.marks; Q.add(S.group); Q.fog = new THREE.Fog(...S.fog);
     const sun = this.sun = new THREE.DirectionalLight(S.sun.color, S.sun.k), sc = sun.shadow.camera; sun.position.set(...S.sun.dir).normalize().multiplyScalar(20); sun.castShadow = !this.lite; sun.shadow.mapSize.setScalar(1024); Object.assign(sc, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04; sun.shadow.radius = 2; Q.add(sun, sun.target, this.hemi = new THREE.HemisphereLight(...S.hemi));
     this._sky(S.sky); this._shine(); this._touch(c); host.append(c); this._frame = this._frame.bind(this); this.last = performance.now(); this.raf = requestAnimationFrame(this._frame);
@@ -55,10 +57,10 @@ export class EventView {
     for (const [w, h, x, y, z, k, color = "#ffffff"] of S.lamps) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col.set(color).multiplyScalar(k).clone(), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0.8, 0); room.add(m); }
     const pm = new THREE.PMREMGenerator(this.renderer), old = this.shineOn; this.shineOn = pm.fromScene(room, 0.03); this.env = this.scene.environment = this.shineOn.texture; pm.dispose(); if (old) old.dispose(); room.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
   }
-  // ---- your rig, with the dirt of its last drive, and then the first of those you are up against
-  async _rig(rig, ids, low) {
-    const asset = await loadRig(rig, { empty: true, low }), gear = new Set(ids), v = new Vehicle(rig, gear, FLOOR); if (this.dead) return null; v.place(0, 0, 0); await letDown(v, HOLD, true); if (this.dead) return null;
-    const m = buildRig(rig, v, gear, asset); m.sync(HOLD); m.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = !this.lite; }); return m;
+  // ---- your rig, with the dirt of its last drive, and then the cars beside it
+  async _rig(rig, ids, low, menu = false) {
+    const asset = await loadRig(rig, { empty: true, low, menu: menu && !rig.tracks, kit: menu ? NO_PROBE : null }), gear = new Set(ids), v = new Vehicle(rig, gear, FLOOR); if (this.dead) return null; v.place(0, 0, 0); await letDown(v, HOLD, true); if (this.dead) return null;
+    const m = buildRig(rig, v, gear, asset); m.v = v; m.sync(HOLD); m.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = !this.lite; }); return m;
   }
   async setRig(rig, ids, mud) {
     this.coming = rig;
@@ -67,11 +69,17 @@ export class EventView {
   }
   _off(m) { if (!m) return; m.root.removeFromParent(); m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const q of [].concat(o.material)) for (const t of Object.values(q)) if (t && t.isTexture && t !== this.env) t.dispose(); }); m.dispose(); }
   async _warm(what) { const gone = () => this.dead; await shaders(this.renderer, what, this.cam, this.scene, gone); if (!gone() && what === this.scene) await inPieces(this.renderer, this.scene, this.cam, gone); }
-  async rival(rig, ids) {
-    try {
-      const m = await this._rig(rig, ids, true); if (!m) return; if (this.other) this.other.root.parent.removeFromParent(); this._off(this.other); this.other = null; const [x, z, turn] = this.set.rival, hold = new THREE.Group(); hold.add(m.root); const b = new THREE.Box3().setFromObject(m.root), wide = Math.max(0, (b.max.x - b.min.x) / 2 - 1.05), long = Math.max(0, (b.max.z - b.min.z) / 2 - 2.4); hold.rotation.y = turn; hold.position.set(x + Math.sign(x) * wide, 0, z + Math.sign(z) * long + Math.max(0, this.box ? this.box.max.z - 2.6 : 0));
-      await this._warm(hold); if (this.dead) return sweep(this.renderer, hold), this._off(m); this.other = m; this.scene.add(hold); this.marks.rivals.set(hold.position.x, b.max.y + 0.1, hold.position.z); this.foe = rig.id; this.shade = this.dirty = true;
-    } catch (e) { console.warn("The rival's rig stayed away", e); }
+  // The cars beside yours (js/co-stars.js), one after another: each pushed out of your rig's way by what it is longer than a Bronco. The first is who "Opponents" points at.
+  // Asked again while the first ones are still coming (away to another menu and back): those give way, or a car would stand there twice.
+  async cast(list) {
+    const me = this._cast = (this._cast || 0) + 1, gone = () => this.dead || me !== this._cast, was = this.others; this.others = []; for (const m of was) { m.root.parent.removeFromParent(); this._off(m); } const room = Math.max(0, this.box ? this.box.max.z - 2.6 : 0), side = Math.max(0, this.box ? this.box.max.x - 1.15 : 0);
+    for (const { rig, at: [x, z, turn], beaten } of list) {
+      let m = null; const hold = new THREE.Group(); try {
+        m = await this._rig(rig, [], true, true); if (!m) return; if (beaten && !gone()) await beat(rig, m.v, m, this.lite); if (gone()) return this._off(m); settle(m.root);
+        m.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = !this.lite; }); hold.add(m.root); const b = new THREE.Box3().setFromObject(m.root); hold.rotation.y = turn; hold.position.set(x + Math.sign(x) * side, 0, z + room);
+        await this._warm(hold); if (gone()) { if (this.dead) sweep(this.renderer, hold); return this._off(m); } this.others.push(m); this.scene.add(hold); if (this.others.length === 1 && this.marks.rivals) this.marks.rivals.set(hold.position.x, b.max.y + 0.1, hold.position.z); this.shade = this.dirty = true;
+      } catch (e) { console.warn("A car of this menu stayed away", rig.id, e); if (m && !this.others.includes(m)) this._off(m); }
+    }
   }
   // ---- kept between the menus, still and off the page
   put() { if (this.dead || this.lost || !this.stood) return false; this.away = true; cancelAnimationFrame(this.raf); this.canvas.remove(); this.w = this.h = 0; shrink(this.renderer); this.onmarks = this.ontap = () => {}; return true; }
@@ -90,7 +98,7 @@ export class EventView {
   _pose(fw, fh) {
     const tall = fh > fw, yaw = this.set.yaw[tall ? 0 : 1] + this.turn + 0.06 * Math.sin(this.sway * 0.24), pitch = (tall ? 0.13 : 0.085) + this.tilt + 0.01 * Math.sin(this.sway * 0.17), b = this.box || new THREE.Box3(V(-1, 0, -2.3), V(1, 1.9, 2.3)), tan = Math.tan(FOV * PI / 360), asp = fw / fh, look = V(0.2, 0.9, 0);
     const back = V(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)), right = V(-Math.cos(yaw), 0, -Math.sin(yaw)), up = V(0, 0, 0).crossVectors(back, right).negate(); if (up.y < 0) up.negate();
-    const pts = this.set.hold.slice(); for (let i = 0; i < 8; i++) pts.push([i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y + 0.2 : 0, i & 4 ? b.max.z : b.min.z]);
+    const pts = this.set.hold.concat(tall && this.set.tall || []); for (let i = 0; i < 8; i++) pts.push([i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y + 0.2 : 0, i & 4 ? b.max.z : b.min.z]);
     let reach = 4; const q = V(0, 0, 0); for (const p of pts) { q.set(...p).sub(look); const near = q.dot(back); reach = Math.max(reach, near + Math.abs(q.dot(right)) / (tan * asp * 0.94), near + Math.abs(q.dot(up)) / (tan * 0.8)); }
     look.addScaledVector(up, Math.max(0, reach * tan - 1.9) * (tall ? 0.52 : 0.3)); const pos = look.clone().addScaledVector(back, reach); if (pos.y < 0.5) pos.y = 0.5; return { pos, look };
   }
@@ -109,9 +117,9 @@ export class EventView {
   async still() {
     if (this.dead || this.lost || !this.w) return ""; this.renderer.render(this.scene, this.cam); const k = Math.min(1, 1000 / Math.max(this.canvas.width, this.canvas.height)), c = document.createElement("canvas"); c.width = Math.round(this.canvas.width * k); c.height = Math.round(this.canvas.height * k); c.getContext("2d").drawImage(this.canvas, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.72);
   }
-  info() { const r = this.renderer.info; return { at: this.place, rig: this.canvas.dataset.rig || "", foe: this.foe || "", calls: r.render.calls, triangles: r.render.triangles, geometries: r.memory.geometries }; }
+  info() { const r = this.renderer.info; return { at: this.place, rig: this.canvas.dataset.rig || "", cast: this.others.map(m => m.v.rig.id), calls: r.render.calls, triangles: r.render.triangles, geometries: r.memory.geometries }; }
   dispose() {
-    if (this.dead) return; if (this.guest) this.guest.leave(); this.dead = true; cancelAnimationFrame(this.raf); if (this.stage) this.stage.dispose(); sweep(this.renderer, this.scene); this._off(this.model); this._off(this.other);
+    if (this.dead) return; if (this.guest) this.guest.leave(); this.dead = true; cancelAnimationFrame(this.raf); if (this.stage) this.stage.dispose(); sweep(this.renderer, this.scene); this._off(this.model); for (const m of this.others) this._off(m);
     this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh || o.isLight && o.dispose) o.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); }); for (const t of this.set.own) t.dispose(); if (this.shineOn) this.shineOn.dispose(); giveBack(this.renderer);
   }
 }

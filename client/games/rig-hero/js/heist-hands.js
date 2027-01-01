@@ -8,17 +8,19 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = a => Math.atan2(M
 export const WIRES = 4, WATCH = 4;      // how many wires hang there · s the crew takes while you watch
 const TOL = 0.2, HOLD = 0.35, BAND = 0.5, CUT = 4, PINS = 2;      // the dial: how close, rad, and how long, s · the cutter: how wide the line is, how long it takes, s
 export const TASKS = { bank: ["wires", "dial"], museum: ["wires", "cut"] };      // what there is to do, by the job
+// Loud, nobody minds the bell: one thing less to do
+const tasks = c => { const T = TASKS[c.job.id]; return T && (c.loud ? T.slice(1) : T); };
 const SAY = { pick: ["The crew is at the door", "How do you want to do this?"], wires: ["Cut the wire to the bell", "Follow it down from the bell"], dial: ["Crack the safe by feel", "Turn it. Where it glows, hold still"], cut: ["Cut the glass", "Keep the cutter on the line"], grab: ["Lend a hand", "Tap the bags to throw them in"] };
 
 export class Hands {
   constructor(c, seed) { this.c = c; let s = (seed || c.seed || 1) >>> 0; this.R = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; this.pile = null; this.stage = ""; this.mine = false; this.events = []; this.auto = false; this.mode = ""; this.list = []; this.marks = []; }
   // what is next at s: the choice, what is left of the work, and then the bags to throw in
   plan(s) {
-    const c = this.c, J = c.job, T = TASKS[J.id]; if (J.piles.indexOf(s) < 0) return ""; if (T && !c.form && !c.on && !this.auto) { if (!this.mode) return "pick"; if (this.mode === "watch") return "watch"; if (this.list.length) return this.list[0]; }
+    const c = this.c, J = c.job, T = tasks(c); if (J.piles.indexOf(s) < 0) return ""; if (T && !c.form && !c.on && !this.auto) { if (!this.mode) return "pick"; if (this.mode === "watch") return "watch"; if (this.list.length) return this.list[0]; }
     return J.id !== "museum" && (this.mode === "play" || !T && !this.auto && (this.like || "play") === "play") ? "grab" : "";
   }
   // one of the three. Whoever skips is done at once; whoever watches sees them work first
-  choose(m) { if (this.mode || !TASKS[this.c.job.id]) return; this.mode = m; this.say("chose", m); if (m === "play") this.list = TASKS[this.c.job.id].slice(); else if (m === "skip") this._roll(); this._open(); }
+  choose(m) { if (this.mode || !TASKS[this.c.job.id]) return; this.mode = m; this.say("chose", m); if (m === "play") this.list = tasks(this.c).slice(); else if (m === "skip") this._roll(); this._open(); }
   // Most nights are ordinary, some are better and some worse. Good people at it make the good ones likelier.
   _bell() { const r = () => this.R(), z = (r() + r() + r() + r() + r() + r() - 3) / 0.707; return z * 0.5 + 0.1 * (this.c.sk("safe") + this.c.sk("hacker") + this.c.sk("inside")); }
   _roll() { this._over(this._bell()); }
