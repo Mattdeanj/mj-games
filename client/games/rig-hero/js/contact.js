@@ -16,7 +16,7 @@ const ON = 0.65, SKID = 4, CREEP = 0.6, TIP = 0.06;                             
 // The body as a box on the map: middle, the way it points, half its length and half its width. On its side it is as wide as it is tall.
 const A = {}, B = {}, POLY = [], CLIP = [];
 function box(v, o) {
-  const m = v.m, r = v.rig || {}, S = v.body || (v.body = BODY[r.id] || (v.noseZ != null ? [-v.noseZ, v.tailZ, r.w / 2] : [v.L / 2, v.L / 2, v.halfTrack + SIDE]));
+  const m = v.m, r = v.rig || {}, S = v.body || (v.body = r.body || BODY[r.id] || (v.noseZ != null ? [-v.noseZ, v.tailZ, r.w / 2] : [v.L / 2, v.L / 2, v.halfTrack + SIDE]));
   let fx = -m[6], fz = -m[8]; const l = Math.hypot(fx, fz); if (l < 0.3) { fx = m[3]; fz = m[5]; } const k = Math.hypot(fx, fz) || 1; fx /= k; fz /= k;      // (standing on its nose: the way its roof looks)
   const half = Math.max(S[2], v.halfTrack + SIDE), tall = (r.roof || 1.6) / 2, uf = m[3] * fx + m[5] * fz, ur = m[5] * fx - m[3] * fz, mid = (S[0] - S[1]) / 2 * l;
   o.fx = fx; o.fz = fz; o.x = v.p[0] + fx * mid; o.z = v.p[2] + fz * mid; o.l = (S[0] + S[1]) / 2 * l + tall * uf * uf; o.w = half * Math.sqrt(Math.max(0, 1 - ur * ur)) + tall * ur * ur; return o;

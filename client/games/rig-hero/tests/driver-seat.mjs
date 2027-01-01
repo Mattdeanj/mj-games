@@ -14,8 +14,8 @@ import { SEATS, fit, readDriver, slideSeat } from "../js/driver.js";
 const read = async id => { const b = await fs.readFile(new URL("../models/" + id + ".glb", import.meta.url)); return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), "")).scene; };
 const figure = readDriver(await read("driver")), tris = m => m.geometry.index.count / 3, bad = [];
 assert.ok(tris(figure.near) < 26000 && tris(figure.far) < 5500, "the figure's budget");
-// Nobody is seen in these: the Tumbler (and the tank), the bulldozer and the excavator (dark glass), the Apache (its own crew of two), the F1 car has its own helmet, and the living cars drive themselves.
-const EMPTY = ["cherry-bomb", "hitch", "tumbler", "red-bull-rb1", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache"];
+// Nobody is seen in these: the Tumbler (and the tank), the bulldozer and the excavator (dark glass), the Apache (its own crew of two), the Coppersmith (it is its own driver), the F1 car has its own helmet, and the living cars drive themselves.
+const EMPTY = ["cherry-bomb", "hitch", "tumbler", "red-bull-rb1", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "coppersmith", "kestrel"];
 for (const rig of RIGS) assert.equal(!!SEATS[rig.id], !EMPTY.includes(rig.id), rig.id + ": a seat, or a reason not to have one");
 for (const rig of RIGS) {
   const S = SEATS[rig.id]; if (!S) continue; const say = t => bad.push(rig.id + ": " + t), f = fit(S);
