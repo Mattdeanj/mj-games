@@ -39,6 +39,7 @@ export class RoomHeist extends Heist {
   place() { const g = this.g, c = this.chase, D = c.lay.doors[1] || c.lay.target, s = c.roads.near(D.x, D.z, [D.tx, D.tz]), e = s.e, R = c.roads, dx = (R.x[e.b] - R.x[e.a]) / e.len, dz = (R.z[e.b] - R.z[e.a]) / e.len, b = this.g.net.slot * 9; g.veh.place(s.x - dz * e.off - dx * b, s.z + dx * e.off - dz * b, Math.atan2(dx, -dz)); g.veh.events.length = 0; g.camYaw = g.veh.heading(); }
   begin() { this.g.hud.call("The crew meets here", "It starts when a friend is in. Room code " + this.g.net.code, 6); }
   _send(a) { this.g.net.pit([-10, ...a]); } _loose(a) { this.g.net.pit([-10, ...a], true); }
+  ui() { super.ui(); const A = this.g.hud.act; for (const k of ["jump", "strap"]) if (A[k]) A[k].classList.add("no-hunt"); }
   _ids() { const n = this.g.net; return [n.you, ...n.drivers.map(d => d.id).filter(i => i !== n.you)].sort((a, b) => num(a) - num(b)); }
   _name(id) { if (id === this.g.net.you) return "You"; const r = this.g.remotes.get(id); return r ? r.name : (this.g.net.drivers.find(d => d.id === id) || {}).name || "A friend"; }
   roleOf(id) { return this.parts ? this.parts.get(id) || (this.cops ? 4 : 2) : 0; }

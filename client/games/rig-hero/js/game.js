@@ -260,7 +260,7 @@ export class Game {
     if (this.jobsMode) this.jobs = new Jobs(this);
     if (this.heistSetup && this.city) { this.heist = new (this.net ? RoomHeist : Heist)(this, this.heistSetup); await this.heist.load(); } if (this.hunted) await this.hunted.load();
     if (this.raceSetup) { this.race = new Race(this, this.raceSetup); await this.race.load(); }
-    else if (this.net && canRace && !this.jobs) this.race = new Race(this, null);      // in a room anyone can call a race
+    else if (this.net && canRace && !this.jobs && !this.heistSetup) this.race = new Race(this, null);      // in a room anyone can call a race
     { const at = world.startS ? world.startS - 4 : 0, k = this.net && (this.net.pair || this.inLine) ? this.net.slot : 0;      // split screen: player 2 a rig's length clear of player 1, and friends on another computer clear of both
       this._spawn(at >= 11 ? at - 10.5 * k : at + 11 * k); if (kept) this._stand(kept); if (this.heist) this.heist.place(); if (this.hunted) this.hunted.place(); }      // a hill climb is set down on its start line, the pits behind it
     this.sky.sunFull = this.sky.sun.intensity; this.hill = new HillShade(world, this.sky.sunDir);
@@ -974,7 +974,7 @@ export class Game {
     this.card.again(k); this.obNext = k; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0; this.retries = 0;
   }
   jumpToConvoy() {
-    if (this.hunted) return;      // (no jumping about in a hunt)
+    if (this.hunted || this.heist && this.heist.online) return;      // (no jumping about in a hunt, or to whoever has the loot)
     const c = this.jumpT || this.convoy; if (!c || c.isJob || this.done || this.busy > 0 || this._fight()) return;
     const who = c.remote ? c.name : c.rig.name;
     if (c.remote && !c.seen) return;
@@ -1084,9 +1084,9 @@ export class Game {
       else if (e.kind === "finish" && e.n) { r.over = Math.max(1, r.s); this.hud.news(r.name + " finished the trail" + (e.n[1] ? "." : " in " + fmtTime(e.n[0]) + "."), 5); }
       this.hud.sync();
     };
-    if (!this.drag && !this.arena && !this.jobs && !this.raceSetup && !this.hunted) this.regroup = new Regroup(this);
+    if (!this.drag && !this.arena && !this.jobs && !this.raceSetup && !this.hunted && !this.heistSetup) this.regroup = new Regroup(this);
     const R = this.raceSetup ? null : this.race, D = this.drag;      // who can be asked to be ready: for a race on a trail, for a run down the strip
-    if (this.harm && this.harm.link && !this.derby && !this.jobs && !this.raceSetup && !this.hunted) this.brawl = new Brawl(this);      // a demolition, called on the spot
+    if (this.harm && this.harm.link && !this.derby && !this.jobs && !this.raceSetup && !this.hunted && !this.heistSetup) this.brawl = new Brawl(this);      // a demolition, called on the spot
     const B = this.brawl, for_ = d => d === CALL ? B : R || D && { what: i => D.what(i), go: (i, ids) => D.begin(i, ids) };
     if (B || R || D) this.check = new ReadyCheck(this, { what: d => (for_(d) || { what: () => "a race" }).what(d), more: m => B ? B.more(m) : "", go: (d, ids, more) => for_(d).go(d, ids, more), busy: () => !!(B && B.on || R && R.on || D && D.racing()) });
     (n.drivers || []).forEach(d => this._driver(d));
