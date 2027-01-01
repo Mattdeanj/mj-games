@@ -10,6 +10,7 @@ class Element extends EventTarget{classList={add(){}};
   style={setProperty(){}};
   children=[];
   append(el){this.children.push(el);}
+  prepend(el){this.children.unshift(el);}
   setPointerCapture(){}
   remove(){}
   getBoundingClientRect(){return {left:0,top:0,width:390,height:844};}

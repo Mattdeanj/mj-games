@@ -9,6 +9,10 @@ export function cycleLength(speed) {
 }
 // How far the middle of the body hangs from a wall: palms and soles just touch it.
 const GRIP=.415;
+// A swing: falls away at SINK as the web takes hold, and by RISE seconds is going up. Looking up climbs faster, looking down
+// loses height. CRUISE: the web adds no more speed than this. TURN: how fast the stick bends his path, radians a second.
+const SINK=-7,RISE=.75,CRUISE=34,TURN=1.9;
+export const climb=pitch=>clamp(9+15*(pitch-.18),-7,18);
 // Feet planted against a charge: he weighs as much as a loaded truck for as long as it lasts.
 const PLANTED=26000;
 export function plant(veh,on) {
@@ -31,7 +35,7 @@ export class Slinger {
     // haul: the car he is swinging round him. loose: the one he just let go of. brace: feet planted.
     this.haul=this.loose=null;this.brace=false;if(this.veh.light)plant(this.veh,false);
     this.events = []; this.web = [null,null]; this.wall = null; this.gap=GRIP; this.charge = 0;
-    this.free=0; this.held=[0,0]; this.pressure=[0,0]; this.pushOff=0; this.dodging=false; this.lock=0; this.wait=0; this.burst=0; this.scan=0; this.buffer=0;
+    this.free=0; this.held=[0,0]; this.seek=[false,false]; this.pressure=[0,0]; this.pushOff=0; this.dodging=false; this.lock=0; this.wait=0; this.burst=0; this.scan=0; this.buffer=0;
   }
   stand() {}
   follow(wheels) { this.ground=wheels.some(w=>w.contact);this.phase=wheels[0].roll; }
@@ -190,6 +194,12 @@ export class Slinger {
         if(S.filled(X,Z,feet+.3,p[1]+.6))continue;
         const speed=v[0]*e.nx+v[2]*e.nz;
         p[0]+=(GRIP-d)*e.nx;p[2]+=(GRIP-d)*e.nz;
+        // Brushing along a wall at speed is not running into it: he kicks off and swings on, unless the stick says hold.
+        const along=Math.abs(v[0]*e.nz-v[2]*e.nx);
+        if(!this.ground && along>9 && -speed<along*.8 && dx*e.nx+dz*e.nz>-.6){
+          if(speed<2.5){v[0]+=(2.5-speed)*e.nx;v[2]+=(2.5-speed)*e.nz;}
+          continue;
+        }
         if(this.free<=0 && !this.brace && rim>feet+1.5 && (speed<-.4 || dx*e.nx+dz*e.nz<-.2 || this.web.some(Boolean))) {
           this.wall={e,k,nx:e.nx,nz:e.nz};this.gap=GRIP;this.web.fill(null);this.charge=0;v.fill(0);
           this.emit("grip",.3);return -Infinity;
@@ -244,12 +254,12 @@ export class Slinger {
     this.scan-=h;this.lock-=h;this.burst-=h;
     const check=this.scan<=0;
     if(check){this.scan=.065;S.refresh(p);}
-    const pressure=this.pressure;
+    const pressure=this.pressure,over=this.passing(u);
     pressure[0]=u.left||0;pressure[1]=u.right||+!!u.strike;
     const paired=pressure[0]>.08 && pressure[1]>.08 && !u.strike;
     // Open pits have no high anchors. Grip opposite roof rails on a
     // targeted car when both hands squeeze, including staggered presses.
-    if(paired && !this.haul && !this.wait && this.lock<=0 && (!this.held[0]||!this.held[1])){
+    if(paired && !over && !this.haul && !this.wait && this.lock<=0 && (!this.held[0]||!this.held[1])){
       const target=S.pick(p,v,{...u,strike:true,aim:null},1,null,this.targets)?.car;
       if(target && target!==this.ride && distance(p,target.p)>4){
         for(let i=0;i<2;i++){
@@ -262,10 +272,12 @@ export class Slinger {
     }
     for(let i=0;i<2;i++) {
       const down=pressure[i]>.08 || !!this.web[i]?.auto;
-      if(down && !this.held[i] && !this.haul){
-        const t=S.pick(p,v,u,i,this.web[1-i],paired||this.shaken>0?EMPTY:this.targets);
+      // Held with nothing to hang from: the web takes the first thing that comes within reach.
+      if(down && !this.haul && (!this.held[i] || check && this.seek[i])){
+        const t=S.pick(p,v,u,i,this.web[1-i],paired||this.shaken>0||over && !u.aim?.[i]?EMPTY:this.targets);
+        this.seek[i]=!t && !this.ground && !u.strike && !u.aim?.[i];
         if(t && (!t.car || t.car!==this.ride)) {
-          this.web[i]={...t,auto:!!(t.car && (u.aim?.[i]?.tap || u.strike && i)),len:distance(p,t.point),age:0,tension:0};
+          this.web[i]={...t,aimed:!!u.aim?.[i],auto:!!(t.car && (u.aim?.[i]?.tap || u.strike && i)),len:distance(p,t.point),age:0,tension:0};
           if(this.wall)this.free=.16;
           this.wall=null;this.emit("attach",.35);
           // A brief stance gives near-simultaneous triggers the same ground brace.
@@ -275,7 +287,12 @@ export class Slinger {
       }
       if(!down && this.held[i] && this.web[i]) {
         if(this.charge>.08 && !this.wait) this.wait=.14;
-        if(!this.wait){this.web[i]=null;this.emit("snap",.15);}
+        if(!this.wait){
+          // Let go on the way up and the swing throws him on.
+          const w=this.web[i];
+          if(w.lift && w.age>.3 && !this.web[1-i])v[1]=max(v[1],climb(u.pitch??.18)+1);
+          this.web[i]=null;this.emit("snap",.15);
+        }
       }
       this.held[i]=down;
     }
@@ -335,9 +352,36 @@ export class Slinger {
         const away=(rv[0]-v[0])*x+(rv[1]-v[1])*y+(rv[2]-v[2])*z;
         const pull=clamp(740*(d-w.len)+52*(away+reel),0,dual?40:115);
         w.tension=pull/115;
-        if(!(dual && this.ground) && !(this.pushOff>0 && this.ground)) { v[0]+=pull*x*h; v[1]+=pull*y*h; v[2]+=pull*z*h; }
+        if(!(dual && this.ground) && !(this.pushOff>0 && this.ground)) {
+          const was=hypot(v[0],v[2]);
+          v[0]+=pull*x*h; v[1]+=pull*y*h; v[2]+=pull*z*h;
+          const now=hypot(v[0],v[2]),most=max(was,CRUISE);
+          if(!w.aimed && !w.car && now>most){v[0]*=most/now;v[2]*=most/now;}
+        }
       }
+      if(!dual && !w.car && !this.web[1-i])this.swing(h,w,u);
     }
+  }
+  // Nobody is fighting: L and R are for swinging, and the traffic below is not in the way of it. Looking down at a car, tapping it
+  // or a web strike still takes hold of one.
+  passing(u) { return !!this.peace && !u.strike && (u.pitch??0)>-.05; }
+  // A rope alone only holds him up once he is under it, and by then he is in the street. So a swing carries him: a dip, then up,
+  // as long as there is something above to hang from and he is moving.
+  swing(h,w,u) {
+    const {p,v}=this.veh,q=w.point,x=q[0]-p[0],z=q[2]-p[2],r=hypot(x,z),pace=hypot(v[0],v[2]);
+    w.lift=0;
+    if(w.age<.05 || w.mode==="pull" || this.ground || this.pushOff>0 || pace<4)return;
+    // Nothing left to gain once the web trails well behind.
+    const trail=-(x*v[0]+z*v[2])/max(1,r*pace)*r/max(4,q[1]-p[1]);
+    const k=clamp((q[1]-p[1]+1)/4,0,1)*clamp((pace-4)/6,0,1)*clamp((2.2-trail)/.8,0,1);
+    if(!k)return;
+    const t=min(1,w.age/RISE),up=climb(u.pitch??.18);
+    // Close to the street there is no room for the dip.
+    const low=clamp((p[1]-this.veh.cgH-this.veh.world.height(p[0],p[2])-3)/14,0,1);
+    const sink=min(up,low*SINK+(1-low)*max(0,up)),aim=sink+(up-sink)*t**3;
+    w.lift=k;
+    if(v[1]<aim)v[1]+=min(aim-v[1],(17+48)*k*h);
+    w.tension=max(w.tension,.45*k);
   }
   emit(type, power = 1) {
     if (this.events.length < 16) this.events.push({type,power});
@@ -352,7 +396,10 @@ export class Slinger {
     this.grace = this.ground ? .1 : this.grace-h;
     this.buffer = u.jump && !this.jump ? .12 : this.buffer-h; this.jump = u.jump;
     this.free-=h;
-    if(this.buffer>0 && this.web.some(Boolean)){this.web.fill(null);this.charge=this.wait=0;this.emit("snap",.2);}
+    if(this.buffer>0 && this.web.some(Boolean)){
+      // Jump in the middle of a swing: a leap off the top of it.
+      if(this.web.some(w=>w?.lift && w.age>.3))v[1]=max(v[1],climb(max(.18,u.pitch??.18))+5);
+      this.web.fill(null);this.charge=this.wait=0;this.emit("snap",.2);}
     this.vault=null;
     if(this.ride && this.rideStep(h,u,dx,dz))return;
     if(this.wall){this.ground=false;this.grace=0;for(const w of b.wheels){w.c=0;w.contact=false;w.roll=this.phase;}this.crawl(h,x,y);this.face(this.wall?atan2(-this.wall.nx,this.wall.nz):this.yaw,h);return;}
@@ -372,7 +419,13 @@ export class Slinger {
       const r = min(1,h*48/max(.01,hypot(stride*dx-v[0],stride*dz-v[2])));
       v[0] += (stride*dx-v[0])*r; v[2] += (stride*dz-v[2])*r;
     } else {
-      if(this.web.some(Boolean) || hypot(v[0],v[2])<stride){v[0] += dx*h*9; v[2] += dz*h*9;}
+      const pace=hypot(v[0],v[2]);
+      if(pace<stride || this.web.some(Boolean) && (pace<CRUISE || dx*v[0]+dz*v[2]<0)){v[0] += dx*h*9; v[2] += dz*h*9;}
+      // The stick bends the swing round a corner instead of only leaning on it.
+      if(single?.lift && hypot(dx,dz)>.3){
+        const now=atan2(v[0],-v[2]),off=atan2(dx,-dz)-now,d=atan2(sin(off),cos(off));
+        if(Math.abs(d)<2.2){const to=now+clamp(d,-TURN*h,TURN*h),s=hypot(v[0],v[2]);v[0]=sin(to)*s;v[2]=-cos(to)*s;}
+      }
     }
     v[1] -= 17*h;
     const limit = min(1,54/max(1,hypot(...v)));

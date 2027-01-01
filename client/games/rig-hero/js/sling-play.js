@@ -90,7 +90,7 @@ export class SlingPlay {
     };
     for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,up,opts);
     this.reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.mark=[0,1].map(i=>{const e=document.createElement("div");e.style.cssText="position:absolute;border:2px solid "+(i?"#ffa65d":"#8bfaff")+";width:9px;height:9px;border-radius:50%;box-shadow:0 0 4px #001e32;transform:translate(-50%,-50%);pointer-events:none";root.append(e);return e;});
+    this.mark=[0,1].map(i=>{const e=document.createElement("div");e.className="web-aim";e.style.cssText="position:absolute;border:2px solid "+(i?"#ffa65d":"#8bfaff")+";width:9px;height:9px;border-radius:50%;box-shadow:0 0 4px #001e32;transform:translate(-50%,-50%);pointer-events:none";root.prepend(e);return e;});      // first in the HUD: behind every key and message
   }
   release(i){this.touch[i?"right":"left"]=false;this.touch.aim[i]=null;}
   turn(dx,dy){this.g.camYaw+=dx;this.pitch=max(-.85,min(1.15,this.pitch+dy));this.manual=1.75;}
@@ -102,7 +102,7 @@ export class SlingPlay {
     const dy=(P?.lookY||0)+k.has("ArrowDown")-k.has("ArrowUp");
     if(dx||dy)this.turn(dx*dt*2.75,-dy*dt*1.7);
     this.manual=max(0,(this.manual||0)-dt);
-    if(!this.manual && (s.wall || v.speed>5 && !s.web.some(Boolean) && inp.way?.y>.45)){
+    if(!this.manual && (s.wall || v.speed>5 && (!s.web.some(Boolean) || s.web.some(w=>w?.lift)) && inp.way?.y>.3)){
       const d=s.yaw-g.camYaw;g.camYaw+=atan2(sin(d),cos(d))*min(1,dt*(s.wall?6:1.45));
     }
     const u=inp.sling=controls(g.input,this.touch,g.camYaw,this.pitch);
@@ -124,11 +124,12 @@ export class SlingPlay {
     for(const r of g.remotes?.values()||[])if(r?.veh)s.theirs.add(r.veh);
     // (the name over a car goes up above him while he stands on it)
     if(this.on!==s.ride){if(this.on)this.on.ridden=false;this.on=s.ride;if(this.on)this.on.ridden=true;}
+    s.peace=!g.derby && !g.brawl?.on;
     const flip=s.ride?"Rip":"Flip";
     if(this.buttons.dodge.textContent!==flip)this.buttons.dodge.textContent=flip;
     if(!(this.next>v.time)){
       this.next=v.time+.125;
-      this.hints=[0,1].map(i=>s.sites.pick(v.p,v.v,u,i,s.web[1-i],s.targets));
+      this.hints=[0,1].map(i=>s.sites.pick(v.p,v.v,u,i,s.web[1-i],s.passing(u)?[]:s.targets));
     }
     for(const [name,label,seconds] of [["cannon","Snare",this.combat.cool],["bomb","Burst",this.combat.reload]]){
       const button=this.buttons[name],remaining=seconds>0?Math.ceil(seconds)+"s":label;

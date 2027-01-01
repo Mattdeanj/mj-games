@@ -111,6 +111,7 @@ const measure = (st) => {
     if (+cs.opacity < 0.05) return; boxes.push({ n: as || name(e), e, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, soft: cs.pointerEvents === "none" }); };
   const walk = box => { for (const e of box.children) {
     if (/^(timeflash|playlist|dragslip)$/.test(e.classList[0])) continue;      // a flash over the whole view, and a list and a time slip that open over it
+    if (e.classList[0] === "web-aim") continue;      // the dot on the building Kestrel would catch: a mark in the scene, drawn behind the whole HUD
     if (/^hud-(top|msg|l|r|feet)$/.test(e.classList[0])) walk(e); else add(e);
   } };
   walk(root);

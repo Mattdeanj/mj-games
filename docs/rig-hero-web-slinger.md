@@ -30,6 +30,17 @@ The owner: "he's supposed to be a superhero, but he's incredibly weak in demolit
 - He hangs 0.415 m from the wall, checks every step that no neighbour fills the place he is going to, carries on along a row of houses, takes hold of the wall that is in his way, and leans out round balconies, awnings and fire ladders (High).
 - `tools/rig-hero/sling-walls.mjs` crawls 400 random walls and lands on every kind of roof in both cities.
 
+## Swinging (2026-12-31)
+
+The owner: "he really struggles to keep altitude". A web used to be a slack rope for most of a swing: he flew at its anchor faster than it was reeled in, so nothing held him up. A scripted player averaged 2.5 to 3.5 m up and was in the street about every two seconds.
+
+- `Slinger.swing` carries him while one web holds something overhead: a dip, then up at `climb(pitch)` metres a second. The camera's pitch is the height control: level climbs gently, up climbs faster, down comes down. The dip gets shallower near the street. Letting go after .3 s keeps the climb; Jump in the middle of a swing leaps about 3 m higher.
+- No height limit is set. Above the roofs there is nothing to hang from, so he falls until something is overhead again. A web key held with nothing in reach keeps looking (`seek`).
+- Webs not aimed by a tap add no speed past `CRUISE` (34 m/s), so there is time to steer. The stick bends the path (`TURN`), and the camera follows him round.
+- `Sites.pick` prefers anchors well overhead, and a wall ahead only when there is nothing better. Brushing along a wall faster than 9 m/s no longer stops him; push the stick into it to hold.
+- Outside a demolition, L and R pass over cars (`Slinger.passing`): they used to take hold of traffic and pull him down to it. Look down at a car, tap it or press Y to board one.
+- `tools/rig-hero/sling-swing.mjs` plays seven kinds of thumb along the streets of both cities. Now: 17 to 26 m up at an easy rhythm, 9 m mashing, two to seven landings a minute.
+
 ## Ground animation
 
 sling.js now advances the footfall phase by distance and speed without changing velocity. sling-model.js solves hip, knee and boot angles from the support and recovery phases, blends a staggered rest pose and adjusts shoulder rotation, arm drive and forward lean. The contact plane is local to the player. Check steep terrain, abrupt turns and transitions after a long swing in play.
