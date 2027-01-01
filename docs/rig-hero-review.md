@@ -678,3 +678,12 @@ Matt, 01:24 and 01:47 Denver: everything built tonight goes live in one push onc
 - **Police chase with Chargers and Explorers (179)**: two ways of telling a police car it was hit had met, and every bite and bucket counted twice. Once now.
 - **Resculpted horses (189)**, **Hunted (187)**, **the giants**: joined; garage pictures of the riders taken again, since the animals' shared drawing code had moved on.
 - **Stock lines** for Kestrel and Meridian and an axle row for the Coppersmith were missing (`stock` and `tuning` failed). `tuning` also asked the helicopter to drive off on wheels, on main too; it is left out of that one check.
+- **Controllers (193), menu music (195), the menu sweep (196)**: read, joined as they were. The sweep also mends the garage opening on far too many files at once.
+- **DB5 gadgets (197)**: read and joined. Mended: with Kid controls the aim picked rigs that the DB5's smoke hides (`aim` in `js/kid-moves.js`).
+- **Undertow on two legs** (the owner, 01:55 Denver) and the riders' jump sound, which the giants' code had silenced, are in.
+- **The Kingdom of Rosemere (198, `p3`)**: read, looked at on a phone. In the crawling menu, as asked, and a key under Ways to play.
+- **Loading and frame rate (200)**: read line by line. Split screen keeps its own mirror picture for each half (each is a page of its own). The finished site was built and t8, k12 and p3 driven on it.
+
+To know about the push with 200 in it: the site build packs the trail data and takes 1.5 to 4 minutes, and the trail files on the site are no longer plain PNGs.
+A page opened before the push, or opened on a very slow signal by its older saved list, cannot read a trail it has not saved yet; opening the game again puts it right.
+The packed files come out of zlib, so another Node version may give other fingerprints than a build made here: compare with the same Node, or unpack.
