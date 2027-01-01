@@ -71,14 +71,14 @@ class Buf {
 
 // Walls whose windows are worked out in the shader from metres along the wall and up it, so they stay sharp near
 // and settle to an even tone far off. aSt: kind of building, a number of its own, 1 where windows belong (2 on an old brick landmark), wall height.
-function facadeMaterial(night, town) {
+function facadeMaterial(night, town, tall) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });      // both sides: a roof's parapet is seen from behind
-  m.userData.night = { value: night }; m.userData.town = { value: town ? 1 : 0 };
+  m.userData.night = { value: night }; m.userData.town = { value: town ? 1 : 0 }; m.userData.tall = { value: tall ? 1 : 0 };
   m.onBeforeCompile = sh => {
-    sh.uniforms.uNight = m.userData.night; sh.uniforms.uTown = m.userData.town;
+    sh.uniforms.uNight = m.userData.night; sh.uniforms.uTown = m.userData.town; sh.uniforms.uTall = m.userData.tall;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aUv;\nattribute vec4 aSt;\nvarying vec2 vFuv;\nvarying vec4 vSt;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFuv = aUv; vSt = aSt;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vFuv;\nvarying vec4 vSt;\nuniform float uNight;\nuniform float uTown;\nfloat cWin = 0.0, cLit = 0.0;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vFuv;\nvarying vec4 vSt;\nuniform float uNight;\nuniform float uTown, uTall;\nfloat cWin = 0.0, cLit = 0.0;")
       .replace("#include <color_fragment>", `#include <color_fragment>
       {
         float st = floor(vSt.x + 0.5), sd = floor(vSt.y + 0.5), bs = fract(sin(sd * 12.9898) * 43758.5453);
@@ -88,6 +88,9 @@ function facadeMaterial(night, town) {
           vec2 cell = st < 0.5 ? vec2(1.7, 3.9) : st < 1.5 ? vec2(3.2, 3.7) : st < 2.5 ? vec2(2.9, 3.8) : st < 3.5 ? vec2(8.0, 3.1) : st < 4.5 ? vec2(3.6, 2.9) : st < 5.5 ? vec2(4.4, 5.6) : vec2(11.0, 6.5);
           vec2 lo = st < 0.5 ? vec2(0.03, 0.24) : st < 1.5 ? vec2(0.16, 0.30) : st < 2.5 ? vec2(0.26, 0.26) : st < 3.5 ? vec2(0.0, 0.40) : st < 4.5 ? vec2(0.32, 0.34) : st < 5.5 ? vec2(0.36, 0.16) : vec2(0.08, 0.58);
           vec2 hi = st < 0.5 ? vec2(0.97, 1.0) : st < 1.5 ? vec2(0.84, 0.82) : st < 2.5 ? vec2(0.74, 0.80) : st < 3.5 ? vec2(1.0, 0.94) : st < 4.5 ? vec2(0.68, 0.76) : st < 5.5 ? vec2(0.64, 0.84) : vec2(0.92, 0.86);
+          // a city of towers: its office blocks are old ones with piers running up them, plain ones with small windows, or bands of glass
+          float kind = uTall > 0.5 && st > 0.5 && st < 1.5 && vFuv.y > 3.7 ? (bs < 0.42 ? 1.0 : bs < 0.78 ? 2.0 : 3.0) : 0.0;
+          if (kind > 2.5) { lo = vec2(0.02, 0.36); hi = vec2(0.98, 0.86); } else if (kind > 1.5) { cell.x = 2.3; lo = vec2(0.27, 0.27); hi = vec2(0.73, 0.76); } else if (kind > 0.5) { cell.x = 2.05; lo = vec2(0.2, 0.3); hi = vec2(0.8, 0.84); }
           // shop fronts at street level on the brick and office blocks
           float old = step(1.5, vSt.z);      // an old brick landmark: no shop fronts, round-headed windows
           // in a town not every block has shops under it: the rest have a front door every few windows
@@ -149,6 +152,12 @@ function facadeMaterial(night, town) {
             glass = mix(dc * (1.0 + 0.6 * panel * det), vec3(0.05, 0.07, 0.1), step(0.86, wf.y));      // a fanlight over it
           }
           if (!shop && !door && st > 0.5 && st < 5.5 && !park) wall *= 1.0 + 0.22 * det * step(lo.y - 0.045, f.y) * step(f.y, lo.y) * step(lo.x - 0.04, f.x) * step(f.x, hi.x + 0.04);
+          if (kind > 0.5) {
+            float in2 = smoothstep(lo.x - fw.x, lo.x + fw.x, f.x) * (1.0 - smoothstep(hi.x - fw.x, hi.x + fw.x, f.x)); in2 = mix(in2, hi.x - lo.x, far);
+            if (kind < 1.5) wall *= mix(1.12, 0.5, in2);      // dark panels between the piers
+            else if (kind < 2.5) wall *= 1.0 - 0.1 * step(0.9, f.y) * det;
+            float up = H - vFuv.y; if (kind < 2.5 && H > 24.0) { float band = step(abs(vFuv.y - 11.3), 0.45) + step(abs(up - 8.6), 0.5); wall = mix(wall, diffuseColor.rgb * 1.3, min(band, 1.0)); w *= 1.0 - min(band, 1.0); }      // stone courses above the third floor and under the top two
+          }
           // the roof line: a cornice on the old blocks, a dark cap on the glass ones; a darker foot at the pavement
           if (top > 0.5 && brick && town) wall = mix(wall, vec3(0.5, 0.48, 0.43) * (0.82 + 0.18 * step(0.5, fract(vFuv.x / 0.44))), step(H - 0.62, vFuv.y) * 0.85 + 0.0);
           else if (top > 0.5) wall *= st < 0.5 ? 0.6 : st > 1.5 && st < 2.5 ? 1.18 : 0.84;
@@ -161,7 +170,7 @@ function facadeMaterial(night, town) {
       }`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.07, cWin);")
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.55, cWin);")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.8, 0.5) * cLit * uNight * 0.9;");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.8, 0.5) * cLit * uNight * mix(0.9, 0.25 + 0.75 * fract(cLit * 7.3 + vSt.y * 0.13 + floor(vFuv.y / 3.7) * 0.37 + floor(vFuv.x / 3.2) * 0.71), uTall);");
   };
   return m;
 }
@@ -189,8 +198,8 @@ export class City {
   static async read(read, meta) { return JSON.parse(new TextDecoder().decode(await read(meta.city.file))); }
 
   // How far into the evening it is (windows and lamps come on as the sun gets low): at the start, and when another time of day is picked.
-  hour(sky) {
-    const el = sky && sky.S ? sky.S.sunEl : 30, n = this.night = Math.max(0, Math.min(1, (9 - el) / 6));
+  hour(sky, dark) {
+    const el = sky && sky.S ? sky.S.sunEl : 30, n = this.night = dark ? 1 : Math.max(0, Math.min(1, (9 - el) / 6)); if (this.own) this.own.night.value = n;
     for (const m of this.mats || []) if (m.userData.night) m.userData.night.value = n; if (this.globe) this.globe.color.set(n > 0.5 ? 0xfff2cc : 0xe9e6da);
   }
   constructor(scene, world, data, quality, sky) {
@@ -223,7 +232,7 @@ export class City {
 
   // ---------------------------------------------------------------- buildings
   _buildings() {
-    const Y = this.Y, chunks = new Map(), mat = this.wall = this.detail?.wall || facadeMaterial(this.night, !!this.data.narrow); this.mats.push(mat);
+    const Y = this.Y, chunks = new Map(), mat = this.wall = this.detail?.wall || facadeMaterial(this.night, !!this.data.narrow, !!this.data.skyline); this.mats.push(mat);
     this.boxes = []; let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
     for (const b of this.data.buildings) {
       const n = b.p.length / 2, X = new Float64Array(n), Z = new Float64Array(n); let area = 0, cx = 0, cz = 0, g0 = Infinity, g1 = -Infinity;
@@ -250,6 +259,7 @@ export class City {
       }
       // the roof
       const shape = b.r, house = st === 4, rc = (shape === "dome" || shape === "onion" ? [0.34, 0.37, 0.39] : st === 5 && shape ? col : house || (b.o && shape) ? SHINGLE[b.c % 4] : ROOF[b.c % 4]).slice(); if (b.k === "plaza" && shape) rc[0] = 0.10, rc[1] = 0.24, rc[2] = 0.19;      // green copper
+      if (rh > 60 && !b.k && this.data.skyline) rc.splice(0, 3, 0.10, 0.15, 0.19);      // a tower that leans in all the way up is glass, not roof
       const uv = [0, 0], P = i => [TX(i), eave, TZ(i)];
       // the State House dome and the lantern on it are gilded
       const gold = b.k === "statehouse" && (shape === "dome" || (shape === "pyramidal" && Math.abs(area) < 60)), RB = gold ? gilt : B; if (gold) rc[0] = GOLD[0], rc[1] = GOLD[1], rc[2] = GOLD[2];

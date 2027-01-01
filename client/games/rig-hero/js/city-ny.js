@@ -9,7 +9,10 @@
 import * as THREE from "../vendor/three.module.min.js";
 
 const hash = (x, z, k = 0) => { const h = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return h - Math.floor(h); };
-const STONE = [0.50, 0.46, 0.38], PALE = [0.60, 0.58, 0.52], STEEL = [0.55, 0.57, 0.59], DARK = [0.03, 0.035, 0.04], GOLD = [0.72, 0.46, 0.08], GREEN = [0.05, 0.13, 0.09], BRONZE = [0.10, 0.20, 0.16];
+const STONE = [0.40, 0.37, 0.30], PALE = [0.44, 0.42, 0.37], STEEL = [0.55, 0.57, 0.59], DARK = [0.03, 0.035, 0.04], GOLD = [0.72, 0.46, 0.08], GREEN = [0.05, 0.13, 0.09], BRONZE = [0.10, 0.20, 0.16], WARM = [0.62, 0.42, 0.18];
+
+// limestone, buff brick, grey stone, brown brick, white brick, red-brown, sand, dark bronze
+const OFFICE = [[0.38, 0.34, 0.27], [0.38, 0.28, 0.18], [0.27, 0.26, 0.245], [0.21, 0.13, 0.085], [0.46, 0.44, 0.40], [0.24, 0.11, 0.075], [0.42, 0.35, 0.25], [0.11, 0.095, 0.08], [0.34, 0.31, 0.26]];
 
 // Coloured pieces gathered into one mesh.
 class Kit {
@@ -47,14 +50,14 @@ function adverts(small) {
 }
 // Lit panels that change their picture every few seconds, each in its own time.
 function screenMaterial(map, time, night, still) {
-  const m = new THREE.MeshBasicMaterial({ map }); m.userData.night = night;
+  const m = new THREE.MeshBasicMaterial({ map }); m.userData.night = night; m.userData.lit = true;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uTime: time, uNight: night, uStill: { value: still ? 1 : 0 } });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aAd;\nvarying vec4 vAd;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAd = aAd;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vAd;\nuniform float uTime, uNight, uStill;").replace("#include <map_fragment>", `
       float t = uStill > 0.5 ? 0.0 : uTime / (6.0 + 4.0 * fract(vAd.z * 0.37)) + vAd.z * 0.61, f = fract(t), n = floor(t);
       vec2 u = clamp(vAd.xy, 0.012, 0.988); n += step(u.y, smoothstep(0.93, 1.0, f));      // the next one rolls up from the foot
-      float cell = mod(n * 3.0 + floor(vAd.z), 8.0);
+      float cell = mod(n * 3.0 + floor(vAd.z + 0.5), 8.0);
       vec2 at = vAd.w > 0.5 ? (vec2(cell, 0.0) + u) * vec2(0.125, 0.5) : (vec2(mod(cell, 4.0), 3.0 - floor(cell / 4.0)) + u) * vec2(0.25, 0.25);
       vec2 q = vAd.xy * vec2(vAd.w > 0.5 ? 0.5 : 2.0, 1.0);
       vec4 ad = textureGrad(map, at, dFdx(vAd.xy) * (vAd.w > 0.5 ? vec2(0.125, 0.5) : vec2(0.25)), dFdy(vAd.xy) * (vAd.w > 0.5 ? vec2(0.125, 0.5) : vec2(0.25)));
@@ -65,7 +68,9 @@ function screenMaterial(map, time, night, still) {
 
 export class NewYork {
   // What the town should leave out, before it is built: the map has the Chrysler's crown as round slabs.
-  static ready(D) { D.buildings = D.buildings.filter(b => !(b.k === "chrysler" && (b.r === "round" || b.r === "pyramidal"))); }
+  static ready(D) { D.buildings = D.buildings.filter(b => !(b.k === "chrysler" && (b.r === "round" || b.r === "pyramidal")) && !(b.h > 20 && b.p.length < 40 && Math.hypot(b.p[0] / 10 + 274, b.p[1] / 10 + 1373) < 12));      // ... and the column in Columbus Circle as a block
+    for (const b of D.buildings) if (b.s === 1 && !b.t && !b.k) b.t = OFFICE[(b.c * 7 + (b.c >> 3)) % OFFICE.length];
+  }
 
   constructor(city, Buf) {
     this.city = city; const Y = city.Y, D = city.data, by = this.by = {}; this.time = { value: 0 }; this.night = { value: city.night }; this.cells = [];
@@ -75,14 +80,16 @@ export class NewYork {
     this.grid = new Map(); for (const b of D.buildings) { if (b.m > 2.5) continue; const [x0, z0, x1, z1] = b._b; for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i + "," + j; let c = this.grid.get(k); if (!c) this.grid.set(k, c = []); c.push(b); } }
     const mat = this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide }), metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.75, side: THREE.DoubleSide });
     const glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); glow.userData.night = this.night; glow.onBeforeCompile = sh => { sh.uniforms.uNight = this.night; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uNight;").replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= 0.55 + 1.1 * uNight;"); };
-    city.mats.push(mat, metal, glow); this.K = new Kit(); this.M = new Kit(); this.G = new Kit();
+    const room = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); room.onBeforeCompile = sh => { sh.uniforms.uNight = this.night; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uNight;").replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(0.02, 0.025, 0.03), diffuseColor.rgb, uNight);"); };      // great windows: dark by day, lit by night
+    city.mats.push(mat, metal, glow, room); this.K = new Kit(); this.M = new Kit(); this.G = new Kit(); this.L = new Kit();
     this._skyline(Buf); this._chrysler(); this._central(); this._library(); this._cathedral(); this._columbus(); this._rockefeller(); this._tops(); this._times(); this._street(); this._tanks();
     if (!city.low) { this._escapes(); this._steam(); }
-    for (const [k, m, sh] of [[this.K, mat, true], [this.M, metal, true], [this.G, glow, false]]) if (k.p.length) city._add(k.geometry(), m, sh);
-    for (const b of D.buildings) delete b._b; this.K = this.M = this.G = this.grid = null;
+    for (const [k, m, sh] of [[this.K, mat, true], [this.M, metal, true], [this.G, glow, false], [this.L, room, false]]) if (k.p.length) city._add(k.geometry(), m, sh);
+    for (const b of D.buildings) delete b._b; this.K = this.M = this.G = this.L = this.grid = null;
   }
 
   inside(x, z) { for (const b of this.grid.get(Math.floor(x / 32) + "," + Math.floor(z / 32)) || []) { const p = b.p; let hit = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const zi = p[i + 1] / 10, zj = p[j + 1] / 10; if ((zi > z) !== (zj > z) && x < (p[j] - p[i]) / 10 * (z - zi) / (zj - zi) + p[i] / 10) hit = !hit; } if (hit) return b; } return null; }
+  over(b, x, z) { return b._b[0] < x && b._b[2] > x && b._b[1] < z && b._b[3] > z; }
   // every wall of a building that reaches the ground: f(ax, az, bx, bz, length, outward x, outward z)
   walls(b, f) { const p = b.p, n = p.length; let a = 0; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n; a += p[i] * p[j + 1] - p[j] * p[i + 1]; } const s = a < 0 ? 1 : -1; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, ax = p[i] / 10, az = p[i + 1] / 10, bx = p[j] / 10, bz = p[j + 1] / 10, l = Math.hypot(bx - ax, bz - az); if (l > 0.5) f(ax, az, bx, bz, l, -(bz - az) / l * s, (bx - ax) / l * s); } }
 
@@ -114,7 +121,7 @@ export class NewYork {
   _central() {
     const q = this.by.central; if (!q) return; const K = this.K, x = q.x, z = q.z1 + 0.1, y = q.y;
     K.box(x, y - 0.5, z + 0.5, 74, 34.5, 1, STONE); K.box(x, y + 34, z + 0.9, 78, 1.6, 2.4, PALE); K.box(x, y + 6.2, z + 1.05, 75, 0.7, 0.9, PALE);
-    for (const k of [-1, 0, 1]) { const ax = x + k * 21; K.plate(arch(12.4, 22.6, 14), ax, y + 7.6, z + 0.9, 0.35, "z", PALE); K.plate(arch(10.6, 21, 14), ax, y + 7.9, z + 1.1, 0.25, "z", DARK); for (let i = -2; i <= 2; i++) K.box(ax + i * 2.1, y + 7.9, z + 1.38, 0.16, i ? 17 : 20, 0.1, GREEN); for (let i = 1; i < 5; i++) K.box(ax, y + 7.9 + i * 3.6, z + 1.38, 10.4, 0.16, 0.1, GREEN); K.plate(arch(6, 5.2, 8), ax, y, z + 1, 0.25, "z", DARK); this.G.box(ax, y + 4.3, z + 1.3, 5, 0.35, 0.1, [0.9, 0.72, 0.4]); }
+    for (const k of [-1, 0, 1]) { const ax = x + k * 21; K.plate(arch(12.4, 22.6, 14), ax, y + 7.6, z + 0.9, 0.35, "z", PALE); this.L.plate(arch(10.6, 21, 14), ax, y + 7.9, z + 1.1, 0.25, "z", WARM); for (let i = -2; i <= 2; i++) K.box(ax + i * 2.1, y + 7.9, z + 1.38, 0.16, i ? 17 : 20, 0.1, GREEN); for (let i = 1; i < 5; i++) K.box(ax, y + 7.9 + i * 3.6, z + 1.38, 10.4, 0.16, 0.1, GREEN); this.L.plate(arch(6, 5.2, 8), ax, y, z + 1, 0.25, "z", WARM); this.G.box(ax, y + 4.3, z + 1.3, 5, 0.35, 0.1, [0.9, 0.72, 0.4]); }
     for (const k of [-1.5, -0.5, 0.5, 1.5]) for (const o of [-1.9, 1.9]) { const cx = x + k * 21 + o; K.rod(cx, y + 7.4, z + 1.9, 1.05, 0.9, 23.5, PALE, 14); K.box(cx, y + 6.8, z + 1.9, 2.5, 0.7, 2.2, PALE); K.box(cx, y + 30.9, z + 1.9, 2.5, 1.2, 2.2, PALE); K.box(cx, y, z + 1.4, 2.6, 6.8, 1.6, STONE); }
     K.box(x, y + 35.6, z + 0.6, 22, 3, 2.2, PALE); K.box(x, y + 38.6, z + 0.6, 9, 4.2, 2, PALE);
     const face = (r, c, o) => { const g = new THREE.CylinderGeometry(r, r, 0.3, 28); g.rotateX(Math.PI / 2); K.add(g, c, x, y + 40, z + 1.7 + o); }; face(2.6, GOLD, 0); face(2.15, [0.75, 0.72, 0.6], 0.12); K.box(x, y + 40, z + 2.05, 0.18, 1.7, 0.08, DARK); K.box(x + 0.5, y + 39.9, z + 2.05, 1.1, 0.18, 0.08, DARK);
@@ -127,7 +134,7 @@ export class NewYork {
   _library() {
     const q = this.by.library; if (!q) return; const K = this.K, x = q.x1, z = 82, y = q.y;
     K.box(x + 0.9, y - 0.4, z, 2.4, 20, 42, PALE); K.box(x + 1.6, y + 19.4, z, 4.4, 2.4, 44, PALE); K.box(x + 1.2, y + 21.8, z, 3, 4, 36, PALE);
-    for (const k of [-1, 0, 1]) { K.plate(arch(5, 13.4, 10), x + 2.1, y + 1.4, z + k * 10.5, 0.25, "x", DARK); K.box(x + 2.45, y + 1.4, z + k * 10.5, 0.12, 6, 3, BRONZE); }
+    for (const k of [-1, 0, 1]) { this.L.plate(arch(5, 13.4, 10), x + 2.1, y + 1.4, z + k * 10.5, 0.25, "x", WARM); K.box(x + 2.45, y + 1.4, z + k * 10.5, 0.12, 6, 3, BRONZE); }
     for (const k of [-16.2, -14, -5.3, 5.3, 14, 16.2]) { K.rod(x + 3.2, y + 1.8, z + k, 0.95, 0.8, 16.6, PALE, 14); K.box(x + 3.2, y + 0.4, z + k, 2.2, 1.4, 2.2, PALE); K.box(x + 3.2, y + 18.3, z + k, 2.2, 1.1, 2.2, PALE); }
     for (let i = 0; i < 5; i++) K.box(x + 3.6 + i * 0.5, y, z, 7.4 - i * 1, 1.25 - i * 0.25, 32 + i * 1.6, PALE);
     for (const s of [-1, 1]) {      // Patience to the south, Fortitude to the north
@@ -142,7 +149,7 @@ export class NewYork {
     const q = this.by.patrick; if (!q) return; const K = this.K, y = q.y, z = -681.5, slate = [0.13, 0.14, 0.15], x0 = 616, x1 = 700, g = new THREE.BufferGeometry(), top = y + 41.4, r = 15;
     const V = (x, h, o) => [x, top + h, z + o], t = (...v) => v.flat(), P = [...t(V(x0, 0, -11), V(x1, 0, -11), V(x1, r, 0)), ...t(V(x0, 0, -11), V(x1, r, 0), V(x0, r, 0)), ...t(V(x0, 0, 11), V(x1, r, 0), V(x1, 0, 11)), ...t(V(x0, 0, 11), V(x0, r, 0), V(x1, r, 0)), ...t(V(x1, 0, -11), V(x1, 0, 11), V(x1, r, 0)), ...t(V(x0, 0, 11), V(x0, 0, -11), V(x0, r, 0))];
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P), 3)); g.computeVertexNormals(); K.add(g, slate);
-    const fx = q.x0 - 0.05; K.plate(arch(8.4, 15, 12), fx, y, z, 0.3, "-x", PALE); K.plate(arch(5.6, 11.6, 12), fx - 0.2, y, z, 0.25, "-x", [0.10, 0.06, 0.03]); const rose = (R, c, o) => { const d = new THREE.CylinderGeometry(R, R, 0.3, 24); d.rotateZ(Math.PI / 2); K.add(d, c, fx - o, y + 25, z); }; rose(4.6, PALE, 0.1); rose(4, [0.05, 0.07, 0.16], 0.2); for (let i = 0; i < 6; i++) { const b = new THREE.BoxGeometry(0.12, 8, 0.22); b.rotateX(Math.PI * i / 6); K.add(b, PALE, fx - 0.4, y + 25, z); }
+    const fx = q.x0 - 0.05; K.plate(arch(8.4, 15, 12), fx, y, z, 0.3, "-x", PALE); K.plate(arch(5.6, 11.6, 12), fx - 0.2, y, z, 0.25, "-x", [0.10, 0.06, 0.03]); const rose = (R, c, o) => { const d = new THREE.CylinderGeometry(R, R, 0.3, 24); d.rotateZ(Math.PI / 2); K.add(d, c, fx - o, y + 25, z); }; rose(4.6, PALE, 0.1); { const d = new THREE.CylinderGeometry(4, 4, 0.3, 24); d.rotateZ(Math.PI / 2); this.L.add(d, [0.16, 0.2, 0.5], fx - 0.2, y + 25, z); }; for (let i = 0; i < 6; i++) { const b = new THREE.BoxGeometry(0.12, 8, 0.22); b.rotateX(Math.PI * i / 6); K.add(b, PALE, fx - 0.4, y + 25, z); }
     K.plate([[-7.5, 0], [7.5, 0], [0, 13]], fx, y + 41, z, 0.9, "-x", PALE);
     for (const c of [-696, -666.5]) { K.plate(arch(3.8, 9, 8), fx - 0.1, y, c, 0.25, "-x", [0.10, 0.06, 0.03]); K.plate(arch(3, 13, 8), fx - 0.1, y + 47, c, 0.25, "-x", DARK); for (const a of [-4.2, 4.2]) for (const b of [-4.2, 4.2]) { K.box(612.3 + a, y + 41, c + b, 1, 22, 1, PALE); K.rod(612.3 + a, y + 63, c + b, 0.75, 0.02, 9, PALE, 4, Math.PI / 4); } K.rod(612.3, y + 100, c, 0.14, 0.14, 3.4, GOLD, 5); K.box(612.3, y + 101.8, c, 0.2, 0.2, 1.7, GOLD); }
     for (let x = 626; x < 700; x += 9) for (const s of [-1, 1]) K.rod(x, y + 41, z + s * 21.5, 0.7, 0.02, 6, PALE, 4, Math.PI / 4);
@@ -166,6 +173,7 @@ export class NewYork {
     const G = this.G, K = this.K, e = this.by.empire, c = this.by.clock, m = this.by.metlife, g = this.by.garden, r = this.by.radio, f = this.by.flatiron;
     if (e) { const x = 503.6, z = 687, y = e.y, L = [0.72, 0.74, 0.8]; for (const s of [-1, 1]) { G.box(x + s * 18.9, y + 322, z, 0.2, 6, 18, L); G.box(x, y + 322, z + s * 10.4, 34, 6, 0.2, L); } this.M.rod(x, y + 330, z, 8, 6.6, 34, STEEL, 16); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; G.box(x + Math.cos(a) * 7.5, y + 334, z + Math.sin(a) * 7.5, 0.5, 28, 0.5, L, -a); } this.M.rod(x, y + 364, z, 6, 2.6, 16, STEEL, 16); this.M.rod(x, y + 380, z, 1.5, 0.9, 26, STEEL, 8); this.M.rod(x, y + 406, z, 0.7, 0.12, 38, STEEL, 6); G.ball(x, y + 443, z, 0.5, [1, 0.1, 0.06]); }
     if (c) { const x = 763.5, z = 1451, y = c.y + 105; for (const [side, dx, dz] of [["z", 0, 11], ["-z", 0, -11], ["x", 12.1, 0], ["-x", -12.1, 0]]) { const d = (R, col, o) => { const q = new THREE.CylinderGeometry(R, R, 0.3, 28); q.rotateX(Math.PI / 2); if (side[side.length - 1] === "x") q.rotateY(Math.PI / 2); K.add(q, col, x + dx * (1 + o), y, z + dz * (1 + o)); }; d(4, PALE, 0.005); d(3.5, [0.1, 0.12, 0.2], 0.02); } }
+    { const q = this.city.data.buildings.find(b => b.m >= 30 && b.h > 270 && this.over(b, 1106, -914)); if (q) { const [x0, z0, x1, z1] = q._b, x = (x0 + x1) / 2, z = (z0 + z1) / 2, y = this.city.Y(x, z), c = [0.5, 0.51, 0.52]; K.box(x, y, z, 14, q.m, 14, c); for (const [a, b] of [[x, z0 + 4], [x, z1 - 4], [x0 + 4, z], [x1 - 4, z]]) K.box(a, y, b, 7, q.m, 7, c); } }      // the tower that stands on four legs
     if (g) this._sign("THE GARDEN", g.x1 + 0.4, g.y + 30, g.z, 40, 6, "x", "#101014", "#ffffff");
     if (r) { const x = r.x0 - 1.1, z = r.z1 - 7, y = r.y; this._sign("RADIO CITY", x, y + 9, r.z1 + 1.3, 3.4, 27, "up", "#b0121b", "#ffe9b0"); this._sign("RADIO CITY MUSIC HALL", x - 0.5, y + 5.4, (r.z0 + r.z1) / 2 + 4, 46, 2.4, "-x", "#7a0e14", "#ffe9b0"); K.box(x + 0.4, y + 5.1, z - 18, 2.2, 0.3, 48, DARK); G.box(x + 0.4, y + 5, z - 18, 2, 0.08, 47, [0.9, 0.7, 0.35]); }
     if (f) { const b = this.city.data.buildings.find(q => q.k === "flatiron"); this.walls(b, (ax, az, bx, bz, l, nx, nz) => { if (l < 1.5) return; const mx = (ax + bx) / 2, mz = (az + bz) / 2; for (const [h, t, o] of [[85.6, 2.4, 1.3], [16, 0.9, 0.5], [70, 0.9, 0.5]]) K.box(mx + nx * o / 2, f.y + h, mz + nz * o / 2, l + o, t, o, [0.56, 0.50, 0.40], Math.atan2(-(bz - az), bx - ax)); }); }
@@ -174,21 +182,21 @@ export class NewYork {
   _sign(text, x, y, z, w, h, side, bg, fg) {
     const c = document.createElement("canvas"), up = side === "up", k = up ? h / w : w / h; c.width = up ? 128 : Math.min(1024, Math.round(128 * k / 32) * 32); c.height = up ? Math.min(1024, Math.round(128 * k)) : 128; const q = c.getContext("2d"); q.fillStyle = bg; q.fillRect(0, 0, c.width, c.height); q.fillStyle = q.strokeStyle = fg || "#e9dfc8"; q.textAlign = "center"; q.textBaseline = "middle"; q.lineWidth = 5; if (fg) q.strokeRect(6, 6, c.width - 12, c.height - 12);
     if (up) { const L = [...text], s = (c.height - 40) / L.length; q.font = "900 " + Math.min(86, s * 0.95) + "px Arial, sans-serif"; L.forEach((t, i) => q.fillText(t, c.width / 2, 20 + s * (i + 0.55))); } else { let s = 92; do { q.font = "900 " + s + "px Georgia, serif"; s -= 4; } while (q.measureText(text).width > c.width - 40 && s > 20); q.fillText(text, c.width / 2, c.height / 2 + 4); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = fg ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }); this.city.mats.push(m); this.city.texs.push(t);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = fg ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }); m.userData.lit = true; this.city.mats.push(m); this.city.texs.push(t);
     const g = up ? new THREE.BoxGeometry(w, h, 0.5) : new THREE.PlaneGeometry(w, h); if (!up) g.rotateY({ z: 0, x: Math.PI / 2, "-z": Math.PI, "-x": -Math.PI / 2 }[side]); g.translate(x, y + h / 2, z); this.city._add(g, m, false);
   }
 
   // ---------------------------------------------------------------- Times Square: a screen on every wall that looks onto it
   _times() {
     const C = this.city, Y = C.Y, pos = [], ad = [], idx = [], K = this.K; let n = 0;
-    const panel = (cx, y, cz, nx, nz, w, h) => { const rx = nz, rz = -nx, tall = h > w * 1.05 ? 1 : 0, i = pos.length / 3; for (const [a, b] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { pos.push(cx + rx * a * w / 2, y + b * h, cz + rz * a * w / 2); ad.push((a + 1) / 2, b, n, tall); } idx.push(i, i + 1, i + 2, i, i + 2, i + 3); n++; K.box(cx - nx * 0.3, y - 0.3, cz - nz * 0.3, w + 0.6, h + 0.6, 0.5, DARK, Math.atan2(nx, nz)); };
+    const panel = (cx, y, cz, nx, nz, w, h) => { const rx = nz, rz = -nx, tall = h > w * 1.05 ? 1 : 0, i = pos.length / 3; for (const [a, b] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { pos.push(cx + rx * a * w / 2, y + b * h, cz + rz * a * w / 2); ad.push((a + 1) / 2, b, n, tall); } idx.push(i, i + 1, i + 2, i, i + 2, i + 3); n++; K.box(cx - nx * 0.5, y - 0.3, cz - nz * 0.5, w + 0.6, h + 0.6, 0.5, DARK, Math.atan2(nx, nz)); };
     for (const b of C.data.buildings) {
       const [x0, z0, x1, z1] = b._b; if (b.m > 2.5 || x0 > 95 || x1 < -95 || z0 > 70 || z1 < -500 || b.h < 14 || b.k === "onetimes") continue;
       this.walls(b, (ax, az, bx, bz, l, nx, nz) => {
         const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (l < 6 || Math.abs(mx) > 75 || mz > 62 || mz < -490 || this.inside(mx + nx * 2, mz + nz * 2) || this.inside(mx + nx * 12, mz + nz * 12)) return;
         // the closer to the middle of it, the more of a wall is lit; the side streets keep their windows
-        const core = Math.abs(mx) < 60 && Math.abs(nx) > 0.5, most = Math.min(b.h - 2, core ? 52 : 24), g = Y(mx, mz); let y = 6.2 + 2 * hash(mx, mz);
-        for (let k = 0; y < most - 5 && k < 5; k++) { const r = hash(mx, mz, k), w = Math.min(l * (0.72 + 0.24 * r), 30), h = Math.min(most - y, w * (r < 0.45 ? 0.5 : r < 0.8 ? 0.9 : 1.7), 24); if (h < 3.5) break; if (hash(mz, mx, k) < (core ? 0.9 : 0.5)) panel(mx + nx * 0.75, g + y, mz + nz * 0.75, nx, nz, w, h); y += h + 1.2; }
+        const core = Math.abs(mx) < 75 && (Math.abs(nx) > 0.5 || l < 22), most = Math.min(b.h - 2, core ? 58 : 28), g = Y(mx, mz); let y = 6.2 + 2 * hash(mx, mz);
+        for (let k = 0; y < most - 5 && k < 5; k++) { const r = hash(mx, mz, k), w = Math.min(l * (0.72 + 0.24 * r), 30), h = Math.min(most - y, w * (r < 0.45 ? 0.5 : r < 0.8 ? 0.9 : 1.7), 24); if (h < 3.5) break; if (hash(mz, mx, k) < (core ? 0.97 : 0.6)) panel(mx + nx * 0.75, g + y, mz + nz * 0.75, nx, nz, w, h); y += h + 1.2; }
       });
     }
     const t = this.by.onetimes; if (t) {      // the narrow tower with the ball: screens all the way up the side that looks uptown
@@ -243,7 +251,7 @@ export class NewYork {
       let y = C.walkY(px, pz), ok = Number.isFinite(y); for (const [a, b] of [[-half, 0], [half, 0], [0, 1.1], [0, -1.1]]) { const ex = px + q.tx * a + ox / l * b * (half > 1 ? 1 : 0.2), ez = pz + q.tz * a + oz / l * b * (half > 1 ? 1 : 0.2); if (!Number.isFinite(C.walkY(ex, ez)) || this.inside(ex, ez)) { ok = false; break; } } if (!ok) continue;
       used.push([px, pz]); put[kind].push({ x: px, y, z: pz, r: Math.atan2(ox / l, oz / l) }); if (kind === "h") C._dot(px, pz, 0.18, y + 0.7); else for (const a of [-1.2, 0, 1.2]) C._dot(px + q.tx * a, pz + q.tz * a, 0.85, y + 1.4);
     }
-    this._many(S.geometry(), put.s, 384, 260, true); this._many(F.geometry(), put.f, 384, 220, true); this._many(N.geometry(), put.n, 384, 260, true); this._many(H.geometry(), put.h, 384, 90); this.things = Object.fromEntries(Object.entries(put).map(([k, v]) => [k, v.length]));
+    this._many(S.geometry(), put.s, 384, 260, true); this._many(F.geometry(), put.f, 384, 220, true); this._many(N.geometry(), put.n, 384, 260, true); this._many(H.geometry(), put.h, 384, 90); this.things = put;
   }
 
   // ---------------------------------------------------------------- steam out of the street, here and there

@@ -842,6 +842,19 @@ def bake(cid):
             if best is None or best[1] - best[0] < 2: return [0, 0]
             lo, hi = best
         return [round(lo, 1), round(hi, 1)]
+    if C.get("dense"):      # a part of a building mapped as starting high up, with nothing mapped under it: bring it down to what is there, unless a street runs beneath
+        PB = [Polygon([(b["p"][i] / 10, b["p"][i + 1] / 10) for i in range(0, len(b["p"]), 2)]).buffer(0) for b in out_b]; BT = STRtree(PB); gone = set(); n_dn = 0
+        RD_ = unary_union([LineString(g["p"]).buffer(3) for g in segs])
+        for i, b in sorted(enumerate(out_b), key=lambda q: q[1].get("m", 0)):
+            m = b.get("m", 0)
+            if m < 4 or PB[i].area < 1: continue
+            under = [j for j in BT.query(PB[i]) if j != i and j not in gone and out_b[j].get("m", 0) < m and PB[i].intersection(PB[j]).area > 0.3 * PB[i].area]
+            to = max([min(out_b[j]["h"], m) for j in under] + [0])
+            if to > m - 4: continue
+            if b["h"] - m < 6: gone.add(i); continue
+            if b["h"] > 270 or PB[i].intersects(RD_): continue      # towers that do stand on legs, and bridges over a street
+            b["m"] = round(to, 1); n_dn += 1
+        out_b = [b for i, b in enumerate(out_b) if i not in gone]; print("  hanging parts: %d brought down, %d dropped" % (n_dn, len(gone)))
     cityj = {
         "box": [X0, Z0, X1, Z1], "kerb": KERB, "walk": WALK,
         "buildings": out_b,
