@@ -3,7 +3,7 @@
 #   python3 bands.py getaway|nightgrid|hotlap|stomp|crusher|fair OUT.wav     one tune, a loop as in theme.py
 #   python3 bands.py changes OUTDIR                                          the sounds between the tabs
 # In the game (js/music.js): each tune as sounds/menu-NAME.m4a (ffmpeg -c:a aac -b:a 80k -cutoff 12000), and event_race, event_derby and the first
-# 5.2 s of event_crawl laid in menu-changes.m4a at 0.1, 3.6 and 7.9 s (96k). The fill and radio ones were demos; demo/ is the page they were heard on.
+# 5.2 s of event_crawl laid in menu-changes.m4a at 0.1, 3.6 and 7.9 s (96k), heist.py's at 13.2. The fill and radio ones were demos; demo/ is the page they were heard on.
 # Needs what theme.py needs. Everything is written here, note for note; all in E minor like the camp's tune, so they can follow each other.
 import os,re,subprocess,sys,tempfile,wave
 from concurrent.futures import ThreadPoolExecutor
