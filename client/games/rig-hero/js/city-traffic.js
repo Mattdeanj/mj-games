@@ -233,7 +233,7 @@ export class Traffic {
 
   // A rig against the cars near it, as two rigs meet anywhere (js/contact.js): a car that is rammed is thrown and turned by its weight,
   // slides to a stop, and a little later drives back onto its lane. Returns how hard they met, m/s.
-  meet(v) {
+  meet(v, vx = v.v[0], vz = v.v[2]) {
     let most = 0;
     for (const c of this.cars) {
       if (!c.on || Math.abs(c.x - v.p[0]) > 9 || Math.abs(c.z - v.p[2]) > 9) continue;
@@ -244,6 +244,7 @@ export class Traffic {
       if (hit) { c.kx = q.v[0]; c.kz = q.v[2]; c.kw = -q.w[1]; c.v = 0; }
       // it waits a moment, and gives way sideways, whichever side the rig is not, so it can never wall a street off
       c.hold = Math.max(c.hold, 1.2 + hit * 0.3); const side = (v.p[0] - c.x) * -c.tz + (v.p[2] - c.z) * c.tx; c.off = Math.max(-3.2, Math.min(3.2, c.off + (side > 0 ? -0.01 : 0.01))); c.wait = Math.max(c.wait, 3);
+      if (hit > 4 && this.city.world.ruin) this.city.world.ruin.ram(c, v, hit, vx, vz);      // (hard enough, it is a wreck)
     }
     return most;
   }

@@ -1,18 +1,18 @@
-// The main menus' music. Crawling has its one tune (sounds/trail.m4a, Outlaw Studio mix based on tools/rig-hero/menu-sound/theme.py); racing
-// and demolition have three each (tools/rig-hero/menu-sound/bands.py), which take turns: one plays through, then the next, and every visit
+// The main menus' music. Crawling has its one tune (sounds/trail.m4a, Outlaw Studio mix based on tools/rig-hero/menu-sound/theme.py); racing,
+// demolition and heist have three each (tools/rig-hero/menu-sound/bands.py and heist.py), which take turns: one plays through, then the next, and every visit
 // begins with the one after the last. It comes in when the menu is there and the phone allows sound (js/audio.js, `open`), plays through the
 // menus, and fades out when a drive begins. It goes through the sound's own gate, so it stops with the rest when the player leaves the game
 // (js/leave.js), and it is Off with Sound. From one menu to another the place itself makes the change: start lights and a launch, a crash,
-// an engine that dies and somebody whistling (sounds/menu-changes.m4a), and the new tune's first beat falls on its last.
-const LOUD = { on: 0.55, quiet: 0.23 }, RATE = 24000, IN = 1.4, OUT = 0.7, FADE = 0.1, PATIENCE = 2500, BACK = 90;      // RATE: half the samples, half the memory (24 MB for the camp's tune, 11 for the others), for menu playback
+// a safe coming open, an engine that dies and somebody whistling (sounds/menu-changes.m4a), and the new tune's first beat falls on its last.
+const LOUD = { on: 0.55, quiet: 0.23 }, RATE = 24000, IN = 1.4, OUT = 0.7, FADE = 0.1, PATIENCE = 2500, BACK = 90;      // RATE: half the samples, half the memory (24 MB for the camp's tune, 11 to 15 for the others), for menu playback
 // seconds in the file between which a tune goes round
-const LOOP = { trail: [4.1, 124.1], "menu-getaway": [4.1, 58.1], "menu-nightgrid": [4.1, 55.00909], "menu-hotlap": [4.1, 57.43333], "menu-stomp": [4.1, 64.1], "menu-crusher": [4.1, 64.1], "menu-fair": [4.1, 59.75218] };
-const TUNES = { crawl: ["trail"], race: ["menu-getaway", "menu-nightgrid", "menu-hotlap"], derby: ["menu-stomp", "menu-crusher", "menu-fair"], heist: ["menu-hotlap"] };
-const CHANGES = "menu-changes", CHANGE = { race: [0.1, 3.2, 1.2], heist: [0.1, 3.2, 1.2], derby: [3.6, 4, 1], crawl: [7.9, 5.2, 1.875] };      // where in that file, how long, and how far in the new tune begins
+const LOOP = { trail: [4.1, 124.1], "menu-getaway": [4.1, 58.1], "menu-nightgrid": [4.1, 55.00909], "menu-hotlap": [4.1, 57.43333], "menu-stomp": [4.1, 64.1], "menu-crusher": [4.1, 64.1], "menu-fair": [4.1, 59.75218], "menu-insidejob": [4.1, 74.44483], "menu-vault": [4.1, 67.85], "menu-hotmoney": [4.1, 77.43333] };
+const TUNES = { crawl: ["trail"], race: ["menu-getaway", "menu-nightgrid", "menu-hotlap"], derby: ["menu-stomp", "menu-crusher", "menu-fair"], heist: ["menu-insidejob", "menu-vault", "menu-hotmoney"] };
+const CHANGES = "menu-changes", CHANGE = { race: [0.1, 3.2, 1.2], derby: [3.6, 4, 1], crawl: [7.9, 5.2, 1.875], heist: [13.2, 4, 1.5] };      // where in that file, how long, and how far in the new tune begins
 export class Music {
   constructor(app) {
     this.app = app; this.bufs = new Map(); this.coming = new Map(); this.bad = {}; this.now = null; this.left = null; this.aim = null; this.extra = null; this.since = 0;
-    this.turn = { race: Math.floor(Math.random() * 3), derby: Math.floor(Math.random() * 3) };
+    this.turn = {}; for (const q in TUNES) this.turn[q] = Math.floor(Math.random() * TUNES[q].length);
     addEventListener("rh-place", () => this.look()); setInterval(() => this.look(), 300);
   }
   // Is there to be music at this moment? In the menus only, and not over a friend's voice or the opening's engine.
@@ -36,7 +36,7 @@ export class Music {
     const all = TUNES[place];
     const again = L && L.place === place && c && c.currentTime - L.t < BACK, drawn = !again && all.length > 1, file = again ? L.file : drawn ? all[this.turn[place]++ % all.length] : all[0]; this.aim = { place, file, drawn }; return file;
   }
-  // Racing and demolition: when a tune has gone round once the next one takes over, on the beat. Not here yet: once more round.
+  // Where there are more than one: when a tune has gone round once the next one takes over, on the beat. Not here yet: once more round.
   _round(c, k, place) {
     const N = this.now, t = c.currentTime; if (TUNES[place].length < 2 || N.end - t > 15) return; const f = this._next(place); this._load(f);
     if (!this.bufs.has(f)) { if (N.end - t < 0.5) N.end += LOOP[N.file][1] - LOOP[N.file][0]; return; }
@@ -64,7 +64,7 @@ export class Music {
     if (from > t) { G.setValueAtTime(0, t); n.stop(t); }      // touched again before the last change was done: that one is dropped
     else if (place === "derby") { W.exponentialRampToValueAtTime(900, t + hit * 0.9); G.setValueAtTime(G.value, at - 0.02); G.linearRampToValueAtTime(0, at); n.stop(at + 0.05); }      // plays on, until something hits it
     else if (place === "race") { W.exponentialRampToValueAtTime(350, t + 0.5); G.setTargetAtTime(0, t + 0.05, 0.2); n.stop(at); }      // sinks behind the start lights
-    else { const R = n.playbackRate; R.setValueAtTime(1, t); R.exponentialRampToValueAtTime(0.12, t + 0.75); W.exponentialRampToValueAtTime(500, t + 0.75); G.setTargetAtTime(0, t + 0.4, 0.12); n.stop(t + 1.2); }      // runs down like an engine somebody switched off
+    else { const R = n.playbackRate; R.setValueAtTime(1, t); R.exponentialRampToValueAtTime(0.12, t + 0.75); W.exponentialRampToValueAtTime(500, t + 0.75); G.setTargetAtTime(0, t + 0.4, 0.12); n.stop(t + 1.2); }      // runs down like an engine somebody switched off; into heist too, and the safe's dial turns over it
     const b = this.bufs.get(CHANGES); if (b) { const x = c.createBufferSource(), y = c.createGain(); x.buffer = b; y.gain.value = k * 0.8; x.connect(y); y.connect(this.app.sound.gate); x.start(t, a, long); this.extra = { n: x, g: y }; }
     this._start(c, k, file, place, at, 0);
   }

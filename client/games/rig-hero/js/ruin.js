@@ -103,10 +103,24 @@ export class Ruin {
   _cars(x, z, r) { const T = this.g.city && this.g.city.traffic, out = []; if (T) for (const c of T.cars) if (c.on && Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) out.push(c); return out; }
   // One of them as the other things here are kept: where it is now, and how much it has left
   _moving(c) { const o = c.hit || (c.hit = { kind: "moving", drive: c, hp: HOLDS.car, r: 0.95, h: ROOF[c.shape], dots: [[0, 0], [0, 0], [0, 0]] }), s = Math.sin(c.yaw), k = Math.cos(c.yaw), tx = c.tx * k - c.tz * s, tz = c.tz * k + c.tx * s; o.x = c.x; o.z = c.z; o.y = this.g.city.Y(c.x, c.z); o.dots.forEach((q, i) => { const e = (i - 1) * 1.3; q[0] = c.x + tx * e; q[1] = c.z + tz * e; }); return o; }
+  // Your rig ran into a car at h m/s (vx, vz: how it was going): a light one at 45 mph is enough, and the heavier the rig the less it takes. At 30 mph a car smokes, and the next knock ends it.
+  ram(c, v, h, vx, vz) { if (this.off || v !== this.g.veh || !c.on) return; if (!this.cells) this._index(); const o = this._moving(c); o.ram = [v, vx, vz]; this._hurt(o, dent(v, h), [vx, 0, vz]); o.ram = null; }
+  // The same for one that stands: met = [x, z of the post that stood for it, how hard]. A rig that breaks it goes on with what its weight leaves it.
+  rammed(v, [x, z, h], vx, vz) {
+    if (this.off || v !== this.g.veh || h < 5) return; for (const o of this._near(x, z, 1)) { if (o.kind !== "car" && o.kind !== "wreck" || !o.dots.some(q => Math.abs(q[0] - x) < 1e-3 && Math.abs(q[1] - z) < 1e-3)) continue;
+      const d = norm([vx, 0, vz]), k = dent(v, h); if (o.kind === "car" && o.hp <= k && this.g.city.traffic) { this._break(o, d, { flat: 2 }); this._throw(o.x, o.z, -Math.sin(o.car.yaw), -Math.cos(o.car.yaw), o.car.kind, o.car.paint, d, false, [v, vx, vz]); } else this._hurt(o, k, d);
+      if (o.gone) { const m = v.mass / (v.mass + 1600); v.v[0] = vx * m; v.v[2] = vz * m; } return; }
+  }
   // It is done for: it goes up, is thrown a little way, and stands there burnt out. Its place in the traffic goes to another car, out of sight.
   _wreck(c, way, flat = false) {
-    const C = this.g.city, d = norm(way), s = Math.sin(c.yaw), k = Math.cos(c.yaw), tx = c.tx * k - c.tz * s, tz = c.tz * k + c.tx * s, far = flat ? 0 : 1 + R() * 2, turn = flat ? 0 : (R() - 0.5) * 1.1; let x = c.x + d[0] * far, z = c.z + d[2] * far; if (C.clear) [x, z] = C.clear(x, z, C.Y(x, z) + 0.6, 1.6, 6); if (this._rigAt(x, z)) { x = c.x; z = c.z; }
-    const h = Math.atan2(tz, tx) + turn, was = [c.x, c.z], n = STREET.indexOf(c.shape), paint = c.paint; C.traffic.drop(c); this._tell([5, r1(x), r1(z), Math.round(h * 100), n + (flat ? 100 : 0)]); this._stand(x, z, h, n, { flat, d, was, paint });
+    const C = this.g.city, d = norm(way), s = Math.sin(c.yaw), k = Math.cos(c.yaw), tx = c.tx * k - c.tz * s, tz = c.tz * k + c.tx * s, ram = c.hit && c.hit.ram, { x, z, shape, paint } = c; C.traffic.drop(c); this._throw(x, z, tx, tz, shape, paint, d, flat, ram);
+  }
+  // ram: the rig that ran into it, and how that was going: then it lands ahead and to one side, out of its way.
+  _throw(x0, z0, tx, tz, shape, paint, d, flat, ram) {
+    const C = this.g.city, far = flat ? 0 : 1 + R() * 2, turn = flat ? 0 : (R() - 0.5) * 1.1; let x = x0 + d[0] * far, z = z0 + d[2] * far; const room = (x, z) => C.clear ? C.clear(x, z, C.Y(x, z) + 0.6, 1.6, 6) : [x, z];
+    if (ram) { const [v, vx, vz] = ram, on = 3 + 0.35 * Math.hypot(vx, vz), s0 = (x0 - v.p[0]) * -d[2] + (z0 - v.p[2]) * d[0] < 0 ? -1 : 1; let best = -1; for (const s of [s0, -s0]) { const q = room(x0 + d[0] * on - d[2] * 3.6 * s, z0 + d[2] * on + d[0] * 3.6 * s), a = Math.abs((q[0] - v.p[0]) * -d[2] + (q[1] - v.p[2]) * d[0]); if (a > best + (best < 0 ? 0 : 1)) { best = a; x = q[0]; z = q[1]; } } if (best < v.rig.w / 2 + 1 || this._rigAt(x, z)) flat = true; }      // (no room for it: it is run over)
+    else { [x, z] = room(x, z); if (this._rigAt(x, z)) { x = x0; z = z0; } }
+    const h = Math.atan2(tz, tx) + turn, was = [x0, z0], n = STREET.indexOf(shape); this._tell([5, r1(x), r1(z), Math.round(h * 100), n + (flat ? 100 : 0)]); this._stand(x, z, h, n, { flat, d, was, paint });
   }
   _rigAt(x, z) { const g = this.g, near = v => v && Math.hypot(v.p[0] - x, v.p[2] - z) < (v.L || 4.6) / 2 + 2; if (near(g.veh) || g.convoy && near(g.convoy.veh)) return true; for (const r of g.remotes.values()) if (r && near(r.veh)) return true; return false; }
   // A burnt car at (x, z) where none was parked: n is which shape, h which way its nose points.
@@ -132,7 +146,7 @@ export class Ruin {
   // ---------------------------------------------------------------- what stands by itself
   _hurt(o, k, way) { if (o.gone) return; o.hp -= k; if (o.hp <= 0) { if (o.drive) this._wreck(o.drive, way); else this._break(o, way, {}); } else if ((o.kind === "car" || o.drive) && !o.smoke && o.hp < HOLDS.car * 0.5) { o.smoke = true; this.fires.push({ p: [o.x, o.y + 1.1, o.z], t: 25, k: 0.35, o }); } }
   _break(o, way, { flat = false, quiet = false, told = false } = {}) {
-    if (o.gone) return; const C = this.g.city, d = norm(way); if (!told) this._tell(o.kind === "fence" ? [4, o.i] : [1, r1(o.x), r1(o.z), Math.round(d[0] * 100), Math.round(d[2] * 100), flat ? 1 : 0]);
+    if (o.gone) return; const C = this.g.city, d = norm(way); if (!told) this._tell(o.kind === "fence" ? [4, o.i] : [1, r1(o.x), r1(o.z), Math.round(d[0] * 100), Math.round(d[2] * 100), +flat]);
     if (o.kind === "fence") { o.gone = true; this.fences.add(o.i); this._hide(o.mesh, o.v0, o.v1); this._unwall(o); if (!quiet) { const n = Math.ceil((o.y1 - o.y0) * Math.hypot(o.bx - o.ax, o.bz - o.az) / 1.4); for (let i = 0; i < Math.min(16, n); i++) { const u = R(); this._bit([o.ax + (o.bx - o.ax) * u, o.y0 + R() * (o.y1 - o.y0), o.az + (o.bz - o.az) * u], d, 4, [0.55, 0.53, 0.48], 0.45); } this._dust([(o.ax + o.bx) / 2, o.y0 + 1, (o.az + o.bz) / 2], [0.6, 0.58, 0.53], 8); this._thud([o.ax, o.y0, o.az], 5); } return; }
     if (o.kind === "car" || o.kind === "wreck") return this._car(o, d, flat, quiet);
     o.gone = true; this.down.push(o); for (const q of o.dots || [[o.x, o.z]]) C.undot(q[0], q[1]); this._unsite(o.x, o.z); const parts = o.parts.map(([m, i]) => this._lift(m, i)); if (!quiet) this._fall(parts, o, d, o.kind === "tree"); else this._stump(o);
@@ -143,9 +157,10 @@ export class Ruin {
   _car(o, d, flat, quiet) {
     const g = this.g, C = g.city, c = o.car, again = o.kind === "wreck"; if (again) { o.gone = true; for (const q of o.dots) C.undot(q[0], q[1]); if (o.drove) this._tow(o); else { this.down.push(o); this._drop(o.shell); } this.fires = this.fires.filter(f => f.o !== o); if (!quiet) { for (let i = 0; i < 12; i++) this._bit([o.x + R() - 0.5, o.y + 0.5 + R(), o.z + R() - 0.5], d, 6, [0.06, 0.055, 0.05], 0.4); this._dust([o.x, o.y + 1, o.z], [0.12, 0.12, 0.12], 8); } return; }
     const M = c.M.clone(); if (!o.drove) { c.M = ZERO; c.m.setMatrixAt(c.j, ZERO); c.m.instanceMatrix.needsUpdate = true; C.parked.at = null; c.gone = true; }
+    if (flat === 2) { o.flat = 2; o.gone = true; this.down.push(o); for (const q of o.dots) C.undot(q[0], q[1]); this.fires = this.fires.filter(f => f.o !== o); return; }      // (knocked away: it lies somewhere else, and is told of by itself)
     if (!this.burnt) this.burnt = new THREE.MeshStandardMaterial({ color: 0x241d18, roughness: 0.9, metalness: 0.25 });
     const s = new THREE.Mesh(c.m.geometry, this.burnt); s.matrixAutoUpdate = false; s.castShadow = !this.low; s.receiveShadow = true; const squash = flat ? 0.3 : 0.84; M.multiply(new THREE.Matrix4().makeScale(1.02, squash, 1)); s.matrix.copy(M); this.own.add(s); o.shell = s; o.kind = "wreck"; o.hp = HOLDS.wreck; o.h *= squash; this.wrecks = (this.wrecks || 0) + 1;
-    if (flat) { for (const q of o.dots) C.undot(q[0], q[1]); o.gone = true; if (!o.drove) this.down.push(o); if (!quiet) { this._dust([o.x, o.y + 0.6, o.z], [0.3, 0.29, 0.28], 6); this._thud([o.x, o.y, o.z], 7); for (let i = 0; i < 6; i++) this._bit([o.x, o.y + 0.8, o.z], d, 4, c.paint, 0.3); } return; }
+    if (flat) { o.flat = +flat; for (const q of o.dots) C.undot(q[0], q[1]); o.gone = true; if (!o.drove) this.down.push(o); if (!quiet) { this._dust([o.x, o.y + 0.6, o.z], [0.3, 0.29, 0.28], 6); this._thud([o.x, o.y, o.z], 7); for (let i = 0; i < 6; i++) this._bit([o.x, o.y + 0.8, o.z], d, 4, c.paint, 0.3); } return; }
     if (quiet) return; const at = [o.x, o.y + 0.7, o.z]; this._boom(at, 0.55); for (let i = 0; i < 8; i++) this._bit(at, null, 8, i < 4 ? c.paint : [0.05, 0.05, 0.05], 0.35); s.userData.hop = { t: 0, M: M.clone(), y: 1.1 + R() * 0.7, yaw: o.drove ? 0 : (R() - 0.5) * 0.5, roll: (R() - 0.5) * 0.3, dx: o.was ? o.was[0] - o.x : 0, dz: o.was ? o.was[1] - o.z : 0 }; this.falls.push({ car: s, o, t: 0 }); this.fires.push({ p: at, t: this.low ? 9 : 20, k: 1, o });
     this.later.push({ t: 0.18 + R() * 0.2, go: () => this.hit(at, 42, 4.2) });      // (the next one along smokes, and does not go up with it)
   }
@@ -276,19 +291,20 @@ export class Ruin {
   // What another game says has happened. quiet: it was so before we came.
   take(r, quiet = false) {
     if (!this.cells) this._index(); const C = this.g.city, way = [(r[3] || 0) / 100, 0, (r[4] || 0) / 100];
-    if (r[0] === 1) { const x = r[1] / 10, z = r[2] / 10; for (const o of this._near(x, z, 1)) if (o.r && Math.abs(o.x - x) < 0.3 && Math.abs(o.z - z) < 0.3) { this._break(o, way, { quiet, told: true, flat: !!r[5] }); return; } let done = false; this._trunks(x, z, 1.2, (t, L, i) => { if (!done) done = this._tree(t, L[i], L[i + 1], 1e6, way, { quiet, told: true }); }); if (!done && !C) this.felled.push([x, z]); return; }
+    if (r[0] === 1) { const x = r[1] / 10, z = r[2] / 10; for (const o of this._near(x, z, 1)) if (o.r && Math.abs(o.x - x) < 0.3 && Math.abs(o.z - z) < 0.3) { this._break(o, way, { quiet, told: true, flat: r[5] || false }); return; } let done = false; this._trunks(x, z, 1.2, (t, L, i) => { if (!done) done = this._tree(t, L[i], L[i + 1], 1e6, way, { quiet, told: true }); }); if (!done && !C) this.felled.push([x, z]); return; }
     if (r[0] === 4) { const o = C && C.fences && C.fences[r[1]]; if (o) this._break(o, null, { quiet, told: true }); return; }
     if (r[0] === 5) { const x = r[1] / 10, z = r[2] / 10; if (!C || !C.traffic || this.drove.some(q => Math.hypot(q.x - x, q.z - z) < 1)) return; for (const c of this._cars(x, z, 5)) C.traffic.drop(c); this._stand(x, z, r[3] / 100, r[4] % 100, { flat: r[4] >= 100, quiet }); return; }
     const o = C && C.blocks && C.blocks[r[1]]; if (!o || o.gone) return; if (r[0] === 2) this._strike(o, [r[2] / 10, r[3] / 10, r[4] / 10], clamp(r[5], 0, 600), 3.2, { quiet, told: true }); else if (r[0] === 3) this._collapse(o, { quiet, told: true });
   }
   // All of it, for somebody who has just come
   whole() {
-    const out = []; for (const o of this.down) out.push([1, r1(o.x), r1(o.z), 100, 0, o.shell ? 1 : 0]); if (this.g.city) for (const o of this.g.city.loose || []) if (o.kind === "wreck" && !o.gone) out.push([1, r1(o.x), r1(o.z), 100, 0, 0]); for (const [x, z] of this.felled) out.push([1, r1(x), r1(z), 100, 0, 0]); for (const i of this.fences) out.push([4, i]); for (const o of this.drove) out.push([5, r1(o.x), r1(o.z), Math.round(o.a * 100), o.n + (o.gone ? 100 : 0)]);
+    const out = []; for (const o of this.down) out.push([1, r1(o.x), r1(o.z), 100, 0, o.flat || (o.shell ? 1 : 0)]); if (this.g.city) for (const o of this.g.city.loose || []) if (o.kind === "wreck" && !o.gone) out.push([1, r1(o.x), r1(o.z), 100, 0, 0]); for (const [x, z] of this.felled) out.push([1, r1(x), r1(z), 100, 0, 0]); for (const i of this.fences) out.push([4, i]); for (const o of this.drove) out.push([5, r1(o.x), r1(o.z), Math.round(o.a * 100), o.n + (o.gone ? 100 : 0)]);
     for (const o of this.hurt.values()) { if (o.gone) { out.push([3, o.i]); continue; } const all = [...o.holes].flatMap(([w, L]) => L.map(h => [w, h])), d = Math.min(600, (o.full - o.hp) / Math.max(1, all.length)); for (const [w, h] of all) out.push([2, o.i, r1(w.ax + (w.bx - w.ax) * h.s / w.l), r1(w.y0 + h.t), r1(w.az + (w.bz - w.az) * h.s / w.l), Math.round(d)]); } return out;
   }
   dispose() { if (this.link) this.link.dispose(); this.own.traverse(o => { if (o.userData.mine) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); for (const m of [this.stumps, this.chunks]) if (m) { m.geometry.dispose(); m.material.dispose(); } for (const q of this.puffs || []) q.m.material.dispose(); if (this.shapes) for (const q of this.shapes.values()) for (const g of q) if (g) g.dispose(); for (const k of ["burnt", "rubble", "slab", "cube", "cloud"]) if (this[k]) this[k].dispose(); this.own.removeFromParent(); if (this.g.world.ruin === this) this.g.world.ruin = null; this.g.world.heaps = null; }
 }
 // A broken lump of wall: a box with its corners knocked about
 function lump() { const g = new THREE.BoxGeometry(1, 0.8, 0.9).toNonIndexed(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = Math.sin(x * 37 + y * 91 + z * 53) * 43758.5, k = 0.62 + 0.5 * (q - Math.floor(q)); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; }
+const dent = (v, h) => h < 5 ? 0 : (h - 4) * 5 * clamp(Math.sqrt(v.mass / 1700), 0.25, 3);      // what running into a car at h m/s takes off it
 const r1 = v => Math.round(v * 10), norm = d => { const l = d ? Math.hypot(d[0], d[2]) : 0; if (l > 0.05) return [d[0] / l, 0, d[2] / l]; const a = R() * 6.283; return [Math.cos(a), 0, Math.sin(a)]; }, tint = c => new THREE.Color(0.36 + c[0] * 0.22, 0.33 + c[1] * 0.22, 0.29 + c[2] * 0.22);
 function inside(o, x, z) { const X = o.X, Z = o.Z; let hit = false; for (let i = 0, j = X.length - 1; i < X.length; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) hit = !hit; return hit; }
