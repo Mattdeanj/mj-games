@@ -15,6 +15,8 @@ import { GRABS as LIFTS } from "./diggers.js";
 import { touch, bodyOf, HIT } from "./contact.js";
 import { Tangles } from "./tangle.js";
 import { loaded } from "./mags.js";
+import { makeGame } from "./derby-games.js";
+import { PILLAR } from "./derby-arenas.js";
 
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -92,7 +94,8 @@ const PANEL = 2.6;           // what a hit does to the panels round it, for what
 const PULL = 0.06;           // how much of the wheel a bent axle, or a front corner on its hub, takes to hold straight (0.14 and 0.18 until the owner found it hard to drive, 2026-12-28)
 // The pit's floor and how a rig turns on it: dry clay, packed hard. grip: times ordinary dirt's; lock: times the rig's own steering lock;
 // slack: the share of a loose rig's soft, late steering that is left. js/physics.js reads it from the world, so every rig in the pit has it.
-export const CLAY = { grip: 1.2, lock: 1.25, slack: 0.3 };
+// mud, bog: the mud bowl's (js/derby-arenas.js): more grip than a trail's mud and far less digging in, and no ruts kept, or the middle swallows the whole heat. ice: the frozen lake's.
+export const CLAY = { grip: 1.2, lock: 1.25, slack: 0.3, mud: 1.6, bog: 0.15, ice: 1.55 };
 // A walker in a crash. A bumper meets its legs, which give, and the machinery is up in the cab over them: LOW is the share that shakes its way up there, and the legs
 // themselves take LEG times what a wheel would. It does not only lean on what it meets, it puts a hoof into it: KICK times its weight. (Mine: set so that
 // heats against the tank go either way, tests/derby-sim.mjs.)
@@ -292,7 +295,7 @@ export function clash(cars, t, told, ram, only) {
     // each pair is one crash at a time: the grinding after it is not twenty more
     if (e && t - e.t < (apart ? FAR_PAIR : 0.25) && vn < e.vn * 1.3) continue; C.set(key, { t, vn });
     const nx = HIT.nx, nz = HIT.nz, ia = Math.max(0, -(va[0] * nx + va[1] * nz)), ib = Math.max(0, vb[0] * nx + vb[1] * nz), sum = ia + ib || 1, y = (Math.max(a.p[1] - a.cgH + 0.65, b.p[1] - b.cgH + 0.65));
-    const hit = (X, Y, into, sx) => { const d = crash(vn, X.veh.mass, heft(Y.veh), into) * tired(t) * (Y.veh.tool ? Y.veh.tool.hits : 1); if (!d || !X.dmg) return 0; if (X.far) return d / X.dmg.shrug; return X.dmg.take({ dmg: d, kind: "ram", wide: HIT.wide, by: Y.dmg, at: local(X.veh, HIT.px, y, HIT.pz), dir: turnIn(X.veh, nx * sx, 0, nz * sx) }, t); };
+    const hit = (X, Y, into, sx) => { const d = crash(vn, X.veh.mass, heft(Y.veh), into) * (cars.calm ? 1 : tired(t)) * (Y.veh.tool ? Y.veh.tool.hits : 1); if (!d || !X.dmg) return 0; if (X.far) return d / X.dmg.shrug; return X.dmg.take({ dmg: d, kind: "ram", wide: HIT.wide, by: Y.dmg, at: local(X.veh, HIT.px, y, HIT.pz), dir: turnIn(X.veh, nx * sx, 0, nz * sx) }, t); };
     const pals = mates(A, B), da = pals ? 0 : hit(A, B, ia / sum, 1), db = pals ? 0 : hit(B, A, ib / sum, -1); if (apart && ram) ram(A, B, { vn, wide: HIT.wide, into: ib / sum, at: local(b, HIT.px, y, HIT.pz), dir: turnIn(b, -nx, 0, -nz) }); if (told && (da || db || pals)) told({ a: A, b: B, vn, da, db, pals, x: HIT.px, y, z: HIT.pz, nx, nz });
   }
 }
@@ -304,22 +307,23 @@ export function rammed(cars, mine, other, hit, t) {
   const C = cars.last || (cars.last = new Map()), key = pairKey(cars.indexOf(mine), cars.indexOf(other)), e = C.get(key), had = e && t - e.t < FAR_PAIR ? e.vn : 0; if (hit.vn < had * 1.6) return 0;
   C.set(key, { t, vn: hit.vn }); const v = mine.veh, m = v.m, M = other.veh.mass, k = (hit.vn - had) * 1.08 * M / (v.mass + M), d = hit.dir, x = m[0] * d[0] + m[3] * d[1] + m[6] * d[2], z = m[2] * d[0] + m[5] * d[1] + m[8] * d[2];
   v.v[0] += x * k; v.v[2] += z * k; const rx = m[0] * hit.at[0] + m[6] * hit.at[2], rz = m[2] * hit.at[0] + m[8] * hit.at[2]; v.w[1] += Math.max(-2, Math.min(2, (rz * x - rx * z) * 0.6 * k * v.mass / v.Iy));
-  if (mates(mine, other)) return 0; const H = heft(other.veh), dmg = (crash(hit.vn, v.mass, H, hit.into) - crash(had, v.mass, H, hit.into)) * tired(t) * (other.veh.tool ? other.veh.tool.hits : 1); return dmg ? mine.dmg.take({ dmg, kind: "ram", wide: hit.wide, by: other.dmg, at: hit.at, dir: d }, t) : 0;
+  if (mates(mine, other)) return 0; const H = heft(other.veh), dmg = (crash(hit.vn, v.mass, H, hit.into) - crash(had, v.mass, H, hit.into)) * (cars.calm ? 1 : tired(t)) * (other.veh.tool ? other.veh.tool.hits : 1); return dmg ? mine.dmg.take({ dmg, kind: "ram", wide: hit.wide, by: other.dmg, at: hit.at, dir: d }, t) : 0;
 }
 
 // The pit: a rounded floor with a concrete wall round it that nobody gets over.
 export class Pit {
   constructor(a, b, r, y) { this.a = a; this.b = b; this.r = r; this.y0 = y; }
   out(x, z) { const qx = Math.abs(x) - (this.a - this.r), qz = Math.abs(z) - (this.b - this.r); return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - this.r; }
-  add() { return 0; }
-  surf() { return -1; }
+  add(x, z) { return this.yard ? this.yard.add(x, z) : 0; }
+  surf(x, z) { return this.yard ? this.yard.surf(x, z) : -1; }
+  spot(k, n) { return grid(this, k, n); }
 }
 const WALL_BOUNCE = 0.18, WALL_RUB = 0.3, WALL_HURT = 0.6;
 // One rig against the wall: its four corners. Returns how hard it met it, m/s.
 export function wall(pit, car, t, told) {
   const v = car.veh, m = v.m, hl = v.L / 2, hw = v.halfTrack + 0.14; if (pit.out(v.p[0], v.p[2]) < -(hl + hw)) return 0;
-  let pen = 0, rx = 0, rz = 0;
-  for (let k = 0; k < 4; k++) { const f = k < 2 ? hl : -hl, r = k % 2 ? hw : -hw, ox = -m[6] * f + m[0] * r, oz = -m[8] * f + m[2] * r, d = pit.out(v.p[0] + ox, v.p[2] + oz); if (d > pen) { pen = d; rx = ox; rz = oz; } }
+  let pen = 0, rx = 0, rz = 0; const Y = pit.yard && pit.yard.gaps && !rotors(v) ? pit.yard : null;      // (an arena with open edges: nothing stops anybody there)
+  for (let k = 0; k < 4; k++) { const f = k < 2 ? hl : -hl, r = k % 2 ? hw : -hw, ox = -m[6] * f + m[0] * r, oz = -m[8] * f + m[2] * r, d = pit.out(v.p[0] + ox, v.p[2] + oz); if (Y && d > 0 && (d > 1.6 || Y.gap(v.p[0] + ox, v.p[2] + oz))) continue; if (d > pen) { pen = d; rx = ox; rz = oz; } }
   if (!pen) return 0;
   const x = v.p[0] + rx, z = v.p[2] + rz, e = 0.05; let nx = pit.out(x - e, z) - pit.out(x + e, z), nz = pit.out(x, z - e) - pit.out(x, z + e); const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
   v.p[0] += nx * pen; v.p[2] += nz * pen; const vn = v.bump(rx * 0.7, rz * 0.7, nx, nz, WALL_BOUNCE, WALL_RUB); if (vn < 2.5 || t - (car.wallT ?? -9) < 0.3) return vn; car.wallT = t;
@@ -380,40 +384,47 @@ export class DerbyDriver {
     this.goal = best;
   }
   input(dt, me, all, pit) {
-    const v = me.veh, L = this.L, D = me.dmg, mx = pit.cx || 0, mz = pit.cz || 0; this.t += dt; this.sinceHit += dt; const rest = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };
+    const v = me.veh, L = this.L, D = me.dmg, mx = pit.cx || 0, mz = pit.cz || 0, shun = (x, z) => pit.yard.id === "quarry" && v.rig.swims ? -99 : pit.yard.shun(x, z); this.t += dt; this.sinceHit += dt; const rest = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };
     if (D.dead) return rest; if ((this.cool -= dt) > 0) return rest;
     if (this.t > this.next || !this.goal || this.goal.gone || this.goal.dmg.dead) { this._pick(me, all); this.next = this.t + L.think * (0.7 + this.r() * 0.6); this.err = (this.r() - 0.5) * 2 * L.aim; this.weak = this.r() < L.weak; this.shy = this.r() < L.nerve * (this.goal && (this.goal.you || this.goal.man) ? 2 : 1); this.off = [(this.r() - 0.5) * 2 * L.miss, (this.r() - 0.5) * 2 * L.miss]; }
-    const on = this._rider(me, all); this.rode = on ? (this.rode || 0) + dt : 0; if (this.rode > L.shake) return this._shake(dt, me);
-    const g = this.goal; if (!g) return rest;
-    if (rotors(v)) return this._fly(dt, me, g, all, pit); if (v.rig.bot) return this._spar(dt, me, g, all);
-    const hd = v.heading(), fx = Math.sin(hd), fz = -Math.cos(hd), sp = v.fwdSpeed, T = g.veh, S = this._saw(g), dx0 = S[0] - v.p[0], dz0 = S[1] - v.p[2], dist = Math.hypot(dx0, dz0);
+    const on = this._rider(me, all); this.rode = on ? (this.rode || 0) + dt : 0; if (this.rode > L.shake && !(pit.yard && !rotors(v) && shun(v.p[0] + v.v[0] * 0.9, v.p[2] + v.v[2] * 0.9) > -2)) return this._shake(dt, me);      // (not into the lava with him)
+    let g = this.goal; const J = me.job ? me.job() : null; if (J && J.car && J.car !== g && !J.car.dmg.dead) g = this.goal = J.car;      // (a way to win that is not wrecking everybody: js/derby-games.js says what there is to do)
+    const P = J && !J.car ? J : null; if (!g) { if (!P) return rest; g = this.goal = all.find(c => c !== me && !c.gone) || me; }
+    if (rotors(v)) return this._fly(dt, me, g, all, pit); if (v.rig.bot) return this._spar(dt, me, g, all, P, pit);
+    const hd = v.heading(), fx = Math.sin(hd), fz = -Math.cos(hd), sp = v.fwdSpeed, T = P ? { v: [0, 0, 0], L: 0, heading: () => 0 } : g.veh, S = P ? [P.x, P.z] : this._saw(g), dx0 = S[0] - v.p[0], dz0 = S[1] - v.p[2], dist = Math.hypot(dx0, dz0);
     // where it will be by the time I get there; the wheels it drives on are worth more than its middle
     const lead = L.lead * clamp(dist / Math.max(6, Math.abs(sp) + 4), 0, 1.4), tf = T.heading(), bias = !this.weak ? 0 : g.dmg.eng === "rear" ? -0.3 : 0.3; let tx = S[0] + T.v[0] * lead + Math.sin(tf) * T.L * bias, tz = S[1] + T.v[2] * lead - Math.cos(tf) * T.L * bias;
     if (v.rig.pod && dist < 11 && this.back <= 0) { const s = this.wing || (this.wing = this.r() < 0.5 ? -1 : 1); tx -= dz0 / (dist || 1) * s * 9; tz += dx0 / (dist || 1) * s * 9; } else this.wing = 0;      // on the Batpod: shoot on the way in, and past them, not into them
-    for (let i = 0; i < 8 && pit.out(tx, tz) > -1.5; i++) { tx = mx + (tx - mx) * 0.94; tz = mz + (tz - mz) * 0.94; }
+    // round what stands in the way
+    const turn = pit.yard && this.back <= 0 ? pit.yard.round(v.p[0], v.p[2], tx, tz, Math.max(v.rig.w / 2, v.halfTrack), pit) : null; if (turn) { tx = turn[0]; tz = turn[1]; }
+    const Y = pit.yard, bad = (x, z) => Y ? Math.max(pit.out(x, z), shun(x, z)) : pit.out(x, z);      // (what it will not drive into: the wall, and holes, lava, edges, deep water)
+    for (let i = 0; i < 8 && bad(tx, tz) > -1.5; i++) { tx = mx + (tx - mx) * 0.94; tz = mz + (tz - mz) * 0.94; }
     // a rig whose nose is beaten in turns round and uses its tail (not where no wall would stop it: it cannot turn at that speed)
-    const nose = D.eng === "rear" ? 1 : clamp(D.side.front / 100, 0, 1), tail = clamp(D.side.rear / 115, 0, 1), rear = !pit.open && D.eng !== "rear" && nose < L.tail && tail > nose + 0.2 && D.lost < 2;
+    const nose = D.eng === "rear" ? 1 : clamp(D.side.front / 100, 0, 1), tail = clamp(D.side.rear / 115, 0, 1), rear = !pit.open && !P && !turn && D.eng !== "rear" && nose < L.tail && tail > nose + 0.2 && D.lost < 2;
     const bear = Math.atan2(tx - v.p[0], -(tz - v.p[2])), errF = wrap(bear - hd + this.err), errR = wrap(bear - hd - Math.PI + this.err);
     // closer to its side than it can turn: going on would only circle it
-    const side = Math.abs(dx0 * -fz + dz0 * fx), along = dx0 * fx + dz0 * fz, R = (v.tracks ? 0.1 : v.wb * 2.3) * (D.bias || D.lost ? 1.35 : 1), circling = Math.hypot(side - R, along) < R - 1.2;
+    const ex = turn ? tx - v.p[0] : dx0, ez = turn ? tz - v.p[2] : dz0, side = Math.abs(ex * -fz + ez * fx), along = ex * fx + ez * fz, R = (v.tracks ? 0.1 : v.wb * 2.3) * (D.bias || D.lost ? 1.35 : 1), circling = Math.hypot(side - R, along) < R - 1.2;
     this.stuck = Math.abs(sp) < 0.7 ? this.stuck + dt : 0;
     // locked against somebody, both pushing: let go and take another run at it
-    this.lean = this.back <= 0 && dist < 6.5 && this.sinceHit > 1.5 ? (this.lean || 0) + dt : 0; if (this.lean > 2.2) { this.lean = 0; this.away(1.2 + this.r() * 1.4); }
+    this.lean = this.back <= 0 && !P && dist < 6.5 && this.sinceHit > 1.5 ? (this.lean || 0) + dt : 0; if (this.lean > 2.2) { this.lean = 0; this.away(1.2 + this.r() * 1.4); }
     let drive, steer, brake = 0, reverse = false;
     if (this.dazed > 0 && this.back <= 0) { this.dazed -= dt; drive = 0.3 * L.gas; steer = this.err > 0 ? 0.4 : -0.4; }      // still working out what happened
     else if (this.back > 0) {      // pulling out: away from what was hit, turning toward the open floor
       this.back -= dt; const ahead = !rear, c = Math.atan2(mx - v.p[0], v.p[2] - mz), e = wrap((dist > 12 || this.swing ? bear : c) - hd - (ahead ? 0 : Math.PI));
       reverse = ahead; steer = ahead ? -clamp(e * 1.6, -1, 1) : clamp(e * 1.6, -1, 1); drive = ahead ? -Math.min(0.8, L.gas) : Math.min(0.8, L.gas);
-      const look = 4 + Math.abs(sp) * 0.6, s = ahead ? -1 : 1; if (pit.out(v.p[0] + fx * s * look, v.p[2] + fz * s * look) > -0.5 && Math.abs(sp) > 1) this.back = 0;
+      const look = 4 + Math.abs(sp) * 0.6, s = ahead ? -1 : 1; if (bad(v.p[0] + fx * s * look, v.p[2] + fz * s * look) > -0.5 && Math.abs(sp) > 1) this.back = 0;
       if (this.stuck > 1.1) { this.back = 0; this.stuck = 0; }
     } else if (rear) {
       steer = clamp(-errR * 2.2, -1, 1); reverse = true; drive = -L.gas * (Math.abs(errR) > 0.9 ? 0.6 : 1);
       if (circling && Math.abs(errR) > 0.7 && this.stuck < 0.3) this.away(1 + this.r() * 0.7, true); else if (Math.abs(errR) > 1.9 && dist < 12) { reverse = false; steer = clamp(wrap(bear + Math.PI - hd) * 1.8, -1, 1); drive = L.gas * 0.7; }
       if (this.stuck > 1.3) { this.stuck = 0; reverse = false; this.away(0.9 + this.r()); }
     } else {
-      steer = clamp(errF * 2.4, -1, 1); const want = Math.abs(errF) > 1.1 ? 5 : Math.abs(errF) > 0.5 ? 7.5 : L.top * (g.you || g.man ? L.soft : 1); drive = clamp((want - sp) * 0.5, 0, 1) * L.gas; if (sp > want + 2) brake = 0.4; if (this.shy && dist < 9 && sp > 5) { drive = 0; brake = Math.max(brake, 0.3); }      // loses its nerve just before the hit
-      if (circling && Math.abs(errF) > 0.7 && this.stuck < 0.3 || Math.abs(errF) > 1.9 && dist < 13 && sp < 3) this.away(1 + this.r() * 0.8, true);      // it is behind me and close: back up and swing the nose round
-      const look = 3 + Math.max(0, sp) * L.walls; if (pit.out(v.p[0] + fx * look, v.p[2] + fz * look) > -1 && dist > look) { const c = wrap(Math.atan2(mx - v.p[0], v.p[2] - mz) - hd); steer = clamp(c * 2, -1, 1); if (sp > 6) { drive = 0; brake = 0.5; } }
+      steer = clamp(errF * 2.4, -1, 1); const want = Math.abs(errF) > 1.1 ? 5 : Math.abs(errF) > 0.5 ? 7.5 : P && P.slow && dist < P.r ? 2 : P ? L.top : turn ? Math.min(L.top, 9) : L.top * (g.you || g.man ? L.soft : 1); drive = clamp((want - sp) * 0.5, 0, 1) * L.gas; if (sp > want + 2) brake = 0.4; if (this.shy && !P && dist < 9 && sp > 5) { drive = 0; brake = Math.max(brake, 0.3); }      // loses its nerve just before the hit
+      if (!(P && P.slow && dist < P.r) && (circling && Math.abs(errF) > 0.7 && this.stuck < 0.3 || Math.abs(errF) > 1.9 && dist < 13 && sp < 3)) this.away(1 + this.r() * 0.8, true);      // it is behind me and close: back up and swing the nose round
+      const look = 3 + Math.max(0, sp) * L.walls * (Y && Y.id === "lake" ? 1.8 : 1), ax = v.p[0] + fx * look, az = v.p[2] + fz * look, off = Y ? shun(ax, az) : -99;
+      if (off > -1) { const s = shun(ax - fz * 2, az + fx * 2) > shun(ax + fz * 2, az - fx * 2) ? 1 : -1; steer = -s; if (sp > 3.5) { drive = 0; brake = 0.9; } }      // (a hole, lava, an edge or deep water ahead: off the gas, and to the better side of it)
+      else if (pit.out(ax, az) > -1 && dist > look) { const c = wrap(Math.atan2(mx - v.p[0], v.p[2] - mz) - hd); steer = clamp(c * 2, -1, 1); if (sp > 6) { drive = 0; brake = 0.5; } }
+      if (Y && shun(v.p[0], v.p[2]) > -0.9) { const c = wrap((Y.id === "quarry" ? Math.atan2(0, v.p[2]) : Math.atan2(mx - v.p[0], v.p[2] - mz)) - hd), b = Math.abs(c) > 1.7; reverse = b; steer = clamp((b ? -wrap(c - Math.PI) : c) * 2, -1, 1); drive = b ? -1 : 1; brake = 0; }      // (in it already: out by the shortest way)
       if (this.stuck > 0.9) { this.stuck = 0; this.away(0.9 + this.r() * 0.9); }
     }
     return { drive, brake, steer, reverse, handbrake: false };
@@ -440,9 +451,12 @@ export class DerbyDriver {
   // The Coppersmith's fists: a throw once it has somebody over its head, else a punch or a grab at whoever is in reach.
   _box(dt, T) { if (T.mode === "hold") { if (T.t > 0.9 + 1.4 * (1 - this.L.shoot)) T.scoop(); return; } if ((this.dip = (this.dip || 0) - dt) > 0 || T.busy) return; const q = T.within; if (!q) { this.dip = 0.12; return; } this.dip = 0.25 + (1 - this.L.shoot) * 2 + this.r() * 0.5; if (q.o.mass < 20000 && this.r() < 0.3) T.scoop(); else T.punch(); }
   // On two feet: up to whoever it is after, no closer than an arm, facing them; a little to one side and the other so that it is not an easy thing to drive at.
-  _spar(dt, me, g, all) {
-    const v = me.veh, T = g.veh, L = this.L, S = this._saw(g), dx = S[0] + T.v[0] * L.lead * 0.5 - v.p[0], dz = S[1] + T.v[2] * L.lead * 0.5 - v.p[2], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, hold = v.tool && v.tool.mode === "hold";
-    if (this.t > (this.turnAt || 0)) { this.round = this.r() < 0.5 ? -1 : 1; this.turnAt = this.t + 1.5 + this.r() * 2.5; } const f = clamp((d - (hold ? 9 : 3.3)) * 0.45, -0.5, 1), s = d < 9 ? this.round * 0.35 : 0, k = Math.min(1, L.gas + 0.1); return { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false, go: { x: (ux * f - uz * s) * k, z: (uz * f + ux * s) * k, face: Math.atan2(dx, -dz) + this.err * 0.5 } };
+  // P: somewhere to go instead of somebody (js/derby-games.js). Round what stands in the way, and no step into a hole, lava, deep water or over an edge.
+  _spar(dt, me, g, all, P, pit) {
+    const v = me.veh, T = g.veh, L = this.L, S = P ? [P.x, P.z] : this._saw(g), lead = P ? 0 : L.lead * 0.5, Y = pit.yard, tx = S[0] + T.v[0] * lead, tz = S[1] + T.v[2] * lead, turn = Y ? Y.round(v.p[0], v.p[2], tx, tz, v.rig.w / 2, pit) : null, dx = (turn ? turn[0] : tx) - v.p[0], dz = (turn ? turn[1] : tz) - v.p[2], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, hold = v.tool && v.tool.mode === "hold";
+    if (this.t > (this.turnAt || 0)) { this.round = this.r() < 0.5 ? -1 : 1; this.turnAt = this.t + 1.5 + this.r() * 2.5; } const f = turn ? 1 : P ? clamp(d * 0.45, 0, 1) : clamp((d - (hold ? 9 : 3.3)) * 0.45, -0.5, 1), s = d < 9 && !P && !turn ? this.round * 0.35 : 0, k = Math.min(1, L.gas + 0.1); let x = (ux * f - uz * s) * k, z = (uz * f + ux * s) * k;
+    if (Y) { const at = (a, b) => Y.shun(v.p[0] + a, v.p[2] + b), here = at(0, 0), sp = 3 + Math.hypot(v.v[0], v.v[2]) * 0.6, l = Math.hypot(x, z); if (here > -1.5 || l > 0.05 && at(x / l * sp, z / l * sp) > -1) { let low = Infinity; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, c = Math.cos(a), e = Math.sin(a), q = Math.max(at(c * 2, e * 2), at(c * 4, e * 4), pit.out(v.p[0] + c * 4, v.p[2] + e * 4)) * (here > -1.5 ? 1 : 0.3) - (c * ux + e * uz) * 1.2; if (q < low) { low = q; x = c * k; z = e * k; } } } }
+    return { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false, go: { x, z, face: Math.atan2(dx, -dz) + this.err * 0.5 } };
   }
   // A helicopter: round whoever it is after, at a distance its guns like, nose to them; and when it has to come down, away from everybody.
   _fly(dt, me, g, all, pit) {
@@ -477,35 +491,43 @@ export class DerbyDriver {
 // In teams it is the last side with a rig running, and everybody on it has won, wrecked or not.
 export const OVER = 4, IDLE = 40, WARN = 15;
 export class Heat {
-  constructor(pit, cars, told = () => {}) { this.pit = pit; this.cars = cars; this.told = told; this.t = 0; this.out = []; this.done = false; this.hooks = new Tangles(c => c.k || 0, null, cars.reduce((n, c) => n * 31 + Math.round(c.veh.mass), 7) % 99991); this.hooks.told = (e, h) => this.told(e, h); for (const c of cars) { c.idle = 0; c.over = 0; } }
+  // play: another way to win (js/derby-games.js): { game: its id, level }. `game` is that id, or "" for the last one running.
+  constructor(pit, cars, told = () => {}, play = null) { this.pit = pit; this.cars = cars; this.told = told; this.t = 0; this.out = []; this.done = false; for (const c of cars) { c.idle = 0; c.over = 0; } this.level = play && play.level; this.rules = play ? makeGame(play.game, this) : null; this.game = this.rules ? this.rules.id : ""; this.hooks = new Tangles(c => c.k || 0, null, cars.reduce((n, c) => n * 31 + Math.round(c.veh.mass), 7) % 99991); this.hooks.told = (e, h) => this.told(e, h); }
   get left() { return this.cars.filter(c => !c.dmg.dead); }
   get teams() { return this.cars.some(c => c.team); }
   // Nobody left to hit.
   get settled() { const l = this.left; return l.length < 2 || !!l[0].team && l.every(c => c.team === l[0].team); }
   won(c) { return c === this.winner || mates(c, this.winner); }
   step(dt) {
-    if (this.done) { clash(this.cars, this.t, null, this.ram); this.hooks.step(dt); for (const c of this.cars) if (!c.far) wall(this.pit, c, this.t); return; }
+    if (this.done) { clash(this.cars, this.t, null, this.ram); this.hooks.step(dt); this._moves(); for (const c of this.cars) if (!c.far && !c.gone) { wall(this.pit, c, this.t); if (this.pit.yard) this.pit.yard.collide(c, this.t); } return; }
     this.t += dt; const t = this.t, C = this.cars;
     clash(C, t, h => { for (const c of [h.a, h.b]) { if (!h.pals) c.idle = 0; if (c.drv) c.drv.bumped(h.vn); } this.told("hit", h); this.hooks.met(h); }, this.ram); this.hooks.step(dt);
-    for (const c of C) if (!c.far) wall(this.pit, c, t, h => this.told("wall", h));
+    this._moves(); const Y = this.pit.yard; for (const c of C) if (!c.far && !c.gone) { wall(this.pit, c, t, h => this.told("wall", h)); if (Y) { Y.collide(c, t, h => this.told("wall", h)); Y.danger(c, dt, t); } } if (Y && Y.fallen.length) this._crushed(Y, t);
     for (const c of C) {
       if (c.dmg.dead || c.far) continue; const v = c.veh;
       if (v.upY < 0.25 && v.speed < 4) { if ((c.over += dt) > OVER) { c.over = 0; c.dmg.take({ dmg: 14, kind: "wall", at: [0, v.rig.roof - v.cgH, 0], dir: [0, -1, 0] }, t); v.place(v.p[0], v.p[2], v.heading()); this.told("up", { a: c }); } } else c.over = 0;
-      if (!this.settled && (c.idle += dt) > IDLE + WARN) { c.dmg.kill("Counted out: no hits", false); this.told("idle", { a: c }); }
+      if (!this.rules && !this.settled && (c.idle += dt) > IDLE + WARN) { c.dmg.kill("Counted out: no hits", false); this.told("idle", { a: c }); }
     }
     const now = C.filter(c => c.dmg.dead && !this.out.includes(c)).sort((a, b) => a.dmg.given - b.dmg.given);
     for (const c of now) { this.out.push(c); c.outT = t; }
+    if (this.rules) { for (const c of now) this.told("out", { a: c }); this.rules.step(dt); return; }
     if (this.follows) { for (const c of now) this.told("out", { a: c }); return; }      // (another player's game keeps the result, and says when it is over: finish)
     if (this.settled && C.length > 1) { const up = this.left.sort((a, b) => b.dmg.given - a.dmg.given); if (!up.length) up.push(this.out.pop()); this.winner = up[0]; this.done = true; const all = [...up, ...this.out.slice().reverse()]; this.places = [...all.filter(c => this.won(c)), ...all.filter(c => !this.won(c))]; for (const c of now) this.told("out", { a: c }); this.told("won", { a: this.winner }); }
     else for (const c of now) this.told("out", { a: c });
   }
+  // A pillar has come down: whoever is under it.
+  _crushed(Y, t) {
+    for (const s of Y.fallen) { const d = s.down; if (!d.flat || d.done) continue; d.done = true; this.told("fell", { s }); for (const c of this.cars) if (!c.far && !c.gone && !c.dmg.dead && !rotors(c.veh) && Y._cut(s, c.veh.p[0], c.veh.p[2], c.veh.p[0], c.veh.p[2], c.veh.rig.w / 2) >= 0) { const v = c.veh, da = c.dmg.take({ dmg: PILLAR.hurt, kind: "wall", at: [0, v.rig.roof - v.cgH, 0], dir: [0, -1, 0] }, t); if (da) this.told("wall", { a: c, vn: 9, da, x: v.p[0], y: v.p[1], z: v.p[2], nx: 0, nz: 1, wall: true, ram: true }); } }
+  }
+  // What moves in the arena goes by this clock.
+  _moves() { const Y = this.pit.yard; if (Y) Y.step(this.t, this.pit); }
   // The end, as the game that keeps the result has it: who came where, the winner first.
   finish(places) { if (this.done) return; this.done = true; this.places = places; this.winner = places[0]; for (const c of places) if (c.outT == null && !this.won(c)) c.outT = this.t; this.told("won", { a: this.winner }); }
 }
 
 // ---------------------------------------------------------------- where everyone starts, and how it is scored
 // Round the edge, evenly, facing the middle; the first at the west end, as on the freestyle floor.
-export function grid(pit, k, n) { const a = Math.PI + k / n * Math.PI * 2, x = Math.cos(a) * (pit.a - 6), z = Math.sin(a) * (pit.b - 6); let q = [x, z]; for (let i = 0; i < 30 && pit.out(q[0], q[1]) > -4.5; i++) q = [q[0] * 0.97, q[1] * 0.97]; return { x: q[0], z: q[1], hd: Math.atan2(-q[0], q[1]) }; }
+export function grid(pit, k, n) { if (pit.yard) return pit.yard.spot(k, n, pit); const a = Math.PI + k / n * Math.PI * 2, x = Math.cos(a) * (pit.a - 6), z = Math.sin(a) * (pit.b - 6); let q = [x, z]; for (let i = 0; i < 30 && pit.out(q[0], q[1]) > -4.5; i++) q = [q[0] * 0.97, q[1] * 0.97]; return { x: q[0], z: q[1], hd: Math.atan2(-q[0], q[1]) }; }
 export const score = (d, pos, of, won = pos === 1) => Math.round((d.given * 10 + d.wrecks * 250 + (of - pos) * 150 + (won ? 500 : 0)) / 10) * 10;
 // In teams the sides start at opposite ends: where in the ring of `grid` each rig stands, for a list of sides in order of rig.
 export function seats(teams) { if (!teams.some(t => t)) return teams.map((_, k) => k); const red = teams.filter(t => t === 1).length, at = [0, 0, red]; return teams.map(t => at[t]++ - (red - 1) / 2); }

@@ -10,15 +10,16 @@
 //    it lasts. Afterwards the rigs are whole, each driver's own switch is as it was, and on a trail everyone is back where they were:
 //    no obstacle is passed or missed by it, and the clock stood still.
 //  - The rules are the derby's (js/derby-core.js): on your roof for four seconds, set back on your wheels at a price; no hits for a
-//    while, counted out; a heat that drags wears everybody down. Weapons wait as they do there, and nothing flies. There is no wall:
-//    a ring on the ground instead, and whoever stays outside it for COUNT seconds is out.
+//    while, counted out; a heat that drags wears everybody down. Weapons wait as they do there, and nothing flies. The ring is a
+//    wall of light nobody gets out of (the owner, 2026-12-31: "I think you shouldn't be able to leave the ring. I think it should lock
+//    you in there"): it stops a rig like the pit's wall, at any height, and costs it nothing.
 //  - Each game says when its own rig is finished. One game keeps the result, the caller's; if it goes, the longest here of the others.
 //  - Computer rigs (numbers from BOT up) are driven by the keeper's game with the derby's own driver, and shown by the others; a hit between one
 //    of them and any rig is the derby's (`clash`), one between two people is the Damage switch's as ever. They carry no weapons.
 //  - Kid controls drive along the trail and keep the rig whole, so whoever has them on sits it out.
 // Messages are records on the Damage switch's own link (HarmLink), so the server needs to know nothing about it.
 import * as THREE from "../vendor/three.module.min.js";
-import { Damage, DerbyDriver, DERBY_LEVELS, TEAMS, WEAPONS, WAIT_OF, OVER, IDLE, WARN, tired, clash, rammed, fairSplit } from "./derby-core.js";
+import { Damage, DerbyDriver, DERBY_LEVELS, TEAMS, WEAPONS, WAIT_OF, OVER, IDLE, WARN, tired, clash, rammed, fairSplit, wall } from "./derby-core.js";
 import { sides, seatKeys, tidy } from "./teams.js";
 import { trunks } from "./contact.js";
 import { RemoteRig } from "./remote.js";
@@ -36,9 +37,9 @@ import { leave } from "./batpod.js";
 
 export const CALL = -1;      // what a call for a demolition carries, where one for a race carries its distance
 const SPOTS = 40, HERE = 41, START = 42, DONE = 43, QUIT = 44, BIKE = 45, BOTS = 46, SIDE = 47, HOOK = 48, FREE = 49, BOT = 900;
-export const RING = 45, COUNT = 10, MOST_BOTS = 4, MOST = 6;      // metres from the middle to the ring; seconds outside it
+export const RING = 45, MOST_BOTS = 4, MOST = 6;      // metres from the middle to the ring
 const LIGHTS = 3.4, GATHER = 12, QUIET = 12, SETTLED = 0.7, AGAIN = 6;      // seconds: from set to go; for everyone's ground to load; without a word before a driver is out; for the last two to be out together; between two uses of Back to trail
-const OUTSIDE = "Left the ring", GAVE_UP = "Dropped out", HOLD = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
+const GAVE_UP = "Dropped out", HOLD = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
 const num = id => +String(id).replace(/\D/g, "") || 0, i1 = x => Math.round(x * 10), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 // ---------------------------------------------------------------- where
@@ -152,7 +153,7 @@ export class Brawl {
   // ---------------------------------------------------------------- everyone to their places
   async open(by, n) {
     const g = this.g, v = g.veh, h = this.h, run = this.run = (this.run || 0) + 1, gone = () => g.gone || this.run !== run || !this.on; this.by = by; this.x = n[0] / 10; this.z = n[1] / 10; this.R = n[2] / 10; this.men = []; this.at = new Map(); for (let i = 3; i + 3 < n.length; i += 4) { this.men.push(n[i]); this.at.set(n[i], [n[i + 1] / 10, n[i + 2] / 10, n[i + 3] / 1000]); }
-    const N = this.next || { teams: new Map(), level: "medium", bots: [] }; this.next = null; this.teams = N.teams; this.level = N.level; this.touches = new Map(); this.phase = "set"; this.names = new Map(this.men.map(id => [id, this.name(id)])); this.outs = []; this.off.clear(); this.here = new Set(); this.ready = {}; this.t = 0; this.secs = 0; this.idle = this.over = this.away = this.back_ = 0; this.told = 0; this.won = null; this.shown = false; this.alone = 0; this.was = true; this.mine = v.p.slice(); g.app.clearDrive(); this._card(null);
+    const N = this.next || { teams: new Map(), level: "medium", bots: [] }; this.next = null; this.teams = N.teams; this.level = N.level; this.touches = new Map(); this.phase = "set"; this.names = new Map(this.men.map(id => [id, this.name(id)])); this.outs = []; this.off.clear(); this.here = new Set(); this.ready = {}; this.t = 0; this.secs = 0; this.idle = this.over = this.back_ = 0; this.hits = 0; this.told = 0; this.won = null; this.shown = false; this.alone = 0; this.was = true; this.mine = v.p.slice(); g.app.clearDrive(); this._card(null);
     // as it was, to be put back
     this.keep = { s: g.s, clock: g.clock, started: g.started, done: g.done, on: h.on, open: !!(g.play || g.arena) }; g.busy = 0; g._then = null; g.done = false; g.result = null; g.aim = false; g.air = null; if (!g.net && g.convoy) { const C = this.parked = g.convoy; if (C.strap) C.unstrap(true); C.model.root.visible = false; this.parkedRig = g.convoyRig; g.convoy = g.convoyRig = null; }      // (the convoy rig sits it out, out of sight)
     for (const r of g.remotes.values()) if (r) { if (r.strap) r.unstrap(true); r.unwinch(true); r.untie(true); } v.winch = v.strap = v.strap2 = v.push = null; if (v.man) { v.man = null; if (g.gadgets) g.gadgets.set("fly", false); }
@@ -187,17 +188,23 @@ export class Brawl {
   // Their part of one step of the physics.
   step(dt) {
     if (this.on && this.hooks && (this.phase === "run" || this.phase === "over")) this.hooks.step(dt);
-    if (!this.on || !this.bots.length) return; const g = this.g, run = this.phase === "run", F = this._field(), pit = this.pit || (this.pit = { open: true, out: (x, z) => Math.hypot(x - this.pit.cx, z - this.pit.cz) - this.R + 5 }); pit.cx = this.x; pit.cz = this.z;
+    if (!this.on) return; if (this.phase !== "set") this._lock(this.h.me, this.g.veh); if (!this.bots.length) return; const g = this.g, run = this.phase === "run", F = this._field(), pit = this.pit || (this.pit = { open: true, out: (x, z) => Math.hypot(x - this.pit.cx, z - this.pit.cz) - this.R + 5 }); pit.cx = this.x; pit.cz = this.z;
     if (this.keeps && this.bots.some(b => !b.mine)) this._adopt();
     for (const b of this.bots) {
       const c = this.car(b.id); if (!b.mine || !c || c.gone) continue; const v = c.veh, D = c.dmg; if (!run) { c.inp = HOLD; v.step(dt, HOLD); v.events.length = 0; continue; } if (D.dead && c.outT > 2 && Math.hypot(v.v[0], v.v[1], v.v[2]) < 0.12) { v.v.fill(0); continue; }
-      c.inp = D.drive(c.drv.input(dt, c, F, pit)); D.step(dt, c.inp.drive); v.step(dt, c.inp); v.events.length = 0; trunks(v, g.world); if (g.city) g.city.collide(v, v.rig.w * 0.55); if (D.dead) continue;
+      c.inp = D.drive(c.drv.input(dt, c, F, pit)); D.step(dt, c.inp.drive); v.step(dt, c.inp); v.events.length = 0; trunks(v, g.world); if (g.city) g.city.collide(v, v.rig.w * 0.55); this._lock(c, v); if (D.dead) continue;
       if (v.upY < 0.25 && v.speed < 4 && (c.over += dt) > OVER) { c.over = 0; D.take({ dmg: 14, kind: "wall", at: [0, v.rig.roof - v.cgH, 0], dir: [0, -1, 0] }, this.t); v.place(v.p[0], v.p[2], v.heading()); }
-      // outside the ring, down a bank, or not getting anywhere: set down again, as a person would ask to be
-      const far = Math.hypot(v.p[0] - this.x, v.p[2] - this.z) - this.R; c.off = far > 0 ? c.off + dt : 0; if (!c.mark || Math.hypot(v.p[0] - c.mark[0], v.p[2] - c.mark[1]) > 2) { c.mark = [v.p[0], v.p[2]]; c.stay = 0; } else c.stay += dt; if (!isFinite(v.p[0] + v.p[1] + v.p[2]) || c.off > 4 || c.stay > 8) this._back(b);
+      // down a bank, or not getting anywhere: set down again, as a person would ask to be
+      if (!c.mark || Math.hypot(v.p[0] - c.mark[0], v.p[2] - c.mark[1]) > 2) { c.mark = [v.p[0], v.p[2]]; c.stay = 0; } else c.stay += dt; if (!isFinite(v.p[0] + v.p[1] + v.p[2]) || c.stay > 8) this._back(b);
       if ((c.idle = (c.idle || 0) + dt) > IDLE + WARN && !this.settled) D.kill("Counted out: no hits", false);
     }
     const some = (a, b) => !!(a.bot || b.bot); if (run) clash(F, this.t, h => this._met(h), this.h.link ? (a, b, h) => this.h.link.ram(a, b, h) : null, some); else clash(Object.assign(F.map(c => c.gone ? c : { veh: c.veh, far: c.far, bot: c.bot }), { last: this.touches }), this.secs, null, null, some);
+  }
+  // The ring: nobody is let out of it. How hard it was hit, in m/s. (A rig that is a long way out comes back in a slide, not in a jump.)
+  _lock(c, v) {
+    if (this.moving || !c) return 0; const P = this.edge || (this.edge = { out: (x, z) => Math.hypot(x - this.x, z - this.z) - this.R }), x = v.p[0], z = v.p[2], q = c.ring && c.ring.veh === v ? c.ring : (c.ring = { veh: v }), hurt = v.harm; v.harm = null; const vn = wall(P, q, this.secs); v.harm = hurt; if (!vn) return 0;      // (light, not stone: no harm done)
+    const dx = v.p[0] - x, dz = v.p[2] - z, l = Math.hypot(dx, dz); if (l > 0.6) { v.p[0] = x + dx / l * 0.6; v.p[2] = z + dz / l * 0.6; } if (vn > 2.5 && q.wallT === this.secs) { const a = Math.atan2(v.p[2] - this.z, v.p[0] - this.x); this.glow = 1; if (this.g.parts) for (let i = 0; i < 14; i++) { const b = a + (Math.random() - 0.5) * 0.06, s = Math.random() * 3; this.g.parts.emit(this.x + Math.cos(b) * this.R, v.p[1] + Math.random() * 1.6, this.z + Math.sin(b) * this.R, -Math.cos(b) * s, 1 + Math.random() * 3, -Math.sin(b) * s, 1, 0.55, 0.12, 1, 0.05, 0.35 + Math.random() * 0.4, 7, 0.4); }
+      if (c.you) { crunch(this.g.sound, Math.min(0.5, vn / 24), 0); if (this.g.input.pads) this.g.input.pads.pulse(Math.min(0.7, vn / 16), 120); if (!this.hits++) this.g.hud.say("The ring holds everybody in until one is left.", 3); } } return vn;
   }
   _met(h) { if (this.hooks) this.hooks.met(h); if (this.g.impact && !h.pals && (h.a.you || h.b.you)) this.g.impact.hit(Math.max(h.da || 0, h.db || 0), !!(h.a.dmg.dead || h.b.dmg.dead)); for (const [c, d] of [[h.a, h.da], [h.b, h.db]]) { if (!h.pals) { if (c.you) this.idle = 0; else c.idle = 0; } if (c.drv) c.drv.bumped(h.vn); this.h.felt(c, Math.max(d, h.pals ? h.vn : 0)); } if ((h.a.you || h.b.you) && this.g.input.pads) this.g.input.pads.pulse(Math.min(1, 0.2 + h.vn / 13), 140); }
   // Another game says one of its rigs met one of ours (js/harm.js).
@@ -250,8 +257,7 @@ export class Brawl {
   _mine(dt, D) {
     const g = this.g, v = g.veh, c = this.h.me, T = () => v.time; if (D.bail) { const why = D.bail; if (this.launch()) this.call("Batpod away", true); else { D.bail = ""; D.kill(why); } return; }
     if (v.upY < 0.25 && v.speed < 4) { if ((this.over += dt) > OVER) { this.over = 0; D.take({ dmg: 14, kind: "wall", at: [0, v.rig.roof - v.cgH, 0], dir: [0, -1, 0] }, T()); if (!D.dead) { v.place(v.p[0], v.p[2], v.heading()); g.hud.say("Back on your wheels. The roof took a beating.", 3); } } } else this.over = 0;
-    const far = Math.hypot(v.p[0] - this.x, v.p[2] - this.z) - this.R; if (far > 0) { this.away += dt; const n = Math.ceil(COUNT - this.away); if (n !== this.told) { this.told = n; if (n > 0) g.hud.say("Get back inside the ring: " + n, 1.4); } if (this.away > COUNT) D.kill(OUTSIDE, false); } else if (this.away > 0) { this.away = Math.max(0, this.away - dt * 2); this.told = 0; }
-    this.idle += dt; const left = Math.ceil(IDLE + WARN - this.idle); if (this.idle > IDLE && !(far > 0) && left !== this.told) { this.told = left; if (left % 5 === 0 || left < 4) g.hud.say("Hit somebody. Counted out in " + left + " seconds.", 1.6); } if (left <= 0) D.kill("Counted out: no hits", false);
+    this.idle += dt; const left = Math.ceil(IDLE + WARN - this.idle); if (this.idle > IDLE && left !== this.told) { this.told = left; if (left % 5 === 0 || left < 4) g.hud.say("Hit somebody. Counted out in " + left + " seconds.", 1.6); } if (left <= 0) D.kill("Counted out: no hits", false);
   }
   _outed(id, c, why) {
     this.outs.push({ id, t: this.t, why }); const g = this.g, me = id === this.you; crunch(g.sound, 0.9, me ? 0 : 12); if (me) { this.outAt = this.t; if (this.phase === "run") { this.call("You're out", true); g.hud.say(c.pod && !/^(Counted|Left|Dropped)/.test(why) ? "The Batpod is finished. You are off it and in one piece." : why + ".", 4); } }
@@ -315,15 +321,18 @@ export class Brawl {
   call(text, big, news) { const c = this.callEl; if (!c || news && this.g.settings.news === false) return; c.innerHTML = ""; c.append(el("b", null, text)); c.classList.remove("show"); void c.offsetWidth; c.classList.add("show"); c.classList.toggle("big", !!big); }
   // For the bar with the picture of the rig (js/harm.js): how many are left, and the time.
   line() { const t = Math.floor(this.phase === "run" || this.phase === "over" ? this.t : 0); return (this.phase === "set" ? "Get set" : this.sided ? this.standing.filter(id => this.team(id) === 1).length + " v " + this.standing.filter(id => this.team(id) === 2).length : this.out ? "Out" : this.standing.length + " left") + "|" + Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); }
-  // The ring: a low band of light on the ground.
+  // The ring: a wall of light as high as a truck, bright along the ground and along its top.
   _ring() {
-    const g = this.g, w = g.world, n = 160, P = new Float32Array((n + 1) * 6), C = new Float32Array((n + 1) * 8), I = [], y0 = g.veh.p[1]; if (this.band) { g.scene.remove(this.band); this.band.geometry.dispose(); this.band.material.dispose(); }
-    for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, x = this.x + Math.cos(a) * this.R, z = this.z + Math.sin(a) * this.R; let y = w.height(x, z); if (y == null || !isFinite(y)) y = y0; P.set([x, y - 0.3, z, x, y + 2, z], i * 6); C.set([1, 0.33, 0.02, 1, 1, 0.33, 0.02, 0.12], i * 8); if (i < n) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+    const g = this.g, w = g.world, n = 160, up = [[-0.4, 1], [0.45, 0.42], [3.3, 0.13], [3.42, 0.8], [3.6, 0.8]], k = up.length, P = new Float32Array((n + 1) * k * 3), C = new Float32Array((n + 1) * k * 4), I = [], y0 = g.veh.p[1]; if (this.band) { g.scene.remove(this.band); this.band.geometry.dispose(); this.band.material.dispose(); }
+    for (let i = 0; i <= n; i++) {
+      const a = i / n * Math.PI * 2, x = this.x + Math.cos(a) * this.R, z = this.z + Math.sin(a) * this.R, post = i % 8 ? 1 : 2.4; let y = w.height(x, z); if (y == null || !isFinite(y)) y = y0;
+      up.forEach(([h, o], j) => { const q = i * k + j; P.set([x, y + h, z], q * 3); C.set([1, 0.33, 0.02, Math.min(1, o * post)], q * 4); if (i < n && j < k - 1) I.push(q, q + 1, q + k, q + 1, q + k + 1, q + k); });
+    }
     const G = new THREE.BufferGeometry(); G.setAttribute("position", new THREE.BufferAttribute(P, 3)); G.setAttribute("color", new THREE.BufferAttribute(C, 4)); G.setIndex(I); this.band = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); this.band.frustumCulled = false; this.band.renderOrder = 6; g.scene.add(this.band);
   }
   // After the rigs have been set where they are: a plate with its health over each of the others.
   draw() {
-    if (!this.on) return; const g = this.g; if (this.band) { const v = g.veh, d = this.R - Math.hypot(v.p[0] - this.x, v.p[2] - this.z); this.band.material.opacity = d < 12 ? 1 : 0.8; }
+    if (!this.on) return; const g = this.g; if (this.band) { const v = g.veh, d = this.R - Math.hypot(v.p[0] - this.x, v.p[2] - this.z); this.glow = Math.max(0, (this.glow || 0) - 0.04); this.band.material.opacity = Math.min(1, (d < 12 ? 0.9 : 0.7) + this.glow * 0.3); }
     for (const id of this.men) { if (id === this.you) continue; const c = this.car(id); let p = this.plates.get(id); if (c && c.bot) c.model.sync(c.far ? c.r.inp : c.inp || HOLD); if (!c || !c.r.seen) { if (p) { this._unplate(p); this.plates.delete(id); } continue; } if (!p) { this.plates.set(id, p = { r: c.r, name: c.name, dmg: c.dmg, veh: c.veh, team: this.team(id) }); p.tag = plate(p); g.scene.add(p.tag); } p.dmg = c.dmg; c.r.tag.visible = false; setPlate(p, g.camera); }
   }
   _unplate(p) { this.g.scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); }

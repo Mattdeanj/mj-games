@@ -54,6 +54,16 @@ export class Sites {
       this.add(cell(x),cell(z),{point:[x,city.Y(x,z)+4,z]});
     }
   }
+  // What stands still in a demolition arena (js/derby-arenas.js): he climbs it, stands on it and hangs a web from it. (The rams move and the
+  // pillars fall: those only push him.)
+  arena(yard) {
+    for(const s of yard?.solids||[]) {
+      if(!s.on || s.ram || s.kind==="pillar")continue;
+      const top=yard.y0+s.h,at=[[1,1],[-1,1],[-1,-1],[1,-1]].map(([i,j])=>[s.x+s.c*s.hw*i-s.s*s.hl*j,s.z+s.s*s.hw*i+s.c*s.hl*j]);
+      this.solid(at.map(q=>q[0]),at.map(q=>q[1]),{top,peak:top,bottom:-Infinity,deck:()=>top,parapet:null,flat:true});
+    }
+    return this;
+  }
   // One upright block: its outline, and the outside of each of its walls.
   solid(X,Z,block) {
     const n=X.length,edges=block.edges=[];let area=0,x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;

@@ -721,7 +721,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .gear-pick.fitted b::after { content: " · fitted"; color: var(--amber); font-weight: 600; }
 /* combined build: the arena's call-out floats over the grid as the drag slip does */
 /* the trick call rides in the message column with the announcement and the hint, so the three cannot land on each other */
-.arenacall { position: static; transform: none; display: none; } .arenacall.show { display: flex; }
+.arenacall { position: static; transform: none; display: none; white-space: normal; text-align: center; max-width: 100%; box-sizing: border-box; } .arenacall.show { display: flex; }
 @keyframes arenacall { 0% { opacity: 0; transform: scale(.8); } 8% { opacity: 1; transform: scale(1.06); } 14% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ---- game controllers (js/gamepad.js, js/pad-ui.js) ---- */
@@ -765,7 +765,9 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 @media (prefers-reduced-motion: reduce) { .pad-toast { transition: none; } .pw-item.pick { transform: translate(-50%, -50%); } }
 
 /* ---- racing (js/race.js): the setup screen, the start lights, and the rivals on the progress bar */
-.race-row { margin-bottom: 8px; }
+.race-row { margin-bottom: 8px; } .fit-keys.fit-many { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } .fit-keys.fit-pairs { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } .fit-many .fit-key b, .fit-pairs .fit-key b { font-size: 15px; } .two-keys { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (min-width: 700px) { .fit-keys.fit-many { grid-template-columns: repeat(6, minmax(0, 1fr)); } .fit-keys.fit-pairs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.race-car select, .cls-pick select { font: 600 16px/1.2 var(--body); color: var(--bone); background: #241f18; border: 1px solid #5a4c38; border-radius: 8px; padding: 10px 12px; max-width: 100%; }
 .race-cars { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; margin-bottom: 12px; }
 .race-car { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; }
 .race-car img { width: 128px; height: 72px; object-fit: cover; border-radius: 8px; background: #14110d; }

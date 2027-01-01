@@ -35,10 +35,10 @@ function racing(app) {
   };
 }
 function demolition(app) {
-  const S = app.save, D = app._derbySave(), best = D.best[D.level], ride = RIG[S.rig];
+  const S = app.save, D = app._derbySave(), W = gameOf(D), waves = W.id === "waves", best = W.id === "last" && D.best[D.level], far = waves && D.waves[D.level], ride = RIG[S.rig];
   return {
-    drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === "k4")), kicker: best ? "Your best here: " + nth(best.pos) + " of " + best.of : "Nobody goes home clean", name: gameOf(D.game).name, sub: arenaOf(D.arena).name + " · " + many(D.n, "rival") + " · " + DERBY_LEVELS[D.level].name.toLowerCase(), go: "Smash", fn: () => { app.mode = "derby"; app.drive("k4"); } },
-    spots: [["arena", "Arena", arenaOf(D.arena).name, () => app.arenaSheet(() => app.home())], ["ways", "Ways to win", gameOf(D.game).name, () => app.gameSheet(() => app.home())], ["rivals", "Rivals", many(D.n, "rival") + ", " + DERBY_LEVELS[D.level].name.toLowerCase(), () => app.derbyScreen()], ["garage", "Garage", ride.name, () => app._myRig("derby", () => app.home())],
+    drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === "k4")), kicker: best ? "Your best here: " + nth(best.pos) + " of " + best.of : far ? "Your best: wave " + far : "Nobody goes home clean", name: W.name, sub: arenaOf(D).name + " · " + (waves ? "" : many(D.n, "rival") + " · ") + DERBY_LEVELS[D.level].name.toLowerCase(), go: "Smash", fn: () => { app.mode = "derby"; app.drive("k4"); } },
+    spots: [["arena", "Arena", arenaOf(D).name, () => app.arenaSheet(() => app.home())], ["ways", "Ways to win", W.name, () => app.gameSheet(() => app.home())], ["rivals", "Rivals", (waves ? "Wave after wave" : many(D.n, "rival")) + ", " + DERBY_LEVELS[D.level].name.toLowerCase(), () => app.derbyScreen()], ["garage", "Garage", ride.name, () => app._myRig("derby", () => app.home())],
       ["friends", "Friends", "Wreck each other", () => { app.hostPick = PIT; app.onlineSheet(); }]],
     more: [["ways", "Freestyle arena", "Ramps, tricks and points", () => { app.mode = ""; app.drive("k4"); }], ...split(app)], moreName: "More ways to wreck"
   };
@@ -49,11 +49,11 @@ const split = app => app.canSplit() ? [["split", "Split screen", "Two drivers on
 // One thing out of a list (js/derby-picks.js), with what each one is. The pick is kept, and after() is called with the sheet gone.
 export function pickSheet(app, title, list, cur, set, after) {
   const box = el("div", "picks"); box.setAttribute("role", "radiogroup"); box.setAttribute("aria-label", title);
-  for (const q of list) { const b = el("button", "pick"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(q.id === cur)); b.dataset.id = q.id; const h = el("span", "head"); h.append(el("b", null, q.name), el("i", null, q.small || "")); b.append(h, el("span", "note", (q.note || "") + (q.teams === "always" ? " Always in teams." : q.teams === "never" ? " Everybody for themselves." : ""))); b.onclick = () => { set(q.id); app.persist(); app.closeSheet(); after && after(); }; box.append(b); }
+  for (const q of list) { const b = el("button", "pick"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(q.id === cur)); b.dataset.id = q.id; const h = el("span", "head"); h.append(el("b", null, q.name), el("i", null, q.small || "")); b.append(h, el("span", "note", (q.note || "") + (q.teams === "always" ? " Always in teams." : ""))); b.onclick = () => { set(q.id); app.persist(); app.closeSheet(); after && after(); }; box.append(b); }
   app.openSheet(el("h2", null, title), box, btn("Close", "", () => app.closeSheet()));
 }
-export const arenaSheet = (app, after) => { const D = app._derbySave(); pickSheet(app, "Pick the arena", ARENAS, arenaOf(D.arena).id, id => { D.arena = id; }, after); };
-export const gameSheet = (app, after) => { const D = app._derbySave(); pickSheet(app, "Ways to win", GAMES, gameOf(D.game).id, id => { D.game = id; }, after); };
+export const arenaSheet = (app, after) => { const D = app._derbySave(); pickSheet(app, "Pick the arena", ARENAS, arenaOf(D).id, id => { D.arena = id; }, after); };
+export const gameSheet = (app, after) => { const D = app._derbySave(); pickSheet(app, "Ways to win", GAMES, gameOf(D).id, id => { D.game = id; }, after); };
 
 function records(app) {
   const S = app.save, name = id => (app.catalog.trails.find(t => t.id === id) || { name: id }).name, dl = el("dl", "result"), row = (a, b, why) => { dl.append(el("dt", null, a), el("dd", null, b)); if (why) dl.append(el("dd", "why", why)); };
