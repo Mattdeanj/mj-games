@@ -17,7 +17,7 @@ const RANKS = {
 ${rows.join(",\n")}
 };
 // A copy of a list of rigs, best first. menu: "crawl", "race" or "derby"; stock: whether Stock capability is on. One with no score yet goes last.
-export const bestFirst = (rigs, menu, stock = true) => { const k = menu === "race" ? 2 : menu === "derby" ? 3 : stock ? 0 : 1, of = r => (RANKS[r.id] || [])[k] ?? -1; return [...rigs].sort((a, b) => of(b) - of(a)); };
+export const bestFirst = (rigs, menu, stock = true) => { const k = menu === "race" || menu === "heist" ? 2 : menu === "derby" ? 3 : stock ? 0 : 1, of = r => (RANKS[r.id] || [])[k] ?? -1; return [...rigs].sort((a, b) => of(b) - of(a)); };
 `);
   console.log(rows.length + " rigs ranked");
 }

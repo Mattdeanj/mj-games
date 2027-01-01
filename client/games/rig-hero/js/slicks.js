@@ -10,8 +10,7 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 // grip: the share of its grip a tire has left on it · film: and for the first moments after it, with the tread still oily
 export const OIL = { r: 3.3, gap: 2.6, spray: 5, life: 60, most: 72, grip: 0.1, film: 0.42 };
 export function oiled(world, x, y, z) {
-  const S = world.slicks; if (!S || !S.length) return false;
-  for (const s of S) { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz < s.r * s.r && Math.abs(y - s.y) < 2.5) return true; }
+  for (const S of [world.slicks, world.spill]) if (S) for (const s of S) { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz < s.r * s.r && (s.y == null || Math.abs(y - s.y) < 2.5)) return true; }      // (spill: a heist's, js/heist-core.js)
   return false;
 }
 // The share of its grip a wheel has left, and the oil it carries on with: what a tread picked up wears off as it rolls and spins.
