@@ -2,6 +2,7 @@
 // What is left: the left and right half of the screen steer, one big Go button, a horn, a Fly button on a rig that can fly, and a small Menu key for the grown-up.
 // With a controller the same picture is the prompts: each control wears the buttons that work it (gamepad.js, kidPad).
 // Steering can be by tilting the phone or tablet instead (Settings, "Kid steering"); touching a side still works then.
+import { RIDERS } from "./rider-data.js";
 import { hold, forget, onRelease } from "./touch.js";
 import { KidHelp } from "./kid.js";
 import { labelsFor, spoken } from "./gamepad.js";
@@ -60,7 +61,8 @@ export class Kid {
     horn.setAttribute("aria-label", "Horn"); go.setAttribute("aria-label", "Go faster");
     horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 19h9l17-9v28l-17-9H6z"/><path class="w" d="M37 17c3 4 3 10 0 14M41 12c6 7 6 17 0 24"/></svg>';
     if (this.g.rig.cannon) { horn.setAttribute("aria-label", "Fire the cannon"); horn.classList.add("boom"); horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3l5 12 12-5-5 12 9 6-12 3 2 13-11-8-11 8 2-13-12-3 9-6-5-12 12 5z"/></svg>'; }
-    if (this.g.rig.ranger) { horn.setAttribute("aria-label", "Shoot the laser"); horn.classList.add("boom"); horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 20h22v9H5z"/><path class="w" d="M32 24.500h12M31 16l7-5M31 33l7 5"/></svg>'; }
+    const ride = this.g.rig.beast && RIDERS[this.g.rig.id]; if (ride) { horn.setAttribute("aria-label", ride.words.kid); horn.innerHTML = this.g.rig.id === "cowboy" ? '<svg viewBox="0 0 48 48" aria-hidden="true"><path class="w" d="M24 5c10 0 18 4 18 10s-8 10-18 10S6 21 6 15 14 5 24 5zM24 25c-9 3-2 8-9 11-5 2-9 3-9 7"/></svg>' : '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3l6 14 15 1-11.500 10 3.500 15L24 35l-13 8 3.500-15L3 18l15-1z"/></svg>'; }
+    else if (this.g.rig.ranger) { horn.setAttribute("aria-label", "Shoot the laser"); horn.classList.add("boom"); horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 20h22v9H5z"/><path class="w" d="M32 24.500h12M31 16l7-5M31 33l7 5"/></svg>'; }
     if (this.g.rig.beast) { horn.setAttribute("aria-label", "Bite or roar"); horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h36l-4 8-4-5-4 6-4-6-4 6-4-6-4 5z"/><path d="M9 36h30l-3-8-4 5-4-6-4 6-4-6-4 6-4-5z"/></svg>'; } else if (this.g.veh.tool) { horn.setAttribute("aria-label", this.g.rig.blade ? "Raise or lower the blade" : "Dig, then dump"); horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 12h32l-3 17c-1 7-6 11-13 11S12 36 11 29z"/><path class="w" d="M12 12l3-7M24 12V5M36 12l-3-7"/></svg>'; }
     press(horn, () => this.horn(true), () => this.horn(false)); press(go, () => { t.gas = 1; }, () => { t.gas = 0; });
     row.append(horn, go); this.flies = false; this.keys = { horn, go };

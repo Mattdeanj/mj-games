@@ -66,6 +66,10 @@ export const WEAPONS = {
   claw: { name: "Claws", dmg: 16, tire: 30, wait: 0, steel: true, pierce: 0.5 },
   roll: { name: "Death roll", dmg: 8, tire: 45, wait: 0, steel: true, pierce: 0.5 },
   tusk: { name: "Tusks", dmg: 24, tire: 12, wait: 0, steel: true, pierce: 0.55 },
+  // the riders: a rope round whoever it catches, a burst of stars, two hind feet
+  rope: { name: "Rope", dmg: 6, tire: 8, wait: 0, steel: true, pierce: 0.5 },
+  star: { name: "Stars", dmg: 10, tire: 6, wait: 0, steel: true, pierce: 0.5 },
+  kick: { name: "Hooves", dmg: 20, tire: 22, wait: 0, steel: true, pierce: 0.55 },
   chin: { name: "Chin gun", dmg: 1.1, tire: 2.6, wait: 0, pierce: 0.4 },
   hydra: { name: "Rockets", dmg: 5, tire: 9, wait: 0, reach: 3.2, pierce: 0.15 },
   wrist: { name: "Wrist laser", dmg: 3.6, tire: 4, wait: 0, pierce: 0.5 }
