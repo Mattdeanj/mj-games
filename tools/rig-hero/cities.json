@@ -93,5 +93,21 @@
     "markStyle": {"statehouse": 2, "oldnorth": 2, "parkst": 2, "oldsouth": 2, "oldstate": 2, "faneuil": 2, "quincy": 5, "revere": 4, "corner": 2, "obelisk": 5},
     "source": "OpenStreetMap (© OpenStreetMap contributors, ODbL): the Freedom Trail's line, streets, trees, lamps, parks, burying grounds and the shore. Overture Maps: building outlines, heights, towers and spires.",
     "note": "The route is the mapped Freedom Trail, eased a little off the walls so a rig fits. Streets, blocks, the shore and building outlines are the mapped ones. Walls, windows, headstones, the ship and the monument are drawn by rule, not surveyed. Ground heights are 10 m elevation data, smoothed; the bridge to Charlestown is level with its banks."
+  },
+  "k23": {
+    "name": "Los Angeles",
+    "traffic": true,
+    "state": "TRK",
+    "difficulty": 1,
+    "city": true,
+    "cache": "la",
+    "made": "la",
+    "plant": 9,
+    "thick": 0.34,
+    "walk": 3.4,
+    "wallh": 0.9,
+    "heist": {"x1": 1470},
+    "source": "OpenStreetMap (© OpenStreetMap contributors, ODbL): streets, trees, lamps, parks, the pier and the beach. Overture Maps: building outlines and heights.",
+    "note": "Downtown, Hollywood and Santa Monica are each the mapped streets and building outlines, but they are set side by side: in life they are 10 to 25 km apart. The freeways between them, the way the LA River runs and how near the Hollywood sign stands are made up. Walls, windows and the landmark shapes are drawn by rule, not surveyed. Ground heights are 10 m elevation data, smoothed."
   }
 }

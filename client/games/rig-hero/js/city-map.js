@@ -47,9 +47,15 @@ export class CityMap {
     x.fillStyle = "#b9b6ad"; x.fillRect(0, 0, c.width, c.height);
     const line = (p, s = 0.1) => { x.beginPath(); for (let i = 0; i < p.length; i += 2) { const a = PX(p[i] * s), b = PZ(p[i + 1] * s); if (i) x.lineTo(a, b); else x.moveTo(a, b); } };
     if (D.water) { x.fillStyle = "#6f93aa"; for (const w of D.water.polys) { x.beginPath(); for (const r of [w.o, ...w.h]) { for (let i = 0; i < r.length; i += 2) { const a = PX(r[i] / 10), b = PZ(r[i + 1] / 10); if (i) x.lineTo(a, b); else x.moveTo(a, b); } x.closePath(); } x.fill("evenodd"); } }
-    x.lineCap = "round"; x.lineJoin = "round"; x.strokeStyle = "#4a4b4f";
-    for (const st of D.streets) { line(st.p); x.lineWidth = Math.max(1.2, st.w * S); x.stroke(); }
+    x.lineCap = "round"; x.lineJoin = "round";
+    if (D.made) {      // Los Angeles: the sand, the pier and the river bed, which can all be driven
+      const area = (rings, col) => { x.fillStyle = col; for (const r of rings) { x.beginPath(); r.forEach((q, i) => i ? x.lineTo(PX(q[0]), PZ(q[1])) : x.moveTo(PX(q[0]), PZ(q[1]))); x.closePath(); x.fill(); } }, R = D.made.river;
+      area(D.made.beach, "#e3cf9f"); area(D.made.pier, "#8f7454"); area([[[R.x - R.rim, R.z0], [R.x + R.rim, R.z0], [R.x + R.rim, R.z1], [R.x - R.rim, R.z1]]], "#d5d1c4"); area([[[R.x - 5, R.z0], [R.x + 5, R.z0], [R.x + 5, R.z1], [R.x - 5, R.z1]]], "#5f7f86");
+    }
+    x.strokeStyle = "#4a4b4f";
+    for (const st of D.streets) { if (st.x) continue; line(st.p); x.lineWidth = Math.max(1.2, st.w * S); x.stroke(); }
     x.fillStyle = "#3f8a3a"; for (let i = 0; i < D.trees.length; i += 2) { x.beginPath(); x.arc(PX(D.trees[i] / 10), PZ(D.trees[i + 1] / 10), 2.6, 0, 7); x.fill(); }
+    const P = D.palms || []; x.fillStyle = "#6f9a3c"; for (let i = 0; i < P.length; i += 2) { x.beginPath(); x.arc(PX(P[i] / 10), PZ(P[i + 1] / 10), 2, 0, 7); x.fill(); }
     for (const b of D.buildings) { if (b.m > 2.5) continue; line(b.p); x.closePath(); x.fillStyle = b.k ? "#e9dcc0" : b.h > 60 ? "#5c6f86" : b.h > 25 ? "#7d7f86" : b.s === 4 ? "#8f8474" : "#8a7468"; x.fill(); }
     x.strokeStyle = "#6b6258"; x.lineWidth = 1.5; for (const wl of D.walls || []) { line(wl.p); x.stroke(); }
     for (const sh of D.ships || []) { x.save(); x.translate(PX(sh.x), PZ(sh.z)); x.rotate(-sh.rot); x.fillStyle = "#2a2623"; x.beginPath(); x.ellipse(0, 0, sh.beam / 2 * S, sh.len / 2 * S, 0, 0, 7); x.fill(); x.restore(); }

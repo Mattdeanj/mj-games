@@ -12,6 +12,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { CityMap } from "./city-map.js";
 import { cityTrees, scannedTrees } from "./scenery.js";
 import { Traffic } from "./city-traffic.js";
+import { LosAngeles } from "./city-la.js";
 import { Moving, Parked, carPaint } from "./city-cars.js";
 
 const WALL_BOUNCE = 0.12, WALL_RUB = 0.35;      // what a rig gets back from a wall, a post or a car, and how hard it scrapes along it
@@ -39,6 +40,9 @@ const TINT = [
   [[0.66, 0.65, 0.61]],
   [[0.40, 0.40, 0.38], [0.30, 0.33, 0.36], [0.50, 0.45, 0.36]]
 ];
+// ... and in a sunny stucco town (Los Angeles): cream, sand, peach and white, brick only now and then
+const SUNNY = { 1: [[0.52, 0.43, 0.29], [0.62, 0.57, 0.48], [0.42, 0.29, 0.18], [0.54, 0.35, 0.23], [0.34, 0.30, 0.25], [0.60, 0.48, 0.31], [0.44, 0.22, 0.13], [0.36, 0.42, 0.40]], 2: [[0.36, 0.17, 0.10], [0.52, 0.36, 0.24], [0.30, 0.11, 0.07], [0.48, 0.30, 0.17]], 4: [[0.60, 0.53, 0.40], [0.58, 0.40, 0.25], [0.52, 0.29, 0.18], [0.66, 0.62, 0.54], [0.44, 0.48, 0.38], [0.58, 0.43, 0.32]], 5: [[0.64, 0.59, 0.49]], 6: [[0.50, 0.45, 0.36], [0.36, 0.34, 0.30], [0.58, 0.52, 0.42]] };
+const TILES = [[0.36, 0.13, 0.07], [0.42, 0.17, 0.09], [0.24, 0.20, 0.17], [0.33, 0.15, 0.09]];      // clay roof tiles
 const ROOF = [[0.20, 0.20, 0.21], [0.30, 0.30, 0.29], [0.14, 0.14, 0.15], [0.36, 0.34, 0.31]];
 const SHINGLE = [[0.11, 0.10, 0.10], [0.17, 0.13, 0.10], [0.20, 0.20, 0.21], [0.24, 0.12, 0.09]];
 const STYLE_ROOF = 7;
@@ -187,7 +191,7 @@ export class City {
   // How far into the evening it is (windows and lamps come on as the sun gets low): at the start, and when another time of day is picked.
   hour(sky) {
     const el = sky && sky.S ? sky.S.sunEl : 30, n = this.night = Math.max(0, Math.min(1, (9 - el) / 6));
-    for (const m of this.mats || []) if (m.userData.night) m.userData.night.value = n; if (this.globe) this.globe.color.set(n > 0.5 ? 0xfff2cc : 0xe9e6da);
+    for (const m of this.mats || []) if (m.userData.night) m.userData.night.value = n; if (this.globe) this.globe.color.set(n > 0.5 ? 0xfff2cc : 0xe9e6da); if (this.made) this.made.hour(n);
   }
   constructor(scene, world, data, quality, sky) {
     this.world = world; this.data = data; this.t = 0; this.seek = 0; this.seen = new Set(); this.told = false;
@@ -200,7 +204,7 @@ export class City {
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
     world.walkY = (x, z) => this.walkY(x, z);
     if (this.high) this.detail = new Streets(this, sky);
-    this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide();
+    this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide(); if (data.made) this.made = new LosAngeles(this, Line);      // a town with a file of its own for what only it has
     if (this.detail) { this.detail.furnish(Line); this.people = new Pedestrians(this); }
     streetSigns(this, Line);
     if (data.traffic) this.traffic = new Traffic(this, Line, ...this.carKit);
@@ -226,7 +230,8 @@ export class City {
       for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += X[i] * Z[j] - X[j] * Z[i]; }
       const sign = area < 0 ? 1 : -1;       // which way the outside lies as the outline is walked
       const key = KEY(Math.floor(cx / 256), Math.floor(cz / 256)); let B = chunks.get(key); if (!B) chunks.set(key, B = new Buf());
-      const st = b.s, tints = TINT[st] || TINT[1], col = b.r === "obelisk" ? [0.47, 0.47, 0.45] : tints[b.c % tints.length], seed = b.c;      // the monument is grey granite
+      if (b.x) { let g = -Infinity; for (let i = 0; i < n; i++) g = Math.max(g, Y(X[i], Z[i])); for (let i = 0; i < n; i++) { const j = (i + 1) % n, l = Math.hypot(X[j] - X[i], Z[j] - Z[i]); if (l > 0.05) this._seg(X[i], Z[i], X[j], Z[j], -(Z[j] - Z[i]) / l * sign, (X[j] - X[i]) / l * sign, g + b.h); } continue; }      // drawn by the town's own file
+      const st = b.s, tints = (this.data.made && SUNNY[st]) || TINT[st] || TINT[1], col = b.r === "obelisk" ? [0.47, 0.47, 0.45] : tints[(b.k === "crown" ? 1 : b.c) % tints.length], seed = b.c;      // the monument is grey granite
       const roof = roofOf(b, Y, this.data.buildings), rh = b.rh || 0, base = b.m ? g1 + b.m : g0 - 0.6, top = g1 + b.h, eave = roof.eave;
       const solid = !b.m || b.m < 2.5, blank = b.r === "obelisk" || (st === 6 && b.c % 3 === 0) ? 0 : b.o ? 2 : 1;
       // an obelisk draws in as it rises
@@ -243,7 +248,7 @@ export class City {
         u += l;
       }
       // the roof
-      const shape = b.r, house = st === 4, rc = (shape === "dome" || shape === "onion" ? [0.34, 0.37, 0.39] : st === 5 && shape ? col : house || (b.o && shape) ? SHINGLE[b.c % 4] : ROOF[b.c % 4]).slice();
+      const shape = b.r, house = st === 4, rc = (shape === "dome" || shape === "onion" ? [0.34, 0.37, 0.39] : st === 5 && shape ? col : house || (b.o && shape) ? (this.data.made ? TILES : SHINGLE)[b.c % 4] : ROOF[b.c % 4]).slice();
       const uv = [0, 0], P = i => [TX(i), eave, TZ(i)];
       // the State House dome and the lantern on it are gilded
       const gold = b.k === "statehouse" && (shape === "dome" || (shape === "pyramidal" && Math.abs(area) < 60)), RB = gold ? gilt : B; if (gold) rc[0] = GOLD[0], rc[1] = GOLD[1], rc[2] = GOLD[2];
@@ -305,17 +310,17 @@ export class City {
   _walls() {
     const Y = this.Y, B = new Buf(), col = [0.6, 0.58, 0.53], T = 0.25;
     for (const w of this.data.walls || []) {
-      const h = w.h, p = w.p;
+      const h = w.h, p = w.p, bare = w.k === "surf" || w.k === "pier";      // (the sea stops a rig some way out; the pier's rail is drawn with the pier)
       for (let i = 0; i + 3 < p.length; i += 2) {
         const ax = p[i] / 10, az = p[i + 1] / 10, bx = p[i + 2] / 10, bz = p[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.2) continue;
         const nx = -(bz - az) / l * T, nz = (bx - ax) / l * T, y0 = w.k === "rail" && this.data.water ? this.data.water.y - 0.4 : Math.min(Y(ax, az), Y(bx, bz)) - 0.4, y1 = Math.max(Y(ax, az), Y(bx, bz)) + h;
         for (const sd of [-1, 1]) {
           const a = [ax + nx * sd, y0, az + nz * sd], b = [bx + nx * sd, y0, bz + nz * sd], c = [bx + nx * sd, y1, bz + nz * sd], d = [ax + nx * sd, y1, az + nz * sd];
-          B.quad(a, b, c, d, col, 5, 3, 0, [0, y0 - y1 + h], [l, y0 - y1 + h], [l, h], [0, h], nx * sd, 0, nz * sd);
+          if (!bare) B.quad(a, b, c, d, col, 5, 3, 0, [0, y0 - y1 + h], [l, y0 - y1 + h], [l, h], [0, h], nx * sd, 0, nz * sd);
           if (sd > 0) this._seg(a[0], a[2], b[0], b[2], nx / T, nz / T, y1); else this._seg(b[0], b[2], a[0], a[2], -nx / T, -nz / T, y1);
         }
-        B.quad([ax - nx, y1, az - nz], [bx - nx, y1, bz - nz], [bx + nx, y1, bz + nz], [ax + nx, y1, az + nz], col, STYLE_ROOF, 3, 0, [0, 0], [0, 0], [0, 0], [0, 0], 0, 1, 0);
-        for (const e of [[ax, az, -1], [bx, bz, 1]]) B.quad([e[0] - nx, y0, e[1] - nz], [e[0] + nx, y0, e[1] + nz], [e[0] + nx, y1, e[1] + nz], [e[0] - nx, y1, e[1] - nz], col, 5, 3, 0, [0, 0], [0.5, 0], [0.5, h], [0, h], (bx - ax) * e[2], 0, (bz - az) * e[2]);
+        if (!bare) B.quad([ax - nx, y1, az - nz], [bx - nx, y1, bz - nz], [bx + nx, y1, bz + nz], [ax + nx, y1, az + nz], col, STYLE_ROOF, 3, 0, [0, 0], [0, 0], [0, 0], [0, 0], 0, 1, 0);
+        if (!bare) for (const e of [[ax, az, -1], [bx, bz, 1]]) B.quad([e[0] - nx, y0, e[1] - nz], [e[0] + nx, y0, e[1] + nz], [e[0] + nx, y1, e[1] + nz], [e[0] - nx, y1, e[1] - nz], col, 5, 3, 0, [0, 0], [0.5, 0], [0.5, h], [0, h], (bx - ax) * e[2], 0, (bz - az) * e[2]);
       }
     }
     if (B.p.length) this._add(B.geometry(), this.wall);
@@ -507,7 +512,7 @@ export class City {
     const dashes = (L, s0, s1, off, col) => { for (let s = s0; s + 3 < s1; s += 12) band(L, s, s + 3, off, 0.07, col); };
     for (const st of this.data.streets) {
       const L = new Line(st.p), w = st.w, a = Math.min(st.a, L.len * 0.45), b = Math.min(st.b, L.len * 0.45), run = L.len - a - b;
-      if (run < 6 || w < 7.5) continue;
+      if (run < 6 || w < 7.5 || st.x) continue;      // (`x`: a way to drive that is no street, as a river bed)
       const m0 = a + (st.a ? 5.2 : 0), m1 = L.len - b - (st.b ? 5.2 : 0);
       // crossings: bars across the mouth of the street, and the line to stop at on the side that drives up to it
       if (st.a && run > 16) { for (let x = -w / 2 + 1; x <= w / 2 - 1; x += 1.3) band(L, a, a + 3, x, 0.3, WHITE); if (!st.o) band(L, a + 4, a + 4.4, -w / 4, w / 4 - 0.3, WHITE); }
@@ -568,7 +573,7 @@ export class City {
     // mostly white, black, gray and silver, as streets are; a red, a blue, a green or a sand one now and then
     const PAINT = [[0.72, 0.72, 0.71], [0.4, 0.42, 0.44], [0.025, 0.025, 0.028], [0.13, 0.14, 0.155], [0.7, 0.71, 0.72], [0.34, 0.03, 0.03], [0.045, 0.045, 0.05], [0.24, 0.25, 0.265], [0.03, 0.07, 0.17], [0.55, 0.56, 0.57], [0.08, 0.085, 0.095], [0.36, 0.33, 0.27], [0.74, 0.73, 0.69], [0.045, 0.1, 0.085], [0.18, 0.24, 0.31]];
     for (const st of this.data.streets) {
-      const slim = st.w < 12.5; if (slim && !(this.data.narrow && st.w >= 8.4)) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
+      const slim = st.w < 12.5; if (st.x) continue; if (slim && !(this.data.narrow && st.w >= 8.4)) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
       for (const sd of st.o || slim ? [1] : [-1, 1]) for (let s = a; s + 6 < b; s += 6.3) {
         const h = Math.sin(st.p[0] * 0.129 + st.p[1] * 0.782 + s * 3.77 + sd) * 43758.5453, r = (h - Math.floor(h)) * (slim ? 0.7 : 1); if (r > 0.42) continue;
         const kerb = Math.min(st.w / 2, st.c ? (sd > 0 ? st.c[1] : -st.c[0]) : 99); if (st.c && st.c[1] - st.c[0] < 5.3) continue;      // the real kerb, and room left to pass
@@ -796,6 +801,7 @@ export class City {
     if (this.data.line && game.markers && game.markers.lineMat.visible) game.markers.lineMat.visible = false;      // the brick line and its arrows mark the way here
     if (this.groves) { this.time.value += dt; const px = v.p[0], pz = v.p[2];
       for (const g of this.groves) { const d = Math.hypot(g.x - px, g.z - pz), near = !this.low && d < (g.on ? 150 : 130); if (near !== !!g.on) { g.on = near; for (const m of g.near) m.visible = near; for (const m of g.far) m.visible = !near; } } }
+    if (this.made) this.made.step(dt, v.p);
     if (this.parked) this.parked.step(v.p[0], v.p[2]);
     if (this.traffic) this.traffic.step(game, dt);
     this.t += dt; if ((this.t * 2 | 0) !== this._lt) { this._lt = this.t * 2 | 0; this._lights(); }

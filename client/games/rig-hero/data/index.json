@@ -502,5 +502,17 @@
   "biome": "forest",
   "elevMax": 249,
   "approx": false
+ },
+ "k23": {
+  "id": "k23",
+  "length": 9191,
+  "gain": 108,
+  "lidar": 0.0,
+  "bytes": 3961392,
+  "lat": 34.047211,
+  "lon": -118.262942,
+  "biome": "city",
+  "elevMax": 76,
+  "approx": false
  }
 }

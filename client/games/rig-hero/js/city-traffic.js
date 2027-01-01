@@ -20,7 +20,7 @@ export class Traffic {
     const nodes = this.nodes = new Map(), lanes = this.lanes = [];
     const node = (x, z) => { const k = x + "," + z; let n = nodes.get(k); if (!n) nodes.set(k, n = { x: x / 10, z: z / 10, inn: [], out: [], sig: false, n: 0 }); return n; };
     for (const st of D.streets) {
-      if (st.w < 6) continue;
+      if (st.w < 6 || st.x) continue;
       const L = new Line(st.p), w = st.w, n = st.p.length, A = node(st.p[0], st.p[1]), B = node(st.p[n - 2], st.p[n - 1]);
       const ra = Math.min(st.a, L.len * 0.45), rb = Math.min(st.b, L.len * 0.45); if (L.len - ra - rb < 3) continue;
       // the room between the parked cars: one lane down the middle of it, or one each way
