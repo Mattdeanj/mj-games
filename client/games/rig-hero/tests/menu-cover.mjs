@@ -25,6 +25,7 @@ const VIEWS = [
   ["desktop", 1280, 720, false, [0, 0, 0, 0]],
   ["desktop-small", 1024, 560, false, [0, 0, 0, 0]],
 ];
+const POSTERS = "a.save.arenaList = false; a.goTo('derby'); tap('Arena'); await until(() => a.eventView && a.eventView.stage && a.eventView.stage.up && a.eventView.stage.settled);", DRUM = "document.querySelector('.bill-post').click(); await until(() => a.menu.dataset.step === 'land' && a.eventView.stage.settled);", GATE = "tap('To the gate');";
 // name -> what opens it, run in the page with a = the game, tap(words) = press the key that says so
 const MENU = {
   "camp": "a.goTo('crawl')", "racing": "a.goTo('race')", "demolition": "a.goTo('derby')",
@@ -34,7 +35,7 @@ const MENU = {
   "garage lot, heavy": "a.save.rig = 'm1-abrams'; a.garage(false, null, null, null, 'heavy')", "garage shop": "a.garage(); tap('Mods and gear')", "garage shop, gear": "a.garage(); tap('Mods and gear'); tap('Gear')", "garage shop, reset": "a.garage(); tap('Mods and gear'); tap('Reset to factory')",
   "garage from racing": "a.goTo('race'); tap('Garage')", "garage from demolition": "a.goTo('derby'); tap('Garage')",
   "a rival's garage": "a.raceScreen(); tap('Change rig and setup')", "a rival's shop": "a.raceScreen(); tap('Change rig and setup'); tap('Mods and gear')",
-  "events": "a.goTo('race'); a.save.pitList = true; a.home(); tap('Tracks')", "race": "a.raceScreen()", "records": "a.goTo('race'); tap('Records')", "derby": "a.derbyScreen()", "arenas": "a.goTo('derby'); tap('Arena')", "ways to win": "a.goTo('derby'); tap('Ways to win')",
+  "events": "a.goTo('race'); a.save.pitList = true; a.home(); tap('Tracks')", "race": "a.raceScreen()", "records": "a.goTo('race'); tap('Records')", "derby": "a.derbyScreen()", "arenas": "a.save.arenaList = true; a.goTo('derby'); tap('Arena')", "fight posters": POSTERS, "arena on the drum": POSTERS + DRUM, "fight card": POSTERS + DRUM + GATE, "fight card, waves": "a._derbySave().game = 'waves';" + POSTERS + DRUM + GATE, "ways to win": "a.goTo('derby'); tap('Ways to win')",
   "hunted": "a.huntScreen()", "the hideout": "a.goTo('heist')", "heist jobs": "a.goTo('heist'); [...document.querySelectorAll('.spot')].find(b => b.dataset.id === 'board').click()", "heist plan": "a.goTo('heist'); [...document.querySelectorAll('.spot')].find(b => b.dataset.id === 'plan').click()", "heist friends": "a.goTo('heist'); [...document.querySelectorAll('.spot')].find(b => b.dataset.id === 'friends').click()", "heist posters": "a.goTo('heist'); [...document.querySelectorAll('.spot')].find(b => b.dataset.id === 'wanted').click()", "trail list": "a.goTo('crawl'); a.save.tripList = true; a.pickTrail()", "rally car": "a.home(); a._rallyAsk('k50')",
   "trail map": "a.goTo('crawl'); a.save.tripList = false; a.pickTrail()", "trail land": "a.goTo('crawl'); a.save.tripList = false; a.pickTrail(); await wait('.trip-card'); document.querySelector('.trip-card[data-id=\"t34\"]').click(); await until(() => a.menu.dataset.step === 'land')",
   "trailhead board": "a.goTo('crawl'); a.save.tripList = false; a.pickTrail(); await wait('.trip-card'); document.querySelector('.trip-card[data-id=\"t34\"]').click(); await until(() => a.menu.dataset.step === 'land'); tap('To the trailhead'); await until(() => a.menu.dataset.step === 'board')",

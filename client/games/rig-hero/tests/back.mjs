@@ -46,6 +46,7 @@ const PATHS = [
   ["the rivals, from the events", async () => { await menu("Racing"); await page.evaluate(() => { __rh.save.pitList = true; }); await tile("Tracks"); await page.locator(".event-say .key").tap(); }, ["Pick your event", "racing", "home"]],
   ["the racing menu's garage", async () => { await menu("Racing"); await tile("Garage"); await reach("garage lot"); }, ["racing", "home"]],
   ["the arenas", async () => { await menu("Demolition"); await tile("Arena"); }, ["demolition", "home"]],
+  ["your rig, from the fight card", async () => { await menu("Demolition"); await tile("Arena"); await reach("trip map"); await page.evaluate(() => document.querySelector(".bill-post").click()); await reach("trip land"); await tap("To the gate"); await reach("trip board"); await page.evaluate(() => document.querySelector(".bill-you").click()); await reach("garage lot"); }, ["trip board", "trip land", "trip map", "demolition", "home"]],
   ["your rig for the derby", async () => { await menu("Demolition"); await tile("Opponents"); await tap("Change your rig"); }, ["Demolition derby", "demolition", "home"]],
   ["the convoy rig", async () => { await garage(); await mods(); await page.selectOption(".convoy-pick select", { index: 2 }); await tap("Gear and mods"); }, ["garage shop", "garage lot", "home"]],
 ];

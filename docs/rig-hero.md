@@ -2535,6 +2535,27 @@ over to demolition. And then we can tailor those menus more to each of the three
 - Each lap counts for your best time and corner times (`keepLap`); the end card shows the best lap.
 - Checks: `node client/games/rig-hero/tests/pit.mjs` ("Pit wall check passed."; `VIEW=phone` for one part) and `tests/laps.mjs` ("Laps check passed."). Not tried on a real phone, iPad or controller.
 
+## The demolition menu's fight posters (`js/bill.js`; owner, 2027-01-01)
+
+"We have the really clever trail menu for crawl. What can we do that's similar for the other menus?" He said yes to: a scrapyard wall covered in
+torn posters, one for each arena; tap one and a junk model of it drops onto an oil drum, with bottle caps for the rigs; then the chain-link gate, a
+fight card with who you're up against, and a crowd that gets louder until you drive in. A plain list stays one tap away.
+
+- **The files:** `js/bill.js` (words, keys, steps), `js/bill-view.js` (the wall, the drum, the gate), `js/junk.js` (the models), `js/bill-sound.js`
+  (the crowd, the knocks), `css/bill.css` over `css/trip.css`. Opened by Arena on the demolition menu: `openBill(app, "wall" | "gate")`.
+- **Nothing to wait for:** the wall, drum and gate stand in the menu's own scrapyard, so the camera walks over to them. They are a `stage` of the menu's
+  `EventView`, built once the menu stands still (not with the phone's data saver on, and on Low only when Arena is pressed). Until the
+  3D is ready, or where there is none, the posters hang there flat and every key works. The opponents' models start loading at the gate.
+  No lamp is added: the yard's own is carried along (`set.lamp`), as one more would have every shader built again.
+- **The steps** are wall, drum, gate, named `map`, `land`, `board` in `dataset.step` as on the trail menu, so `js/back.js` counts them. From the gate to the
+  Garage or More choices `app._gate` is set, and Back comes to the gate again.
+- **The card is the fight:** the rigs on it are drawn there and handed to `App.derbySetup()` in `app.bout`. Five are drawn at once, so one more opponent does not change the others.
+- **The model** goes by the arena's real rules (`Yard` in `js/derby-arenas.js`), run fast: ice breaks, lava creeps, rams punch, walls close in.
+- **The list** is kept in `save.arenaList`; "Show the posters" in it brings the wall back. Split screen has only the list.
+- **A new arena** needs: a line in `SCENE` (`tools/rig-hero/poster-shots.mjs`) and in `INK` (`tools/rig-hero/posters.mjs`), both run again; a look in `js/junk.js`.
+- **The crowd** is `sounds/crowd-gate.m4a`, from `tools/rig-hero/crowd-gate.mjs` (the arena's own crowd, `js/crowd-sound.js`).
+- **Check:** `node client/games/rig-hero/tests/bill.mjs [part]` ("Bill check passed."), and `menu-cover.mjs` and `back.mjs` go through the three steps.
+
 ## The trail menu is planning a trip (2026-12-28)
 
 The owner picked three of five ideas for it: the paper map on the hood, the real trail in 3D, and the trailhead board.
