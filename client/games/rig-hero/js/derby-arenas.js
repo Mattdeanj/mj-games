@@ -162,7 +162,8 @@ export class Yard {
   collide(car, t, told) {
     if (!this.solids.length) return; const v = car.veh, m = v.m, hl = v.L / 2, hw = Math.max(v.rig.w / 2, v.halfTrack + 0.14), reach = Math.hypot(hl, hw);
     for (const s of this.solids) {
-      if (!s.on) continue; const X = v.p[0] - s.x, Z = v.p[2] - s.z; if (Math.hypot(X, Z) > reach + Math.hypot(s.hw, s.hl) || v.p[1] - v.cgH > this.y0 + s.h - 0.5) continue;
+      if (!s.on || v.rig.slinger && !s.ram && s.kind !== "pillar") continue;      // (Kestrel climbs those: js/sling-sites.js, `arena`)
+      const X = v.p[0] - s.x, Z = v.p[2] - s.z; if (Math.hypot(X, Z) > reach + Math.hypot(s.hw, s.hl) || v.p[1] - v.cgH > this.y0 + s.h - 0.5) continue;
       const a = Math.hypot(m[0], m[2]) || 1, b = Math.hypot(m[6], m[8]) || 1, R = [m[0] / a, m[2] / a], B = [m[6] / b, m[8] / b], U = [s.c, s.s], V = [-s.s, s.c], dot = (p, q) => p[0] * q[0] + p[1] * q[1]; let pen = Infinity, n = null, mine = false;
       for (const [q, own] of [[U, false], [V, false], [R, true], [B, true]]) { const d = X * q[0] + Z * q[1], o = hw * Math.abs(dot(R, q)) + hl * Math.abs(dot(B, q)) + s.hw * Math.abs(dot(U, q)) + s.hl * Math.abs(dot(V, q)) - Math.abs(d); if (o <= 0) { n = null; pen = -1; break; } if (o < pen - (own ? 0.05 : 0)) { pen = o; const g = d < 0 ? -1 : 1; n = [q[0] * g, q[1] * g]; mine = own; } }
       if (!n || pen <= 0) continue;

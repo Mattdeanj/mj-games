@@ -113,7 +113,7 @@ export class Derby extends Arena {
     }
     this.watch = !cars.includes(own[0]); if (this.watch) own[0].dmg.dead = "Watching";
     for (const c of cars) { if (S.weapons && c.arms.length && !c.rig.cannon && !c.you) c.arm = new RivalArms(g, c); if (c.you) continue; c.tag = plate(c); g.scene.add(c.tag); }
-    for (const c of cars) c.dmg.spare = !c.far && !!c.rig.jet && gameOf(S).id === "last"; if (arenaOf(S).id !== this.arenaId) this._rebuild(); else this._size(); this.cars = cars; this._heat(); this.stage(); this._hud(true); if (g._camera) g._camera(1, true);
+    for (const c of cars) c.dmg.spare = !c.far && !!c.rig.jet && gameOf(S).id === "last"; if (arenaOf(S).id !== this.arenaId) this._rebuild(); else this._size(); this.cars = cars; if (g.sling) g.sling.place(); this._heat(); this.stage(); this._hud(true); if (g._camera) g._camera(1, true);
   }
   aim(c) { aimGun(c.veh); }
   // The countdown, or straight into a heat that has been going for t seconds (whoever came late, and watches).

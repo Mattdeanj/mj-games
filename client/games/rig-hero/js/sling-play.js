@@ -16,7 +16,7 @@ export function controls(input,touch,yaw,pitch) {
 export class SlingPlay {
   constructor(g) {
     this.g=g;const s=this.s=g.veh.tracks;
-    s.sites=new Sites(g.world,g.city);this.touch={aim:[]};this.pitch=.18;
+    this.place();this.touch={aim:[]};this.pitch=.18;
     this.combat=new Combat(s);
     this.fx=new Filaments(g.scene,g.settings.quality==="low");
     this.abort=new AbortController();const opts={capture:true,signal:this.abort.signal};
@@ -92,6 +92,8 @@ export class SlingPlay {
     this.reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.mark=[0,1].map(i=>{const e=document.createElement("div");e.className="web-aim";e.style.cssText="position:absolute;border:2px solid "+(i?"#ffa65d":"#8bfaff")+";width:9px;height:9px;border-radius:50%;box-shadow:0 0 4px #001e32;transform:translate(-50%,-50%);pointer-events:none";root.prepend(e);return e;});      // first in the HUD: behind every key and message
   }
+  // What there is to climb and hang from here. Again when the derby moves to another arena (js/derby.js).
+  place(){const g=this.g,s=g.veh.tracks;s.wall=null;s.web?.fill(null);s.sites=new Sites(g.world,g.city).arena(g.derby?.yard);}
   release(i){this.touch[i?"right":"left"]=false;this.touch.aim[i]=null;}
   turn(dx,dy){this.g.camYaw+=dx;this.pitch=max(-.85,min(1.15,this.pitch+dy));this.manual=1.75;}
   read(dt,inp){
