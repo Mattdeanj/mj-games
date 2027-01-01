@@ -798,3 +798,13 @@ Read in full, nothing to mend. Online heists, the inside job, the moments, the s
 layouts pass on the joined head. With it: the first tap after the page opens is no longer dropped (`js/menu-parts.js`).
 For the owner: prison and tram jobs in New York and Los Angeles are hard on Medium; a stand-in driver did not get away
 in four tries.
+
+## 2027-01-01, 15:30 Denver: quiet or loud (PR 219, 4bda4ebd), spending the money, Quill and the news film (4e9d0a1c), steering wheel (PR 221, 936fd28d), cars in the menus (PR 220, b2356a75)
+
+Mended:
+- **Quill came to the next big score while she was "off the case"** (`js/heist-quill.js`). Beaten in one city, with the three pieces for another ready, her car still came. Now she stays away, and says so in the result.
+- **Her streets were picked again after a change of rig**, from another place, so a street she had already used could count as new. They are kept as they were.
+- **A car could stand in a menu twice** (`js/event-view.js`, `cast`): away to another menu and back while the cars were loading, and both rounds put theirs down. The older round now gives way.
+- **The pool table and the heist car stood in each other.** The table is now left of your rig, where a phone shows it.
+
+The steering wheel needed nothing: without one, `acceleration` and `hairpins` print the same numbers as main. No real wheel has been tried.
