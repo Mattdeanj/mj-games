@@ -1815,7 +1815,7 @@ The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in 
 - Then they drive it away, or get in with you: what they have moves over, and the gadget key is theirs.
 - The main driver's game runs it all. About a third of the police go after the second car (`Cop.prey`); it hides and is stopped like the first, but not within 120 m of the job. Caught, it loses only what was in it; what got away is kept when the first is caught (`saved`).
 
-**One big score for each city** (`js/heist-big.js`: names, pieces, pay). Three of the four other jobs in the same city bring a piece each: silent first bags (truck), 8 s more before the police (museum), a fifth quicker loading (tram), two more bags (prison). Then the bank is the big one: 2.5 times the pay, and half a level more heat at the alarm. Winning it uses the pieces up; losing it doesn't. Kept in `save.heist.prep[city]` and `save.heist.big`; the best one is under `city:bank:big`.
+**One big score for each city** (`js/heist-big.js`: names, pieces, pay). Three of the four other jobs in the same city bring a piece each: silent first bags (truck), 8 s more before the police (museum), a fifth quicker loading (tram), two more bags (prison). Then the bank is the big one: 2.5 times the pay, and no more heat than any bank job: how much you take decides that. Away with the silent bags before the alarm, and the police are called 8 s later still. (It began half a level hotter at first: with the same three bags on Medium a stand-in driver, without crew or gadget, then got away in 3 of 20 against 12 of 20 from the ordinary bank. Now it is 22 of 47, and 17 of 47 with the detective there, against 27 of 46.) Winning it uses the pieces up; losing it doesn't. Kept in `save.heist.prep[city]` and `save.heist.big`; the best one is under `city:bank:big`.
 
 **The crew's moments** (`js/heist-calls.js`). The Crew key (9 on a keyboard) opens who is with you; each does one thing once a job: Bring it, Hit them, Dazzle, All green, Wide open, Lighten up, False alarm, Patch it. Better people do it for longer. On an upright or a small sideways phone the key is away while you look inside.
 
@@ -1834,6 +1834,25 @@ police at your safe house, so another one at least 350 m off is ready; whoever m
 75 to 260 m ahead, which slows whatever drives through it, throws it up in the middle, and sends the police round for 70 seconds. (A bridge that goes up was the first idea:
 none of the four cities has one with traffic on it.) The driver's game decides, friends are told (`M.thing` 6 and 7). Checks: `tests/heist-moments.mjs`,
 `tests/heist-online.mjs`; `TROUBLE=water WAY=loud node tests/heist.mjs` for whole chases.
+
+**Spending the money** (`js/heist-spend.js`, `js/hideout-things.js`; owner, 2027-01-01: "all getaway cards should be unlocked, but I'm okay with the
+other spending money stuff"). "Spend it" in the hideout has eight things. Four help a little: the radar reaches a quarter further, new paint is free,
+arrested crew are out a job sooner, and the bolt hole, a safe house about halfway out in every city, without the 15% (not in a room, where the others
+would not see it). Four are to look at: a neon sign, a pool table, an arcade corner and a golden rig. Each is paid once and stands in the warehouse. No
+rig, gear card, job or city has a price, and none may get one. Money spent comes off `cash(H)`, never off the posters. New jobs are not part of it.
+
+**Quill gets personal** (`js/heist-quill.js` the rules, `js/heist-phone.js` her call on the screen; owner, 2027-01-01: "I'm fine with all that"). Besides the notebook:
+she calls once or twice in a chase (first after 16 s, never while you are boxed in) and nothing has to be done about it. "Keep her talking" (8) for six seconds and she says where she is
+waiting, a red Q on the radar; the heat does not go down meanwhile. Waiting: the places you drove through with loot are kept by city in squares of 64 m (`H.quill.roads`, older jobs count
+70%), and from the second time on she puts a roadblock in the most used one that is at least 170 m from the job, two of them once you have got away four times in a row. For the big score she
+comes herself, in a dark red Charger (`COPS.quill`), from 45 s on and heat 3, in the place of one of the other cars. Get away with the big score and she is beaten: notebook and streets are
+forgotten, for three jobs nobody is ready for you, and her badge hangs in the hideout. Alone only; in a room (`quill: null`) and with Kid controls there is the notebook and no more.
+Checks: `tests/heist-moments.mjs`, `tests/heist-ui.mjs`; `BIG=1 QUILL=1 node tests/heist.mjs` for whole chases.
+
+**The getaway on the news** (`js/heist-film.js`; the same message). "Watch it on the news" on the result plays about half a minute from a helicopter: how you left, the best one or two moments
+(`NEWS` says what counts, how much, and the line for it), and the end. Places of all cars within reach are kept ten times a second, only for the last seven seconds and the pieces that
+may be shown, under a megabyte. To play them each picture borrows the cars' places and gives them back, as in `js/replay.js`, whose `read` and `write` it uses; `game.replay` is the film meanwhile. The
+camera goes where it can see the rig over the houses, and cuts to another shot when it cannot for a third of a second. The station is made up. Alone only, and after a change of rig it starts with the new one.
 
 **A new city for the heists.** Build the map first ("Cities"), then:
 
