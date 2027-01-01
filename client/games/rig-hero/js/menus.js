@@ -57,7 +57,8 @@ function heists(app) {
     drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === H.city)), kicker: best ? "Your best: " + money(best.gold) : "Up to " + money(mostOf(H.job, H.level)), name: j.name, sub: CITIES[H.city].name + " · " + POLICE_LEVELS[H.level].name.toLowerCase() + " · " + DOORS[H.plan.door].name.toLowerCase(), go: "Go", fn: () => start(app) },
     spots: [["board", "Jobs", j.name, () => jobScreen(app)], ["plan", "Plan it", "Ways in, ways out, gadgets, crew", () => planScreen(app)], ["wanted", "Wanted", n ? n + " of 10 jobs done" : "Nobody knows you yet", () => wallScreen(app)], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("heist", () => app.home())],
       ["friends", "Friends", "One crew, or cops and robbers", () => friendsScreen(app)]],
-    more: [to("k20", "Cruise Salt Lake City"), to("k21", "Cruise Boston"), race("k20", "Salt Lake City"), race("k21", "Boston")], moreName: "More to do in town"
+    more: [to("k20", "Cruise Salt Lake City"), to("k21", "Cruise Boston"), race("k20", "Salt Lake City"), race("k21", "Boston"),
+      ["hunted", "Hunted", "Night in the Amazon, with a T-Rex after you", () => app.huntScreen()]], moreName: "More ways to play"
   };
 }
 
