@@ -13,7 +13,7 @@ import { inPieces, letDown, pictures, shaders } from "./ready.js";
 import { Workshop, ROOM, DOOR, YARD } from "./workshop.js";
 
 // (A rig with `yard: true` on its row is too big for the shop: it stands out on the work yard, Workshop.yard, in every part of the menu.)
-const FLOOR = {
+export const FLOOR = {
   waters: [], boards: [], meta: {}, y: 0,
   height() { return this.y; }, normal(x, z, out) { out[0] = 0; out[1] = 1; out[2] = 0; return out; },
   surface() { return 1; }, waterDepth() { return 0; }, board() { return null; }
@@ -145,7 +145,7 @@ export class GarageView {
     if (rig.wrecker) { this.wrecker = new Wrecker(model, veh, rig); this.wrecker.update(0, true); }
     // what is new on it, and how that is shown
     const e = engineOf(rig, gearIds), had = this.shop.key, eng = this.shop.engine(e), tyre = [veh.r.toFixed(3), veh.tread && veh.tread.id, gear.has("beadlock-wheels"), gear.has("portal-axels")].join(), now = performance.now() / 1000, quiet = still();
-    if (fresh || !had) { this.fx = {}; this.roll = null; this.z = this._home() + ((had || this.coming) && !quiet && this.at === "lot" && !this.wing ? ROLL_IN : 0); this.air = this.wing && !quiet ? DROP : 0; this.shop.back(!!rig.more && !this.big); this._tone(); }      // the first rig is already there; the next is driven out of the shop
+    if (fresh || !had) { this.fx = {}; this.roll = null; this.z = this._home() + ((had || this.coming) && !quiet && this.at === "lot" && !this.wing ? ROLL_IN : 0); this.air = this.wing && !quiet ? DROP : 0; this.shop.back(rig.tab !== "offroad" && !this.big); this._tone(); }      // the first rig is already there; the next is driven out of the shop
     else if (quiet) this.fx = {};
     else { if (tyre !== this.tyre) this.fx.wheels = now; else if (!eng) this.fx.settle = now; if (eng) { this.fx.engine = now; this.fx.part = eng === "part"; } }
     this.tyre = tyre; this.moved = this.dirty = true;
