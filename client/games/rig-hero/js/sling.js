@@ -19,9 +19,12 @@ export function plant(veh,on) {
   const light=veh.light ||= {mass:veh.mass,Iy:veh.Iy},k=on?PLANTED/light.mass:1;
   veh.mass=light.mass*k;veh.inv=1/veh.mass;veh.Iy=light.Iy*k;
 }
+// What he has hold of belongs to the place he is in: not carried over when it is drawn again (js/same-spot.js).
+const LEAVE=new Set(["sites","wall","web","held","seek","ride","vault","haul","loose","targets","theirs","fresh"]);
 export class Slinger {
+  get leave() { return LEAVE; }
   constructor(veh) {
-    this.veh = veh;
+    this.veh = veh; this.fresh = true;
     this.thrown = [false,false]; this.run = [0,0]; this.vb = [0,0]; this.slide = [0,0];
     this.reset();
   }
@@ -33,7 +36,7 @@ export class Slinger {
     // On a roof: how well he still holds (1 to 0), and how long before he can board again after being thrown off.
     this.grip=1;this.shaken=this.rip=0;
     // haul: the car he is swinging round him. loose: the one he just let go of. brace: feet planted.
-    this.haul=this.loose=null;this.brace=false;if(this.veh.light)plant(this.veh,false);
+    this.haul=this.loose=this.hold=null;this.brace=false;if(this.veh.light)plant(this.veh,false);
     this.events = []; this.web = [null,null]; this.wall = null; this.gap=GRIP; this.charge = 0;
     this.free=0; this.held=[0,0]; this.seek=[false,false]; this.pressure=[0,0]; this.pushOff=0; this.dodging=false; this.lock=0; this.wait=0; this.burst=0; this.scan=0; this.buffer=0;
   }
@@ -127,6 +130,15 @@ export class Slinger {
       if(below && below.deck(p[0],p[2])<p[1]-.5){p[1]=below.deck(p[0],p[2])+b.cgH;this.wall=null;this.ground=true;this.free=.25;}
       else if(p[1]<=b.world.height(p[0],p[2])+b.cgH || p[1]<e.block.bottom){this.wall=null;this.free=.25;}
     }
+  }
+  // Put back on a wall he was on when the place was drawn again: the same wall, built anew.
+  regrip() {
+    const S=this.sites,{p}=this.veh,[x,z]=this.hold;this.hold=null;S.refresh(p);
+    for(const b of S.blocks||[])if(p[0]>b.x0-2 && p[0]<b.x1+2 && p[2]>b.z0-2 && p[2]<b.z1+2){
+      const to=this.across(b,-x,-z,p[1]-.85,p[1]+.75);
+      if(to){this.wall=to;this.gap=to.gap;return;}
+    }
+    this.wall=this.cliff()||null;
   }
   // The wall next door that carries on in the same line, as in a row of houses.
   onward(e,sign,lo,hi) {
@@ -401,8 +413,10 @@ export class Slinger {
       if(this.web.some(w=>w?.lift && w.age>.3))v[1]=max(v[1],climb(max(.18,u.pitch??.18))+5);
       this.web.fill(null);this.charge=this.wait=0;this.emit("snap",.2);}
     this.vault=null;
+    if(this.fresh && this.sites){this.fresh=false;if(this.hold)this.regrip();}
+    if(!this.wall)this.hold=null;
     if(this.ride && this.rideStep(h,u,dx,dz))return;
-    if(this.wall){this.ground=false;this.grace=0;for(const w of b.wheels){w.c=0;w.contact=false;w.roll=this.phase;}this.crawl(h,x,y);this.face(this.wall?atan2(-this.wall.nx,this.wall.nz):this.yaw,h);return;}
+    if(this.wall){this.ground=false;this.grace=0;for(const w of b.wheels){w.c=0;w.contact=false;w.roll=this.phase;}this.crawl(h,x,y);this.face(this.wall?atan2(-this.wall.nx,this.wall.nz):this.yaw,h);this.hold=this.wall?[this.wall.nx,this.wall.nz]:null;return;}
     if (this.buffer > 0 && this.grace > 0) {
       v[1] = 10; this.buffer = this.grace = 0; this.ground = false; this.emit("jump");
     }
