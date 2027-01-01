@@ -47,17 +47,18 @@ export function warmRig(rig) {
 // `kit`: what the rigs of one drive share (`shareKit`). Each used to bring its own copy of the same studio probe, 14 MB of a
 // phone's memory a rig, and six armed rigs in the pit is six of them.
 export const shareKit = () => ({ probe: null, dispose() { if (this.probe) this.probe.then((t) => t && t.dispose()); this.probe = null; } });
-export async function loadRig(rig, { empty = false, showroom = false, low = false, kit = null } = {}) {
+// `menu`: the light model of a car that keeps yours company in a menu (js/co-stars.js), lit by the place it stands in.
+export async function loadRig(rig, { empty = false, showroom = false, low = false, kit = null, menu = false } = {}) {
   if (rig.slinger) return {low};
-  const hero = isHero(rig);
+  const hero = menu || isHero(rig);
   // the model, its decoder and the probe are asked for together
   // The parked garage has no distance switch. On High, load the Bronco's
   // close mesh directly and retain the normal file as a network fallback.
-  const modelFile = showroom && empty && rig.id === "ford-bronco"
+  const modelFile = menu ? file(new URL("../models/" + rig.id + "-menu.glb", import.meta.url)) : showroom && empty && rig.id === "ford-bronco"
     ? file(new URL("../models/ford-bronco-close.glb", import.meta.url)).catch(() => file(rigUrl(rig)))
     : file(rigUrl(rig));
   const dataP = modelFile.catch((e) => { if (e.lost) throw e; throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
-  const probeP = !hero ? null : kit ? (kit.probe ||= loadProbe(rig.id).catch(() => (kit.probe = null))) : loadProbe(rig.id).catch(() => null);
+  const probeP = !hero || menu ? null : kit ? (kit.probe ||= loadProbe(rig.id).catch(() => (kit.probe = null))) : loadProbe(rig.id).catch(() => null);
   const driverP = empty || rig.morph ? null : loadDriver(rig);
   const loader = new GLTFLoader();
   if (hero) {
@@ -70,7 +71,7 @@ export async function loadRig(rig, { empty = false, showroom = false, low = fals
   ]);
   const { scene } = sceneData;
   scene.userData.driver = await driverP; slideSeat(rig.id, scene.getObjectByName("Body"));
-  if (rig.beast) scene.userData.low = low; else if (low && !detailedIds.has(rig.id)) await lighten(scene).catch((e) => console.warn("Rig not thinned", e));
+  if (rig.beast) scene.userData.low = low; else if (low && !menu && !detailedIds.has(rig.id)) await lighten(scene).catch((e) => console.warn("Rig not thinned", e));
   if (probe) {
     if (!kit) scene.userData.probe = probe;      // (a shared one goes with the drive, not with this rig)
     scene.traverse((mesh) => {
