@@ -7,7 +7,7 @@ import { btn, el, icon } from "./menu-parts.js";
 import { fmtTime } from "./hud.js";
 import { bigOf, bigSetup, have, missing, NEED, PREP, prepared, prepOf, ready } from "./heist-big.js";
 import { CALLS } from "./heist-calls.js";
-import { mostBig, GADGETS, jobOf, JOBS, learned, LEVEL_PAY, mostOf, QUILL, remember, TRICKS } from "./heist-jobs.js";
+import { mostBig, GADGETS, jobOf, JOBS, learned, LEVEL_PAY, mostOf, QUILL, remember, TRICKS, WAYS, waySaid } from "./heist-jobs.js";
 import { AWAY_JOBS, bail, bailOf, cash, crewCut, crewSave, cutOf, hire, member, nerve, ofRole, PEOPLE, record, ROLES, SEATS_N, settle, skill, TIERS } from "./heist-crew.js";
 import { DOORS, layout } from "./heist-ways.js";
 import { townRoads } from "./heist-core.js";
@@ -28,7 +28,7 @@ export function heistSave(app) {
   const obj = k => { if (!H[k] || typeof H[k] !== "object" || Array.isArray(H[k])) H[k] = {}; };
   if (!POLICE_LEVELS[H.level]) H.level = "medium"; if (!CITIES[H.city]) H.city = "k20"; if (!JOBS[H.job]) H.job = "bank"; if (!GADGETS[H.gadget]) H.gadget = "smoke"; crewSave(H); obj("best"); obj("habits"); prepOf(H); if (H.job !== "bank") H.big = false; obj("plan"); if (!(H.seed > 0)) H.seed = fresh(); if (!(H.total >= 0)) H.total = 0;
   for (const c of Object.keys(CITIES)) if (H.best[c]) { H.best[c + ":bank"] = H.best[c]; delete H.best[c]; }      // (kept by city alone, before there were jobs)
-  const P = H.plan; if (!(P.door >= 0 && P.door < 3)) P.door = 1; if (!(P.exit >= 0 && P.exit < 3)) P.exit = 0; if (!(P.swap >= 0 && P.swap < 4)) P.swap = -1; if (!RIG[P.second] || RIG[P.second].off) P.second = ""; return H;
+  const P = H.plan; if (!(P.door >= 0 && P.door < 3)) P.door = 1; if (!(P.exit >= 0 && P.exit < 3)) P.exit = 0; if (!WAYS[P.way]) P.way = "quiet"; if (!(P.swap >= 0 && P.swap < 4)) P.swap = -1; if (!RIG[P.second] || RIG[P.second].off) P.second = ""; return H;
 }
 // The job as it is called and paid where it is planned: the big score is the bank's, with more to it
 export const planned = H => { const B = bigSetup(H), j = jobOf(H.job); return B ? { ...j, ...bigOf(B.city), big: true, pay: mostBig(H.level, B.have, H.city), best: H.best[H.city + ":bank:big"] } : { ...j, pay: mostOf(j.id, H.level, H.city), best: H.best[H.city + ":" + j.id] }; };
@@ -37,7 +37,7 @@ export function bigParts(app, go) {
   const H = heistSave(app), box = el("ul", "big-parts"); for (const [id, p] of Object.entries(PREP)) { const on = !!prepOf(H)[id], r = el("li", on ? "on" : ""), t = el("span"); t.append(el("b", null, p.name[0].toUpperCase() + p.name.slice(1)), el("small", null, on ? p.gives : "From " + JOBS[id].name[0].toLowerCase() + JOBS[id].name.slice(1))); r.append(icon(JOBS[id].icon), t); if (!on) r.append(btn("Do it", "key-small", () => go(id))); box.append(r); } return box;
 }
 export const bigLine = H => { const n = have(H).length; return ready(H) ? n === 4 ? "Everything is ready" : "Ready. One more would help" : n ? n + " of " + NEED + " pieces together" : "Three smaller jobs first"; };
-export function heistSetup(app) { const H = heistSave(app), back = app._heistBack || null; app._heistBack = null; return { level: H.level, cops: H.room === "cops", job: H.job, big: bigSetup(H), gadget: H.gadget, crew: H.crew.map(id => member(H, id)), plan: { ...H.plan, second: back && back.second || (H.plan.swap >= 0 ? H.plan.second : "") }, seed: H.seed, habits: H.habits, back }; }
+export function heistSetup(app) { const H = heistSave(app), back = app._heistBack || null; app._heistBack = null; return { level: H.level, cops: H.room === "cops", job: H.job, big: bigSetup(H), gadget: H.gadget, crew: H.crew.map(id => member(H, id)), plan: { ...H.plan, exit: back && back.chase.exit >= 0 ? back.chase.exit : H.plan.exit, second: back && back.second || (H.plan.swap >= 0 ? H.plan.second : "") }, seed: H.seed, habits: H.habits, back }; }
 // Changing rigs in the middle of it: the city again with the other rig, and the job goes on where it was
 export function heistSwap(app, rig, back) { app._heistBack = back; app.mode = "chase"; app.drive(app.game.trailId, rig); }
 export function start(app) { const H = heistSave(app); app._heistBack = null; app.mode = "chase"; if (app.seat) return app.drive(H.city); vanDoors(() => app.drive(H.city)); }
@@ -83,8 +83,8 @@ export function planScreen(app, back) {
   const map = el("div", "plan-map"), cv = el("canvas"), pins = el("div", "pins"), cap = el("p", "sub plan-say", "Rolling out the map…"); cv.setAttribute("aria-hidden", "true"); map.append(cv, pins);
   const tabs = choose("On the table", "Pick one here or on the map.", [["door", "Way in", DOORS[P.door].name], ["exit", "Getaway", "safe house " + "ABC"[P.exit]], ["swap", "Second rig", P.swap >= 0 && P.second ? RIG[P.second].name : "none"]], at, v => { app._planAt = v; again(app, show); }, "fit-plan");
   const opts = el("div", "plan-opts"), N = learned(H.habits), book = el("div", "panel notebook"); book.append(el("h3", null, QUILL + "'s notebook"), el("p", "sub", N.length ? "She has worked out that you like " + list(N.slice(0, 3).map(k => TRICKS[k].name)) + ". When the heat is up she will be ready for it, so try something else. What you stop doing, she forgets." : "Nothing about you in it yet. She writes down how you get away, and has an answer to what you do most."));
-  const gad = choose("Gadget", GADGETS[H.gadget].note, Object.values(GADGETS).map(g => [g.id, g.id === "jammer" ? "Jammer" : g.name, g.small]), H.gadget, v => { H.gadget = v; again(app, show); }, "fit-many"), crew = seats(app, role => crewScreen(app, role, () => planScreen(app, back)));
-  app.show(withTable(head(app, "Planning table", j.name + ", " + CITIES[H.city].name + ".", goBack), app, "plan"), (() => { const w = el("div", "plan"), side = el("div"); side.append(tabs, opts); w.append(map, side); return w; })(), cap, crew, gad, book, foot(app, btn("Change the job", "", () => jobScreen(app)))).classList.add("heist-screen");
+  const gad = choose("Gadget", GADGETS[H.gadget].note, Object.values(GADGETS).map(g => [g.id, g.id === "jammer" ? "Jammer" : g.name, g.small]), H.gadget, v => { H.gadget = v; again(app, show); }, "fit-many"), how = choose("How", waySaid(P.way, H.job), Object.entries(WAYS).map(([k, w]) => [k, w.name, k === "quiet" ? "slow and careful" : "quick and hot"]), P.way, v => { P.way = v; again(app, show); }), crew = seats(app, role => crewScreen(app, role, () => planScreen(app, back)));
+  app.show(withTable(head(app, "Planning table", j.name + ", " + CITIES[H.city].name + ".", goBack), app, "plan"), (() => { const w = el("div", "plan"), side = el("div"); side.append(tabs, opts); w.append(map, side); return w; })(), cap, how, crew, gad, book, foot(app, btn("Change the job", "", () => jobScreen(app)))).classList.add("heist-screen");
   town(H.city).then(T => { if (!map.isConnected) return; const L = layout(T.roads, T.sights, H.job, H.seed); draw(app, L, T, { map, cv, pins, cap, opts, at, H, P, again: () => again(app, show) }); }).catch(e => { console.error(e); cap.textContent = "The map did not load. You can still start the job."; });
 }
 export const list = L => L.length < 2 ? L.join("") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1];
