@@ -1,7 +1,7 @@
 // The sixteen rigs of Mud, Steel, and Glory, with the numbers the driving model needs.
 // Same ids, names and paint as client/games/mud-steel-glory/js/data.js + rigs.js.
 // After them come rigs that are only in this game (Matt asked for them, 2026-12-23): the Ineos Grenadier and the
-// Tumbler from the Dark Knight films. `art: true` means the garage picture is this game's own (art/rigs/<id>.webp).
+// Tumbler from the Dark Knight films. Every rig's picture is art/rigs/<id>.webp, taken by tools/rig-hero/cards.mjs (`art: true` on a row is from before that and does nothing).
 //   mass kg · wb wheelbase m · track m · tire diameter in · tq wheel torque in first gear, high range, N·m
 //   kw peak power · low low-range ratio · travel suspension travel m · clr ground clearance m · steer max wheel angle deg
 //   (mass, kw and clr are overwritten from the published figures in SPEC below)
@@ -243,39 +243,42 @@ for (const r of RIGS) r.ax = AXLES[r.id] || "ii";      // (a tank has torsion ba
 // Engines, as each rig is really powered (from memory of the makers' specifications, not a fetched sheet). They set the
 // engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
 // ("na", "turbo", "twin"), fuel ("petrol", "carb" for a carburettor, "diesel"), idle and redline rpm.
+// hpAt: the rpm the published horsepower is made at, where that is well short of the redline; without it the curve peaks wherever the
+// two published figures put it, mostly at the redline. All checked against published spec listings 2026-12-31, but for the Unimog's: its
+// sheets give no rpm for the power, so 2,200 is from memory. (Bronco Raptor: 5,750 in one listing, 5,650 in another.)
 // lay: "v8" cross-plane (the burble), "v6", "i4", "i5", "i6", "ev".
 export const ENGINES = {
   "willys-mb":        { name: "2.2 L flathead four, carburettor", lay: "i4", air: "na", fuel: "carb", idle: 600, red: 3900 },
-  "toyota-fj40":      { name: "4.2 L straight six, carburettor", lay: "i6", air: "na", fuel: "carb", idle: 600, red: 4000 },
-  "chevy-k5":         { name: "5.7 L small-block V8, carburettor", lay: "v8", air: "na", fuel: "carb", idle: 650, red: 4800 },
+  "toyota-fj40":      { name: "4.2 L straight six, carburettor", lay: "i6", air: "na", fuel: "carb", idle: 600, red: 4000, hpAt: 3600 },
+  "chevy-k5":         { name: "5.7 L small-block V8, carburettor", lay: "v8", air: "na", fuel: "carb", idle: 650, red: 4800, hpAt: 3800 },
   "defender-classic": { name: "2.5 L five-cylinder turbo diesel", lay: "i5", air: "turbo", fuel: "diesel", idle: 750, red: 4300 },
-  "toyota-older":     { name: "4.5 L straight six", lay: "i6", air: "na", fuel: "petrol", idle: 650, red: 5200 },
+  "toyota-older":     { name: "4.5 L straight six", lay: "i6", air: "na", fuel: "petrol", idle: 650, red: 5200, hpAt: 4600 },
   "humvee":           { name: "6.5 L V8 turbo diesel", lay: "v8", air: "turbo", fuel: "diesel", idle: 650, red: 3600 },
   "jeep-wrangler-jl": { name: "6.4 L HEMI V8", lay: "v8", air: "na", fuel: "petrol", idle: 650, red: 6200, pops: true },
-  "ford-bronco":      { name: "3.0 L twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 700, red: 6200 },
-  "toyota-trd-pro":   { name: "2.4 L turbo four hybrid", lay: "i4", air: "turbo", fuel: "petrol", idle: 750, red: 6000 },
-  "lexus-gx":         { name: "3.4 L twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 650, red: 6000 },
+  "ford-bronco":      { name: "3.0 L twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 700, red: 6200, hpAt: 5750 },
+  "toyota-trd-pro":   { name: "2.4 L turbo four hybrid", lay: "i4", air: "turbo", fuel: "petrol", idle: 750, red: 6000, hpAt: 6000 },
+  "lexus-gx":         { name: "3.4 L twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 650, red: 6000, hpAt: 4800 },
   "suzuki-jimny":     { name: "1.5 L four", lay: "i4", air: "na", fuel: "petrol", idle: 800, red: 6300 },
-  "mercedes-g-class": { name: "4.0 L twin-turbo V8", lay: "v8", air: "twin", fuel: "petrol", idle: 650, red: 6800, pops: true },
-  "defender-new":     { name: "4.4 L twin-turbo V8", lay: "v8", air: "twin", fuel: "petrol", idle: 650, red: 6700, pops: true },
+  "mercedes-g-class": { name: "4.0 L twin-turbo V8", lay: "v8", air: "twin", fuel: "petrol", idle: 650, red: 6800, hpAt: 6000, pops: true },
+  "defender-new":     { name: "4.4 L twin-turbo V8", lay: "v8", air: "twin", fuel: "petrol", idle: 650, red: 6700, hpAt: 6000, pops: true },
   "rivian-r1t":       { name: "four electric motors", lay: "ev" },
   "gmc-hummer-ev":    { name: "three electric motors", lay: "ev" },
   "cybertruck":       { name: "three electric motors", lay: "ev" },
-  "ineos-grenadier":  { name: "3.0 L turbo straight six", lay: "i6", air: "turbo", fuel: "petrol", idle: 650, red: 6500 },
-  "ford-ranger-raptor": { name: "3.0 L EcoBoost twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 700, red: 6500, pops: true },
-  "ford-f150-raptor-r": { name: "5.2 L supercharged Predator V8", lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 7000, pops: true, blower: true },
+  "ineos-grenadier":  { name: "3.0 L turbo straight six", lay: "i6", air: "turbo", fuel: "petrol", idle: 650, red: 6500, hpAt: 4750 },
+  "ford-ranger-raptor": { name: "3.0 L EcoBoost twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 700, red: 6500, hpAt: 5750, pops: true },
+  "ford-f150-raptor-r": { name: "5.2 L supercharged Predator V8", lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 7000, hpAt: 6650, pops: true, blower: true },
   "toyota-supra-mk4": { name: "3.0 L Toyota 2JZ-GTE straight six, built, one big turbo", lay: "i6", air: "turbo", fuel: "petrol", idle: 950, red: 8200, pops: true },
   "cherry-bomb":      { name: "5.9 L pushrod V8 on open pipes", lay: "v8", air: "na", fuel: "petrol", idle: 900, red: 9000, pops: true },
   "tumbler":          { name: "5.7 L V8", lay: "v8", air: "na", fuel: "petrol", idle: 750, red: 6400, pops: true, jet: true },
-  "aston-db5":        { name: "4.0 L straight six, triple carburettors", lay: "i6", air: "na", fuel: "carb", idle: 750, red: 5800 },
+  "aston-db5":        { name: "4.0 L straight six, triple carburettors", lay: "i6", air: "na", fuel: "carb", idle: 750, red: 5800, hpAt: 5500 },
   "hitch":            { name: "7.4 L big-block V8, carburettor", lay: "v8", air: "na", fuel: "carb", idle: 600, red: 4400 },
-  "unimog":           { name: "5.1 L OM 934 turbodiesel four", lay: "i4", air: "turbo", fuel: "diesel", idle: 650, red: 2600 },
-  "dune-buggy":       { name: "6.2 L LS3 V8 on open headers", lay: "v8", air: "na", fuel: "petrol", idle: 850, red: 6600 },
+  "unimog":           { name: "5.1 L OM 934 turbodiesel four", lay: "i4", air: "turbo", fuel: "diesel", idle: 650, red: 2600, hpAt: 2200 },
+  "dune-buggy":       { name: "6.2 L LS3 V8 on open headers", lay: "v8", air: "na", fuel: "petrol", idle: 850, red: 6600, hpAt: 5900 },
   "audi-quattro-s1":  { name: "2.1 L turbo five", lay: "i5", air: "turbo", fuel: "petrol", idle: 1100, red: 8000 },
   "lancia-delta-s4":  { name: "1.8 L four with a supercharger and a turbo", lay: "i4", air: "turbo", fuel: "petrol", idle: 1100, red: 8400, blower: true },
   "red-bull-rb1":     { name: "3.0 L Cosworth TJ2005 V10", lay: "v10", air: "na", fuel: "petrol", idle: 4000, red: 19000 },
-  "porsche-gt3-rs":   { name: "4.0 L flat six", lay: "f6", air: "na", fuel: "petrol", idle: 900, red: 9000 },
-  "corvette-zr1x":    { name: "5.5 L twin-turbo flat-plane V8 and a front motor", lay: "v8f", air: "turbo", fuel: "petrol", idle: 800, red: 8000 },
+  "porsche-gt3-rs":   { name: "4.0 L flat six", lay: "f6", air: "na", fuel: "petrol", idle: 900, red: 9000, hpAt: 8500 },
+  "corvette-zr1x":    { name: "5.5 L twin-turbo flat-plane V8 and a front motor", lay: "v8f", air: "turbo", fuel: "petrol", idle: 800, red: 8000, hpAt: 7000 },
   "delorean":         { name: "2.85 L PRV V6 and a flux capacitor", lay: "v6", air: "na", fuel: "petrol", idle: 800, red: 6500 },
   "grave-digger":     { name: "8.8 L (540 cu in) supercharged Merlin V8 on methanol", lay: "v8", air: "na", fuel: "petrol", idle: 1100, red: 8000, blower: true },
   "m1-abrams":        { name: "Honeywell AGT1500 gas turbine", lay: "turbine", air: "na", fuel: "jet", idle: 900, red: 3000 },
@@ -300,11 +303,11 @@ ENGINES["chevy-c10"] = { ...ENGINES["jeep-wrangler-jl"], voice: "jeep-wrangler-j
 // `box`: the gearbox that comes with it (kind, gears, its ratios and the gear that tops out, see js/gearbox.js: NV5600, ZF 8HP,
 // AMG Speedshift 9G, a close rally six, Tremec TR-9070, a close F1 seven, Getrag V160): a swap brings its own box, as the owner asked.
 export const SWAPS = [
-  { id: "cummins", box: ["manual", 6, [5.63, 3.38, 2.04, 1.39, 1, 0.73]], short: "Cummins", name: "5.9 L Cummins turbo diesel straight six", hp: 325, lbft: 610, lay: "i6", air: "turbo", fuel: "diesel", idle: 750, red: 3400 },
+  { id: "cummins", box: ["manual", 6, [5.63, 3.38, 2.04, 1.39, 1, 0.73]], short: "Cummins", name: "5.9 L Cummins turbo diesel straight six", hp: 325, lbft: 610, lay: "i6", air: "turbo", fuel: "diesel", idle: 750, red: 3400, hpAt: 2900 },
   { id: "hemi-392", box: ["auto", 8, [4.714, 3.143, 2.106, 1.667, 1.285, 1, 0.839, 0.667]], short: "392 HEMI", name: "6.4 L 392 HEMI V8", hp: 470, lbft: 470, own: "jeep-wrangler-jl", voice: "jeep-wrangler-jl", lay: "v8", air: "na", fuel: "petrol", idle: 650, red: 6200, pops: true },
-  { id: "amg-63", box: ["auto", 9, [5.35, 3.24, 2.25, 1.64, 1.21, 1, 0.87, 0.72, 0.6]], short: "AMG 63", name: "AMG 63: 4.0 L twin-turbo V8 (the M177, as in the G 63)", hp: 577, lbft: 627, own: "mercedes-g-class", voice: "mercedes-g-class", lay: "v8", air: "twin", fuel: "petrol", idle: 650, red: 6800, pops: true },      // (the id is from when this was the 6.2 L M156: saved builds keep it)
+  { id: "amg-63", box: ["auto", 9, [5.35, 3.24, 2.25, 1.64, 1.21, 1, 0.87, 0.72, 0.6]], short: "AMG 63", name: "AMG 63: 4.0 L twin-turbo V8 (the M177, as in the G 63)", hp: 577, lbft: 627, own: "mercedes-g-class", voice: "mercedes-g-class", lay: "v8", air: "twin", fuel: "petrol", idle: 650, red: 6800, hpAt: 6000, pops: true },      // (the id is from when this was the 6.2 L M156: saved builds keep it)
   { id: "audi-i5", box: ["manual", 6, [3.5, 2.25, 1.68, 1.32, 1.07, 0.89], 6], short: "Quattro I5", name: "2.1 L Audi Sport Quattro turbo five", hp: 540, lbft: 435, own: "audi-quattro-s1", voice: "audi-quattro-s1", lay: "i5", air: "turbo", fuel: "petrol", idle: 1100, red: 8000 },
-  { id: "predator", box: ["dct", 7, [3.25, 2.23, 1.61, 1.24, 1, 0.8, 0.63]], short: "Predator", name: "5.2 L Ford Predator supercharged V8 (Shelby GT500)", hp: 760, lbft: 625, lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 750, red: 7500, pops: true },
+  { id: "predator", box: ["dct", 7, [3.25, 2.23, 1.61, 1.24, 1, 0.8, 0.63]], short: "Predator", name: "5.2 L Ford Predator supercharged V8 (Shelby GT500)", hp: 760, lbft: 625, lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 750, red: 7500, hpAt: 7300, pops: true },
   { id: "cosworth-v10", box: ["seq", 7, [2.85, 2.23, 1.83, 1.55, 1.35, 1.2, 1.09], 7], short: "F1 V10", name: "3.0 L Cosworth TJ2005 V10", hp: 915, lbft: 280, own: "red-bull-rb1", voice: "red-bull-rb1", lay: "v10", air: "na", fuel: "petrol", idle: 4000, red: 19000 },
   { id: "2jz", box: ["manual", 6, [3.827, 2.36, 1.685, 1.312, 1, 0.793]], short: "2JZ", name: "3.0 L Toyota 2JZ-GTE straight six, built, one big turbo (Supra)", hp: 1000, lbft: 800, own: "toyota-supra-mk4", voice: "toyota-supra-mk4", lay: "i6", air: "turbo", fuel: "petrol", idle: 950, red: 8200, pops: true },
   { id: "tesla-roadster", short: "Roadster", name: "Tesla Roadster motors (1 MW)", hp: 1341, lbft: 1033, own: "tesla-roadster", voice: "tesla-roadster", lay: "ev" }      // the same figures as the Roadster rig (SPEC)
@@ -366,14 +369,14 @@ export function indOf(gearIds) {
 export function engineOf(rig, gearIds) {
   const in_ = (id) => !!gearIds && (gearIds.has ? gearIds.has(id) : gearIds.indexOf(id) >= 0);
   const stock = ENGINES[rig.id] || ENGINES["jeep-wrangler-jl"], sw = swapOf(rig, gearIds);
-  const base = sw ? { name: sw.name, lay: sw.lay, air: sw.air, fuel: sw.fuel, idle: sw.idle, red: sw.red, pops: sw.pops, blower: sw.blower, voice: sw.voice || sw.id, box: sw.box, jet: stock.jet } : stock;
+  const base = sw ? { name: sw.name, lay: sw.lay, air: sw.air, fuel: sw.fuel, idle: sw.idle, red: sw.red, hpAt: sw.hpAt, pops: sw.pops, blower: sw.blower, voice: sw.voice || sw.id, box: sw.box, jet: stock.jet } : stock;
   const ev = base.lay === "ev", jet = in_("afterburner") && !rig.pod, hp0 = sw ? sw.hp : rig.hp, lb0 = sw ? sw.lbft : rig.lbft;
   const tn = ev ? 0 : tuneOf(gearIds), T = TUNES[tn], s0 = stockInd(base), ind = ev ? s0 : indOf(gearIds) || s0, A = IND_BY_ID[s0], B = IND_BY_ID[ind], mod = tn > 0 || ind !== s0;
   // back to the engine with no boost, add the stage, then the induction picked
   const hpN = hp0 / A.hp, lbN = lb0 / A.tq, hp = mod ? Math.round((hpN + T.hp) * B.hp) : hp0, lbft = mod ? Math.round(lbN * (1 + T.tq * T.hp / hpN) * B.tq) : lb0;
   const add = []; if (tn) add.push(T.short.toLowerCase()); if (ind !== s0) add.push(B.name.toLowerCase());
   return Object.assign({ id: rig.id + (sw ? "+" + sw.id : "") + (tn ? "+t" + tn : "") + (ind !== s0 ? "+i" + ind : "") + (jet ? "+jet" : ""), swap: sw ? sw.id : "", tune: tn, ind, ind0: s0, mod, hp, lbft }, base,
-    mod ? { name: base.name + ", " + add.join(", ") } : null, ind !== s0 ? { air: ind === "turbo" || ind === "twin" ? ind : "na", blower: ind === "sc" } : null, tn >= 2 ? { pops: true } : null, jet ? { jet: true } : null);
+    mod ? { name: base.name + ", " + add.join(", ") } : null, ind !== s0 ? { air: ind === "turbo" || ind === "twin" ? ind : "na", blower: ind === "sc" } : null, tn >= 2 ? { pops: true } : null, tn === 3 && base.hpAt ? { hpAt: Math.min(base.red, Math.round(base.hpAt * 1.06)) } : null, jet ? { jet: true } : null);
 }
 // The Batpod: not a rig to pick. It is what the Tumbler's driver rides away on after Eject (game.js ejectPod). Its
 // figures are estimates: the film bike's size, a motorcycle engine, and the Tumbler's own front tyres.
@@ -385,10 +388,23 @@ ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petro
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
   "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "t-rex", "utahraptor", "hippo", "crocodile", "bulldozer", "excavator", "apache", "kestrel"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
-// The owner's rule: the garage's main list is the off-road rigs. Every other vehicle added since (film cars, track cars)
-// sits under "More", so it is there when looked for and out of the way otherwise. The Grenadier stays in the main list.
-export const MORE = ["chevy-c10", "cherry-bomb", "hitch", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "m1-abrams", "ibex-walker", "t-rex", "utahraptor", "hippo", "crocodile", "bulldozer", "excavator", "apache", "kestrel"];
-for (const r of RIGS) r.more = MORE.indexOf(r.id) >= 0;
+// The garage's five tabs (the owner, 2026-12-31: a better way than off-roaders and "everything else being in more"). `tone` colours
+// the tab and the backdrop of its rigs' pictures (tools/rig-hero/cards.mjs). A rig is put in one here, or by `tab: "<id>"` on
+// its own row; one that says nothing goes by what it is.
+export const TABS = [
+  { id: "offroad", name: "Off-road", tone: "#7f9a55" },
+  { id: "street", name: "Race and street", tone: "#c0503c" },
+  { id: "gadget", name: "Gadget cars", tone: "#4b8fb8" },
+  { id: "heavy", name: "Heavy machines", tone: "#c98a2b" },
+  { id: "hero", name: "Heroes and beasts", tone: "#8f6bc0" }
+];
+const IN_TAB = {
+  street: ["toyota-supra-mk4", "chevy-c10", "porsche-gt3-rs", "corvette-zr1x", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1"],
+  gadget: ["tumbler", "aston-db5", "delorean", "tesla-roadster", "cherry-bomb", "hitch"],
+  heavy: ["m1-abrams", "apache", "ibex-walker", "bulldozer", "excavator", "grave-digger"],
+  hero: ["kestrel"]
+};
+for (const r of RIGS) r.tab = r.tab || Object.keys(IN_TAB).find(t => IN_TAB[t].includes(r.id)) || (r.slinger ? "hero" : r.tracks ? "heavy" : "offroad");
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
 
