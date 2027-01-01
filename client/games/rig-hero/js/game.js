@@ -1386,7 +1386,8 @@ export class Game {
       // in the derby's small pit the camera stays inside the wall: it comes in and keeps its height, never into the seats. (Before the ground is
       // looked at: that goes up past the wall, and with a rig backed up to it the view was thrown 10 m up, looking down at the bonnet.)
       const wx = tx, wy = ty, wz = tz, tight = S && S.armed; let near = 1;
-      if (this.derby) { let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > (this.flies && v.tracks.clear > 2 ? 4 : -0.4)) u -= 0.02;      // (from up there it may stand over the wall)
+      if (this.derby) { const gate = this.derby.yard && this.derby.yard.id === "coliseum";      // (its two gates stand out from the wall, and a low view of a horse was inside the stone over one)
+        let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > (this.flies && v.tracks.clear > 2 ? 4 : gate && Math.abs(p[2] + (tz - p[2]) * u) < 6.5 ? -1.35 : -0.4)) u -= 0.02;      // (from up there it may stand over the wall)
         if (u < 1) { near = u; ty += (1 - u) * dist * 0.2; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; } }
       // keep the ground from getting between the camera and the rig
       let lift = 0;
