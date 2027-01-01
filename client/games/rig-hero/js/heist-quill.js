@@ -3,7 +3,7 @@
 //    she is waiting. While you talk she hears where you are, so the heat does not go down.
 //  - She has noticed the streets you keep driving, and waits in one of them with a roadblock. Another way round, and it was for nothing.
 //  - For the big score she comes herself, in her own car. Put it out of action, or get away in spite of it: then she is beaten, her notebook goes in the
-//    bin and for three jobs nobody is ready for you.
+//    bin and for three jobs nobody is ready for you, a big score in another city included.
 // Alone only: in a room (js/heist-net.js) she still has her notebook on whoever drives, and nothing else. No pictures here.
 import { learned, QUILL, TRICKS } from "./heist-jobs.js";
 
@@ -17,10 +17,10 @@ export const fileOf = (H, city) => { const Q = quillOf(H); return { away: Q.away
 export const watches = (H, city) => !quillOf(H).rest && fileOf(H, city).places.length > 0;
 // After a job that counts. Returns what to say about it, or "".
 export function quillAfter(H, R, city, won) {
-  const Q = quillOf(H); if (Q.rest > 0) Q.rest--;
+  const Q = quillOf(H), off = Q.rest > 0; if (off) Q.rest--;
   if (!won) { Q.got++; return Q.rest ? "" : QUILL + ": \"" + ["Told you so.", "Same time next week?", "I will keep the cuffs warm."][Q.got % 3] + "\""; }
-  if (R.big) { Q.beat++; Q.away = 0; Q.rest = REST; Q.roads = {}; H.habits = {}; return QUILL + (R.quillOut ? " walked home, and her notebook is in the bin." : " came herself and still lost you. Her notebook is in the bin.") + " Nobody is ready for you for the next three jobs."; }
-  Q.away++; const was = Q.roads[city] || {}, now = {}; for (const k in was) { const n = Math.round(was[k] * 70) / 100; if (n >= 0.3) now[k] = n; } for (const k of R.trod || []) now[k] = Math.round(((now[k] || 0) + 1) * 100) / 100; Q.roads[city] = Object.fromEntries(Object.entries(now).sort((a, b) => b[1] - a[1]).slice(0, 160)); return "";
+  if (R.big && !off) { Q.beat++; Q.away = 0; Q.rest = REST; Q.roads = {}; H.habits = {}; return QUILL + (R.quillOut ? " walked home, and her notebook is in the bin." : " came herself and still lost you. Her notebook is in the bin.") + " Nobody is ready for you for the next three jobs."; }
+  Q.away++; const was = Q.roads[city] || {}, now = {}; for (const k in was) { const n = Math.round(was[k] * 70) / 100; if (n >= 0.3) now[k] = n; } for (const k of R.trod || []) now[k] = Math.round(((now[k] || 0) + 1) * 100) / 100; Q.roads[city] = Object.fromEntries(Object.entries(now).sort((a, b) => b[1] - a[1]).slice(0, 160)); return R.big ? QUILL + " was still off the case, and read about it in the paper." : "";
 }
 
 // ---------------------------------------------------------------- on the job
@@ -49,7 +49,7 @@ export class Quill {
   get shown() { return (this.traps || []).filter(t => t.known && !t.done); }
   // ---- her own car, for the big score
   _car(dt, x, z) {
-    const c = this.c; if (!c.big || this.out) return; const q = this.car; if (q && q.wreck) { this.out = true; c.tell("quillout", q); return; } if (q && !q.out || (this.carT -= dt) > 0 || c.top < 3) return;
+    const c = this.c; if (!c.big || this.out || this.away) return; const q = this.car; if (q && q.wreck) { this.out = true; c.tell("quillout", q); return; } if (q && !q.out || (this.carT -= dt) > 0 || c.top < 3) return;
     if (!q) this.car = c.hire("quill"); this.carT = c._send(this.car, x, z) ? 9 : 0.7; if (!this.car.out && !this.came) { this.came = true; c.tell("quillcar", this.car); }
   }
   // ---- the phone
@@ -65,6 +65,6 @@ export class Quill {
   _again() { const c = this.c; if (c.wrecks >= 3) return "That is " + c.wrecks + " of my cars. They come out of my budget."; if (c.state === "search" && c.cool > 0.35 && c.cool < 0.7) return "You have gone quiet. Quiet people make mistakes."; if (c.level >= 5) return "Look up. That one is for you."; return ""; }
   talk() { const C = this.call; if (!C || !C.ask || C.on || this.slip) return false; C.on = true; C.text = "Good. I like to hear you drive. Where are you off to, then?"; this.c.tell("quilltalk", C); return true; }
   hang() { if (!this.call) return; this.call = null; this.c.tell("quillhang"); }
-  save() { return { said: [...this.said], calls: this.calls, slip: this.slip, out: this.out, came: this.came, trod: [...this.trod], done: (this.traps || []).map(t => t.done) }; }
-  load(k) { this.said = new Set(k.said); this.calls = k.calls; this.slip = k.slip; this.out = k.out; this.came = k.came; this.trod = new Set(k.trod); if (this.file) { this._lay(); this.traps.forEach((t, i) => { t.done = !!k.done[i]; }); } }
+  save() { return { said: [...this.said], calls: this.calls, slip: this.slip, out: this.out, came: this.came, trod: [...this.trod], traps: this.traps && this.traps.map(t => ({ ...t })) }; }
+  load(k) { this.said = new Set(k.said); this.calls = k.calls; this.slip = k.slip; this.out = k.out; this.came = k.came; this.trod = new Set(k.trod); if (this.file && k.traps) this.traps = k.traps.map(t => ({ ...t })); }      // (the streets she had picked, not picked again: the way home is another by now)
 }
