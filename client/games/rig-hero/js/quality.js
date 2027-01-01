@@ -74,11 +74,11 @@ export function chipName(s) {
 }
 export const WEAK_NOTE = "That is the small chip built into the processor. If this computer also has a gaming card, open Windows Settings, then System, Display, Graphics, add your browser, choose High performance, then close every browser window and start it again.";
 // What a computer starts on the first time, from the chip that draws: an older built-in chip, or none, starts on Low. Newer ones
-// (Radeon 600M and up, Iris Xe, Arc) and every card of its own hold Medium, and js/pace.js does the fine part. Nobody is put on
+// (Radeon 640M and up, Iris Xe, Arc) and every card of its own hold Medium, and js/pace.js does the fine part. Nobody is put on
 // High, and what a player has picked is never changed. A chip the browser won't name is taken for a good one.
 export function startOn(chip) {
   if (!chip || !chip.weak) return "medium";
-  return /radeon.*\b[6-9]\d0M\b|iris.* xe|\barc\b/i.test(chip.name) ? "medium" : "low";
+  return /radeon.*\b(6[4-9]|[7-9]\d)0M\b|iris.* xe|\barc\b/i.test(chip.name) ? "medium" : "low";
 }
 // What the game is open in. A game installed from a browser (its own window and icon) is still that browser: the same program,
 // graphics chip and settings. So what makes one faster does the same for the other, and Windows wants the browser's name for both.

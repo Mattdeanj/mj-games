@@ -20,6 +20,11 @@ const run = async ([name, chip, app, chips, start]) => {
   if (chip === BIG || chips === 1) assert.equal(first, "", name + ": nothing to say");
   else { assert.match(first, /Radeon 780M Graphics/, name); assert.match(first, /Add Google Chrome/, name); assert.equal(/app runs inside/.test(first), app, name); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + name + ".png" }); assert.equal(await open(), "", name + ": said once"); }
   assert.equal(await page.evaluate(() => window.__rh.settings.quality), start, name + ": what it starts on");
+  // put on Low for the small chip, then the gaming card is switched on: Medium again. Low picked by hand stays.
+  if (start === "low") {
+    const swap = async pick => { const q = await ctx.newPage(); await q.addInitScript(([chip]) => { Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }); const was = WebGL2RenderingContext.prototype.getParameter; WebGL2RenderingContext.prototype.getParameter = function (k) { return k === 0x9246 ? chip : was.call(this, k); }; }, [BIG]); await q.goto(s.url + "?hook=1"); await q.waitForFunction(() => window.__rh && window.__rh.state === "menu"); const v = await q.evaluate(p => { const a = window.__rh, was = a.settings.quality; if (p) { a.settingsSheet(); document.querySelector('[data-set="quality"] button').click(); } return was; }, pick); await q.close(); return v; };
+    await page.evaluate(() => window.__rh.persist()); assert.equal(await swap(true), "medium", name + ": the gaming card switched on later"); assert.equal(await swap(false), "low", name + ": Low picked by hand stays");
+  }
   const set = await page.evaluate(() => { const a = window.__rh; a.settingsSheet(); const tab = [...document.querySelectorAll("#sheet button")].find(b => b.textContent === "Picture"); if (tab) tab.click(); return [...document.querySelectorAll("#sheet .row, #menu .row")].map(r => r.textContent).filter(t => /^(Opened in|Graphics chip)/.test(t)); });
   assert.equal(set.length, 2, name + ": both lines in Settings, got " + set); assert.equal(/installed app/.test(set[1]), app, name);
   assert.deepEqual(errs, []); await ctx.close(); console.log(name + ": ok");
