@@ -166,6 +166,12 @@ class App {
     const gone = () => this.renderer && this.renderer.getContext().isContextLost(); if (!gone()) return true; if (this._seeing) return false; this._seeing = true; for (let i = 0; i < 30 && gone(); i++) await new Promise(r => setTimeout(r, 100)); this._seeing = false; if (!gone()) return true;
     this.openSheet(el("h2", null, "No 3D picture"), el("p", "sub", "This browser has lost its graphics chip, so trails can't load. Open the game again. If that doesn't help, close every browser window and start the browser again, and check that graphics acceleration is on in its settings."), btn("Open again", "key-amber", () => location.reload()), btn("Not now", "", () => this.closeSheet())); return false;
   }
+  // Graphics acceleration is off in the browser: the processor draws, and a menu takes the better part of a minute. Said once an opening.
+  // (A browser run by a check is always like that: navigator.webdriver.)
+  _noChip() {
+    const c = !navigator.webdriver && chipOf(this.renderer.getContext()); if (!c || !/swiftshader|llvmpipe|basic render/i.test(c.name)) return;
+    this.openSheet(el("h2", null, "Graphics acceleration is off"), el("p", "sub", "This browser draws the game without the graphics chip, so menus and trails take very long to load. Open the browser's settings, go to System, turn on graphics acceleration, then close every browser window and start it again. If it is on already, restarting the browser is often enough."), btn("OK", "key-amber", () => this.closeSheet()));
+  }
   async _foundPicture() {
     clearTimeout(this._lostT); const g = this.game; if (this._loading) { this._again = true; return; } if (!g || !g.stopped) return;      // (while a trail loads: once it is in)
     g.stopped = false; g.last = performance.now(); this.loading.hidden = true; this.closeSheet();
@@ -309,7 +315,7 @@ class App {
     if (this.params.get("room")) { this.home(); this.onlineSheet("Joining room " + this.params.get("room").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) + "…"); return this.joinRoom(this.params.get("room")).catch(e => this.onlineSheet(e.message, this.params.get("room"))); }
     if (t && this.params.get("host") && placeIn(this.catalog, t)) { this.home(); this.onlineSheet("Opening a room…"); return this.hostRoom(t).catch(e => this.onlineSheet(e.message)); }
     if (t && placeIn(this.catalog, t)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build(null, placeFor(t)).join(",")).split(",").filter(Boolean));
-    this.home(); if (closed) this._closedBefore(closed);
+    this.home(); if (closed) this._closedBefore(closed); if (this.sheet.hidden) this._noChip();
   }
   show(...nodes) { if (!this.seat) Box.doing("menu", PLACES[this.place], { quality: this.settings.quality }); this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "pit", "bill", "flat", "going", "tabletop", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
   // A long screen scrolled down: its Back key and its name come along, on a slim bar at the top. They went off with the heading, and

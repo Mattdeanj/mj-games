@@ -41,4 +41,6 @@ await p.evaluate(() => { const A = window.__rh; window.__x = A.renderer.getConte
 await press(p, "Not now"); await p.evaluate(() => { window.__rh.drive("k5", "jeep-wrangler-jl"); setTimeout(() => window.__x.restoreContext(), 500); }); await driving(p); assert.equal(await sheet(p), ""); await p.evaluate(() => window.__rh.quit());
 // --- a second tab is not a crash
 const two = await open(""); await home(two); assert.equal(await sheet(two), ""); assert.equal((await store(two, "rig-hero-closed") || []).length, 0);
+// --- a browser that draws without the graphics chip says how to turn it on (this one does; a check is not told, so it is made to look like a person's)
+const soft = await ctx.newPage(); await soft.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false })); await soft.goto(s.url + "?hook=1"); await home(soft); assert.match(await sheet(soft), /acceleration is off/i); await soft.screenshot({ path: "/tmp/box-soft.png" }); await press(soft, "OK"); assert.equal(await sheet(soft), "");
 assert.deepEqual(errs, []); await b.close(); s.close(); console.log("Black box check passed."); process.exit(0);
