@@ -186,6 +186,7 @@ export class PadUI {
     for (const i of edges) {
       if (i === p.yes) { const f = this._at(); if (f && scope.contains(f)) f.click(); else this._move(scope, "down"); }
       else if (i === p.no || i === 9) this._back(scope);
+      else if ((i === 4 || i === 5) && scope === this.app.menu && scope.querySelector(".places")) { const P = [...scope.querySelectorAll(".place")], at = P.findIndex(b => b.hasAttribute("aria-current")), b = P[at + (i === 5 ? 1 : -1)]; if (b) b.click(); return; }      // from one main menu to the next
       else if ((i === 4 || i === 5) && scope.classList.contains("at-lot")) { const t = [...scope.querySelectorAll(".lot-tab")], k = t.findIndex(e => e.getAttribute("aria-pressed") === "true"); if (t.length) t[(k + (i === 5 ? 1 : -1) + t.length) % t.length].click(); }      // the garage's tabs
       else if (i === 4 || i === 5) this._scroller(scope).scrollBy({ top: (i === 5 ? 0.7 : -0.7) * innerHeight });
     }
@@ -194,7 +195,7 @@ export class PadUI {
     const r = this.rep;
     if (dir !== r.dir) { r.dir = dir; r.t = 0.4; if (dir) this._move(scope, dir); }
     else if (dir && (r.t -= dt) <= 0) { r.t = 0.13; this._move(scope, dir); }
-    const T = this.app.campView || this.app.tripView, rx = p.pad.axes[2] || 0; if (T && !T.dead && scope === this.app.menu && T.canvas.isConnected && T.at !== "board") { const y = p.pad.axes[3] || 0; if (Math.hypot(rx, y) > 0.2) { const k = T.at === "map" ? -420 : 260; T.drag(rx * k * dt, y * k * dt); } return; }      // the trail map and the land on it (trip-view.js) are moved with the right stick
+    const T = this.app.campView || this.app.eventView || this.app.tripView, rx = p.pad.axes[2] || 0; if (T && !T.dead && scope === this.app.menu && T.canvas.isConnected && T.at !== "board") { const y = p.pad.axes[3] || 0; if (Math.hypot(rx, y) > 0.2) { const k = T.at === "map" ? -420 : 260; T.drag(rx * k * dt, y * k * dt); } return; }      // the trail map and the land on it (trip-view.js) are moved with the right stick
     const ry = p.pad.axes[3] || 0; if (Math.abs(ry) > 0.2) this._scroller(scope).scrollTop += ry * 1100 * dt;
   }
   _scroller(scope) { const at = this._at(); let e = at && scope.contains(at) ? at : scope.firstElementChild; for (; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; const l = scope.querySelector(".shop-sheet"); return l && l.getClientRects().length ? l : scope; }
