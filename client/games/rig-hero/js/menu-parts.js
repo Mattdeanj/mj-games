@@ -29,7 +29,7 @@ export const tile = (id, title, sub, go, cls) => { const b = el("button", "tile"
 export const PLACES = [["crawl", "Crawling"], ["race", "Racing"], ["derby", "Demolition"]];
 // Every map belongs to one menu (the owner, 2027-01-01: "maps I want to be unique to that menu"); any rig goes in all three. What is not
 // named here, a new trail among them, is crawling's.
-const MAPS = { race: ["k1", "k2", "k3", "k5", "k6", "k7", "k11", "k50", "k20", "k21"], derby: ["k4"] };
+const MAPS = { race: ["k1", "k2", "k3", "k5", "k6", "k7", "k11", "k12", "k50", "k20", "k21"], derby: ["k4"] };
 export const menuOf = id => MAPS.race.includes(id) ? "race" : MAPS.derby.includes(id) ? "derby" : "crawl";
 // Those of them that the menu you are in has. All of them where that leaves nothing (split screen opened from a menu without a map for what is played).
 export const mapsOf = (app, list) => { const own = list.filter(t => menuOf(t.id) === app.place); return own.length ? own : list; };
