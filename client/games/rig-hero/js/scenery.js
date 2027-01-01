@@ -1033,7 +1033,7 @@ export class Forest {
     if (this.trailDetail) for (const batch of meshes) batch.matrixAutoUpdate = false;
     meshes.dist = dist;
     meshes.cx = x0 + NS / 2; meshes.cz = z0 + NS / 2; meshes.pairs = pairs; meshes.cover = cover; meshes.sx = meshes.sz = Infinity; meshes.out = null;
-    this.tiles.set(tile, meshes); this.world.trees.set(tile, trunks);
+    this.tiles.set(tile, meshes); this.world.trees.set(tile, trunks); if (this.world.ruin) this.world.ruin.replant(tile, trunks);
   }
   // One mesh for everything that grows on the square: each plant's few faces written out where it stands (a draw call
   // a square, where a mesh for each kind was five or six).
@@ -1042,10 +1042,11 @@ export class Forest {
     for (const [key, arr] of per) { const type = key.split("|")[0], geo = this.geo[type + "B"] || (this.geo[type + "B"] = barePlant(type, this._geo(type, 0, true)).toNonIndexed()); list.push([geo, arr]); total += geo.attributes.position.count * arr.length / 8; }
     const meshes = [];
     if (total) {
-      const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3); let o = 0;
+      const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3), stand = []; let o = 0;
       for (const [geo, arr] of list) {
         const P = geo.attributes.position.array, N = geo.attributes.normal.array, C = geo.attributes.color.array, n = P.length;
         for (let i = 0; i < arr.length; i += 8) {
+          stand.push(arr[i], arr[i + 2], o / 3, (o + n) / 3);      // (where each plant's corners are, so that one of them can be felled)
           const sc = arr[i + 3], sy = sc * (0.85 + ((i * 0.37) % 1) * 0.3), cs = Math.cos(arr[i + 4]), sn = Math.sin(arr[i + 4]);
           for (let v = 0; v < n; v += 3, o += 3) {
             const x = P[v] * sc, z = P[v + 2] * sc, nx = N[v] / sc, ny = N[v + 1] / sy, nz = N[v + 2] / sc, l = Math.hypot(nx, ny, nz) || 1;
@@ -1056,10 +1057,20 @@ export class Forest {
         }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.computeBoundingSphere();
-      const mesh = new THREE.Mesh(g, this.matBare); mesh.castShadow = mesh.receiveShadow = false; mesh.dispose = () => g.dispose(); this.scene.add(mesh); meshes.push(mesh);
+      const mesh = new THREE.Mesh(g, this.matBare); mesh.castShadow = mesh.receiveShadow = false; mesh.userData.stand = stand; mesh.dispose = () => g.dispose(); this.scene.add(mesh); meshes.push(mesh);
     }
     meshes.cx = cx; meshes.cz = cz; meshes.pairs = []; meshes.cover = []; meshes.dist = [];
-    this.tiles.set(tile, meshes); this.world.trees.set(tile, trunks);
+    this.tiles.set(tile, meshes); this.world.trees.set(tile, trunks); if (this.world.ruin) this.world.ruin.replant(tile, trunks);
+  }
+  // Takes the tree at (x, z) out of its square, and gives what js/ruin.js needs to draw it falling: an empty list if nothing is drawn there.
+  fell(tile, x, z) {
+    const m = this.tiles.get(tile), out = []; if (!m) return out; const at = (a, i) => Math.abs(a[i + 12] - x) < 0.05 && Math.abs(a[i + 14] - z) < 0.05 && a[i + 5];
+    const wipe = im => { const a = im.instanceMatrix.array; let hit = false; for (let i = 0; i < a.length; i += 16) if (at(a, i)) { for (const k of [0, 1, 2, 4, 5, 6, 8, 9, 10]) a[i + k] = 0; hit = true; } if (hit) im.instanceMatrix.needsUpdate = true; };
+    for (const p of m.pairs) for (let i = 0; i < p.m.length; i += 16) if (at(p.m, i)) { out.push({ geo: p.full.geometry, mat: this.mat, depth: p.full.customDepthMaterial, cast: true, M: new THREE.Matrix4().fromArray(p.m, i), c: p.c.slice(i / 16 * 3, i / 16 * 3 + 3) }); for (const k of [0, 1, 2, 4, 5, 6, 8, 9, 10]) p.m[i + k] = 0; wipe(p.full); wipe(p.far); }
+    if (out.length) for (const im of m.dist) wipe(im);
+    for (const im of m) { const L = im.userData.stand; if (!L) continue; for (let i = 0; i < L.length; i += 4) if (Math.abs(L[i] - x) < 0.05 && Math.abs(L[i + 1] - z) < 0.05 && L[i + 3] > L[i + 2]) {
+      const A = im.geometry.attributes, g = new THREE.BufferGeometry(), a = L[i + 2] * 3, b = L[i + 3] * 3; for (const k of ["position", "normal", "color"]) g.setAttribute(k, new THREE.BufferAttribute(A[k].array.slice(a, b), 3)); const mesh = new THREE.Mesh(g, this.matBare); mesh.userData.mine = true; out.push({ mesh, cast: false }); A.position.array.fill(0, a, b); A.position.needsUpdate = true; L[i + 3] = L[i + 2]; } }
+    return out;
   }
   // Small plants and stones within r metres of (x, z) where the ground has been dug or buried are gone.
   cleared(works, x, z, r) {

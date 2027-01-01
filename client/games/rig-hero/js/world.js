@@ -582,7 +582,7 @@ export class World {
       let i = fx | 0, j = fz | 0; if (i >= n - 1) i = n - 2; if (j >= n - 1) j = n - 2;
       const u = fx - i, v = fz - j, o = j * n + i, h = t.h;
       const g = (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + n] * (1 - u) + h[o + n + 1] * u) * v;
-      return (this.hasRocks ? g + this.rockAt(x, z) : g) + (this.props ? this.props.add(x, z) : 0) + (this.works ? this.works.at(x, z) : 0) - (this.rutN ? this.rutAt(x, z) : 0);
+      return (this.hasRocks ? g + this.rockAt(x, z) : g) + (this.props ? this.props.add(x, z) : 0) + (this.works ? this.works.at(x, z) : 0) + (this.heaps ? this.heaps.at(x, z) : 0) - (this.rutN ? this.rutAt(x, z) : 0);
     }
     if (this.cross) { const y = this.cross.deckY(x, z); if (y === y) return y; }      // a deck stands at its own height, whether or not the ground beside it is in yet
     if (this.bores) { const y = this._boreY(x, z); if (y === y) return y; }

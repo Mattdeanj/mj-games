@@ -41,6 +41,7 @@ export class Hunt {
   _happened(v, E) {
     const g = this.g, T = v.tool, me = v === g.veh, s = g.sound, o = E.veh, id = v.rig.id, d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]), near = 1 / (1 + d / 20), shake = (k, all) => { if (me || o === g.veh || all) { const q = k * (me || o === g.veh ? 1 : near); g.feel.tap(Math.min(1, q), true); if (g.input.pads) g.input.pads.pulse(Math.min(1, q), 200); if (!CALM) this.jolt = Math.max(this.jolt || 0, q); } };
     if (!v.wild) { if (o && !T.far) { const B = blow(v, E); const H = g.heist ? g.heist.sling : g; if (B && H.strike) H.strike(B); if (B && me && g.hunted) g.hunted.strike(B); } if (o && this._ours(o)) struck(v, E); if (T.far && o === g.veh && g.hunted) g.hunted.bitten(E); }      // (a wild one's own rules see to that: js/hunted-core.js)
+    if (g.ruin && !T.far) this._wreck(v, E);
     switch (E.e) {
       case "swing-go": whoosh(s, 1, d); case "toss-go": case "pound-go": case "leap-go": if (v.rig.huge) call(s, id, E.e === "pound-go" ? "roar" : "grunt", 0.9, d); break;
       case "scald-go": call(s, id, "grunt", 1, d); hiss(s, E.T || 2.6, d); shake(0.3); break;
@@ -73,6 +74,23 @@ export class Hunt {
       case "flinch": { const c = this._car(o); if (c && c.drv && !c.far) c.drv.dazed = Math.max(c.drv.dazed || 0, 0.9 + 0.9 * E.power); if (o === g.veh) shake(0.6); break; }
     }
   }
+  // What its blows do to trees, walls and parked cars, whoever else they met (js/ruin.js): by its weight, so a giant's fist is more than a tank's shell and a raptor's teeth are not.
+  _wreck(v, E) {
+    const g = this.g, P = E.p, k = (v.rig.huge ? 28 : 17) * Math.sqrt(v.mass / 1000) * (E.power > 1 ? E.power : 1), m = v.m, l = Math.hypot(m[6], m[8]) || 1, on = [-m[6] / l, 0, -m[8] / l], r = v.rig.huge ? 4.5 : 1.8; if (!P || v.wild) return;
+    switch (E.e) {
+      case "bite": case "snap": case "maul": case "toss": case "claw": case "clamp": case "butt": case "roll": case "kick": case "swish": g.ruin.blow(P, k, r, E.e === "kick" || E.e === "swish" ? [-on[0], 0, -on[2]] : on, v); break;
+      case "boom": g.ruin.blow([P[0], P[1] + 1, P[2]], k * (E.big ? 1.1 : 0.7), E.big ? E.big * 0.7 : v.rig.huge ? 7 : 3, null, v); break;
+      case "star": case "fizz": g.ruin.blast(P, 0.2, on, v); break;
+    }
+  }
+  // Every frame, for the giants: what they walk on, what the breath plays over and what the tail comes round into.
+  _trample(v, dt) {
+    const g = this.g, T = v.tool, m = v.m, l = Math.hypot(m[6], m[8]) || 1, on = [-m[6] / l, 0, -m[8] / l], M = T.act, k = (v.rig.huge ? 28 : 17) * Math.sqrt(v.mass / 1000); if (!g.ruin || T.far || v.wild) return;
+    if ((v.tramp = (v.tramp || 0) - dt) <= 0 && v.speed > 0.8) { v.tramp = 0.12; const way = [v.v[0], 0, v.v[2]]; for (const z of [0, -v.L * 0.25]) g.ruin.tread([v.p[0] + m[6] * z, v.p[1] - v.cgH, v.p[2] + m[8] * z], v.rig.w * 0.5, way); }
+    if (!M) { v.swept = null; return; } const u = T.t / M.T;
+    if (M.id === "tail" && v.swept !== T.n && u > (M.hit[0] + M.hit[1]) / 2) { v.swept = T.n; const B = T.B.tailAt; for (const a of [-1, 0, 1]) { const q = T.spot(Math.sin(a) * B.r * 0.75, B.z + Math.cos(a) * B.r * 0.75); g.ruin.blow(q, k * 0.55, B.r * 0.36, [m[0] * T.side, 0, m[2] * T.side], v); } }
+    if (M.id === "scald" && u > M.hit[0] && u < M.hit[1] && (v.boil = (v.boil || 0) - dt) <= 0) { v.boil = 0.2; const S = T.B.jet || T.B.mouth, yw = T.yaw, a = T.spot(-Math.sin(yw) * S.out, S.neck - Math.cos(yw) * S.out, (S.y || T.B.nose[1]) - v.cgH), b = T.spot(-Math.sin(yw) * (S.out + 20), S.neck - Math.cos(yw) * (S.out + 20), 0.8 - v.cgH), L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), d = [0, 1, 2].map(i => (b[i] - a[i]) / L), h = g.guns().trace(v, a, d, M.r); if (h && !h.water) g.ruin.blow(h.p, k * 0.16, 3, d, v); }
+  }
   // Splinters and chips off whoever was hit
   _bits(p, n, up) { const g = this.g, k = g.settings.quality === "low" ? 0.5 : 1; if (!p || !g.parts) return; for (let i = 0; i < n * k; i++) { const c = R() < 0.5 ? 0.22 : 0.62; g.parts.emit(p[0] + (R() - 0.5), p[1] + 0.3 + R() * 0.5, p[2] + (R() - 0.5), (R() - 0.5) * up * 1.4, (0.3 + R() * 0.7) * up, (R() - 0.5) * up * 1.4, c, c, c * 1.04, 0.95, 0.04 + R() * 0.07, 0.6 + R() * 0.4, 9.8, 0.1); } }
   // Gold dust that hangs a moment and winks out
@@ -97,7 +115,7 @@ export class Hunt {
     let n = (g.settings.quality === "low" ? 130 : 300) * dt + (v.spray || 0); v.spray = n % 1; for (n = Math.floor(n); n > 0; n--) { const q = R(), core = q < 0.45, s = 34 + R() * 8, e = core ? 1.2 : 4.2, k = R() * dt * s; g.parts.emit(a[0] + w[0] * k, a[1] + w[1] * k, a[2] + w[2] * k, w[0] * s + (R() - 0.5) * e + v.v[0], w[1] * s + (R() - 0.5) * e + (core ? 0 : 1.2), w[2] * s + (R() - 0.5) * e + v.v[2], 1, core ? 0.8 : 0.93, core ? 0.5 : 0.88, core ? 0.75 : 0.34, core ? 0.7 + R() * 0.5 : 1.3 + R() * 1.1, 0.75 + R() * 0.35, core ? 1 : -1.5, core ? 1.4 : 4.5); }
   }
   after(dt) {
-    this._wake(dt); for (const v of this._all()) if (v.rig.huge && dt) this._giant(v, dt);
+    this._wake(dt); for (const v of this._all()) if (dt && (v.rig.huge || v.tool.B.tailAt)) { if (v.rig.huge) this._giant(v, dt); this._trample(v, dt); }
     const g = this.g; for (const v of this._all()) { if (v.tool.B.rider) this._hooves(v, dt); const T = v.tool, c = this._car(v), h = c ? c.dmg.health / 100 : 1, was = this.hurt.get(v); T.hurt = 1 - h; const out = !!(c && c.dmg.dead); if (out !== T.out) { T.out = out; for (let i = 0; i < v.tracks.thrown.length; i++) v.tracks.thrown[i] = out; }
       if (was !== undefined && was - h > 0.07 || out && was > 0) { const d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]); if (this.t - (this.cry || -9) > 1.2) { this.cry = this.t; call(g.sound, v.rig.id, "pain", 0.8, d); } this.hurt.set(v, out ? 0 : h); } else if (was === undefined || h > was || was - h > 0.07) this.hurt.set(v, h); }
     if (this.breath) { const v = g.veh, sp = Math.hypot(v.v[0], v.v[2]); this.work = (this.work || 0) + (Math.min(1, sp / v.rig.vmax) - (this.work || 0)) * Math.min(1, dt * 0.35); if (g.paused || this.T && this.T.out) this.breath.hush(); else this.breath.step(dt, this.work); }

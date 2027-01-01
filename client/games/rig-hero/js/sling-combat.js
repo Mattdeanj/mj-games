@@ -63,7 +63,7 @@ export class Combat {
     return choice||[p[0],s.veh.world.height(p[0],p[2]),p[2]];
   }
   explode(p,u){
-    const s=this.s;this.flash={p:[...p],life:.44};this.ball=null;s.emit("burst");
+    const s=this.s;this.flash={p:[...p],life:.44};this.ball=null;s.emit("burst");s.veh.world.ruin?.blast(p,.25,null,s.veh);
     let last;
     for(const t of s.targets){
       if(distance(t.p,p)>12 || s.sites.ray(p,t.p).t<.97)continue;
