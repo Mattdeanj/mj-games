@@ -21,7 +21,7 @@ import { DerbyDriver, DERBY_LEVELS, PARTS, WAIT_OF, rammed } from "./derby-core.
 
 const HI = 1, RIVAL = 2, SETUP = 3, READY = 4, GO = 5, LOG = 6, STATUS = 7, RAM = 8, STRIKE = 9, ARM = 10, BOOM = 11, SHELL = 12, OVER = 13, WHERE = 14, KILL = 15, LEAD = 16, START = 17, BIKE = 18, SIDES_ARE = 19;
 const CRUSH = 0, PART = 1, TIRE = 2, WHEEL = 3, TRACK = 4, FAIL = 5, DEAD = 6;
-const KINDS = ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire", "smash", "crush", "thrown", "chin", "hydra", "bite", "tail", "stomp", "claw", "roll"], SIDES = ["front", "rear", "left", "right", "top"], FAILS = ["radiator", "steering", "weapons", "heat"], ARMS = Object.keys(WAIT_OF);
+const KINDS = ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire", "smash", "crush", "thrown", "chin", "hydra", "bite", "tail", "stomp", "claw", "roll", "toss"], SIDES = ["front", "rear", "left", "right", "top"], FAILS = ["radiator", "steering", "weapons", "heat"], ARMS = Object.keys(WAIT_OF);
 export const LEFT = "Left the derby", AWAY = "Lost connection";
 const ENDS = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated", "Counted out: no hits", LEFT, AWAY, "Legs gone", "Left the ring", "Dropped out", "Knocked out", "Beaten"], credit = i => i < 4 || i === 7 || i === 10 || i === 11;      // (the first four and the last are somebody's doing, if anybody hurt it)
 const MOST = 380, GAP = 0.055, WHERE_HZ = 12, SEATS = 6;      // numbers in a message (the server takes 400), seconds between two, the computer's rigs a second, rigs in the pit
@@ -207,7 +207,7 @@ export class DerbyLink {
       case PART: e = { t: "part", id: PARTS[r[2]].id, s: r[3], dir: dir(r.slice(4, 7)), hard: r[7] / 10 }; D.parts[e.id] = e.s === 2 ? 0 : 40; break;
       case TIRE: e = { t: "tire", i: r[2] }; c.veh.wheels[r[2]].flat = true; D.wheels[r[2]] = Math.min(50, D.wheels[r[2]]); break;
       case WHEEL: e = { t: "wheel", i: r[2], dir: dir(r.slice(3, 6)) }; c.veh.wheels[r[2]].gone = true; D.wheels[r[2]] = 0; break;
-      case TRACK: e = { t: "track", side: r[2] }; if (c.veh.tracks && c.veh.tracks.thrown) c.veh.tracks.thrown[r[2]] = true; D.wheels[r[2]] = D.wheels[r[2] + 2] = 0; break;
+      case TRACK: e = { t: "track", side: r[2] }; if (c.veh.tracks && c.veh.tracks.thrown) c.veh.tracks.thrown[r[2]] = true; D.wheels[r[2]] = 0; if (r[2] < 2 && !(c.veh.tracks && c.veh.tracks.feet && c.veh.tracks.feet.length > 2)) D.wheels[r[2] + 2] = 0; break;
       case FAIL: e = { t: "fail", what: FAILS[r[2]] }; break;
       case DEAD: this.end(c, ENDS[r[2]], credit(r[2])); return;
     }
@@ -215,6 +215,7 @@ export class DerbyLink {
   }
   stated(c, r) {
     const D = c.dmg; SIDES.forEach((s, i) => { D.side[s] = r[1 + i]; }); D.engine = r[6]; D.gearbox = r[7]; D.rad = r[8]; D.arms = r[9]; D.heat = r[10] / 100; D.bias = r[11] / 100; for (let i = 0; i < 4; i++) { D.wheels[i] = r[12 + i]; if (!D.tracks) { if (D.wheels[i] <= 50) c.veh.wheels[i].flat = true; if (D.wheels[i] <= 0 && !c.veh.wheels[i].gone) { c.veh.wheels[i].gone = true; D.log.push({ t: "wheel", i }); } } }
+    if (c.rig.beast && c.veh.tracks) for (let i = 0; i < c.veh.tracks.thrown.length; i++) c.veh.tracks.thrown[i] = !!D.dead || D.wheels[i] <= 0;
     D.armsOut = !!r[17]; if (r[16] && !D.dead) this.end(c, ENDS[r[16] - 1], credit(r[16] - 1));
   }
   // One of them is out. credit: whoever hit it last wrecked it.

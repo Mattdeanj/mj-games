@@ -36,7 +36,7 @@ export function buildBeast(rig, veh, scene) {
   const lidQ = {}; for (const n of ["lidR", "lidL"]) if (J[n]) { const s = n === "lidR" ? 1 : -1; lidQ[n] = Q4().setFromUnitVectors(V3(B.lid.up[0] * s, B.lid.up[1], B.lid.up[2]).normalize(), V3(B.lid.look[0] * s, B.lid.look[1], B.lid.look[2]).normalize()); }
 
   // What it carries from one frame to the next
-  const S = { t: 0, lift: 0, placed: false, g: [], turn: [], lastYaw: 0, look: 0, tip: 0, open: M.jaw, blink: 0, next: 2, tailUp: 0, noseUp: 0, run: 0, low: 0, hurt: 0, sway: 0, wet: 0, sp: 0 }; let previous = veh.time || 0, clock = 0;
+  const S = { t: 0, lift: 0, placed: false, g: [], turn: [], lastYaw: 0, look: 0, tip: 0, open: M.jaw, blink: 0, next: 2, tailUp: 0, noseUp: 0, run: 0, low: 0, hurt: 0, sway: 0, wet: 0, sp: 0, sw: 0 }; let previous = veh.time || 0, clock = 0;
   const n = B.spine.length, nt = B.tail.length; for (let i = 0; i <= nt + 1; i++) { S.g.push(0); S.turn.push(0); }
   const toBody = (v, x, y, z) => v.set(x - body.position.x, y - body.position.y, z - body.position.z).applyQuaternion(bi).sub(hide.position);
 
@@ -53,6 +53,8 @@ export function buildBeast(rig, veh, scene) {
     const a = T && T.act, c = a ? T.pose(a) : null, P = c || NONE, breath = Math.sin(clock * (1.3 + 2.2 * S.run)) * (CALM ? 0.3 : 1), down = veh.m[4] < 0.45 || F.lying, dead = !!(T && T.out), still = (1 - go) * (dead ? 0 : 1);
     const air = A.reduce((s, f) => s + (f.on ? 0 : Math.sin(Math.PI * f.sw) * f.side), 0) / Math.max(1, A.length / 2); S.sway += (air * go - S.sway) * k(12);
 
+    hide.position.set(0, -cg, B.at); hide.quaternion.identity(); S.sw += ((F.swims && M.swim ? 1 : P.tuck2 || 0) - S.sw) * k(P.tuck2 ? 14 : 4); const W = M.swim, beat = W && F.swims ? S.sw * (0.3 + 0.7 * go) * W.tail * 0.11 : 0;
+
     // ---- the hips, and the back forward from them
     const pelvis = O.pelvis, g0 = S.g[0], tn = S.turn[0]; pelvis.position.copy(rest.pelvis); pelvis.position.x -= M.sway * S.sway; pelvis.position.y += (P.y || 0) + M.breath * 0.4 * breath * still - 0.02 * go; euler(pelvis.quaternion, (P.pitch || 0) + M.lean * S.run, M.hipYaw * g0 + (P.hip || 0), M.hipRoll * S.sway);
     const seen = T ? T.yaw : 0, lookY = clamp(seen + M.into * tn * (1 - still) + (still ? 0.1 * Math.sin(clock * 0.41) * Math.sin(clock * 0.23) * (T && T.busy ? 0 : 1) : 0), -M.neck, M.neck) * (dead ? 0.3 : 1) + (P.yaw || 0), lookP = (T ? T.pitch : 0) + (P.head || 0); S.look += (lookY - S.look) * (c ? 1 - Math.exp(-22 * dt) : k(7)); S.tip += (lookP - S.tip) * k(c ? 24 : 6);
@@ -64,10 +66,10 @@ export function buildBeast(rig, veh, scene) {
     const head = O.head; euler(q1, S.tip + (P.pitch || 0) * 0.3 - (dead ? 0.15 : 0), S.look, (P.roll || 0)); head.quaternion.slerp(q1, M.steady);
     const chest = O[M.chest || "chest"]; if (chest) { const b = 1 + M.breath * 0.35 * breath + (P.puff || 0); chest.scale.set(b, 1 + (b - 1) * 0.6, 1); }
     // the jaw, the eyes
-    let open = P.open !== undefined ? P.open : M.jaw + 0.02 * breath + 0.1 * S.run; if (dead) open = 0.45; S.open = c ? open : S.open + (open - S.open) * k(9); euler(q1, B.gape * (1 - S.open), 0); hang("jaw", "head", q1);
+    let open = P.open !== undefined ? P.open : M.jaw + 0.02 * breath + 0.1 * S.run; if (dead) open = 0.45; S.open = c ? open : S.open + (open - S.open) * k(9); euler(q1, B.gape * (1 - S.open) + (B.shut || 0) * Math.max(0, 1 - S.open * 4), 0); hang("jaw", "head", q1);
     if (!dt) { /* a still picture: eyes open */ } else if ((S.next -= dt) < 0) { S.blink = 1; S.next = 2.2 + 4 * (0.5 + 0.5 * Math.sin(clock * 7.7)); } S.blink = Math.max(0, S.blink - dt * 6); const shut = dead ? 1 : Math.max(Math.sin(Math.min(1, S.blink) * Math.PI), P.squint || 0); for (const L in lidQ) { q2.identity().slerp(lidQ[L], shut); hang(L, "head", q2); }
     // the tail: each bone a little later than the one before it
-    prev = "pelvis"; let under = 0; for (let i = 0; i < nt; i++) { const f = (i + 1) / nt; euler(q1, M.droop[i] * (1 - 0.8 * S.run) - S.tailUp * (0.4 + f) + (P.tailUp || 0) * (i < 3 ? -1 : -0.4) + (dead ? 0.05 : 0) + 0.008 * breath * still, -M.tail * S.g[i + 1] * (0.5 + f) - M.drag * S.turn[i + 1] * (0.6 + f * 0.6) + (P.tail || 0) * (0.5 + 0.9 * f) * (1 / nt) + still * 0.035 * Math.sin(clock * 0.9 - i * 0.8) * f); hang(B.tail[i], prev, q1); prev = B.tail[i]; if (world && i > 0) { tmp.copy(i < nt - 1 ? rest[B.tail[i + 1]] : a1.fromArray(B.tip)).sub(rest[prev]).applyQuaternion(O[prev].quaternion).add(O[prev].position).add(hide.position).applyQuaternion(bq).add(body.position); under = Math.max(under, (world.height(tmp.x, tmp.z) + S.lift + M.thick * (1 - f) + 0.08 - tmp.y) / (1 + f * 2)); } } S.tailUp = clamp(S.tailUp + clamp(under, -0.15, 0.6) * dt * 2.6, 0, 0.3);
+    prev = "pelvis"; let under = 0; for (let i = 0; i < nt; i++) { const f = (i + 1) / nt; euler(q1, M.droop[i] * (1 - 0.8 * S.run) - S.tailUp * (0.4 + f) + (P.tailUp || 0) * (i < 3 ? -1 : -0.4) + (dead ? 0.05 : 0) + 0.008 * breath * still, -M.tail * S.g[i + 1] * (0.5 + f) - M.drag * S.turn[i + 1] * (0.6 + f * 0.6) + (P.tail || 0) * (0.5 + 0.9 * f) * (1 / nt) + (beat ? beat * (0.4 + f) * Math.sin(clock * W.f - i * 0.9) : 0) + still * 0.035 * Math.sin(clock * 0.9 - i * 0.8) * f); hang(B.tail[i], prev, q1); prev = B.tail[i]; if (world && i > 0) { tmp.copy(i < nt - 1 ? rest[B.tail[i + 1]] : a1.fromArray(B.tip)).sub(rest[prev]).applyQuaternion(O[prev].quaternion).add(O[prev].position).add(hide.position).applyQuaternion(bq).add(body.position); under = Math.max(under, (world.height(tmp.x, tmp.z) + S.lift + M.thick * (1 - f) + 0.08 - tmp.y) / (1 + f * 2)); } } S.tailUp = clamp(S.tailUp + clamp(under, -0.15, 0.6) * dt * 2.6, 0, 0.3);
     // arms that carry nothing
     if (B.arms) for (const s of [1, -1]) { const nm = i => s > 0 ? B.arms[i] : B.arms[i].slice(0, -1) + "L", w = (P.arm || 0), sw = 0.14 * g0 * s * go + 0.04 * breath * still; hang(nm(0), M.chest || "chest", euler(q1, M.armIn * S.run + sw + w * 0.5, 0, s * (w * 0.35 + (P.wing || 0)))); hang(nm(1), nm(0), euler(q1, -0.1 * S.run - w * 0.5 - sw * 0.6, 0)); hang(nm(2), nm(1), euler(q1, w * 0.4 + sw, 0)); }
 
@@ -78,6 +80,7 @@ export function buildBeast(rig, veh, scene) {
       // which way the toes point: a planted foot keeps its heading while the body turns over it
       const hd = Math.atan2(-m[6], m[8]); if (!f.on || C.was === undefined) C.yaw += Math.atan2(Math.sin(hd - C.yaw), Math.cos(hd - C.yaw)) * (C.was === undefined ? 1 : k(14)); C.was = f.on; const off = clamp(Math.atan2(Math.sin(C.yaw - hd), Math.cos(C.yaw - hd)), -0.7, 0.7);
       toBody(ball, f.x, f.y + S.lift, f.z); dir.copy(C.tilt).applyQuaternion(bi); ball.addScaledVector(dir, C.sole); if (!f.on && P.tuck) { ball.y += P.tuck; ball.z -= P.kick || 0; } hooves[i].position.set(f.x, f.y + S.lift, f.z); hooves[i].quaternion.copy(bq);
+      if (S.sw > 0.01 && W) { tmp.copy(C.P[C.P.length - 1]); tmp.y += W.up; tmp.z += W.back + W.amp * (0.3 + go) * Math.sin(clock * W.f + (sg > 0 ? 0 : Math.PI) + C.pair * Math.PI); ball.lerp(tmp, S.sw); }
       const swing = f.on ? 0 : Math.sin(Math.PI * Math.min(1, t * 1.25)) * Math.min(1, 0.4 + go) * (t < 0.8 ? 1 : 0); C.curl += (swing - C.curl) * (dt ? k(16) : 1);
       const lean = Math.atan2(hip.z - ball.z, hip.y - ball.y) - C.lean; let bent = C.last + lean * M.roll - C.curl * M.fold; fwd.set(Math.sin(off) * 0.6, 0, -1).normalize(); fwd.x += sg * M.splay; fwd.normalize();
       // the foot's own long bone, then the two above it
@@ -88,6 +91,7 @@ export function buildBeast(rig, veh, scene) {
       const put = (q, a, b) => { const o = O[N[q]]; o.position.copy(a); frame(a, b, side, o.quaternion).multiply(C.seg[q]); }; put(0, hip, knee); put(1, knee, ank); if (last > 1) put(2, ank, ball);
       const toe = O[N[N.length - 1]]; toe.position.copy(ball); dir.copy(C.tilt).applyQuaternion(bi); q1.setFromUnitVectors(Y, dir); euler(q2, -C.curl * M.toes, -off); toe.quaternion.multiplyQuaternions(q1, q2);
     });
+    if (P.spin) { q1.setFromAxisAngle(Z, P.spin); tmp.copy(rest.pelvis); tmp.z = 0; hide.position.add(tmp); tmp.applyQuaternion(q1); hide.position.sub(tmp); hide.quaternion.copy(q1); }      // the death roll: all of it, round its own middle
     const hurt = T && T.hurt || 0; S.hurt += (hurt - S.hurt) * k(3); const wet = clamp(Math.max(...A.map(f => f.wet || 0)) / 1.5); S.wet = Math.max(wet, S.wet - dt * 0.05); const U = mat.userData.u; U.hurt.value = S.hurt; U.wet.value = S.wet;
     if (!sync.held) { const far = eyeFar(veh); K.near.visible = !far || K.near === K.far; if (K.far !== K.near) K.far.visible = far; }
   }

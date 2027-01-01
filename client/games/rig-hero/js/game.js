@@ -627,7 +627,7 @@ export class Game {
         if (a && (/^unlock/.test(a.do) || this.bendTold++ < 4)) msg = a.text.replace("%", a.key ? K(a.key) : "");
       }
     }
-    if (!msg && v.wade > 0.45 && v.speed > 3.5 && !v.snorkel) msg = "Slow down in deep water or the engine will swallow it.";
+    if (!msg && v.wade > 0.45 && v.speed > 3.5 && !v.snorkel && !v.rig.beast) msg = "Slow down in deep water or the engine will swallow it.";
     if (msg) { h.tip(msg, 5); this.hintCool = 6; }
   }
 

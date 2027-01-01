@@ -68,6 +68,25 @@ export class Beast {
     for (let i = 0; i < 3; i++) if (!this.far && !v.tracks.up.length) v.w[i] *= 0.94; if (this.done.size) return; let best = null; for (const o of this._others()) { const q = this._on(o, 0, -(v.a || 0.5)); if (q.gap < M.near && (!best || q.gap < best.gap)) best = q; } if (!best) return;
     this.done.add(best.veh); this.hitOn = best.veh; this._say("claw", { ...best, power: (M.power || 1) * (this.fury > 0 ? 1.35 : 1) }); if (!this.far) { v.v[0] = v.v[0] * 0.2 - fx * 1.5; v.v[2] = v.v[2] * 0.2 - fz * 1.5; v.v[1] = 2.6; }
   }
+  // Jaws first, in one burst (the crocodile's); in water as on land.
+  _lunge(M, k) {
+    const v = this.v, m = v.m, l = Math.hypot(m[6], m[8]) || 1; let fx = -m[6] / l, fz = -m[8] / l;
+    if (!this.off) { this.off = true; if (!this.far) { const P = this.prey && this._on(this.prey, ...this._mouth()); if (P && P.z < 0) { const x = P.p[0] - v.p[0], z = P.p[2] - v.p[2], d = Math.hypot(x, z) || 1; fx = x / d; fz = z / d; } const s = Math.max(M.speed, Math.hypot(v.v[0], v.v[2])); v.v[0] = fx * s; v.v[2] = fz * s; } }
+    if (!this.far && !this.done.size) { const s = M.speed * (1 - 0.5 * k), c = Math.hypot(v.v[0], v.v[2]) || 1; if (c < s && c > 1) { v.v[0] *= s / c; v.v[2] *= s / c; } }
+    if (this.done.size) return; const [x, z] = this._mouth(); let best = null; for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < M.near && (!best || q.gap < best.gap)) best = q; }
+    if (best) { this.done.add(best.veh); this.hitOn = best.veh; this._say("bite", { ...best, power: (M.power || 1) * (this.fury > 0 ? 1.35 : 1) }); if (!this.far) { v.v[0] *= 0.25; v.v[2] *= 0.25; } } else if (k > 0.97) { this.done.add(v); this._say("snap", { p: this.spot(x, z) }); }
+  }
+  // Clamped on, and round: the one it has hold of is worried and wrenched at every turn.
+  _roll(M, k) {
+    const v = this.v, [x, z] = this._mouth(); if (!this.off) { this.off = true; let best = null; for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < M.near && (!best || q.gap < best.gap)) best = q; } this.turn = 0; this.hitOn = best && best.veh; this._say(best ? "clamp" : "snap", best ? { ...best, power: 0.5 } : { p: this.spot(x, z) }); if (!best) { this.t = Math.max(this.t, M.T * 0.86); return; } }
+    const o = this.hitOn; if (!o) return; const q = this._on(o, x, z); if (q.gap > 2.6) { this.hitOn = null; this.t = Math.max(this.t, M.T * 0.86); return; } const n = Math.floor(k * M.turns + 0.35); if (n > this.turn) { this.turn = n; this._say("roll", { ...q, side: this.side, power: this.fury > 0 ? 1.3 : 1 }); }
+    if (!this.far) { const g = clamp(q.gap - 0.3, -0.5, 1) * 3, m = v.m, l = Math.hypot(m[6], m[8]) || 1; for (const i of [0, 2]) v.v[i] += (o.v[i] - m[6 + i] / l * g - v.v[i]) * 0.25; }
+  }
+  // Head down and run: whoever is in the way is knocked there.
+  _charge(M) {
+    if (!this.off) { this.off = true; this.rush = M.lasts; this.gain = M.gain; } if (this.done.size) return; const v = this.v, s = Math.hypot(v.v[0], v.v[2]), [x, z] = this._mouth(); for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap > M.near || q.z > 0 || s < 2.5) continue; this.done.add(o); this.hitOn = o; this.rush = 0; this._say("butt", { ...q, power: clamp(s / 9, 0.3, 1.15) }); return; }
+  }
+  _toss(M) { const [x, z] = this._mouth(); let best = null; for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < M.near && (!best || q.gap < best.gap)) best = q; } this.hitOn = best && best.veh; this._say(best ? "toss" : "snap", best ? { ...best, power: this.fury > 0 ? 1.25 : 1 } : { p: this.spot(x, z) }); }
   _leap(M) { this._say("off"); if (this.far) return; const v = this.v, m = v.m, s = Math.hypot(v.v[0], v.v[2]), go = Math.max(M.on, s + 1.5), x = s > 1.5 ? v.v[0] / s : -m[6], z = s > 1.5 ? v.v[2] / s : -m[8]; v.v[0] = x * go; v.v[2] = z * go; v.v[1] = Math.max(0, v.v[1]) + M.up; }
   _sprint(M) { this.rush = M.lasts; this.gain = M.gain; }
   spot(x, z, y = 0) { const v = this.v, m = v.m; return [p0(v, 0, x, y, z), p0(v, 1, x, y, z), p0(v, 2, x, y, z)]; }
@@ -80,6 +99,8 @@ export class Beast {
   think(all, goal, shoot, r) {
     if (this.busy || this.out) return false; const list = all.map(o => this._on(o, ...this._mouth())), P = list.sort((a, b) => a.gap - b.gap)[0], can = id => { const i = this.moves.findIndex(m => m.id === id); return i >= 0 && this.cool[i] <= 0; }, mine = goal || P && P.veh; this.aim = mine ? [mine.p[0], mine.p[1], mine.p[2], mine] : null; if (!P) return false;
     if (can("sprint") && mine && Math.hypot(mine.p[0] - this.v.p[0], mine.p[2] - this.v.p[2]) > 15) return this.go("sprint");
+    const ahead = P.z < 0 && Math.abs(P.x) < 1 + P.gap * 0.3; if (can("roll") && ahead && P.gap < 0.95) return this.go("roll"); if (can("toss") && ahead && P.gap < 1.1 && r() < 0.4) return this.go("toss"); if (can("lunge") && ahead && P.gap < 4.2) return this.go("lunge");
+    if (can("charge") && mine && list.some(q => q.veh === mine && q.z < 0 && q.gap > 3 && q.gap < 15 && Math.abs(q.x) < 0.8 + q.gap * 0.12)) return this.go("charge");
     if (can("pounce") && P.z < 0 && P.gap > 1.2 && P.gap < 8 && Math.abs(P.x) < 1 + P.gap * 0.35 && !(this.v.tracks.up && !this.v.tracks.up.length)) return this.go("pounce");
     if (can("bite") && P.z < 0 && P.gap < (this.moves[0].near || 1) + 0.9) return this.go("bite"); const T = this.B.tailAt;
     if (T && can("tail") && list.some(q => q.z > -0.5 && Math.hypot(q.x, q.z - T.z) < T.r - 0.6)) return this.go("tail"); if (can("stomp") && P.gap < 3.5 && Math.hypot(P.x, P.z) < 4.2) return this.go("stomp"); if (can("roar") && P.gap < 16 && r() < 0.05) return this.go("roar"); return false;
@@ -102,16 +123,33 @@ const POSES = { any: {}, "t-rex": {
   pounce: (u) => { const fly = key(u, [[0.14, 0], [0.3, 1], [0.75, 1], [1, 0]]); return { y: -0.28 * key(u, [[0, 0], [0.1, 1], [0.16, 0], [1, 0]]), pitch: key(u, [[0, 0], [0.1, -0.16], [0.3, 0.2], [0.6, 0.42], [1, 0]]), neck: key(u, [[0, 0], [0.1, 0.4], [0.4, 0.1], [0.7, -0.5], [1, 0]]), head: key(u, [[0, 0], [0.5, -0.45], [1, 0]]), open: key(u, [[0, 0.06], [0.2, 0.9], [0.8, 1], [1, 0.06]]), wing: 1.1 * fly, arm: 0.9 * fly, kick: 0.5 * key(u, [[0.2, 0], [0.5, 1], [0.8, 0.8], [1, 0]]), tuck: 0.75 * fly, tailUp: 0.06 * fly }; },
   leap: (u) => { const fly = key(u, [[0.13, 0], [0.3, 1], [0.7, 1], [1, 0]]); return { y: -0.3 * key(u, [[0, 0], [0.1, 1], [0.16, 0], [1, 0]]), pitch: key(u, [[0, 0], [0.09, -0.1], [0.25, 0.26], [0.7, -0.08], [1, 0]]), neck: key(u, [[0, 0], [0.25, -0.25], [0.7, 0.3], [1, 0]]), wing: 1.25 * fly, arm: 0.5 * fly, tuck: 0.8 * fly, kick: 0.15 * key(u, [[0.5, 0], [0.8, 1], [1, 0]]), tailUp: key(u, [[0, 0], [0.3, -0.05], [0.7, 0.08], [1, 0]]) }; },
   sprint: (u) => ({ neck: key(u, [[0, 0], [0.4, -0.5], [1, 0]]), open: key(u, [[0, 0.06], [0.3, 0.9], [0.7, 0.8], [1, 0.06]]), wing: 0.3 * key(u, [[0, 0], [0.5, 1], [1, 0]]) })
+},
+"hippo": {
+  // the huge gape first, as they do, then shut on it with the head thrown sideways
+  bite: (u, T) => { const got = T.hitOn ? 1 : 0.25, shake = got * key(u, [[0.44, 0], [0.54, 1], [0.8, 1], [0.95, 0]]) * Math.sin(T.t * 19); return { neck: key(u, [[0, 0], [0.24, 0.42], [0.42, -0.28], [0.7, -0.15], [1, 0]]), head: key(u, [[0, 0], [0.24, 0.4], [0.42, -0.12], [1, 0]]), pitch: key(u, [[0, 0], [0.25, 0.05], [0.44, -0.06], [1, 0]]), yaw: 0.24 * shake, roll: 0.2 * shake, open: key(u, [[0, 0.03], [0.22, 1.9], [0.34, 1.9], [0.44, got > 0.5 ? 0.25 : 0], [0.8, got > 0.5 ? 0.2 : 0], [1, 0.03]]), squint: key(u, [[0.35, 0], [0.42, 0.8], [0.8, 0.6], [1, 0]]) }; },
+  charge: (u, T) => { const on = key(u, [[0, 0], [0.08, 1], [0.9, 1], [1, 0]]); return { neck: -0.3 * on, head: 0.1 * on, open: 0.03 + on * (T.hitOn ? 0.9 : 0.25), yaw: 0.05 * on * Math.sin(T.t * 9) }; },
+  toss: (u) => ({ neck: key(u, [[0, 0], [0.28, -0.62], [0.45, -0.3], [0.62, 0.62], [1, 0]]), head: key(u, [[0, 0], [0.28, -0.2], [0.62, 0.5], [1, 0]]), pitch: key(u, [[0, 0], [0.3, -0.09], [0.6, 0.12], [1, 0]]), roll: key(u, [[0, 0], [0.4, 0.1], [0.65, -0.25], [1, 0]]), open: key(u, [[0, 0.03], [0.3, 0.5], [0.6, 0.7], [1, 0.03]]) }),
+  roar: (u, T) => { const on = key(u, [[0.08, 0], [0.26, 1], [0.78, 1], [0.96, 0]]); return { neck: 0.4 * on, head: 0.55 * on, pitch: 0.05 * on, open: 0.03 + 2.05 * on + 0.03 * on * Math.sin(T.t * 30), yaw: 0.12 * on * Math.sin(T.t * 2.4), squint: 0.4 * on }; }
+},
+"crocodile": {
+  lunge: (u, T) => { const open = key(u, [[0, 0.02], [0.14, 1.1], [0.55, 1.1], [0.62, 0], [1, 0.02]]); return { open: T.hitOn ? Math.min(open, 0.2) : open, neck: key(u, [[0, 0], [0.16, 0.25], [0.5, 0.12], [1, 0]]), head: 0.32 * (T.hitOn ? 0.2 : open), y: key(u, [[0, 0], [0.2, 0.07], [0.7, 0.04], [1, 0]]), pitch: key(u, [[0, 0], [0.2, 0.08], [1, 0]]), tail: key(u, [[0, 0], [0.14, -1.4], [0.34, 1.6], [0.55, -0.8], [1, 0]]) }; },
+  roll: (u, T, M) => { const got = !!T.hitOn, k = clamp((u - M.hit[0]) / (M.hit[1] - M.hit[0]), 0, 1); return { spin: got ? T.side * 2 * Math.PI * M.turns * (k * k * (3 - 2 * k)) : 0, tuck2: got ? key(u, [[0.14, 0], [0.24, 1], [0.86, 1], [0.97, 0]]) : 0, open: got ? key(u, [[0, 0.6], [0.14, 0.9], [0.18, 0.16], [0.94, 0.16], [1, 0.02]]) : key(u, [[0, 0.9], [0.86, 0.9], [0.92, 0], [1, 0.02]]), y: got ? 0.1 * key(u, [[0.14, 0], [0.24, 1], [0.86, 1], [1, 0]]) : 0, tail: got ? 1.3 * Math.sin(T.t * 7) : 0, head: got ? 0 : 0.2 }; },
+  tail: (u, T) => { const s = T.side; return { hip: s * key(u, [[0, 0], [0.28, -0.35], [0.6, 0.5], [1, 0]]), yaw: s * key(u, [[0, 0], [0.28, 0.5], [0.6, -0.5], [1, 0]]), tail: s * key(u, [[0, 0], [0.3, -2.9], [0.62, 3.1], [0.8, 1.8], [1, 0]]), open: key(u, [[0, 0.02], [0.4, 0.5], [1, 0.02]]) }; },
+  roar: (u, T) => { const on = key(u, [[0.08, 0], [0.26, 1], [0.78, 1], [0.96, 0]]); return { neck: 0.34 * on, head: 0.3 * on, pitch: 0.05 * on, tailUp: 0.13 * on, open: 0.02 + 0.55 * on + 0.03 * on * Math.sin(T.t * 34), y: 0.006 * on * Math.sin(T.t * 50) }; }
 } };
 
 // ---------------------------------------------------------------- what it does to the other one
 // blow: the hit as a derby counts it (js/derby-core.js strike), or null; struck: how it is thrown about.
-const BLOWS = { bite: "bite", tail: "tail", stomp: "stomp", claw: "claw" };
+const BLOWS = { bite: "bite", tail: "tail", stomp: "stomp", claw: "claw", clamp: "bite", roll: "roll", toss: "toss", butt: "toss" };
 export const blow = (v, E) => BLOWS[E.e] && E.veh ? { kind: BLOWS[E.e], by: v, veh: E.veh, direct: true, power: E.power, p: E.p, at: [E.at[0], E.e === "stomp" ? E.veh.rig.roof - E.veh.cgH : 0.1, E.at[2]], dir: E.e === "stomp" ? [0, -1, 0] : way(v, E, E.e === "tail" ? E.side : 0), speed: 12 } : null;
 function way(v, E, side) { const m = v.m, l = Math.hypot(m[6], m[8]) || 1; if (side) { const x = E.x, z = E.z, r = Math.hypot(x, z) || 1, tx = side * z / r * 0.7 + x / r * 0.7, tz = -side * x / r * 0.7 + z / r * 0.7; return [(tx * m[8] + tz * m[6]) / l, 0.1, (-tx * m[6] + tz * m[8]) / l]; } return [(E.veh.p[0] - v.p[0]) / (Math.hypot(E.veh.p[0] - v.p[0], E.veh.p[2] - v.p[2]) || 1), 0, (E.veh.p[2] - v.p[2]) / (Math.hypot(E.veh.p[0] - v.p[0], E.veh.p[2] - v.p[2]) || 1)]; }
 export function struck(v, E) {
   const o = E.veh; if (!o || !BLOWS[E.e]) return; const k = Math.min(1.25, Math.sqrt(2400 / o.mass)) * (0.35 + 0.65 * Math.min(1, v.mass / 8800)), d = way(v, E, E.e === "tail" ? E.side : 0);
   if (E.e === "bite") { const s = E.x < 0 ? -1 : 1, m = v.m; o.v[0] += (-d[0] * 1.6 + m[0] * s * 1.4) * k; o.v[2] += (-d[2] * 1.6 + m[2] * s * 1.4) * k; o.v[1] += 1.6 * k; o.w[1] += s * 1.1 * k; o.w[0] += d[2] * 0.5 * k; o.w[2] -= d[0] * 0.5 * k; }      // pulled at, lifted and let go
+  else if (E.e === "butt") { const q = 6.5 * k * E.power; o.v[0] += d[0] * q; o.v[2] += d[2] * q; o.v[1] += 1.2 * k; o.w[0] += d[2] * 0.9 * k; o.w[2] -= d[0] * 0.9 * k; }
+  else if (E.e === "toss") { const s = E.x < 0 ? -1 : 1; o.v[0] += d[0] * 2.6 * k; o.v[2] += d[2] * 2.6 * k; o.v[1] += 5.4 * k; o.w[0] += d[2] * 2.1 * k; o.w[2] -= d[0] * 2.1 * k; o.w[1] += s * 0.9 * k; }
+  else if (E.e === "clamp") { o.v[0] *= 0.35; o.v[2] *= 0.35; }
+  else if (E.e === "roll") { const m = v.m, l = Math.hypot(m[6], m[8]) || 1, s = (E.side || 1) * 1.9 * k; o.w[0] += m[6] / l * s; o.w[2] += m[8] / l * s; o.v[0] = o.v[0] * 0.5 - d[0] * 1.3 * k; o.v[2] = o.v[2] * 0.5 - d[2] * 1.3 * k; o.v[1] += 1.5 * k; }
   else if (E.e === "claw") { o.v[0] += d[0] * 4.5 * k; o.v[2] += d[2] * 4.5 * k; o.v[1] += 1.2 * k; o.w[0] += d[2] * 1.3 * k; o.w[2] -= d[0] * 1.3 * k; }
   else if (E.e === "tail") { const q = 7.5 * k * E.power; o.v[0] += d[0] * q; o.v[2] += d[2] * q; o.v[1] += 1.1 * k; o.w[1] += E.side * 1.3 * k; o.w[0] += d[2] * 0.7 * k; o.w[2] -= d[0] * 0.7 * k; }
   else { const q = (1.6 + 3.2 * E.power) * k, ux = o.p[0] - E.from[0], uz = o.p[2] - E.from[1], L = Math.hypot(ux, uz) || 1; o.v[0] += ux / L * q; o.v[2] += uz / L * q; o.v[1] += (0.8 + 2.4 * E.power) * k; o.w[0] += uz / L * 0.6 * k; o.w[2] -= ux / L * 0.6 * k; }

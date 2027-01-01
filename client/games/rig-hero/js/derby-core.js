@@ -57,6 +57,7 @@ export const WEAPONS = {
   stomp: { name: "Foot", dmg: 26, tire: 50, wait: 0, steel: true, pierce: 0.6 },
   claw: { name: "Claws", dmg: 16, tire: 30, wait: 0, steel: true, pierce: 0.5 },
   roll: { name: "Death roll", dmg: 12, tire: 45, wait: 0, steel: true, pierce: 0.35 },
+  toss: { name: "Tusks", dmg: 24, tire: 12, wait: 0, steel: true, pierce: 0.55 },
   chin: { name: "Chin gun", dmg: 1.1, tire: 2.6, wait: 0, pierce: 0.4 },
   hydra: { name: "Rockets", dmg: 5, tire: 9, wait: 0, reach: 3.2, pierce: 0.15 }
 };
@@ -114,7 +115,7 @@ export class Damage {
     this.wheels = [100, 100, 100, 100]; this.parts = Object.fromEntries(PARTS.map(p => [p.id, 100])); this.bias = 0; this.brake = 1;
     this.nextImpact = -Infinity; this.lame = [0, 0, 0, 0];
     this.dead = this.bail = ""; this.last = null; this.lastAt = -99; this.cut = 1; this.armsOut = false; const v = this.v, was = this.locks;
-    v.tq = this.tq0; v.power = this.power0; v.brakeN = this.brake0; for (const w of v.wheels) w.flat = w.gone = false; if (v.tracks && v.tracks.thrown) v.tracks.thrown[0] = v.tracks.thrown[1] = false; if (was) { v.rearLock = was[0]; v.frontLock = was[1]; this.locks = null; }
+    v.tq = this.tq0; v.power = this.power0; v.brakeN = this.brake0; for (const w of v.wheels) w.flat = w.gone = false; if (v.tracks && v.tracks.thrown) v.tracks.thrown.fill(false); if (was) { v.rearLock = was[0]; v.frontLock = was[1]; this.locks = null; }
   }
   // 0 to 100: how close it still is to running as it did.
   get health() { return this.dead ? 0 : Math.max(1, Math.min(this.engine, 30 + 0.7 * this.gearbox)); }

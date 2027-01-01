@@ -64,7 +64,7 @@ export class Legs {
   stand() { const p = this.veh.p; for (const f of this.feet) { this._under(f, 0, 0); f.x = f.tx; f.z = f.tz; f.y = p[1] - this.veh.cgH; f.nx = f.nz = 0; f.ny = 1; f.on = true; f.sw = 0; } }
   // The spot under a hip, moved (ahead, right) metres in the hull's own directions on the map. In f.tx, f.tz.
   _under(f, ahead, right) {
-    const m = this.veh.m, p = this.veh.p; let fx = -m[6], fz = -m[8], l = Math.hypot(fx, fz); if (l < 0.2) { fx = m[3]; fz = m[5]; l = Math.hypot(fx, fz) || 1; } fx /= l; fz /= l;
+    ahead += f.fore || 0;     const m = this.veh.m, p = this.veh.p; let fx = -m[6], fz = -m[8], l = Math.hypot(fx, fz); if (l < 0.2) { fx = m[3]; fz = m[5]; l = Math.hypot(fx, fz) || 1; } fx /= l; fz /= l;
     const x = f.side * this.veh.halfTrack + right; f.tx = p[0] + fx * ahead - fz * x; f.tz = p[2] + fz * ahead + fx * x; return f;
   }
   // How far a ledge would stand into a hoof set down here, toes or heel, m.
@@ -132,6 +132,8 @@ export class Legs {
     }
   }
 
+  _slope() { return [0, 1, 0]; }
+
   // A friend's walker, which nothing here drives (js/remote.js): it walks under the hull its driver reports, on this game's own ground.
   follow(W) {
     const V = this.veh, m = V.m, t = V.time, h = this.t === undefined ? 0 : Math.min(0.1, t - this.t); this.t = t; if (!V.world) return;
@@ -154,12 +156,12 @@ export class Legs {
     const at = (ox, oy, oz, X, Y, Z) => { F[0] += X; F[1] += Y; F[2] += Z; T[0] += oy * Z - oz * Y; T[1] += oz * X - ox * Z; T[2] += ox * Y - oy * X; };
     // the way it faces, on the map
     let fx = -bx, fz = -bz; { let l = Math.hypot(fx, fz); if (l < 0.2) { fx = ux; fz = uz; l = Math.hypot(fx, fz) || 1; } fx /= l; fz /= l; } const sx = -fz, sz = fx;
-    const u = v[0] * fx + v[2] * fz, vs = v[0] * sx + v[2] * sz, au = Math.abs(u), out = (this.thrown[0] ? 1 : 0) + (this.thrown[1] ? 1 : 0), yawNow = -w[1];
+    const u = v[0] * fx + v[2] * fz, vs = v[0] * sx + v[2] * sz, au = Math.abs(u), four = A.length > 2, out = this.thrown.reduce((n, t) => n + (t ? 1 : 0), 0), lame = four ? [1, 0.62, 0.4, 0.3, 0.3][out] : out ? 0.3 : 1, yawNow = -w[1];
     this.block = Math.max(0, this.block - h);
 
     // ---- 1. what the pedals and the wheel ask for
     const drive = V.stalled > 0 ? 0 : input.drive, brake = Math.max(0, input.brake || 0), dAbs = input.go ? Math.min(1, Math.hypot(input.go.x, input.go.z)) * (V.stalled > 0 || brake >= 0.5 || input.handbrake ? 0 : 1) : Math.abs(drive), hand = !!input.handbrake, go = input.go && !hand && brake < 0.5 && !(V.stalled > 0) ? input.go : null, gm = go ? Math.min(1, Math.hypot(go.x, go.z)) : 0, gc = gm > 0.02 ? (go.x * fx + go.z * fz) / Math.hypot(go.x, go.z) : 1, gs = gm > 0.02 ? (go.x * sx + go.z * sz) / Math.hypot(go.x, go.z) : 0, dir = (go ? gc : drive) < 0 ? -1 : 1, over = Math.max(0, (dAbs - 0.18) / 0.82);
-    const on = A.filter(f => f.on), sd = SURFACES[on.length ? on[0].surf : 0] || {}, heavy = Math.min(0.35, (sd.rr || 0) * 0.9), top = V.rig.vmax * (go ? 1 / Math.hypot(gc / (gc < 0 ? this.g.astern : 1), gs / this.g.abeam) : dir < 0 ? this.g.astern : 1) * (1 - heavy) * (out ? 0.3 : 1) * (V.jetOn ? 1.25 : 1) * (V.rush || 1);
+    const on = A.filter(f => f.on), sd = SURFACES[on.length ? on[0].surf : 0] || {}, heavy = Math.min(0.35, (sd.rr || 0) * 0.9), top = V.rig.vmax * (go ? 1 / Math.hypot(gc / (gc < 0 ? this.g.astern : 1), gs / this.g.abeam) : dir < 0 ? this.g.astern : 1) * (1 - heavy) * lame * (this.wetK || 1) * (V.jetOn ? 1.25 : 1) * (V.rush || 1);
     let nx = 0, ny = 0, nz = 0, mu = 0; for (const f of on) { nx += f.nx; ny += f.ny; nz += f.nz; mu += f.mu / on.length; } const nl = Math.hypot(nx, ny, nz) || 1; if (on.length) { nx /= nl; ny /= nl; nz /= nl; } else ny = 1;
     const fall = Math.max(0, (go ? gm > 0.02 ? (nx * go.x + nz * go.z) / gm : 0 : (nx * fx + nz * fz) * dir) / Math.max(0.4, ny) - 0.3), pace = dAbs > 0.02 ? (Math.min(1, dAbs / 0.18) * this.g.pace * (1 - over) + top * Math.pow(over, 1.1)) / (1 + 2.2 * fall) : 0, goal = pace * (go ? gc : dir),      // (it picks its way down a steep drop)
       led = V.strap2 && V.strap2.max !== undefined && V.strap2.tension > 300 && dAbs < 0.02 || V.box.neutral;
@@ -176,18 +178,28 @@ export class Legs {
     if (!go) across += u * this.yaw * 0.98;      // (what holds it on the curve)
 
     // ---- 2. the hooves
-    this._step(h, u, vs, yawNow); this.up = A.filter(f => f.on && !(this.thrown[0] && this.thrown[1]));
+    this._step(h, u, vs, yawNow); this.up = A.filter(f => f.on && out < A.length);
 
-    const going = Math.hypot(u, vs), air = this.up.length === 1 ? A[1 - this.up[0].s] : null, over1 = air ? Math.sin(Math.PI * air.sw) : 0, k1 = Math.min(1, Math.max(0, (going - 0.4) / 1.5)), bob = k1 * Math.min(this.g.bob[2], this.g.bob[0] + this.g.bob[1] * going) * (over1 - 1), sway = k1 * this.g.sway / (1 + going * 0.12) * (air ? -air.side * over1 : 0);
+    const going = Math.hypot(u, vs), air = four ? null : this.up.length === 1 ? A[1 - this.up[0].s] : null, over1 = air ? Math.sin(Math.PI * air.sw) : 0, k1 = Math.min(1, Math.max(0, (going - 0.4) / 1.5)), bob = four ? 0 : k1 * Math.min(this.g.bob[2], this.g.bob[0] + this.g.bob[1] * going) * (over1 - 1), sway = k1 * this.g.sway / (1 + going * 0.12) * (air ? -air.side * over1 : 0);
+    // ---- 2b. water deep enough to carry it (the animals: `gait.swim`). Most float; a hippo does not, and runs along the bottom
+    const Sw = this.g.swim; let lift = 0, sub = 0; this.swims = false;
+    if (Sw && (world.waters.length || world.sea != null)) {
+      const sole = p[1] - V.cgH, deep = world.waterDepth(p[0], p[2], sole), d0 = V.clr * 0.7; sub = one((deep - d0) / (Sw.draft - d0)); this.deep = deep;
+      if (sub > 0) { lift = G * Math.min(Sw.lift, (deep - d0) / (Sw.draft - d0)); F[1] += mass * (lift - v[1] * 2.6 * sub); const k = V.stalled > 0 ? 0 : 1, wx = (fx * goal + sx * (go ? pace * gs : 0)) * k, wz = (fz * goal + sz * (go ? pace * gs : 0)) * k, fl = world.flowAt ? world.flowAt(p[0], p[2]) : null, hold = (dAbs > 0.02 ? 1.5 : 0.7) * sub; F[0] += mass * lim((wx + (fl ? fl[0] : 0) - v[0]) * hold, 6); F[2] += mass * lim((wz + (fl ? fl[1] : 0) - v[2]) * hold, 6); this.swims = sub > 0.8 && !this.up.length; }
+    } else this.deep = 0;
+    this.wetK = Sw ? 1 + (Sw.top / V.rig.vmax - 1) * sub : 1;      // (how fast it is in water this deep, next to on land)
+    const afloat = sub > 0.6;
 
     // ---- 3. standing: the push of the legs, out of the hooves' grip
-    const stood = uy > FALLEN, lying = !stood || (this.top > 0.2 && !this.up.length); if (!stood) this.down += h; else if (uy > 0.9) this.down = 0;
+    const stood = uy > FALLEN, lying = !stood || (this.top > 0.2 && !this.up.length); if (!stood && !afloat) this.down += h; else if (uy > 0.9) this.down = 0;
     const rise = !stood && this.down > this.g.rise && out < 2 && V.stalled <= 0;      // gathering its legs under it
-    let N = 0, slid = 0; const low = Math.min(...(this.up.length ? this.up.map(f => f.y) : [1e9]));
-    if (this.up.length && (stood || rise)) {
+    // (on four legs the back lies along the hill, so a foot is as low as it is under that and not under the level)
+    const hil = four ? this._slope() : null, flat = hil ? f => (hil[0] * (f.x - p[0]) + hil[2] * (f.z - p[2])) / Math.max(0.3, hil[1]) : () => 0;
+    let N = 0, slid = 0; const low = Math.min(...(this.up.length ? this.up.map(f => f.y + flat(f)) : [1e9]));
+    if ((this.up.length || afloat) && (stood || rise || afloat)) {
       // how high the hull should be: over the middle of its hooves and the next foothold, but never higher than the lower leg reaches
-      let mid = 0, k = 0; for (const f of A) { mid += f.on ? f.y : f.sw > 0 ? f.fy + (f.ty - f.fy) * f.sw : f.y; k++; } mid /= k; const stand = V.cgH, most = this.most - 0.1 - this.hipY, want = Math.min(mid + stand, low + most) - (out ? 0.25 : 0) - (rise ? 0.6 : 0) + bob;
-      this.ref = this.ref === undefined || Math.abs(this.ref - want) > 1.2 ? want : this.ref + lim(want - this.ref, h * (2.2 + au * 0.8)); const y0 = world.height(p[0], p[2]), q0 = u < 0 ? -1.3 : 1.3, hill = lim(Math.max(-1.3, Math.min(1.3, (world.height(p[0] + fx * q0, p[2] + fz * q0) - y0) / 1.3)) * au, 5); this.hill = (this.hill || 0) + (hill - (this.hill || 0)) * Math.min(1, h * 8); const ay = G + 70 * (this.ref - p[1]) - 13 * (v[1] - this.hill);      // (climbing with the hill, not dragged up behind it on bent legs)
+      let mid = 0, k = 0; for (const f of A) { mid += (f.on ? f.y : f.sw > 0 ? f.fy + (f.ty - f.fy) * f.sw : f.y) + flat(f); k++; } mid /= k; const stand = V.cgH, most = this.most - 0.1 - this.hipY, want = Math.min(mid + stand, low + most) - (out ? four ? 0.08 : 0.25 : 0) - (rise ? 0.6 : 0) + bob;
+      this.ref = this.ref === undefined || Math.abs(this.ref - want) > 1.2 ? want : this.ref + lim(want - this.ref, h * (2.2 + au * 0.8)); const y0 = world.height(p[0], p[2]), q0 = u < 0 ? -1.3 : 1.3, hill = lim(Math.max(-1.3, Math.min(1.3, (world.height(p[0] + fx * q0, p[2] + fz * q0) - y0) / 1.3)) * au, 5); this.hill = (this.hill || 0) + (hill - (this.hill || 0)) * Math.min(1, h * 8); const ay = G - lift + 70 * (this.ref - p[1]) - 13 * (v[1] - this.hill);      // (climbing with the hill, not dragged up behind it on bent legs)
       const ax = fx * ask + sx * across, az = fz * ask + sz * across; if (p[1] < low + most + 0.5) for (const f of this.up) {
         const q = 1 / this.up.length, RX = mass * ax * q, RY = mass * Math.max(0, Math.min(3.4 * G, ay)) * q, RZ = mass * az * q; let n = RX * f.nx + RY * f.ny + RZ * f.nz; if (n <= 0) continue;
         let tx = RX - f.nx * n, ty = RY - f.ny * n, tz = RZ - f.nz * n; const t = Math.hypot(tx, ty, tz), can = f.mu * n * (this.thrown[f.s] ? 0.5 : 1); f.slip = t / can;
@@ -197,7 +209,7 @@ export class Legs {
         if (world.nLoose && f.surf === ROCK) world.shove(f.x, f.z, -tx * 0.3, n, -tz * 0.3, h, au);
       }
       // the turn, and the gyros: level, with a little of the hill in it and a lean into where it is going
-      const can = mass * G * this.g.right * (rise ? 2.6 : 1) * Math.min(1, 0.4 + 0.6 * (mu || 1)), lie = this.g.lie > 0.5 ? this.g.lie / Math.max(0.35, ny) : this.g.lie, lx = nx * lie + fx * lim(ask / G, 0.5) * 0.22 + sx * (lim(across / G, 0.5) * 0.3 + sway), lz = nz * lie + fz * lim(ask / G, 0.5) * 0.22 + sz * (lim(across / G, 0.5) * 0.3 + sway), L = Math.hypot(lx, 1, lz), Ux = lx / L, Uy = 1 / L, Uz = lz / L;
+      if (four) { const s = this._slope(); nx = s[0]; ny = s[1]; nz = s[2]; } const can = mass * G * this.g.right * (rise ? 2.6 : 1) * Math.min(1, 0.4 + 0.6 * (mu || 1)), lie = this.g.lie > 0.5 ? this.g.lie / Math.max(0.35, ny) : this.g.lie, lx = nx * lie + fx * lim(ask / G, 0.5) * 0.22 + sx * (lim(across / G, 0.5) * 0.3 + sway), lz = nz * lie + fz * lim(ask / G, 0.5) * 0.22 + sz * (lim(across / G, 0.5) * 0.3 + sway), L = Math.hypot(lx, 1, lz), Ux = lx / L, Uy = 1 / L, Uz = lz / L;
       let ex = uy * Uz - uz * Uy, ey = uz * Ux - ux * Uz, ez = ux * Uy - uy * Ux; if (rise && uy < 0 && Math.hypot(ex, ey, ez) < 0.3) { ex = bx * 0.5; ey = by * 0.5; ez = bz * 0.5; }
       const I = V.Ix, kp = 60 * I, kd = 13 * I; let X = ex * kp - w[0] * kd, Y = ey * kp, Z = ez * kp - w[2] * kd; const q = Math.hypot(X, Y, Z), j = q > can ? can / q : 1; T[0] += X * j; T[1] += Y * j; T[2] += Z * j;
       T[1] += lim((-this.yaw - w[1]) * 9 * V.Iy, mass * G * 0.8 * Math.min(1, mu || 1));
@@ -219,9 +231,10 @@ export class Legs {
     const vv = Math.hypot(v[0], v[1], v[2]); { const k = 0.6125 * V.sigma * V.cda; for (let i = 0; i < 3; i++) F[i] -= k * vv * v[i]; }
     let wade = 0; if (world.waters.length || world.sea != null) for (const f of A) { const d = f.wet = Math.max(0, world.waterDepth(f.x, f.z, f.y)); if (d > wade) wade = d; }
     V.wade = wade; V.current = 0; V.wetVol = 0;
-    if (wade > 0) { const k = 900 * wade; F[0] -= k * v[0] * (1 + vv * 0.4); F[2] -= k * v[2] * (1 + vv * 0.4); const fl = world.flowAt ? world.flowAt(p[0], p[2]) : null; if (fl) { const qx = fl[0] - v[0], qz = fl[1] - v[2], qs = Math.hypot(qx, qz), kw = 260 * Math.min(wade, 1.8) * qs; F[0] += kw * qx; F[2] += kw * qz; V.current = qs; } }      // two thin legs: a river finds little to push on
+    if (wade > 0 && Sw) { const k = mass * 0.22 * Math.min(1, wade / V.clr) * (1 - sub); F[0] -= k * v[0]; F[2] -= k * v[2]; }
+    else if (wade > 0) { const k = 900 * wade; F[0] -= k * v[0] * (1 + vv * 0.4); F[2] -= k * v[2] * (1 + vv * 0.4); const fl = world.flowAt ? world.flowAt(p[0], p[2]) : null; if (fl) { const qx = fl[0] - v[0], qz = fl[1] - v[2], qs = Math.hypot(qx, qz), kw = 260 * Math.min(wade, 1.8) * qs; F[0] += kw * qx; F[2] += kw * qz; V.current = qs; } }      // two thin legs: a river finds little to push on
     V.afloat = 0;
-    if (wade > (V.snorkel ? this.g.ford + 1 : this.g.ford) && V.stalled <= 0) { V.engineWater += h; if (V.engineWater > 1.6) { V.stalled = 6; V.engineWater = 0; V._hit(18, "water"); V.events.push({ type: "stall" }); } } else V.engineWater = Math.max(0, V.engineWater - h * 0.5);
+    if (!Sw && wade > (V.snorkel ? this.g.ford + 1 : this.g.ford) && V.stalled <= 0) { V.engineWater += h; if (V.engineWater > 1.6) { V.stalled = 6; V.engineWater = 0; V._hit(18, "water"); V.events.push({ type: "stall" }); } } else V.engineWater = Math.max(0, V.engineWater - h * 0.5);
     if (V.stalled > 0) V.stalled -= h; if (V.nitro > 0) V.nitro -= h;
     lines(V, F, at, h, dAbs); carry(V, F, T, h);
 

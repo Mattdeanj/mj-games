@@ -47,7 +47,10 @@ export class Hunt {
       case "tail": s.thump(7 * near); s.knock && s.knock(near); shake(0.9); this._bits(E.p, 8, 3); if (me && g.sight) g.sight.hit(1, o); break;
       case "boom": s.thump(9 * near); s.step(1.4 * near); shake(0.8, true); this._ring(E.p, E.surf); break;
       case "stomp": if (me && g.sight) g.sight.hit(E.power > 0.9 ? 2 : 1, o); if (o === g.veh) shake(1); break;
-      case "sprint-go": call(s, id, "roar", 0.75, d); break;
+      case "sprint-go": case "charge-go": call(s, id, "roar", 0.75, d); break;
+      case "toss": case "butt": s.thump(8 * near); s.knock && s.knock(near); shake(1); this._bits(E.p, 12, 3.8); if (me && g.sight) g.sight.hit(2, o); break;
+      case "clamp": snap(s, 1, d); shake(0.6); if (o === g.veh) this._say("clamped", "It has clamped on. Drive away from it!"); break;
+      case "roll": s.thump(6 * near); s.knock && s.knock(near); shake(0.8); this._bits(E.p, 12, 3.4); if (me && g.sight) g.sight.hit(1, o); break;
       case "off": whoosh(s, 0.8, d); if (me) g.feel.tap(0.4, true); break;
       case "claw": snap(s, 1, d); s.thump(4 * near); shake(0.8); this._bits(E.p, 14, 3.4); if (me && g.sight) g.sight.hit(2, o); if (o === g.veh) this._say("clawed", "It is on you!"); break;
       case "roar": call(s, id, "roar", 1.15, d); shake(0.5, true); break;

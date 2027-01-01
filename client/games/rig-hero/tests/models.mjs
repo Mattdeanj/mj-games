@@ -34,7 +34,7 @@ const equipped = [
   "shovel",
   "roll-cage",
 ];
-assert.equal(RIGS.length, 43);
+assert.equal(RIGS.length, 45);
 for (const rig of RIGS) {
   if (rig.slinger) continue;      // (on foot: js/web-slinger.js draws it, there is no model file)
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
