@@ -42,7 +42,7 @@ export class Hunt {
     const g = this.g, T = v.tool, me = v === g.veh, s = g.sound, o = E.veh, id = v.rig.id, d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]), near = 1 / (1 + d / 20), shake = (k, all) => { if (me || o === g.veh || all) { const q = k * (me || o === g.veh ? 1 : near); g.feel.tap(Math.min(1, q), true); if (g.input.pads) g.input.pads.pulse(Math.min(1, q), 200); if (!CALM) this.jolt = Math.max(this.jolt || 0, q); } };
     if (!v.wild) { if (o && !T.far) { const B = blow(v, E); const H = g.heist ? g.heist.sling : g; if (B && H.strike) H.strike(B); if (B && me && g.hunted) g.hunted.strike(B); } if (o && this._ours(o)) struck(v, E); if (T.far && o === g.veh && g.hunted) g.hunted.bitten(E); }      // (a wild one's own rules see to that: js/hunted-core.js)
     switch (E.e) {
-      case "swing-go": whoosh(s, 1, d); case "toss-go": case "pound-go": case "leap-go": if (v.rig.huge) call(s, id, E.e === "pound-go" ? "roar" : "grunt", 0.9, d); break;
+      case "swing-go": whoosh(s, 1, d); case "toss-go": case "pound-go": case "leap-go": if (v.rig.huge || BEASTS[id].rider) call(s, id, E.e === "pound-go" ? "roar" : "grunt", v.rig.huge ? 0.9 : 0.6, d); break;
       case "scald-go": call(s, id, "grunt", 1, d); hiss(s, E.T || 2.6, d); shake(0.3); break;
       case "maul": s.thump(10 * near); s.knock && s.knock(near); shake(1); this._bits(E.p, 18, 5); if (me && g.sight) g.sight.hit(2, o); break;
       case "scald": if (me && g.sight) g.sight.hit(1, o); if (o === g.veh) { this._say("scald", "Scalding! Get out of its breath!"); shake(0.25); } break;
@@ -64,7 +64,7 @@ export class Hunt {
       case "cast": chime(s, 1, true, d); this._sparkle(E.p, 10, 1.2); break;
       case "star": chime(s, 1, false, d); s.thump(4 * near); shake(0.7); this._sparkle(E.p, 26, 3.4); this._bits(E.p, 5, 2.4); if (me && g.sight) g.sight.hit(1, o); if (o === g.veh) this._say("starred", "Hit by a burst of stars!"); break;
       case "fizz": this._sparkle(E.p, 8, 1.6); break;
-      case "kick-go": case "leap-go": if (BEASTS[id].rider) call(s, id, "grunt", 0.6, d); break;
+      case "kick-go": if (BEASTS[id].rider) call(s, id, "grunt", 0.6, d); break;
       case "kick": s.thump(7 * near); s.knock && s.knock(near); shake(0.9); this._bits(E.p, 9, 3.2); if (me && g.sight) g.sight.hit(2, o); if (o === g.veh) this._say("kicked", "Kicked! Stay away from its back feet."); break;
       case "swish": whoosh(s, 0.8, d); break;
       case "off": whoosh(s, 0.8, d); if (me) g.feel.tap(0.4, true); break;
