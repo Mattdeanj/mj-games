@@ -653,6 +653,10 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .hud-l, .touch .hud-r, .touch .hud-feet { display: contents; }
   .touch .shifter, .touch .nosb, .touch .gadgets, .touch .actions, .touch .dash, .touch .dash-show, .touch .steer, .touch .pedals { margin-top: 6px; align-self: end; }
   .touch .nosb { grid-area: nos; justify-self: end; } .touch .fires { grid-row: nos; grid-column: 1 / -1; justify-self: end; align-self: end; } .touch .fires .nosb { margin: 6px 0 0; } .touch .gadgets { grid-area: gad; } .touch .actions { grid-area: acts; } .touch .pedals { grid-area: pedals; }
+  .touch .sling-keys { grid-area: pedals; align-self: end; margin-top: 6px; }      /* Kestrel's keys (js/sling-play.js) */
+  /* his are taller than pedals: the row of keys goes beside them, over the stick, and not across him */
+  #hud.touch.is-sling { grid-template-rows: auto minmax(0, 1fr) repeat(5, auto); grid-template-areas: "top top top top" ". . . ." "shift shift shift nos" "gad gad gad gad" "dash dash dash dash" "acts acts pedals pedals" "steer steer pedals pedals"; }
+  #hud.touch.is-sling .actions { align-self: start; margin: 6px 8px 0 0; }
   .touch .steer { justify-self: start; } .touch .dash-show { justify-self: start; }
   .touch .gadgets { max-width: none; } .touch .gadgets .key { flex: 1 1 auto; }
   /* more gear keys than a row holds (a convoy, a winch, Change rig): they take another row. No key is ever out of sight
