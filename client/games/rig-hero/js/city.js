@@ -618,7 +618,7 @@ export class City {
   }
   _lights() {
     if (!this.lights) return;
-    this.lights.forEach((set, g) => { const t = (this.t + g * 11) % 22, on = t < 9 ? 2 : t < 11 ? 1 : 0; set.forEach((m, k) => m.color.copy(k === on ? m.userData.on : m.userData.off)); });
+    this.lights.forEach((set, g) => { const t = (this.t + g * 11) % 22, on = this.hold != null ? (this.hold === g ? 2 : 0) : t < 9 ? 2 : t < 11 ? 1 : 0; set.forEach((m, k) => m.color.copy(k === on ? m.userData.on : m.userData.off)); });
   }
 
   // ---------------------------------------------------------------- Eagle Gate: four arms over State Street, an eagle on top
