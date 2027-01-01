@@ -7,7 +7,7 @@ import { RIG } from "../js/rigs.js";
 import { ASPHALT } from "../js/surfaces.js";
 const DT = 1 / 60, IN = (d, b = 0) => ({ drive: d, brake: b, steer: 0, reverse: false, handbrake: false }), o = [0, 0]; let bad = 0;
 const check = (ok, t) => { if (!ok) bad++; console.log((ok ? "ok   " : "FAIL ") + t); };
-for (const id in RIG) {
+for (const id in RIG) { if (RIG[id].beast) continue;      // (an animal has no engine to read)
   const v = rig(id, ASPHALT, 0, { mode: 2 }), e = v.eng, hp = e.hp || v.rig.hp, tq = e.lbft || v.rig.lbft; let mh = 0, mt = 0, off = 0, wheel = 0;      // (a jet or a thruster lit by the pedal on its stop is not the engine: it is not in the figures)
   for (let t = 0; t < 45; t += DT) { v.step(DT, IN(1)); v.output(o); mh = Math.max(mh, o[0]); mt = Math.max(mt, o[1]);
     if (!v.ev && o[1] > 5) off = Math.max(off, Math.abs(o[1] * v.box.x * v.box.red / 5252 / o[0] - 1));
