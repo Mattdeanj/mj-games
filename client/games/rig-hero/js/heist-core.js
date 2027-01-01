@@ -242,7 +242,7 @@ export class Chase {
   lighten(k) { const d = (this.kg || 0) * k; weigh(this.me(), -d); this.kg -= d; }
   // ---- what the job tells
   alarm(at) {
-    if (this.state !== "go") return; const v = this.me(), x = v.p[0], z = v.p[2]; this.state = "chase"; this.heat = this.L.start; this.top = this.level; if (this.credit < 0) { this.credit = 0; this._hotter(1); } this._hotter((this.loud ? 1 : 0) + (this.big ? 0.5 : 0) + this.job.def.hot * Math.max(0, this.bars - 1)); this.t = 0; this.unseen = 0; this.lostAt = 0; this.seen = false; const K = this.known; K.x = x; K.z = z; this.roads.field(x, z); this.calls = []; this._callAll(2.5 + this.late + (this.job.id === "truck" && !this.job.open ? 7 : 0));      // (a truck still has to be opened, in the middle of the street)
+    if (this.state !== "go") return; const v = this.me(), x = v.p[0], z = v.p[2]; this.state = "chase"; this.heat = this.L.start; this.top = this.level; if (this.credit < 0) { this.credit = 0; this._hotter(1); } this._hotter((this.loud ? 1 : 0) + this.job.def.hot * Math.max(0, this.bars - 1)); this.t = 0; this.unseen = 0; this.lostAt = 0; this.seen = false; const K = this.known; K.x = x; K.z = z; this.roads.field(x, z); this.calls = []; this._callAll(2.5 + this.late + (this.big && at && at.found ? 8 : 0) + (this.job.id === "truck" && !this.job.open ? 7 : 0));      // (a truck still has to be opened, in the middle of the street)
     this.tell("alarm", at); this._panic(0.55);
   }
   // Something is on board: worth so much, and so heavy. Each one makes them angrier.
