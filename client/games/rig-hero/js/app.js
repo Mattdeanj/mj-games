@@ -50,7 +50,7 @@ const feet = m => Math.round(m * 3.281).toLocaleString("en-US") + " ft";
 const DERBY_WHO = {
   mix: { name: "Mixed", small: "a bit of all", note: "A new mix of trucks and cars every time.", rigs: ["toyota-older", "chevy-k5", "ford-bronco", "defender-classic", "jeep-wrangler-jl", "toyota-fj40", "ford-f150-raptor-r", "rivian-r1t", "ineos-grenadier", "audi-quattro-s1", "porsche-gt3-rs", "dune-buggy", "suzuki-jimny", "delorean"] },
   heavy: { name: "Heavies", small: "big and tough", note: "The heaviest rigs there are. Bring weight or armor.", rigs: ["unimog", "gmc-hummer-ev", "grave-digger", "humvee", "cybertruck", "mercedes-g-class", "ford-f150-raptor-r"] },
-  armed: { name: "Armed", small: "guns and mines", note: "Rigs with weapons and armor among ordinary ones. Turn Weapons on.", rigs: ["tumbler", "aston-db5", "m1-abrams", "ibex-walker", "t-rex", "utahraptor", "hippo", "crocodile", "apache", "humvee", "cybertruck", "unimog", "ford-f150-raptor-r"] },
+  armed: { name: "Armed", small: "guns and mines", note: "Rigs with weapons and armor among ordinary ones. Turn Weapons on.", rigs: ["tumbler", "aston-db5", "m1-abrams", "ibex-walker", "t-rex", "utahraptor", "hippo", "crocodile", "cowboy", "princess", "apache", "humvee", "cybertruck", "unimog", "ford-f150-raptor-r"] },
   pick: { name: "Your pick", small: "choose each", note: "Choose what each of them drives, below." }
 };
 

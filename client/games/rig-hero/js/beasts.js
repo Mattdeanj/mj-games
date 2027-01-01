@@ -10,6 +10,7 @@ import { BEASTS } from "./beast-data.js";
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), smooth = t => t * t * (3 - 2 * t);
 // A value that goes through points in time: [[when, what], ...]
 export const key = (u, K) => { if (u <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (u < K[i][0]) { const a = K[i - 1], b = K[i]; return a[1] + (b[1] - a[1]) * smooth((u - a[0]) / (b[0] - a[0])); } return K[K.length - 1][1]; };
+export const ROPE = 0.2;      // how much of its time a thrown rope is in the air
 const LOOK = 1.0, NECK = 3.6, FURY = 9;      // how far round it looks, rad, and how fast; how long a roar's anger lasts, s
 
 export class Beast {
@@ -25,6 +26,7 @@ export class Beast {
   go(id) {
     const i = this.moves.findIndex(m => m.id === id), v = this.v, M = this.moves[i]; if (!M || this.act || this.cool[i] > 0 || this.out || !(v.m[4] > 0.45)) return false;
     if ((M.id === "pounce" || M.id === "leap") && !(v.tracks.up && v.tracks.up.length)) return false;
+    if (M.id === "kick" && !(v.tracks.up && v.tracks.up.length)) return false;
     if (M.id === "stomp" && !(v.tracks.stamp && v.tracks.stamp(M.hit[0] * M.T))) return false;
     this._begin(i); this.cool[i] = M.wait; return true;
   }
@@ -88,6 +90,22 @@ export class Beast {
   }
   _toss(M) { const [x, z] = this._mouth(); let best = null; for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < M.near && (!best || q.gap < best.gap)) best = q; } this.hitOn = best && best.veh; this._say(best ? "toss" : "snap", best ? { ...best, power: this.fury > 0 ? 1.25 : 1 } : { p: this.spot(x, z) }); }
   _leap(M) { this._say("off"); if (this.far) return; const v = this.v, m = v.m, s = Math.hypot(v.v[0], v.v[2]), go = Math.max(M.on, s + 1.5), x = s > 1.5 ? v.v[0] / s : -m[6], z = s > 1.5 ? v.v[2] / s : -m[8]; v.v[0] = x * go; v.v[2] = z * go; v.v[1] = Math.max(0, v.v[1]) + M.up; }
+  // The riders' (js/rider-data.js). Whoever is ahead within r: the one that is looked at, if it can be reached, or else the nearest.
+  _ahead(r) { const A = this.aim && this.aim[3]; let best = null, top = 1e9; for (const o of this._others()) { const q = this._on(o, 0, -1.2); if (q.gap > r || q.z > -0.4 || Math.abs(q.x) > 1 + q.gap * 0.55) continue; const k = q.gap + Math.abs(q.x) * 0.6 - (o === A ? 6 : 0); if (k < top) { top = k; best = q; } } return best; }
+  // The rope: thrown at once, round them a moment later, and then the horse sits back on it and hauls, four times.
+  _lasso(M, k) {
+    if (!this.off) { this.off = true; this.turn = 0; const P = this._ahead(M.reach); this.hitOn = P && P.veh; this._say("throw", { p: this.spot(0, -1, 1) }); return; } const o = this.hitOn; if (!o || k < ROPE) return;
+    const q = this._on(o, 0, -1.2); if (q.gap > M.reach + 4) { this.hitOn = null; return; } if (!this.turn) { this.turn = 1; this._say("rope", { ...q, side: q.x < 0 ? -1 : 1, power: 1 }); return; }
+    const n = 1 + Math.floor((k - ROPE) / (1 - ROPE) * 4); if (n > this.turn && n < 5) { this.turn = n; this._say("haul", { ...q, side: q.x < 0 ? -1 : 1, power: 0.8 }); }
+    if (!this.far) { const v = this.v, m = v.m, l = Math.hypot(m[6], m[8]) || 1, u = -(v.v[0] * m[6] + v.v[2] * m[8]) / l, g = 0.35; if (u > -0.6 && q.gap > 2.5) { v.v[0] += m[6] / l * g; v.v[2] += m[8] / l * g; } }
+  }
+  // The stars: they leave the sceptre, and reach whoever they were thrown at a moment later, sooner when it is near.
+  _star(M, k, dt) {
+    if (!this.off) { this.off = true; this.flown = 0; const P = this._ahead(M.reach); this.hitOn = P && P.veh; this.flight = clamp((P ? P.gap : M.reach) / 62, 0.05, 0.25); this._say("cast", { p: this.spot(0.15, -1.1, 1.3) }); return; }
+    this.flown += dt; if (this.done.size || this.flown < this.flight) return; this.done.add(this); const o = this.hitOn; if (o) this._say("star", { ...this._on(o, 0, -1.2), power: M.power }); else this._say("fizz", { p: this.spot(0, -1.2 - M.reach, 0.3) });
+  }
+  // Both hind feet, at whoever is behind.
+  _kick(M) { let best = null; for (const o of this._others()) { const q = this._on(o, 0, 1.45); if (q.gap < M.near && q.z > 0.3 && (!best || q.gap < best.gap)) best = q; } this.hitOn = best && best.veh; this._say(best ? "kick" : "swish", best ? { ...best, power: M.power } : { p: this.spot(0, 1.5) }); }
   _sprint(M) { this.rush = M.lasts; this.gain = M.gain; }
   spot(x, z, y = 0) { const v = this.v, m = v.m; return [p0(v, 0, x, y, z), p0(v, 1, x, y, z), p0(v, 2, x, y, z)]; }
   // How it holds its body at this moment of a move, for whoever draws it: turns in rad, `open` the jaw from 0 to a bit over 1.
@@ -98,6 +116,7 @@ export class Beast {
   // A computer's animal: what it does about whoever is in reach. shoot: how often it uses what it has, 0 to 1. True if it did something.
   think(all, goal, shoot, r) {
     if (this.busy || this.out) return false; const list = all.map(o => this._on(o, ...this._mouth())), P = list.sort((a, b) => a.gap - b.gap)[0], can = id => { const i = this.moves.findIndex(m => m.id === id); return i >= 0 && this.cool[i] <= 0; }, mine = goal || P && P.veh; this.aim = mine ? [mine.p[0], mine.p[1], mine.p[2], mine] : null; if (!P) return false;
+    if (this.B.rider) { const A = this._ahead(this.moves[0].reach); if (can("kick") && all.some(o => { const q = this._on(o, 0, 1.45); return q.gap < 0.9 && q.z > 0.3; })) return this.go("kick"); if (A && can("star")) return this.go("star"); if (A && A.gap > 2 && can("lasso")) return this.go("lasso"); if (P.gap < 1 && r() < 0.03 && can("leap")) return this.go("leap"); }
     if (can("sprint") && mine && Math.hypot(mine.p[0] - this.v.p[0], mine.p[2] - this.v.p[2]) > 15) return this.go("sprint");
     const ahead = P.z < 0 && Math.abs(P.x) < 1 + P.gap * 0.3; if (can("roll") && ahead && P.gap < 0.95) return this.go("roll"); if (can("toss") && ahead && P.gap < 1.1 && r() < 0.4) return this.go("toss"); if (can("lunge") && ahead && P.gap < 4.2) return this.go("lunge");
     if (can("charge") && mine && list.some(q => q.veh === mine && q.z < 0 && q.gap > 3 && q.gap < 15 && Math.abs(q.x) < 0.8 + q.gap * 0.12)) return this.go("charge");
@@ -136,11 +155,25 @@ const POSES = { any: {}, "t-rex": {
   roll: (u, T, M) => { const got = !!T.hitOn, k = clamp((u - M.hit[0]) / (M.hit[1] - M.hit[0]), 0, 1); return { spin: got ? T.side * 2 * Math.PI * M.turns * (k * k * (3 - 2 * k)) : 0, tuck2: got ? key(u, [[0.14, 0], [0.24, 1], [0.86, 1], [0.97, 0]]) : 0, open: got ? key(u, [[0, 0.6], [0.14, 0.9], [0.18, 0.16], [0.94, 0.16], [1, 0.02]]) : key(u, [[0, 0.9], [0.86, 0.9], [0.92, 0], [1, 0.02]]), y: got ? 0.1 * key(u, [[0.14, 0], [0.24, 1], [0.86, 1], [1, 0]]) : 0, tail: got ? 1.3 * Math.sin(T.t * 7) : 0, head: got ? 0 : 0.2 }; },
   tail: (u, T) => { const s = T.side; return { hip: s * key(u, [[0, 0], [0.28, -0.35], [0.6, 0.5], [1, 0]]), yaw: s * key(u, [[0, 0], [0.28, 0.5], [0.6, -0.5], [1, 0]]), tail: s * key(u, [[0, 0], [0.3, -2.9], [0.62, 3.1], [0.8, 1.8], [1, 0]]), open: key(u, [[0, 0.02], [0.4, 0.5], [1, 0.02]]) }; },
   roar: (u, T) => { const on = key(u, [[0.08, 0], [0.26, 1], [0.78, 1], [0.96, 0]]); return { neck: 0.34 * on, head: 0.3 * on, pitch: 0.05 * on, tailUp: 0.13 * on, open: 0.02 + 0.55 * on + 0.03 * on * Math.sin(T.t * 34), y: 0.006 * on * Math.sin(T.t * 50) }; }
-} };
+}
+};
+// A horse's own part of the riders' moves; what the one in the saddle does with it is in js/rider-pose.js. hoof: [[up, back, how far from where the foot really is], ...] the front pair and the hind, m · curl: how
+// far each pair is folded · sit, seat, brace, twist, nodR: the rider leans back, rises, braces against the stirrups, turns, nods · ears: laid back
+const STEED = {
+  kick: (u) => { const go = key(u, [[0.1, 0], [0.26, 1], [0.4, 1], [0.62, 0]]), out = key(u, [[0.27, 0], [0.4, 1], [0.46, 1], [0.62, 0]]); return { pitch: key(u, [[0, 0], [0.12, 0.06], [0.38, -0.34], [0.5, -0.3], [0.78, 0.03], [1, 0]]), neck: key(u, [[0, 0], [0.14, 0.15], [0.38, -0.55], [0.55, -0.4], [1, 0]]), head: key(u, [[0, 0], [0.38, -0.3], [1, 0]]), y: key(u, [[0, 0], [0.12, -0.05], [0.38, 0.12], [0.78, -0.03], [1, 0]]), hoof: [null, [0.42 * go + 0.4 * out, 0.1 * go + 0.95 * out, 0.9 * go, out]], curl: [0, go * (1 - out) * 0.9], tailUp: 0.25 * go, ears: go, open: 0.25 * go, sit: key(u, [[0, 0], [0.38, 0.38], [0.55, 0.3], [1, 0]]), brace: go, seat: 0.03 * out }; },
+  leap: (u) => { const fly = key(u, [[0.13, 0], [0.3, 1], [0.72, 1], [0.95, 0]]), tuck = key(u, [[0.14, 0], [0.34, 1], [0.6, 0.7], [0.85, 0]]); return { y: -0.14 * key(u, [[0, 0], [0.1, 1], [0.17, 0], [1, 0]]), pitch: key(u, [[0, 0], [0.09, -0.05], [0.24, 0.3], [0.5, 0.05], [0.78, -0.24], [1, 0]]), neck: key(u, [[0, 0], [0.1, 0.3], [0.35, -0.35], [0.6, -0.45], [0.85, 0.2], [1, 0]]), head: key(u, [[0, 0], [0.4, -0.2], [1, 0]]), tuck: 0.14 * fly, hoof: [[0.5 * tuck, -0.14 * tuck, 0.85 * tuck], [0.3 * fly, 0.4 * key(u, [[0.2, 0], [0.45, 1], [0.7, 0.6], [0.9, 0]]), 0.6 * fly]], curl: [tuck, 0.5 * fly], tailUp: 0.15 * fly, seat: 0.07 * fly, ears: 0.2 * fly }; },
+  sprint: (u) => ({ neck: key(u, [[0, 0], [0.3, 0.3], [1, 0]]), ears: key(u, [[0, 0], [0.4, 1], [1, 0.4]]), open: key(u, [[0, 0], [0.4, 0.3], [1, 0]]) })
+};
+Object.assign(POSES, {
+  "cowboy": { ...STEED,
+    lasso: (u, T, M) => { const pull = T.hitOn ? key(u, [[M.hit[0] + 0.1, 0], [M.hit[0] + 0.18, 1], [0.86, 1], [0.97, 0]]) : 0, tug = pull * (0.5 + 0.5 * Math.sin(T.t * 14)); return { pitch: 0.07 * pull + 0.03 * tug, y: -0.07 * pull, neck: 0.32 * pull + 0.1 * tug, head: -0.15 * pull, hoof: [[0, -0.16 * pull], [0, -0.2 * pull]], ears: 0.6 * pull, sit: key(u, [[0, 0], [0.3, 0.06], [0.42, -0.2], [0.5, 0], [1, 0]]) + 0.3 * pull, brace: pull, twist: key(u, [[0, 0], [0.3, -0.3], [0.42, 0.25], [0.6, 0], [1, 0]]) }; } },
+  "princess": { ...STEED,
+    star: (u) => ({ neck: key(u, [[0, 0], [0.24, 0.2], [0.44, -0.05], [1, 0]]), pitch: key(u, [[0, 0], [0.24, 0.05], [0.44, -0.02], [1, 0]]), twist: key(u, [[0, 0], [0.24, -0.35], [0.42, 0.3], [1, 0]]), sit: key(u, [[0, 0], [0.24, 0.12], [0.42, -0.16], [1, 0]]), seat: key(u, [[0, 0], [0.3, 0.03], [1, 0]]) }) }
+});
 
 // ---------------------------------------------------------------- what it does to the other one
 // blow: the hit as a derby counts it (js/derby-core.js strike), or null; struck: how it is thrown about.
-const BLOWS = { bite: "bite", tail: "tail", stomp: "stomp", claw: "claw", clamp: "bite", roll: "roll", toss: "toss", butt: "toss" };
+const BLOWS = { rope: "rope", haul: "rope", star: "star", kick: "kick", bite: "bite", tail: "tail", stomp: "stomp", claw: "claw", clamp: "bite", roll: "roll", toss: "toss", butt: "toss" };
 export const blow = (v, E) => BLOWS[E.e] && E.veh ? { kind: BLOWS[E.e], by: v, veh: E.veh, direct: true, power: E.power, p: E.p, at: [E.at[0], E.e === "stomp" ? E.veh.rig.roof - E.veh.cgH : 0.1, E.at[2]], dir: E.e === "stomp" ? [0, -1, 0] : way(v, E, E.e === "tail" ? E.side : 0), speed: 12 } : null;
 function way(v, E, side) { const m = v.m, l = Math.hypot(m[6], m[8]) || 1; if (side) { const x = E.x, z = E.z, r = Math.hypot(x, z) || 1, tx = side * z / r * 0.7 + x / r * 0.7, tz = -side * x / r * 0.7 + z / r * 0.7; return [(tx * m[8] + tz * m[6]) / l, 0.1, (-tx * m[6] + tz * m[8]) / l]; } return [(E.veh.p[0] - v.p[0]) / (Math.hypot(E.veh.p[0] - v.p[0], E.veh.p[2] - v.p[2]) || 1), 0, (E.veh.p[2] - v.p[2]) / (Math.hypot(E.veh.p[0] - v.p[0], E.veh.p[2] - v.p[2]) || 1)]; }
 export function struck(v, E) {
@@ -148,6 +181,10 @@ export function struck(v, E) {
   if (E.e === "bite") { const s = E.x < 0 ? -1 : 1, m = v.m; o.v[0] += (-d[0] * 1.6 + m[0] * s * 1.4) * k; o.v[2] += (-d[2] * 1.6 + m[2] * s * 1.4) * k; o.v[1] += 1.6 * k; o.w[1] += s * 1.1 * k; o.w[0] += d[2] * 0.5 * k; o.w[2] -= d[0] * 0.5 * k; }      // pulled at, lifted and let go
   else if (E.e === "butt") { const q = 6.5 * k * E.power; o.v[0] += d[0] * q; o.v[2] += d[2] * q; o.v[1] += 1.2 * k; o.w[0] += d[2] * 0.9 * k; o.w[2] -= d[0] * 0.9 * k; }
   else if (E.e === "toss") { const s = E.x < 0 ? -1 : 1; o.v[0] += d[0] * 2.6 * k; o.v[2] += d[2] * 2.6 * k; o.v[1] += 5.4 * k; o.w[0] += d[2] * 2.1 * k; o.w[2] -= d[0] * 2.1 * k; o.w[1] += s * 0.9 * k; }
+  // (a horse that sits back on a rope hauls far more than it weighs: this is a game)
+  else if (E.e === "rope" || E.e === "haul") { const q = 3.4 * Math.min(1.25, Math.sqrt(1900 / o.mass)) * E.power, first = E.e === "rope"; if (first) { o.v[0] *= 0.55; o.v[2] *= 0.55; } o.v[0] -= d[0] * q; o.v[2] -= d[2] * q; o.v[1] += 0.5; o.w[1] += E.side * (first ? 1.5 : 0.8) * q / 3.4; o.w[0] -= d[2] * 0.35; o.w[2] += d[0] * 0.35; }
+  else if (E.e === "star") { const q = 5.2 * Math.min(1.25, Math.sqrt(1900 / o.mass)) * E.power; o.v[0] += d[0] * q; o.v[2] += d[2] * q; o.v[1] += 2.2 * q / 5.2; o.w[1] += (E.x < 0 ? 1 : -1) * 1.1 * q / 5.2; o.w[0] += d[2] * 0.9 * q / 5.2; o.w[2] -= d[0] * 0.9 * q / 5.2; }
+  else if (E.e === "kick") { const q = 6.4 * Math.min(1.25, Math.sqrt(1900 / o.mass)) * E.power; o.v[0] += d[0] * q; o.v[2] += d[2] * q; o.v[1] += 1.6 * q / 6.4; o.w[0] += d[2] * 1.2 * q / 6.4; o.w[2] -= d[0] * 1.2 * q / 6.4; }
   else if (E.e === "clamp") { o.v[0] *= 0.35; o.v[2] *= 0.35; }
   else if (E.e === "roll") { const m = v.m, l = Math.hypot(m[6], m[8]) || 1, s = (E.side || 1) * 1.9 * k; o.w[0] += m[6] / l * s; o.w[2] += m[8] / l * s; o.v[0] = o.v[0] * 0.5 - d[0] * 1.3 * k; o.v[2] = o.v[2] * 0.5 - d[2] * 1.3 * k; o.v[1] += 1.5 * k; }
   else if (E.e === "claw") { o.v[0] += d[0] * 4.5 * k; o.v[2] += d[2] * 4.5 * k; o.v[1] += 1.2 * k; o.w[0] += d[2] * 1.3 * k; o.w[2] -= d[0] * 1.3 * k; }
