@@ -146,7 +146,7 @@ export class Damage {
   // Returns what got through the armor.
   take(h, t = 0) {
     const his = thrower(h.by) || ((h.kind === "ram" || h.kind === "wall") && thrower(this)); if (his && his !== h.by) h = { ...h, by: his };
-    if (h.kind === "rip") return this.rip(h, t); if (h.kind === "toss") { this.slung = h.by; this.flung = this.v.time + FLUNG; }
+    if (h.kind === "rip" && !this.rig.beast) return this.rip(h, t); if (h.kind === "toss") { this.slung = h.by; this.flung = this.v.time + FLUNG; }
     const v = this.v, shrug = h.pierce && this.shrug > 1 ? 1 + (this.shrug - 1) * h.pierce : this.shrug, d = h.dmg / shrug * (v.tool ? v.tool.guard(h.at, h.dir, h.kind) : 1); if (!(d > 0) || this.bail || t < this.safe) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
     if (this.rig.slinger) {
       // One health pool in the existing network health slot. A bumper and
