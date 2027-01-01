@@ -27,6 +27,7 @@ export const SKIES = {
   boreal: { zenith: "#3f7cc0", horizon: "#e3e8e6", sun: "#fff0d4", sunEl: 36, sunAz: 215, fog: 0.00018, amb: 1.12 },      // a Finnish summer day
   pine: { zenith: "#4a86c2", horizon: "#f0dcc0", sun: "#ffe2b8", sunEl: 30, sunAz: 240, fog: 0.0002, amb: 1.1 },
   socal: { zenith: "#1a5fc2", horizon: "#cddbe6", sun: "#ffe3b6", sunEl: 35, sunAz: 242, fog: 0.00017, amb: 1.0, fair: 0.17 },      // Los Angeles: hardly a cloud, a warm sun and a little haze over the hills
+  manhattan: { zenith: "#1f63bd", horizon: "#d3dfe8", sun: "#ffeccd", sunEl: 47, sunAz: 191, fog: 0.00014, amb: 1.0, fair: 0.08 },      // New York: a clear day after rain, the sun nearly straight up the avenues (this map is turned to them)
   prairie: { zenith: "#4382c4", horizon: "#e6e2cc", sun: "#ffe6bc", sunEl: 32, sunAz: 235, fog: 0.00016, amb: 1.1 },
   // Antarctica in summer: the sun low in the north all day, and air so clean the volcano 25 miles off looks close
   polar: { zenith: "#2f6fc0", horizon: "#d6e6f3", sun: "#fff0dc", sunEl: 24, sunAz: 322, fog: 0.000013, amb: 1.2 }
@@ -657,11 +658,13 @@ function treePair(type, seed) {
   const near = buildPlant(type, seed, false);
   return { near, far: matchCrown(buildPlant(type, seed, true), near) };
 }
-export function cityTrees(time, bare = false, sunny = false) {
+// The greens (and not greens) of one city's street trees, a colour to a shape in turn
+export const LEAVES_OF = { la: [[0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.42, 0.28, 0.78], [0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.2, 0.31, 0.095]], ny: [[0.17, 0.27, 0.075], [0.27, 0.34, 0.09], [0.14, 0.235, 0.08]] };
+export function cityTrees(time, bare = false, leaves = null) {
   if (bare) { const g = barePlant("street", treePair("street", 3).far); return { near: [g], far: [g], mat: bareMaterial(), depth: leafDepth() }; }      // Low graphics: one plain solid tree
   const pairs = Array.from({ length: TREE_VARIANTS }, (_, i) => treePair("street", i*17+3));
-  // Los Angeles: dusty ficus and live oak greens, and every sixth shape a jacaranda in flower
-  if (sunny) pairs.forEach((p, i) => { const leaf = i === 2 ? [0.42, 0.28, 0.78] : [[0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.2, 0.31, 0.095]][i % 3]; for (const g of [p.near, p.far]) { const c = g.attributes.color, l = g.attributes.luv; let m = 0, n = 0; for (let k = 0; k < c.count; k++) if (l.getX(k) >= -1.5) { m += c.getY(k); n++; } m /= n || 1; for (let k = 0; k < c.count; k++) if (l.getX(k) >= -1.5) { const v = c.getY(k) / m; c.setXYZ(k, leaf[0] * v, leaf[1] * v, leaf[2] * v); } } });
+  // (Los Angeles: dusty ficus and live oak, and every sixth shape a jacaranda in flower; New York: planes and honey locusts)
+  if (leaves) pairs.forEach((p, i) => { const leaf = leaves[i % leaves.length]; for (const g of [p.near, p.far]) { const c = g.attributes.color, l = g.attributes.luv; let m = 0, n = 0; for (let k = 0; k < c.count; k++) if (l.getX(k) >= -1.5) { m += c.getY(k); n++; } m /= n || 1; for (let k = 0; k < c.count; k++) if (l.getX(k) >= -1.5) { const v = c.getY(k) / m; c.setXYZ(k, leaf[0] * v, leaf[1] * v, leaf[2] * v); } } });
   return { near: pairs.map(p => p.near), far: pairs.map(p => p.far), mat: swayMaterial(0.0035, time), depth: leafDepth() };
 }
 // Fresh snow lying on plants and stones (falling-snow weather): the game sets it with the sky.

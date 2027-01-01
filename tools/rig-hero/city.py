@@ -960,7 +960,7 @@ def bake(cid):
         "id": cid, "name": C["name"], "state": C["state"], "difficulty": C["difficulty"], "stages": [],
         "length": round(L), "gain": round(sum(max(0, b - a) for a, b in zip(elev, elev[1:]))), "elevMin": round(min(elev)), "elevMax": round(max(elev)),
         "origin": {"lat": round(lat0, 6), "lon": round(lon0, 6), "utmZone": zone, "e": e_org, "n": n_org},
-        "biome": "city", **({"turn": C["turn"]} if C.get("turn") else {}), **({"sea": 0.0, "sky": M.SKY} if M else {}), "lidar": 0.0, "pathStep": step, "path": [[dm(px[i]), dm(pz[i])] for i in pidx], "startHeading": round(hstart, 4),
+        "biome": "city", **({"turn": C["turn"]} if C.get("turn") else {}), **({"sea": 0.0, "sky": M.SKY} if M else {}), **({"sky": C["sky"]} if C.get("sky") else {}), "lidar": 0.0, "pathStep": step, "path": [[dm(px[i]), dm(pz[i])] for i in pidx], "startHeading": round(hstart, 4),
         "near": {"size": NEAR, "n": n1, "q": HQ, "packs": packs},
         "mid": {"size": MID, "n": n2, "res": MIDRES, "q": HQ * 5, "packs": mid_packs},
         "far": {"file": "far.png", "x0": fx0, "z0": fz0, "size": fsize, "n": fn, "base": fbase, "q": 0.1},

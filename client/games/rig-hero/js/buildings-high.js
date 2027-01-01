@@ -1,4 +1,4 @@
-// High, and Medium where a town asks for it (Los Angeles: small pictures, a sky worked out in place of the mirrored street). Wall coordinates run to the viewer's right, starting at a whole bay.
+// High, and Medium where a town asks for it (Los Angeles, New York: small pictures, a sky worked out in place of the mirrored street). Wall coordinates run to the viewer's right, starting at a whole bay.
 // The wall, the revealed openings and the hardware share the same metre grid.
 import * as T from "../vendor/three.module.min.js";
 import { SHINE } from "./shine.js";
@@ -49,7 +49,22 @@ const sunnyShops = [
   ["JUICE STAND", "FRESH ALL DAY", "#ef6c1a", "#fff6d8"],
   ["Star Tailor", "SUITS FOR THE SCREEN", "#23345c", "#f4e3b4"]
 ];
-function lettering(sunny, size = 1024) {
+// New York: a deli, a slice, a pair of shoes, and what the theaters need; nobody runs these either
+const cityShops = [
+  ["CORNER DELI", "BAGELS COFFEE LOTTO", "#17603a", "#ffe14a"],
+  ["Sal & Rosa", "PIZZA BY THE SLICE", "#b3201d", "#ffffff"],
+  ["CROSSTOWN NEWS", "PAPERS & MAGAZINES", "#15171c", "#f2c230"],
+  ["The Copper Rail", "STEAKS & CHOPS", "#2a1712", "#e2a55c"],
+  ["COBBLER BROS", "HEELS WHILE YOU WAIT", "#e9e4d6", "#9c1f1b"],
+  ["Lotus Lane", "DUMPLINGS & TEA", "#8f1414", "#ffd76a"],
+  ["UPTOWN HATS", "FELT STRAW & WOOL", "#1d2c4a", "#f3ead0"],
+  ["Stagehand", "THEATER BOOKS & PRINTS", "#3b1430", "#f7c95c"],
+  ["SHUTTER & LENS", "CAMERAS REPAIRED", "#f1b61c", "#15171c"],
+  ["Needle & Bolt", "FABRIC BUTTONS TRIM", "#143f45", "#f6efe0"],
+  ["FRESH & FAST", "SALADS SOUPS JUICE", "#f4f2ea", "#2c7a3f"],
+  ["Larkmoor", "HOTEL & LOBBY BAR", "#101010", "#d8b56a"]
+];
+function lettering(shops, size = 1024) {
   const c = document.createElement("canvas"),
     ctx = c.getContext("2d");
   c.width = size;
@@ -58,8 +73,8 @@ function lettering(sunny, size = 1024) {
   ctx.textAlign = "center";
   names.forEach((name, i) => {
     const y = i * 256;
-    if (sunny) {
-      const [big, small, ground, ink] = sunnyShops[i];
+    if (shops) {
+      const [big, small, ground, ink] = shops[i];
       ctx.fillStyle = ground;
       ctx.fillRect(0, y, 1024, 256);
       ctx.fillStyle = ink;
@@ -90,7 +105,7 @@ function lettering(sunny, size = 1024) {
 const face = `
 uniform sampler2D brickMap,stoneMap,cementMap,graniteMap,signMap;
 uniform samplerCube street;
-uniform float mirrorOn,dark,sunny;
+uniform float mirrorOn,dark,sunny,tall;
 uniform vec3 airLow,airHigh;
 varying vec2 bay;
 varying vec4 kind;
@@ -117,6 +132,10 @@ vec3 front(vec3 tint){
   int s=int(st);
   float dx=float[7](1.7,3.2,2.9,8.,3.6,4.4,11.)[s];
   float dy=float[7](3.9,3.7,3.8,3.1,2.9,5.6,6.5)[s];
+  // A city of towers: above the shops its office blocks are piers running up with dark panels between them,
+  // plain walls of paired sashes, or bands of glass. Half a bay each, so they still line up at the corners.
+  float kin=0.;
+  if(tall>.5&&s==1&&bay.y>dy&&abs(kind.z-1.)<.5){float q=fract(sin(seed*12.9898)*43758.5453);kin=q<.44?1.:q<.8?2.:3.;if(kin<2.5)dx=1.6;}
   vec2 size=vec2(dx,dy), cell=floor(bay/size), f=fract(bay/size);
   float rand=hashBay(cell+seed), r=fract(rand*41.);
   bool shop=(s==1||s==2)&&abs(kind.z-1.)<.5&&mod(seed,5.)!=0.&&cell.y==0.;
@@ -127,13 +146,17 @@ vec3 front(vec3 tint){
   // a sunny town's blocks are not all alike: bands of glass, tall slots between piers, pairs of small panes
   float look=sunny>.5&&s==1&&cell.y>0.?fract(seed*.618034):1.;
   if(look<.2){halfPane=vec2(.491,.23);}else if(look<.42){halfPane=vec2(.235,.40);mid.y=.5;}else if(look<.58){halfPane=vec2(.27,.25);}
+  if(kin>2.5){halfPane=vec2(.492,.255);mid.y=.6;}
+  else if(kin>1.5){halfPane=vec2(.325,.265);mid.x=mod(cell.x,2.)<.5?.59:.41;}
+  else if(kin>.5)halfPane=vec2(.30,.285);
   if(door){halfPane=vec2(.206,.35);mid.y=.385;}
   vec2 p=(f-mid)*size, h=halfPane*size;
   float aa=max(.006,max(fwidth(bay.x),fwidth(bay.y))*.65);
   vec2 uv=bay/3.;
-  vec4 texel=s==2?texture2D(brickMap,bay/1.32):s==5?texture2D(stoneMap,uv):(s==1&&sunny<.5)||s==0?texture2D(graniteMap,uv):texture2D(cementMap,uv);
+  bool ashlar=tall>.5&&s==5;      // (New York's stone is sawn and laid in courses)
+  vec4 texel=s==2?texture2D(brickMap,bay/1.32):ashlar?texture2D(graniteMap,uv):s==5?texture2D(stoneMap,uv):(s==1&&sunny<.5)||s==0?texture2D(graniteMap,uv):texture2D(cementMap,uv);
   relief=texel.a*(s==5?.048:s==2?.018:.012);
-  vec3 wall=s==2?texel.rgb*(.55+1.35*tint.r)*mix(vec3(.78,.65,.63),vec3(1.,1.09,1.2),fract(seed*.37)):s==5?texel.rgb*vec3(.93,1.,1.15):tint*(.58+texel.rgb*(s<2?5.:1.65));
+  vec3 wall=s==2?texel.rgb*(.55+1.35*tint.r)*mix(vec3(.78,.65,.63),vec3(1.,1.09,1.2),fract(seed*.37)):ashlar?tint*vec3(.95,.90,.82)*(.56+texel.rgb*3.)*(1.-.28*nearWall*max(1.-smoothstep(.0,.03,fract(bay.y/.7)),1.-smoothstep(.0,.015,fract(bay.x/1.4+.5*mod(floor(bay.y/.7),2.))))):s==5?texel.rgb*vec3(.93,1.,1.15):tint*(.58+texel.rgb*(s<2?5.:1.65));
   if(sunny>.5&&(s==1||s==4)){
     // stucco: painted render, patched and sun-bleached, with rain streaks under the sills
     float old=texture2D(graniteMap,bay/19.+seed*.13).r, coat=texture2D(cementMap,bay/9.+seed*.31).r;
@@ -146,9 +169,24 @@ vec3 front(vec3 tint){
   }
   wall*=.58+.42*smoothstep(.0,1.28,bay.y+.14*sin(bay.x*8.)+texel.a*.46);
   float ledge=kind.w-bay.y;
+  if(kin>.5&&kin<2.5){
+    float across=max(.012,fwidth(bay.x)), slot=(1.-smoothstep(-across,across,abs((f.x-mid.x)*dx)-halfPane.x*dx-.03));
+    if(kin<1.5){slot=mix(slot,halfPane.x*2.,smoothstep(.5,1.4,across));wall*=mix(1.1,.46,slot);relief+=.03*(1.-slot);}
+    // stone courses above the third floor and under the top two
+    if(kind.w>24.){float course=max(1.-step(.45,abs(bay.y-11.3)),1.-step(.5,abs(ledge-8.6)));if(course>.5)return mix(wall,tint*(1.1+.5*texel.r),.9);}
+  }
+  // Far off the windows are smaller than a pixel: what they come to, instead of a shimmer
+  float lod=tall>.5&&s!=3?clamp(max(fwidth(bay.x)/dx,fwidth(bay.y)/dy)*2.3-.55,0.,1.):0.;
+  float share=4.*halfPane.x*halfPane.y;
+  vec3 farGlow=mix(mix(airLow,airHigh,.6)*(1.-.93*dark)*.15,vec3(.10,.07,.045),dark);
+  if(lod>0.&&dark>.5){      // (by night a lit window in every few stays a point of light however far off it is)
+    vec2 many=exp2(ceil(log2(max(fwidth(bay)/size*1.15,vec2(1.)))));
+    farGlow+=vec3(1.5,1.05,.62)*step(.8,hashBay(floor(cell/many)+seed+.5));
+  }
   if(ledge<.62)wall=mix(wall,vec3(.32,.29,.25),s==2?.75:.13);
   wall*=1.-.33*exp(-abs(ledge-.45)*6.);
   if(kind.z<.5||bay.y<0.||cell.y*dy+dy*(mid.y+halfPane.y)>kind.w-.23)return wall;
+  if(lod>=1.&&!shop&&!door){glazed=share*.6;glow=farGlow*share;return mix(wall,vec3(.035,.045,.055),share);}
   float row=mod(seed+floor((cell.x+mod(seed,3.))/3.),12.);
   if(shop&&f.y>.77&&f.y<.975&&abs(f.x-.5)<.46){
     if(!door&&cell.x>.5)return mix(wall,vec3(.047,.041,.033),.88);
@@ -202,8 +240,8 @@ vec3 front(vec3 tint){
     }
     if(!shop&&r>.47&&q.y/h.y>1.-(r-.47)*2.4)paint=vec3(.58,.54,.46)*(.8+.2*cos(q.y*96.));
     vec3 R=reflect(-V,N); vec3 env=textureLod(street,R,1.45+rand).rgb*mirrorOn;
-    if(mirrorOn<.5&&sunny>.5){      // (no picture of the street on Medium: the sky over a broken line of roofs)
-      float roofs=.10+.22*hashBay(floor(vec2(atan(R.x,R.z)*9.,seed)))+.06*rand;
+    if(mirrorOn<.5&&(sunny>.5||tall>.5)){      // (no picture of the street on Medium: the sky over a broken line of roofs)
+      float roofs=(tall>.5?.34:.10)+(tall>.5?.55:.22)*hashBay(floor(vec2(atan(R.x,R.z)*9.,seed)))+.06*rand;
       env=mix(mix(airLow,airHigh,clamp(R.y*1.3,0.,1.)),airLow*vec3(.30,.27,.25),1.-smoothstep(roofs-.02,roofs+.02,R.y))*(1.-.93*dark);
     }
     float fres=(shop?.115:.22)+.6*pow(max(0.,1.-ray.z),3.);
@@ -217,6 +255,7 @@ vec3 front(vec3 tint){
     if(s==3){glazed=0.;glow=vec3(0.);pane=vec3(.012);}
     else {pane=mix(frame,pane,glazed);glow*=glazed;}
   }
+  if(lod>0.&&!shop&&!door){glow=mix(glow,farGlow*share,lod);glazed=mix(glazed,share*.6,lod);return mix(mix(wall,pane,coverage),mix(wall,vec3(.035,.045,.055),share),lod);}
   return mix(wall,pane,coverage);
 }
 `;
@@ -278,16 +317,17 @@ export class Streets {
       city.texs.push(t);
       return t;
     };
-    const lite = !city.high, sunny = !!city.data.made;
-    this.sunny = sunny;
+    const lite = !city.high, sunny = !!city.data.made, tall = !!city.data.skyline;
+    this.awnings = sunny ? [0x1f6f78, 0xb8442c, 0xd9a23c, 0x2f4d7a, 0xe8dcc2, 0x3f7a4e, 0xc96a86] : tall ? [0x1d4a33, 0x6e1d1f, 0x1c2b4b, 0x17181a, 0x8c2a20, 0x2e5a50, 0xb9a77f] : [0x275449, 0x812f28, 0x293752, 0x805334];
     this.lite = lite;
-    const signs = lettering(sunny, lite ? 512 : 1024);
+    const signs = lettering(sunny ? sunnyShops : tall ? cityShops : null, lite ? 512 : 1024);
     city.texs.push(signs);
     const U = {
       street: SHINE.tex,
       mirrorOn: SHINE.ready,
       dark: { value: city.night },
       sunny: { value: sunny ? 1 : 0 },
+      tall: { value: tall ? 1 : 0 },
       airLow: { value: new T.Color(sky.S.horizon) },
       airHigh: { value: new T.Color(sky.S.zenith) },
       signMap: { value: signs },
@@ -447,7 +487,7 @@ export class Streets {
           }
         if (!safe) continue;
         if (shop && H > dy && b.c % 3 !== 1) {
-          const cloth = (this.sunny ? [0x1f6f78, 0xb8442c, 0xd9a23c, 0x2f4d7a, 0xe8dcc2, 0x3f7a4e, 0xc96a86] : [0x275449, 0x812f28, 0x293752, 0x805334])[b.c % (this.sunny ? 7 : 4)];
+          const cloth = this.awnings[b.c % this.awnings.length];
           B(a - len / 2, 2.7, 0.48, w * 0.9, 0.065, 1.07, cloth, 0.33);
           B(a - len / 2, 2.45, 0.97, w * 0.9, 0.18, 0.055, cloth);
           B(a - len / 2, 2.37, 0.98, w * 0.9, 0.025, 0.06, 0xe5c999);

@@ -90,7 +90,7 @@ export class Parked {
     this.o = { group: city.group, geos: city.geos, mat, room: Math.max(R.nClose, R.nMid, 1), shadow: !low }; this.b = new Map();
   }
   step(x, z) {
-    const A = this.at, R = this.reach; if (A && Math.hypot(A[0] - x, A[1] - z) < 2.5) return; this.at = [x, z]; const L = []; for (const [m, d] of this.pairs) { const B = m.boundingSphere, far = Math.hypot(B.center.x - x, B.center.z - z) - B.radius > FAR; const near = !this.parkfar || Math.hypot(B.center.x - x, B.center.z - z) < this.parkfar; m.visible = near && !far; d.visible = near && far; }
+    const A = this.at, R = this.reach; if (A && Math.hypot(A[0] - x, A[1] - z) < 2.5) return; this.at = [x, z]; const L = []; for (const [m, d] of this.pairs) { const B = m.boundingSphere, far = Math.hypot(B.center.x - x, B.center.z - z) - B.radius > FAR; m.visible = !far; d.visible = far && Math.hypot(B.center.x - x, B.center.z - z) < this.parkfar; }
     for (const q of this.cells.values()) if (Math.hypot(q.x - x, q.z - z) < R.mid + 68) for (const c of q.cars) { c.d = Math.hypot(c.x - x, c.z - z) - (c.fine ? 3 : 0); if (c.d < R.mid) L.push(c); }
     L.sort((a, b) => a.d - b.d); L.length = Math.min(L.length, R.nMid); const was = this.near, now = new Set(L), dirty = new Set(); this.near = L;
     for (const c of was) if (!now.has(c)) { c.fine = false; c.m.setMatrixAt(c.j, c.M); dirty.add(c.m); } for (const c of L) if (!c.fine) { c.fine = true; c.m.setMatrixAt(c.j, Z); dirty.add(c.m); } for (const m of dirty) m.instanceMatrix.needsUpdate = true;

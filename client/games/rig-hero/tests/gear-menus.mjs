@@ -42,6 +42,8 @@ if (process.env.ONLY !== "node") {
     await page.reload(); await page.waitForFunction(() => window.__rh && __rh.catalog); assert.deepEqual(await page.evaluate(() => [__rh.save.kits.race, __rh.save.kits.heist]), [[], ["coilovers", "nitrous"]], "kept");
     // a rival has the racing cards, and what it came with
     await page.evaluate(() => { const a = __rh; a._in("race"); a.garage(false, { build: a.save.race.cars[0], title: "Rival", note: "", back() {} }); a.garagePlace("gear"); }); { const l = await cards(page); assert.ok(l.includes("rear-wing") && l.includes("air-lockers") && !l.includes("winch"), "a rival's cards: " + l); }
+    // Hunted is in the heist menu but is a mud road: its garage and its drive take the trail gear
+    assert.deepEqual(await page.evaluate(() => { const a = __rh; a._editOff(); a.goTo("heist"); a.huntScreen(); a.save.gear = ["winch"]; a.save.kits.heist = ["nitrous"]; const out = [a.gearOf()]; [...document.querySelectorAll("#menu button")].find(b => b.textContent === "Change your rig").click(); out.push(a.gearOf(), a._me("k98").gear.includes("winch")); a.home(); return [...out, a.gearOf()]; }), [["winch"], ["winch"], true, ["nitrous"]], "Hunted with the trail gear");
     // one that takes no cards says so
     await page.evaluate(() => __rh._editOff()); const bare = RIGS.find(r => r.slinger || r.beast).id; await page.evaluate(r => { __rh.save.rig = r; __rh.garage(false); __rh.garagePlace("gear"); }, bare); assert.equal((await cards(page)).length, 0); assert.ok((await page.locator(".gear-none").innerText()).length > 10);
     assert.deepEqual(page.errs, []); await page.context().close();

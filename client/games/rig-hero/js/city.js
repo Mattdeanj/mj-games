@@ -1,4 +1,4 @@
-import { Buf, STYLE_ROOF, slim } from "./city-buf.js";
+import { Buf, STYLE_ROOF, slim, weld } from "./city-buf.js";
 import { Pedestrians } from "./people-high.js";
 import { Streets } from "./buildings-high.js";
 import { streetSigns } from "./signs.js";
@@ -12,7 +12,7 @@ import { ROUND } from "./physics.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { NewYork } from "./city-ny.js";
 import { CityMap } from "./city-map.js";
-import { cityTrees, scannedTrees } from "./scenery.js";
+import { cityTrees, LEAVES_OF, scannedTrees } from "./scenery.js";
 import { Traffic } from "./city-traffic.js";
 import { LosAngeles } from "./city-la.js";
 import { Moving, Parked, carPaint } from "./city-cars.js";
@@ -195,7 +195,7 @@ export class City {
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
     world.walkY = (x, z) => this.walkY(x, z);
     const Own = { k22: NewYork }[world.meta.id]; if (Own) Own.ready(data);      // what one city has and no other
-    if (this.high || (data.made && !this.low)) this.detail = new Streets(this, sky);      // (Los Angeles has its fronts and street furniture on Medium too)
+    if (this.high || ((data.made || data.skyline) && !this.low)) this.detail = new Streets(this, sky);      // (Los Angeles and New York have its fronts and street furniture on Medium too)
     this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide(); if (data.made) this.made = new LosAngeles(this, Line);      // a town with a file of its own for what only it has
     if (this.detail) { this.detail.furnish(Line); this.detail.seal(); this.people = new Pedestrians(this); }
     if (Own) this.own = new Own(this, Buf);
@@ -216,12 +216,12 @@ export class City {
     this._room = null;
   }
   _onRoute(x, z) { if (!this.route) return false; const cx = Math.floor(x / 3), cz = Math.floor(z / 3); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (this.route.has(KEY(cx + a, cz + b))) return true; return false; }
-  _add(geo, mat, shadow = true) { if (!(mat.roughness < 0.4)) slim(geo); const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; this.group.add(m); return m; }
+  _add(geo, mat, shadow = true) { if (!(mat.roughness < 0.4)) { if (mat.isMeshBasicMaterial) geo.deleteAttribute("normal"); slim(geo); if (!geo.attributes.aSt) weld(geo); } const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; this.group.add(m); return m; }
 
   // ---------------------------------------------------------------- buildings
   _buildings() {
     const Y = this.Y, chunks = new Map(), mat = this.wall = this.detail?.wall || facadeMaterial(this.night, !!this.data.narrow, !!this.data.skyline); this.mats.push(mat);
-    const hilly = !!this.data.made, FLOOR = [3.9, 3.7, 3.8, 3.1, 2.9, 5.6, 6.5]; this.boxes = []; let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
+    const hilly = !!(this.data.made || this.data.skyline), FLOOR = [3.9, 3.7, 3.8, 3.1, 2.9, 5.6, 6.5]; this.boxes = []; let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
     for (const b of this.data.buildings) {
       const n = b.p.length / 2, X = new Float64Array(n), Z = new Float64Array(n); let area = 0, cx = 0, cz = 0, g0 = Infinity, g1 = -Infinity;
       for (let i = 0; i < n; i++) { X[i] = b.p[i * 2] / 10; Z[i] = b.p[i * 2 + 1] / 10; cx += X[i]; cz += Z[i]; const y = Y(X[i], Z[i]); if (y < g0) g0 = y; if (y > g1) g1 = y; }
@@ -347,7 +347,7 @@ export class City {
     });
     this.texs.push(tex);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.mats.push(mat);
-    this.detail?.pave(mat); if (this.detail && this.data.made) mat.color.setRGB(1.2, 1.27, 1.17);      // (warm, sun-worn concrete)
+    this.detail?.pave(mat); if (this.detail && this.data.made) mat.color.setRGB(1.2, 1.27, 1.17); else if (this.detail && this.data.skyline) mat.color.setRGB(0.82, 0.76, 0.64);      // (warm, sun-worn concrete; New York's is grey and trodden)
     const kerb = new THREE.MeshStandardMaterial({ color: brick ? 0xa9a7a2 : 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
     // (a made town's pavement comes in slabs: where two of them meet there is no kerb)
     const met = new Set(); if (this.data.made) for (const w of this.data.walks) for (let o = w.o, i = 0, n = o.length; i < n; i += 2) met.add(o[i] + "," + o[i + 1] + "," + o[(i + 2) % n] + "," + o[(i + 3) % n]);
@@ -555,7 +555,7 @@ export class City {
     const Y = this.Y, T = this.data.trees, cells = new Map(), soft = this.data.soft ? this.data.soft.trees : undefined;      // from `soft` on they stand on the walked route: drawn, not solid
     for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 192), Math.floor(z / 192)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, soft === undefined || i / 2 < soft ? 1 : 0); }
     // the trail's leafy trees: three shapes, a full one near the rig and a plain one further off
-    const K = cityTrees(this.time = { value: 0 }, this.low, !!this.data.made); this.mats.push(K.mat, K.depth); this.geos.push(...K.near, ...K.far); this.groves = [];
+    const K = cityTrees(this.time = { value: 0 }, this.low, this.data.made ? LEAVES_OF.la : this.data.skyline ? LEAVES_OF.ny : null); this.mats.push(K.mat, K.depth); this.geos.push(...K.near, ...K.far); this.groves = [];
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     for (const c of cells.values()) {
       const n = c.length / 3, by = [[], [], []]; let sx = 0, sz = 0;
@@ -646,7 +646,7 @@ export class City {
   }
   _lights() {
     if (!this.lights) return;
-    this.lights.forEach((set, g) => { const t = (this.t + g * 11) % 22, on = t < 9 ? 2 : t < 11 ? 1 : 0; set.forEach((m, k) => m.color.copy(k === on ? m.userData.on : m.userData.off)); });
+    this.lights.forEach((set, g) => { const t = (this.t + g * 11) % 22, on = this.hold != null ? (this.hold === g ? 2 : 0) : t < 9 ? 2 : t < 11 ? 1 : 0; set.forEach((m, k) => m.color.copy(k === on ? m.userData.on : m.userData.off)); });
   }
 
   // ---------------------------------------------------------------- Eagle Gate: four arms over State Street, an eagle on top
@@ -788,7 +788,7 @@ export class City {
     if (this._line) return this._line;
     const at = (x, z) => { const l = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = this.grid.get(KEY(Math.floor(x / CELL) + i, Math.floor(z / CELL) + j)); if (c) l.push(c); } return l; };
     const on = Object.create(this); on.world = cityLine(this.world, at); on._room = new Map();
-    return this._line = { world: on.world, room: s => on.room(s) };
+    return this._line = { world: on.world, room: Object.assign(s => on.room(s), { narrow: !!this.data.narrow }) };
   }
   _wall(o, q, y) { let a = 0, b = 8; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (this.sight(o.x, o.z, o.x - o.hz * m * q, o.z + o.hx * m * q, y) < 1) b = m; else a = m; } return a; }
   // How far along the line from the rig (ax, az) to the camera (bx, bz, at height y) the view stays clear of walls: 1 for
