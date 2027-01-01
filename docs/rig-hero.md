@@ -5948,6 +5948,28 @@ at 3 mph; in 4 Low in mud it reached fourth without moving.
 - Pavement is the same to the figure. Floored for ten seconds on deep sand in 4 Low a Wrangler now gets 85 m, against 15.
 - Less wheelspin climbs better, so the obstacles that moved were resized with `FIX=1 node tools/rig-hero/obstacles-grade.mjs`.
 - Check: `node tests/loose-gears.mjs` ("Loose ground gear check passed.").
+## The space ranger (`js/ranger.js`, `js/ranger-model.js`, `js/ranger-play.js`; owner, 2027-01-01: "a Space Ranger that can run and has a laser on his wrist to shoot things. He has his own space helmet and a jetpack with wings that allow him to fly")
+
+Meridian (rig id `meridian`, under Heroes and beasts) is our own design: marigold suit, charcoal shell, a faceted helmet with a gold
+visor, two pairs of dragonfly wings. Keep him so. He must not take on the suit, colors, badge, clear dome, wing shape, name or lines of
+any film or toy ranger.
+
+- **On foot** he is a `Slinger` (`js/slinger.js`) without webs: `rig.slinger` and `rig.ranger` are both set, and `Ranger extends Slinger`.
+  Full stick or Shift sprints, 12 m/s. He stands on roofs as Kestrel does, and has no wall run or perch.
+- **In the air.** Jump again in the air, or keep Jump held, and the wings open. Let go of everything and he hovers. Forward follows the view, so looking up
+  climbs. 24 m/s, 46 with Boost. Up and Down keys; Down at the ground lands and the wings fold down his back. No ceiling. In a derby or brawl
+  the pack runs 8 s (`AIR`), then cools on the ground and works again from half full.
+- **The laser** is `STREAM.wrist` in `js/cannon.js` and `WEAPONS.wrist` in `js/derby-core.js`: 40 pulses, 3 s to recharge. A finger held on the
+  view shoots there; the Laser key shoots at the ring; holding it and sliding aims. Six pulses stop a city car. `tools/rig-hero/ranger-check.mjs` prints how
+  long each rig lasts under it: about 10 s (front) to 21 s (side) for a light car, 63 s for the tank's side.
+- **Keys**: WASD, Shift, Space (again: wings; held: up), Q down, F laser. Controller: left stick, left trigger boost, A up, B down, right trigger
+  or bumper laser. Kid controls: sides turn, Go, Fly lifts, letting go sinks gently, the horn is the laser.
+- **Online** he has his own packing in `js/remote.js` (bytes 38 to 42). "wrist" is at the end of KINDS in `js/derby-link.js` and `js/harm.js`: add new kinds after it.
+- **Computer driven** in a derby he runs on foot and shoots in 2 s bursts; he does not fly.
+
+Checks: `node tools/rig-hero/ranger-check.mjs` (movement, wall, roof, jetpack limit, online pose, damage), `tests/same-spot.mjs` with `ONLY=ranger`,
+`tests/hud-overlap.mjs ranger`. Model from nine sides: `node tools/rig-hero/ranger-shot.mjs out.png`.
+
 ## The driver (`js/driver.js`, `js/driver-pose.js`, `tools/rig-hero/driver.mjs`; owner, 2026-12-28: "have me drive whatever I'm driving")
 
 The owner is at the wheel of every rig on the trail, and for now so is everyone else: friends online, split screen, rivals,

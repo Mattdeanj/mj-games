@@ -60,10 +60,11 @@ export class Kid {
     horn.setAttribute("aria-label", "Horn"); go.setAttribute("aria-label", "Go faster");
     horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 19h9l17-9v28l-17-9H6z"/><path class="w" d="M37 17c3 4 3 10 0 14M41 12c6 7 6 17 0 24"/></svg>';
     if (this.g.rig.cannon) { horn.setAttribute("aria-label", "Fire the cannon"); horn.classList.add("boom"); horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3l5 12 12-5-5 12 9 6-12 3 2 13-11-8-11 8 2-13-12-3 9-6-5-12 12 5z"/></svg>'; }
+    if (this.g.rig.ranger) { horn.setAttribute("aria-label", "Shoot the laser"); horn.classList.add("boom"); horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 20h22v9H5z"/><path class="w" d="M32 24.500h12M31 16l7-5M31 33l7 5"/></svg>'; }
     if (this.g.rig.beast) { horn.setAttribute("aria-label", "Bite or roar"); horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h36l-4 8-4-5-4 6-4-6-4 6-4-6-4 5z"/><path d="M9 36h30l-3-8-4 5-4-6-4 6-4-6-4 6-4-5z"/></svg>'; } else if (this.g.veh.tool) { horn.setAttribute("aria-label", this.g.rig.blade ? "Raise or lower the blade" : "Dig, then dump"); horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 12h32l-3 17c-1 7-6 11-13 11S12 36 11 29z"/><path class="w" d="M12 12l3-7M24 12V5M36 12l-3-7"/></svg>'; }
     press(horn, () => this.horn(true), () => this.horn(false)); press(go, () => { t.gas = 1; }, () => { t.gas = 0; });
     row.append(horn, go); this.flies = false; this.keys = { horn, go };
-    if (g.gadgets && g.gadgets.canFly) {      // held: up it goes. Let go: it floats down (KidHelp.fly)
+    if (g.gadgets && g.gadgets.canFly || g.rig.ranger) {      // held: up it goes. Let go: it floats down (KidHelp.fly)
       const fly = el("button", "kid-btn kid-fly"); fly.type = "button"; fly.setAttribute("aria-label", "Fly up"); fly.innerHTML = '<svg viewBox="0 0 48 30" aria-hidden="true"><path d="M7 26 24 7l17 19"/></svg><span>Fly</span>';
       this.flies = true; this.keys.fly = fly; press(fly, () => { this.up = true; }, () => { this.up = false; }); row.append(fly); row.classList.add("three");
     }
@@ -96,7 +97,7 @@ export class Kid {
     this.keys.menu.textContent = "Hold " + N[9];
   }
   // (a tank has no horn worth the name: its key fires the cannon)
-  horn(on) { const gun = this.g.cannon; if (gun && gun.mine) { if (on) gun.press(); return; } if (this.g.rig.beast) { if (on) this.g.hunt.act(); return; } if (this.g.veh.tool) { if (on) this.g.digs.scoop(); return; } clearTimeout(this._ht); this.g.sound.horn(on); if (on) this._ht = setTimeout(() => this.g.sound.horn(false), MAX_HORN * 1000); }
+  horn(on) { if (this.g.rig.ranger) { if (this.g.sling) this.g.sling.trigger = on; return; } const gun = this.g.cannon; if (gun && gun.mine) { if (on) gun.press(); return; } if (this.g.rig.beast) { if (on) this.g.hunt.act(); return; } if (this.g.veh.tool) { if (on) this.g.digs.scoop(); return; } clearTimeout(this._ht); this.g.sound.horn(on); if (on) this._ht = setTimeout(() => this.g.sound.horn(false), MAX_HORN * 1000); }
   toot() { this.horn(true); if (this.g.cannon && this.g.cannon.mine || this.g.veh.tool) return; clearTimeout(this._ht); this._ht = setTimeout(() => this.g.sound.horn(false), 450); }
   // ---------------------------------------------------------------- driving
   // Before anything else reads the controls each frame. Returns what the rig is given.
@@ -106,6 +107,8 @@ export class Kid {
     // the brake only stops it (it never backs up under a child), and what is the handbrake otherwise (Space, a pad's lower button) is Go
     g.input.reverse = false; g.input.holdBrake = 0; if (inp.handbrake || inp.reverse) inp = Object.assign({}, inp, { drive: inp.handbrake ? 1 : 0, brake: inp.handbrake ? 0 : 1, handbrake: false, reverse: false });
     if (this.wait > 0) { this.wait -= dt; return Object.assign({}, inp, { drive: 0, brake: 1, reverse: false, climb: 0 }); }
+    // the space ranger walks and flies himself (js/ranger-play.js): there is no wheel to hold straight
+    if (g.rig.ranger) { const small = this.pads && this.pads.small; this.lift = this.up || !!(small && small.fly) || inp.climb > 0.6; return inp; }
     // flying: the button, or the controller's top button, or up on the keys. Not from a start line, and not off its side
     const G = g.gadgets, small = this.pads && this.pads.small, up = this.up || !!(small && small.fly) || inp.climb > 0.6;
     if (G && G.canFly) {
