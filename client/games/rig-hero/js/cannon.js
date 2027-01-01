@@ -25,6 +25,7 @@ import { Crosshair } from "./crosshair.js";
 import { loaded, spend, reload, counter } from "./mags.js";
 import { Rocket, leaves } from "./rocket.js";
 import { Grenade, lob, THROW } from "./grenade.js";
+import { SHOOT } from "./coppersmith-pose.js";
 
 export const TRAVERSE = 0.7, ELEVATE = 0.44, UP = 0.349, DOWN = -0.175;      // the real gun's: 40 and 25 degrees a second, +20 and -10 degrees
 export const RELOAD = 4.5, SPEED = 420, RANGE = 1400;      // seconds between rounds; m/s, a quarter of the real thing's, so the shell can be seen to go; and how far one flies, m
@@ -39,22 +40,29 @@ const BEAMS = { y: 3.24, z: -0.12, down: -0.75, up: 0.6, turn: 1.25, tip: 1.1, h
 // The helicopter's (`tracks.rotor`): the chin gun's trunnion as it is in the model (tools/rig-hero/rigs/apache.mjs), and how far it turns: 86 degrees to either side, 11 up and 60 down, as
 // the real one's. Its rockets leave four pods under the wings, one from each side at a time, and go where the gun looks as far as POD_SWING off the nose: beyond that the nose has to come round.
 const CHIN = { y: 0.64, z: -3.55, down: -1.05, up: 0.35, side: 1.5, turn: 2.6, tip: 1.8, long: 1.78 }, PODS = [[1.46, 1.2, -1.35], [2.2, 1.2, -1.35]], POD_SWING = 0.6;
+// The cannon on the Coppersmith's right forearm (`rig.bot`, js/coppersmith.js): it turns from the waist and tips at the elbow, and fires a shell as the tank does, FIST of the weight. Beside it the
+// two hands (js/coppersmith-body.js). up and down, rad; turn and tip, rad/s; y: about how high it lies, m.
+const FIST = { y: SHOOT.shoulder[1] - SHOOT.drop - SHOOT.upper * Math.cos(SHOOT.lift * Math.PI / 180) + SHOOT.over, down: -0.8, up: 0.8, side: 1.9, turn: 2.6, tip: 2.2, power: 0.6 };
+const fisted = (veh, out) => {
+  const G = veh.gun, m = veh.m, p = veh.p, e = G.el, a = SHOOT.lift * Math.PI / 180, X = SHOOT.shoulder[0] + 0.14 + SHOOT.in, fwd = SHOOT.upper * Math.sin(a) + SHOOT.out * Math.cos(e) - SHOOT.over * Math.sin(e), y = SHOOT.shoulder[1] - SHOOT.drop - SHOOT.upper * Math.cos(a) + SHOOT.out * Math.sin(e) + SHOOT.over * Math.cos(e) - veh.cgH, s = Math.sin(G.yaw), k = Math.cos(G.yaw), x = X * k + fwd * s, z = X * s - fwd * k;
+  const far = clamp(G.far || 60, 6, 600), c = Math.cos(e), dx = s * c * far - x, dy = FIST.y - veh.cgH + Math.sin(e) * far - y, dz = -k * c * far - z, L = Math.hypot(dx, dy, dz) || 1; for (let i = 0; i < 3; i++) { out[i] = p[i] + m[i] * x + m[3 + i] * y + m[6 + i] * z; out[3 + i] = (m[i] * dx + m[3 + i] * dy + m[6 + i] * dz) / L; } return out;
+};
 const chinned = v => !!(v.rig.tracks && v.rig.tracks.rotor);
 // Give a rig its gun. `z`: the middle of the turret's ring, from the rig's centre of gravity (js/tank-model.js draws it there: 4 m behind the nose).
-export function arm(veh) { return veh.gun || (veh.gun = { yaw: 0, el: 0, kick: 0, load: 0, aim: null, n: 0, hit: null, z: chinned(veh) ? CHIN.z : veh.rig.beams ? 0 : -veh.a - veh.rig.fo + 4 }); }
+export function arm(veh) { return veh.gun || (veh.gun = { yaw: 0, el: 0, kick: 0, load: 0, aim: null, n: 0, hit: null, z: chinned(veh) ? CHIN.z : veh.rig.beams || veh.rig.bot ? 0 : -veh.a - veh.rig.fo + 4 }); }
 
 // Turn a gun toward the point it is aimed at (straight ahead with none), dt seconds. Returns how far off it still is (rad).
 export function train(veh, dt) {
-  const G = veh.gun, m = veh.m, p = veh.p, B = chinned(veh) ? CHIN : veh.rig.beams ? BEAMS : null; let yaw = 0, el = 0;
+  const G = veh.gun, m = veh.m, p = veh.p, B = chinned(veh) ? CHIN : veh.rig.beams ? BEAMS : veh.rig.bot ? FIST : null; let yaw = 0, el = 0;
   if (G.aim) {
     const y0 = (B ? B.y : PIVOT_Y) - veh.cgH, dx = G.aim[0] - p[0], dy = G.aim[1] - p[1], dz = G.aim[2] - p[2], x = dx * m[0] + dy * m[1] + dz * m[2], y = dx * m[3] + dy * m[4] + dz * m[5] - y0, z = dx * m[6] + dy * m[7] + dz * m[8] - G.z, far = Math.hypot(x, z);
-    yaw = Math.atan2(x, -z); el = Math.atan2(y, far) + (B ? 0 : 9.81 * far / (2 * SPEED * SPEED)); G.far = Math.hypot(far, y);      // (a little high: the shell drops on its way)
+    yaw = Math.atan2(x, -z); el = Math.atan2(y, far) + (B && B !== FIST ? 0 : 9.81 * far / (2 * SPEED * SPEED)); G.far = Math.hypot(far, y);      // (a little high: the shell drops on its way)
   }
   // over the back deck it cannot dip
   const low = B ? B.down : Math.abs(G.yaw) > 2.1 ? -0.01 : DOWN, turn = B ? B.turn : TRAVERSE, tip = B ? B.tip : ELEVATE, wants = yaw; if (B && B.side) { G.off = Math.abs(yaw) > B.side + 0.05 || el < B.down - 0.05 || el > B.up + 0.05; yaw = Math.abs(yaw) > B.side + 0.9 ? 0 : clamp(yaw, -B.side, B.side); } const dy = B && B.side ? yaw - G.yaw : turnTo(yaw - G.yaw), want = clamp(el, low, B ? B.up : UP), de = want - G.el;
   G.yaw = turnTo(G.yaw + clamp(dy, -turn * dt, turn * dt)); G.el += clamp(de, -tip * dt, tip * dt); if (G.el < low) G.el = Math.min(low, G.el + tip * 2 * dt); if (G.tap > 0) G.tap = Math.max(0, G.tap - dt);
   if (G.kick > 0) G.kick = Math.max(0, G.kick - KICK * dt / 0.55 * (0.35 + G.kick / KICK)); if (G.load > 0) G.load = Math.max(0, G.load - dt);
-  if (B && !B.side) { if (G.back > 0) G.back = Math.max(0, G.back - dt * 0.5); const up = G.aim ? clamp(lob([p[0], p[1] + B.y - veh.cgH, p[2]], G.aim).el, B.down, 0.8) : 0; G.lob = (G.lob || 0) + clamp(up - (G.lob || 0), -tip * dt, tip * dt); }      // (the launcher is tipped for the arc, not at the point)
+  if (B === BEAMS) { if (G.back > 0) G.back = Math.max(0, G.back - dt * 0.5); const up = G.aim ? clamp(lob([p[0], p[1] + B.y - veh.cgH, p[2]], G.aim).el, B.down, 0.8) : 0; G.lob = (G.lob || 0) + clamp(up - (G.lob || 0), -tip * dt, tip * dt); }      // (the launcher is tipped for the arc, not at the point)
   return Math.hypot(turnTo(wants - G.yaw), el - G.el);
 }
 // (The gun under the chin does not tip, so its beam leaves it at an angle.)
@@ -67,6 +75,7 @@ function beam(veh, [side, up, ahead], out, tip = veh.gun.el) {
 export function muzzle(veh, out = []) {
   if (veh.rig.beams) return beam(veh, BEAMS.heavy, out, 0);
   if (chinned(veh)) { const G = veh.gun, m = veh.m, p = veh.p, c = Math.cos(G.el), dx = Math.sin(G.yaw) * c, dy = Math.sin(G.el), dz = -Math.cos(G.yaw) * c, x = dx * CHIN.long, y = CHIN.y - veh.cgH + dy * CHIN.long, z = CHIN.z + dz * CHIN.long; for (let i = 0; i < 3; i++) { out[i] = p[i] + m[i] * x + m[3 + i] * y + m[6 + i] * z; out[3 + i] = m[i] * dx + m[3 + i] * dy + m[6 + i] * dz; } return out; }
+  if (veh.rig.bot) return fisted(veh, out);
   const G = veh.gun, m = veh.m, p = veh.p, c = Math.cos(G.el), dx = Math.sin(G.yaw) * c, dy = Math.sin(G.el), dz = -Math.cos(G.yaw) * c, L = 4.79, a = -1.12, x = Math.sin(G.yaw) * -a + dx * L, y = PIVOT_Y - veh.cgH + dy * L, z = G.z + Math.cos(G.yaw) * a + dz * L;
   for (let i = 0; i < 3; i++) { out[i] = p[i] + m[i] * x + m[3 + i] * y + m[6 + i] * z; out[3 + i] = m[i] * dx + m[3 + i] * dy + m[6 + i] * dz; } return out;
 }
@@ -141,7 +150,7 @@ export class Cannon {
     this.mat = { shell: new THREE.MeshBasicMaterial({ color: 0xffe7b0, fog: false }), trail: mat({ color: 0xff8a2a, opacity: 0.75 }), tracer: mat({ color: 0xffc060, opacity: 0.85 }), green: mat({ color: 0x1dff3c, opacity: 0.55, blending: THREE.NormalBlending, toneMapped: false }), greenCore: mat({ color: 0xc8ffd0, opacity: 0.95, blending: THREE.NormalBlending, toneMapped: false }), ring: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }) };
     this.fires = [0, 1, 2].map(fireball);      // three soft, lumpy balls of fire, the same for every shot
     this.scorch = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    this.flashes = []; this.light = game.settings.quality === "low" || !(game.rig.cannon || game.rig.jet || game.rig.bond) ? null : new THREE.PointLight(0xffb060, 0, 60, 1.6); if (this.light) game.scene.add(this.light);
+    this.flashes = []; this.light = game.settings.quality === "low" || !(game.rig.cannon || game.rig.jet || game.rig.bond || game.rig.morph) ? null : new THREE.PointLight(0xffb060, 0, 60, 1.6); if (this.light) game.scene.add(this.light);
     this.salvo = { left: 0, t: 0, n: 0 }; this.darts = []; this.light2 = chinned(game.veh) ? { id: "chin", mag: "chin" } : game.rig.beams ? { id: "lasers", mag: "cannons" } : { id: "coax", mag: "coax" }; this.beams = []; if (this.mine) this._ui();
   }
   get wait() { const H = this.g.heat; return H ? H.reload : RELOAD; }      // (a small pit: the derby gives the others longer between rounds)
@@ -149,8 +158,12 @@ export class Cannon {
 
   // ---------------------------------------------------------------- the driver's side: the keys and the two marks on the view (js/crosshair.js)
   _ui() {
-    const g = this.g, G = () => g.veh.gun, B = g.rig.beams, fly = chinned(g.veh);
-    this.sight = new Crosshair(g, fly ? [
+    const g = this.g, G = () => g.veh.gun, B = g.rig.beams, fly = chinned(g.veh), T = () => g.veh.tool;
+    this.sight = new Crosshair(g, g.rig.bot ? [
+      { id: "shell", name: "Cannon", title: "Fire the cannon on the right arm", press: () => this.press(), state: () => { const w = G() ? G().load : 0; return { wait: w > 0, text: w > 0 ? Math.ceil(w) + "s" : "ready", fill: 1 - w / this.wait }; } },
+      { id: "punch", name: "Punch", title: "Punch whoever is in front", press: () => this._fist("punch"), state: () => ({}) },
+      { id: "grab", name: "Grab", title: "Pick up a rig in reach, and then throw it", press: () => this._fist("scoop"), state: () => { const t = T(), on = t && t.mode === "hold", near = t && !t.busy && this.reach; return { name: on ? "Throw" : "Grab", text: on ? "holding" : near ? "in reach" : "no one", wait: !on && !near, fill: on ? Math.max(0, 1 - t.t / 5) : 1 }; } },
+    ] : fly ? [
       { id: "hydra", name: "Rockets", mag: true, title: "Fire rockets, two at a time, for as long as it is held", press: () => this.ripple(), state: () => counter(g.veh, "hydra") },
       { id: "chin", name: "Chin gun", mag: true, title: "Fire the 30 mm gun under the nose, for as long as it is held", press: () => this.rattle(), state: () => counter(g.veh, "chin") },
     ] : [
@@ -160,6 +173,11 @@ export class Cannon {
     ]);
     this.key = this.sight.list[0].key; this.want = this.sight.want; this.lay = this.sight.lay;
   }
+  // The Coppersmith stands up or folds down (js/coppersmith.js): with the arms come their keys.
+  form(bot) { this.mg.left = 0; if (bot && !this.sight) this._ui(); else if (!bot && this.sight) { this.sight.dispose(); this.sight = null; } }
+  _fist(what) { const g = this.g, t = g.veh.tool; if (!t || g.paused || g.done || g.busy > 0 || g.veh.form && g.veh.form.k !== g.veh.form.to) return; const D = (g.derby || g.harm || {}).me; if (D && D.dmg && D.dmg.dead || g.derby && g.derby.state !== "run") return; if (!t[what]() && t.wait > 0.3) g.sound.click(); }
+  // In the middle of the change, or with both hands full: it cannot shoot.
+  _busy(v) { return !!(v.form && v.form.k !== v.form.to || v.tool && v.tool.handsFull); }
   // The machine gun: for as long as its key is held, until its magazine is empty.
   rattle() {
     const g = this.g, mg = this.mg; if (!this.mine || mg.left > 0) return; if (!loaded(g.veh, this.light2.mag)) return g.sound.click(); if (g.derby && !g.derby.arm("guns") || g.harm && !g.harm.may("guns")) return; mg.left = 0.2; mg.t = 0; if (!this.said) { this.said = 1; g.hud.say(g.rig.beams ? "Hold it to keep firing. All three weapons aim together." : chinned(g.veh) ? "Hold it to keep firing. The gun turns to the ring, the rockets go where the nose does." : "Hold it to keep firing. It aims with the cannon.", 3.5); }
@@ -185,10 +203,11 @@ export class Cannon {
   }
   press() {
     const g = this.g, v = g.veh; if (!this.mine || g.paused || g.done || g.busy > 0 || g.race && g.race.holding) return;
+    if (this._busy(v)) return g.sound.click();
     if (g.derby && !(v.gun.load > 0) && !g.derby.arm("shell")) return;      // the derby has its own say: weapons off, knocked out, not started yet
     if (g.harm && !g.harm.may("shell")) return;
     if (v.gun.load > 0) { g.sound.click(); return; }
-    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.tip(v.rig.beams ? "Slide a finger on the view to aim: the cab follows. Sliding on the fire key aims too." : "On the way! Slide a finger on the view to aim: the turret follows. Sliding on the fire key aims too.", 4); }
+    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.tip(v.rig.beams ? "Slide a finger on the view to aim: the cab follows. Sliding on the fire key aims too." : "On the way! Slide a finger on the view to aim: " + (v.rig.bot ? "the arm" : "the turret") + " follows. Sliding on the fire key aims too.", 4); }
   }
   // The grenade launcher: two in the air at the most, and in a derby the rocket's wait.
   _tossed() { const H = this.g.heat, left = H && H.left ? H.left("rocket") : 0; return left > 0 ? { wait: true, text: Math.ceil(left) + "s", fill: 1 - left / H.wait("rocket") } : this.nades.filter(q => q.by === this.g.veh).length < 2 ? {} : { wait: true, text: "wait", fill: 0 }; }
@@ -233,7 +252,7 @@ export class Cannon {
   // Fire a rig's gun, now. veh: whose; model: what draws it (unused so far); at: a point to send the round to, or null for wherever the barrel
   // points. Any rig with a gun can be handed in, each with its own time to load. Returns false while it is still being loaded.
   fire(veh, model, at = null) {
-    const G = arm(veh); if (G.load > 0) return false;
+    const G = arm(veh); if (G.load > 0 || this._busy(veh)) return false;
     const o = muzzle(veh, []), d = [o[3], o[4], o[5]];
     if (veh.rig.beams) { if (at) { const L = Math.hypot(at[0] - o[0], at[1] - o[1], at[2] - o[2]) || 1; for (let i = 0; i < 3; i++) d[i] = (at[i] - o[i]) / L; } G.load = G.full = this.wait; G.kick = 0.24; G.n = (G.n + 1) % 1000; const h = this.trace(veh, o, d, RANGE); G.hit = h ? h.p : [0, 1, 2].map(i => o[i] + d[i] * RANGE); this._beam(veh, o, d, G.hit, h); return true; }
     if (at) { const x = at[0] - o[0], y = at[1] - o[1], z = at[2] - o[2], L = Math.hypot(x, y, z) || 1, up = 9.81 * L / (2 * SPEED * SPEED); d[0] = x / L; d[1] = y / L + up; d[2] = z / L; const q = Math.hypot(...d); d[0] /= q; d[1] /= q; d[2] /= q; }
@@ -385,7 +404,7 @@ export class Cannon {
   // ---------------------------------------------------------------- what firing does
   _recoil(veh, d) {
     // 30 kN s, near enough, on 63 tonnes: the hull is pushed back and rocks away from the shot on its springs
-    const j = 0.55 * 63000 / veh.mass; for (let i = 0; i < 3; i++) veh.v[i] -= d[i] * (i === 1 ? 0 : j) ; const wx = d[2] * 0.42, wz = -d[0] * 0.42; veh.w[0] -= wx; veh.w[2] -= wz;
+    const j = veh.rig.bot ? 1.1 : 0.55 * 63000 / veh.mass; for (let i = 0; i < 3; i++) veh.v[i] -= d[i] * (i === 1 ? 0 : j) ; const wx = d[2] * 0.42, wz = -d[0] * 0.42; veh.w[0] -= wx; veh.w[2] -= wz;
     if (veh === this.g.veh) { const g = this.g; g.feel.tap(1, true); if (g.input.pads) g.input.pads.pulse(1, 320); }
   }
   _flash(veh, o, d) {
@@ -457,7 +476,7 @@ export class Cannon {
       v.v[0] += ux * k; v.v[2] += uz * k; v.v[1] += k * 0.55; const at = on && e.at || [clamp(-dx * v.m[0] - dz * v.m[2], -v.rig.w / 2, v.rig.w / 2), 0.2 - v.cgH, clamp(-dx * v.m[6] - dz * v.m[8], v.noseZ, v.tailZ)];
       // it is spun and tipped away from where it was struck
       const lift = 0.16 * k; v.w[0] += uz * lift; v.w[2] -= ux * lift; v.w[1] += clamp((dz * dir[0] - dx * dir[2]) * 0.12 * power * K, -1.2, 1.2);
-      if (v._hit && k > 0.8) v._hit(k * 0.35, "blast"); if (g.strike && !s.quiet) g.strike({ kind: "shell", by: s.by, veh: v, direct: on, power, p: [x, y, z], at, dir, speed: L });
+      if (v._hit && k > 0.8) v._hit(k * 0.35, "blast"); if (g.strike && !s.quiet) g.strike({ kind: "shell", by: s.by, veh: v, direct: on, power: power * (s.by && s.by.rig.bot ? FIST.power : 1), p: [x, y, z], at, dir, speed: L });
     }
   }
 
@@ -474,7 +493,7 @@ export class Cannon {
   // ---------------------------------------------------------------- once a frame, before the rigs are drawn
   update(dt) {
     const g = this.g, v = g.veh; if (g.sight) g.sight.update();
-    if (this.mine) { if (!g.done) v.gun.aim = this.look(g.camera); train(v, dt); } this._streams(dt);
+    if (this.mine) { if (!g.done) v.gun.aim = this.look(g.camera); train(v, dt); if (v.tool) this.reach = v.tool.within; } this._streams(dt);
     if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.shot) { this.theirs(r.veh, r.shot); r.shot = null; }
     // a friend's rocket: launched when they say so, and gone where they say it burst
     if (g.net && !g.derby) for (const r of g.remotes.values()) if (r && r.veh) { if (!r.seen) continue; const up = (r.firing / LAUNCH | 0) % 4; if (r.upOf !== r.veh) { r.upOf = r.veh; r.up = up; } if (up !== r.up && r.rig.beams) this.lob(r.veh, r.veh.gun.thrown); else if (up !== r.up) { const T = pointed(r.veh), a = spot(r.veh, 0, 0.75, r.veh.noseZ - 0.2), d = T.map((q, i) => q - a[i]), L = Math.hypot(...d) || 1; this.sent.push({ by: r, r: new Rocket(g.scene, g.parts, a, d.map(q => q / L), leaves(r.veh.fwdSpeed || 0)) }); } r.up = up; if (r.blast && r.blast.size > 0.6) { const i = this.sent.findIndex(q => q.by === r); if (i >= 0) this.sent.splice(i, 1)[0].r.end(); } }

@@ -142,6 +142,10 @@ export const RIGS = [
   R("ibex-walker", "AT-ST", "Star Wars · Imperial Scout Walker", { mass: 12550, wb: 1.4, track: 1.9, tire: 24, tq: 52000, kw: 783, low: 1, travel: 0.5, clr: 2.0, steer: 46,
     type: "walker", vmax: 12, cg: 2.75, cd: 1.0, sharp: 0.7, hNose: 2.1, hTail: 2.1, color: "#a4a6a7", fo: 1.0, ro: 0.95, w: 2.8, hood: 4.1, belt: 3.0, roof: 4.2, ws: 0.6, rake: 0.4, tail: 0.3, ev: false, art: true, back: 3.2,
     tracks: { legs: true, hip: 2.32, hipX: 0.86, thigh: 1.3, shin: 1.28, ankle: 0.3 }, armor: 0.95, cannon: true, beams: true }),
+  // The semi-truck that turns into a robot (the owner, 2026-12-31: "a semi-truck that transforms into a robot fighter", "Black and copper should be fine"). Our own design. This row is the truck;
+  // where every piece of it goes in the robot is js/coppersmith-pose.js.
+  R("coppersmith", "Coppersmith", "Semi-truck that turns into a fighter", { mass: 9000, wb: 5.98, track: 2.06, tire: 41, tq: 62000, kw: 450, low: 1, travel: 0.2, clr: 0.3, steer: 40,
+    type: "semi", vmax: 45, cg: 1.05, cd: 0.8, color: "#0c0d0f", fo: 1.3, ro: 1.0, w: 2.5, hood: 2.3, belt: 2.05, roof: 3.45, ws: 1.0, rake: 0.3, tail: 0.3, ev: false, art: true, armor: 0.5, morph: true, tab: "heavy" }),
   // The bulldozer and the excavator (the owner, 2026-12-28: "I'd like a helicopter, an excavator, and a bulldozer ... actually move terrain around"). Both are this
   // game's own machines, sized like the big real ones (50 to 60 tonnes), and much quicker on their tracks than any real one, so that a trail can be driven.
   // `blade`: how wide and high it is, how far ahead of the front roller, how far it lifts, what it holds (m3). `arm`: what the bucket holds, and where the house turns.
@@ -201,6 +205,7 @@ const SPEC = {
   "hitch":            [8.7,  31,   19,   24,   215,  345,  7600, "Estimates for a 1970s one-ton four-wheel-drive wrecker (big-block V8, about 7,600 lb with its boom and winch); not a real truck's sheet"],
   "m1-abrams":        [17,   60,   60,   55,   1500, 3950, 139000, "afvdatabase.com, M1A2 (139,000 lb, 17 in clearance, 42 mph, 9 ft trench, 42 in step, 48 in ford); 1,500 hp Honeywell AGT1500; torque and angles est"],
   "ibex-walker":      [79,   75,   62,   70,   1050, 2900, 27500, "Star Wars AT-ST, game estimates"],
+  "coppersmith":      [12,   30,   16,   40,   1400, 3800, 19800, "none: this game's own truck, a long-nose tractor of ordinary size (about 20,000 lb without a trailer) with a pulling truck's engine"],
   "bulldozer":        [20,   75,   60,   50,   885,  4100, 134500, "none: this game's own machine, sized like a large real one and quicker"],
   "excavator":        [22,   75,   75,   50,   700,  3300, 125700, "none: this game's own machine, sized like a large real one and quicker"],
   "kestrel": [5,80,80,80,11,100,22,"Kestrel with suit, game estimates"],
@@ -216,7 +221,7 @@ for (const r of RIGS) {
 // decides how it articulates: a solid axle see-saws, pushing one tyre down as the other comes up; independent wheels each
 // work alone, so a tyre lifts sooner on crossed-up ground. (Wrangler, Jimny and the classics: solid both ends. Bronco,
 // 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
-const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-c10": "is", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "dune-buggy": "ii", "audi-quattro-s1": "ii", "lancia-delta-s4": "ii", "red-bull-rb1": "ii", "porsche-gt3-rs": "ii", "corvette-zr1x": "ii", "ineos-grenadier": "ss", "cherry-bomb": "is", "hitch": "ss", "toyota-supra-mk4": "ii", "ford-ranger-raptor": "is", "ford-f150-raptor-r": "is", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
+const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-c10": "is", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "coppersmith": "ss", "dune-buggy": "ii", "audi-quattro-s1": "ii", "lancia-delta-s4": "ii", "red-bull-rb1": "ii", "porsche-gt3-rs": "ii", "corvette-zr1x": "ii", "ineos-grenadier": "ss", "cherry-bomb": "is", "hitch": "ss", "toyota-supra-mk4": "ii", "ford-ranger-raptor": "is", "ford-f150-raptor-r": "is", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
 for (const r of RIGS) r.ax = AXLES[r.id] || "ii";      // (a tank has torsion bars: each roller works alone)
 // Engines, as each rig is really powered (from memory of the makers' specifications, not a fetched sheet). They set the
 // engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
@@ -260,6 +265,7 @@ export const ENGINES = {
   "delorean":         { name: "2.85 L PRV V6 and a flux capacitor", lay: "v6", air: "na", fuel: "petrol", idle: 800, red: 6500 },
   "grave-digger":     { name: "8.8 L (540 cu in) supercharged Merlin V8 on methanol", lay: "v8", air: "na", fuel: "petrol", idle: 1100, red: 8000, blower: true },
   "m1-abrams":        { name: "Honeywell AGT1500 gas turbine", lay: "turbine", air: "na", fuel: "jet", idle: 900, red: 3000 },
+  "coppersmith":      { name: "15 L twin-turbo diesel straight six, 1,400 hp", lay: "i6", air: "turbo", fuel: "diesel", idle: 600, red: 2400 },
   "bulldozer":        { name: "885 hp turbo diesel six", lay: "i6", air: "turbo", fuel: "diesel", idle: 700, red: 1950 },
   "excavator":        { name: "700 hp diesel driving hydraulic pumps", lay: "i6", air: "turbo", fuel: "diesel", idle: 750, red: 1900 },
   "ibex-walker":      { name: "1,050 hp gas turbine, driving hydraulic legs", lay: "turbine", legs: true, air: "na", fuel: "jet", idle: 900, red: 3000 },
@@ -360,7 +366,7 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
-  "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "kestrel"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
+  "willys-mb", "toyota-fj40", "chevy-k5", "chevy-c10", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams", "ibex-walker", "bulldozer", "excavator", "apache", "kestrel", "coppersmith"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 // The garage's five tabs (the owner, 2026-12-31: a better way than off-roaders and "everything else being in more"). `tone` colours
 // the tab and the backdrop of its rigs' pictures (tools/rig-hero/cards.mjs). A rig is put in one here, or by `tab: "<id>"` on
@@ -380,6 +386,11 @@ const IN_TAB = {
 };
 for (const r of RIGS) r.tab = r.tab || Object.keys(IN_TAB).find(t => IN_TAB[t].includes(r.id)) || (r.slinger ? "hero" : r.tracks ? "heavy" : "offroad");
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
+// What the Coppersmith is while it stands up: the same rig, by the same id, on legs (js/coppersmith.js changes one into the other). Never listed and never found by id: whoever asks RIG gets the truck,
+// so a garage, a saved drive and a friend's game all begin with the truck. hip and the rest: as the walker's above, from the joints in js/coppersmith-pose.js, with the knees a little bent.
+export const BOT = Object.assign({}, RIG.coppersmith, { bot: true, wb: 1.4, track: 1.72, tire: 24, tq: 60000, travel: 0.5, clr: 2.95, body: [1.0, 1.0, 1.5], steer: 46, vmax: 12.5, cg: 3.55, cd: 1.0, sharp: 0.7, hNose: 5, hTail: 5, fo: 0.75, ro: 0.75, w: 3.4, hood: 6.2, belt: 5, roof: 7.25,
+  ws: 0.6, back: 5.4, cannon: true, tracks: { legs: true, hip: 3.62, hipX: 0.72, thigh: 1.55, shin: 1.88, ankle: 0.42 } });
+export const inForm = (rig, bot) => bot ? BOT : rig.bot ? RIG[rig.id] : rig;
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
 
 // What cannot go on a tank: anything for tires, axles, wheel springs or another engine. It carries the rest.

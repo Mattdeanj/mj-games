@@ -15,7 +15,7 @@ const ON = 0.65, SKID = 4, CREEP = 0.6, TIP = 0.06;                             
 
 // The body as a box on the map: middle, the way it points, half its length and half its width. On its side it is as wide as it is tall.
 const A = {}, B = {}, POLY = [], CLIP = [];
-export const bodyOf = v => BODY[(v.rig || {}).id] || (v.noseZ != null ? [-v.noseZ, v.tailZ, v.rig.w / 2] : [v.L / 2, v.L / 2, v.halfTrack + SIDE]);
+export const bodyOf = v => (v.rig || {}).body || BODY[(v.rig || {}).id] || (v.noseZ != null ? [-v.noseZ, v.tailZ, v.rig.w / 2] : [v.L / 2, v.L / 2, v.halfTrack + SIDE]);
 // (v.body: its own measure once an end of it has been beaten in, js/derby-core.js, so that crushed metal meets metal and not the air where it was)
 function box(v, o) {
   const m = v.m, r = v.rig || {}, S = v.body || (v.body = bodyOf(v));

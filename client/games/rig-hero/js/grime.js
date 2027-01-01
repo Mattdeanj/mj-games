@@ -45,7 +45,7 @@ export class Grime {
   _scan() {
     const inv = new THREE.Matrix4().copy(this.frame.matrixWorld).invert(), box = new THREE.Box3(), b = new THREE.Box3(), mm = new THREE.Matrix4();
     this.root.traverse(o => {
-      if (!o.isMesh || !o.material || o.isSkinnedMesh) return;      // the driver stays clean
+      if (!o.isMesh || !o.material || o.isSkinnedMesh && !o.userData.rig) return;      // the driver stays clean
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) this._patch(m);
       if (!this.box && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(mm.multiplyMatrices(inv, o.matrixWorld)); if (isFinite(b.min.y) && b.max.y - b.min.y < 6) box.union(b); }
     });

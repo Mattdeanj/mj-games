@@ -5632,6 +5632,20 @@ The Imperial AT-ST appears under More. Its grey armour, hinged shutters, cheek w
 - **Online.** Sent as the tank is; firing bit 32 is the green pair, and numbers 41-43 are where its last grenade was thrown at, so it bursts in the same place on both screens. A friend's walker walks by itself under the hull they report (`Legs.follow`). `RIG=ibex-walker node tests/tank-online.mjs`; `tests/brawl-walker.mjs` puts it in a demolition on the spot with a friend.
 - **Not done.** Trees stop it as they stop any rig. Nobody has listened to it, and it has not been driven by a person.
 
+## The Coppersmith (`js/coppersmith*.js`; owner, 2026-12-31: "a semi-truck that transforms into a robot fighter", "Black and copper should be fine")
+
+A long-nose sleeper cab that stands up as a robot about 24 ft tall. Our own design: no film or toy robot's shapes, name, face, markings or colours, and it stays that way.
+
+- **One model, two forms.** Every solid is drawn once, in the truck (`tools/rig-hero/rigs/coppersmith.mjs`). `js/coppersmith-pose.js` says where each goes in the robot, when it moves, and the robot's joints. `js/coppersmith-model.js` makes one skinned mesh per finish with a bone per piece, all in the body's own space: 18 draws and no work per vertex here. Pictures of both forms and the change: `tools/rig-hero/coppersmith-look.mjs`.
+- **Two rows, one id.** `RIG.coppersmith` is the truck (`morph: true`). `BOT` is the robot (legs, a cannon), never listed: garage, saves and friends' games all begin with the truck. `inForm(rig, bot)` gives the other.
+- **The change** (`js/coppersmith.js`, `Forms`): 2.1 s, by key, on the move. Halfway the physics are swapped inside the same `Vehicle` object (`turn`), so the camera, derby and network keep hold of it. While it changes its weapons are dead and hits count 1.35 times. Damage carries over (`Damage.reform`).
+- **The robot** (`js/coppersmith-body.js`): walks on the walker's legs code and controls. Cannon from the right forearm, a punch (12), and a grab that lifts a rig overhead and then throws it. What it can hurt, and how: `_spar` in `js/derby-core.js`, which also serves the Damage switch outside the derby.
+- **Controls.** Phone: Transform key, then two sticks and three weapon keys. Keys: E changes, F cannon, R punch, B grab and throw. Controller: the special button changes, right bumper cannon, left bumper punch, right trigger grab and throw.
+- **Online.** Two bits in the report's flags say which way it is going and which physics are under it; the derby link carries the form too, so someone who joins late finds the right one.
+- **Balance**, by computer drivers only: about 6 wins in 10 against the tank one on one. In a crowd with the tank it seldom wins. Armor 0.5.
+- **Measured.** Its drawing cost is that of an ordinary rig (444,000 triangles in the whole Hell's Revenge view on Low, 397,000 with the 4Runner). Nobody has listened to it: the change peaks at 0.38 of full scale.
+- **Checks:** `tests/coppersmith.mjs` (physics, no browser), `tests/coppersmith-ui.mjs` (phone both ways, a computer driving one, keyboard and controller, online), `tests/models.mjs`, `tests/derby-sim.mjs`.
+
 ## The helicopter (`js/chopper.js`, `js/chopper-model.js`, `js/cannon.js`; owner, 2026-12-28: "I think I'd like a helicopter", "Think about how you're going to display those in the garage too", and of its controls, "Give good options both for the phone and for remotes")
 An AH-64D Apache, `apache`, under More: chin gun and rockets, thin skin, a rival to the tank. Size, weight, power and top speed are the real one's (sources in its row in `js/rigs.js`).
 - **Flight** (`Chopper`, a driving model of its own beside `Tracks` and `Legs`; `tracks.rotor` in the row). The stick asks for a speed over the ground, whichever way it is pushed; the rotor leans to get

@@ -42,5 +42,6 @@ export const BODY = {
   "bulldozer": [4.26, 3.29, 2.2],      // (with its blade carried low)
   "excavator": [2.64, 2.22, 1.79],      // (its tracks and house: the arm is over the top of this)
   "apache": [5.55, 9.35, 0.75],      // (by hand: fuselage and tail. The wings and the rotor pass over things)
+  "coppersmith": [4.36, 4.24, 1.26],      // the truck; the robot has its own (`body` of its row, js/rigs.js)
   "ibex-walker": [1.15, 1.0, 1.2],      // (by hand: its legs, which move, under a cab that reaches a little further)
 };

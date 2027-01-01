@@ -59,6 +59,7 @@ const BOX = {
   "m1-abrams": ["auto", 4, [5.877, 3.021, 1.891, 1.278], 4],                      // Allison X1100-3B
   bulldozer: ["auto", 3, [3.2, 1.8, 1]], excavator: ["auto", 1, [1]],                // three speeds through a torque converter; hydraulic motors
   "apache": ["auto", 1, [1]],                                                      // the rotor turns at one speed
+  "coppersmith": ["auto", 10, [7.2, 5.1, 3.8, 2.85, 2.15, 1.65, 1.28, 1, 0.8, 0.66]],      // a heavy truck's ten-speed automatic, closer than a real one
   "ibex-walker": ["auto", 1, [1]],                                                 // no gears: pumps and rams
   "batpod": ["seq", 6, [2.6, 1.9, 1.5, 1.25, 1.1, 1], 6]                           // estimated: a motorcycle box
 };

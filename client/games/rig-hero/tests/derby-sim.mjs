@@ -5,6 +5,7 @@ import { Vehicle } from "../js/physics.js";
 import { RIG } from "../js/rigs.js";
 import { CLAY, Damage, DerbyDriver, Heat, Pit, grid, armsOf, WAIT_OF, ROUND_OF, HELD, ray, strike, blasted, ceiling, rotors } from "../js/derby-core.js";
 import { carried, blow, struck } from "../js/diggers.js";
+import { turn, formOf, along, wants } from "../js/coppersmith.js";
 import { MAGS, loaded, spend, reload } from "../js/mags.js";
 
 const SHELL = 420;      // m/s, SPEED in js/cannon.js
@@ -27,7 +28,9 @@ export function heat(w, pit, cars, max = 480, till = null) {      // till: stop 
       // (the game's own guns are in js/gadgets.js: here each fires straight ahead at its real rate)
       if (c.shoot && (c.shoot.t -= 1 / 60) > 0) { const k = ROUND_OF[c.shoot.id], rate = { cannon: 1 / 0.2, gun: 2 / 0.11, mini: 4 / 0.03, chin: 1 / 0.096, hydra: 2 / 0.55 }[k], one = k === "rocket" || k === "shell", d = aim(c, k), h = d && (rate || one) && ray(cars, c.veh, c.veh.p, d); if (h) c.idle = 0; if (h && k === "hydra") { if (Math.random() < rate / 60) { const p = [0, 1, 2].map(i => c.veh.p[i] + d[i] * h.t); blasted(cars, "hydra", c.veh, ...p, s => strike(cars, s, t)); } } else if (h) strike(cars, { kind: k, by: c.veh, veh: h.car.veh, power: one ? 1 : rate / 60 * (HELD[k] || 1), at: h.at, dir: d }, t); if (one) c.shoot = null; else if (rate && spend(c.veh, c.shoot.id, rate / 60)) c.shoot = null; }
     }
-    for (const c of cars) { const v = c.veh, T = v.tool; if (!T) continue; if (T.kind === "arm" && !T.near) T.near = () => cars.filter(q => q !== c && !q.gone).map(q => q.veh); c.drv.work(1 / 60, c, cars); if (T.mode === "hold" && T.prey) carried(T.prey, T.hang(T.prey), 1 / 60); while (T.events && T.events.length) { const E = T.events.shift(), B = blow(v, E); c.did = c.did || {}; c.did[E.e] = (c.did[E.e] || 0) + 1; if (B) strike(cars, B, t); struck(v, E); } }
+    // the Coppersmith changes as the game has it do (js/coppersmith.js, Forms)
+    for (const c of cars) if (c.veh.rig.morph) { const v = c.veh, F = formOf(v), w = wants(c, 1 / 60); if (w !== !!F.to) { F.to = w ? 1 : 0; F.open = 1.35; if (v.tool) { v.tool.drop(); v.tool.mode = "rest"; } c.stood = (c.stood || 0) + 1; } if (along(F, 1 / 60)) { turn(v, !!F.to); c.dmg.reform(v.rig, v); c.arms = armsOf(v.rig); } if (v.rig.bot) c.afoot = (c.afoot || 0) + 1 / 60; }
+    for (const c of cars) { const v = c.veh, T = v.tool; if (!T || v.rig.bot && v.form.k < 1) continue; if (T.kind === "arm" && !T.near) T.near = () => cars.filter(q => q !== c && !q.gone).map(q => q.veh); c.drv.work(1 / 60, c, cars); if (T.mode === "hold" && T.prey) carried(T.prey, T.hang(T.prey), 1 / 60); while (T.events && T.events.length) { const E = T.events.shift(), B = blow(v, E); c.did = c.did || {}; c.did[E.e] = (c.did[E.e] || 0) + 1; if (B) strike(cars, B, t); struck(v, E); } }
     H.step(1 / 60);
   }
   return { t: H.t, out: H.out, hits, ms: ms / n, H };
@@ -37,7 +40,7 @@ if (process.argv[1].endsWith("derby-sim.mjs")) {
   const n = +process.argv[2] || 6, level = process.argv[3] || "medium", list = process.argv[4] || MIXED, one = process.argv[5] === "one" ? +process.argv[6] : 0;
   if (one) {
     const rigs = list.split(","), { w, pit } = await pitWorld(), cars = field(w, pit, rigs, level, one), r = heat(w, pit, cars), win = r.H.winner ? [r.H.winner] : [];
-    console.log(`heat ${one}: ${r.t.toFixed(0)} s, ${r.hits} hits, ${r.ms.toFixed(2)} ms a step | WON ${win.map(c => c.id).join("+")} | ${r.out.map(c => `${c.id} ${c.outT.toFixed(0)}s ${c.dmg.dead}`).join(", ")} | parts off ${cars.map(c => Object.values(c.dmg.parts).filter(x => x <= 0).length).join(" ")} | flat/gone ${cars.map(c => c.dmg.flats + "/" + c.dmg.lost).join(" ")} | faults ${cars.map(c => (c.dmg.bias ? "S" : "") + (c.dmg.rad <= 0 ? "R" : "") + (c.dmg.armsOut ? "W" : "") || "-").join(" ")} `);
+    console.log(`heat ${one}: ${r.t.toFixed(0)} s, ${r.hits} hits, ${r.ms.toFixed(2)} ms a step | WON ${win.map(c => c.id).join("+")} | ${r.out.map(c => `${c.id} ${c.outT.toFixed(0)}s ${c.dmg.dead}`).join(", ")} | parts off ${cars.map(c => Object.values(c.dmg.parts).filter(x => x <= 0).length).join(" ")} | flat/gone ${cars.map(c => c.dmg.flats + "/" + c.dmg.lost).join(" ")} | faults ${cars.map(c => (c.dmg.bias ? "S" : "") + (c.dmg.rad <= 0 ? "R" : "") + (c.dmg.armsOut ? "W" : "") || "-").join(" ")} ${cars.filter(c => c.stood).map(c => `| dealt ${c.dmg.given | 0}, took ${c.dmg.taken | 0}, engine ${c.dmg.engine | 0}, stood or folded ${c.stood} times, ${c.afoot | 0} s on foot, ${JSON.stringify(c.did)}`).join("")}`);
   } else {
     const { spawn } = await import("node:child_process"), os = await import("node:os"), wins = {}; let k = 0;
     const run = async () => { while (k < n) { const seed = ++k; await new Promise(ok => { const p = spawn(process.execPath, [process.argv[1], "1", level, list, "one", String(seed)]); let o = ""; p.stdout.on("data", d => o += d); p.stderr.on("data", d => o += d); p.on("close", () => { process.stdout.write(o); const m = /WON (\S+)/.exec(o); if (m) wins[m[1]] = (wins[m[1]] || 0) + 1; ok(); }); }); } };
