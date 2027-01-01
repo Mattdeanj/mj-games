@@ -29,6 +29,7 @@ import { LEVELS, raceEnds, RESET_HOLD } from "./race.js";
 import { MAX_RIVALS, place } from "./race-core.js";
 import { DERBY_LEVELS, armorOf, armsOf, TEAMS } from "./derby-core.js";
 import { sides, seatKeys, setMode, move as moveSide, modes, noteFor, roster, tidy as tidyTeams, MODES, LEAST } from "./teams.js";
+import { tidyPicks } from "./derby-picks.js";
 import { guard, releaseAll, full, taps } from "./touch.js";
 import { Split, mySeat } from "./split.js";
 import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, POCKET, Trial, CALMED } from "./quality.js";
@@ -152,8 +153,8 @@ class App {
   raceSetup() { const R = this.save.race; return { level: R.level, end: R.end, cars: R.cars.slice(0, R.n).map(c => ({ rig: c.rig, gear: this.buildOf(c) })) }; }
   // The demolition derby (js/derby.js): how many rivals, how good, whether weapons work, and who they are.
   _derbySave() {
-    const ok = id => RIG[id] && !RIG[id].off, D = this.save.derby = Object.assign({ n: 4, mates: 2, level: "medium", weapons: true, who: "mix", cars: [], best: {}, teams: null }, this.save.derby), first = ["toyota-older", "chevy-k5", "ford-bronco", "defender-classic", "jeep-wrangler-jl"].filter(ok);
-    D.n = Math.max(1, Math.min(5, D.n | 0)); D.mates = Math.max(0, Math.min(4, D.mates | 0)); if (!DERBY_LEVELS[D.level]) D.level = "medium"; if (!DERBY_WHO[D.who]) D.who = "mix"; if (!Array.isArray(D.cars)) D.cars = []; if (!D.best || typeof D.best !== "object") D.best = {}; D.teams = tidyTeams(D.teams);
+    const ok = id => RIG[id] && !RIG[id].off, D = this.save.derby = Object.assign({ n: 4, mates: 2, level: "medium", weapons: true, who: "mix", cars: [], best: {}, teams: null, arena: "pit", game: "last" }, this.save.derby), first = ["toyota-older", "chevy-k5", "ford-bronco", "defender-classic", "jeep-wrangler-jl"].filter(ok);
+    D.n = Math.max(1, Math.min(5, D.n | 0)); D.mates = Math.max(0, Math.min(4, D.mates | 0)); if (!DERBY_LEVELS[D.level]) D.level = "medium"; if (!DERBY_WHO[D.who]) D.who = "mix"; if (!Array.isArray(D.cars)) D.cars = []; if (!D.best || typeof D.best !== "object") D.best = {}; D.teams = tidyTeams(D.teams); tidyPicks(D);
     for (let k = 0; k < 5; k++) { const c = D.cars[k] = Object.assign({ rig: first[k], gear: [], fit: {} }, D.cars[k]); if (!ok(c.rig)) c.rig = first[k]; if (!c.fit || typeof c.fit !== "object") c.fit = {}; c.gear = (Array.isArray(c.gear) ? c.gear : []).filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS); }
     return D;
   }
