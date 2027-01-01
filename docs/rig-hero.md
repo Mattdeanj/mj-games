@@ -5773,6 +5773,7 @@ Four rigs that are alive: `t-rex`, `utahraptor`, `hippo`, `crocodile`, under Her
 ## Lost Basin, the animals' map (`p2`; `js/habitat.js`, `js/critters.js`, `tools/rig-hero/habitat.mjs`; owner, 2027-01-01: "you also need to build like a habitat for them to play in")
 
 A walled crater 560 m across, green, with a waterfall. It is not a real place and it is nobody's film park: the plants, the rock and the animals come from nature. Any rig can drive there; only an animal can catch anything.
+It is in the Demolition menu (owner, 2027-01-01), as a key beside the freestyle arena; "Demolition here" in the pause menu starts a fight where you stand.
 
 - **The ground** is made by `tools/rig-hero/habitat.mjs` from height functions (as the Playground is): `node tools/rig-hero/habitat.mjs && node tools/rig-hero/catalog.mjs && node tools/rig-hero/relief.mjs p2`. The layout is the constants at the top of that
   file (pool, river, fords, lagoon, island, wallow, mesa, pillars, vents, nest hill, bones, walls), and the same numbers go into `meta.play`, which `js/habitat.js` reads. Move something there and both follow. `clearings` keeps trees from a spot and from the camera behind it.
