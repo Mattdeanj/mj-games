@@ -649,3 +649,21 @@ everybody else, and the barriers at Laguna Seca hold them. Not mended, and the s
 road-grip on the walker and the helicopter.
 
 For the owner to decide: in a demolition Coppersmith wins nearly every heat it is in, and the T-Rex nearly all of the others.
+
+### 01:00 to 02:30 Denver: four more, and newer heads (PRs 184, 180, 186 to 189)
+
+The coliseum's wild T-Rex (184), Coppersmith's round Transform key (180), Lost Basin (186, in the Demolition menu on the owner's word),
+Hunted (187), Meridian the space ranger (188) and the princess and the cowboy (189) are in the same branch. The animals and Kestrel are live.
+
+Mended:
+- Hunted: `this.round = 0` hid the method `round(kind, veh)`, so a bullet or a laser pulse that met the T-Rex threw an error. It is `shot` now.
+- Hunted: when every runner had left a room in the middle of a hunt, the T-Rex's game never got out of that round. It ends after 7 s alone.
+- Kestrel could not hit the wild T-Rex at all, and his punch from the ground never reached a T-Rex anywhere: it was measured to the
+  body's middle, which is over his head (`reach` in `js/sling-combat.js`).
+- The laser, the rope, the stars and the kick have a weight against police cars and the wild T-Rex. A laser leaves bullet marks.
+- Nobody holds the hill or takes a flag from up in the air (`low` in `js/derby-games.js`).
+- Meridian stands on what is in each arena (`place` in `js/ranger-play.js`, from the phone copy's thread).
+- Coliseum: the seat by a gate put the view of a low animal inside the stone over the gate (`js/game.js`).
+
+A new weapon or creature has to be added or tried in: KINDS (two lists), BLOW and ROUND in `js/heist.js`, `shot` and `strike` in
+`js/hunted.js`, the list of bullets in `js/wreck.js` and `js/harm.js`, `low`, every arena's first view, and Kestrel's blows on it.
