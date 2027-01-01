@@ -606,8 +606,14 @@ export class Vehicle {
     // (Regear and tyre size, `gk`: every gear tops out that much sooner or later. Geared deep enough that top gear runs
     // out of revs before the rig's own top speed, the redline in top gear is the new top speed.)
     const boxTop = tcLow ? vlim0 : this.redV || Math.max(50, paved ? vlim0 : 0) / gk, vlim = tcLow || gk === 1 && !this.redV || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), vmost = this.box.backing ? Math.min(vlim, REV_MS / gk) : vlim, pl = (this.box.rev = !!input.reverse, this.box.lc = this.launch > 0, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
-    const Fraw = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * (this.share = tcLow || this.box.loose && this.aidMode === 2 ? 1 : shareOf(this.road, this.box.loose, Math.abs(fwd)));
+    const Fall = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6));
+    // (Part of what `shareOf` holds back is what spins up the engine, shafts and wheels as the rig gains speed. Leaning on a hill nothing is being
+    // spun up, so the more of the push the climb takes, the more of that comes back: CLIMB_EFF.)
+    { const k = tcLow || this.box.loose && this.aidMode === 2 ? 1 : shareOf(this.road, this.box.loose, Math.abs(fwd)), up = drive > 0 ? this.mass * G * Math.max(0, -this.m[7] - CLIMB_EFF[1]) : 0;
+      this.share = k >= 1 ? k : k + (1 - k) * CLIMB_EFF[0] * Math.min(1, up / Math.max(1, Fall)); }
+    const Fraw = Fall * this.share;
     let Fmax = Fraw * pl[2] * hurt * this.altK;
+    this._cap = this.power * this.share * hurt * this.altK;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
     this.jetOn = (!!this.rig.jet || this.rocket || this.afterburner) && drive > 0.96 && this.stalled <= 0 && this.launch !== 1 && !this.burn;
     if (this.jetOn) Fmax *= 2;
@@ -749,7 +755,7 @@ export class Vehicle {
     // themselves, so theirs is not the engine's.
     this.engF = Fd * (input.reverse ? -1 : 1) > 0 ? Math.min(T / r, Fmax) / Math.max(1, Fraw) / (this.jetOn ? 2 : 1) / (this.suck ? 1 + (FAN_F - 1) * Math.max(0, Math.min(1, (1 - this.upY) / 0.4)) : 1) : 0;
     if (this.launch === 1 && this.box.kind === "auto") this.engF = this.load * hurt * this.altK;      // held on the brake, a converter's engine is working against it; a clutch is in
-    this.engV = vd; this.engLow = ratio;
+    this.engV = vd; this.engLow = ratio; this._push = T / r;
     // roll mitigation: as the inside tyres go light the outside ones give up some side grip, so on its own tyres a rig
     // slides wide before it trips over them (a slope, a ledge or a rut can still put it on its side)
     let guard = 1;
@@ -1293,6 +1299,10 @@ export class Vehicle {
     // engine note: the gearbox in gearbox.js, only for the tachometer and the sound
     this.box.plain = this.aidMode === 2;
     { let on = 0, off = 0; for (const wh of W) if (wh.contact) { if (wh.surf === ASPHALT) on++; else off++; } if (on + off) this.box.loose = off > on; this.box.split = on > 0 && off > 0; this.box.road = Math.abs(fwd); this.box.soft = this.mode === "sand" || this.mode === "mud" || this.mode === "slippery"; }      // (in the air it keeps what it last stood on)
+    // What holding this speed takes, for the gearbox: the push less what goes into gaining speed, as a share of the engine's peak power
+    // (not while tires spin: the push is not reaching the ground then).
+    { const a = (fwd - (this._fwdWas === undefined ? fwd : this._fwdWas)) / h; this._fwdWas = fwd; this._hold = (this._hold || 0) + (this._push - this.mass * Math.max(-15, Math.min(15, a)) - (this._hold || 0)) * Math.min(1, h / HOLD_T);
+      this.box.need = spinMax > 0.8 || input.reverse || fwd < 1 ? 0 : Math.max(0, this._hold) * fwd / Math.max(1, this._cap); }
     this.rpm = this.box.step(Math.abs(vd), boxTop, thr, input.brake || 0, spinMax, h, this.load, tcLow);
     this.gearNo = this.box.g; this.shiftN = this.box.n; this.shiftDir = this.box.dir; this.boxKind = this.box.feel;
   }
@@ -1430,6 +1440,8 @@ export const FLY_CUT = 0.95;   // the steering this far down (of 1) cuts the thr
 export const FLY_ROLL_AT = 1.7;   // how far off the ground (m) the car must be before a take-off roll begins, so a corner does not catch
 export const FLY_ALT = [1.2, Infinity, 2.2], FLY_RATE = [7, 6];   // flying: the lowest the thrusters hold the car over the ground, the highest (none: the owner wants no ceiling) and where a flight starts (m); climb and descent at full stick (m/s)
 const J_MAX = 900, SPIN_EB = 0.1, SPIN_LOSS = 20;   // most engine flywheel the wheels can feel (kg m2), a shut throttle's drag on a spinning wheel (share of first-gear torque), and the tyre's own churning loss (N m per m/s)
+const HOLD_T = 0.5;                       // s over which it judges what the climb takes
+const CLIMB_EFF = [0.5, 0.05];            // how much of `share` a climb gives back (road.js PULL), and the slope (sine) it starts from
 const ROAD_PEDAL = [0.75, 7, 6];          // the pedal's curve at speed, and where it comes in: from this speed, fully this much faster (m/s)
 const TC_AWAY = [0.12, 0.8];               // pulling away on pavement: it asks for this much more or less than the tyres' grip as they turn slower or faster than this past the road (m/s)
 const TC_BITE_ROAD = 0.1, TC_BITE_MOST = 0.4;                 // the same on asphalt, where a tyre catches again at once
