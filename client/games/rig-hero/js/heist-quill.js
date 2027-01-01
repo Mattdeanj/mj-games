@@ -26,7 +26,7 @@ export function quillAfter(H, R, city, won) {
 // ---------------------------------------------------------------- on the job
 export class Quill {
   // file: from fileOf, or null (in a room, with Kid controls)
-  constructor(c, habits, file) { this.c = c; this.file = file || null; this.away = !!file && file.rest > 0; this.list = this.away ? [] : learned(habits).slice(0, 3); this.said = new Set(); this.sly = 0; this.calls = 0; this.call = null; this.quiet = FIRST; this.traps = null; this.car = null; this.out = false; this.carT = 20; this.trod = new Set(); }
+  constructor(c, habits, file) { this.c = c; this.file = file || null; this.away = !!file && file.rest > 0; this.list = this.away ? [] : learned(habits).slice(0, 3); this.said = new Set(); this.sly = 0; this.calls = 0; this.call = null; this.quiet = FIRST; this.traps = null; this.car = null; this.out = false; this.carT = 45; this.trod = new Set(); }
   get name() { return QUILL; }
   // has she an answer to that, at this point of the chase? One from level 3, two from level 4, all she knows at level 5; a level sooner on Hard.
   on(k) { const i = this.list.indexOf(k); return i >= 0 && this.c.top + (this.c.L.id === "hard" ? 1 : 0) - 2 > i; }
@@ -49,7 +49,7 @@ export class Quill {
   get shown() { return (this.traps || []).filter(t => t.known && !t.done); }
   // ---- her own car, for the big score
   _car(dt, x, z) {
-    const c = this.c; if (!c.big || this.out) return; const q = this.car; if (q && q.wreck) { this.out = true; c.tell("quillout", q); return; } if (q && !q.out || (this.carT -= dt) > 0 || c.top < 2) return;
+    const c = this.c; if (!c.big || this.out) return; const q = this.car; if (q && q.wreck) { this.out = true; c.tell("quillout", q); return; } if (q && !q.out || (this.carT -= dt) > 0 || c.top < 3) return;
     if (!q) this.car = c.hire("quill"); this.carT = c._send(this.car, x, z) ? 9 : 0.7; if (!this.car.out && !this.came) { this.came = true; c.tell("quillcar", this.car); }
   }
   // ---- the phone
