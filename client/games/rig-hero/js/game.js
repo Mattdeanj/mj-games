@@ -435,9 +435,14 @@ export class Game {
     requestAnimationFrame(this._frame);
   }
 
+  // A picture that fails is tried again at the next; a second's worth in a row, and the player is asked (App.stuck).
   _frame(now) {
     if (!this.running) return;
-    requestAnimationFrame(this._frame);
+    requestAnimationFrame(this._frame); if (this.stopped) { this.last = now; return; }      // (stopped: the chip has let go of the picture)
+    this.bad = (this.bad || 0) + 1; if (this.bad > 60) { this.bad = 0; return this.app.stuck(); }
+    this._one(now); this.bad = 0;
+  }
+  _one(now) {
     let dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now;      // (a frame can carry a time from before start() ran: the rig then stood dead until it was made up)
     if (this.app.hooks && this.app.hooks.dt) dt = this.app.hooks.dt;
     if (this.replay && this.replay.on && this._again(dt, now)) return;      // the last knockout once more: everything else stands still
