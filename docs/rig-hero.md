@@ -1729,6 +1729,24 @@ The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in 
 - Kept between screens like the other pictures (`kept.model`), let go for a drive. Low: no shadows, no trees, half the ground picture. New York (11,500 houses) is built in about 0.2 s on a computer.
 - Checks: `tests/heist-ui.mjs`, `tests/menu-cover.mjs "heist model"`.
 
+**A hand in the inside job** (`js/heist-hands.js` the rules, `js/heist-hands-ui.js` the panel; owner, 2027-01-01: "shouldn't be crazy hard or like have crazy results ... The primary thing that should determine success versus failure is, I guess, your greed ... And then also your driving skills. The actual heist part should just kind of be like a fun detail").
+
+- **Standing rule: greed and driving decide a heist.** What is done inside has no clock, no penalty and no effect on the chase. Keep it so for anything new in there.
+- One small thing a stop, a few seconds long: the bank has the wire to the bell or the safe's dial (by the job's seed), the museum a different one at each piece (wires, dial, glass cutter). After that, and at the truck, you can tap the bags to throw them in, which makes each a tenth quicker and no more.
+- Nobody touches it for 5 s (`WAIT`) and the crew does it. "Leave it to the crew" is remembered (`save.heist.crewOnly`); "Do it yourself" brings it back. Keys and controllers: steer and handbrake.
+
+**A friend inside, and a second getaway car** (`js/heist-second.js`; owner, 2027-01-01: "you can be one of the inside job guys and have a second getaway vehicle"). Online, from two people up: role 5, dealt in turn, on the jobs with an inside (`hasInside`).
+
+- The friend drives their own rig to the job and does the hands' part there; the crew waits for them, at most 30 s in all. With both cars standing there every other bag goes into theirs.
+- Then they drive it away, or get in with you: what they have moves over, and the gadget key is theirs.
+- The main driver's game runs it all. About a third of the police go after the second car (`Cop.prey`); it hides and is stopped like the first, but not within 120 m of the job. Caught, it loses only what was in it; what got away is kept when the first is caught (`saved`).
+
+**One big score for each city** (`js/heist-big.js`: names, pieces, pay). Three of the four other jobs in the same city bring a piece each: silent first bags (truck), 8 s more before the police (museum), a fifth quicker loading (tram), two more bags (prison). Then the bank is the big one: 2.5 times the pay, and half a level more heat at the alarm. Winning it uses the pieces up; losing it doesn't. Kept in `save.heist.prep[city]` and `save.heist.big`; the best one is under `city:bank:big`.
+
+**The crew's moments** (`js/heist-calls.js`). The Crew key (9 on a keyboard) opens who is with you; each does one thing once a job: Bring it, Hit them, Dazzle, All green, Wide open, Lighten up, False alarm, Patch it. Better people do it for longer. On an upright or a small sideways phone the key is away while you look inside.
+
+Checks: `node tests/heist-moments.mjs` (rules of all four, no browser), `node tests/heist-inside.mjs` (two players, the friend inside), and both are tried by tap in `tests/heist-ui.mjs`. Not tried: a real phone, real people, the sounds by ear, the Crew key on a controller.
+
 **A new city for the heists.** Build the map first ("Cities"), then:
 
 1. One line in `CITIES` (`js/heist-cities.js`): name, its room's id (a free `k` number from k99 down, no map has it: k99 derby, k98 Hunted, k97 Salt Lake City, k96 Boston, k95 New York, k94 Los Angeles), the made-up police department, a few words on its streets. The job board, the planning table, the posters, friends' rooms, Cruise and Race in "More", the street signs and which menu the map is in all follow. Don't add it to `MAPS`.
