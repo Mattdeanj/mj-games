@@ -182,6 +182,7 @@ export class Game {
     // the rigs do not wait for the map: their models come down while it is read
     const rigP = loadRig(this.rig, { low: this.settings.quality === "low", kit: this.kit }), rig2P = this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low", kit: this.kit }).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
     const meta = await (await fetch(dir + "meta.json")).json(); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; } if (this.huntSetup) { meta.place = HUNT; meta.name = "Hunted"; } if (this.derbySetup) meta.clay = true;
+    const placeP = meta.play && meta.play.kingdom ? import("./kingdom.js") : null; if (placeP) placeP.catch(() => {});      // (a place with a file of its own: nobody else waits for it)
     const read = reader(dir, meta), world = this.world = new World(meta, read);
     read.ahead(firstFiles(meta)); if (this.app.logStart && !this.derbySetup && !this.huntSetup && !kept) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
     await world.init(); if (at) copyGround(at.world, world); if (this.huntSetup) { world.obstacles = []; this.hunted = new Hunted(this, this.huntSetup); }
@@ -192,7 +193,7 @@ export class Game {
     const total = Math.max(1, meta.near.packs.filter(p => p.s0 < 700).length); let got = 0;
     const jobs = this.hunted ? [this.hunted.ground(f => progress(0.3 + 0.45 * f, "Opening up the jungle"))] : meta.near.packs.map((p, i) => p.s0 < 700 ? world.loadPack(i).then(() => progress(0.3 + 0.45 * (++got / total), "Laying out the trail")) : null);
     const [asset, img, asset2] = await Promise.all([rigP, meta.color ? picture(read(meta.color.file)).catch(() => null) : null, rig2P || (this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low", kit: this.kit }).catch(e => (console.error(e), null)) : null), ...jobs, this.hunted ? null : world.want(0)]);
-    if (at) await (meta.roam ? world.wantAt(at.veh.p[0], at.veh.p[2]) : world.want(at.s));
+    if (placeP) this.Place = (await placeP).Kingdom; if (at) await (meta.roam ? world.wantAt(at.veh.p[0], at.veh.p[2]) : world.want(at.s));
     progress(0.8, "Building the scene");
     const q = this.q = this.settings.quality === "low" ? 0.6 : 1.25;
     const canvas = this.app.canvas;
@@ -276,7 +277,7 @@ export class Game {
     if (this.race) this.race.ui(); if (this.heist) this.heist.ui(); if (this.hunted) this.hunted.ui();
     if (this.rig.rearSteer) rearSteerKey(this);
     if (!meta.city && !meta.paved && !meta.drag && !meta.arena && !meta.free) this.bends = hairpins(world);
-    if (meta.free) { this.play = meta.dunes ? new Dunes(this) : meta.play.town ? new Town(this) : meta.play.habitat ? new Habitat(this) : new Playground(this); if (this.view.full) for (const m of [this.play.road, this.play.road2]) if (m) roadLook(m); if (this.play.road) rubberOn(this.play.road, this.tracks); if (this.play.road2) rubberOn(this.play.road2, this.tracks); }      // a place to roam: no trail end, its own keys (js/playground.js)
+    if (meta.free) { this.play = meta.dunes ? new Dunes(this) : meta.play.town ? new Town(this) : this.Place ? new this.Place(this) : meta.play.habitat ? new Habitat(this) : new Playground(this); if (this.view.full) for (const m of [this.play.road, this.play.road2]) if (m) roadLook(m); if (this.play.road) rubberOn(this.play.road, this.tracks); if (this.play.road2) rubberOn(this.play.road2, this.tracks); }      // a place to roam: no trail end, its own keys (js/playground.js)
     if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time || this.gear.has("thrusters")) this.gadgets = new Gadgets(this);
     if (this.rig.cannon || this.rig.morph || this.convoyRig && this.convoyRig.cannon) this.guns();      // the tank's gun (js/cannon.js)
     this.digs = new Digs(this); this.hunt = new Hunt(this);      // the bulldozer's blade and the excavator's bucket, this rig's and everyone's (js/digger-ui.js)
@@ -1396,7 +1397,7 @@ export class Game {
       for (let k = 1; k <= 6; k++) { const u = k / 6, x = p[0] + (tx - p[0]) * u, z = p[2] + (tz - p[2]) * u, y = p[1] + 0.9 + (ty - p[1] - 0.9) * u; lift = Math.max(lift, (w.height(x, z) + 0.7 - y) / u); }
       ty += Math.min(lift, 14);
       // in a city, keep walls from getting between them too: the camera comes in to the near side of the wall
-      if (this.city) { const u = this.city.sight(p[0], p[2], tx, tz, ty); if (u < 1) { near *= u; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; ty = p[1] + 0.9 + (ty - p[1] - 0.9) * Math.max(u, 0.6); } }
+      const built = this.city || this.play && this.play.sight && this.play; if (built) { const u = built.sight(p[0], p[2], tx, tz, ty); if (u < 1) { near *= u; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; ty = p[1] + 0.9 + (ty - p[1] - 0.9) * Math.max(u, 0.6); } }
       // it looks a little ahead of the rig; from high overhead that would slide the rig down the screen (and on a phone under
       // the controls), so there it looks at the rig, or behind it
       // Aiming: what the finger or the stick did this frame goes straight into the view and is not eased, or the aim trails behind it and runs on
