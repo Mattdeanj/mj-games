@@ -54,7 +54,7 @@ export class Derby extends Arena {
   _rebuild() {
     const cars = this.cars; this._raze(); const A = this._size(); [this.a, this.b, this.r] = A.floor; this.y0 = A.y; this.props = []; this.cars = []; this.grid = new Map(); this._layout(); this.w.props = this; this.seats = []; this.flash = this.boardX = null; this._build(); this.cars = cars; if (this.scrap && "y0" in this.scrap) this.scrap.y0 = this.y0;
   }
-  _raze() { if (this.view) { this.view.dispose(); this.view = null; } this.fans?.dispose(); this.fans = null; this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const m of this.mats) m.dispose(); for (const t of this.texs) t.dispose(); this.group.removeFromParent(); }
+  _raze() { if (this.view) { this.view.dispose(); this.view = null; } this.fans?.dispose(); this.fans = null; this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); for (const m of this.mats) m.dispose(); for (const t of this.texs) t.dispose(); this.group.removeFromParent(); }
   _build() { const Y = this.yard, out = !!(Y && Y.open); this.moves = null; if (this.g.wild) this.g.wild.visible = !out; this.g.view.group.visible = !out; if (Y && Y.open) return openGround(this, Y); super._build(); if (Y) this.moves = insidePit(this); }
   _h(p, x, z) { return this.yard ? this.yard._h(p, x, z) : super._h(p, x, z); }
   spot(k, n) { return grid(this, k, n); }
