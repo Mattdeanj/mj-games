@@ -145,7 +145,7 @@ export const RIGS = [
   // The semi-truck that turns into a robot (the owner, 2026-12-31: "a semi-truck that transforms into a robot fighter", "Black and copper should be fine"). Our own design. This row is the truck;
   // where every piece of it goes in the robot is js/coppersmith-pose.js.
   R("coppersmith", "Coppersmith", "Semi-truck that turns into a fighter", { mass: 9000, wb: 5.98, track: 2.06, tire: 41, tq: 62000, kw: 450, low: 1, travel: 0.2, clr: 0.3, steer: 40,
-    type: "semi", vmax: 45, cg: 1.05, cd: 0.8, color: "#0c0d0f", fo: 1.3, ro: 1.0, w: 2.5, hood: 2.3, belt: 2.05, roof: 3.45, ws: 1.0, rake: 0.3, tail: 0.3, ev: false, art: true, armor: 0.9, morph: true }),
+    type: "semi", vmax: 45, cg: 1.05, cd: 0.8, color: "#0c0d0f", fo: 1.3, ro: 1.0, w: 2.5, hood: 2.3, belt: 2.05, roof: 3.45, ws: 1.0, rake: 0.3, tail: 0.3, ev: false, art: true, armor: 0.5, morph: true, tab: "heavy" }),
   // The bulldozer and the excavator (the owner, 2026-12-28: "I'd like a helicopter, an excavator, and a bulldozer ... actually move terrain around"). Both are this
   // game's own machines, sized like the big real ones (50 to 60 tonnes), and much quicker on their tracks than any real one, so that a trail can be driven.
   // `blade`: how wide and high it is, how far ahead of the front roller, how far it lifts, what it holds (m3). `arm`: what the bucket holds, and where the house turns.

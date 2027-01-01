@@ -175,7 +175,7 @@ export class Cannon {
   }
   // The Coppersmith stands up or folds down (js/coppersmith.js): with the arms come their keys.
   form(bot) { this.mg.left = 0; if (bot && !this.sight) this._ui(); else if (!bot && this.sight) { this.sight.dispose(); this.sight = null; } }
-  _fist(what) { const g = this.g, t = g.veh.tool; if (!t || g.paused || g.done || g.busy > 0 || this._busy(g.veh)) return; const D = (g.derby || g.harm || {}).me; if (D && D.dmg && D.dmg.dead || g.derby && g.derby.state !== "run") return; if (!t[what]() && t.wait > 0.3) g.sound.click(); }
+  _fist(what) { const g = this.g, t = g.veh.tool; if (!t || g.paused || g.done || g.busy > 0 || g.veh.form && g.veh.form.k !== g.veh.form.to) return; const D = (g.derby || g.harm || {}).me; if (D && D.dmg && D.dmg.dead || g.derby && g.derby.state !== "run") return; if (!t[what]() && t.wait > 0.3) g.sound.click(); }
   // In the middle of the change, or with both hands full: it cannot shoot.
   _busy(v) { return !!(v.form && v.form.k !== v.form.to || v.tool && v.tool.handsFull); }
   // The machine gun: for as long as its key is held, until its magazine is empty.
@@ -207,7 +207,7 @@ export class Cannon {
     if (g.derby && !(v.gun.load > 0) && !g.derby.arm("shell")) return;      // the derby has its own say: weapons off, knocked out, not started yet
     if (g.harm && !g.harm.may("shell")) return;
     if (v.gun.load > 0) { g.sound.click(); return; }
-    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.tip(v.rig.beams ? "Slide a finger on the view to aim: the cab follows. Sliding on the fire key aims too." : "On the way! Slide a finger on the view to aim: the turret follows. Sliding on the fire key aims too.", 4); }
+    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.tip(v.rig.beams ? "Slide a finger on the view to aim: the cab follows. Sliding on the fire key aims too." : "On the way! Slide a finger on the view to aim: " + (v.rig.bot ? "the arm" : "the turret") + " follows. Sliding on the fire key aims too.", 4); }
   }
   // The grenade launcher: two in the air at the most, and in a derby the rocket's wait.
   _tossed() { const H = this.g.heat, left = H && H.left ? H.left("rocket") : 0; return left > 0 ? { wait: true, text: Math.ceil(left) + "s", fill: 1 - left / H.wait("rocket") } : this.nades.filter(q => q.by === this.g.veh).length < 2 ? {} : { wait: true, text: "wait", fill: 0 }; }

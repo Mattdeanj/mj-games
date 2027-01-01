@@ -51,7 +51,7 @@ export const WEAPONS = {
   smash: { name: "Bucket", dmg: 30, tire: 30, wait: 0, steel: true },
   crush: { name: "Bucket", dmg: 20, tire: 10, wait: 0, steel: true },
   thrown: { name: "Thrown", dmg: 16, tire: 12, wait: 0, steel: true },
-  punch: { name: "Fists", dmg: 21, tire: 16, wait: 0, steel: true },
+  punch: { name: "Fists", dmg: 12, tire: 16, wait: 0, steel: true },
   chin: { name: "Chin gun", dmg: 1.1, tire: 2.6, wait: 0, pierce: 0.4 },
   hydra: { name: "Rockets", dmg: 5, tire: 9, wait: 0, reach: 3.2, pierce: 0.15 }
 };
@@ -336,7 +336,7 @@ export class DerbyDriver {
     if (D.dead) return rest; if ((this.cool -= dt) > 0) return rest;
     if (this.t > this.next || !this.goal || this.goal.gone || this.goal.dmg.dead) { this._pick(me, all); this.next = this.t + L.think * (0.7 + this.r() * 0.6); this.err = (this.r() - 0.5) * 2 * L.aim; this.weak = this.r() < L.weak; this.shy = this.r() < L.nerve * (this.goal && (this.goal.you || this.goal.man) ? 2 : 1); this.off = [(this.r() - 0.5) * 2 * L.miss, (this.r() - 0.5) * 2 * L.miss]; }
     const g = this.goal; if (!g) return rest;
-    if (rotors(v)) return this._fly(dt, me, g, all, pit);
+    if (rotors(v)) return this._fly(dt, me, g, all, pit); if (v.rig.bot) return this._spar(dt, me, g, all);
     const hd = v.heading(), fx = Math.sin(hd), fz = -Math.cos(hd), sp = v.fwdSpeed, T = g.veh, S = this._saw(g), dx0 = S[0] - v.p[0], dz0 = S[1] - v.p[2], dist = Math.hypot(dx0, dz0);
     // where it will be by the time I get there; the wheels it drives on are worth more than its middle
     const lead = L.lead * clamp(dist / Math.max(6, Math.abs(sp) + 4), 0, 1.4), tf = T.heading(), bias = !this.weak ? 0 : g.dmg.eng === "rear" ? -0.3 : 0.3; let tx = S[0] + T.v[0] * lead + Math.sin(tf) * T.L * bias, tz = S[1] + T.v[2] * lead - Math.cos(tf) * T.L * bias;
@@ -380,6 +380,11 @@ export class DerbyDriver {
   }
   // The Coppersmith's fists: a throw once it has somebody over its head, else a punch or a grab at whoever is in reach.
   _box(dt, T) { if (T.mode === "hold") { if (T.t > 0.9 + 1.4 * (1 - this.L.shoot)) T.scoop(); return; } if ((this.dip = (this.dip || 0) - dt) > 0 || T.busy) return; const q = T.within; if (!q) { this.dip = 0.12; return; } this.dip = 0.25 + (1 - this.L.shoot) * 2 + this.r() * 0.5; if (q.o.mass < 20000 && this.r() < 0.3) T.scoop(); else T.punch(); }
+  // On two feet: up to whoever it is after, no closer than an arm, facing them; a little to one side and the other so that it is not an easy thing to drive at.
+  _spar(dt, me, g, all) {
+    const v = me.veh, T = g.veh, L = this.L, S = this._saw(g), dx = S[0] + T.v[0] * L.lead * 0.5 - v.p[0], dz = S[1] + T.v[2] * L.lead * 0.5 - v.p[2], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, hold = v.tool && v.tool.mode === "hold";
+    if (this.t > (this.turnAt || 0)) { this.round = this.r() < 0.5 ? -1 : 1; this.turnAt = this.t + 1.5 + this.r() * 2.5; } const f = clamp((d - (hold ? 9 : 3.3)) * 0.45, -0.5, 1), s = d < 9 ? this.round * 0.35 : 0, k = Math.min(1, L.gas + 0.1); return { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false, go: { x: (ux * f - uz * s) * k, z: (uz * f + ux * s) * k, face: Math.atan2(dx, -dz) + this.err * 0.5 } };
+  }
   // A helicopter: round whoever it is after, at a distance its guns like, nose to them; and when it has to come down, away from everybody.
   _fly(dt, me, g, all, pit) {
     const v = me.veh, L = this.L, T = g.veh, low = v.tracks.low, near = all.filter(c => c !== me && !c.dmg.dead && !c.gone && !mates(me, c)), dx = T.p[0] - v.p[0], dz = T.p[2] - v.p[2], d = Math.hypot(dx, dz) || 1, want = 12, k = L.top / 16; let x = 0, z = 0;
@@ -395,11 +400,11 @@ export class DerbyDriver {
   }
   // Which weapon to use now, or "". arms: what it has; ready(id): is it.
   trigger(dt, me, arms, ready) {
-    this.trig -= dt; if (this.trig > 0 || !this.goal || me.dmg.armsOut) return ""; const v = me.veh, T = this.goal.veh, dx = T.p[0] - v.p[0], dz = T.p[2] - v.p[2], d = Math.hypot(dx, dz), high = rotors(this.goal.veh) && !this.goal.veh.tracks.low, off = v.rig.beams || rotors(v) ? 0 : Math.abs(wrap(Math.atan2(dx, -dz) - v.heading()));      // (a walker's cab is already on it)
+    this.trig -= dt; if (this.trig > 0 || !this.goal || me.dmg.armsOut || me.veh.tool && me.veh.tool.handsFull || me.veh.form && me.veh.form.k !== me.veh.form.to) return ""; const v = me.veh, T = this.goal.veh, dx = T.p[0] - v.p[0], dz = T.p[2] - v.p[2], d = Math.hypot(dx, dz), high = rotors(this.goal.veh) && !this.goal.veh.tracks.low, off = v.rig.beams || rotors(v) ? 0 : Math.abs(wrap(Math.atan2(dx, -dz) - v.heading()));      // (a walker's cab is already on it)
     this.trig = 0.35; const wide = Math.atan2(T.L * 0.35, d);
     for (const id of arms) {
       if (!ready(id)) continue; let go = false;
-      if (id === "mine" || id === "oil") go = off > 2.4 && d < 12 && Math.abs(v.fwdSpeed) > 2; else if (id === "slash") go = d < 5; else if (id === "shell") go = d > 7; else if (id === "chin" || id === "hydra") go = d > (id === "hydra" ? 8 : 0); else if (high) go = off < 0.9 && d < 34 && d > 9; else go = off < wide && d < (id === "rocket" ? 38 : 34) && d > (id === "rocket" ? 7.5 : 0);
+      if (id === "mine" || id === "oil") go = off > 2.4 && d < 12 && Math.abs(v.fwdSpeed) > 2; else if (id === "slash") go = d < 5; else if (id === "shell") go = d > (T.rig.bot ? 2.5 : 7); else if (id === "chin" || id === "hydra") go = d > (id === "hydra" ? 8 : 0); else if (high) go = off < 0.9 && d < 34 && d > 9; else go = off < wide && d < (id === "rocket" ? 38 : 34) && d > (id === "rocket" ? 7.5 : 0);
       if (go && this.r() < this.L.shoot) { this.trig = 1 + (1 - this.L.shoot) * 4 + this.r() * 1.5; return id; }
     }
     return "";

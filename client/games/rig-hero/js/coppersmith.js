@@ -27,6 +27,14 @@ export function turn(v, bot, aids) {
   for (let i = 0; i < 3; i++) { v.v[i] = vel[i]; v.w[i] = w[i] * 0.5; } if (bot) { arm(v); v.tracks.want = v.fwdSpeed; } v.fwdSpeed = -(v.v[0] * v.m[6] + v.v[1] * v.m[7] + v.v[2] * v.m[8]); return true;
 }
 
+// dt further through a change. True at the moment the legs take over from the wheels, or the wheels from the legs.
+export function along(F, dt) { const was = F.k; if (F.rest > 0) F.rest -= dt; if (was === F.to) return false; F.k = clamp(was + (F.to ? dt : -dt) / SECS, 0, 1); if (F.k === F.to) { F.open = 1; F.rest = AGAIN; } return F.to ? was < MID && F.k >= MID : was > MID && F.k <= MID; }
+// Which form a computer wants to be in: it rams as a truck, stands up once it is among them, and drives when they are far off. c, cars: as in js/derby-core.js.
+export function wants(c, dt) {
+  const v = c.veh, F = formOf(v), T = c.drv && c.drv.goal && c.drv.goal.veh; F.since = (F.since || 0) + dt; if (!T || c.dmg.dead || changing(v) || F.rest > 0 || F.since < 4 || v.tool && v.tool.busy || v.upY < 0.7) return !!F.to;
+  const d = Math.hypot(T.p[0] - v.p[0], T.p[2] - v.p[2]), want = F.to ? d < 27 : d < 11 && (c.drv.sinceHit < 1.2 || Math.abs(v.fwdSpeed) < 7); if (want !== !!F.to) F.since = 0; return want;
+}
+
 // Everybody's, once a frame. g: the game.
 export class Forms {
   constructor(g) { this.g = g; this.said = 0; this.noise = null; }
@@ -38,6 +46,8 @@ export class Forms {
     if (v.winch || v.strap || v.strap2 || g.tied && g.tied()) return say("Unhook the line first."); if (g.race && g.race.holding || g.derby && g.derby.state !== "run") return; const D = this._dmg(v); if (D && D.dead) return say(D.dead + ".");
     this.start(v, !v.rig.bot);
   }
+  // Is the fight this computer is in going on?
+  _runs(c) { const D = this.g.derby, B = this.g.brawl; return D && D.cars.includes(c) ? D.state === "run" && !D.heat.done : !!(B && B.on && B.phase === "run"); }
   start(v, bot) { const F = formOf(v); if (F.to === (bot ? 1 : 0)) return false; if (v.tool) { v.tool.drop(); v.tool.mode = "rest"; } F.to = bot ? 1 : 0; F.open = OPEN; F.next = 0; this._begin(v); return true; }
   _car(v) { const D = this.g.derby || this.g.harm; return D && D.cars ? D.cars.find(c => c.veh === v) : null; }
   _dmg(v) { const c = this._car(v); return c && c.dmg; }
@@ -45,9 +55,8 @@ export class Forms {
   input(inp) { const v = this.mine; if (!v || !changing(v)) return inp; const o = { ...inp, drive: inp.drive * 0.3 }; if (o.go) o.go = { ...o.go, x: o.go.x * 0.25, z: o.go.z * 0.25 }; return o; }
   tick(dt) {
     const g = this.g; let scrape = 0; for (const v of this._list()) {
-      const F = formOf(v); if (F.rest > 0) F.rest -= dt; if (F.k !== F.to) {
-        const was = F.k; F.k = clamp(F.k + (F.to ? dt : -dt) / SECS, 0, 1); const mid = F.to ? was < MID && F.k >= MID : was > MID && F.k <= MID; if (mid && !F.told) this.swap(v, !!F.to); this._along(v, was, F.k); if (F.k === F.to) { F.open = 1; F.rest = AGAIN; this._end(v); }
-      }
+      const F = formOf(v), was = F.k, c = F.told || v === g.veh ? null : this._car(v); if (c && c.drv && !c.far && this._runs(c) && wants(c, dt) !== !!F.to) this.start(v, !F.to);
+      if (along(F, dt) && !F.told) this.swap(v, !!F.to); if (F.k !== was) { this._along(v, was, F.k); if (F.k === F.to) this._end(v); }
       if (v.tracks && v.tracks.sliding > 0) scrape = Math.max(scrape, this._scrape(v, dt));
     }
     this._rasp(scrape);
