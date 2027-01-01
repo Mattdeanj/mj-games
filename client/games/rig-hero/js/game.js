@@ -82,6 +82,7 @@ import { rigOn, allIn } from "./tie.js";
 import { Aim, WINCH_REACH, WINCH_NEAR, endOf, canDouble, needsExtension } from "./aim.js";
 import { Dunes } from "./dunes.js";
 import { RoadMap } from "./road-map.js";
+import { Walls } from "./walls.js";
 import { Jungle } from "./jungle.js";
 import { rigStats } from "./stats.js";
 import { Kid } from "./kid-ui.js";
@@ -252,7 +253,7 @@ export class Game {
     this.night = new Night(this);                          // night is the driver's choice (Night in the menu, or 0): js/night.js
     this.hud = new Hud(this.app.hudEl, this); leanHud(this.hud);
     if(this.rig.slinger)this.sling=new SlingPlay(this);
-    if ((meta.paved && meta.paved.road) || meta.places) this.map = new RoadMap(this);      // a road has the fast-travel map (the Map key), like the cities and the Playground
+    if ((meta.paved && (meta.paved.road || meta.paved.speedway)) || meta.places) this.map = new RoadMap(this);      // a road has the fast-travel map (the Map key), like the cities and the Playground
     if (this.world.meta.paved && this.world.meta.paved.rally) { this.rally = new Rally(this); this.rally.ui(); }      // a rally stage is its own event: a counted start, pace notes, splits (js/rally.js)
     if (this.drag) this.drag.ui();
     if (this.arena) this.arena.ui();
@@ -545,17 +546,18 @@ export class Game {
   // How far round the lap a rig in the pit lane counts as being (-1: it is not in the lane). The lane passes the start
   // line, so a rig that came in by the entry finishes its lap there; one that backed in by the exit stays at the start.
   _pitS() {
-    const v = this.veh, w = this.world, q = w.pit, k = w.pitAt(v.p[0], v.p[2]);
+    const v = this.veh, w = this.world, q = w.pit, k = w.pitAt(v.p[0], v.p[2]), end = w.meta.paved.finish || w.length;
     if (k < 0 || w.onLap(v.p[0], v.p[2])) { this.pitIn = null; return -1; }
     if (this.pitIn == null) this.pitIn = this.s > w.length / 2;
-    if (this.pitIn) return k < q.line ? q.s0 + (w.length - q.s0) * k / q.line : w.length;
-    return Math.max(0, q.s1 * (k - q.line) / (q.n - 1 - q.line));
+    if (this.pitIn) return k < q.line ? q.s0 + (end - q.s0) * k / q.line : end;
+    return Math.max(0, w.startS + (q.s1 - w.startS) * (k - q.line) / (q.n - 1 - q.line));
   }
   // Tree trunks: the rig bounces off them.
   // A circuit's guard rails hold a rig that hits them: it scrapes along and is turned back onto the road. A rig whose
   // tyres are above the rail (a jump, the Roadster flying) goes over, and the rail then holds it from the other side.
   _rails() {
     const v = this.veh, w = this.world, P = w.meta.paved, n = w.px.length, TOP = 0.84;
+    if (P.speedway) { if (!this.walls) this.walls = new Walls(w, P.speedway.walls); return this.walls.hold(v, (...a) => this._bump(...a)); }      // barriers that stand where the real ones do
     const i = w.nearestOnPath(v.p[0], v.p[2], this.pi, 90), hw = w.halfAt(i), R = hw + (P.rail ?? 3.3), a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
     let tx = w.px[b] - w.px[a], tz = w.pz[b] - w.pz[a]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
     const lat = (x, z) => (x - w.px[i]) * -tz + (z - w.pz[i]) * tx, lc = lat(v.p[0], v.p[2]);
