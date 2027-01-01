@@ -43,7 +43,7 @@ import { sides, seatKeys, setMode, move as moveSide, modes, noteFor, roster, tid
 import { guard, releaseAll, full, taps } from "./touch.js";
 import { Split, mySeat } from "./split.js";
 import { mend } from "./save.js";
-import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, POCKET, Trial, CALMED } from "./quality.js";
+import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, shellOf, POCKET, Trial, CALMED } from "./quality.js";
 import { drivable, openTrip } from "./trip.js";
 import { CITIES, HEISTS } from "./heist-cities.js";
 import { heistDone, heistSave, heistSetup, heistSwap, jobs, planned } from "./heist-menu.js";
@@ -169,9 +169,17 @@ class App {
   // Graphics acceleration is off in the browser: the processor draws, and a menu takes the better part of a minute. Said once an opening.
   // (A browser run by a check is always like that: navigator.webdriver.)
   _noChip() {
-    const c = !navigator.webdriver && chipOf(this.renderer.getContext()); if (!c || !/swiftshader|llvmpipe|basic render/i.test(c.name)) return;
+    const c = !navigator.webdriver && chipOf(this.renderer.getContext()); if (!c) return; if (!/swiftshader|llvmpipe|basic render/i.test(c.name)) return this._smallChip(c);
     this.openSheet(el("h2", null, "Graphics acceleration is off"), el("p", "sub", "This browser draws the game without the graphics chip, so menus and trails take very long to load. Open the browser's settings, go to System, turn on graphics acceleration, then close every browser window and start it again. If it is on already, restarting the browser is often enough."), btn("OK", "key-amber", () => this.closeSheet()));
   }
+  // A gaming laptop has two chips, and Windows gives browsers the small one unless it is told otherwise; a page can't change that.
+  // Said once for each chip, on Windows only (a Mac's or a tablet's own chip is all it has).
+  _smallChip(c) {
+    if (!c.weak || this.seat || this.settings.chipTold === c.name || !/Windows/.test(navigator.userAgent)) return; this.settings.chipTold = c.name; this.persist(); const s = this._shell(), who = s.name || "your browser";
+    this.openSheet(el("h2", null, "Have a gaming graphics card?"), el("p", "sub", "The game is running on " + c.name + ", the small chip built into the processor. If this computer also has a gaming card, Windows can use that instead, and the game runs much faster."),
+      el("p", "sub", "Open Windows Settings, then System, Display, Graphics. Add " + who + ", choose High performance, then close every " + (s.name || "browser") + " window and open the game again." + (s.app ? " The Rig Hero app runs inside " + who + ", so " + who + " is the one to add." : "")), el("p", "sub", "These steps are also in Settings, Picture."), btn("OK", "key-amber", () => this.closeSheet()));
+  }
+  _shell() { const u = navigator.userAgentData; return shellOf(navigator.userAgent, u && u.brands || [], full.app()); }
   async _foundPicture() {
     clearTimeout(this._lostT); const g = this.game; if (this._loading) { this._again = true; return; } if (!g || !g.stopped) return;      // (while a trail loads: once it is in)
     g.stopped = false; g.last = performance.now(); this.loading.hidden = true; this.closeSheet();
@@ -995,7 +1003,8 @@ class App {
       if (this.calmed && this.settings.quality === "medium") rows.push(el("p", "sub kid-note", CALMED));
       if (this.game && !this.game.done && !this.seat) rows.push(el("p", "sub kid-note", this.game.canRedraw ? "A change loads the trail again, with you right where you are." : "A change shows on your next drive: this one can't stop to load it."));
       const chip = !this.seat && !matchMedia("(pointer: coarse)").matches && this.renderer ? chipOf(this.renderer.getContext()) : null;
-      if (chip) { const c = el("div", "row"); c.append(el("span", "lab", "Graphics chip"), el("span", null, chip.name)); if (chip.weak) c.append(el("span", "sub", WEAK_NOTE)); rows.push(c); }
+      if (chip) { const c = el("div", "row"); c.append(el("span", "lab", "Graphics chip"), el("span", null, chip.name)); if (chip.weak) c.append(el("span", "sub", WEAK_NOTE)); rows.push(c); 
+        const o = el("div", "row"), s = this._shell(); o.append(el("span", "lab", "Opened in"), el("span", null, s.text)); if (s.app) o.append(el("span", "sub", "The installed app runs inside " + (s.name || "your browser") + ", with the same graphics chip and settings. Close the game's browser tab while you play in the app.")); rows.push(o); }
       // how it has been running, so a device trying High out can be told apart from one that is struggling (phones too)
       const g = this.game; if (!this.seat && this.renderer && highOpen(this.params)) { const c = el("div", "row"), n = this.renderer.domElement, P = g && g.pace;
         c.append(el("span", "lab", "Frame rate"), el("span", null, P ? Math.round(P.fps) + " a second at " + n.width + " x " + n.height : "Drive first"), el("span", "sub", P ? "Measured while you were last driving. Sharpness is at " + Math.round(P.scale * 100) + "%" + (P.quality === "high" ? ", extra effects at " + P.rich + " of 3" : "") + ". Both come down by themselves when a device can't keep up." : "Open Settings from the pause menu after a minute of driving.")); rows.push(c); } }

@@ -1,6 +1,6 @@
 // node tests/quality.mjs — the Graphics setting: what older saves turn into, and that High waits (no browser).
 import assert from "node:assert/strict";
-import { settle, highOpen, firstQuality, chipName } from "../js/quality.js";
+import { settle, highOpen, firstQuality, chipName, shellOf } from "../js/quality.js";
 const go = (o, open) => settle(structuredClone(o), open);
 assert.deepEqual(go({ quality: "high", pace: { high: 0.8, medium: 0.6 } }), { quality: "medium", pace: { medium: 0.8 }, look: 2 }, "the old High is the new Medium, as sharp as it had settled");
 assert.deepEqual(go({ quality: "high", pace: { medium: 0.6 } }).pace, { medium: 1 }, "what the old Medium settled at is not the new one's");
@@ -29,5 +29,7 @@ for (const [raw, name, weak] of [
   ["ANGLE (AMD, AMD Radeon RX 6800S (0x000073EF)" + W, "AMD Radeon RX 6800S", false],
   ["ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)", "Apple M3", false],
 ]) assert.deepEqual(chipName(raw), { name, weak }, raw);
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36";
+assert.equal(shellOf(UA, [{ brand: "Google Chrome" }], true).text, "Google Chrome, as an installed app"); assert.equal(shellOf(UA + " Edg/150.0.0.0", [], false).text, "Microsoft Edge"); assert.equal(shellOf("", [], false).text, "This browser");
 assert.equal(chipName(""), null); assert.equal(chipName("WebKit WebGL"), null);
 console.log("Graphics setting check passed.");

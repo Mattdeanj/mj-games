@@ -72,4 +72,10 @@ export function chipName(s) {
   const weak = /swiftshader|llvmpipe|basic render/i.test(n) || (/intel/i.test(n) && !/arc a?\s?[ab]?\d{3}/i.test(n)) || (/radeon/i.test(n) && !/\b(rx|pro|r9|vii)\b/i.test(n));
   return { name: n, weak };
 }
-export const WEAK_NOTE = "That is the small chip built into the processor. If this computer also has a gaming card, open Windows Settings, then System, Display, Graphics, add your browser, choose High performance, and restart the browser.";
+export const WEAK_NOTE = "That is the small chip built into the processor. If this computer also has a gaming card, open Windows Settings, then System, Display, Graphics, add your browser, choose High performance, then close every browser window and start it again.";
+// What the game is open in. A game installed from a browser (its own window and icon) is still that browser: the same program,
+// graphics chip and settings. So what makes one faster does the same for the other, and Windows wants the browser's name for both.
+export function shellOf(ua, brands = [], app = false) {
+  const has = re => brands.some(b => re.test(b.brand)) || re.test(ua), name = has(/Claude/) ? "Claude" : has(/Edg\/|Microsoft Edge/) ? "Microsoft Edge" : has(/OPR\/|Opera/) ? "Opera" : has(/Brave/) ? "Brave" : has(/Firefox\//) ? "Firefox" : has(/Chrome\/|Google Chrome/) ? "Google Chrome" : has(/Safari\//) ? "Safari" : "";
+  return { name, app, text: (name || "This browser") + (app ? ", as an installed app" : "") };
+}
