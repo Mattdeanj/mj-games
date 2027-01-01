@@ -1,5 +1,5 @@
 // What weapons do to the place itself (the owner, 2027-01-01: "Let's make the environment destroyable when using weapons by anything"). Trees are felled, lamps and
-// traffic lights come down, parked cars blow up and burn out, garden walls are knocked through, and a building takes holes where it is struck until it cannot stand:
+// traffic lights come down, cars that are parked or driving blow up and burn out, garden walls are knocked through, and a building takes holes where it is struck until it cannot stand:
 // then it comes down in its own dust and leaves a heap of rubble that a rig can climb over. Hills, boulders and roads stay as they are, and a new drive finds it all whole.
 //
 // Everything that strikes comes in through four doors: `blast` (whatever bursts: js/cannon.js `_land`), `chip` (one round of a gun), `blow` (a fist, a bite, a tail:
@@ -7,6 +7,7 @@
 // takes it out of there, and puts what is left of it in the scene. js/ruin-link.js tells friends.
 import * as THREE from "../vendor/three.module.min.js";
 import { Buf, STYLE_ROOF } from "./city-buf.js";
+import { ROOF, STREET, cityCar } from "./city-cars.js";
 
 const CELL = 16, KEY = (x, z) => (x + 32768) * 65536 + z + 32768, R = Math.random, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // How much each thing stands: a tank's shell is 120 where it bursts, a machine gun's round 4.
@@ -43,8 +44,8 @@ const ragged = (n, seed) => Array.from({ length: n }, (_, i) => { const q = Math
 
 export class Ruin {
   constructor(game) {
-    this.g = game; const low = this.low = game.settings.quality === "low"; this.cells = null; this.worn = new Map(); this.felled = []; this.down = []; this.hurt = new Map(); this.fences = new Set(); this.falls = []; this.lie = []; this.sinks = []; this.fires = []; this.later = []; this.bits = []; this.walked = 0; this.link = null;
-    this.most = low ? { falls: 5, lie: 6, bits: 36, puffs: 8 } : { falls: 12, lie: 18, bits: 130, puffs: 20 }; this.own = new THREE.Group(); this.own.name = "ruin"; game.scene.add(this.own); game.world.ruin = this;
+    this.g = game; const low = this.low = game.settings.quality === "low"; this.cells = null; this.worn = new Map(); this.felled = []; this.down = []; this.hurt = new Map(); this.fences = new Set(); this.falls = []; this.lie = []; this.sinks = []; this.fires = []; this.later = []; this.bits = []; this.drove = []; this.walked = 0; this.link = null;
+    this.most = low ? { falls: 5, lie: 6, bits: 36, puffs: 8, cars: 5 } : { falls: 12, lie: 18, bits: 130, puffs: 20, cars: 12 }; this.own = new THREE.Group(); this.own.name = "ruin"; game.scene.add(this.own); game.world.ruin = this;
   }
   get off() { return !!this.g.kid || this.g.gone; }      // (nothing breaks under the easy controls)
   // A friend's weapon: their own game works out what it did, and says so.
@@ -53,7 +54,7 @@ export class Ruin {
   // ---------------------------------------------------------------- what is where
   _index() {
     const C = this.g.city, M = this.cells = new Map(); if (!C) return; const put = (k, o) => { const c = M.get(k); if (c) c.push(o); else M.set(k, [o]); };
-    const over = (o, x0, z0, x1, z1) => { for (let i = Math.floor((x0 - 1) / CELL); i <= Math.floor((x1 + 1) / CELL); i++) for (let j = Math.floor((z0 - 1) / CELL); j <= Math.floor((z1 + 1) / CELL); j++) put(KEY(i, j), o); };
+    const over = this._over = (o, x0, z0, x1, z1) => { for (let i = Math.floor((x0 - 1) / CELL); i <= Math.floor((x1 + 1) / CELL); i++) for (let j = Math.floor((z0 - 1) / CELL); j <= Math.floor((z1 + 1) / CELL); j++) put(KEY(i, j), o); };
     for (const o of C.loose || []) { o.hp = HOLDS[o.kind]; const e = o.dots ? 1.3 : -0.5; over(o, o.x - e, o.z - e, o.x + e, o.z + e); }
     (C.fences || []).forEach((o, i) => { o.kind = "fence"; o.i = i; o.hp = HOLDS.fence; over(o, Math.min(o.ax, o.bx), Math.min(o.az, o.bz), Math.max(o.ax, o.bx), Math.max(o.az, o.bz)); });
     (C.blocks || []).forEach((o, i) => { o.kind = "block"; o.i = i; o.full = o.hp = holds(o.area, o.eave - Math.max(o.base, o.g1)); o.holes = new Map(); o.acc = 0; over(o, o.x0, o.z0, o.x1, o.z1); });
@@ -66,7 +67,8 @@ export class Ruin {
     if (this.off) return null; if (!this.cells) this._index(); let best = null; const h = Math.hypot(d[0], d[2]); if (h < 1e-3) return null;
     const meet = (x, z, r, lo, hi, o) => { const q = ((x - a[0]) * d[0] + (z - a[2]) * d[2]) / (h * h), s = Math.abs((x - a[0]) * d[2] - (z - a[2]) * d[0]) / h; if (s > r) return; const t = q - Math.sqrt(r * r - s * s) / h; if (t < 0.5 || t > (best ? best.t : far)) return; const y = a[1] + d[1] * t; if (y > lo - 0.2 && y < hi) best = { t, o }; };
     let last = null; const n = Math.ceil(far * h / 4);
-    if (this.cells.size) for (let i = 0; i <= n; i++) { const t = Math.min(far, i * 4 / h), k = KEY(Math.floor((a[0] + d[0] * t) / CELL), Math.floor((a[2] + d[2] * t) / CELL)); if (k === last) continue; last = k; if (best && best.t < t - 24 / h) break; const c = this.cells.get(k); if (c) for (const o of c) if (!o.gone && o.r) { if (o.dots) for (const q of o.dots) meet(q[0], q[1], o.r, o.y, o.y + o.h, o); else meet(o.x, o.z, o.r, o.y, o.y + o.h, o); } }
+    if (this.cells.size) for (let i = 0; i <= n; i++) { const t = Math.min(far, i * 4 / h), k = KEY(Math.floor((a[0] + d[0] * t) / CELL), Math.floor((a[2] + d[2] * t) / CELL)); if (k === last) continue; last = k; if (best && best.t < t - 24 / h) break; const c = this.cells.get(k); if (c) for (const o of c) if (!o.gone && o.r) { if (o.dots) for (const q of o.dots) meet(q[0], q[1], o.r, o.y, o.y + o.h, o); meet(o.x, o.z, o.r, o.y, o.y + o.h, o); } }
+    for (const c of this._cars(a[0] + d[0] * far / 2, a[2] + d[2] * far / 2, far / 2 + 4)) { const o = this._moving(c); for (const q of o.dots) meet(q[0], q[1], o.r, o.y, o.y + o.h, o); }      // (a car that drives)
     const w = this.g.world; if (w.trees && w.trees.size && w.near) { const seen = new Set(), step = w.NS / 3; for (let s = 0; s <= far * h + step; s += step) { const t = Math.min(far, s / h), q = w.nearTile(a[0] + d[0] * t, a[2] + d[2] * t); if (!q || seen.has(q)) continue; seen.add(q); const L = w.trees.get(q); if (L) for (let i = 0; i < L.length; i += 4) if (Math.abs((L[i] - a[0]) * d[2] - (L[i + 1] - a[2]) * d[0]) < L[i + 2] * h) { const was = best; meet(L[i], L[i + 1], L[i + 2], -1e9, L[i + 3], null); if (best !== was) best.tree = [q, L[i], L[i + 1]]; } } }
     return best;
   }
@@ -82,7 +84,9 @@ export class Ruin {
   // A blow from something alive at p. power: 120 is a tank's shell.
   blow(p, power, r, way, by) { if (this.off || this._theirs(by)) return; this.hit(p, power, r, way, true); }
   // A giant puts its weight on whatever is under it. way: which way it goes.
-  tread(p, r, way) { if (this.off) return; for (const o of this._near(p[0], p[2], r)) if (o.r && Math.hypot(o.x - p[0], o.z - p[2]) < r + o.r && p[1] < o.y + o.h + 2) this._break(o, way, { flat: true }); this._trunks(p[0], p[2], r, (t, L, i) => this._tree(t, L[i], L[i + 1], 999, way)); }
+  tread(p, r, way) { if (this.off) return; for (const o of this._near(p[0], p[2], r)) if (o.r && Math.hypot(o.x - p[0], o.z - p[2]) < r + o.r && p[1] < o.y + o.h + 2) this._break(o, way, { flat: true }); for (const c of this._cars(p[0], p[2], r + 1.5)) if (p[1] < this._moving(c).y + 2) this._wreck(c, way, true); this._trunks(p[0], p[2], r, (t, L, i) => this._tree(t, L[i], L[i + 1], 999, way)); }
+  // A car that drives was struck by something that found it by itself (a fist, a pulse of Meridian's laser).
+  struck(c, k, way, by) { if (!this.cells) this._index(); if (this.off || this._theirs(by) || !c.on) return; this._hurt(this._moving(c), k, way); }
 
   hit(p, dmg, r, way = null, solid = false) {
     const [x, y, z] = p, out = (X, Z) => { const a = X - x, b = Z - z, l = Math.hypot(a, b); return l > 0.3 ? [a / l, 0, b / l] : way || [1, 0, 0]; }, k = d => 1 - 0.75 * clamp(d / r, 0, 1); let walls = [];
@@ -92,9 +96,31 @@ export class Ruin {
     }
     this._trunks(x, z, r, (t, L, i, d) => { if (y < L[i + 3] + 1) this._tree(t, L[i], L[i + 1], dmg * k(d), out(L[i], L[i + 1])); });
     walls.sort((a, b) => a[0] - b[0]); walls.slice(0, 3).forEach(([d, o], i) => { const m = dmg * (i ? 0.4 : 1) * (1 - 0.5 * clamp(d / r, 0, 1)); if (o.kind === "fence") this._hurt(o, m, way); else this._strike(o, p, m); });
-    const C = this.g.city; if (C && C.detail && C.detail.clear) C.detail.clear(x, y, z, r * 0.55); if (C && C.traffic) this._shove(C.traffic, x, z, r + 3, dmg);
+    const C = this.g.city; if (C && C.detail && C.detail.clear) C.detail.clear(x, y, z, r * 0.55); if (C && C.traffic) { for (const c of this._cars(x, z, r + 3)) { const o = this._moving(c); let d = Infinity; for (const q of o.dots) d = Math.min(d, Math.hypot(q[0] - x, q[1] - z) - o.r); d = Math.hypot(Math.max(0, d), Math.max(0, y - o.y - o.h, o.y - 1 - y)); if (d < r) this._hurt(o, dmg * k(d), out(c.x, c.z)); } this._shove(C.traffic, x, z, r + 3, dmg); }
   }
-  // Cars that are being driven are thrown, and stop; they are not destroyed.
+
+  // ---------------------------------------------------------------- cars that drive (js/city-traffic.js)
+  _cars(x, z, r) { const T = this.g.city && this.g.city.traffic, out = []; if (T) for (const c of T.cars) if (c.on && Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) out.push(c); return out; }
+  // One of them as the other things here are kept: where it is now, and how much it has left
+  _moving(c) { const o = c.hit || (c.hit = { kind: "moving", drive: c, hp: HOLDS.car, r: 0.95, h: ROOF[c.shape], dots: [[0, 0], [0, 0], [0, 0]] }), s = Math.sin(c.yaw), k = Math.cos(c.yaw), tx = c.tx * k - c.tz * s, tz = c.tz * k + c.tx * s; o.x = c.x; o.z = c.z; o.y = this.g.city.Y(c.x, c.z); o.dots.forEach((q, i) => { const e = (i - 1) * 1.3; q[0] = c.x + tx * e; q[1] = c.z + tz * e; }); return o; }
+  // It is done for: it goes up, is thrown a little way, and stands there burnt out. Its place in the traffic goes to another car, out of sight.
+  _wreck(c, way, flat = false) {
+    const C = this.g.city, d = norm(way), s = Math.sin(c.yaw), k = Math.cos(c.yaw), tx = c.tx * k - c.tz * s, tz = c.tz * k + c.tx * s, far = flat ? 0 : 1 + R() * 2, turn = flat ? 0 : (R() - 0.5) * 1.1; let x = c.x + d[0] * far, z = c.z + d[2] * far; if (C.clear) [x, z] = C.clear(x, z, C.Y(x, z) + 0.6, 1.6, 6); if (this._rigAt(x, z)) { x = c.x; z = c.z; }
+    const h = Math.atan2(tz, tx) + turn, was = [c.x, c.z], n = STREET.indexOf(c.shape), paint = c.paint; C.traffic.drop(c); this._tell([5, r1(x), r1(z), Math.round(h * 100), n + (flat ? 100 : 0)]); this._stand(x, z, h, n, { flat, d, was, paint });
+  }
+  _rigAt(x, z) { const g = this.g, near = v => v && Math.hypot(v.p[0] - x, v.p[2] - z) < (v.L || 4.6) / 2 + 2; if (near(g.veh) || g.convoy && near(g.convoy.veh)) return true; for (const r of g.remotes.values()) if (r && near(r.veh)) return true; return false; }
+  // A burnt car at (x, z) where none was parked: n is which shape, h which way its nose points.
+  _stand(x, z, h, n, { flat = false, d = null, was = null, paint = [0.3, 0.3, 0.3], quiet = false } = {}) {
+    const C = this.g.city, T = C.traffic, shape = STREET[n]; if (!T || !shape) return; const tx = Math.cos(h), tz = Math.sin(h), M = new THREE.Matrix4(); T.pose(M.elements, x, z, tx, tz);
+    const S = this.shapes || (this.shapes = new Map()); let geo = S.get(shape); if (!geo) S.set(shape, geo = [cityCar(shape, true), this.low ? null : cityCar(shape)]);
+    const o = { kind: "car", drove: true, n, a: h, x, z, y: M.elements[13], r: 0.95, h: ROOF[shape], hp: 0, dots: [-1.25, 1.25].map(q => [x + tx * q, z + tz * q]), geo, car: { m: { geometry: geo[0] }, M, paint }, was };
+    for (const q of o.dots) C._dot(q[0], q[1], 0.95, o.y + o.h); C._room = null; this._over(o, x - 2.3, z - 2.3, x + 2.3, z + 2.3); this.drove.push(o); this._car(o, norm(d), flat, quiet); if (!flat) T.wrecks.push(o.road = { on: true, x, z, tx, tz, v: 0, al: null });
+    // (so many and no more: the one that has lain longest out of the way is cleared)
+    const c = this.g.camera.position; while (this.drove.length > this.most.cars) { const i = this.drove.findIndex(q => Math.hypot(q.x - c.x, q.z - c.z) > 70); this._tow(this.drove[Math.max(0, i)]); }
+  }
+  _tow(o) { const C = this.g.city; if (!o.gone) for (const q of o.dots) C.undot(q[0], q[1]); o.gone = true; this._drop(o.shell); o.shell = null; this._clearRoad(o); this.fires = this.fires.filter(f => f.o !== o); this.falls = this.falls.filter(f => !f.car || f.o !== o); this.drove.splice(this.drove.indexOf(o), 1); for (let i = Math.floor((o.x - 3.3) / CELL); i <= Math.floor((o.x + 3.3) / CELL); i++) for (let j = Math.floor((o.z - 3.3) / CELL); j <= Math.floor((o.z + 3.3) / CELL); j++) { const c = this.cells.get(KEY(i, j)), n = c ? c.indexOf(o) : -1; if (n >= 0) c.splice(n, 1); } }
+  _clearRoad(o) { const W = this.g.city.traffic.wrecks, i = W.indexOf(o.road); if (i >= 0) W.splice(i, 1); }
+  // Those that are left standing are thrown, and stop.
   _shove(T, x, z, r, dmg) { for (const c of T.cars) { if (!c.on) continue; const a = c.x - x, b = c.z - z, l = Math.hypot(a, b); if (l > r || l < 0.1) continue; const k = clamp(dmg / 120, 0.2, 1.5) * 9 * (1 - l / r); c.kx += a / l * k; c.kz += b / l * k; c.kw += (R() - 0.5) * k * 0.4; c.v = 0; c.hold = Math.max(c.hold, 2.5); } }
   // The nearest of a building's walls to a point: { w, s metres along it, t metres up it, d how far off }
   _wall(o, p) {
@@ -104,7 +130,7 @@ export class Ruin {
   }
 
   // ---------------------------------------------------------------- what stands by itself
-  _hurt(o, k, way) { if (o.gone) return; o.hp -= k; if (o.hp <= 0) this._break(o, way, {}); else if (o.kind === "car" && !o.smoke && o.hp < HOLDS.car * 0.5) { o.smoke = true; this.fires.push({ p: [o.x, o.y + 1.1, o.z], t: 25, k: 0.35, o }); } }
+  _hurt(o, k, way) { if (o.gone) return; o.hp -= k; if (o.hp <= 0) { if (o.drive) this._wreck(o.drive, way); else this._break(o, way, {}); } else if ((o.kind === "car" || o.drive) && !o.smoke && o.hp < HOLDS.car * 0.5) { o.smoke = true; this.fires.push({ p: [o.x, o.y + 1.1, o.z], t: 25, k: 0.35, o }); } }
   _break(o, way, { flat = false, quiet = false, told = false } = {}) {
     if (o.gone) return; const C = this.g.city, d = norm(way); if (!told) this._tell(o.kind === "fence" ? [4, o.i] : [1, r1(o.x), r1(o.z), Math.round(d[0] * 100), Math.round(d[2] * 100), flat ? 1 : 0]);
     if (o.kind === "fence") { o.gone = true; this.fences.add(o.i); this._hide(o.mesh, o.v0, o.v1); this._unwall(o); if (!quiet) { const n = Math.ceil((o.y1 - o.y0) * Math.hypot(o.bx - o.ax, o.bz - o.az) / 1.4); for (let i = 0; i < Math.min(16, n); i++) { const u = R(); this._bit([o.ax + (o.bx - o.ax) * u, o.y0 + R() * (o.y1 - o.y0), o.az + (o.bz - o.az) * u], d, 4, [0.55, 0.53, 0.48], 0.45); } this._dust([(o.ax + o.bx) / 2, o.y0 + 1, (o.az + o.bz) / 2], [0.6, 0.58, 0.53], 8); this._thud([o.ax, o.y0, o.az], 5); } return; }
@@ -115,12 +141,12 @@ export class Ruin {
   _lift(m, i) { const M = new THREE.Matrix4(); m.getMatrixAt(i, M); const c = m.instanceColor ? m.instanceColor.array.slice(i * 3, i * 3 + 3) : null; m.setMatrixAt(i, ZERO); m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.needsUpdate = true; return { geo: m.geometry, mat: m.material, depth: m.customDepthMaterial, M, c, cast: m.castShadow }; }
   // A parked car: it goes up with a bang and is a burnt shell, which a second hit breaks up. Under a giant's foot it is flat.
   _car(o, d, flat, quiet) {
-    const g = this.g, C = g.city, c = o.car, again = o.kind === "wreck"; if (again) { o.gone = true; this.down.push(o); for (const q of o.dots) C.undot(q[0], q[1]); this._drop(o.shell); this.fires = this.fires.filter(f => f.o !== o); if (!quiet) { for (let i = 0; i < 12; i++) this._bit([o.x + R() - 0.5, o.y + 0.5 + R(), o.z + R() - 0.5], d, 6, [0.06, 0.055, 0.05], 0.4); this._dust([o.x, o.y + 1, o.z], [0.12, 0.12, 0.12], 8); } return; }
-    const M = c.M.clone(); c.M = ZERO; c.m.setMatrixAt(c.j, ZERO); c.m.instanceMatrix.needsUpdate = true; C.parked.at = null; c.gone = true;
+    const g = this.g, C = g.city, c = o.car, again = o.kind === "wreck"; if (again) { o.gone = true; for (const q of o.dots) C.undot(q[0], q[1]); if (o.drove) this._tow(o); else { this.down.push(o); this._drop(o.shell); } this.fires = this.fires.filter(f => f.o !== o); if (!quiet) { for (let i = 0; i < 12; i++) this._bit([o.x + R() - 0.5, o.y + 0.5 + R(), o.z + R() - 0.5], d, 6, [0.06, 0.055, 0.05], 0.4); this._dust([o.x, o.y + 1, o.z], [0.12, 0.12, 0.12], 8); } return; }
+    const M = c.M.clone(); if (!o.drove) { c.M = ZERO; c.m.setMatrixAt(c.j, ZERO); c.m.instanceMatrix.needsUpdate = true; C.parked.at = null; c.gone = true; }
     if (!this.burnt) this.burnt = new THREE.MeshStandardMaterial({ color: 0x241d18, roughness: 0.9, metalness: 0.25 });
     const s = new THREE.Mesh(c.m.geometry, this.burnt); s.matrixAutoUpdate = false; s.castShadow = !this.low; s.receiveShadow = true; const squash = flat ? 0.3 : 0.84; M.multiply(new THREE.Matrix4().makeScale(1.02, squash, 1)); s.matrix.copy(M); this.own.add(s); o.shell = s; o.kind = "wreck"; o.hp = HOLDS.wreck; o.h *= squash; this.wrecks = (this.wrecks || 0) + 1;
-    if (flat) { for (const q of o.dots) C.undot(q[0], q[1]); o.gone = true; this.down.push(o); if (!quiet) { this._dust([o.x, o.y + 0.6, o.z], [0.3, 0.29, 0.28], 6); this._thud([o.x, o.y, o.z], 7); for (let i = 0; i < 6; i++) this._bit([o.x, o.y + 0.8, o.z], d, 4, c.paint, 0.3); } return; }
-    if (quiet) return; const at = [o.x, o.y + 0.7, o.z]; this._boom(at, 0.55); for (let i = 0; i < 8; i++) this._bit(at, null, 8, i < 4 ? c.paint : [0.05, 0.05, 0.05], 0.35); s.userData.hop = { t: 0, M: M.clone(), y: 1.1 + R() * 0.7, yaw: (R() - 0.5) * 0.5, roll: (R() - 0.5) * 0.3 }; this.falls.push({ car: s, t: 0 }); this.fires.push({ p: at, t: this.low ? 9 : 20, k: 1, o });
+    if (flat) { for (const q of o.dots) C.undot(q[0], q[1]); o.gone = true; if (!o.drove) this.down.push(o); if (!quiet) { this._dust([o.x, o.y + 0.6, o.z], [0.3, 0.29, 0.28], 6); this._thud([o.x, o.y, o.z], 7); for (let i = 0; i < 6; i++) this._bit([o.x, o.y + 0.8, o.z], d, 4, c.paint, 0.3); } return; }
+    if (quiet) return; const at = [o.x, o.y + 0.7, o.z]; this._boom(at, 0.55); for (let i = 0; i < 8; i++) this._bit(at, null, 8, i < 4 ? c.paint : [0.05, 0.05, 0.05], 0.35); s.userData.hop = { t: 0, M: M.clone(), y: 1.1 + R() * 0.7, yaw: o.drove ? 0 : (R() - 0.5) * 0.5, roll: (R() - 0.5) * 0.3, dx: o.was ? o.was[0] - o.x : 0, dz: o.was ? o.was[1] - o.z : 0 }; this.falls.push({ car: s, o, t: 0 }); this.fires.push({ p: at, t: this.low ? 9 : 20, k: 1, o });
     this.later.push({ t: 0.18 + R() * 0.2, go: () => this.hit(at, 42, 4.2) });      // (the next one along smokes, and does not go up with it)
   }
   // Fire and a bang, without throwing anybody: that is the weapon's own affair.
@@ -229,7 +255,7 @@ export class Ruin {
     if (this.link) this.link.tick(dt); if (!dt) return; const g = this.g, w = g.world;
     for (let i = this.later.length - 1; i >= 0; i--) if ((this.later[i].t -= dt) <= 0) this.later.splice(i, 1)[0].go();
     for (const f of [...this.falls]) {
-      if (f.car) { const h = f.car.userData.hop; h.t += dt; const u = Math.min(1, h.t / 0.9), y = h.y * 4 * u * (1 - u); f.car.matrix.copy(h.M); f.car.matrix.premultiply(new THREE.Matrix4().makeTranslation(0, y, 0)).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, h.yaw * u, h.roll * Math.sin(u * 3.14)))); f.car.matrixWorldNeedsUpdate = true; if (u >= 1) { this._land(f); this._thud([h.M.elements[12], h.M.elements[13], h.M.elements[14]], 5); } continue; }
+      if (f.car) { const h = f.car.userData.hop; h.t += dt; const u = Math.min(1, h.t / 0.9), y = h.y * 4 * u * (1 - u); f.car.matrix.copy(h.M); f.car.matrix.premultiply(new THREE.Matrix4().makeTranslation(h.dx * (1 - u), y, h.dz * (1 - u))).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, h.yaw * u, h.roll * Math.sin(u * 3.14)))); f.car.matrixWorldNeedsUpdate = true; if (u >= 1) { this._land(f); this._thud([h.M.elements[12], h.M.elements[13], h.M.elements[14]], 5); } continue; }
       f.w += Math.sin(Math.min(f.a + 0.06, 1.5)) * 11 / Math.max(3, f.h) * dt; f.a += f.w * dt; const done = f.a >= f.end; if (done) f.a = f.end; const o = f.o, B = new THREE.Matrix4().makeTranslation(-o.x, -o.y - 0.25, -o.z), A = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(f.d[2], 0, -f.d[0]), f.a); f.grp.matrix.makeTranslation(o.x, o.y + 0.25, o.z).multiply(A).multiply(B); f.grp.matrixWorldNeedsUpdate = true; if (done) this._land(f);
     }
     for (let i = this.sinks.length - 1; i >= 0; i--) { const s = this.sinks[i], o = s.o; s.t += dt; const u = Math.min(1, s.t / s.T), e = u * u * (0.35 + 0.65 * u), [cx, cy, cz] = s.grp.userData.at;
@@ -240,8 +266,9 @@ export class Ruin {
     if (this.puffs) for (let i = this.puffs.length - 1; i >= 0; i--) { const q = this.puffs[i]; q.t += dt; const u = q.t / q.T; if (u >= 1) { this.own.remove(q.m); q.m.material.dispose(); this.puffs.splice(i, 1); continue; } q.m.scale.setScalar(q.r * (0.5 + 0.9 * Math.sqrt(u))); q.m.position.x += q.vx * dt * (1 - u); q.m.position.z += q.vz * dt * (1 - u); q.m.position.y += dt * 0.8; q.m.material.rotation += q.w * dt; q.m.material.opacity = 0.85 * Math.min(1, u * 9) * (1 - u) * (1 - u * 0.3); }
     if (this.chunks && this.chunks.visible) { const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(); let any = false; for (let i = 0; i < this.bits.length; i++) { const b = this.bits[i]; if (!b) continue; any = true; b.t += dt; if (b.t > 9) { this.chunks.setMatrixAt(i, ZERO); this.bits[i] = null; continue; }
       if (!b.still) { b.v[1] -= 9.81 * dt; for (let j = 0; j < 3; j++) b.p[j] += b.v[j] * dt; b.a += b.w * dt; const y = w.height(b.p[0], b.p[2]) + b.s * 0.25; if (b.p[1] < y) { b.p[1] = y; if (b.v[1] < -2.5) { b.v[1] *= -0.28; b.v[0] *= 0.5; b.v[2] *= 0.5; b.w *= 0.5; } else b.still = true; } } else if (b.t < 8 && b.drawn) continue; b.drawn = !!b.still; const s = b.s * Math.min(1, 9 - b.t); M.compose(V.set(...b.p), Q.setFromAxisAngle(b.ax, b.a), S.set(s, s * b.f, s)); this.chunks.setMatrixAt(i, M); } this.chunks.instanceMatrix.needsUpdate = true; this.chunks.visible = any; }
+    if (!this.low) for (const o of this.drove) if (o.shell) { const q = g.camera.position, n = Math.hypot(q.x - o.x, q.z - o.z) < 38 ? 1 : 0; if (o.shell.geometry !== o.geo[n]) o.shell.geometry = o.geo[n]; }      // (drawn finely only from near)
     // smoke and a little fire over what burns, for those near enough to see
-    const c = g.camera.position; let lit = 0; for (let i = this.fires.length - 1; i >= 0; i--) { const f = this.fires[i]; f.t -= dt; if (f.t <= 0) { this.fires.splice(i, 1); continue; } if (lit >= (this.low ? 2 : 6) || Math.hypot(c.x - f.p[0], c.z - f.p[2]) > 160) continue; lit++; if ((f.n = (f.n || 0) - dt) > 0) continue; f.n = this.low ? 0.22 : 0.09; const a = 0.09 + R() * 0.08; g.parts.emit(f.p[0] + (R() - 0.5) * 1.2, f.p[1] + 0.3, f.p[2] + (R() - 0.5) * 1.2, (R() - 0.5), 1.8 + R() * 1.6, (R() - 0.5), a, a, a, 0.5, 0.7 + f.k * 0.8, 2.2 + R() * 1.4, -0.35, 0.7); if (f.k > 0.5 && f.t > 4) g.parts.emit(f.p[0] + (R() - 0.5) * 1.4, f.p[1], f.p[2] + (R() - 0.5) * 1.4, 0, 1.4 + R() * 1.4, 0, 1, 0.42 + R() * 0.25, 0.08, 0.9, 0.5 + R() * 0.5, 0.45, -0.5, 0.6); }
+    const c = g.camera.position; let lit = 0; for (let i = this.fires.length - 1; i >= 0; i--) { const f = this.fires[i], m = f.o && f.o.drive; f.t -= dt; if (m) { f.p[0] = m.x; f.p[1] = g.city.Y(m.x, m.z) + 1.1; f.p[2] = m.z; } if (f.t <= 0 || m && m.hit !== f.o) { this.fires.splice(i, 1); continue; } if (lit >= (this.low ? 2 : 6) || Math.hypot(c.x - f.p[0], c.z - f.p[2]) > 160) continue; lit++; if ((f.n = (f.n || 0) - dt) > 0) continue; f.n = this.low ? 0.22 : 0.09; const a = 0.09 + R() * 0.08; g.parts.emit(f.p[0] + (R() - 0.5) * 1.2, f.p[1] + 0.3, f.p[2] + (R() - 0.5) * 1.2, (R() - 0.5), 1.8 + R() * 1.6, (R() - 0.5), a, a, a, 0.5, 0.7 + f.k * 0.8, 2.2 + R() * 1.4, -0.35, 0.7); if (f.k > 0.5 && f.t > 4) g.parts.emit(f.p[0] + (R() - 0.5) * 1.4, f.p[1], f.p[2] + (R() - 0.5) * 1.4, 0, 1.4 + R() * 1.4, 0, 1, 0.42 + R() * 0.25, 0.08, 0.9, 0.5 + R() * 0.5, 0.45, -0.5, 0.6); }
   }
 
   // ---------------------------------------------------------------- friends (js/ruin-link.js)
@@ -251,14 +278,15 @@ export class Ruin {
     if (!this.cells) this._index(); const C = this.g.city, way = [(r[3] || 0) / 100, 0, (r[4] || 0) / 100];
     if (r[0] === 1) { const x = r[1] / 10, z = r[2] / 10; for (const o of this._near(x, z, 1)) if (o.r && Math.abs(o.x - x) < 0.3 && Math.abs(o.z - z) < 0.3) { this._break(o, way, { quiet, told: true, flat: !!r[5] }); return; } let done = false; this._trunks(x, z, 1.2, (t, L, i) => { if (!done) done = this._tree(t, L[i], L[i + 1], 1e6, way, { quiet, told: true }); }); if (!done && !C) this.felled.push([x, z]); return; }
     if (r[0] === 4) { const o = C && C.fences && C.fences[r[1]]; if (o) this._break(o, null, { quiet, told: true }); return; }
+    if (r[0] === 5) { const x = r[1] / 10, z = r[2] / 10; if (!C || !C.traffic || this.drove.some(q => Math.hypot(q.x - x, q.z - z) < 1)) return; for (const c of this._cars(x, z, 5)) C.traffic.drop(c); this._stand(x, z, r[3] / 100, r[4] % 100, { flat: r[4] >= 100, quiet }); return; }
     const o = C && C.blocks && C.blocks[r[1]]; if (!o || o.gone) return; if (r[0] === 2) this._strike(o, [r[2] / 10, r[3] / 10, r[4] / 10], clamp(r[5], 0, 600), 3.2, { quiet, told: true }); else if (r[0] === 3) this._collapse(o, { quiet, told: true });
   }
   // All of it, for somebody who has just come
   whole() {
-    const out = []; for (const o of this.down) out.push([1, r1(o.x), r1(o.z), 100, 0, o.shell ? 1 : 0]); if (this.g.city) for (const o of this.g.city.loose || []) if (o.kind === "wreck" && !o.gone) out.push([1, r1(o.x), r1(o.z), 100, 0, 0]); for (const [x, z] of this.felled) out.push([1, r1(x), r1(z), 100, 0, 0]); for (const i of this.fences) out.push([4, i]);
+    const out = []; for (const o of this.down) out.push([1, r1(o.x), r1(o.z), 100, 0, o.shell ? 1 : 0]); if (this.g.city) for (const o of this.g.city.loose || []) if (o.kind === "wreck" && !o.gone) out.push([1, r1(o.x), r1(o.z), 100, 0, 0]); for (const [x, z] of this.felled) out.push([1, r1(x), r1(z), 100, 0, 0]); for (const i of this.fences) out.push([4, i]); for (const o of this.drove) out.push([5, r1(o.x), r1(o.z), Math.round(o.a * 100), o.n + (o.gone ? 100 : 0)]);
     for (const o of this.hurt.values()) { if (o.gone) { out.push([3, o.i]); continue; } const all = [...o.holes].flatMap(([w, L]) => L.map(h => [w, h])), d = Math.min(600, (o.full - o.hp) / Math.max(1, all.length)); for (const [w, h] of all) out.push([2, o.i, r1(w.ax + (w.bx - w.ax) * h.s / w.l), r1(w.y0 + h.t), r1(w.az + (w.bz - w.az) * h.s / w.l), Math.round(d)]); } return out;
   }
-  dispose() { if (this.link) this.link.dispose(); this.own.traverse(o => { if (o.userData.mine) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); for (const m of [this.stumps, this.chunks]) if (m) { m.geometry.dispose(); m.material.dispose(); } for (const q of this.puffs || []) q.m.material.dispose(); for (const k of ["burnt", "rubble", "slab", "cube", "cloud"]) if (this[k]) this[k].dispose(); this.own.removeFromParent(); if (this.g.world.ruin === this) this.g.world.ruin = null; this.g.world.heaps = null; }
+  dispose() { if (this.link) this.link.dispose(); this.own.traverse(o => { if (o.userData.mine) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); for (const m of [this.stumps, this.chunks]) if (m) { m.geometry.dispose(); m.material.dispose(); } for (const q of this.puffs || []) q.m.material.dispose(); if (this.shapes) for (const q of this.shapes.values()) for (const g of q) if (g) g.dispose(); for (const k of ["burnt", "rubble", "slab", "cube", "cloud"]) if (this[k]) this[k].dispose(); this.own.removeFromParent(); if (this.g.world.ruin === this) this.g.world.ruin = null; this.g.world.heaps = null; }
 }
 // A broken lump of wall: a box with its corners knocked about
 function lump() { const g = new THREE.BoxGeometry(1, 0.8, 0.9).toNonIndexed(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = Math.sin(x * 37 + y * 91 + z * 53) * 43758.5, k = 0.62 + 0.5 * (q - Math.floor(q)); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; }
