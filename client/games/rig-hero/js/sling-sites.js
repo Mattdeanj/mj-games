@@ -1,3 +1,4 @@
+import {roofOf} from "./roofs.js";
 // Index the same surveyed footprints and ground datum City._buildings renders.
 const {floor, min, max, hypot, sin, cos} = Math;
 const cell = x => floor(x/32), key = (x,z) => x*65536+z;
@@ -20,34 +21,87 @@ export function roofPoint(c,out,side=0){
 export class Sites {
   constructor(world, city) {
     this.world=world; this.grid=new Map(); this.cache=[];
+    this.ledges=new Map();
     for(const b of city?.data.buildings||[]) {
-      const p=b.p, edges=[]; let area=0, top=-Infinity;
-      let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
-      for(let i=0;i<p.length;i+=2) {
-        const x=p[i]/10,z=p[i+1]/10,dx=p[(i+2)%p.length]/10-x,dz=p[(i+3)%p.length]/10-z,L=hypot(dx,dz);
-        if(!L) continue;
-        x0=min(x,x0);x1=max(x,x1);z0=min(z,z0);z1=max(z,z1);
-        top=max(top,city.Y(x,z)+b.h); area+=x*dz-z*dx;
-        edges.push({x,z,dx,dz,L});
-      }
-      if(!edges.length) continue;
-      const block={edges,top,bottom:b.m?top-b.h+b.m:-Infinity};
-      edges.forEach((e,i)=>{
-        const k=Math.sign(area)/e.L;
-        Object.assign(e,{nx:e.dz*k,nz:-e.dx*k,block,next:edges[(i+1)%edges.length],prev:edges[(i+edges.length-1)%edges.length]});
-      });
-      for(let x=cell(x0);x<=cell(x1);x++) for(let z=cell(z0);z<=cell(z1);z++) this.add(x,z,block);
+      const roof=roofOf(b,city.Y,city.data.buildings),flat=roof.kind==="flat";
+      // top: where the walls end. peak: the highest point. deck: what the feet stand on.
+      this.solid(roof.X,roof.Z,{top:roof.eave,peak:roof.top,bottom:b.m?roof.top-b.h+b.m:-Infinity,
+        deck:roof.at,parapet:flat && roof.deck<roof.top?roof.deck:null,flat});
+    }
+    // Plant rooms on the roofs, and garden walls.
+    for(const b of city?.boxes||[])
+      this.solid([0,2,4,6].map(i=>b.p[i]),[1,3,5,7].map(i=>b.p[i]),{top:b.top,peak:b.top,bottom:b.bottom-.1,deck:()=>b.top,parapet:null,flat:true});
+    for(const w of city?.data.walls||[])for(let i=0;i+3<w.p.length;i+=2){
+      const [ax,az,bx,bz]=w.p.slice(i,i+4).map(v=>v/10),L=hypot(bx-ax,bz-az);
+      if(L<.2)continue;
+      const nx=(az-bz)/L*.25,nz=(bx-ax)/L*.25,top=max(city.Y(ax,az),city.Y(bx,bz))+w.h;
+      this.solid([ax+nx,bx+nx,bx-nx,ax-nx],[az+nz,bz+nz,bz-nz,az-nz],{top,peak:top,bottom:-Infinity,deck:()=>top,parapet:null,flat:true});
+    }
+    for(const l of city?.detail?.ledges||[]){
+      const k=key(cell(l[0]),cell(l[1]));
+      if(!this.ledges.has(k))this.ledges.set(k,[]);
+      this.ledges.get(k).push(l);
     }
     // Rendered physical poles and signs. The thinner props are snare posts.
+    // (.14 is a street lamp, whose globe stands a little above its listed top)
     if(city?.grid)for(const {dot} of city.grid.values())for(let i=0;i<dot.length;i+=4){
       const [x,z,r,top]=dot.slice(i,i+4);
-      if(r<.22)this.add(cell(x),cell(z),{point:[x,top-.35,z],post:true});
+      if(r<.22)this.add(cell(x),cell(z),{point:[x,top-.35+(r===.14?.17:0),z],post:true});
     }
     const trees=city?.data.trees||[];
     for(let i=0;i<trees.length;i+=2) {
       const x=trees[i]/10,z=trees[i+1]/10;
       this.add(cell(x),cell(z),{point:[x,city.Y(x,z)+4,z]});
     }
+  }
+  // One upright block: its outline, and the outside of each of its walls.
+  solid(X,Z,block) {
+    const n=X.length,edges=block.edges=[];let area=0,x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n,x=X[i],z=Z[i],dx=X[j]-x,dz=Z[j]-z,L=hypot(dx,dz);
+      if(!L)continue;
+      x0=min(x,x0);x1=max(x,x1);z0=min(z,z0);z1=max(z,z1);
+      area+=x*dz-z*dx;edges.push({x,z,dx,dz,L});
+    }
+    if(!edges.length)return;
+    Object.assign(block,{x0,z0,x1,z1});
+    edges.forEach((e,i)=>{
+      const k=Math.sign(area)/e.L;
+      Object.assign(e,{nx:e.dz*k,nz:-e.dx*k,block,next:edges[(i+1)%edges.length],prev:edges[(i+edges.length-1)%edges.length]});
+    });
+    for(let x=cell(x0);x<=cell(x1);x++)for(let z=cell(z0);z<=cell(z1);z++)this.add(x,z,block);
+  }
+  // Where the wall ends over the point k along an edge: a gable end climbs to the ridge.
+  rim(e,k) {
+    const b=e.block;
+    return b.flat?b.top:max(b.top,b.deck(e.x+e.dx*k-e.nx*.05,e.z+e.dz*k-e.nz*.05));
+  }
+  // The block that fills the point (x,z) anywhere between lo and hi.
+  filled(x,z,lo,hi,not) {
+    for(const b of this.blocks||EMPTY)
+      if(b!==not && x>b.x0 && x<b.x1 && z>b.z0 && z<b.z1 && b.bottom<hi && b.peak>lo && inside(b,x,z) && b.deck(x,z)>lo)return b;
+  }
+  // The highest roof under (x,z), or y where there is none.
+  floorAt(x,z,y) {
+    let best=-Infinity;
+    for(const b of this.blocks||EMPTY)if(x>b.x0 && x<b.x1 && z>b.z0 && z<b.z1 && inside(b,x,z)){const d=b.deck(x,z);if(d<y+1.5)best=max(best,d);}
+    return best>-Infinity?best:y;
+  }
+  // The highest roof no higher than y under (x,z).
+  under(x,z,y) {
+    let best=-Infinity;
+    for(const b of this.blocks||EMPTY)if(x>b.x0 && x<b.x1 && z>b.z0 && z<b.z1 && inside(b,x,z)){const d=b.deck(x,z);if(d<=y)best=max(best,d);}
+    return best;
+  }
+  // How far a climber must lean out at this height to clear a balcony or an awning.
+  out(x,z,e,y) {
+    let far=0;
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const l of this.ledges.get(key(cell(x)+i,cell(z)+j))||EMPTY){
+      if(l[2]*e.nx+l[3]*e.nz<.98 || y+.95<l[6] || y-1.05>l[7])continue;
+      const dx=x-l[0],dz=z-l[1],d=dx*e.nx+dz*e.nz;
+      if(d>-.2 && d<2 && Math.abs(dx*e.nz-dz*e.nx)<l[4]+.4)far=max(far,l[5]);
+    }
+    return far;
   }
   add(x,z,b) {
     const k=key(x,z); if(!this.grid.has(k)) this.grid.set(k,[]);
@@ -75,9 +129,21 @@ export class Sites {
     const dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2];
     let t=1,face=null;
     for(const b of this.blocks||EMPTY) {
-      if(min(p[1],q[1])>b.top || max(p[1],q[1])<b.bottom) continue;
-      const roof=(b.top-p[1])/dy;
-      if(roof>0 && roof<t && inside(b,p[0]+dx*roof,p[2]+dz*roof)) {t=roof;face=null;}
+      if(min(p[1],q[1])>b.peak || max(p[1],q[1])<b.bottom) continue;
+      if(max(p[0],q[0])<b.x0 || min(p[0],q[0])>b.x1 || max(p[2],q[2])<b.z0 || min(p[2],q[2])>b.z1) continue;
+      if(b.flat) {
+        const roof=((b.parapet??b.top)-p[1])/dy;
+        if(roof>0 && roof<t && inside(b,p[0]+dx*roof,p[2]+dz*roof)) {t=roof;face=null;}
+      } else {
+        // A pitched roof: walk the part of the ray between its eaves and its ridge.
+        let a=0,z=t;
+        if(dy){const u=(b.top-.05-p[1])/dy,v=(b.peak+.01-p[1])/dy;a=max(0,min(u,v));z=min(t,max(u,v));}
+        const n=Math.min(90,Math.ceil((z-a)*hypot(dx,dy,dz)/.4));
+        for(let i=1;i<=n;i++){
+          const f=a+(z-a)*i/n,X=p[0]+dx*f,Z=p[2]+dz*f;
+          if(inside(b,X,Z) && p[1]+dy*f<b.deck(X,Z)){if(f<t){t=f;face=null;}break;}
+        }
+      }
       for(const e of b.edges) {
         const d=dx*e.dz-dz*e.dx;
         if(!d) continue;
@@ -105,19 +171,33 @@ export class Sites {
     const offer=(point,obj,mode,car)=>{
       if(other && (other.obj===obj || distance(point,other.point)<4))return;
       const x=point[0]-p[0],z=point[2]-p[2],y=point[1]-p[1],r=hypot(x,z),d=hypot(r,y);
-      if(d<2 || d>90 || r<.5)return;
+      if(d<2 || d>90 || r<.5 || !aim && !car && y<-1)return;
       const ahead=(x*fx+z*fz)/r, lateral=(z*fx-x*fz)/r*hand;
       const error=Math.abs(Math.atan2(y,r)-pitch);
       if(ahead<(aim?.87:.23) || (car && ahead<.88) || (other && lateral<.06))return;
       const momentum=(v[0]*x+v[2]*z)/r;
       const clearance=aim||car?0:min(1.65,y*.094)-max(0,Math.abs(momentum)*.55-r)*.1;
-      const score=clearance+ahead*3-error*(aim?5:1.4)+lateral*(car?0:aim?.1:1.25)+min(.5,y/44)-Math.abs(d-31)*.019+momentum*.009+(car?(u.strike?6:3.15)-.035*d-2*Math.abs(lateral):0);
+      const score=clearance+ahead*3-error*(aim?5:1.4)+lateral*(car?0:aim?.1:lateral<0?4:1.25)+min(.5,y/44)-Math.abs(d-31)*.019+momentum*.009
+        // To swing, something well overhead: a web tied level with him cannot hold him up, and a wall ahead only stops him.
+        -(aim||car?0:max(0,7-y)*.22+(mode==="pull"?1.2:0))+(car?(u.strike?6:3.15)-.035*d-2*Math.abs(lateral):0);
       choices.push({point,obj,mode,car,score});
     };
     if(aim?.car && !other && targets.includes(aim.car) && !(aim.car.m?.[4]<.65)){
       const point=roofPoint(aim.car,[]);
       if(distance(p,point)<90 && this.ray(p,point).t>.996)
         return {point,obj:aim.car,mode:"board",car:aim.car};
+    }
+    // A tap on a pole: up to the top of it.
+    if(aim && !aim.car && !u.strike && !other){
+      let near=.055,pole;const c=cos(aim.pitch),ax=sin(aim.yaw)*c,ay=sin(aim.pitch),az=-cos(aim.yaw)*c;
+      for(const b of this.cache){
+        if(!b.post)continue;
+        const x=b.point[0]-p[0],y=b.point[1]+.3-p[1],z=b.point[2]-p[2],d=hypot(x,y,z);
+        if(d<3 || d>60)continue;
+        const miss=hypot(x/d-ax,y/d-ay,z/d-az);
+        if(miss<near && this.ray(p,[b.point[0],b.point[1]+.3,b.point[2]]).t>.99){near=miss;pole=b;}
+      }
+      if(pole)return {point:[pole.point[0],pole.point[1]+.3,pole.point[2]],obj:pole,mode:"zip"};
     }
     if(aim?.hit?.face && !u.strike){
       const {point,face}=aim.hit;
