@@ -1,4 +1,5 @@
 import {Filaments} from "./sling-fx.js";
+import {plant} from "./sling.js";
 // Another driver's rig in an online convoy. It stands where the convoy rig stands in the game (same strap, same
 // jump-to, same shoving apart), but nobody here drives it: its driver's browser runs its physics and sends where it
 // is about fifteen times a second. Here it is shown a moment behind (DELAY), gliding between the last two reports, so
@@ -47,8 +48,8 @@ export function pack(veh, s, inp, t, ms = 0) {
   if(veh.rig?.slinger) {
     const k=veh.tracks;
     while(gun.length<17)gun.push(0);
-    let bits=(k.wall?4:0)|(k.ground?8:0)|(k.ride?16:0)|((Math.round(Math.max(0,k.punch)*100)||0)<<5);
-    k.web.forEach((web,i)=>{
+    let bits=(k.wall?4:0)|(k.ground?8:0)|(k.ride?16:0)|((Math.round(Math.max(0,k.punch)*100)||0)<<5)|(k.brace?2048:0)|(k.rip>0?4096:0)|(k.haul?8192:0);
+    (k.haul?[{point:k.haul.p},{point:k.haul.p}]:k.web).forEach((web,i)=>{
       if(!web)return;
       bits|=1<<i;
       for(let j=0;j<3;j++)gun[3*i+j]=r3(web.point[j]);
@@ -165,7 +166,10 @@ export class RemoteRig {
     v.wade = wet ? 0.3 : 0; if (v.tracks) v.tracks.follow(W);
     if(v.rig.slinger){
       if(B.length>=44){
-        const k=v.tracks,bits=B[38];k.onRoof=!!(bits&16);k.punch=Math.min(.41,(bits>>>5)*.01);k.ground=!!(bits&8);k.wall=bits&4?{}:null;
+        const k=v.tracks,bits=B[38];k.onRoof=!!(bits&16);k.punch=Math.min(.41,(bits>>>5&63)*.01);
+        // Braced, he stops their car in their own game too.
+        if(!!k.brace!==!!(bits&2048))plant(v,k.brace=!!(bits&2048));
+        k.rip=bits&4096?k.rip>0?Math.max(.05,k.rip-1/60):.5:0;k.swinging=!!(bits&8192);k.ground=!!(bits&8);k.wall=bits&4?{}:null;
         k.charge=B[39];k.burst=B[40];k.kick=B[41];k.flip=B[42];k.fire=B[43];k.throwTime=-B[43];
         for(let i=0;i<2;i++)k.web[i]=bits&(1<<i)?{point:B.slice(27+i*3,30+i*3)}:null;
       }

@@ -37,6 +37,8 @@ const SCENES = [
   ["monaco-f1", "?trail=k5&mode=race&rig=red-bull-rb1&gear=nitrous,thrusters"],
   ["arena", "?trail=k4&rig=grave-digger&gear=nitrous"],
   ["derby", "?trail=k4&mode=derby&rig=tumbler&gear=nitrous"],      // the damage picture, how many are left, and the weapons
+  ["kestrel", "?trail=k20&rig=kestrel&gear=tow-strap&convoy=ford-bronco"],      // his own keys stand where the pedals would
+  ["kestrel-derby", "?trail=k4&mode=derby&rig=kestrel"],
   ["damage", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,nitrous,thrusters,tow-strap&hurt"],      // the Damage switch on, and the rig hurt: the damage picture and the Repair key
   ["damage-arena", "?trail=k4&rig=grave-digger&gear=nitrous&hurt"],
   ["raceday", "?trail=k7&rig=audi-quattro-s1&gear=nitrous"],

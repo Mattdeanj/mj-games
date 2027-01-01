@@ -23,7 +23,7 @@ export class Sites {
     this.world=world; this.grid=new Map(); this.cache=[];
     this.ledges=new Map();
     for(const b of city?.data.buildings||[]) {
-      const roof=roofOf(b,city.Y),flat=roof.kind==="flat";
+      const roof=roofOf(b,city.Y,city.data.buildings),flat=roof.kind==="flat";
       // top: where the walls end. peak: the highest point. deck: what the feet stand on.
       this.solid(roof.X,roof.Z,{top:roof.eave,peak:roof.top,bottom:b.m?roof.top-b.h+b.m:-Infinity,
         deck:roof.at,parapet:flat && roof.deck<roof.top?roof.deck:null,flat});

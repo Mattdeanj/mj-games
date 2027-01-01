@@ -9,6 +9,12 @@ export function cycleLength(speed) {
 }
 // How far the middle of the body hangs from a wall: palms and soles just touch it.
 const GRIP=.415;
+// Feet planted against a charge: he weighs as much as a loaded truck for as long as it lasts.
+const PLANTED=26000;
+export function plant(veh,on) {
+  const light=veh.light ||= {mass:veh.mass,Iy:veh.Iy},k=on?PLANTED/light.mass:1;
+  veh.mass=light.mass*k;veh.inv=1/veh.mass;veh.Iy=light.Iy*k;
+}
 export class Slinger {
   constructor(veh) {
     this.veh = veh;
@@ -20,6 +26,10 @@ export class Slinger {
     this.jump = this.grace = this.buffer = this.land = this.flip = this.cool = 0;
     this.ride=this.vault=null;this.roof=[0,0,0];this.punch=this.launchPower=0;
     this.throwTime=this.kick=this.hurt=this.fire=0;
+    // On a roof: how well he still holds (1 to 0), and how long before he can board again after being thrown off.
+    this.grip=1;this.shaken=this.rip=0;
+    // haul: the car he is swinging round him. loose: the one he just let go of. brace: feet planted.
+    this.haul=this.loose=null;this.brace=false;if(this.veh.light)plant(this.veh,false);
     this.events = []; this.web = [null,null]; this.wall = null; this.gap=GRIP; this.charge = 0;
     this.free=0; this.held=[0,0]; this.pressure=[0,0]; this.pushOff=0; this.dodging=false; this.lock=0; this.wait=0; this.burst=0; this.scan=0; this.buffer=0;
   }
@@ -218,7 +228,7 @@ export class Slinger {
       this.ride=null;this.ground=false;this.grace=.1;
       v[1]=max(3,v[1]);return false;
     }
-    if(this.buffer>0 || u.dodge || this.web.some(Boolean)){
+    if(this.buffer>0 || this.web.some(Boolean)){
       this.ride=null;this.ground=false;this.grace=0;this.buffer=0;this.pushOff=0;
       v[0]=c.v[0]+dx*6;v[2]=c.v[2]+dz*6;v[1]=max(0,c.v[1])+10;
       this.emit("jump");return false;
@@ -239,7 +249,7 @@ export class Slinger {
     const paired=pressure[0]>.08 && pressure[1]>.08 && !u.strike;
     // Open pits have no high anchors. Grip opposite roof rails on a
     // targeted car when both hands squeeze, including staggered presses.
-    if(paired && !this.wait && this.lock<=0 && (!this.held[0]||!this.held[1])){
+    if(paired && !this.haul && !this.wait && this.lock<=0 && (!this.held[0]||!this.held[1])){
       const target=S.pick(p,v,{...u,strike:true,aim:null},1,null,this.targets)?.car;
       if(target && target!==this.ride && distance(p,target.p)>4){
         for(let i=0;i<2;i++){
@@ -252,8 +262,8 @@ export class Slinger {
     }
     for(let i=0;i<2;i++) {
       const down=pressure[i]>.08 || !!this.web[i]?.auto;
-      if(down && !this.held[i]){
-        const t=S.pick(p,v,u,i,this.web[1-i],paired?EMPTY:this.targets);
+      if(down && !this.held[i] && !this.haul){
+        const t=S.pick(p,v,u,i,this.web[1-i],paired||this.shaken>0?EMPTY:this.targets);
         if(t && (!t.car || t.car!==this.ride)) {
           this.web[i]={...t,auto:!!(t.car && (u.aim?.[i]?.tap || u.strike && i)),len:distance(p,t.point),age:0,tension:0};
           if(this.wall)this.free=.16;
@@ -336,7 +346,7 @@ export class Slinger {
     const b = this.veh, {p,v} = b, u = input.sling || {}, a = u.yaw ?? this.yaw;
     const x = input.way?.x || 0, y = input.way?.y ?? (input.drive || 0);
     const dx = cos(a)*x + sin(a)*y, dz = sin(a)*x - cos(a)*y;
-    const stride = this.charge && this.ground ? 0 : u.sprint ? 12 : 7;
+    const stride = this.ground && (this.charge || this.haul || this.brace) ? 0 : u.sprint ? 12 : 7;
     this.ropes(h,u);
     this.cool -= h; this.flip = max(0,this.flip-h); this.land = max(0,this.land-h);
     this.grace = this.ground ? .1 : this.grace-h;
@@ -349,7 +359,7 @@ export class Slinger {
     if (this.buffer > 0 && this.grace > 0) {
       v[1] = 10; this.buffer = this.grace = 0; this.ground = false; this.emit("jump");
     }
-    if (!u.dodge)this.dodging=false;
+    if (!u.dodge)this.dodging=false;else if(this.haul)this.dodging=true;
     if (u.dodge && !this.dodging && this.cool <= 0) {
       this.dodging=true;this.cool = .85; this.flip = .52;
       v[0] += 7*sin(a); v[2] -= 7*cos(a); if (this.ground) v[1] = 5;
@@ -379,7 +389,7 @@ export class Slinger {
       this.phase += 2*Math.PI*pace*h/cycleLength(pace);
     }
     this.ground=contact;
-    const target = hypot(v[0],v[2])>.4 ? atan2(v[0],-v[2]) : this.yaw;
+    const q=this.haul?.p,target = q?atan2(q[0]-p[0],p[2]-q[2]):this.brace||this.punch>0?a:hypot(v[0],v[2])>.4 ? atan2(v[0],-v[2]) : this.yaw;
     this.face(target,h);
     const surface=contact?b.world.surface?.(p[0],p[2])||0:0;
     for(const w of b.wheels) { w.contact=contact; w.c=contact?.04:0; w.roll=this.phase; w.px=p[0];w.py=p[1]-b.cgH;w.pz=p[2];w.N=contact?w.nStatic:0;w.surf=surface; w.cx=p[0]+w.lx; w.cy=p[1]-b.cgH+b.r; w.cz=p[2]+w.lz; }
