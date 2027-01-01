@@ -1565,6 +1565,7 @@ The fourth entry under Tracks is not a real place: a stadium floor, 124 by 80 m 
 - **Rear steering** (`rig.rearSteer`, degrees; Grave Digger 24): the rear wheels turn against the fronts, all of their lock
   below `REAR_STEER_FULL` (3 m/s) and none above `REAR_STEER_OUT` (10 m/s). A "Rear steer" key (Q) with the gear keys turns
   it off and on; it works on any trail. Full lock at a walking pace: a circle 3.8 m across against 8.2 m without.
+  In the arena (`spool`, set by `Arena.stage`) both wheels of its axles drive with Stock capability too, or it could not spin donuts.
 - Check: `node client/games/rig-hero/tests/arena.mjs` ("Arena check passed."): a landed backflip, crushed cars, the
   turning circle, a cyclone, the wall, Flip upright, a stock Wrangler.
 - **How it looks** (second pass, the owner: "I think you can do better graphics than that"): two tiers of stepped rows with
@@ -5908,12 +5909,12 @@ Two giant monsters of our own, built on the animals. They are not the film chara
 ## What weapons break (`js/ruin.js`, `js/ruin-link.js`; owner, 2027-01-01: "Let's make the environment destroyable when using weapons by anything")
 
 - What breaks: trees everywhere (streets and trails), and in the two cities street lamps, traffic lights, parked cars, garden walls, High's street furniture and every building. What does not: hills, boulders, roads, trail signs, moving traffic (a blast throws it and it stops), the Constitution, Eagle Gate, and the buildings of Painted Gap and the arenas, which are not made by `js/city.js`. A new drive is a new `City`, so all of it is whole again. Under the easy controls nothing breaks. The Damage switch is about rigs and has no say here.
-- Ways in: `blast` (`Cannon._land`, so every shell, rocket, grenade, mine and Kestrel's web bomb), `chip` (`Cannon._round`, each round of a gun), `blow` (`BeastUI._wreck` and `_trample`: fists, teeth, tails, stamps, the breath) and `tread` (a giant walking). A new weapon that calls `guns().burst` needs nothing more. The Coppersmith's fists and the excavator's bucket do not count yet; its cannon does.
+- Ways in: `blast` (`Cannon._land`, so every shell, rocket, grenade, mine and Kestrel's web bomb), `chip` (`Cannon._round`, each round of a gun; Starling's laser asks for itself where a wall, a trunk or a parked car stops it, `js/ranger-play.js`), `blow` (`BeastUI._wreck` and `_trample`: fists, teeth, tails, stamps, the breath) and `tread` (a giant walking). A new weapon that calls `guns().burst` needs nothing more. The Coppersmith's fists and the excavator's bucket do not count yet; its cannon does.
 - How much: `HOLDS` and `CHIP` are in `js/ruin.js`; a tank's shell is 120, a giant's fist about 180. `holds(area, height)` for a building: a house of three floors about five shells, a tower of a hundred metres thirteen or more.
 - Shots now meet trunks, posts and parked cars (`Ruin.along`, asked by `Cannon.trace` and `_fly`), which they used to fly through.
 - Holes: a struck wall is drawn again with the hole cut out of it (`_patch`), in the city's own wall material. At zero the building's corners are copied to a mesh of its own that sinks in its dust, its walls leave `City.grid`, and a heap (`heapOf`) rises that `world.height` counts, so rigs climb it.
 - What `js/city.js` keeps for this: `loose` (things that stand alone and where each is drawn), `blocks` (buildings: their stretch of the mesh and their walls), `fences`, `down`. Anything new that stands in a street should go in `loose`.
-- Friends: whoever's weapon it was tells the others what broke, by the derby's relay under number -11 (a heist has -10); who comes late, or comes back, asks for all of it. A building is named by its place in `city.json`, a tree by where it stands.
+- Friends: whoever's weapon it was tells the others what broke, by the derby's relay under number -11 (-10 is the heist's); who comes late, or comes back, asks for all of it. A building is named by its place in `city.json`, a tree by where it stands.
 - Cost: 0.1 ms a frame in the middle value, 3 ms once for a hole or a fall, about 20 to 30 more draw calls while it lasts (one computer, no real phone tried). Low has fewer pieces, clouds and fallen trees.
 - Checks: `node tests/ruin.mjs`, `node tests/ruin-online.mjs`.
 
