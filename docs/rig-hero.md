@@ -1565,6 +1565,7 @@ The fourth entry under Tracks is not a real place: a stadium floor, 124 by 80 m 
 - **Rear steering** (`rig.rearSteer`, degrees; Grave Digger 24): the rear wheels turn against the fronts, all of their lock
   below `REAR_STEER_FULL` (3 m/s) and none above `REAR_STEER_OUT` (10 m/s). A "Rear steer" key (Q) with the gear keys turns
   it off and on; it works on any trail. Full lock at a walking pace: a circle 3.8 m across against 8.2 m without.
+  In the arena (`spool`, set by `Arena.stage`) both wheels of its axles drive with Stock capability too, or it could not spin donuts.
 - Check: `node client/games/rig-hero/tests/arena.mjs` ("Arena check passed."): a landed backflip, crushed cars, the
   turning circle, a cyclone, the wall, Flip upright, a stock Wrangler.
 - **How it looks** (second pass, the owner: "I think you can do better graphics than that"): two tiers of stepped rows with
