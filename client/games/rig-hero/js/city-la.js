@@ -124,7 +124,7 @@ export class LosAngeles {
     mat.onBeforeCompile = sh => { sh.uniforms.uPalm = time; sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uPalm;").replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\n{ float f = position.y * position.y * 0.0006, a = uPalm * 0.9 + instanceMatrix[3][0] * 0.13 + instanceMatrix[3][2] * 0.07; transformed.x += sin(a) * f; transformed.z += cos(a * 0.8) * f * 0.7; }\n#endif"); };
     const shapes = [fanPalm(11, true), fanPalm(37, true), datePalm(5, true)], plain = [fanPalm(11, false), fanPalm(37, false), datePalm(5, false)]; C.geos.push(...shapes, ...plain);
     for (let i = 0; i < T.length; i += 2) {
-      const x = T[i] / 10, z = T[i + 1] / 10, h = hash(x, z), bluff = x < AX(770) && x > AX(640), kind = h < (bluff ? 0.34 : x < AX(600) ? 0 : 0.07) ? 2 : hash(z, x) < 0.5 ? 0 : 1, k = KEY(Math.floor(x / 192), Math.floor(z / 192));
+      const x = T[i] / 10, z = T[i + 1] / 10, h = hash(x, z), bluff = x < AX(770) && x > AX(640), kind = h < (bluff ? 0.34 : x < AX(600) ? 0 : 0.07) ? 2 : hash(z, x) < 0.5 ? 0 : 1, k = KEY(Math.floor(x / 256), Math.floor(z / 256));
       let c = cells.get(k); if (!c) cells.set(k, c = [[], [], []]); c[kind].push(x, z);
     }
     for (const c of cells.values()) {
@@ -370,7 +370,7 @@ export class LosAngeles {
     K.quad([-0.9, 0, -0.9], [-0.9, 0, 0.9], [0.9, 0, 0.9], [0.9, 0, -0.9], dark); for (let i = 0; i < 10; i++) { K.tri([0, 0.008, 0], P(i + 1, i % 2 ? 0.78 : 0.32), P(i, i % 2 ? 0.32 : 0.78), pink); } K.geo(new THREE.CircleGeometry(0.15, 10).rotateX(-Math.PI / 2), brass, K.at(0, 0.014, 0));
     const at = []; for (const s of this.D.streets) { if (s.w < 9 || s.x) continue; const L = new this.Line(s.p); L.at(L.len / 2, 0, o); const vx = o.x + 1664.5, vy = 1280.5 - o.z, blvd = Math.abs(vy - 2280) < 9 && Math.abs(o.tx) > 0.97 && vx < 1700, vine = Math.abs(vx - 1535) < 12 && Math.abs(o.tz) > 0.97 && vy > 1890 && vy < 2440; if (!blvd && !vine) continue;
       for (const sd of [-1, 1]) for (let d = s.a + 3; d < L.len - s.b - 3; d += 3.6) { L.at(d, sd * (s.w / 2 + 2.1), o); const y = C.walkY(o.x, o.z); if (y === y) at.push([o.x, y + 0.02, o.z, Math.atan2(o.tx, o.tz) + (sd > 0 ? Math.PI / 2 : -Math.PI / 2)]); } }
-    const cells = new Map(); for (const q of at) { const k = Math.floor(q[0] / 220) * 100 + Math.floor(q[2] / 220); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(q); }
+    const cells = new Map(); for (const q of at) { const k = Math.floor(q[0] / 400) * 100 + Math.floor(q[2] / 400); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(q); }
     const g = K.geometry(), mat = this._mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), A = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0); C.geos.push(g);
     for (const c of cells.values()) { const m = new THREE.InstancedMesh(g, mat, c.length); c.forEach((q, i) => m.setMatrixAt(i, M.compose(A.set(q[0], q[1], q[2]), Q.setFromAxisAngle(up, q[3]), one))); m.computeBoundingSphere(); m.receiveShadow = true; C.group.add(m); } this.starred = at.length;
   }

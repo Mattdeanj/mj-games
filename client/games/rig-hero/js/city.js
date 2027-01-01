@@ -342,6 +342,8 @@ export class City {
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.mats.push(mat);
     this.detail?.pave(mat);
     const kerb = new THREE.MeshStandardMaterial({ color: brick ? 0xa9a7a2 : 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
+    // (a made town's pavement comes in slabs: where two of them meet there is no kerb)
+    const met = new Set(); if (this.data.made) for (const w of this.data.walks) for (let o = w.o, i = 0, n = o.length; i < n; i += 2) met.add(o[i] + "," + o[i + 1] + "," + o[(i + 2) % n] + "," + o[(i + 3) % n]);
     const chunks = new Map(), bucket = (x, z) => { const k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = chunks.get(k); if (!c) chunks.set(k, c = { p: [], u: [], kp: [] }); return c; };
     for (const w of this.data.walks) {
       const ring = f => { const a = []; for (let i = 0; i < f.length; i += 2) a.push(new THREE.Vector2(f[i] / 10, f[i + 1] / 10)); return a; };
@@ -360,17 +362,19 @@ export class City {
       }
       // the kerb's face, all the way round the outside
       for (let i = 0; i < o.length; i++) {
+        const n = (i + 1) % o.length; if (met.size && met.has(w.o[n * 2] + "," + w.o[n * 2 + 1] + "," + w.o[i * 2] + "," + w.o[i * 2 + 1])) continue;
         const a = o[i], b = o[(i + 1) % o.length], ya = Y(a.x, a.y), yb = Y(b.x, b.y);
         c.kp.push(a.x, ya - 0.05, a.y, b.x, yb - 0.05, b.y, b.x, yb + KERB_Y, b.y, a.x, ya - 0.05, a.y, b.x, yb + KERB_Y, b.y, a.x, ya + KERB_Y, a.y);
       }
     }
+    this._walkIndex([...chunks.values()].map(c => c.p)); let at = 0;
     for (const c of chunks.values()) {
-      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(c.p), 3)); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(c.u), 2)); g.computeVertexNormals();
+      // (the pavement drawn and the one the wheels stand on are the same numbers, held once)
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(this.walkTris.subarray(at, at += c.p.length), 3)); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(c.u), 2)); g.computeVertexNormals();
       this._add(g, mat, false);
       const k = new THREE.BufferGeometry(); k.setAttribute("position", new THREE.BufferAttribute(new Float32Array(c.kp), 3)); k.computeVertexNormals();
       const m = this._add(k, kerb, false); m.material.side = THREE.DoubleSide;
     }
-    this._walkIndex([...chunks.values()].map(c => c.p));
   }
   // Every pavement triangle as drawn (x, y, z three times), and for each WALK_CELL square of the town the triangles
   // that reach into it: `walkAt` gives a square's place in `walkList`, which holds a count and then that many triangles.

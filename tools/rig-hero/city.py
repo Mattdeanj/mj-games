@@ -787,8 +787,11 @@ def bake(cid):
             if cuts: ring = ring.difference(unary_union(cuts))
         for q in (ring.geoms if ring.geom_type in ("MultiPolygon", "GeometryCollection") else [ring]):
             if q.geom_type != "Polygon" or q.area < 2: continue
-            q = q.segmentize(5.0)
-            walks.append({"o": flat(q.exterior), "h": [flat(r) for r in q.interiors if Polygon(r).area > 1]})
+            # (a made town has so much pavement that a whole block's outline at once falls into a great many slivers:
+            # it is laid in slabs, which meet exactly)
+            for q in (M.slabs(q) if M else [q]):
+                q = q.segmentize(5.0)
+                walks.append({"o": flat(q.exterior), "h": [flat(r) for r in q.interiors if Polygon(r).area > 1]})
     # the roadway traffic can really use: for each stretch, how far left and right of its middle line stays clear of
     # pavements and buildings from one junction to the next (an old town's lanes narrow, and some are squares now)
     shut = [b for b in blocks] + [Polygon([(b["p"][i] / 10, b["p"][i + 1] / 10) for i in range(0, len(b["p"]), 2)]).buffer(0) for b in out_b if b.get("m", 0) < 3 and len(b["p"]) >= 6]

@@ -415,6 +415,16 @@ def more_palms(palms, rest, segs, V, ok):
     return out
 
 
+def slabs(q, n=24):
+    """a block's pavement in pieces n metres across at most"""
+    x0, y0, x1, y1 = q.bounds; out = []
+    for i in range(int(x0 // n), int(x1 // n) + 1):
+        for j in range(int(y0 // n), int(y1 // n) + 1):
+            c = q.intersection(box(i * n, j * n, i * n + n, j * n + n))
+            out += [g for g in getattr(c, "geoms", [c]) if g.geom_type == "Polygon" and g.area > 0.05]
+    return out
+
+
 def extras(loc, nodes, ways):
     """What js/city-la.js needs to know about the map."""
     R = lambda g: [[list(loc(*c)) for c in q.simplify(0.4).exterior.coords[:-1]] for q in (g.geoms if hasattr(g, "geoms") else [g]) if q.area > 20]
