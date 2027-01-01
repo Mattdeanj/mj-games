@@ -1,7 +1,7 @@
 // The pictures behind the racing and the demolition menus (the owner, 2027-01-01: "a separate type of main menu when you go over to
 // the racing, and then a different type of main menu when you go over to demolition"). What the camp is to the crawling menu: your own
 // rig, standing in the place where that kind of driving is done. This file has what the two share: the rig, a rival's rig, the
-// camera, the light and the upkeep. The places are js/grid-set.js and js/yard-set.js; the words and keys are js/menus.js.
+// camera, the light and the upkeep. The places are js/grid-set.js, js/yard-set.js and js/hideout-set.js; the words and keys are js/menus.js.
 //
 // Metres, as in js/camp.js: the rig at the origin, nose toward -Z, the camera off its left front corner (+X, -Z), so that the far side
 // of the picture is toward -X and +Z and the left edge of the screen is +X.
@@ -16,8 +16,9 @@ import { Grime } from "./grime.js";
 import { inPieces, letDown, shaders } from "./ready.js";
 import { gridSet } from "./grid-set.js";
 import { yardSet } from "./yard-set.js";
+import { hideoutSet } from "./hideout-set.js";
 
-const SETS = { race: gridSet, derby: yardSet }, PI = Math.PI, FOV = 38, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const SETS = { race: gridSet, derby: yardSet, heist: hideoutSet }, PI = Math.PI, FOV = 38, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const FLOOR = { waters: [], boards: [], meta: {}, height() { return 0; }, normal(x, z, out) { out[0] = 0; out[1] = 1; out[2] = 0; return out; }, surface() { return 1; }, waterDepth() { return 0; }, board() { return null; } };
 const HOLD = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
@@ -25,9 +26,9 @@ const HOLD = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
 export class EventView {
   // host: what the canvas fills. place: "race" or "derby". clear(): the part of it the keys leave free, [left, top, width, height].
   // onmarks(): after each picture, with what `marks` names where it is. ontap(x, y): a tap on the picture. Throws where there is no WebGL.
-  constructor(host, place, { quality = "medium", clear, onmarks, ontap } = {}) {
-    this.host = host; this.place = place; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear; this.onmarks = onmarks || (() => {}); this.ontap = ontap || (() => {});
-    const c = this.canvas = document.createElement("canvas"); c.className = "camp-live"; c.setAttribute("role", "img"); c.setAttribute("aria-label", place === "race" ? "Your rig on the starting grid" : "Your rig in the scrapyard");
+  constructor(host, place, { quality = "medium", clear, onmarks, ontap, loot } = {}) {
+    this.loot = loot; this.host = host; this.place = place; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear; this.onmarks = onmarks || (() => {}); this.ontap = ontap || (() => {});
+    const c = this.canvas = document.createElement("canvas"); c.className = "camp-live"; c.setAttribute("role", "img"); c.setAttribute("aria-label", place === "race" ? "Your rig on the starting grid" : place === "heist" ? "Your rig in the hideout" : "Your rig in the scrapyard");
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" }); r.debug.checkShaderErrors = false; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400); this.turn = this.tilt = this.sway = this.t = this.idle = 0; this.dirty = this.shade = true; this._v = V(0, 0, 0);
     const S = this.set = SETS[place](this), Q = this.scene; this.marks = S.marks; Q.add(S.group); Q.fog = new THREE.Fog(...S.fog);

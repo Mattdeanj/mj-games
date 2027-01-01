@@ -7,8 +7,8 @@
 const LOUD = { on: 0.55, quiet: 0.23 }, RATE = 24000, IN = 1.4, OUT = 0.7, FADE = 0.1, PATIENCE = 2500, BACK = 90;      // RATE: half the samples, half the memory (24 MB for the camp's tune, 11 for the others), for menu playback
 // seconds in the file between which a tune goes round
 const LOOP = { trail: [4.1, 124.1], "menu-getaway": [4.1, 58.1], "menu-nightgrid": [4.1, 55.00909], "menu-hotlap": [4.1, 57.43333], "menu-stomp": [4.1, 64.1], "menu-crusher": [4.1, 64.1], "menu-fair": [4.1, 59.75218] };
-const TUNES = { crawl: ["trail"], race: ["menu-getaway", "menu-nightgrid", "menu-hotlap"], derby: ["menu-stomp", "menu-crusher", "menu-fair"] };
-const CHANGES = "menu-changes", CHANGE = { race: [0.1, 3.2, 1.2], derby: [3.6, 4, 1], crawl: [7.9, 5.2, 1.875] };      // where in that file, how long, and how far in the new tune begins
+const TUNES = { crawl: ["trail"], race: ["menu-getaway", "menu-nightgrid", "menu-hotlap"], derby: ["menu-stomp", "menu-crusher", "menu-fair"], heist: ["menu-hotlap"] };
+const CHANGES = "menu-changes", CHANGE = { race: [0.1, 3.2, 1.2], heist: [0.1, 3.2, 1.2], derby: [3.6, 4, 1], crawl: [7.9, 5.2, 1.875] };      // where in that file, how long, and how far in the new tune begins
 export class Music {
   constructor(app) {
     this.app = app; this.bufs = new Map(); this.coming = new Map(); this.bad = {}; this.now = null; this.left = null; this.aim = null; this.extra = null; this.since = 0;
