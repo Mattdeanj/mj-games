@@ -21,7 +21,7 @@ await Promise.all([["phone", 393, 852], ["small", 375, 667], ["side", 852, 393]]
     await page.evaluate(() => window.__rh.home()); await page.locator(".ways-key").tap(); await page.locator("#sheet .tile", { hasText: title }).first().tap();
     await page.locator('[aria-label="Rivals"] button').nth(2).tap(); await page.locator('[aria-label="Difficulty"] button').nth(2).tap();
     const enter = async () => { await key("Change your rig").scrollIntoViewIfNeeded(); const top = (await at()).top; await tap("Change your rig"); await key(name).waitFor(); assert.equal(await seen("Continue to trails"), 0, view + " " + mode + ": no way on to the trails"); return top; };
-    let top = await enter(), rig = await swap(); await whole(name); await shot("lot-" + mode); await tap(name); await back(rig, top, "from the lot"); await shot("back-" + mode);
+    let top = await enter(); assert.equal(await page.locator('.lot-tab[aria-pressed="true"]').getAttribute("data-show"), mode === "race" ? "street" : "heavy", view + " " + mode + ": the tab that fits it"); let rig = await swap(); await whole(name); await shot("lot-" + mode); await tap(name); await back(rig, top, "from the lot"); await shot("back-" + mode);
     top = await enter(); rig = await swap(); await tap("Back"); await back(rig, top, "the Back key");
     top = await enter(); await page.evaluate(() => window.__rh.padUI._back(document.getElementById("menu"))); await back(rig, top, "a controller's back button");
     top = await enter(); await tap("Mods and gear"); await key(name).scrollIntoViewIfNeeded(); await whole(name); await shot("foot-" + mode); await tap(name); await back(rig, top, "from the foot of the mods");
