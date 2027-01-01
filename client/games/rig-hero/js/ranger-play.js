@@ -16,7 +16,7 @@ const KEYS=[["boost","Boost","Go fast. In the air a tap keeps it on"],["down","D
 export class RangerPlay {
   constructor(g){
     this.g=g;const s=this.s=g.veh.tracks,hud=g.hud,root=hud.root;
-    s.sites=new Sites(g.world,g.city);this.touch={};this.pitch=.18;this.combat={step:dt=>this.shoot(dt)};this.wait=0;this.cars=[];
+    this.place();this.touch={};this.pitch=.18;this.combat={step:dt=>this.shoot(dt)};this.wait=0;this.cars=[];
     this.cannon=g.guns();this.ray=new T.Raycaster();this.jet=new Jet(g.sound);this.puff=0;
     this.abort=new AbortController();const opts={capture:true,signal:this.abort.signal};
     for(const el of [hud.tele,hud.dash.el,hud.dashShow,hud.touchEls[1],hud.act.camera,g.derby&&hud.act.reset])el?.style.setProperty("display","none","important");
@@ -51,6 +51,8 @@ export class RangerPlay {
     },opts);
     this.reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
+  // What he can stand on and is stopped by: the map, and in a demolition what stands in the arena (js/derby.js asks again when it changes).
+  place(){const g=this.g;g.veh.tracks.sites=new Sites(g.world,g.city).arena(g.derby?.yard);}
   turn(dx,dy){const g=this.g;g.camYaw=wrap(g.camYaw+dx);this.pitch=max(-1.2,min(1.25,this.pitch+dy));this.manual=1.75;}
   // (a finger that slides on the laser's key: js/crosshair.js, down is down)
   look(yaw,pitch){this.turn(yaw,-pitch);}
