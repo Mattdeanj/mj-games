@@ -240,7 +240,7 @@ export class PadUI {
     for (const k of hud.querySelectorAll(".key kbd:not(.pad-tag)")) { if (k.dataset.k == null) k.dataset.k = k.textContent; const a = KEYS[k.dataset.k]; if (a) k.textContent = p.label(a); else k.hidden = true; }
     const by = s => hud.querySelector(s);
     tag(by('.d-hero[aria-label="Front locker"]'), "front"); tag(by('.d-hero[aria-label="Rear locker"]'), "rear"); tag(by('.d-hero[aria-label="Sway bar disconnect"]'), "sway");
-    tag(by('.d-hero[aria-label="Trail turn assist"]'), "turn"); tag(by('.d-mode[aria-checked="true"]'), "terrain"); if (g.sight) { const B = g.sight.buttons(); for (const a in B) tag(B[a] === "nos" ? hud.querySelector(".nosb:not(.fireb)") : B[a] === "psi" ? by(".d-psi") : B[a] === "low" ? by(".d-tc") : g.sight.list[B[a]].key, a); } else tag(by(".nosb"), "special");
+    tag(by('.d-hero[aria-label="Trail turn assist"]'), "turn"); tag(by('.d-mode[aria-checked="true"]'), "terrain"); if (g.rig.morph) tag(by(".formb"), "special"); if (g.sight) { const B = g.sight.buttons(); for (const a in B) tag(B[a] === "nos" ? hud.querySelector(".nosb:not(.fireb)") : B[a] === "psi" ? by(".d-psi") : B[a] === "low" ? by(".d-tc") : g.sight.list[B[a]].key, a); } else if (!g.rig.morph) tag(by(".nosb"), "special");
     const sh = by(".shifter"); if (sh && g.hud.shifter.on) tag(sh, "up", p.label("down") + " " + p.label("up"));
     else if (!g.sight) { if (g.veh.kit.ranges.indexOf("4L") >= 0) tag(by(".d-tc"), "down"); tag(by(".d-psi"), "up"); }
     tag(by(".acts-fold"), "rig");
