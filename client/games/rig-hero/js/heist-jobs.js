@@ -59,9 +59,9 @@ class Job {
   // stopped beside a pile: one after another, each a little slower than the last
   stand(dt, x, z, sp, up) {
     let at = null; for (const s of this.marks()) if (Math.hypot(s.x - x, s.z - z) < s.r) at = s; if (at !== this.at) { this.at = at; this.load = 0; }
-    if (!at || sp > 1.8 || up > 4) { this.load = Math.max(0, this.load - dt); return; }
+    if (!at || sp > 1.8 || up > 4) { this.load = Math.max(0, this.load - dt); return; } if (this.held || this.c.second && this.c.second.holds(at, dt)) { this.load = 0; return; }      // (held: you are doing it yourself, js/heist-hands.js)
     this.load += dt / (this.def.slow * (1 + 0.06 * (at.n - at.left)) * (1 - 0.4 * this.c.sk("safe"))); if (this.load < 1) return; this.load = 0; at.left--; this.take(at); }
-  take(at) { const side = at.extra ? "side" : null, i = side ? 0 : this.got; if (!side) this.got++; this.c.bag(this.worth(i, side), this.def.kg, this.soft(at)); }
+  take(at) { const side = at.extra ? "side" : null, i = side ? 0 : this.got; if (!side) this.got++; const S = this.c.second; this.c.bag(this.worth(i, side), this.def.kg, this.soft(at), S && S.turn(at)); }
   // the first few go without a sound when somebody who works there has let you in, but not for ever: it is found out when you leave, or a while after
   soft(at) { if (this.hush <= 0 || this.c.state !== "go") return at; this.hush--; this.hushT = this.hushT || 40; this.hx = this.c.me().p[0]; this.hz = this.c.me().p[2]; return Object.assign({}, at, { quiet: true, soft: true }); }
   hushed(dt, x, z) { if (this.hushT > 0 && this.c.state === "go" && ((this.hushT -= dt) <= 0 || !this.cars && Math.hypot(x - this.hx, z - this.hz) > 90)) { this.hushT = 0; this.c.alarm({ name: "the job", found: true }); } }
@@ -148,8 +148,10 @@ const KINDS = { bank: Bank, truck: Truck, museum: Museum, tram: Tram, prison: Pr
 export const makeJob = (c, lay) => new (KINDS[jobOf(c.jobId).id])(c, lay);
 
 // Who does what in a round, by the order of the seats. cops: two sides that switch.
-export function deal(n, round, cops) {
+// inside: this job has an inside, so the next one along goes in, and has the second car (js/heist-second.js).
+export const hasInside = id => id === "bank" || id === "museum" || id === "truck";
+export function deal(n, round, cops, inside) {
   const o = new Array(n).fill(2), k = round - 1; if (n < 2) return n ? [1] : [];
-  if (!cops) { o[k % n] = 1; if (n > 2) o[(k + 2) % n] = 3; return o; }
-  const crew = []; for (let i = 0; i < n; i++) { if ((i + k) % 2) o[i] = 4; else crew.push(i); } o[crew[Math.floor(k / 2) % crew.length]] = 1; return o;
+  if (!cops) { o[k % n] = 1; if (n > 2) o[(k + 2) % n] = 3; if (inside) o[(k + 1) % n] = 5; return o; }
+  const crew = []; for (let i = 0; i < n; i++) { if ((i + k) % 2) o[i] = 4; else crew.push(i); } const at = Math.floor(k / 2) % crew.length; if (inside && crew.length > 1) o[crew[(at + 1) % crew.length]] = 5; o[crew[at]] = 1; return o;
 }
