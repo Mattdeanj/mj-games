@@ -808,7 +808,7 @@ export class City {
     const v = game.veh, w = this.world;
     this.detail?.update(v.p[0], v.p[2]);
     this.people?.update(dt, v.p);
-    this.own?.step(dt, v.p[0], v.p[2], game.renderer.domElement.height / (2 * Math.tan(game.camera.fov * Math.PI / 360)));
+    this.own?.step(dt, v.p[0], v.p[2], game.renderer && game.renderer.domElement.height / (2 * Math.tan(game.camera.fov * Math.PI / 360)));
     if (!this.map && game.hud) this.map = new CityMap(game, this);      // the Map key, once the rig controls exist
     if (this.data.line && game.markers && game.markers.lineMat.visible) game.markers.lineMat.visible = false;      // the brick line and its arrows mark the way here
     if (this.groves) { this.time.value += dt; const px = v.p[0], pz = v.p[2];
