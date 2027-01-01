@@ -131,8 +131,9 @@ class Prison extends Job {
   get bodies() { return [this.body]; }
   step() { const q = this.body; q.p[0] = this._p[0]; q.p[2] = this._p[2]; q.v[0] = q.v[2] = q.w[1] = 0; }
   marks() { return this.left > 0 ? [{ x: this.dx, z: this.dz, name: "the bus", first: true, left: this.left, n: 3, r: 0 }] : []; }
+  look(dt) { this.t += dt; const fast = { easy: 0.34, medium: 0.46, hard: 0.6 }[this.c.L.id] || 0.46, a = this.t * fast, r = LIGHT.near + (LIGHT.far - LIGHT.near) * (0.5 + 0.5 * Math.sin(this.t * fast * 1.7)); this.beam.x = this.bx + Math.sin(a) * r; this.beam.z = this.bz - Math.cos(a) * r; }
   update(dt, x, z, sp, up) {
-    this.t += dt; const c = this.c, d = Math.hypot(x - this.bx, z - this.bz), fast = { easy: 0.34, medium: 0.46, hard: 0.6 }[c.L.id] || 0.46, a = this.t * fast, r = LIGHT.near + (LIGHT.far - LIGHT.near) * (0.5 + 0.5 * Math.sin(this.t * fast * 1.7)); this.beam.x = this.bx + Math.sin(a) * r; this.beam.z = this.bz - Math.cos(a) * r; if (this.left <= 0) { this.runner = null; return; }
+    this.look(dt); const c = this.c, d = Math.hypot(x - this.bx, z - this.bz); if (this.left <= 0) { this.runner = null; return; }
     this.lit = d < 30 && Math.hypot(x - this.beam.x, z - this.beam.z) < LIGHT.r + 0.8; if (c.state === "go") { this.caught = clamp(this.caught + (this.lit ? dt / 0.9 : -dt / 2), 0, 1); if (this.caught >= 1) c.alarm({ name: "the bus", lit: true }); else if (this.got && (this.count += dt) > 32) c.alarm({ name: "the bus", count: true }); }
     const R = this.runner, ok = d < LIGHT.see && sp < 1.8 && up < 3; if (!R) { if (ok && !this.lit && (this.load += dt / 0.8) >= 1) { this.load = 0; this.runner = { x: this.dx, z: this.dz, h: 0, go: true, t: 0 }; } else if (!ok) this.load = 0; return; }
     R.t += dt; const lit = Math.hypot(R.x - this.beam.x, R.z - this.beam.z) < LIGHT.r, home = !ok || lit && R.t < 1.2; R.down = lit && !home && c.state === "go"; R.go = !home; if (R.down) return; const tx = home ? this.dx : x, tz = home ? this.dz : z, dx = tx - R.x, dz = tz - R.z, l = Math.hypot(dx, dz); R.h = Math.atan2(dx, -dz); const st = Math.min(l, LIGHT.run * dt); R.x += dx / (l || 1) * st; R.z += dz / (l || 1) * st; if (home && l < 0.4) { this.runner = null; return; }
@@ -144,3 +145,10 @@ class Prison extends Job {
 }
 const KINDS = { bank: Bank, truck: Truck, museum: Museum, tram: Tram, prison: Prison };
 export const makeJob = (c, lay) => new (KINDS[jobOf(c.jobId).id])(c, lay);
+
+// Who does what in a round, by the order of the seats. cops: two sides that switch.
+export function deal(n, round, cops) {
+  const o = new Array(n).fill(2), k = round - 1; if (n < 2) return n ? [1] : [];
+  if (!cops) { o[k % n] = 1; if (n > 2) o[(k + 2) % n] = 3; return o; }
+  const crew = []; for (let i = 0; i < n; i++) { if ((i + k) % 2) o[i] = 4; else crew.push(i); } o[crew[Math.floor(k / 2) % crew.length]] = 1; return o;
+}

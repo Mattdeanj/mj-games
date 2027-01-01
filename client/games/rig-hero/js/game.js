@@ -34,7 +34,8 @@ import { Heist } from "./heist.js";
 import { Hunted, seedOf } from "./hunted.js";
 import { Race, RESET_HOLD, SPOT_HOLD } from "./race.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
-import { PIT, HUNT, groundOf } from "./net.js";
+import { PIT, HUNT, HEISTS, groundOf } from "./net.js";
+import { RoomHeist } from "./heist-net.js";
 import { tripLevel } from "./link.js";
 import { Pace } from "./pace.js";
 import { Feel } from "./feel.js";
@@ -155,7 +156,7 @@ export class Game {
     this.cruise = !!app.cruise && !net && !app.seat && !mode;      // free drive (js/events.js): no clock, no rivals, no finish
     this.jobsMode = mode === "jobs";      // recovery jobs (js/recovery-jobs.js): the stuck rig takes the convoy rig's place
     this.raceSetup = mode === "race" && app.raceSetup ? app.main.raceSetup(!!app.seat) : null;      // racing (js/race.js): the rivals take the convoy rig's place
-    this.heistSetup = mode === "chase" && (trailId === "k20" || trailId === "k21") && !net && !app.seat && app.heistSetup ? app.heistSetup() : null;      // the police chase (js/heist.js), in a city
+    this.heistSetup = mode === "chase" && (trailId === "k20" || trailId === "k21") && !net && !app.seat && app.heistSetup ? app.heistSetup() : net && HEISTS[trailId] && app.heistSetup ? { ...app.heistSetup(), seed: seedOf(net.code || "", net.leg | 0), crew: [], back: null } : null;      // the police chase (js/heist.js), in a city
     this.huntSetup = trailId === HUNT ? { level: "medium", ...(app.huntSetup ? app.huntSetup() : {}), seed: net ? seedOf(net.code || "", net.leg | 0) : 1 + Math.floor(Math.random() * 9999) } : null;      // Hunted (js/hunted.js): night on the mud road, with a T-Rex after you
     this.derbySetup = pit ? { cars: [], level: "medium", weapons: true, seed: 1 } : mode === "derby" && trailId === "k4" && !net && app.derbySetup ? app.derbySetup() : null;      // the demolition derby (js/derby.js), in a pit on the arena's ground
     this.convoyGear = app.convoyGear && RIG[convoyId] && app.convoyGear() ? new Set([...app.convoyGear(), ...(RIG[convoyId].comes || [])]) : null;                                  // the convoy rig's own gear and mods, when it has been given any
@@ -179,7 +180,7 @@ export class Game {
     plainDrivers(this.settings.quality === "low");
     // the rigs do not wait for the map: their models come down while it is read
     const rigP = loadRig(this.rig, { low: this.settings.quality === "low", kit: this.kit }), rig2P = this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low", kit: this.kit }).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
-    const meta = await (await fetch(dir + "meta.json")).json(); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; } if (this.huntSetup) { meta.place = HUNT; meta.name = "Hunted"; } if (this.derbySetup) meta.clay = true;
+    const meta = await (await fetch(dir + "meta.json")).json(); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; } if (this.huntSetup) { meta.place = HUNT; meta.name = "Hunted"; } if (HEISTS[this.trailId]) { meta.place = this.trailId; meta.name = HEISTS[this.trailId][1]; } if (this.derbySetup) meta.clay = true;
     const read = reader(dir, meta), world = this.world = new World(meta, read);
     read.ahead(firstFiles(meta)); if (this.app.logStart && !this.derbySetup && !this.huntSetup && !kept) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
     await world.init(); if (at) copyGround(at.world, world); if (this.huntSetup) { world.obstacles = []; this.hunted = new Hunted(this, this.huntSetup); }
@@ -257,7 +258,7 @@ export class Game {
     if (this.derby) await this.derby.load();
     if (!this.derby && (this.settings.damage || this.net)) this.harm = new Harm(this, this.settings.damage);      // the Damage switch (js/harm.js); with friends, theirs is shown whether or not yours is on
     if (this.jobsMode) this.jobs = new Jobs(this);
-    if (this.heistSetup && this.city) { this.heist = new Heist(this, this.heistSetup); await this.heist.load(); } if (this.hunted) await this.hunted.load();
+    if (this.heistSetup && this.city) { this.heist = new (this.net ? RoomHeist : Heist)(this, this.heistSetup); await this.heist.load(); } if (this.hunted) await this.hunted.load();
     if (this.raceSetup) { this.race = new Race(this, this.raceSetup); await this.race.load(); }
     else if (this.net && canRace && !this.jobs) this.race = new Race(this, null);      // in a room anyone can call a race
     { const at = world.startS ? world.startS - 4 : 0, k = this.net && (this.net.pair || this.inLine) ? this.net.slot : 0;      // split screen: player 2 a rig's length clear of player 1, and friends on another computer clear of both

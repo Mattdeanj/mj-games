@@ -8,7 +8,7 @@
 import { arenaOf, ARENAS, gameOf, GAMES } from "./derby-picks.js";
 import { DERBY_LEVELS } from "./derby-core.js";
 import { jobOf, mostOf } from "./heist-jobs.js";
-import { heistSave, jobScreen, planScreen, start, stash, wallScreen, warmTown } from "./heist-menu.js";
+import { friendsScreen, heistSave, jobScreen, planScreen, start, stash, wallScreen, warmTown } from "./heist-menu.js";
 import { CITIES, money } from "./heist.js";
 import { DOORS } from "./heist-ways.js";
 import { lootOf } from "./hideout-set.js";
@@ -55,7 +55,7 @@ function heists(app) {
   return {
     drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === H.city)), kicker: best ? "Your best: " + money(best.gold) : "Up to " + money(mostOf(H.job, H.level)), name: j.name, sub: CITIES[H.city].name + " · " + POLICE_LEVELS[H.level].name.toLowerCase() + " · " + DOORS[H.plan.door].name.toLowerCase(), go: "Go", fn: () => start(app) },
     spots: [["board", "Jobs", j.name, () => jobScreen(app)], ["plan", "Plan it", "Ways in, ways out, gadgets, crew", () => planScreen(app)], ["wanted", "Wanted", n ? n + " of 10 jobs done" : "Nobody knows you yet", () => wallScreen(app)], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("heist", () => app.home())],
-      ["friends", "Friends", "One crew, or cops and robbers", () => { app.hostPick = H.city === "k21" ? "k96" : "k97"; app.onlineSheet(); }]],
+      ["friends", "Friends", "One crew, or cops and robbers", () => friendsScreen(app)]],
     more: [to("k20", "Cruise Salt Lake City"), to("k21", "Cruise Boston"), race("k20", "Salt Lake City"), race("k21", "Boston")], moreName: "More to do in town"
   };
 }

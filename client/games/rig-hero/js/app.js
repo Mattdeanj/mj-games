@@ -19,7 +19,7 @@ import { warmRig } from "./rig-model.js";
 import { Music } from "./music.js";
 import { fmtTime } from "./hud.js";
 import { RALLY_CARS, fmtStage } from "./rally.js";
-import { Net, serverBase, wake, canHost, PIT, HUNT, placeIn } from "./net.js";
+import { Net, serverBase, wake, canHost, PIT, HUNT, HEISTS, placeIn } from "./net.js";
 import { roomSheet, serverLine } from "./friends.js";
 import { Voice } from "./voice.js";
 import { rigStats, AXLE_NAMES } from "./stats.js";
@@ -310,6 +310,7 @@ class App {
 
   // ---------------------------------------------------------------- the heists (js/heist.js; their menu and its screens: js/heist-menu.js)
   heistSetup() { return heistSetup(this); }
+  heistShare(n) { const H = heistSave(this); H.total += Math.round(n); H.jobs++; this.persist(); }      // your part of what a crew of friends got away with
   heistSwap(rig, back) { heistSwap(this, rig, back); }
   heistScreen() { if (this.mode === "chase") jobScreen(this); else this.goTo("heist"); }
 
@@ -970,7 +971,7 @@ class App {
     const name = el("input", "net-in"); name.maxLength = 16; name.placeholder = "Your name"; name.value = this.save.name || ""; name.autocomplete = "nickname"; name.setAttribute("aria-label", "Your name");
     const code = el("input", "net-in net-code"); code.maxLength = 4; code.placeholder = "CODE"; code.autocapitalize = "characters"; code.autocomplete = "off"; code.spellcheck = false; code.setAttribute("aria-label", "Room code");
     code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ""); };
-    const sel = el("select", "net-in"); sel.setAttribute("aria-label", "Trail to host"); if (this.place === "derby") sel.append(new Option("Demolition derby", PIT)); if (this.place === "crawl" && built.some(t => t.id === "k10")) sel.append(new Option("Hunted · one of you is the T-Rex", HUNT)); built.forEach(t => sel.append(new Option(t.name + " · " + this.stateName(t.state), t.id))); sel.value = this.place === "derby" && (this.hostPick || PIT) === PIT ? PIT : this.place === "crawl" && this.hostPick === HUNT ? HUNT : (built.find(t => t.id === this.hostPick) || built.find(t => t.id === this.save.last) || built[0]).id; this.hostPick = null;      // (hostPick: picked on a trailhead's board)
+    const sel = el("select", "net-in"); sel.setAttribute("aria-label", "Trail to host"); if (this.place === "derby") sel.append(new Option("Demolition derby", PIT)); if (this.place === "crawl" && built.some(t => t.id === "k10")) sel.append(new Option("Hunted · one of you is the T-Rex", HUNT)); if (this.place === "heist") for (const [id, h] of Object.entries(HEISTS)) sel.append(new Option(h[1], id)); built.forEach(t => sel.append(new Option(t.name + " · " + (this.place === "heist" ? "just driving" : this.stateName(t.state)), t.id))); sel.value = this.place === "heist" && HEISTS[this.hostPick] ? this.hostPick : this.place === "derby" && (this.hostPick || PIT) === PIT ? PIT : this.place === "crawl" && this.hostPick === HUNT ? HUNT : (built.find(t => t.id === this.hostPick) || built.find(t => t.id === this.save.last) || built[0]).id; this.hostPick = null;      // (hostPick: picked on a trailhead's board)
     let busy = false;
     const go = async (what, fn) => {
       if (busy) return; const nm = name.value.trim();

@@ -22,7 +22,7 @@ export function heistSave(app) {
   for (const c of Object.keys(CITIES)) if (H.best[c]) { H.best[c + ":bank"] = H.best[c]; delete H.best[c]; }      // (kept by city alone, before there were jobs)
   const P = H.plan; if (!(P.door >= 0 && P.door < 3)) P.door = 1; if (!(P.exit >= 0 && P.exit < 3)) P.exit = 0; if (!(P.swap >= 0 && P.swap < 4)) P.swap = -1; if (!RIG[P.second] || RIG[P.second].off) P.second = ""; return H;
 }
-export function heistSetup(app) { const H = heistSave(app), back = app._heistBack || null; app._heistBack = null; return { level: H.level, job: H.job, gadget: H.gadget, crew: H.crew.slice(), plan: { ...H.plan, second: H.plan.swap >= 0 ? H.plan.second : "" }, seed: H.seed, habits: H.habits, back }; }
+export function heistSetup(app) { const H = heistSave(app), back = app._heistBack || null; app._heistBack = null; return { level: H.level, cops: H.room === "cops", job: H.job, gadget: H.gadget, crew: H.crew.slice(), plan: { ...H.plan, second: H.plan.swap >= 0 ? H.plan.second : "" }, seed: H.seed, habits: H.habits, back }; }
 // Changing rigs in the middle of it: the city again with the other rig, and the job goes on where it was
 export function heistSwap(app, rig, back) { app._heistBack = back; app.mode = "chase"; app.drive(app.game.trailId, rig); }
 export function start(app) { const H = heistSave(app); app._heistBack = null; app.mode = "chase"; app.drive(H.city); }
@@ -92,6 +92,14 @@ function apart(pins, w, h) { const L = [...pins.children].map(e => ({ e, x: pars
 function secondRig(app, after) {
   const H = heistSave(app), g = el("div", "rally-cars second-rigs"); for (const r of RIGS) { if (r.off || r.id === app.save.rig) continue; const b = el("button", "rally-car"), im = el("img"); b.type = "button"; im.src = app.rigArt(r); im.alt = ""; im.loading = "lazy"; b.append(im, el("b", null, r.name)); b.onclick = () => { H.plan.second = r.id; app.persist(); app.closeSheet(); after(); }; g.append(b); }
   app.openSheet(el("h2", null, "The second rig"), el("p", "sub", "It waits under a tarp. Stop next to it while nobody sees you, and carry on in it. It comes set up as you left it in the Garage."), g, btn("Close", "", () => { if (!H.plan.second) H.plan.swap = -1; app.closeSheet(); after(); }));
+}
+
+// ---------------------------------------------------------------- with friends (js/heist-net.js): how you play it, and then the room
+export function friendsScreen(app) {
+  into(app); app.mode = ""; const H = heistSave(app), show = () => friendsScreen(app), box = el("div", "picks"); box.setAttribute("role", "radiogroup"); box.setAttribute("aria-label", "How you play it"); const MODES = [["crew", "One crew", "2 to 4 of you", "One drives the loot, one gets in the way of the police, one keeps watch and jams their radios. Next round somebody else drives. Everyone gets an even share."], ["cops", "Cops and robbers", "2 to 4 of you", "Half of you do the job, the other half are the police, and after every round you switch sides. Most money at the end wins."]];
+  for (const [id, n, small, note] of MODES) { const b = el("button", "pick"), h = el("span", "head"); b.type = "button"; b.dataset.id = id; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String((H.room || "crew") === id)); h.append(el("b", null, n), el("i", null, small)); b.append(h, el("span", "note", note)); b.onclick = () => { H.room = id; again(app, show); const q = app.menu.querySelector('.picks [data-id="' + id + '"]'); if (q) q.focus({ preventScroll: true }); }; box.append(b); }
+  const f = el("div", "garage-foot"); f.append(btn("Host or join a room", "key-amber", () => { app.hostPick = H.city === "k21" ? "k96" : "k97"; app.onlineSheet(); }));
+  app.show(head(app, "With friends", "Whoever hosts picks how it is played, the city, the first job and how sharp the computer's police are. Any rig goes, and one that flies makes a good lookout.", () => home(app)), box, choose("City", CITIES[H.city].sub + ".", Object.entries(CITIES).map(([id, c]) => [id, c.name, c.short]), H.city, v => { H.city = v; H.seed = fresh(); again(app, show); }), choose("Police", LEVEL_NOTE[H.level], Object.values(POLICE_LEVELS).map(l => [l.id, l.name, { easy: "a warm-up", medium: "a real chase", hard: "no mercy" }[l.id]]), H.level, v => { H.level = v; again(app, show); }), f).classList.add("heist-screen");
 }
 
 // ---------------------------------------------------------------- the wall: what you got away with, and what is still to do
