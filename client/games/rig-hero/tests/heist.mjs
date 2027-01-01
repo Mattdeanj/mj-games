@@ -1,7 +1,7 @@
 // node tests/heist.mjs [k20,k21] [rig,rig]: the police chase without a browser (js/heist-core.js): whole chases with a stand-in driver, in
 // both cities, in all kinds of rigs, at every level. It looks at whether the police drive (get to you, are not stuck in walls), whether a
 // chase can be won and lost, and what it costs to run.    N=3 chases of each kind     LEVEL=easy,medium,hard     LOG=1 what happens, as it happens
-//   JOB=bank,truck,museum,tram,prison     BAGS=3 how many it takes before it runs     GADGET=smoke     CREW=blocker,lookout     HABITS=paint,garage what the detective knows
+//   JOB=bank,truck,museum,tram,prison     BAGS=3 how many it takes before it runs     GADGET=smoke     CREW=blocker,lookout     HABITS=paint,garage what the detective knows     WAY=quiet,loud     TROUBLE=house,water,driver what goes wrong
 // The driver is a guess at an ordinary player: knows the streets, slows for bends, turns off when a police car is close, no tricks.
 import fs from "node:fs";
 import path from "node:path";
@@ -55,7 +55,7 @@ import { trunks as trunksOf } from "../js/contact.js";
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   let bad = 0; const ok = (yes, what) => { if (!yes) { bad++; console.log("FAIL", what); } };
-  for (const job of JOBS) for (const id of IDS) for (const lv of LEVELS) for (const rig of RIGS) { let met = 0, ends = 0; for (let k = 0; k < N; k++) { const r = await chase(id, rig, lv, 100 + k * 17, 420, { job }), s = r.st, c = r.ch, at = job + " " + id + " " + lv + " " + rig + " #" + k; if (s.near) met++; if (c.over) ends++;
+  for (const job of JOBS) for (const id of IDS) for (const lv of LEVELS) for (const rig of RIGS) { let met = 0, ends = 0; for (let k = 0; k < N; k++) { const r = await chase(id, rig, lv, 100 + k * 17, 420, { job, trouble: process.env.TROUBLE || true, plan: { door: 1, exit: 0, swap: 0, second: "ford-bronco", way: process.env.WAY || "quiet" } }), s = r.st, c = r.ch, at = job + " " + id + " " + lv + " " + rig + " #" + k; if (s.near) met++; if (c.over) ends++;
     console.log(`${job.padEnd(6)} ${id} ${lv.padEnd(6)} ${rig.padEnd(18)} ${r.how.padEnd(7)} ${c.t.toFixed(0).padStart(4)}s heat ${c.top} near ${(100 * s.near / Math.max(1, s.run)).toFixed(0)}% first ${s.first === null ? "never" : s.first.toFixed(0) + "s"} stopped ${(100 * s.slow / Math.max(1, s.cop)).toFixed(0)}% ms ${(s.ms / s.sims).toFixed(2)} ` + "bars " + c.bars + " " + Math.round(c.take / 1000) + "k load " + s.load.toFixed(0) + " " + JSON.stringify(s.ev));
     ok(s.ev.alarm >= 1, at + ": the stand-in gets something on board"); ok(s.slow / Math.max(1, s.cop) < 0.3, at + ": the police keep moving"); ok(c.cops.every(q => q.veh.p.every(Number.isFinite)), at + ": every police car is somewhere"); ok(c.cops.filter(q => !q.out).length <= 8 && c.cops.length <= 14, at + ": never a crowd of them (" + c.cops.length + ")"); c.dispose(); ok(s.ms / s.sims < 3, at + ": a step of it costs little"); ok(!c.over || (c.state === "away") === (c.result().gold > 0), at + ": the gold is yours only if you got away"); }
     ok(met > 0 || N < 2, id + " " + lv + " " + rig + ": the police get near you"); }

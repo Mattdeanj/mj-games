@@ -1813,6 +1813,20 @@ The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in 
 
 Checks: `node tests/heist-moments.mjs` (rules of all four, no browser), `node tests/heist-inside.mjs` (two players, the friend inside), and both are tried by tap in `tests/heist-ui.mjs`. Not tried: a real phone, real people, the sounds by ear, the Crew key on a controller.
 
+**Quiet or loud** (owner, 2027-01-01, on the idea: "I'm fine with all that"; `WAYS` and `waySaid` in `js/heist-jobs.js`, `plan.way`). Two keys on
+the planning table, under "Way in". Quiet: two bags or crates leave without a sound (one piece at the museum; never more than four with a good inside man
+on top), and each takes 1.25 times as long. The truck is not rammed: stay within 11 m behind it for about eight seconds and the crew picks the lock; a
+knock makes it a chase. Loud: each takes 0.6 times as long, the truck's doors start 30% gone, the prison's passengers run light or no light, the inside
+job is one thing shorter (nobody minds the bell), and the heat starts a level higher. Without `way` (the tests) it is as it was before there was a choice.
+In a room the host's choice goes along with the way in.
+
+**Things go wrong** (`js/heist-trouble.js`; the owner wanted this, "except for the rival crew. I don't want a rival crew showing up"). At most one a job,
+14 to 40 seconds after the alarm, in 35, 55 or 70% of them by level, never with Kid controls. It changes where you drive, not what you have on board:
+police at your safe house, so another one at least 350 m off is ready; whoever minds the second rig has moved it; or a water main bursts on the way out,
+75 to 260 m ahead, which slows whatever drives through it, throws it up in the middle, and sends the police round for 70 seconds. (A bridge that goes up was the first idea:
+none of the four cities has one with traffic on it.) The driver's game decides, friends are told (`M.thing` 6 and 7). Checks: `tests/heist-moments.mjs`,
+`tests/heist-online.mjs`; `TROUBLE=water WAY=loud node tests/heist.mjs` for whole chases.
+
 **A new city for the heists.** Build the map first ("Cities"), then:
 
 1. One line in `CITIES` (`js/heist-cities.js`): name, its room's id (a free `k` number from k99 down, no map has it: k99 derby, k98 Hunted, k97 Salt Lake City, k96 Boston, k95 New York, k94 Los Angeles), the made-up police department, a few words on its streets. The job board, the planning table, the posters, friends' rooms, Cruise and Race in "More", the street signs and which menu the map is in all follow. Don't add it to `MAPS`.
