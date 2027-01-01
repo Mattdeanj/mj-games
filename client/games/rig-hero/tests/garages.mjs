@@ -15,7 +15,7 @@ async function visit(quality) {
     await page.evaluate(p => __rh.goTo(p), place); await page.locator('.spot[data-id="garage"]').evaluate(k => k.click()); await stands(place, "ford-bronco");
     assert.equal(await page.locator(".rig-grid .card-pick").count(), all, place + " has every rig"); assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".lot-tab")).color !== ""), true);
     for (const id of ["excavator", "apache", "ford-bronco"]) { await page.locator('.rig-grid .card-pick[data-id="' + id + '"]').evaluate(k => k.click()); await stands(place, id); assert.equal(await page.evaluate(() => __rh.shopView.shop.inYard || false), id !== "ford-bronco", place + ": " + id); }
-    await page.getByText("Mods and gear", { exact: true }).evaluate(k => k.click()); await page.waitForFunction(() => { const i = __rh.shopView.info(); return i.at === "rig" && !i.busy; }); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/" + quality + "-" + place + ".png" });
+    await page.getByRole("button", { name: "Mods", exact: true }).evaluate(k => k.click()); await page.waitForFunction(() => { const i = __rh.shopView.info(); return i.at === "rig" && !i.busy; }); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/" + quality + "-" + place + ".png" });
   }
   if (quality !== "low") {      // (Low keeps no garage between visits)
     const count = []; await page.evaluate(() => { __rh.goTo("crawl"); });
