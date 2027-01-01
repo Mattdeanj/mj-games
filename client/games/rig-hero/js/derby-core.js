@@ -51,13 +51,17 @@ export const WEAPONS = {
   smash: { name: "Bucket", dmg: 30, tire: 30, wait: 0, steel: true },
   crush: { name: "Bucket", dmg: 20, tire: 10, wait: 0, steel: true },
   thrown: { name: "Thrown", dmg: 16, tire: 12, wait: 0, steel: true },
+  // Kestrel's hands (js/sling-combat.js). Steel too: a fist, a panel torn off, a rig swung round and let go.
+  fist: { name: "Punch", dmg: 66, tire: 30, wait: 0, steel: true },
+  rip: { name: "Torn off", dmg: 12, tire: 60, wait: 0, steel: true },
+  toss: { name: "Thrown", dmg: 6, tire: 4, wait: 0, steel: true },
   // teeth, tails and feet (js/beasts.js): steel too, as far as the Weapons switch goes
   bite: { name: "Teeth", dmg: 30, tire: 34, wait: 0, steel: true, pierce: 0.55 },
   tail: { name: "Tail", dmg: 17, tire: 14, wait: 0, steel: true, pierce: 0.6 },
   stomp: { name: "Foot", dmg: 26, tire: 50, wait: 0, steel: true, pierce: 0.6 },
   claw: { name: "Claws", dmg: 16, tire: 30, wait: 0, steel: true, pierce: 0.5 },
   roll: { name: "Death roll", dmg: 8, tire: 45, wait: 0, steel: true, pierce: 0.5 },
-  toss: { name: "Tusks", dmg: 24, tire: 12, wait: 0, steel: true, pierce: 0.55 },
+  tusk: { name: "Tusks", dmg: 24, tire: 12, wait: 0, steel: true, pierce: 0.55 },
   chin: { name: "Chin gun", dmg: 1.1, tire: 2.6, wait: 0, pierce: 0.4 },
   hydra: { name: "Rockets", dmg: 5, tire: 9, wait: 0, reach: 3.2, pierce: 0.15 }
 };
@@ -96,6 +100,9 @@ const WHEEL_NEAR = 0.75;     // metres from a hub within which a crash reaches t
 // An animal: the share of a hit it feels, in the body, on the shins (which step over and give), and from a round, teeth or a blast; and how long a leg stays lame, s. (Mine: set by tests/derby-sim.mjs.)
 const BODY = 0.34, SHINS = 0.2, WOUND = 0.45, LAME = 7;
 const CLEAR = 1.4;           // seconds
+const RIP_OPEN = 55;         // what a panel torn off takes from the side it covered: the next punch there goes deeper
+const FLUNG = 2.2;           // seconds for which what a thrown rig does, and what is done to it, is the thrower's doing
+const thrower = D => D && D.slung && D.v.time < D.flung ? D.slung : null;
 const WORN = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated"];      // what ends a rig, and not its driver's heat, if there is another to ride on with (`spare`)
 
 export class Damage {
@@ -114,7 +121,7 @@ export class Damage {
     this.side = { ...SIDE_HP }; this.engine = 100; this.gearbox = 100; this.rad = 100; this.arms = 100; this.steer = 0; this.heat = 0;
     this.wheels = [100, 100, 100, 100]; this.parts = Object.fromEntries(PARTS.map(p => [p.id, 100])); this.bias = 0; this.brake = 1;
     this.nextImpact = -Infinity; this.lame = [0, 0, 0, 0];
-    this.dead = this.bail = ""; this.last = null; this.lastAt = -99; this.cut = 1; this.armsOut = false; const v = this.v, was = this.locks;
+    this.slung = null; this.flung = 0; this.dead = this.bail = ""; this.last = null; this.lastAt = -99; this.cut = 1; this.armsOut = false; const v = this.v, was = this.locks;
     v.tq = this.tq0; v.power = this.power0; v.brakeN = this.brake0; for (const w of v.wheels) w.flat = w.gone = false; if (v.tracks && v.tracks.thrown) v.tracks.thrown.fill(false); if (was) { v.rearLock = was[0]; v.frontLock = was[1]; this.locks = null; }
   }
   // 0 to 100: how close it still is to running as it did.
@@ -138,6 +145,8 @@ export class Damage {
   // Something lands on it. h: { dmg (before armor), at: [x, y, z] in the rig's axes from its centre, dir: the way it was going, same axes, kind, by: whose doing, tire }
   // Returns what got through the armor.
   take(h, t = 0) {
+    const his = thrower(h.by) || ((h.kind === "ram" || h.kind === "wall") && thrower(this)); if (his && his !== h.by) h = { ...h, by: his };
+    if (h.kind === "rip") return this.rip(h, t); if (h.kind === "toss") { this.slung = h.by; this.flung = this.v.time + FLUNG; }
     const v = this.v, shrug = h.pierce && this.shrug > 1 ? 1 + (this.shrug - 1) * h.pierce : this.shrug, d = h.dmg / shrug * (v.tool ? v.tool.guard(h.at, h.dir, h.kind) : 1); if (!(d > 0) || this.bail || t < this.safe) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
     if (this.rig.slinger) {
       // One health pool in the existing network health slot. A bumper and
@@ -186,6 +195,17 @@ export class Damage {
     if (this.engine <= 0) this.kill("Engine dead"); else if (this.gearbox <= 0) this.kill("Gearbox dead");
     if (h.by && h.by !== this) { h.by.given += d; h.by.best = Math.max(h.by.best, d); }
     return d;
+  }
+  // Somebody on the roof tears off what is nearest the way they look (h.at, from the middle out): a panel, or behind it a wheel, which takes two pulls.
+  rip(h, t = 0) {
+    if (this.rig.slinger || this.bail || this.dead || t < this.safe) return 0; const v = this.v, L = v.L / 2, W = v.rig.w / 2, l = Math.hypot(h.at[0], h.at[2]) || 1, x = h.at[0] / l, z = h.at[2] / l; let best = null, top = -9;
+    const offer = (at, less, it) => { const k = (at[0] * x + at[1] * z) / (Math.hypot(at[0], at[1]) || 1) - less; if (k > top) { top = k; best = it; } };
+    if (!this.rig.pod) for (const p of PARTS) if (this.parts[p.id] > 0) offer([p.at[0], p.at[2]], 0, p);
+    for (let i = 0; i < 4; i++) if (this.wheels[i] > 0) offer([Math.sign(v.wheels[i].lx), Math.sign(v.wheels[i].lz)], 0.3, i);
+    if (best == null) return 0; const out = [x, 0.4, z], d = WEAPONS.rip.dmg; if (h.by && h.by !== this) { this.last = h.by; this.lastAt = t; h.by.given += d; h.by.best = Math.max(h.by.best, d); } this.taken += d;
+    if (typeof best === "number") this.wheel(best, this.tracks ? 34 : h.tire || WEAPONS.rip.tire, { dir: out });
+    else { const side = Math.abs(best.at[0]) > 0.5 ? best.at[0] < 0 ? "left" : "right" : best.at[2] < 0 ? "front" : "rear"; this.parts[best.id] = 0; this.side[side] = Math.max(0, this.side[side] - RIP_OPEN); this.log.push({ t: "part", id: best.id, s: 2, dir: out, hard: 20 }, { t: "crush", at: [best.at[0] * W, 0, best.at[2] * L], dir: [-x, 0, -z], d: 2, kind: "rip", side, by: null }); }
+    this._apply(); return d;
   }
   // An animal has no engine to lose and no panels: one measure of how much it can take (kept where the engine is, which the room already passes round), and legs that go lame for a while.
   _flesh(h, d, side, crash) {
@@ -317,15 +337,15 @@ export function strike(cars, s, t) {
 // ---------------------------------------------------------------- the computer in a derby
 // What differs is the driver, not the rig. gas: the most throttle · aim: how far off (rad) it points · think: seconds between changes of
 // mind · pack: how many may be after the player at once · top: the speed it charges at, m/s · shoot: how often it uses a weapon it has, 0 to
-// 1 · wait: seconds before it wakes up at the start
+// 1 · wait: seconds before it wakes up at the start · shake: seconds before it notices somebody on its roof and tries to throw them off · saw: seconds it holds each lock while it does
 // The mistakes of an ordinary driver: see: how old what it acts on is, s · lead: how much of the other rig's own speed it allows for ·
 // weak: how often it goes for the engine end and not just the middle · tail: how beaten its nose must be before it turns round and uses its
 // tail (0: it never thinks of it) · nerve: how often it lifts off just before the hit · daze: seconds it sits there after one · man: how
 // much it would rather have the player than another rig · soft: how much of its charge it puts into the player · walls: how far ahead it sees the wall coming, s · miss: how far off its aimed guns are, metres
 export const DERBY_LEVELS = {
-  easy: { id: "easy", name: "Easy", gas: 0.85, aim: 0.26, think: 3.2, pack: 1, top: 13, shoot: 0.25, wait: 1.4, see: 0.45, lead: 0, weak: 0, tail: 0, nerve: 0.3, daze: 1.2, man: -3, soft: 0.5, walls: 0.35, miss: 2.6 },
-  medium: { id: "medium", name: "Medium", gas: 0.85, aim: 0.14, think: 1.8, pack: 1, top: 12, shoot: 0.5, wait: 0.6, see: 0.28, lead: 0.5, weak: 0.4, tail: 0.2, nerve: 0.15, daze: 0.7, man: -0.9, soft: 0.9, walls: 0.6, miss: 1.3 },
-  hard: { id: "hard", name: "Hard", gas: 1, aim: 0.04, think: 0.8, pack: 3, top: 16, shoot: 1, wait: 0, see: 0.08, lead: 1, weak: 1, tail: 0.45, nerve: 0, daze: 0, man: 0.6, soft: 1, walls: 0.75, miss: 0.2 }
+  easy: { id: "easy", name: "Easy", gas: 0.85, aim: 0.26, think: 3.2, pack: 1, top: 13, shoot: 0.25, wait: 1.4, see: 0.45, lead: 0, weak: 0, tail: 0, nerve: 0.3, daze: 1.2, man: -3, soft: 0.5, walls: 0.35, miss: 2.6, shake: 2.5, saw: 1.1 },
+  medium: { id: "medium", name: "Medium", gas: 0.85, aim: 0.14, think: 1.8, pack: 1, top: 12, shoot: 0.5, wait: 0.6, see: 0.28, lead: 0.5, weak: 0.4, tail: 0.2, nerve: 0.15, daze: 0.7, man: -0.9, soft: 0.9, walls: 0.6, miss: 1.3, shake: 1.2, saw: 0.75 },
+  hard: { id: "hard", name: "Hard", gas: 1, aim: 0.04, think: 0.8, pack: 3, top: 16, shoot: 1, wait: 0, see: 0.08, lead: 1, weak: 1, tail: 0.45, nerve: 0, daze: 0, man: 0.6, soft: 1, walls: 0.75, miss: 0.2, shake: 0.4, saw: 0.5 }
 };
 export class DerbyDriver {
   constructor(level, seed = 1) { this.L = DERBY_LEVELS[level] || DERBY_LEVELS.medium; this.seed = seed * 7919 % 2147483647 || 1; this.t = 0; this.next = 0; this.goal = null; this.back = 0; this.stuck = 0; this.err = 0; this.cool = this.L.wait + this.r() * 0.6; this.trig = 2 + this.r() * 4; this.spot = null; this.sinceHit = 0; }
@@ -347,6 +367,7 @@ export class DerbyDriver {
     const v = me.veh, L = this.L, D = me.dmg, mx = pit.cx || 0, mz = pit.cz || 0; this.t += dt; this.sinceHit += dt; const rest = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };
     if (D.dead) return rest; if ((this.cool -= dt) > 0) return rest;
     if (this.t > this.next || !this.goal || this.goal.gone || this.goal.dmg.dead) { this._pick(me, all); this.next = this.t + L.think * (0.7 + this.r() * 0.6); this.err = (this.r() - 0.5) * 2 * L.aim; this.weak = this.r() < L.weak; this.shy = this.r() < L.nerve * (this.goal && (this.goal.you || this.goal.man) ? 2 : 1); this.off = [(this.r() - 0.5) * 2 * L.miss, (this.r() - 0.5) * 2 * L.miss]; }
+    const on = this._rider(me, all); this.rode = on ? (this.rode || 0) + dt : 0; if (this.rode > L.shake) return this._shake(dt, me);
     const g = this.goal; if (!g) return rest;
     if (rotors(v)) return this._fly(dt, me, g, all, pit);
     const hd = v.heading(), fx = Math.sin(hd), fz = -Math.cos(hd), sp = v.fwdSpeed, T = g.veh, S = this._saw(g), dx0 = S[0] - v.p[0], dz0 = S[1] - v.p[2], dist = Math.hypot(dx0, dz0);
@@ -380,6 +401,14 @@ export class DerbyDriver {
       if (this.stuck > 0.9) { this.stuck = 0; this.away(0.9 + this.r() * 0.9); }
     }
     return { drive, brake, steer, reverse, handbrake: false };
+  }
+  // Is somebody standing on its roof (Kestrel), and how it throws them off: flat out, full lock one way and then the other, with a stab of the brakes.
+  _rider(me, all) { const v = me.veh; return all.some(c => { if (c === me || c.gone || !c.veh || !c.veh.rig.slinger || c.dmg.dead || mates(me, c)) return false; const S = c.veh.tracks; return S.ride === v || S.onRoof && Math.hypot(c.veh.p[0] - v.p[0], c.veh.p[2] - v.p[2]) < 1.2; }); }
+  _shake(dt, me) {
+    const v = me.veh; if ((this.swayT = (this.swayT || 0) - dt) <= 0) { this.sway = this.sway > 0 ? -1 : 1; this.swayT = this.L.saw * (0.8 + this.r() * 0.4); this.stab = this.r() < 0.3 ? 0.25 : 0; } this.stab -= dt; const s = this.sway;
+    if (rotors(v)) { const hd = v.heading(); return { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false, fly: { x: Math.cos(hd) * s, z: Math.sin(hd) * s, up: 0, face: hd + s } }; }
+    const jam = Math.abs(v.fwdSpeed) < 1 ? this.jam = (this.jam || 0) + dt : this.jam = Math.max(0, (this.jam || 0) - dt * 0.3), back = jam > 0.5; if (jam > 1.5) this.jam = 0;
+    if (this.stab > 0 && Math.abs(v.fwdSpeed) > 3) return { drive: 0, brake: 1, steer: s, reverse: false, handbrake: false }; return { drive: back ? -1 : 1, brake: 0, steer: s, reverse: back, handbrake: false };
   }
   // A bulldozer's blade and an excavator's bucket, once a step: the blade is carried where it stops a shell and still meets a body, the bucket takes hold of whoever
   // is in reach and throws them, or comes down on what is too heavy to lift.

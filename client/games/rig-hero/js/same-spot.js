@@ -12,16 +12,17 @@ const fresh = o => { const n = {}; for (const k of Object.keys(o)) { const q = o
 // Another rig held by this one, or a list of them (everybody near it, in a room or a race): theirs, and they point back at this one.
 const other = a => !!a && typeof a === "object" && (Array.isArray(a) ? a.some(other) : !!(a.rig && a.wheels && a.p));
 const skip = (k, a) => NOT.has(k) || other(a) || typeof a === "function" || SELF.has(k) && a && typeof a === "object" && !list(a);
+// leave, on a part: what it holds of the place it is in (Kestrel's buildings and webs). Each place builds its own, and they point round in circles.
 // A rig as it is at this moment, apart from the one that is driven: putting the old drive away lands a rig that flies and mends one that is broken.
 export function still(o) {
   if (!o || typeof o !== "object" || o instanceof Map || o instanceof Set) return o; if (ArrayBuffer.isView(o)) return o.slice(); if (Array.isArray(o)) return o.map(still);
-  const n = Object.create(Object.getPrototypeOf(o)); for (const k of Object.keys(o)) if (!skip(k, o[k])) n[k] = still(o[k]); return n;
+  const n = Object.create(Object.getPrototypeOf(o)); for (const k of Object.keys(o)) if (!skip(k, o[k]) && !(o.leave && o.leave.has(k))) n[k] = still(o[k]); return n;
 }
 // Everything that changes as `from` is driven, put into `to`: the same rig with the same gear, just built.
 export function copyState(from, to) {
   if (from === to) return;
   for (const k of Object.keys(from)) {
-    const a = from[k], b = to[k]; if (skip(k, a)) continue;
+    const a = from[k], b = to[k]; if (skip(k, a) || from.leave && from.leave.has(k)) continue;
     if (a === null || typeof a !== "object") { if (a !== undefined && (b === null || typeof b !== "object")) to[k] = a; else if (a === null) to[k] = null; continue; }
     if (list(a)) { if (!b) { if (!a.some(q => q && typeof q === "object")) to[k] = a.slice(); continue; } if (!list(b)) continue; if (!ArrayBuffer.isView(a) && a.some(q => q && typeof q === "object")) { if (a.length === b.length) a.forEach((q, i) => { if (q && b[i]) copyState(q, b[i]); }); } else { if (!ArrayBuffer.isView(b) && b.length !== a.length) b.length = a.length; for (let i = 0; i < a.length; i++) if (b[i] !== a[i]) b[i] = a[i]; } continue; }      // (only what differs is written: many of these are tables every rig shares)
     if (plain(a) && !b) { to[k] = fresh(a); continue; }      // (a rig in the air: how it is flying)
