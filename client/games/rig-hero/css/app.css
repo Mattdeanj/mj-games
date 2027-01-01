@@ -411,6 +411,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .ci-lab { font: 700 13px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
 .ci b { font: 700 34px/1 var(--display); color: var(--bone); grid-row: span 2; align-self: center; font-variant-numeric: tabular-nums; }
 .ci b.new { color: #ff7a66; }
+.rig-index b { color: var(--amber); font: 700 16px/1 var(--display); font-variant-numeric: tabular-nums; }
 .stat-note { font-size: 12.5px; line-height: 1.35; }
 .log-flex { color: var(--amber); }
 
