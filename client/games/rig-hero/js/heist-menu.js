@@ -14,9 +14,11 @@ import { sign } from "./heist-props.js";
 import { POLICE_LEVELS } from "./police.js";
 import { RIG, RIGS } from "./rigs.js";
 import { miles } from "./units.js";
+import { tinyTown } from "./model-city.js";
+import { openTable, vanDoors } from "./heist-table.js";
 
-const LEVEL_NOTE = { easy: "Few cars, slow to close in. They lose you quickly.", medium: "They work together and do not give up at the first corner.", hard: "Quick, rough and sharp-eyed. They start angry, and pay is best." };
-const fresh = () => 1 + Math.floor(Math.random() * 899999), key = H => H.city + ":" + H.job;
+export const LEVEL_NOTE = { easy: "Few cars, slow to close in. They lose you quickly.", medium: "They work together and do not give up at the first corner.", hard: "Quick, rough and sharp-eyed. They start angry, and pay is best." };
+export const fresh = () => 1 + Math.floor(Math.random() * 899999);
 
 // ---------------------------------------------------------------- what is kept
 export function heistSave(app) {
@@ -29,7 +31,7 @@ export function heistSave(app) {
 export function heistSetup(app) { const H = heistSave(app), back = app._heistBack || null; app._heistBack = null; return { level: H.level, cops: H.room === "cops", job: H.job, gadget: H.gadget, crew: H.crew.map(id => member(H, id)), plan: { ...H.plan, second: back && back.second || (H.plan.swap >= 0 ? H.plan.second : "") }, seed: H.seed, habits: H.habits, back }; }
 // Changing rigs in the middle of it: the city again with the other rig, and the job goes on where it was
 export function heistSwap(app, rig, back) { app._heistBack = back; app.mode = "chase"; app.drive(app.game.trailId, rig); }
-export function start(app) { const H = heistSave(app); app._heistBack = null; app.mode = "chase"; app.drive(H.city); }
+export function start(app) { const H = heistSave(app); app._heistBack = null; app.mode = "chase"; if (app.seat) return app.drive(H.city); vanDoors(() => app.drive(H.city)); }
 
 // ---------------------------------------------------------------- pieces
 const head = (app, title, sub, back) => { const b = el("div", "bar"); b.append(btn("Back", "key-small", back), el("h2", null, title), Object.assign(el("p", "sub", sub), { style: "flex-basis:100%;margin:0" })); return b; };
@@ -38,16 +40,21 @@ function choose(title, note, opts, cur, set, cls = "") {
   for (const [v, big, small] of opts) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", String(v === cur)); k.append(el("b", null, big), el("small", null, small)); k.onclick = () => set(v); keys.append(k); } h.append(el("h3", null, title), el("span", "sub", note)); row.append(h, keys); box.append(row); return box;
 }
 const again = (app, show) => { app.persist(); const y = app.menu.scrollTop, w = scrollY, f = document.activeElement, at = f && f.closest(".fit-keys"), name = at && at.getAttribute("aria-label"); show(); app.menu.scrollTop = y; scrollTo(0, w); if (name) { const q = [...app.menu.querySelectorAll('[role="radiogroup"]')].find(e => e.getAttribute("aria-label") === name), k = q && q.querySelector('[aria-checked="true"]'); if (k) k.focus({ preventScroll: true }); } };
-const into = app => { app._editOff(); app.state = "menu"; app._raceOnce = false; app.mode = "chase"; app._in("heist"); };
+export const into = app => { app._editOff(); app.state = "menu"; app._raceOnce = false; app.mode = "chase"; app._in("heist"); };
 const home = app => { app.mode = ""; app.home(); };
 const foot = (app, ...more) => { const f = el("div", "garage-foot"); f.append(...more, btn("Start the job", "key-amber", () => start(app))); return f; };
-const posterLine = b => b ? money(b.gold) + " on " + (POLICE_LEVELS[b.level] || POLICE_LEVELS.medium).name : "Nobody has done it yet";
+export const posterLine = b => b ? money(b.gold) + " on " + (POLICE_LEVELS[b.level] || POLICE_LEVELS.medium).name : "Nobody has done it yet";
+
+// ---------------------------------------------------------------- round the model (js/heist-table.js), or as plain lists once those were asked for
+export const jobs = (app, step) => heistSave(app).list ? jobScreen(app) : openTable(app, step);
+export const plan = app => heistSave(app).list ? planScreen(app) : openTable(app, "plan");
+const toTable = (app, step) => { const k = btn("Model", "key-small to-table", () => { heistSave(app).list = false; app.persist(); openTable(app, step); }); k.setAttribute("aria-label", "Show it on the model of the city"); return k; }, withTable = (bar, app, step) => { bar.querySelector("h2").after(toTable(app, step)); return bar; };
 
 // ---------------------------------------------------------------- the job board
 export function jobScreen(app) {
   into(app); const H = heistSave(app), show = () => jobScreen(app), cards = el("div", "job-cards"); cards.setAttribute("role", "radiogroup"); cards.setAttribute("aria-label", "The job");
   for (const j of Object.values(JOBS)) { const c = el("button", "job-card"), t = el("div", "txt"); c.type = "button"; c.dataset.id = j.id; c.setAttribute("role", "radio"); c.setAttribute("aria-checked", String(j.id === H.job)); t.append(el("b", null, j.name), el("i", null, j.small), el("span", null, j.note), el("em", null, "Up to " + money(mostOf(j.id, H.level)) + " · " + posterLine(H.best[H.city + ":" + j.id]))); c.append(icon(j.icon), t); c.onclick = () => { if (H.job !== j.id) { H.job = j.id; H.seed = fresh(); } again(app, show); const q = app.menu.querySelector('.job-card[data-id="' + j.id + '"]'); if (q) q.focus({ preventScroll: true }); }; cards.append(c); }
-  app.show(head(app, "Pick the job", "Get there, take what you can carry, and lose the police. Any rig goes.", () => home(app)), cards,
+  app.show(withTable(head(app, "Pick the job", "Get there, take what you can carry, and lose the police. Any rig goes.", () => home(app)), app, "town"), cards,
     choose("City", CITIES[H.city].name + ": " + CITIES[H.city].sub + ".", Object.entries(CITIES).map(([id, c]) => [id, c.name, c.short]), H.city, v => { if (v !== H.city) { H.city = v; H.seed = fresh(); } again(app, show); }),
     choose("Police", LEVEL_NOTE[H.level], Object.values(POLICE_LEVELS).map(l => [l.id, l.name, LEVEL_PAY[l.id] === 1 ? "the usual pay" : LEVEL_PAY[l.id] > 1 ? "+" + Math.round((LEVEL_PAY[l.id] - 1) * 100) + "% pay" : Math.round((1 - LEVEL_PAY[l.id]) * 100) + "% less pay"]), H.level, v => { H.level = v; again(app, show); }),
     foot(app, btn("Plan it", "", () => planScreen(app, () => jobScreen(app))))).classList.add("heist-screen");
@@ -55,22 +62,23 @@ export function jobScreen(app) {
 
 // ---------------------------------------------------------------- the planning table
 const towns = new Map(), HERE = new URL("../data/", import.meta.url);
-function town(id) { let p = towns.get(id); if (!p) { p = steadyJson(new URL(id + "/city.json", HERE).href).then(d => ({ d, roads: townRoads(d), sights: d.sights.map(s => ({ name: s[0], x: s[1], z: s[2] })) })); towns.set(id, p); p.catch(() => towns.delete(id)); } return p; }
-export const warmTown = app => { if (!(navigator.connection && navigator.connection.saveData)) town(heistSave(app).city).catch(() => {}); };
+export function town(id) { let p = towns.get(id); if (!p) { p = steadyJson(new URL(id + "/city.json", HERE).href).then(d => ({ d, roads: townRoads(d), sights: d.sights.map(s => ({ name: s[0], x: s[1], z: s[2] })) })); towns.set(id, p); p.catch(() => towns.delete(id)); } return p; }
+// the town's map fetched ahead while the hideout is up, and the model of it stood on the table there
+export const warmTown = app => { if (navigator.connection && navigator.connection.saveData) return; const id = heistSave(app).city, v = app.eventView; town(id).then(T => { if (!v || v.dead || app.eventView !== v || !v.set.model || v.shownTown === id) return; v.shownTown = id; const M = v.set.model; for (const c of M.children.splice(0)) { c.parent = null; c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } const m = tinyTown(T, 1.3); M.add(m.group); v.set.paper.scale.set(1.12, 1, 1.25); v.shade = v.dirty = true; }).catch(() => {}); };
 // the way between two places by the streets, for the dotted line
-function way(R, a, b) { const q = R.near(a.x, a.z); if (!q) return []; R.field(b.x, b.z, 4000); let k = R.D[q.e.a] < R.D[q.e.b] ? q.e.a : q.e.b; const P = [[a.x, a.z]]; for (let n = 0; n < 500 && k >= 0; n++) { P.push([R.x[k], R.z[k]]); k = R.to[k]; } P.push([b.x, b.z]); return P; }
+export function way(R, a, b) { const q = R.near(a.x, a.z); if (!q) return []; R.field(b.x, b.z, 4000); let k = R.D[q.e.a] < R.D[q.e.b] ? q.e.a : q.e.b; const P = [[a.x, a.z]]; for (let n = 0; n < 500 && k >= 0; n++) { P.push([R.x[k], R.z[k]]); k = R.to[k]; } P.push([b.x, b.z]); return P; }
 
 export function planScreen(app, back) {
-  into(app); const H = heistSave(app), P = H.plan, j = jobOf(H.job), goBack = back || (() => home(app)), at = app._planAt || "door", show = () => planScreen(app, back);
+  into(app); const H = heistSave(app), P = H.plan, j = jobOf(H.job), goBack = back || (() => home(app)), at = ["door", "exit", "swap"].includes(app._planAt) ? app._planAt : "door", show = () => planScreen(app, back);
   const map = el("div", "plan-map"), cv = el("canvas"), pins = el("div", "pins"), cap = el("p", "sub plan-say", "Rolling out the map…"); cv.setAttribute("aria-hidden", "true"); map.append(cv, pins);
   const tabs = choose("On the table", "Pick one here or on the map.", [["door", "Way in", DOORS[P.door].name], ["exit", "Getaway", "safe house " + "ABC"[P.exit]], ["swap", "Second rig", P.swap >= 0 && P.second ? RIG[P.second].name : "none"]], at, v => { app._planAt = v; again(app, show); }, "fit-plan");
   const opts = el("div", "plan-opts"), N = learned(H.habits), book = el("div", "panel notebook"); book.append(el("h3", null, QUILL + "'s notebook"), el("p", "sub", N.length ? "She has worked out that you like " + list(N.slice(0, 3).map(k => TRICKS[k].name)) + ". When the heat is up she will be ready for it, so try something else. What you stop doing, she forgets." : "Nothing about you in it yet. She writes down how you get away, and has an answer to what you do most."));
   const gad = choose("Gadget", GADGETS[H.gadget].note, Object.values(GADGETS).map(g => [g.id, g.id === "jammer" ? "Jammer" : g.name, g.small]), H.gadget, v => { H.gadget = v; again(app, show); }, "fit-many"), crew = seats(app, role => crewScreen(app, role, () => planScreen(app, back)));
-  app.show(head(app, "Planning table", j.name + ", " + CITIES[H.city].name + ".", goBack), (() => { const w = el("div", "plan"), side = el("div"); side.append(tabs, opts); w.append(map, side); return w; })(), cap, crew, gad, book, foot(app, btn("Change the job", "", () => jobScreen(app)))).classList.add("heist-screen");
+  app.show(withTable(head(app, "Planning table", j.name + ", " + CITIES[H.city].name + ".", goBack), app, "plan"), (() => { const w = el("div", "plan"), side = el("div"); side.append(tabs, opts); w.append(map, side); return w; })(), cap, crew, gad, book, foot(app, btn("Change the job", "", () => jobScreen(app)))).classList.add("heist-screen");
   town(H.city).then(T => { if (!map.isConnected) return; const L = layout(T.roads, T.sights, H.job, H.seed); draw(app, L, T, { map, cv, pins, cap, opts, at, H, P, again: () => again(app, show) }); }).catch(e => { console.error(e); cap.textContent = "The map did not load. You can still start the job."; });
 }
-const list = L => L.length < 2 ? L.join("") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1];
-const near = m => miles(m, { short: true }), far = P => { let d = 0; for (let i = 1; i < P.length; i++) d += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return d; };
+export const list = L => L.length < 2 ? L.join("") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1];
+export const near = m => miles(m, { short: true }), far = P => { let d = 0; for (let i = 1; i < P.length; i++) d += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return d; };
 
 function draw(app, L, T, { map, cv, pins, cap, opts, at, H, P, again }) {
   const R = T.roads, door = L.doors[P.door] || L.doors[0], exit = L.exits[P.exit] || L.exits[0], swap = P.swap >= 0 && P.second ? L.swaps[P.swap] : null, sets = { door: L.doors, exit: L.exits, swap: L.swaps }, all = [L.target, ...L.doors, ...L.exits, ...L.swaps];
@@ -92,13 +100,13 @@ function draw(app, L, T, { map, cv, pins, cap, opts, at, H, P, again }) {
 }
 // Pins that stand on top of each other are moved aside, and all of them stay on the map.
 function apart(pins, w, h) { const L = [...pins.children].map(e => ({ e, x: parseFloat(e.style.left), y: parseFloat(e.style.top), r: e.matches("button") ? 22 : 15 })); for (let n = 0; n < 30; n++) { for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x || 0.1, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.1, m = a.r + b.r; if (d < m) { const s = (m - d) / 2 / d; a.x -= dx * s; a.y -= dy * s; b.x += dx * s; b.y += dy * s; } } for (const q of L) { q.x = Math.max(q.r + 2, Math.min(w - q.r - 2, q.x)); q.y = Math.max(q.r + 2, Math.min(h - q.r - 2, q.y)); } } for (const q of L) { q.e.style.left = q.x.toFixed(1) + "px"; q.e.style.top = q.y.toFixed(1) + "px"; } }
-function secondRig(app, after) {
+export function secondRig(app, after) {
   const H = heistSave(app), g = el("div", "rally-cars second-rigs"); for (const r of RIGS) { if (r.off || r.id === app.save.rig) continue; const b = el("button", "rally-car"), im = el("img"); b.type = "button"; im.src = app.rigArt(r); im.alt = ""; im.loading = "lazy"; b.append(im, el("b", null, r.name)); b.onclick = () => { H.plan.second = r.id; app.persist(); app.closeSheet(); after(); }; g.append(b); }
   app.openSheet(el("h2", null, "The second rig"), el("p", "sub", "It waits under a tarp. Stop next to it while nobody sees you, and carry on in it. It comes set up as you left it in the Garage."), g, btn("Close", "", () => { if (!H.plan.second) H.plan.swap = -1; app.closeSheet(); after(); }));
 }
 
 // ---------------------------------------------------------------- the crew (js/heist-crew.js): four seats, eight jobs, and three people for each
-const IDS = Object.keys(PEOPLE), face = id => { const e = el("span", "face"), i = IDS.indexOf(id); e.style.backgroundPosition = (i % 6) * 20 + "% " + Math.floor(i / 6) * 100 / 3 + "%"; return e; }, cheap = n => n >= 1e6 ? "$" + (n / 1e6).toFixed(1).replace(".0", "") + "M" : "$" + Math.round(n / 1000) + "k", share = x => Math.round(x * 100) + "%";
+export const faceOf = id => IDS.indexOf(id); const IDS = Object.keys(PEOPLE); export const face = id => { const e = el("span", "face"), i = IDS.indexOf(id); e.style.backgroundPosition = (i % 6) * 20 + "% " + Math.floor(i / 6) * 100 / 3 + "%"; return e; }, cheap = n => n >= 1e6 ? "$" + (n / 1e6).toFixed(1).replace(".0", "") + "M" : "$" + Math.round(n / 1000) + "k", share = x => Math.round(x * 100) + "%";
 // The four seats, as they are taken. open(role): what a tap on one does.
 function seats(app, open, now) {
   const H = heistSave(app), box = el("div", "panel fit race-row crewbox"), row = el("div", "seats"), h = el("div", "crewhead"); h.append(el("h3", null, "Crew"), el("span", "sub", H.crew.length ? H.crew.length + " of " + SEATS_N + " seats · they take " + share(crewCut(H.crew)) : "Nobody yet. Four seats, and everyone wants a cut.")); box.append(h, row);
@@ -124,7 +132,7 @@ export function friendsScreen(app) {
 // ---------------------------------------------------------------- the wall: what you got away with, and what is still to do
 export function wallScreen(app) {
   into(app); const H = heistSave(app), wall = el("div", "posters");
-  for (const [c, C] of Object.entries(CITIES)) for (const j of Object.values(JOBS)) { const b = H.best[c + ":" + j.id], p = el("article", "poster" + (b ? "" : " blank")); p.append(el("h3", null, b ? "Wanted" : "Not yet"), icon(j.icon)); if (b) { const im = el("img"); im.src = app.rigArt(RIG[b.rig] || RIG[app.save.rig]); im.alt = app.rigName(b.rig); p.querySelector("svg").replaceWith(im); p.append(el("b", null, money(b.gold))); } p.append(el("span", null, j.name + ", " + C.name)); if (b) p.append(el("small", null, app.rigName(b.rig) + " · " + POLICE_LEVELS[b.level].name + " · heat " + b.heat + " · " + fmtTime(b.time))); else p.append(btn("Do this one", "key-small", () => { H.city = c; H.job = j.id; H.seed = fresh(); app.persist(); jobScreen(app); })); wall.append(p); }
+  for (const [c, C] of Object.entries(CITIES)) for (const j of Object.values(JOBS)) { const b = H.best[c + ":" + j.id], p = el("article", "poster" + (b ? "" : " blank")); p.append(el("h3", null, b ? "Wanted" : "Not yet"), icon(j.icon)); if (b) { const im = el("img"); im.src = app.rigArt(RIG[b.rig] || RIG[app.save.rig]); im.alt = app.rigName(b.rig); p.querySelector("svg").replaceWith(im); p.append(el("b", null, money(b.gold))); } p.append(el("span", null, j.name + ", " + C.name)); if (b) p.append(el("small", null, app.rigName(b.rig) + " · " + POLICE_LEVELS[b.level].name + " · heat " + b.heat + " · " + fmtTime(b.time))); else p.append(btn("Do this one", "key-small", () => { H.city = c; H.job = j.id; H.seed = fresh(); app.persist(); jobs(app, "job"); })); wall.append(p); }
   app.show(head(app, "Wanted", H.total ? money(cash(H)) + " in the hideout, from " + H.jobs + (H.jobs === 1 ? " job." : " jobs.") : "Your best escape from every job hangs here. Nothing yet.", () => home(app)), wall).classList.add("heist-screen");
 }
 
@@ -134,7 +142,7 @@ export function heistDone(app, r, wayBack) {
   if (top) H.best[k] = { gold: Math.round(R.gold), level: R.level, heat: R.heat, time: Math.round(r.time), rig: r.rig }; if (won) { if (counts) { H.total += Math.round(R.gold); H.jobs++; } H.habits = remember(H.habits, R.used); H.seed = fresh(); } const news = R.crew && R.crew.length && counts ? settle(H, R.crew, won) : null; app.persist(); const now = learned(H.habits).filter(q => !knew.includes(q)), j = jobOf(R.job);
   const dl = el("dl", "result"), row = (a, b, cls) => dl.append(el("dt", cls, a), el("dd", cls, b)); row(won ? "Yours" : "Lost", money(won ? R.gold : R.had), "total"); if (won && R.cond < 0.995) row("Condition", Math.round(R.cond * 100) + "%"); if (won && R.bonus) row("Safe house", "+" + Math.round(R.bonus * 100) + "%"); if (won && R.cut) row("The crew's cut", "-" + money(R.cut)); row("Carried off", R.bars + " " + (R.bars === 1 ? j.bag[0] : j.bag[1])); row("Time", fmtTime(r.time)); row("Highest heat", R.heat + " of 5"); if (R.wrecks) row("Police cars wrecked", String(R.wrecks)); if (was && !top) row("Your best here", money(was.gold));
   const say = won ? (top ? "Your best " + "on this job so far, in the " : "Away clean in the ") + app.rigName(r.rig) + "." + (counts ? "" : " Kid controls were on, so it is not counted.") : R.had ? "They boxed you in and took it all back. Keep moving, and leave while you still can." : "They boxed you in. Keep moving.", keys = el("div", "row");
-  keys.append(btn(won ? "Next job" : "Try again", "key-amber", () => { app.closeSheet(); if (won) { app.quit(); jobScreen(app); } else start(app); }), wayBack(btn("Back to the hideout", "", () => { app.closeSheet(); app.quit(); }), true));
+  keys.append(btn(won ? "Next job" : "Try again", "key-amber", () => { app.closeSheet(); if (won) { app.quit(); jobs(app); } else start(app); }), wayBack(btn("Back to the hideout", "", () => { app.closeSheet(); app.quit(); }), true));
   app.openSheet(el("p", "kicker", j.name + " · " + CITIES[r.trail].name + " · " + POLICE_LEVELS[R.level].name), el("h2", null, won ? "You got away" : "Busted"), el("p", "sub", say), ...(won && now.length ? [el("p", "sub quill", QUILL + " has written something down: " + list(now.map(q => TRICKS[q].name)) + ".")] : []), ...(news && (news.up.length || news.held.length || news.free.length) ? [crewNews(H, news)] : []), dl, keys);
 }
 // What the job did to the crew: who is better for it, who did not get out, and who is back

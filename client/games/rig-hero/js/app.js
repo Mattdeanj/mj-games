@@ -44,7 +44,7 @@ import { mend } from "./save.js";
 import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, POCKET, Trial, CALMED } from "./quality.js";
 import { drivable, openTrip } from "./trip.js";
 import { CITIES, HEISTS } from "./heist-cities.js";
-import { heistDone, heistSave, heistSetup, heistSwap, jobScreen } from "./heist-menu.js";
+import { heistDone, heistSave, heistSetup, heistSwap, jobs } from "./heist-menu.js";
 import { jobOf } from "./heist-jobs.js";
 import { HUNT_LEVELS } from "./hunted.js";
 import { openHome } from "./home.js";
@@ -268,7 +268,7 @@ class App {
     if (t && placeIn(this.catalog, t)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build(null, placeFor(t)).join(",")).split(",").filter(Boolean));
     this.home();
   }
-  show(...nodes) { this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "pit", "bill", "flat", "going", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
+  show(...nodes) { this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "pit", "bill", "flat", "going", "tabletop", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
   // A long screen scrolled down: its Back key and its name come along, on a slim bar at the top. They went off with the heading, and
   // on a phone held sideways that was a dozen swipes back up to leave (there is no browser back in the home-screen app).
   _stickBack(s) {
@@ -283,11 +283,11 @@ class App {
   _keep(name, v) { const was = this.kept[name]; this.kept[name] = null; if (was && was !== v) was.dispose(); if (this.keeps() && v.q === this.settings.quality && v.put()) this.kept[name] = v; else v.dispose(); }
   _take(name) { const v = this.kept[name]; this.kept[name] = null; if (v && (v.dead || v.lost || v.q !== this.settings.quality)) { v.dispose(); return null; } return v; }
   _putAway() {
-    const e = this.eventView; this.eventView = null; if (e) this._keep(e.place, e);
+    const e = this.eventView, m = this.tableView; this.eventView = this.tableView = null; if (e) this._keep(e.place, e); if (m) this._keep("model", m);      // (model: the heists' city on the table, js/model-city.js)
     const c = this.campView, t = this.tripView, s = this.shopView; this.campView = null; if (c) this._keep("camp", c);
     if (t && t.put && !t.dead && t.canvas.isConnected) { this.tripView = null; this._keep("camp", t); } if (s && !s.dead && s.canvas.isConnected) { this.shopView = null; this._keep("shop", s); }
   }
-  _letGo() { this._leaveCamp(); for (const k of Object.keys(this.kept)) { const v = this.kept[k]; this.kept[k] = null; if (v) v.dispose(); } if (this.tripView) { this.tripView.dispose(); this.tripView = null; } }
+  _letGo() { this._leaveCamp(); for (const k of Object.keys(this.kept)) { const v = this.kept[k]; this.kept[k] = null; if (v) v.dispose(); } if (this.tripView) { this.tripView.dispose(); this.tripView = null; } if (this.tableView) { this.tableView.dispose(); this.tableView = null; } }
   // The garage made ready out of sight, while the camp stands on the home screen.
   _shopReady() {
     if (!this.keeps() || document.hidden) return; const here = this.main.place, k = this.kept.shop, sized = (w, h) => ({ quality: this.settings.quality, clear: () => [0, 0, w, h], place: here }); if (k && k.place === here) return; try { const w = this.menu.clientWidth, h = this.menu.clientHeight, v = k || (this.kept.shop = new GarageView(null, sized(w, h))); v.dress(here); v.q = this.settings.quality; v.ahead(RIG[this.save.rig], this.build(), w, h).catch(e => console.warn("The garage was not made ready", e)); } catch (e) { this.kept.shop = null; }
@@ -314,7 +314,7 @@ class App {
     this._editOff();
     if (this.state) this.mode = ""; this.state = "menu";      // back at the home screen: a plain run again (a link with ?mode=jobs keeps it)
     this._viaGarage = this._viaRivals = this.cruise = this._gate = false; this._raceFrom = this.bout = null; document.body.dataset.place = this.place; if (this.place === "crawl") openHome(this, soon); else openEvent(this, this.place, soon);      // js/home.js, over the camp in js/camp.js; or js/menus.js, for racing and demolition
-    if (POCKET) for (const k of ["camp", "race", "derby", "heist"]) if (k !== (this.place === "crawl" ? "camp" : this.place) && this.kept[k]) { this.kept[k].dispose(); this.kept[k] = null; }      // a phone has room for one of these and the garage
+    if (POCKET) for (const k of ["camp", "race", "derby", "heist", "model"]) if (k !== (this.place === "crawl" ? "camp" : this.place) && !(k === "model" && this.place === "heist") && this.kept[k]) { this.kept[k].dispose(); this.kept[k] = null; }      // a phone has room for one of these and the garage
     this.menu.dataset.depth = 0;
     const early = window.RH_EARLY; if (early) { early.done(); this.loading.hidden = true; const b = early.tap && [...this.menu.querySelectorAll("button")].find(b => early.key(b) === early.tap); if (b) b.click(); }
   }
@@ -333,7 +333,7 @@ class App {
   heistSetup() { return heistSetup(this); }
   heistShare(n) { const H = heistSave(this); H.total += Math.round(n); H.jobs++; this.persist(); }      // your part of what a crew of friends got away with
   heistSwap(rig, back) { heistSwap(this, rig, back); }
-  heistScreen() { if (this.mode === "chase") jobScreen(this); else this.goTo("heist"); }
+  heistScreen() { if (this.mode === "chase") jobs(this); else this.goTo("heist"); }
 
   // ---------------------------------------------------------------- Hunted (js/hunted.js): how sharp the T-Rex is, and a friend to play it
   _huntSave() { const H = this.save.hunted = Object.assign({ level: "medium" }, this.save.hunted); if (!HUNT_LEVELS[H.level]) H.level = "medium"; if (!H.best || typeof H.best !== "object") H.best = {}; return H; }

@@ -8,7 +8,7 @@
 import { arenaOf, ARENAS, gameOf, GAMES } from "./derby-picks.js";
 import { DERBY_LEVELS } from "./derby-core.js";
 import { jobOf, JOBS, mostOf } from "./heist-jobs.js";
-import { friendsScreen, heistSave, jobScreen, planScreen, start, stash, wallScreen, warmTown } from "./heist-menu.js";
+import { friendsScreen, heistSave, jobs, plan, start, stash, wallScreen, warmTown } from "./heist-menu.js";
 import { CITIES, money } from "./heist.js";
 import { DOORS } from "./heist-ways.js";
 import { lootOf } from "./hideout-set.js";
@@ -59,7 +59,7 @@ function heists(app) {
   const S = app.save, H = heistSave(app), j = jobOf(H.job), best = H.best[H.city + ":" + H.job], n = Object.keys(H.best).length, towns = Object.entries(CITIES).filter(([id]) => app.catalog.trails.some(t => t.id === id && t.built)), to = (id, name) => ["free", name, "No police, no clock", () => { app.mode = ""; app.cruise = true; app.trip = null; app.drive(id); }], race = (id, name) => ["race", "Race " + name, "Through the streets against the others", () => { app.mode = "race"; app.trip = null; app.drive(id); }];
   return {
     drive: { art: app.trailSrc(app.catalog.trails.find(t => t.id === H.city)), kicker: best ? "Your best: " + money(best.gold) : "Up to " + money(mostOf(H.job, H.level)), name: j.name, sub: CITIES[H.city].name + " · " + POLICE_LEVELS[H.level].name.toLowerCase() + " · " + DOORS[H.plan.door].name.toLowerCase(), go: "Go", fn: () => start(app) },
-    spots: [["board", "Jobs", j.name, () => jobScreen(app)], ["plan", "Plan it", "Ways in, ways out, gadgets, crew", () => planScreen(app)], ["wanted", "Wanted", n ? n + " of " + Object.keys(CITIES).length * Object.keys(JOBS).length + " jobs done" : "Nobody knows you yet", () => wallScreen(app)], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("heist", () => app.home())],
+    spots: [["board", "Jobs", j.name, () => jobs(app)], ["plan", "Plan it", "Ways in, ways out, gadgets, crew", () => plan(app)], ["wanted", "Wanted", n ? n + " of " + Object.keys(CITIES).length * Object.keys(JOBS).length + " jobs done" : "Nobody knows you yet", () => wallScreen(app)], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("heist", () => app.home())],
       ["friends", "Friends", "One crew, or cops and robbers", () => friendsScreen(app)]],
     more: [...towns.map(([id, c]) => to(id, "Cruise " + c.name)), ...towns.map(([id, c]) => race(id, c.name))], moreName: "More to do in town"
   };
