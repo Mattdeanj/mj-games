@@ -11,6 +11,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { TripView } from "./trip-view.js";
+import { shrink } from "./easel.js";
 import { Vehicle } from "./physics.js";
 import { inPieces, shaders } from "./ready.js";
 import { Grime } from "./grime.js";
@@ -57,7 +58,7 @@ export class CampView extends TripView {
   // ---- between screens it is kept, still and off the page (App.show). False when there is nothing worth keeping.
   put() {
     if (this.dead || this.lost || !this.model || this.at === "camp" && !this.stood || this.move && this.move.garage && !this.move.over) return false; const from = this.at === "map" && this.camp && this.now && !this.move && this.canvas.isConnected ? { pos: this.cam.position.clone(), look: this.now.look.clone(), fov: this.cam.fov } : null;
-    this.left = from && { from, at: performance.now() }; this.away = true; cancelAnimationFrame(this.raf); clearTimeout(this._ct); clearTimeout(this._rt); this.canvas.remove(); this.canvas.classList.remove("dark"); this.move = null; this.landFor = this.lit = null; this._dropLand(); this._settle = 0; this._board = null;
+    this.left = from && { from, at: performance.now() }; this.away = true; cancelAnimationFrame(this.raf); clearTimeout(this._ct); clearTimeout(this._rt); this.canvas.remove(); this.w = this.h = 0; shrink(this.renderer); this.canvas.classList.remove("dark"); this.move = null; this.landFor = this.lit = null; this._dropLand(); this._settle = 0; this._board = null;
     this.onmarks = this.onpins = this.onframe = this.ontap = () => {}; if (this.at === "gone" || this.at === "land") this.at = this.camp ? "camp" : "map"; return true;
   }
   _up(host, clear) { this.away = false; this.host = host; this.clear = clear; host.append(this.canvas); this._free = ""; this.dirty = this.shade = true; this.last = performance.now(); this._was = 0; this.idle = 0; this.turn = this.tilt = 0; this.zoom = 1; cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this._frame); }

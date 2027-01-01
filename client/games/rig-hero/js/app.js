@@ -3,6 +3,7 @@ import { onWeak, steadyJson } from "./steady.js";
 import { AIR } from "./ranger.js";
 import { tilt } from "./kid-ui.js";
 import * as THREE from "../vendor/three.module.min.js";
+import { clearAway } from "./easel.js";
 import { GarageView } from "./garage-view.js";
 import { BEASTS } from "./beast-data.js";
 import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices, TREADS, TREAD_BY_ID, stockTread, TUNES, INDUCTIONS, IND_BY_ID, stockInd, fitsRig, TABS } from "./rigs.js";
@@ -278,7 +279,7 @@ class App {
     const c = this.campView, t = this.tripView, s = this.shopView; this.campView = null; if (c) this._keep("camp", c);
     if (t && t.put && !t.dead && t.canvas.isConnected) { this.tripView = null; this._keep("camp", t); } if (s && !s.dead && s.canvas.isConnected) { this.shopView = null; this._keep("shop", s); }
   }
-  _letGo() { this._leaveCamp(); for (const k of Object.keys(this.kept)) { const v = this.kept[k]; this.kept[k] = null; if (v) v.dispose(); } if (this.tripView) { this.tripView.dispose(); this.tripView = null; } }
+  _letGo() { this._leaveCamp(); for (const k of Object.keys(this.kept)) { const v = this.kept[k]; this.kept[k] = null; if (v) v.dispose(); } if (this.tripView) { this.tripView.dispose(); this.tripView = null; } clearAway(); }
   // The garage made ready out of sight, while the camp stands on the home screen.
   _shopReady() {
     if (!this.keeps() || document.hidden) return; const here = this.main.place, k = this.kept.shop, sized = (w, h) => ({ quality: this.settings.quality, clear: () => [0, 0, w, h], place: here }); if (k && k.place === here) return; try { const w = this.menu.clientWidth, h = this.menu.clientHeight, v = k || (this.kept.shop = new GarageView(null, sized(w, h))); v.dress(here); v.q = this.settings.quality; v.ahead(RIG[this.save.rig], this.build(), w, h).catch(e => console.warn("The garage was not made ready", e)); } catch (e) { this.kept.shop = null; }
