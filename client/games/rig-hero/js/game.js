@@ -232,6 +232,7 @@ export class Game {
     this.marks = new RockMarks(scene, world, this.view.pal.cls[1]);      // what the rig's metal leaves on the rock
     if (meta.city) this.city = new City(scene, world, await City.read(read, meta), this.settings.quality, this.sky);      // a city draws its own streets
     else if (meta.paved) this.track = new Track(scene, world, this.view);
+    if (this.city && this.city.rim.pools.length) this.view.sink(this.city.rim.pools.filter(p => p.open), this.city.data.water.y);      // the harbor runs on past the edge
     if (meta.paved && meta.paved.raceday) this.raceday = new (meta.paved.rally ? RallyDay : RaceDay)(scene, world, this.settings.quality);      // a hill climb on race day: the start arch, pits, crowd, hay bales, the finish
     if (meta.polar) this.polar = new Antarctica(this);      // the two stations, the flagged route, shelters and wildlife
     if (meta.paved && meta.paved.rally && this.settings.quality !== "low") this.farWoods = new FarWoods(scene, world, (x, z) => this.view._sat(x, z) ? this.view._tint : null, this.settings.quality);      // Finland's hills are woods to the horizon

@@ -5,6 +5,7 @@
 // The walk signals on the light masts run off the same clock as the lights. Nothing here is surveyed traffic.
 import * as THREE from "../vendor/three.module.min.js";
 import { touch } from "./contact.js";
+import { KEEP } from "./edge.js";
 import { ROOF, SIZE } from "./city-cars.js";
 
 const CAR = 4.8, GAP = 2.6, BRAKE = 3.2, STOP_BACK = 7.2;      // car length, bumper gap when queued, braking, car centre to the far side of a crossing
@@ -19,10 +20,11 @@ export class Traffic {
   constructor(city, Line, draw, paints) {
     this.city = city; this.R = rnd(90210); this.o = {}; this.last = null; this.wrecks = [];      // (wrecks: what weapons have left standing in the street, js/ruin.js)
     const D = city.data, kerb = this.kerb = D.left ? -1 : 1, who = D.town === "london" ? LONDON : MIX, slimPark = !!D.narrow, fast = D.narrow ? 7.5 : 11;
-    const nodes = this.nodes = new Map(), lanes = this.lanes = [];
+    const nodes = this.nodes = new Map(), lanes = this.lanes = [], cut = [];
     const node = (x, z) => { const k = x + "," + z; let n = nodes.get(k); if (!n) nodes.set(k, n = { x: x / 10, z: z / 10, inn: [], out: [], sig: false, n: 0 }); return n; };
     for (const st of D.streets) {
       if (st.w < 6 || st.q || st.x) continue;
+      if (city.edge && [0, st.p.length - 2].some(i => city.edge.depth(st.p[i] / 10, st.p[i + 1] / 10) < KEEP)) { for (const i of [0, st.p.length - 2]) cut.push(st.p[i] / 10 + "," + st.p[i + 1] / 10); continue; }      // (a street out of town is shut)
       const L = new Line(st.p), w = st.w, n = st.p.length, A = node(st.p[0], st.p[1]), B = node(st.p[n - 2], st.p[n - 1]);
       const ra = Math.min(st.a, L.len * 0.45), rb = Math.min(st.b, L.len * 0.45); if (L.len - ra - rb < 3) continue;
       // the room between the parked cars: one lane down the middle of it, or one each way
@@ -55,7 +57,9 @@ export class Traffic {
       A.links.push({ from: A, meet: new Map(), to: B, P, len, kind, node: nd, vmax: kind ? 4.5 : Math.min(A.vmax, B.vmax) * 0.85 });
     }
     for (const l of lanes) { this._at(l, (l.s0 + l.s1) / 2, a); l.mx = a.x; l.mz = a.z; l.axis = Math.abs(this._at(l, l.s1, a).tx) > Math.abs(a.tz) ? 1 : 0; }      // lights: set 0 hangs over the streets that run along z
-    this.live = lanes.filter(l => l.s1 - l.s0 > 14);
+    // nobody is sent where there is no way on: since the streets out of town are shut, a car at the last corner would stand there for good
+    const stuck = new Set(), lost = new Set(cut); if (city.edge) for (let more = true; more;) { more = false; for (const l of lanes) { if (stuck.has(l)) continue; const n = l.links.length; l.links = l.links.filter(k => !stuck.has(k.to)); if (!l.links.length && (n || lost.has(l.to.x + "," + l.to.z))) { stuck.add(l); more = true; } } }
+    this.live = lanes.filter(l => l.s1 - l.s0 > 14 && !stuck.has(l));
     // the cars: a fixed number, of every shape a street has
     const N = this.live.length ? (city.low ? 12 : 28) : 0, R = this.R; this.cars = []; this.draw = draw;
     for (let i = 0; i < N; i++) { const shape = who[i % who.length], paint = paints[Math.floor(R() * paints.length)]; this.cars.push({ i, shape, kind: SIZE[shape], ex: shape === "bus" ? 3.1 : 0, paint: FLEET[shape] || paint, roll: 0, brake: 0, on: false, lane: null, link: null, next: null, s: 0, v: 0, lock: null, still: 0, off: 0, wait: 0, x: 0, z: 0, tx: 1, tz: 0, hold: 0, ox: 0, oz: 0, yaw: 0, kx: 0, kz: 0, kw: 0 }); }

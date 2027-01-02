@@ -1817,6 +1817,18 @@ In the heist menu only. From Buckingham Palace to Tower Bridge, both banks of th
 - **The model city** (`js/model-city.js`) stands a long town on end on a phone; its camera may now go farther off than it used to.
 - **Checks**: `heist-layout`, `heist`, `stands-on`, `city-race` with `k25`; `heist-ui.mjs london`. Not tried on a real phone.
 
+### Where a city ends (`js/edge.js`, `js/city-edge.js`; owner, 2027-01-02: "I've ran to a barren desert on every heist map where the map ends. We need to make it so you can't leave the map")
+
+Four ideas were put to the owner, and the answer was yes to all of them. In all six cities, in every mode:
+
+- **The line** (`Edge`, js/edge.js) runs 2.5 m in from the edge of the detailed ground, all the way round. `City.collide` holds every rig to it: yours, the convoy's, rivals, the crew, the police. It depends on nothing that stands there, so no weapon opens it. On the ground it is a hard stop; more than 3 m up it is a wind that lets you go no faster outward than 1.1 times what is left, each second, from 55 m in. Paris is four boxes side by side (`shape` in js/heist-cities.js, the same numbers as `rows` in its meta.json).
+- **What stands there** (`CityEdge`, js/city-edge.js): each street out of town is shut by police (one or two cars, spikes 9 m in front), roadworks (narrow streets), a tunnel with its door down, or a raised bridge where there is water ahead. Real police cars are only drawn at the nearest four (Low: two). The spikes flatten tires in a chase only. Roadblocks stay 16 m clear of a city's own tour.
+- **The city goes on** (`grow`): rows of houses fill the gaps on the line, streets run on for 440 m (Low: 300) with houses along them, and plain blocks stand behind. Within 60 m they are ordinary buildings of that city, which weapons cannot take down; further out plain blocks. Flat far ground is town gray (js/terrain-view.js). Harbors and rivers run on where the land beyond is as low as the water (`TerrainView.sink` puts it under). All by rule and always the same; none of it is the real street plan.
+- **Flyers** get a "Turn back" call and a police helicopter in front of them, then the wind. No damage.
+- **Nobody else has a way out**: `townRoads` (the police, the jobs, the safe houses) and the traffic leave out every street that reaches within 16 m (`KEEP`) of the edge, and traffic is not sent down a street whose only way on is shut. The map (Q) takes no tap within 12 m.
+- Numbers, Medium: about 2 to 5% more triangles drawn; memory +24 MB in London (686 to 710), +38 MB in Los Angeles (521 to 559), counted by `tests/memory.mjs`. Not tried on a real phone.
+- **Checks**: `tests/city-edge.mjs [cities]` drives, flies and throws rigs at the edge all round each city, and looks at the police's roads, the traffic, the roadblocks and the helicopter ("City edge check passed."). Then `heist-layout`, `heist`, `stands-on`, `city-race`.
+
 ## The heists (`js/heist.js`, `js/heist-core.js`, `js/heist-jobs.js`, `js/heist-ways.js`, `js/heist-net.js`; owner, 2027-01-01: "I really like the idea of the heist. I could see it becoming its own menu if we're able to beef it up enough")
 
 The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in any rig. It grew out of the police chase (owner: "we should make that a CPU cop chase, right? ... I want to be able to be in any rig I want, not just a truck"), and he said "Go ahead and build all of those" to nine ideas: different jobs, a plan, a crew of friends, playing the police, greed, ways to escape, smarter police, getaway gadgets and the hideout itself. `app.mode` is `"chase"` and `game.heist` is there only in one. Places, people and jobs are made up.
