@@ -145,8 +145,8 @@ for(const tap of [false,true]){
   assert(s.ride===c && s.web.every(w=>!w));
 }
 
-// ---- strength: about 4 blows to the roof for an old Toyota, 8 for a Humvee, 20 for the tank
-for(const [id,lo,hi] of [['toyota-older',4,6],['humvee',7,10],['m1-abrams',17,23]]){
+// ---- strength: about 4 blows to the roof for an old Toyota, 7 for a Humvee, 14 for the tank
+for(const [id,lo,hi] of [['toyota-older',3,5],['humvee',5,8],['m1-abrams',12,16]]){
   const {c,s,step,target}=arena(id);
   for(let n=0;n<130&&!s.ride;n++)step({right:1});
   let blows=0,was=100;

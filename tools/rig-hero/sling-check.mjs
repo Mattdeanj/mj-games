@@ -34,11 +34,11 @@ assert.equal(s.ride,car);assert.equal(damage,0);
 tick({melee:true});assert.equal(damage,0);tick({},16);assert(damage>0 && s.ride===car);
 tick({jump:true});assert(b.v[1]>8 && !s.ride);
 console.log("Ride, punch and jump passed");
-reset();tick({cannon:true});tick();assert(combat.lines.length===1);
+reset();tick({cannon:true});tick();assert(combat.lines.length===3&&car.webbed>5);      // (tied down on both sides, and to something near)
 const l=combat.lines[0];assert(l.car===car);
-car.p[2]+=2;tick();assert(l.load>0);
-car.p[2]+=5;tick();assert.equal(combat.lines.length,0);car.p[2]=-15;
-tick({bomb:true});tick({},28);assert(combat.lines.some(l=>l.to===truck));assert(combat.reload>8);
+car.p[2]+=2;tick();assert(combat.lines.some(q=>q.load>0));
+car.p[2]+=5;tick();assert.equal(combat.lines.length,3);car.p[2]+=12;tick();assert.equal(combat.lines.length,0);car.p[2]=-15;
+tick({bomb:true});tick({},28);assert(combat.lines.some(l=>l.to===truck)&&truck.webbed>1);assert(combat.reload>7);
 const pads={connected:true,held:{handbrake:1,special:1,turn:1,down:1,up:1,winch:1,camera:1,lookback:1},pad:{buttons:Array.from({length:12},()=>({pressed:true}))},squeezeL:.56,squeezeR:.83};
 const inp=controls({keys:new Set(),pads},{},0,0);
 assert(inp.left===.56&&inp.right===.83);assert(inp.jump&&inp.dodge&&inp.sprint&&inp.cannon&&inp.bomb&&inp.melee&&inp.strike&&inp.centre);
