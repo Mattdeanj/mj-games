@@ -42,7 +42,7 @@ export function rider({ id, B, O, rest, hang, euler, hide, low }) {
   const of = (n, x, y, z, out) => out.set(x - R(n).x, y - R(n).y, z - R(n).z).applyQuaternion(O[n].quaternion).add(O[n].position);      // a point of the sculpted figure, where its bone is now
 
   // the reins, both to the left hand; the rope; the stars
-  const reins = [1, -1].map(() => { const k = new Cord(12, 0.0065, cow ? 0x4a2614 : 0xe2d5bc); hide.add(k.mesh); return k; }), via = [V3(), V3(), V3(), V3()], path = new THREE.CatmullRomCurve3(via, false, "centripetal"), BIT = [0.066, 1.492, -1.46], grip = V3(-0.085, 1.77, -0.305), held = V3(0.085, 1.77, -0.305);
+  const reins = [1, -1].map(() => { const k = new Cord(12, 0.0065, cow ? 0x4a2614 : 0x47251a); hide.add(k.mesh); return k; }), via = [V3(), V3(), V3(), V3()], path = new THREE.CatmullRomCurve3(via, false, "centripetal"), BIT = cow ? [.12804,1.62806,-1.47825] : [.10428,1.53247,-1.49598], grip = V3(-0.085, 1.77, -0.305), held = V3(0.085, 1.77, -0.305);
   const line = cow ? new Cord(20, 0.0095, 0xc7a468) : null, loop = cow ? new Cord(26, 0.0095, 0xc7a468, true) : null; if (cow) { hide.add(line.mesh, loop.mesh); line.mesh.visible = loop.mesh.visible = false; }
   const stars = cow ? null : new THREE.InstancedMesh(starShape(), new THREE.MeshStandardMaterial({ color: 0xffcf4a, emissive: 0xffb020, emissiveIntensity: 1.6, roughness: 0.3 }), 9); if (stars) { stars.frustumCulled = false; stars.visible = false; const M0 = new THREE.Matrix4().makeScale(0.001, 0.001, 0.001).setPosition(0, 1.2, 0); for (let i = 0; i < stars.count; i++) stars.setMatrixAt(i, M0); hide.add(stars); }
   const at = V3(), from = V3(), dummy = new THREE.Object3D(), tip = V3();
@@ -72,7 +72,7 @@ export function rider({ id, B, O, rest, hang, euler, hide, low }) {
     for (const s of ["R", "L"]) { const g = s === "R" ? 1 : -1, A0 = R("rArm" + s), h = s === "R" ? hR : hL; of("rBust", A0.x, A0.y, A0.z, at); a.copy(arm[s].ben).applyQuaternion(O.rBust.quaternion); if (s === "R" && act) { a.lerp(b.set(0.9, -0.35, 0.35).applyQuaternion(O.rBust.quaternion), 0.75); } reach(arm[s], at, h, from.copy(a)); const hand = O["rHand" + s]; hand.quaternion.copy(O["rFore" + s].quaternion); if (s === "R" && S.wrist) hand.quaternion.multiply(q.setFromAxisAngle(X, S.wrist)); if (cow && s === "R" && !act) hand.quaternion.slerp(q2.copy(O.rHip.quaternion), 0.4); }
 
     // ---- the reins: from the bit, past the neck, to the left hand
-    of("rHandL", grip.x, grip.y, grip.z, held); reins.forEach((C, i) => { const g = i ? -1 : 1; of("head", BIT[0] * g, BIT[1], BIT[2], via[0]); of("neck2", 0.118 * g, 1.6 - 0.02 * W.still, -0.98, via[1]); of("neck1", 0.125 * g, 1.64, -0.62, via[2]); via[2].y += 0.02; via[3].copy(held); for (let j = 0; j < C.n; j++) { path.getPoint(j / (C.n - 1), C.pts[j]); C.pts[j].y -= 0.05 * (1 - 0.6 * W.gal) * Math.sin(Math.PI * j / (C.n - 1)); } C.lay(); });
+    of("rHandL", grip.x, grip.y, grip.z, held); reins.forEach((C, i) => { const g = i ? -1 : 1; of("head", BIT[0] * g, BIT[1], BIT[2], via[0]); of("neck2", 0.149 * g, 1.6 - 0.02 * W.still, -0.98, via[1]); of("neck1", 0.125 * g, 1.64, -0.62, via[2]); via[2].y += 0.02; via[3].copy(held); for (let j = 0; j < C.n; j++) { path.getPoint(j / (C.n - 1), C.pts[j]); C.pts[j].y -= 0.05 * (1 - 0.6 * W.gal) * Math.sin(Math.PI * j / (C.n - 1)); } C.lay(); });
     if (cow) rope(W, u, M); else throwStars(W, u, M);
   }
 
