@@ -1,3 +1,4 @@
+import { portrait } from "./portrait.js";
 // Buzz Lightyear. Rest-space parts batched by material on the flight skeleton.
 import * as T from "../vendor/three.module.min.js";
 import {cycleLength} from "./sling.js";
@@ -28,11 +29,11 @@ export function buildRanger(v,low=false){
     put(name,geo.attributes.position.array,geo.attributes.normal.array,tone(c,n),I,bone);geo.dispose();
   }
   // Rings one above the other: [y, half width, half depth, x, z, share that follows the parent bone, colour]. flat: cut facets.
-  function rings(name,bone,c,rows,N=low?10:22,flat=false,turn=0){
+  function rings(name,bone,c,rows,N=low?10:22,flat=false,turn=0,rise=0){
     const P=[],C=[],M=[],I=[];
     for(let j=0;j<rows.length;j++){
       const [y,w,d,x=0,z=0,m=0,shade=c]=rows[j],q=new T.Color(shade);
-      for(let i=0;i<N;i++){const a=(i+turn)*2*PI/N;P.push(x+w*sin(a),y,z-d*cos(a));C.push(q.r,q.g,q.b);M.push(m);
+      for(let i=0;i<N;i++){const a=(i+turn)*2*PI/N;P.push(x+w*sin(a),y+rise*sin(a)**2,z-d*cos(a));C.push(q.r,q.g,q.b);M.push(m);
         if(j){const k=j*N+i,l=j*N+(i+1)%N;I.push(k-N,k,l,l,l-N,k-N);}}
     }
     let g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(P,3));g.setAttribute("color",new T.Float32BufferAttribute(C,3));g.setAttribute("m",new T.Float32BufferAttribute(M,1));g.setIndex(I);
@@ -44,7 +45,7 @@ export function buildRanger(v,low=false){
   const brick=(name,bone,c,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>part(name,bone,c,new T.BoxGeometry(w,h,d),x,y,z,rx,ry,rz);
   const rod=(name,bone,c,a,b,r0,r1,n=5)=>{const A=new V(...a),B=new V(...b),d=B.clone().sub(A),g=new T.CylinderGeometry(r1,r0,d.length(),n,1),e=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new V(0,1,0),d.normalize())),m=A.add(B).multiplyScalar(.5);part(name,bone,c,g,m.x,m.y,m.z,e.x,e.y,e.z);};
   // Molded plastic shell, flexible waist and nested collar
-  const white=0xfffaf0, green=0x8ddd32, purple=0x653296, ink=0x221b29, skin=0xffbd86, red=0xec1625;
+  const white=0xfffaf0, green=0x85d440, purple=0x652a98, ink=0x221b29, skin=0xffbd86, red=0xec1625;
   const orb=(b,c,...p)=>ball("hard",b,c,...p);
   const line=(b,c,a,z,r,t=r)=>rod("hard",b,c,a,z,r,t,low?5:9);
   const profile=(b,c,rows,x=0,z=0)=>rings("hard",b,c,rows.map(([y,w,d=w])=>[y,w,d,x,z]));
@@ -55,19 +56,24 @@ export function buildRanger(v,low=false){
   for(let i=0;i<5;i++)band(spine,i%2?0x17151f:0x39373c,0,1.055+.041*i,0,.193+i*.006,.158+i*.005,.026);
   profile(spine,white,[[1.17,.183,.152],[1.19,.24,.192],[1.28,.278,.22],[1.44,.31,.237],[1.54,.287,.215],[1.562,.24,.188],[1.568,0]]);
   for(const s of [-1,1])arc(spine,purple,12,t=>[s*.268*sin(.46+2.26*t),1.398-.166*sin(PI*t),-.216*cos(.46+2.26*t)],.031);
-  profile(spine,green,[[1.346,.01,.236],[1.36,.175,.237],[1.41,.253,.25],[1.493,.298,.242],[1.548,.283,.228],[1.571,.225,.205],[1.573,0]]);
+  // The yoke dips in the centre and sweeps up over the shoulder sockets.
+  rings("hard",spine,green,[[1.332,.258,.225],[1.341,.291,.247],[1.355,.3,.255],[1.476,.305,.252],[1.524,.295,.235],[1.556,.253,.219],[1.53,.214,.179]],low?16:36,false,0,.072);
+  for(const s of [-1,1]){
+    arc(spine,green,9,t=>[s*(.22+.053*sin(PI*t)),1.545+.044*sin(PI*t),-.109+.262*t],.026);
+    if(s>0)line(spine,0x49752d,[0,1.343,-.25],[0,1.427,-.257],.002);
+  }
   band(spine,STEEL,0,1.575,0,.256,.235,.018);
   band(spine,ink,0,1.59,0,.224,.208,.011);
   // Instrument panel and winged shield
   for(const [i,c] of [0xe52c31,0x149447,0x175dbf].entries()){
-    const x=.092+i*.042,z=-.239+.055*i/2;
+    const x=.092+i*.042,z=-.244+.041*i/2;
     orb(spine,ink,x,1.442,z,.023,.047,.023);
     orb(spine,c,x,1.443,z-.008,.019,.041,.022);
   }
-  orb(spine,ink,-.137,1.432,-.211,.042,.044,.021);
-  orb(spine,red,-.137,1.433,-.219,.036,.038,.023);
-  brick("hard",spine,ink,-.127,1.498,-.215,.126,.03,.01,0,.44);
-  brick("hard",spine,0xffd63b,-.129,1.498,-.22,.119,.022,.009,0,.44);
+  orb(spine,ink,-.137,1.432,-.225,.042,.044,.021);
+  orb(spine,red,-.137,1.433,-.234,.036,.038,.023);
+  brick("hard",spine,ink,-.127,1.498,-.226,.126,.03,.01,0,.44);
+  brick("hard",spine,0xffd63b,-.129,1.498,-.231,.119,.022,.009,0,.44);
   // A stamped nameplate. Batch the tiny glyphs with the shell, no font or decal requests.
   if(!low){
     const glyphs={L:"44447",I:"72227",G:"74557",H:"55755",T:"72222",Y:"55222",E:"74647",A:"25755",R:"65655"};
@@ -80,29 +86,18 @@ export function buildRanger(v,low=false){
       }
     }));
     const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
-    part("hard",spine,ink,g,-.132,1.497,-.226,0,.44);
+    part("hard",spine,ink,g,-.132,1.497,-.237,0,.44);
   }
-  brick("hard",spine,white,0,1.468,-.249,.135,.075,.009);
-  brick("hard",spine,0x47bbdb,0,1.468,-.255,.124,.066,.005);
-  for(const s of [-1,1])for(let i=0;i<3;i++)line(spine,white,[0,1.446+i*.01,-.26],[s*(.028+.012*i),1.46+i*.01,-.26],.004);
-  orb(spine,0x295381,0,1.464,-.264,.012,.012,.006);
+  brick("hard",spine,white,0,1.468,-.255,.135,.075,.009);
+  brick("hard",spine,0x47bbdb,0,1.468,-.261,.124,.066,.005);
+  for(const s of [-1,1])for(let i=0;i<3;i++)line(spine,white,[0,1.446+i*.01,-.266],[s*(.028+.012*i),1.46+i*.01,-.266],.004);
+  orb(spine,0x295381,0,1.464,-.27,.012,.012,.006);
   // Hood wraps the cheeks, with a separate tapered jaw and a cleft chin
-  orb(head,purple,0,1.764,.007,.157,.207,.163,low?14:32);
-  band(head,purple,0,1.633,0,.134,.133,.069);
-  rings("suit",head,skin,[[1.603,0,0,0,-.11],[1.615,.071,.05,0,-.113],[1.644,.112,.079,0,-.112],[1.698,.131,.092,0,-.102],[1.748,.13,.092,0,-.087],[1.79,.125,.074,0,-.085],[1.856,.119,.076,0,-.083],[1.905,.101,.064,0,-.077],[1.925,.06,.045,0,-.074],[1.926,0,0,0,-.074]],low?16:36);
-  for(const s of [-1,1]){
-    const x=s*.053;
-    orb(head,0xb46b46,x,1.824,-.153,.046,.042,.02);
-    orb(head,white,x,1.823,-.159,.041,.031,.022);
-    orb(head,0x165681,s*.047,1.823,-.18,.017,.018,.006);
-    orb(head,ink,s*.047,1.823,-.185,.011,.014,.004);
-    orb(head,white,s*.047+.004,1.83,-.189,.004,.005,.002,6);
-    arc(head,ink,8,t=>[s*(.01+.092*t),1.841+.025*t+.012*sin(PI*t),-.177+.042*t*t],.009);
-    orb(head,purple,s*.232,1.609,0,.026,.035,.036);
-  }
-  rings("suit",head,skin,[[1.747,0,0,0,-.175],[1.758,.036,.03,0,-.18],[1.77,.03,.032,0,-.181],[1.816,.014,.014,0,-.164],[1.833,0,0,0,-.15]]);
-  arc(head,0x7b3523,16,t=>{const x=t*2-1;return [.082*x,1.714+.018*x*x+.01*x,-.196+.024*x*x];},.004);
-  if(!low)arc(head,0xb46b49,22,t=>[.014*t*cos(11*t),1.659+.011*t*sin(11*t),-.195],.0015);
+  orb(head,purple,0,1.631,.003,.12,.114,.116);
+  orb(head,purple,0,1.763,-.007,.135,.168,.105,24);
+  const face=portrait("meridian",low);
+  put("suit",face.P,face.N,face.C.filter((_,i)=>i%4!==3),face.I,head);
+  for(const s of [-1,1])orb(spine,purple,s*.232,1.609,0,.026,.035,.036);
   part("visor",spine,white,new T.SphereGeometry(.264,low?20:44,low?14:30,0,PI*2,0,2.055),0,1.714,0);
   // Split backpack, turbine, paired thrusters and telescoping wings
   const bells=[];
@@ -135,6 +130,17 @@ export function buildRanger(v,low=false){
     const x=s*.33,L=s*.117,arm=joint(spine,x,.315),elbow=joint(arm,0,-ARM[0]),hand=joint(elbow,0,-ARM[1]),leg=joint(hip,L,0),knee=joint(leg,0,-LEG[0]),foot=joint(knee,0,-LEG[1]);
     orb(arm,ink,x,1.44,0,.112,.121,.122);
     orb(arm,STEEL,x+s*.038,1.44,0,.092,.108,.108);
+    if(!low){
+      for(const [off,r,c] of [[.13,.026,ink],[.134,.019,STEEL],[.138,.009,ink]])
+        drum("hard",arm,c,x+s*off,1.44,0,r,r,.005,14,0,0,PI/2,false);
+      band(arm,0xa3a2a2,x,1.211,0,.082,.082,.003);
+      band(leg,0xb8b5b3,L,.583,0,.077,.077,.003);
+      band(knee,0x52922c,L,.13,0,.121,.132,.004);
+      if(s>0)for(let i=0;i<10;i++){
+        const a=i*PI/5;
+        line(spine,ink,[.023*cos(a),1.375+.023*sin(a),.362],[.036*cos(a+.3),1.375+.036*sin(a+.3),.362],.002);
+      }
+    }
     profile(arm,white,[[1.173,.063],[1.21,.081],[1.34,.096],[1.397,.092],[1.403,.072]],x);
     orb(arm,ink,x,1.145,0,.072,.073,.074);
     orb(arm,STEEL,x+s*.009,1.145,0,.073,.064,.066);
@@ -183,7 +189,10 @@ export function buildRanger(v,low=false){
   mats.visor.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
       float edge = pow(1.0 - abs(dot(normal,normalize(vViewPosition))), 2.5);
-      diffuseColor.a = .065 + .54 * edge;
+      vec2 spot = (normal.xy - vec2(.39,.72)) * vec2(4.,15.);
+      float glint = exp(-dot(spot,spot));
+      diffuseColor.a = .065 + .54 * edge + .27 * glint;
+      outgoingLight += vec3(1.5) * glint;
       outgoingLight += vec3(.37,.53,.75) * edge;
       #include <opaque_fragment>`);
   };

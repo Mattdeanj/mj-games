@@ -199,7 +199,7 @@ export class Game {
     const [asset, img, asset2] = await Promise.all([rigP, meta.color ? picture(read(meta.color.file)).catch(() => null) : null, rig2P || (this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low", kit: this.kit }).catch(e => (console.error(e), null)) : null), ...jobs, this.hunted ? null : world.want(0)]);
     if (placeP) this.Place = (await placeP).Kingdom; if (at) await (meta.roam ? world.wantAt(at.veh.p[0], at.veh.p[2]) : world.want(at.s));
     progress(0.8, "Building the scene");
-    const q = this.q = this.settings.quality === "low" ? 0.6 : 1.25;
+    const lite = this.settings.quality === "lite", q = this.q = this.settings.quality === "low" ? 0.6 : lite ? 1 : 1.25;      // lite: a phone's Medium (js/quality.js)
     const canvas = this.app.canvas;
     const r = this.renderer = this.app.renderer;
     r.shadowMap.enabled = this.settings.quality !== "low"; r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -211,8 +211,8 @@ export class Game {
     if (this.settings.quality === "high") this.between = new Between();
     if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.sky || meta.biome, CALM, +this.app.params.get("clouds") || (POCKET ? 1024 : 2048));
     this._fall();
-    if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(4096); { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
-    if (this.settings.quality === "medium") { const near = { format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(4096, 4096, Object.assign(near, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm) and holding the same 16 bits (js/sun-cascade.js): 64 MB, not 128, and the shadows it draws are the same
+    if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(lite ? 2048 : 4096); { const sc = this.sky.sun.shadow.camera, w = lite ? 44 : 56; sc.left = sc.bottom = -w; sc.right = sc.top = w; sc.updateProjectionMatrix(); } }
+    if (lite || this.settings.quality === "medium") { const size = lite ? 2048 : 4096, near = { format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, m = this.sky.sun.shadow.map = new THREE.WebGLRenderTarget(size, size, Object.assign(near, { depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedShortType) })); m.texture.name = "Sun.shadowMap"; }      // as three makes it, but sorted by a 16-bit depth (steps of 5 mm) and holding the same 16 bits (js/sun-cascade.js): 64 MB, not 128, and the shadows it draws are the same
     NATURAL.value = this.settings.quality === "high" ? 1 : 0; r.toneMappingExposure = this.settings.quality === "high" ? 1.0 : 0.82;
     if (this.settings.quality === "high") { this.cascade = new SunCascade(scene, this.sky); this._bright(); }      // more sun and less sky than the other settings: the shade under things is drawn here, so it need not be faked
     this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0", this.settings.quality === "low", this.settings.quality === "high");
@@ -220,7 +220,7 @@ export class Game {
     this.pace = new Pace(this.app, this.settings.quality);      // holds the frame rate by drawing fewer pixels when it must
     this._groundLight();
     const wild = this.derbySetup ? this.wild = new THREE.Group() : scene; if (this.wild) scene.add(wild);      // (what grows and lies about, so that an arena in the open can put it away: js/derby-yard.js)
-    this.forest = new Forest(wild, world, q, this.settings.quality === "low", this.settings.quality === "high");
+    this.forest = new Forest(wild, world, lite ? 1.25 : q, this.settings.quality === "low", this.settings.quality === "high", lite);
     if (this.settings.quality !== "low" && this.app.params.get("reflect") !== "0") this.reflect = new Reflection(r);      // true reflections on water and wet ground: not on Low
     SHINE.on = this.settings.quality === "high" && this.app.params.get("reflect") !== "0"; if (SHINE.on) this.surround = new Surround(r);
     if (this.settings.quality !== "low") this.grass = new Grass(wild, world, this.forest, this.view);      // thick grass and undergrowth round the rig: not on Low
@@ -1529,7 +1529,7 @@ export class Game {
         fr.s.center.set(p.x, p.level, p.z); fr.s.radius = R;
         if (fr.f.intersectsSphere(fr.s)) { best = d; lvl = p.level; }
       }
-      if (lvl === null && ((W && W.rain) || this.world.surface(x, z) === MUD)) lvl = this.world.ground(x, z);
+      if (lvl === null && this.settings.quality !== "lite" && ((W && W.rain) || this.world.surface(x, z) === MUD)) lvl = this.world.ground(x, z);
       if (lvl === null) this.reflect.off(); else this.reflect.render(this.scene, this.camera, lvl, this.water.meshes);
     }
     if (this.surround) { this.surround.under(v, this.model.root); this.surround.update(this.scene, v.p, [this.model.root, this.parts.points || this.parts.mesh, this.markers.group || this.markers.line, ...this.grass.kinds.map(k => k.im)].filter(o => o && o.isObject3D), this.forest); }
