@@ -19,7 +19,7 @@ import { EventView } from "./event-view.js";
 import { openBill } from "./bill.js";
 import { stageOf } from "./bill-view.js";
 import { fmtTime } from "./hud.js";
-import { btn, el, place as labels, swipes, tabs, tile } from "./menu-parts.js";
+import { btn, el, menuOf, place as labels, swipes, tabs, tile } from "./menu-parts.js";
 import { canHost, PIT } from "./net.js";
 import { LEVELS } from "./race.js";
 import { lapsOn } from "./laps.js";
@@ -80,10 +80,12 @@ export const gameSheet = (app, after) => { const D = app._derbySave(); pickSheet
 
 function records(app) {
   const S = app.save, name = id => (app.catalog.trails.find(t => t.id === id) || { name: id }).name, dl = el("dl", "result"), row = (a, b, why) => { dl.append(el("dt", null, a), el("dd", null, b)); if (why) dl.append(el("dd", "why", why)); };
-  for (const [id, b] of Object.entries(S.raceBest || {})) row(name(id), nth(b.pos) + " of " + b.of, [LEVELS[b.level] && LEVELS[b.level].name, app.rigName(b.rig), b.time ? fmtTime(b.time) : ""].filter(Boolean).join(" · "));
+  // the best time round a track or up a hill: the strip and the stage keep their own, below
+  for (const t of app.catalog.trails) { const b = (S.best || {})[t.id]; if (b && b.time && menuOf(t.id) === "race" && !t.drag && !t.rally) row(name(t.id), fmtTime(b.time), ["Best time", app.rigName(b.rig)].join(" · ")); }
+  for (const [id, b] of Object.entries(S.raceBest || {})) row(name(id), nth(b.pos) + " of " + b.of, ["Best race", LEVELS[b.level] && LEVELS[b.level].name, app.rigName(b.rig), b.time ? fmtTime(b.time) : ""].filter(Boolean).join(" · "));
   for (const [k, b] of Object.entries(S.drag || {})) if (b && b.et) row("Drag strip", b.et.toFixed(2) + " s", dragKey(app, k) + Math.round(b.mph) + " mph");
   for (const [id, b] of Object.entries(S.rally || {})) { const q = b && (b.time || b.t || b.total); if (q) row(name(id), fmtStage(q), b.rig ? app.rigName(b.rig) : ""); }
-  app.openSheet(el("h2", null, "Records"), dl.children.length ? dl : el("p", "sub", "Nothing here yet. Win a race, or put a time on the drag strip or the rally stage, and it is written down."), btn("Close", "", () => app.closeSheet()));
+  app.openSheet(el("h2", null, "Records"), dl.children.length ? dl : el("p", "sub", "Nothing here yet. Race, or put a time on a track, the drag strip or the rally stage, and it is written down."), btn("Close", "", () => app.closeSheet()));
 }
 const dragKey = (app, k) => { const r = Object.keys(RIG).filter(id => k.includes(id)).sort((a, b) => b.length - a.length)[0]; return r ? app.rigName(r) + " · " : ""; };
 
