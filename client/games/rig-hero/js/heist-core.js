@@ -191,6 +191,7 @@ export class Cop {
 }
 
 // ---------------------------------------------------------------- the chase
+const HOME_S = 0.09;      // s of hiding for each meter to the safe house: the drive there at an easy 40 mph, corners and all, and a quarter on top
 export const LOST_S = 4, SPIKED_S = 14;
 const NEAR_M = 7.5, CHOP_S = 70, CHOP_OFF = 45, CHOP_UP = 42;
 export class Chase {
@@ -243,7 +244,16 @@ export class Chase {
   // heat levels start to rise. As you start to get away, the heat level decreases until it goes away"). Out of sight it goes down a light at a time.
   get level() { return Math.max(0, Math.min(5, this.state === "search" ? Math.ceil(this.heat - 1e-6) : Math.floor(this.heat))); }
   _hotter(k) { if (this.credit > 0 && k > 0) { const c = Math.min(k, this.credit); this.credit -= c; k -= c; } this.heat = clamp(this.heat + k, 1, this.L.most + 0.99); this.top = Math.max(this.top, this.level); }
-  _hide(k) { if (this.state !== "search") this.peak = Math.max(1, this.level); this.state = "search"; this.cool = k; this._fade(); }
+  // Seconds out of sight until it is over, all else being equal. With something on board it takes a good while, longer than the drive to the safe house
+  // (owner, 2027-01-02: "I always seem to wait out the police instead of go to the safe house, maybe we need to make the cooldown take longer"). With nothing on
+  // board there is no safe house to go to, and a child need not sit about: there it is the short time it always was, and sitting still helps.
+  get wait() { const L = this.L, long = this.bars > 0 && !this.safe, k = (this.town.hide || 1) * (0.72 + 0.14 * this.peak); return (long ? clamp(this._home() * HOME_S, L.wait * k, Math.max(L.wait * k, L.wait * 3)) : L.cool * k) / ((this.hiding && !long ? 1.5 : 1) * (1 + 0.35 * this.sk("lookout")) * (this.has("fake-plates") ? 1.25 : 1)); }
+  // how far it was to the nearest safe house, as the crow flies, when they lost you (and again if it turns out to be another one)
+  _home() { const W = this.ways, v = this.me(), E = W.exit; if (this._hm === undefined || this._hm.E !== E) this._hm = { E, d: Math.min(...[E, W.bolt].filter(Boolean).map(s => Math.hypot(s.x - v.p[0], s.z - v.p[2])), 1e5) % 1e5 }; return this._hm.d; }
+  get left() { return this.state === "search" ? Math.max(0, 1 - this.cool) * this.wait : 0; }
+  // how far round the place they last saw you they look: wider the longer it takes, so sitting still is no sure thing
+  get net() { return 50 + Math.min(130, this.searchT * 7) + (this.bars > 0 && !this.safe ? clamp((this.searchT - 20) * 5, 0, 240) : 0); }
+  _hide(k) { if (this.state !== "search") { this.peak = Math.max(1, this.level); this._hm = undefined; } this.state = "search"; this.cool = k; this._fade(); }
   _fade() { this.heat = this.peak * (1 - Math.min(1, this.cool)); }
   _found() { this.heat = Math.max(1, this.level); this.state = "chase"; this.cool = 0; }
   // How the inside job went, -1 to 1, once a job (js/heist-hands.js): most of the time it changes nothing. The same from a hand, a roll or a friend.
@@ -325,7 +335,7 @@ export class Chase {
     if ((this.fieldT -= dt) <= 0) { this.fieldT = this.state === "chase" ? 0.45 : 2; this.roads.field(this.known.x, this.known.z); }
     // nobody's car is given more than it has, but they drive to your pace: a little quicker than you have lately gone
     this.pace = clamp(Math.max(13, this.fast) * L.pace + (this.state === "chase" ? 4 : 0), 15, 72);
-    if (this.state === "search") { this.searchT += dt; const still = sp < 1.2 && !this.flying; this.hiding = still; this.cool += this.quill.tracing ? 0 : dt * (still ? 1.5 : 1) * (1 + 0.35 * this.sk("lookout")) * (this.has("fake-plates") ? 1.25 : 1) / (L.cool * (this.town.hide || 1) * (0.72 + 0.14 * this.peak)); this._fade(); this.seek = this.searchT < 6 ? "go" : "near"; if (this.cool >= 1) return this.bars ? this._end("away") : this._calm(); this._search(); if (this.cool < 0.85 && !(this.owed > 0)) this._ride(dt, x, z); }
+    if (this.state === "search") { this.searchT += dt; const still = sp < 1.2 && !this.flying; this.hiding = still; this.cool += this.quill.tracing ? 0 : dt / this.wait; this._fade(); this.seek = this.searchT < 6 ? "go" : "near"; if (this.cool >= 1) return this.bars ? this._end("away") : this._calm(); this._search(); if (this.cool < 0.85 && !(this.owed > 0)) this._ride(dt, x, z); }
     this._units(dt, x, z); this._slots(x, z); this._blocks(dt, x, z, sp, v); this._chopper(dt);
     // the arrest
     let n = 0; for (const c of this.cops) if (!c.out && !c.wreck && Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z) < NEAR_M + v.L / 2 - 2) n++; for (const q of this.posse()) if (Math.hypot(q.p[0] - x, q.p[2] - z) < NEAR_M + v.L / 2 - 1) n++; this.close = n;
@@ -337,10 +347,10 @@ export class Chase {
   _roster() { const H = HEAT[Math.max(1, this.level)]; let a = H.cars.slice(0, Math.max(1, Math.min(this.most, H.cars.length - (this.level > 1 ? this.L.fewer : 0)))); if (this.L.fewer && this.level >= 4) a = [...a.slice(0, -1), "heavy"]; for (let k = Math.floor((this.bars - 1) / 3) - this.L.fewer; k > 0 && a.length < this.most; k--) a.push("pursuit"); return a; }      // (and one more for every three things after the first)
   _callAll(t) { const n = this._roster().length; for (let i = 0; i < n; i++) this.calls.push(t + i * 2.2); }
   _units(dt, x, z) {
-    const R = this._roster(), live = this.cops.filter(c => !c.out), her = this.quill.car; if (her && !her.out && !her.wreck && R.length > 1) R.shift();      // (the detective comes in place of one of them)
+    const K = this.known, lost = this.state === "search", R = this._roster(), live = this.cops.filter(c => !c.out), her = this.quill.car; if (her && !her.out && !her.wreck && R.length > 1) R.shift();      // (the detective comes in place of one of them)
     for (let i = this.calls.length - 1; i >= 0; i--) this.calls[i] -= dt;
     // one that is out of it, or left far behind, goes home; its place is taken by another
-    for (const c of live) { const T = c.prey ? c.prey.known : null, d = T ? Math.hypot(c.veh.p[0] - T.x, c.veh.p[2] - T.z) : Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z); c.down = c.veh.upY < 0.35 ? c.down + dt : 0; if (c.down > 2.2 && !c.wreck) c.take(999, "roll"); if (c.wreck) { if (c.wreck > 8 && d > 70 || c.wreck > 30 && d > 25) c.out = true; } else if (d > (T ? 700 : 330) || d > 150 && this.state === "chase" && !c.sees && !T && (c.gone = (c.gone || 0) + dt) > 6) { c.out = true; c.gone = 0; } else if (d < 150) c.gone = 0; }
+    for (const c of live) { const T = c.prey ? c.prey.known : null, d = T ? Math.hypot(c.veh.p[0] - T.x, c.veh.p[2] - T.z) : Math.min(Math.hypot(c.veh.p[0] - x, c.veh.p[2] - z), lost ? Math.hypot(c.veh.p[0] - K.x, c.veh.p[2] - K.z) : 1e9); c.down = c.veh.upY < 0.35 ? c.down + dt : 0; if (c.down > 2.2 && !c.wreck) c.take(999, "roll"); if (c.wreck) { if (c.wreck > 8 && d > 70 || c.wreck > 30 && d > 25) c.out = true; } else if (d > (T ? 700 : lost ? 330 + this.net : 330) || d > 150 && this.state === "chase" && !c.sees && !T && (c.gone = (c.gone || 0) + dt) > 6) { c.out = true; c.gone = 0; } else if (d < 150) c.gone = 0; }
     const up = live.filter(c => !c.wreck && !c.out && c.kind !== "quill"); if (up.length + this.calls.length < R.length) this.calls.push(2 + this.R() * 3);
     if (this.jam > 0) return; if (up.length >= R.length) { this.calls = this.calls.filter(t => t > 0); return; } const k = this.calls.findIndex(t => t <= 0); if (k < 0) return;
     const have = {}; for (const c of up) have[c.kind] = (have[c.kind] || 0) + 1; const want = R.find(q => { if (have[q] > 0) { have[q]--; return false; } return true; }) || R[0];
@@ -349,10 +359,10 @@ export class Chase {
   hire(kind) { const c = new Cop(this, kind); this.cops.push(c); this.tell("unit", c); return c; }
   // Brings one in on a street some way off that you cannot see, already rolling.
   _send(c, x, z) {
-    const R = this.roads, E = R.edges, fresh = this.t < 25, n = fresh ? 60 : this.state === "chase" ? 90 : 120, far = (fresh ? 130 : 215) + (c.miss || 0) * 25, v = this.me(), sp = Math.hypot(v.v[0], v.v[2]);
-    const near = E.filter(e => { const d = Math.hypot(R.x[e.a] - x, R.z[e.a] - z); return d > n && d < far && e.w >= 6.5 && e.len >= 8 && R.D[e.a] < 340 + (c.miss || 0) * 40; }); c.miss = Math.min(12, (c.miss || 0) + 1); if (!near.length) return false;
+    const R = this.roads, E = R.edges, fresh = this.t < 25, n = fresh ? 60 : this.state === "chase" ? 90 : 120, far = (fresh ? 130 : 215) + (c.miss || 0) * 25, v = this.me(), sp = Math.hypot(v.v[0], v.v[2]), lost = this.state === "search", K = this.known;      // (while they look for you: round where they last saw you, not round you. Who is well away has the road to themselves)
+    const near = E.filter(e => { const d = Math.hypot(R.x[e.a] - x, R.z[e.a] - z); return d > n && (lost ? Math.hypot(R.x[e.a] - K.x, R.z[e.a] - K.z) : d) < far && e.w >= 6.5 && e.len >= 8 && R.D[e.a] < 340 + (c.miss || 0) * 40; }); c.miss = Math.min(12, (c.miss || 0) + 1); if (!near.length) return false;
     for (let i = 0; i < 40; i++) { const e = near[Math.floor(this.R() * near.length)], mx = (R.x[e.a] + R.x[e.b]) / 2, mz = (R.z[e.a] + R.z[e.b]) / 2, d = Math.hypot(mx - x, mz - z); if (d < n * 0.9) continue;
-      if (sp > 8 && i < 28 && ((mx - x) * v.v[0] + (mz - z) * v.v[2]) / (d * sp) < -0.2) continue;      // from ahead or the side, so that they can get to you at all
+      if (!lost && sp > 8 && i < 28 && ((mx - x) * v.v[0] + (mz - z) * v.v[2]) / (d * sp) < -0.2) continue;      // from ahead or the side, so that they can get to you at all
       if (!(c.miss > 4 && d > 170) && sees(this.city, mx, this.world.coarse(mx, mz) + 1.5, mz, x, v.p[1] + 1, z)) continue; if (this.cops.some(q => !q.out && Math.hypot(q.veh.p[0] - mx, q.veh.p[2] - mz) < 14)) continue;
       const to = R.D[e.a] < R.D[e.b] ? e.a : e.b, h = Math.atan2(R.x[to] - mx, -(R.z[to] - mz)), k = e.off, dx = (R.x[e.b] - R.x[e.a]) / e.len, dz = (R.z[e.b] - R.z[e.a]) / e.len; this.entry = 9; c.place(mx - dz * k, mz + dx * k, h); this.entry = 0; c.miss = 0; return true; }
     return false;
@@ -360,7 +370,7 @@ export class Chase {
   // Who takes which place round you: the nearest goes for the back corner, the next gets ahead, the rest the sides.
   _slots(x, z) { const a = this.cops.filter(c => !c.out && !c.wreck && !c.prey).sort((p, q) => Math.hypot(p.veh.p[0] - x, p.veh.p[2] - z) - Math.hypot(q.veh.p[0] - x, q.veh.p[2] - z)); if ((this._sl = (this._sl || 0) + 1) % 30 && a.every(c => c._sl)) return; a.forEach((c, i) => { c.slot = i; c._sl = true; }); }
   // Out of sight: to where you were, then round the streets near it, each its own way.
-  _search() { const K = this.known, R = this.roads; for (const c of this.cops) { if (c.out || c.wreck || c.goal) continue; if (this.searchT < 4 && !c.went) { c.goal = { x: K.x, z: K.z }; continue; } const far = 50 + Math.min(130, this.searchT * 7); for (let i = 0; i < 30; i++) { const e = R.edges[Math.floor(this.R() * R.edges.length)], x = R.x[e.a], z = R.z[e.a], d = Math.hypot(x - K.x, z - K.z); if (d < far && d > 15) { c.goal = { x, z }; break; } } } }
+  _search() { const K = this.known, R = this.roads; for (const c of this.cops) { if (c.out || c.wreck) continue; const v = c.veh.v, g = c.goal; if (Math.abs(v[0]) + Math.abs(v[2]) > 1) c.idle = this.t; if (g && (this.searchT > g.till || this.t - c.idle > 4)) { c.goal = null; c.idle = this.t; } /* (somewhere they cannot get to: another place) */ if (c.goal) continue; if (this.searchT < 4 && !c.went) { c.goal = { x: K.x, z: K.z, till: 14 }; continue; } const far = this.net; for (let i = 0; i < 30; i++) { const e = R.edges[Math.floor(this.R() * R.edges.length)], x = R.x[e.a], z = R.z[e.a], d = Math.hypot(x - K.x, z - K.z); if (d < far && d > 15) { c.goal = { x, z, till: this.searchT + 30 }; break; } } } }
   // Anything in the lane ahead of a police car: { f how far, side (+ right), w half its width, v its speed along }, the nearest.
   inWay(c, x, z, fx, fz, far) {
     let best = null; const take = (ox, oz, w, vx, vz) => { const dx = ox - x, dz = oz - z, f = dx * fx + dz * fz; if (f < 2 || f > far || best && f > best.f) return; const s = -dx * fz + dz * fx; if (Math.abs(s) > w + c.rig.w / 2 + 0.4) return; best = { f, side: s, w, v: vx * fx + vz * fz }; };
