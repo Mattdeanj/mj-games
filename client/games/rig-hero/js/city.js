@@ -18,6 +18,7 @@ import { Traffic } from "./city-traffic.js";
 import { LosAngeles } from "./city-la.js";
 import { Paris, lean } from "./city-paris.js";
 import { Moving, Parked, carPaint } from "./city-cars.js";
+import { CityEdge, grow } from "./city-edge.js";
 
 const WALL_BOUNCE = 0.12, WALL_RUB = 0.35;      // what a rig gets back from a wall, a post or a car, and how hard it scrapes along it
 const SLIM = 0.8;                    // how much of its width a rig needs in a gap that has it by both sides (Boston has an alley 3 m wide on its route)
@@ -208,11 +209,12 @@ export class City {
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
     world.walkY = (x, z) => this.walkY(x, z);
     const Own = { k22: NewYork, k24: Paris, k25: London }[world.meta.id]; if (Own) Own.ready(data);      // what one city has and no other
+    const plan = grow(data, world, this.low); this.edge = plan.edge; this.shut = plan.shut; this.lined = plan.lined;      // where the town ends (js/city-edge.js)
     if (this.high || ((data.made || data.skyline) && !this.low)) this.detail = new Streets(this, sky);      // (Los Angeles and New York have its fronts and street furniture on Medium too)
     this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide(); if (data.made) this.made = new LosAngeles(this, Line);      // a town with a file of its own for what only it has
     if (this.detail) { this.detail.furnish(Line); this.detail.seal(); this.people = new Pedestrians(this); }
     if (Own) this.own = new Own(this, Buf);
-    streetSigns(this, Line);
+    streetSigns(this, Line); this.rim = new CityEdge(this, plan);
     if (data.traffic) this.traffic = new Traffic(this, Line, ...this.carKit);
   }
 
@@ -248,7 +250,7 @@ export class City {
       const solid = !b.m || b.m < 2.5, blank = b.r === "obelisk" || (st === 6 && b.c % 3 === 0) ? 0 : b.o ? 2 : b.old ? 1.25 : 1;
       // an obelisk draws in as it rises
       const tp = b.r === "obelisk" ? 0.5 : 1, TX = i => cx + (X[i] - cx) * tp, TZ = i => cz + (Z[i] - cz) * tp;
-      let u = 0; const tier = this.data.rows && st === 1 ? 3.3 : FLOOR[st] || 3.7; B.h = eave - g1; const it = { b, mesh: B, v0: B.p.length / 3, g: gilt.p.length / 3, walls: [], X, Z, cx, cz, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), g1, base, top, eave, col, area: Math.abs(area) / 2 }; this.blocks.push(it); if (this.detail) this.detail.owner = this.blocks.length - 1;
+      let u = 0; const tier = this.data.rows && st === 1 ? 3.3 : FLOOR[st] || 3.7; B.h = eave - g1; const it = { b, mesh: B, v0: B.p.length / 3, g: gilt.p.length / 3, walls: [], X, Z, cx, cz, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), keep: !!b.e, g1, base, top, eave, col, area: Math.abs(area) / 2 }; this.blocks.push(it); if (this.detail) this.detail.owner = this.blocks.length - 1;
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < 0.05) continue;
         const nx = -dz / l * sign, nz = dx / l * sign;
@@ -344,7 +346,7 @@ export class City {
         const col = road ? (i / 2 % 2 ? [0.62, 0.17, 0.02] : [0.66, 0.65, 0.61]) : plain, nx = -(bz - az) / l * T, nz = (bx - ax) / l * T, y0 = w.k === "rail" && this.data.water ? this.data.water.y - 0.4 : Math.min(Y(ax, az), Y(bx, bz)) - 0.4, y1 = Math.max(Y(ax, az), Y(bx, bz)) + h, v0 = B.p.length / 3, walls = [];
         for (const sd of [-1, 1]) {
           const a = [ax + nx * sd, y0, az + nz * sd], b = [bx + nx * sd, y0, bz + nz * sd], c = [bx + nx * sd, y1, bz + nz * sd], d = [ax + nx * sd, y1, az + nz * sd];
-          if (!bare) B.quad(a, b, c, d, col, 5, 3, 0, [0, y0 - y1 + h], [l, y0 - y1 + h], [l, h], [0, h], nx * sd, 0, nz * sd);
+          if (!bare) B.quad(a, b, c, d, col, road ? STYLE_ROOF : 5, 3, 0, [0, y0 - y1 + h], [l, y0 - y1 + h], [l, h], [0, h], nx * sd, 0, nz * sd);
           walls.push({ ax: sd > 0 ? a[0] : b[0], az: sd > 0 ? a[2] : b[2], bx: sd > 0 ? b[0] : a[0], bz: sd > 0 ? b[2] : a[2], l, nx: nx * sd / T, nz: nz * sd / T, y0, y1 });
           if (sd > 0) this._seg(a[0], a[2], b[0], b[2], nx / T, nz / T, y1); else this._seg(b[0], b[2], a[0], a[2], -nx / T, -nz / T, y1);
         }
@@ -374,6 +376,7 @@ export class City {
     const kerb = new THREE.MeshStandardMaterial({ color: brick ? 0xa9a7a2 : 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
     // London and Paris: the kerb is a line of pale granite, seen from above as well as from the street
     const stone = !!(this.detail && (this.data.rows || this.data.town === "london")), EDGE = 0.3; if (stone) { kerb.color.setRGB(0.40, 0.395, 0.375); kerb.polygonOffset = true; kerb.polygonOffsetFactor = -5; kerb.polygonOffsetUnits = -6; kerb.onBeforeCompile = graniteKerb; }
+    this.pave = [mat, kerb, brick ? 1.05 : 3];      // (the streets past the edge have the same: js/city-edge.js)
     // (a made town's pavement comes in slabs: where two of them meet there is no kerb)
     const met = new Set(); if (this.data.made || this.data.slabs || this.data.rows) for (const w of this.data.walks) for (let o = w.o, i = 0, n = o.length; i < n; i += 2) met.add(o[i] + "," + o[i + 1] + "," + o[(i + 2) % n] + "," + o[(i + 3) % n]);
     const chunks = new Map(), bucket = (x, z) => { const k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = chunks.get(k); if (!c) chunks.set(k, c = { p: [], u: [], kp: [] }); return c; };
@@ -622,13 +625,13 @@ export class City {
     const Y = this.Y, o = {}, cars = [], near = this.data.left ? -1 : 1, full = this.data.left ? 0.3 : 0.42;      // (London: on the left, and fewer)
     // mostly white, black, gray and silver, as streets are; a red, a blue, a green or a sand one now and then
     const PAINT = [[0.72, 0.72, 0.71], [0.4, 0.42, 0.44], [0.025, 0.025, 0.028], [0.13, 0.14, 0.155], [0.7, 0.71, 0.72], [0.34, 0.03, 0.03], [0.045, 0.045, 0.05], [0.24, 0.25, 0.265], [0.03, 0.07, 0.17], [0.55, 0.56, 0.57], [0.08, 0.085, 0.095], [0.36, 0.33, 0.27], [0.74, 0.73, 0.69], [0.045, 0.1, 0.085], [0.18, 0.24, 0.31]];
-    for (const st of this.data.streets) {
-      if (st.q || st.x) continue; const slim = st.w < 12.5; if (slim && !(this.data.narrow && st.w >= 8.4)) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
+    for (const st of [...this.data.streets, ...this.lined]) {
+      if (st.q || st.x) continue; const slim = st.w < 12.5; if (slim && !((this.data.narrow || st.out) && st.w >= 8.4)) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
       for (const sd of st.o || slim ? [near] : [-1, 1]) for (let s = a; s + 6 < b; s += 6.3) {
         const h = Math.sin(st.p[0] * 0.129 + st.p[1] * 0.782 + s * 3.77 + sd) * 43758.5453, r = (h - Math.floor(h)) * (slim ? 0.7 : 1); if (r > full) continue;
         const kerb = Math.min(st.w / 2, st.c ? (sd > 0 ? st.c[1] : -st.c[0]) : 99); if (st.c && st.c[1] - st.c[0] < 5.3) continue;      // the real kerb, and room left to pass
-        if (this.data.left) { L.at(s + 2.6, sd * (kerb + 0.6), o); if (!Number.isFinite(this.walkY(o.x, o.z))) continue; }      // (a street mapped as several side by side has a kerb only at its outer edges)
-        L.at(s + 2.6, sd * (kerb - 1.15), o); if (this._onRoute(o.x, o.z)) continue;
+        if (this.data.left && !st.out) { L.at(s + 2.6, sd * (kerb + 0.6), o); if (!Number.isFinite(this.walkY(o.x, o.z))) continue; }      // (a street mapped as several side by side has a kerb only at its outer edges)
+        L.at(s + 2.6, sd * (kerb - 1.15), o); if (this._onRoute(o.x, o.z)) continue; { const d = this.edge.depth(o.x, o.z); if (d < 15 && (d > -6 || this.shut.has(st))) continue; }      // (room for the roadblocks)
         const r2 = r / full; cars.push({ x: o.x, y: Y(o.x, o.z), z: o.z, yaw: Math.atan2(-o.tx * sd * near, -o.tz * sd * near), r: r2, paint: PAINT[Math.floor(r2 * 97) % PAINT.length] });
         const two = [-1.25, 1.25].map(q => [o.x + o.tx * q, o.z + o.tz * q]); for (const q of two) this._dot(q[0], q[1], 0.95, Y(o.x, o.z) + 1.7); this.loose.push({ kind: "car", x: o.x, z: o.z, y: Y(o.x, o.z), r: 0.95, h: 1.55, dots: two, car: cars[cars.length - 1] });
       }
@@ -785,6 +788,7 @@ export class City {
       }
     }
     if (met && this.world && this.world.ruin) this.world.ruin.rammed(v, met, vx, vz);      // (a parked car, hit hard)
+    { const h = this.edge.hold(v, R, v.p[1] - v.cgH - this.Y(v.p[0], v.p[2]), WALL_BOUNCE, WALL_RUB); if (h > 0) { hit = Math.max(hit, h); v.rimmed = h; } }      // the end of town, for everyone
     if (this.traffic) { const car = this.traffic.meet(v, vx, vz); if (car > 1.5) v._hit((car - 1.5) * 3, "car"); }
     for (let k = -0.5, n = 0; k <= 0.5; k += 0.5, n += 2) { W[n] = v.p[0] - v.m[6] * v.L * k; W[n + 1] = v.p[2] - v.m[8] * v.L * k; } W[6] = this.t;
     if (hit > 1.5) v._hit((hit - 1.5) * 4, "wall");
@@ -867,6 +871,7 @@ export class City {
       for (const g of this.groves) { const d = Math.hypot(g.x - px, g.z - pz), near = !this.low && d < (g.on ? 150 : 130); if (near !== !!g.on) { g.on = near; for (const m of g.near) m.visible = near; for (const m of g.far) m.visible = !near; } } }
     if (this.made) this.made.step(dt, v.p);
     if (this.parked) this.parked.step(v.p[0], v.p[2]);
+    if (v.rimmed) { this.rim.struck(game, v.rimmed); v.rimmed = 0; } this.rim.step(game, dt);
     if (this.traffic) this.traffic.step(game, dt);
     this.t += dt; if ((this.t * 2 | 0) !== this._lt) { this._lt = this.t * 2 | 0; this._lights(); }
     // Off the tour and back on it somewhere else: pick the tour up from there.
@@ -883,7 +888,7 @@ export class City {
   dispose() { this.gone = true;
     this.people?.dispose();
     this.detail?.dispose();
-    if (this.map) this.map.dispose();
+    if (this.map) this.map.dispose(); if (this.rim) this.rim.dispose();
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     for (const m of this.mats) m.dispose(); for (const t of this.texs) t.dispose();
     this.group.removeFromParent();
