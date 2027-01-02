@@ -55,6 +55,7 @@ import { openBill } from "./bill.js";
 import { eventScreen } from "./events.js";
 import { keepLap } from "./laps.js";
 import { mapsOf, menuOf, tile } from "./menu-parts.js";
+import { Offline, canSave } from "./offline.js";
 
 // which part of the rig each row of mods is about (the bays of js/garage-view.js)
 const BAY_OF = { Tires: "tires", Lift: "lift", Regear: "axle", Suspension: "susp", Engine: "engine", Upgrades: "engine", Induction: "engine", "Tire type": "tires" };
@@ -320,6 +321,7 @@ class App {
   _bare() { if (window.RH_OPENING) window.RH_OPENING.end(); if (window.RH_EARLY) window.RH_EARLY.done(); this.menu.classList.remove("camp"); this.loading.hidden = true; this.menu.innerHTML = ""; }      // clear away the picture of the home screen shown while opening
   async boot() {
     const closed = this.seat ? null : await Box.open({ quality: this.settings.quality }); this.light = POCKET && !this.seat && Box.lately() > 0;
+    this.offline = !this.seat && canSave() ? new Offline(this) : null;      // (js/offline.js)
     try { this.catalog = await steadyJson(new URL("../data/catalog.json", import.meta.url)); }
     catch (e) { this._bare(); this.menu.append(el("p", "lede", "Couldn't load the trail list. Check your connection, then try again."), btn("Try again", "key-amber", () => location.reload())); return; }
     if (this.noGL) { this._bare(); this.menu.append(el("p", "lede", "This browser can't show 3D graphics (WebGL is off), so the game can't run here.")); return; }
@@ -333,6 +335,7 @@ class App {
     if (t && this.params.get("host") && placeIn(this.catalog, t)) { this.home(); this.onlineSheet("Opening a room…"); return this.hostRoom(t).catch(e => this.onlineSheet(e.message)); }
     if (t && placeIn(this.catalog, t)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build(null, placeFor(t)).join(",")).split(",").filter(Boolean));
     this.home(); if (closed) this._closedBefore(closed); if (this.sheet.hidden) this._noChip();
+    setTimeout(() => this.offline && this.offline.go(), 8000);      // what was picked to be saved goes on, once the menu is up
   }
   show(...nodes) { if (!this.seat) Box.doing("menu", PLACES[this.place], { quality: this.settings.quality }); this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "pit", "bill", "flat", "going", "tabletop", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
   // A long screen scrolled down: its Back key and its name come along, on a slim bar at the top. They went off with the heading, and
@@ -1056,7 +1059,7 @@ class App {
   }
   settingsSheet() {
     const camp = this.menu.classList.contains("camp"), was = this._campQ = camp && this._campQ || this.settings.quality;      // (kept over a visit to the Controller sheet)
-    this.openSheet(el("h2", null, "Settings"), ...(camp ? [btn("How to drive", "", () => { this.closeSheet(); this.how(); })] : []), ...this.settingsRows(), el("p", "sub", "Graphics changes apply to the next run."), btn("Done", "key-amber", () => { this._campQ = ""; this.closeSheet(); if (camp && was !== this.settings.quality) this.home(); }));      // the camp is drawn again as picked
+    this.openSheet(el("h2", null, "Settings"), ...(camp ? [btn("How to drive", "", () => { this.closeSheet(); this.how(); })] : []), ...(this.offline ? [btn("Play offline", "", () => this.offline.sheet(() => this.settingsSheet()))] : []), ...this.settingsRows(), el("p", "sub", "Graphics changes apply to the next run."), btn("Done", "key-amber", () => { this._campQ = ""; this.closeSheet(); if (camp && was !== this.settings.quality) this.home(); }));      // the camp is drawn again as picked
   }
   paused(on) {
     releaseAll();      // no pedal carries over a pause
@@ -1251,6 +1254,7 @@ class App {
   async drive(trailId, rigId, gear, net, together, kept) {
     if (!this.seat && !await this._seen()) return;
     if (this.mode === "split" && !this.seat) this._letGo(); if (this.mode === "split" && !this.seat) return this.split.begin(trailId);      // each half drives it for itself
+    if (this.offline && !kept && !net && navigator.onLine === false && await this.offline.missing(trailId, (placeIn(this.catalog, trailId) || {}).name || "That place")) return;
     if (!rigId && !net && !this.seat && this._rallyAsk(trailId)) return;
     this._editOff(); if (net === undefined && !this.seat && !(this.net && this.net.code) && trailId !== PIT && this.mode !== "derby") this._in(menuOf(trailId));      // (a link, or the logbook: back to the menu that has this map)
     { const id = this.save.rig, was = Array.isArray(this.save.recent) ? this.save.recent : []; this.save.recent = [id, ...was.filter(x => x !== id)].slice(0, 4); }      // the lot shows the rigs driven last near the front
@@ -1292,7 +1296,7 @@ class App {
       this._loading = false; this.loading.hidden = true; this.hudEl.hidden = true;
       if (this.net) { this.net.close(); this.net = null; }
       if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else if (this.mode === "chase") this.heistScreen(); else if (trailId === HUNT) this.huntScreen(); else if (this.place !== "crawl") this.home(); else this.pickTrail(t.state);
-      this.openSheet(el("h2", null, (t.state === "TRK" ? "That place" : "That trail") + " didn't load"), el("p", "sub", String(e.message || e)), ...(e.lost && !was && !this.seat ? [btn("Try again", "key-amber", () => { this.closeSheet(); this.mode = mode; this.drive(trailId, rigId, gear); })] : []), btn("OK", e.lost ? "" : "key-amber", () => this.closeSheet()));
+      this.openSheet(el("h2", null, (t.state === "TRK" ? "That place" : "That trail") + " didn't load"), el("p", "sub", String(e.message || e)), ...(e.lost && !was && !this.seat ? [btn("Try again", "key-amber", () => { this.closeSheet(); this.mode = mode; this.drive(trailId, rigId, gear); })] : []), ...(e.lost && this.offline ? [btn("See what is saved", "", () => { this.closeSheet(); this.offline.sheet(); })] : []), btn("OK", e.lost ? "" : "key-amber", () => this.closeSheet()));
     }
   }
   // ---------------------------------------------------------------- half of a split screen (js/split.js)

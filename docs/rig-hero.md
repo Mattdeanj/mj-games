@@ -1281,6 +1281,14 @@ All three work in an online room, in a split screen, and with both at once (up t
   phone with the older worker still showed the old truck for three openings.) A driving game opened under the older
   worker is opened again once by itself, and trails that worker saved are kept.
   Check: `node tests/e2e/offline-update.mjs`.
+- Play offline (owner, 2027-01-01: "make it so this game supports offline play on phone or desktop"): Settings, "Play offline" (`js/offline.js`). It saves
+  every place (245 MB; 279 with High's photos, which a phone below High leaves out) or the ones picked, each after the game itself and every rig. The page asks
+  the worker for one file a message (`{ save: path }`), so a closed game or a lost connection only stops it, and it goes on the next time the game opens; an update's
+  changed files come the same way. What is saved is read from the store, never from a note. With no connection a place that is not saved says so at once.
+  The sheet is only there where the built site has `<meta name="rh-offline">`. In the Windows app (`window.rigHeroApp`) everything is saved without being asked.
+  An older copy of a changed file stays until the new one is here. `/offline-files.json` has `sizes`, in the order of `files`. A new folder of big files
+  that is not a place needs a line in `partOf`, and in `tooBigToPrefetch` in `tools/vercel-build.mjs`. iPhone: the Home Screen icon and Safari keep separate copies.
+  Check: `node tools/vercel-build.mjs vercel-site`, then `node tests/offline.mjs` from the game folder. Never tried on a real iPhone.
 - `api/rig.ts`: the rooms as a Vercel Function (Socket.IO, WebSocket only, at `/api/rig` exactly: Vercel sends only that path to the function). On the free plan a
   connection is cut every 300 s: the game retakes its seat and, with `revive`, reopens a room that was lost. Rooms are in
   one instance's memory; if two friends ever land on different instances, the fix is a shared store (Redis).
