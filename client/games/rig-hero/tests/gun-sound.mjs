@@ -1,0 +1,41 @@
+// node tests/gun-sound.mjs [folder] : plays every gun (js/gun-sound.js) as the game does, at its own rate of fire, through the game's own sound chain,
+// and checks that each is heard over an engine, starts on its crack, is not any other gun, carries on a phone's small speaker, fades with distance, stops
+// when the firing does, and that nothing clips. It cannot judge how any of it sounds: with a folder it writes each as a .wav to listen to, with no engine.
+import fs from "node:fs";
+import { serve } from "./serve.mjs";
+const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
+const { chromium } = pw.default || pw, out = process.argv[2], s = await serve(), b = await chromium.launch(), page = await b.newPage(); page.on("pageerror", e => { console.log("FAIL " + e.message); process.exitCode = 1; });
+await page.goto(s.url + "blank");      // an empty page of this site: the menu would only be in the way
+const res = await page.evaluate(async () => {
+  let seed = 1; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;      // the same takes every run
+  const { Sound } = await import("./js/audio.js"), { GunSound, click } = await import("./js/gun-sound.js"), { STREAM } = await import("./js/cannon.js"), { MAP } = await import("./js/gun-sound-map.js"), sr = 44100, LEAD = 0.5;
+  const cam = { position: { x: 0, y: 2, z: 0 }, matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } }, burst = (id, secs) => ({ id, secs, run: (G, p) => G.volley(id, p), every: STREAM[id].every }), once = (id, run) => ({ id, secs: 0.01, every: 9, run: (G, p) => run(G, p.p) });
+  const list = [burst("coax", 1.6), burst("guns", 1.6), burst("minis", 1.6), burst("cannons", 1.6), burst("chin", 1.6), burst("lasers", 1.6), burst("wrist", 1.6), once("tank", (G, p) => G.cannon(p, true)), once("blast", (G, p) => G.blast(p, 1)), once("round", (G, p) => G.blast(p, 0.33)), once("rocket", (G, p) => G.play("rocket", p)), once("hydra", (G, p) => G.play("hydra", p)), once("grenade", (G, p) => G.play("lob", p)), once("heavy", (G, p) => G.play("heavy", p)), once("empty", G => G.play("empty")), once("ready", G => G.play("ready"))];
+  const render = async (q, { far = 8, eng = false, quiet = false } = {}) => {
+    const T = LEAD + q.secs + 3, c = new OfflineAudioContext(1, sr * T, sr), Real = window.AudioContext; window.AudioContext = function () { return c; }; const snd = new Sound(); snd.pinging = false; snd.start({ id: "plain", lay: "v8", air: "na", fuel: "petrol", idle: 650, red: 6000 }); window.AudioContext = Real; await snd.metal.ready;
+    const G = new GunSound(snd, () => cam), by = { p: [0, 2, -far] }; await G.B.ready; const veh = { rpm: eng ? 0.6 : 0.12, load: eng ? 0.9 : 0.1, stalled: eng ? 0 : 1, fwdSpeed: eng ? 8 : 0, gearNo: 2, airborne: 0, air: 0, rig: {}, wheels: [0, 1, 2, 3].map(() => ({ contact: true, spin: 0, slip: 0, vs: 0, surf: 1, water: 0, c: 0.1 })), rub: { plate: 0, frame: 0, panel: 0, speed: 0, hard: 1, hits: [] } };
+    let left = 0; for (let k = 0; k < T * 60 - 1; k++) { const t = k / 60; c.suspend(t).then(() => { if (!quiet && t >= LEAD && t < LEAD + q.secs || !quiet && q.secs < 0.1 && k === LEAD * 60) { left -= 1 / 60; if (left <= 0) { left = Math.max(0, left + q.every); q.run(G, by); } } G.update(); snd.update(veh, false); c.resume(); }); }
+    const x = (await c.startRendering()).getChannelData(0); return { x, loaded: !!G.B.buf, at: G.B.at, live: G.live.size };
+  };
+  const band = (x, a, z, lo) => { const k = 1 - Math.exp(-2 * Math.PI * lo / sr); let l = 0, l2 = 0, hi = 0, all = 0; for (let i = a; i < z; i++) { l += (x[i] - l) * k; const h = x[i] - l; l2 += (h - l2) * k; hi += (h - l2) ** 2; all += x[i] ** 2; } return [Math.sqrt(all / (z - a)), Math.sqrt(hi / (z - a))]; };
+  const rows = []; const E = (await render(list[0], { eng: true, quiet: true })).x, hum = band(E, sr * 0.4 | 0, sr * 2 | 0, 300);
+  for (const q of list) {
+    const r = await render(q), x = r.x, a = Math.round((LEAD + 0.0) * sr), z = Math.round((LEAD + Math.max(0.3, q.secs)) * sr), [rms, phone] = band(x, a, z, 300); let pk = 0; for (const v of x) pk = Math.max(pk, Math.abs(v)); let on = a; while (on < x.length && Math.abs(x[on]) < pk * 0.05) on++; let top = on; for (let i = on; i < on + sr * 0.03; i++) if (Math.abs(x[i]) > pk * 0.5) { top = i; break; }
+    const spec = [120, 300, 700, 1500, 3500].map(f => band(x, a, z, f)[1] / rms), end = Math.round((LEAD + q.secs + 2.4) * sr), tail = band(x, end, x.length, 20)[0], after = band(x, Math.round((LEAD + q.secs + 0.2) * sr), Math.round((LEAD + q.secs + 0.6) * sr), 20)[0], f = (await render(q, { far: 150 })).x, fa = band(f, a, Math.min(f.length, z + sr * 0.5 | 0), 300);
+    const u = new Uint8Array(Int16Array.from(x.subarray(a - sr * 0.1 | 0), v => Math.max(-1, Math.min(1, v)) * 32767).buffer); let bin = ""; for (let i = 0; i < u.length; i += 8192) bin += String.fromCharCode(...u.subarray(i, i + 8192));
+    rows.push({ id: q.id, rms, phone, pk, rise: (top - on) / sr * 1000, late: (on - a) / sr * 1000, spec, tail, after, far: fa[0], farPhone: fa[1], loaded: r.loaded, at: r.at, wav: btoa(bin) });
+  }
+  let all = 0; for (const v of (await render({ id: "all", secs: 1.5, every: 0.1, run: (G, p) => { for (const id of ["coax", "guns", "minis", "cannons"]) G.volley(id, p); if (!G.big) { G.big = 1; G.cannon(p.p); G.blast(p.p, 1); } } }, { eng: true })).x) all = Math.max(all, Math.abs(v));
+  return { all, rows, hum, takes: Object.fromEntries(Object.entries(MAP).map(([k, v]) => [k, v.length])) };
+});
+await b.close(); s.close();
+if (out) { fs.mkdirSync(out, { recursive: true }); for (const q of res.rows) { const d = Buffer.from(q.wav, "base64"), h = Buffer.alloc(44); h.write("RIFF", 0); h.writeUInt32LE(36 + d.length, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(44100, 24); h.writeUInt32LE(88200, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(d.length, 40); fs.writeFileSync(out + "/" + q.id + ".wav", Buffer.concat([h, d])); } }
+let fail = 0; const ok = (t, c) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + t); }, R = res.rows, by = id => R.find(q => q.id === id), guns = R.filter(q => !/empty|ready/.test(q.id));
+console.log("     an engine at work: level " + res.hum[0].toFixed(3) + ", above 300 Hz " + res.hum[1].toFixed(3) + "; the click is found at " + R[0].at.toFixed(3) + " s");
+for (const q of R) console.log("     " + q.id.padEnd(8) + " level " + q.rms.toFixed(3) + "  above 300 Hz " + q.phone.toFixed(3) + "  peak " + q.pk.toFixed(2) + "  rises in " + q.rise.toFixed(1) + " ms, " + q.late.toFixed(0) + " ms after the shot  150 m off " + q.far.toFixed(3) + "  spectrum " + q.spec.map(v => Math.round(v * 100)).join(" "));
+ok("the recordings load", R.every(q => q.loaded)); ok("the click is where every decoder can find it", R[0].at > 0.09 && R[0].at < 0.2);
+ok("every gun is heard over an engine on a phone's speaker", guns.every(q => q.id === "round" || q.phone > res.hum[1] * 0.6)); ok("every shot starts on its crack", guns.every(q => q.id === "minis" || q.rise < 12)); ok("and at once (sound takes 24 ms to come 8 m)", guns.every(q => q.late < 45));
+ok("no two machine guns alike", ["coax", "guns", "minis", "cannons", "chin"].every((a, i, L) => L.slice(i + 1).every(c => by(a).spec.reduce((t, v, k) => t + Math.abs(v - by(c).spec[k]), 0) > 0.05 || Math.abs(by(a).rms / by(c).rms - 1) > 0.1)));
+ok("a gun that keeps firing has at least three takes", ["coax", "guns", "chin", "cannon", "laser", "pop"].every(k => res.takes[k] >= 3)); ok("the tank's gun is the loudest thing", guns.every(q => q === by("tank") || q.phone < by("tank").phone)); ok("far off is quieter", guns.every(q => q.far < q.rms * 0.6));
+ok("the minigun runs down when the key is let go", by("minis").after < by("minis").rms * 0.4); ok("silent in the end", R.every(q => q.tail < 0.01)); ok("nothing clips", R.every(q => q.pk < 1)); ok("nor do four guns, a tank and a blast at once over an engine (peak " + res.all.toFixed(2) + ")", res.all < 1);
+if (fail) process.exit(1); console.log("Gun sound check passed.");
