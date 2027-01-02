@@ -46,7 +46,7 @@ import { Ape } from "./ape.js";
 import { Wyrm } from "./dragon.js";
 import { Legs } from "./legs.js";
 import { BotLegs, Fists } from "./coppersmith-body.js";
-import { oilGrip } from "./slicks.js";
+import { OIL, oilGrip } from "./slicks.js";
 import { roadOf, shareOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
 const G = 9.81;
@@ -569,9 +569,13 @@ export class Vehicle {
       mu *= 1 - drop * Math.min(1, wh.spin / 4);
       if (this.discs && input.brake > 0) mu *= 1 + BIG_BRAKES[1] * input.brake * fastK;      // (finer anti-lock: they hold the tyre nearer to its best)
       if (wh.flat) mu *= wh.gone ? 0.35 : this.runflat ? 0.86 : 0.55;      // (gone: a derby can take the whole wheel off, and the corner rides on its hub)
-      // an oil slick on the ground (js/slicks.js): next to no grip for any tyre on it, and not much for a few seconds after. Going
-      // at any speed, the end that meets it first steps out.
-      if (wh.oil > 0 || world.slicks && world.slicks.length || world.spill && world.spill.length) { const was = wh.oil || 0; mu *= oilGrip(world, wh, h, roll); if (wh.oil === 1 && was < 0.3 && roll > 6 && !(this.time - this.slid < 1.5)) { this.slid = this.time; this.w[1] += (Math.abs(this.w[1]) > 0.05 ? Math.sign(this.w[1]) : wh.lx < 0 ? 1 : -1) * Math.min(0.9, roll * 0.035); } }
+      // an oil slick on the ground (js/slicks.js): a good deal less grip for any tyre on it, least at speed, and not much for a moment after.
+      // The first tyre to meet it at any speed lets go before the others, and the rig starts to come round: a little if it is rolling straight
+      // through, a lot if its tyres were busy turning, braking or pulling. From there the grip that is left decides how far it goes.
+      if (wh.oil > 0 || world.slicks && world.slicks.length || world.spill && world.spill.length) {
+        const was = wh.oil || 0; mu *= oilGrip(world, wh, h, roll);
+        if (wh.oil > 0.5 && was < 0.3 && roll > 6 && !(this.time - this.slid < 1.5)) { this.slid = this.time; const busy = Math.min(1, Math.abs(input.steer) * 2 + Math.max(input.brake, 0) * 0.6 + Math.abs(input.drive) * 0.3); this.w[1] += (Math.abs(this.w[1]) > 0.05 ? Math.sign(this.w[1]) : wh.lx < 0 ? 1 : -1) * Math.min(OIL.turn, roll * 0.085) * (0.5 + 0.5 * busy) * wh.oil; }
+      }
       if (wh.surf === ASPHALT && !wh.board) mu *= this.pave * (trn && wh.front ? 1 + (trn.front - 1) * fastK * eager : 1);
       else if (wh.surf === SAND && this.rig.sand && this.tread.id === "sand") mu *= this.rig.sand / 1.7;      // the buggy's paddles are bigger than the catalogue's
       else if (this.rig.loose && (wh.surf === DIRT || wh.surf === GRAVEL)) mu *= this.rig.loose;      // gravel rally tyres
