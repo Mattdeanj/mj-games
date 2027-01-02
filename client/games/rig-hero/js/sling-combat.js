@@ -25,7 +25,7 @@ function impulse(c,x,y,z){
 export function trafficTargets(g,list){
   for(const c of g.city?.traffic?.cars||[]){
     if(!c.on || hypot(c.x-g.veh.p[0],c.z-g.veh.p[2])>95)continue;
-    const t=c.slingTarget ||= {traffic:c,mass:[1400,1860,2450][c.kind],p:[0,0,0],v:[0,0,0],L:4.4};
+    const t=c.slingTarget ||= {traffic:c,mass:[1400,1860,2450,12000][c.kind],p:[0,0,0],v:[0,0,0],L:4.4+2*(c.ex||0)};
     t.roof=ROOF[c.shape]??1.48;
     t.p[0]=c.x;t.p[1]=g.city.Y(c.x,c.z)+.82;t.p[2]=c.z;
     t.v[0]=c.tx*c.v+c.kx;t.v[2]=c.tz*c.v+c.kz;

@@ -29,6 +29,8 @@ for (const trail of trails) {
     // what is ground to look at: solid meshes that are not the rig (no dust, shadows, glass, tyre marks or crowds)
     const collect = () => { meshes.length = 0; g.scene.updateMatrixWorld(true); g.scene.traverse(x => { if (!x.isMesh || skip.has(x) || x.isInstancedMesh) return; for (let p = x; p; p = p.parent) if (!p.visible) return; const m = Array.isArray(x.material) ? x.material[0] : x.material; if (m && !(m.transparent && m.depthWrite === false)) meshes.push(x); }); };
     const drawn = (x, z, y) => { ray.set(new THREE.Vector3(x, y + 0.6, z), down); ray.far = 3; const h = ray.intersectObjects(meshes, false)[0]; return h ? h.point.y : NaN; };
+    // in a city the street is looked at as far as its walls and a bridge as far as its rail: nothing is stood on the ledge outside
+    const walled = (ax, az, bx, bz) => { const G = g.city && g.city.grid; if (!G) return false; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = G.get((Math.floor(ax / 16) + i + 32768) * 65536 + Math.floor(az / 16) + j + 32768); if (!c) continue; const q = c.seg; for (let n = 0; n < q.length; n += 7) { const ex = q[n + 2] - q[n], ez = q[n + 3] - q[n + 1], dx = bx - ax, dz = bz - az, d = dx * ez - dz * ex; if (!d) continue; const t = ((q[n] - ax) * ez - (q[n + 1] - az) * ex) / d, u = ((q[n] - ax) * dz - (q[n + 1] - az) * dx) / d; if (t > 0 && t < 1 && u >= 0 && u <= 1) return true; } } return false; };
     const res = [], N = Math.max(12, Math.min(40, Math.round(w.length / 150)));
     let edge = null;      // a place where the surface drawn steps up beside the trail: the rig is parked across it afterwards
     for (let k = 0; k < N; k++) {
@@ -40,6 +42,7 @@ for (const trail of trails) {
         const x = o.x - o.hz * off, z = o.z + o.hx * off; if (!w.nearTile(x, z)) continue;
         if (reach && Math.abs(off) > reach) continue;      // a road is looked at as far as its barriers
         const ph = w.height(x, z), sh = w.shown(x, z, w.surface(x, z)), y = drawn(x, z, ph + sh); if (!(y === y)) continue;
+        if (walled(o.x, o.z, x, z)) continue;
         if (w.walkY && w.walkY(x, z) - ph > 0.3) continue;      // a paved deck over a sunk road: not a kerb, and nothing is stood on it
         res.push({ s: Math.round(sv), off, d: y - ph - sh });
         if (last !== null && Math.abs(off) < 7 && Math.abs(sh - last) > 0.04 && (!edge || Math.abs(off) < Math.abs(edge.off))) edge = { s: sv, off: off - 0.375 };

@@ -2,7 +2,7 @@
 // What they look like is in js/street-cars.js. Nose toward -z, wheels on y = 0.
 import * as THREE from "../vendor/three.module.min.js";
 import { POCKET } from "./quality.js";
-import { ROOF, SIZE, STREET, streetCar } from "./street-cars.js";
+import { LONDON, ROOF, SIZE, STREET, streetCar } from "./street-cars.js";
 export { ROOF, SIZE, STREET };
 
 // Each shape is worked out once for a page, at each level it is asked for, and every place gets a body of its own round the same numbers, to let go of when it is left.
@@ -68,7 +68,7 @@ class Batch {
 }
 // Cars that drive: js/city-traffic.js says where each is, this draws it as finely as it is near.
 export class Moving {
-  constructor(city, paint) { this.reach = REACH(city.low); this.o = { group: city.group, geos: city.geos, mat: paint, room: 12, shadow: !city.low, moving: true }; this.b = new Map(); for (const k of STREET) for (const lv of this.reach.nClose ? [0, 1, 2] : [0, 1]) this.b.set(k + lv, new Batch(k, lv, this.o)); }      // (all made while the place loads, so that nothing stutters later)
+  constructor(city, paint) { this.reach = REACH(city.low); this.o = { group: city.group, geos: city.geos, mat: paint, room: 12, shadow: !city.low, moving: true }; this.b = new Map(); for (const k of STREET) if (!LONDON.includes(k) || city.data.town === "london") for (const lv of this.reach.nClose ? [0, 1, 2] : [0, 1]) this.b.set(k + lv, new Batch(k, lv, this.o)); }      // (all made while the place loads, so that nothing stutters later)
   begin() { for (const b of this.b.values()) b.clear(); this.n = 0; }
   put(kind, M, colour, d, roll, brake) { const r = this.reach, lv = d < r.close && this.n < r.nClose ? 2 : d < r.mid ? 1 : 0, k = kind + lv; if (lv === 2) this.n++; let b = this.b.get(k); if (!b) this.b.set(k, b = new Batch(kind, lv, this.o)); if (b.m.count < this.o.room) b.put(M, colour, roll, brake); }
   end() { for (const b of this.b.values()) b.done(); }
