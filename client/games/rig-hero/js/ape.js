@@ -6,7 +6,7 @@
 import { Paws } from "./paws.js";
 import { Facade } from "./facade.js";
 
-const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, STEEP = 0.93, RISE = 0.75, UNDER = 0.5;      // how level the ground must be to stand up on (cosine); how long it takes, s; how far behind the middle of its mass its feet then are, m
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, STEEP = 0.93, RISE = 0.75, UNDER = -0.1;      // how level the ground must be to stand up on (cosine); how long it takes, s; how far behind the middle of its mass its feet then are, m
 
 export class Ape extends Paws {
   constructor(veh, rubbed) { super(veh, rubbed); this.rise = 1; this.two = true; this.climb = null; this.own = { lie: this.g.lie, right: this.g.right }; this._at(); }

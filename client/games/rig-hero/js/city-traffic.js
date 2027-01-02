@@ -57,9 +57,11 @@ export class Traffic {
       A.links.push({ from: A, meet: new Map(), to: B, P, len, kind, node: nd, vmax: kind ? 4.5 : Math.min(A.vmax, B.vmax) * 0.85 });
     }
     for (const l of lanes) { this._at(l, (l.s0 + l.s1) / 2, a); l.mx = a.x; l.mz = a.z; l.axis = Math.abs(this._at(l, l.s1, a).tx) > Math.abs(a.tz) ? 1 : 0; }      // lights: set 0 hangs over the streets that run along z
-    // nobody is sent where there is no way on: since the streets out of town are shut, a car at the last corner would stand there for good
-    const stuck = new Set(), lost = new Set(cut); if (city.edge) for (let more = true; more;) { more = false; for (const l of lanes) { if (stuck.has(l)) continue; const n = l.links.length; l.links = l.links.filter(k => !stuck.has(k.to)); if (!l.links.length && (n || lost.has(l.to.x + "," + l.to.z))) { stuck.add(l); more = true; } } }
-    this.live = lanes.filter(l => l.s1 - l.s0 > 14 && !stuck.has(l)); for (const l of stuck) if (l.s1 - l.s0 > 14) gone.push([l.mx, l.mz, 1]);
+    // the streets out of town are shut, so some others lead nowhere any more: nobody is sent there who has another way to go. Where there is no other (a hill
+    // of one-way streets that all run down to the edge), they drive as ever, and the last of them wait at the corner before the roadblock (`last`).
+    const stuck = new Set(), lost = new Set(cut); if (city.edge) for (let more = true; more;) { more = false; for (const l of lanes) if (!stuck.has(l) && l.links.every(k => stuck.has(k.to)) && (l.links.length || lost.has(l.to.x + "," + l.to.z))) { stuck.add(l); l.last = !l.links.length; more = true; } }
+    for (const l of lanes) if (!stuck.has(l)) l.links = l.links.filter(k => !stuck.has(k.to));
+    this.live = lanes.filter(l => l.s1 - l.s0 > 14);
     // the cars: a fixed number, of every shape a street has
     const N = this.live.length ? (city.low ? 12 : 28) : 0, R = this.R; this.cars = []; this.draw = draw;
     for (let i = 0; i < N; i++) { const shape = who[i % who.length], paint = paints[Math.floor(R() * paints.length)]; this.cars.push({ i, shape, kind: SIZE[shape], ex: shape === "bus" ? 3.1 : 0, paint: FLEET[shape] || paint, roll: 0, brake: 0, on: false, lane: null, link: null, next: null, s: 0, v: 0, lock: null, still: 0, off: 0, wait: 0, x: 0, z: 0, tx: 1, tz: 0, hold: 0, ox: 0, oz: 0, yaw: 0, kx: 0, kz: 0, kw: 0 }); }
@@ -147,7 +149,7 @@ export class Traffic {
           else if (k && q.lane === k.to) room = Math.min(room, end + k.len + q.s - k.to.s0 - q.ex); }
         if (!c.lock) {
           const nd = l.to, stop = l.cross ? Math.max(l.s0 + 0.5, l.s1 - STOP_BACK) : l.s1 - 1, dist = stop - c.s;
-          if (!k) { if (end < 1.5) { this._free(c); c.on = false; c.lane = null; continue; } }      // the street ends at the edge of the map
+          if (!k) { if (l.last && dR < 70 && c.still < 20) room = Math.min(room, Math.max(0, dist) + CAR + GAP); else if (end < (l.last ? 3 : 1.5)) { this._free(c); c.on = false; c.lane = null; continue; } }      // the street ends at the edge of the map (or is shut further on: somebody near sees it wait a while)
           else {
             const ph = (this.city.t + l.axis * 11) % 22; let ok = nd.sig ? ph < 9 || ph < 11 && dist < c.v * c.v / (2 * BRAKE) - 1.5 : true;      // too close to stop for an amber: carry on
             // wait for anyone already in the junction whose way through it meets this one
