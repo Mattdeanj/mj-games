@@ -834,3 +834,9 @@ Left: somebody who comes down on the keep's roof from the air falls through it i
 19:10 Denver: the 911 GT3 RS turning in on pavement (PR 231) is clear at ab61ffc5, unchanged. Every other rig drove the same 15 seconds as on main to the last digit. Aids Off still spins in the Pikes Peak hairpins, about as much as before.
 
 19:30 Denver: better looking London and Paris (PR 232) are clear at fc1a500d, unchanged. The 50 map pictures turned only bare earth into asphalt, and running the tool again changes nothing. Heists, races, damage, standing on the ground and High pass in both cities, and both were looked at on Low, Medium and High. Low keeps its plain fronts. Not tried on a real phone or graphics chip.
+
+20:30 Denver: three more are clear.
+- Real tools for the trail repair (PR 233, 31c331d2). Mended: with the winch being aimed during a repair, the view round the repair took every drag, so the aim stood still (`js/mechanic.js`).
+- The crash while flipping through cities on the heist table (PR 234, 56c81fa9). Every city shown was kept in memory; now only the one on the table is, and two rounds of all six stay level. Mended: when the phone took the graphics away and gave them back on the planning step, the table drew a plan with no city and threw an error (`js/heist-table.js`).
+- The Heist Index (PR 236, 82e0bc7b), unchanged. Checked joined with the other two.
+Not tried on a real phone. Nobody has listened to the tools' sounds.
