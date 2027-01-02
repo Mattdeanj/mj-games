@@ -1,6 +1,6 @@
 // node tests/kid-pad.mjs : a controller in the hand with Kid controls on (js/kid.js, js/gamepad.js), with a made-up DualSense.
 // The rig goes along by itself; either trigger and the lower button are Go, either stick and the D-pad steer and cannot leave the
-// trail, the top button flies, the rest (on a rig with no moves of its own: tests/kid-moves.mjs has those) are the horn or nothing, Options has to be held for the menu, the screen shows each make's own
+// trail, the top button flies, the rest (on a rig with no moves of its own: tests/kid-moves.mjs has those) are the horn or nothing, a press of Options is the menu, the screen shows each make's own
 // buttons, and switching Kid controls off gives the controller everything back. Turn assist left on is put away. SHOTS=dir saves pictures. Prints "Kid controller check passed."
 import assert from "node:assert/strict";
 import { serve } from "./serve.mjs";
@@ -30,8 +30,9 @@ const same = () => page.evaluate(() => { const g = window.__rh.game, v = g.veh; 
 const was = await same(); for (const i of [1, 2, 3, 4, 5, 8, 10, 11, 12, 13, 16]) { await set(i, 1); await go(0.1); await set(i, 0); await go(0.1); } assert.equal(await same(), was, "the other buttons switch nothing");
 for (const i of [1, 2, 3, 4, 5]) { await set(i, 1); await go(0.1); assert.ok(await page.evaluate(() => document.querySelector(".kid-horn").classList.contains("lit")), "button " + i + " is the horn"); await set(i, 0); await go(0.1); } assert.equal(await page.locator(".kid-horn.lit").count(), 0);
 const paused = () => page.evaluate(() => window.__rh.game.paused);
-await set(9, 1); await go(0.5); await set(9, 0); await go(0.5); assert.equal(await paused(), false, "a press of Options does nothing"); await set(9, 1); await go(1.5); assert.equal(await paused(), true, "held, it is the menu"); assert.ok((await page.locator(".pad-help").innerText()).includes("Horn"), "the menu tells the kid layout"); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/pad-menu.png" });
-await page.evaluate(() => window.__rh.game.togglePause()); await go(2); assert.equal(await paused(), false, "still held as the menu closes: it does not come back"); await set(9, 0); await go(0.2);
+await set(9, 1); await go(0.1); assert.equal(await paused(), true, "a press of Options is the menu"); await set(9, 0); await go(0.5); assert.equal(await paused(), true, "and it stays when the button comes up"); assert.ok((await page.locator(".pad-help").innerText()).includes("Horn"), "the menu tells the kid layout"); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/pad-menu.png" });
+await set(9, 1); await go(1.5); assert.equal(await paused(), false, "pressed again it drives on, and held it does not come back"); await set(9, 0); await go(0.2);
+await page.evaluate(() => { window.__rh.padUI.pads.cfg.map.pause = 8; }); await set(9, 1); await go(0.1); await set(9, 0); assert.equal(await paused(), true, "wherever the grown-up's pause is"); await page.evaluate(() => { delete window.__rh.padUI.pads.cfg.map.pause; window.__rh.game.togglePause(); }); await go(0.2);
 // each make's own signs, nothing on anything else, on a phone, a tablet, a laptop and half of a laptop
 for (const [id, signs] of [["DualSense Wireless Controller", ["\u2715", "R2", "\u25CB", "\u25B3", "Options"]], ["Xbox Wireless Controller", ["A", "RT", "B", "Y", "Menu"]], ["Nintendo Switch Pro Controller", ["B", "ZR", "A", "X", "+"]]]) {
   await page.evaluate(([id, fly]) => { window.__p.id = id; const g = window.__rh.game; if (!g.kid.flies) { g.gadgets = { canFly: true, list: [], on: {}, flying: false, set() {}, use() {}, dispose() {}, post() {}, step() {}, keys: {} }; g.setKid(false); g.setKid(true); } window.__rh.padUI.frame(performance.now() + 3e6); g.kid._pad(0); }, [id]);

@@ -958,7 +958,6 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .kid-sign.ps0 { color: #8fb6ff; } .kid-sign.ps1 { color: #ff8d8d; } .kid-sign.ps2 { color: #f2a6de; } .kid-sign.ps3 { color: #6fe0b8; }
 .kid-sign.xbox0, .kid-sign.pad0 { color: #8ddc6a; } .kid-sign.xbox1, .kid-sign.pad1 { color: #ff8d8d; } .kid-sign.xbox2, .kid-sign.pad2 { color: #86b9ff; } .kid-sign.xbox3, .kid-sign.pad3 { color: #ffd45e; }
 .kid-sign.stick { padding: 0; width: 44px; height: 44px; border: 0; background: none; box-shadow: none; } .kid-sign.stick svg { width: 44px; fill: #14110d; stroke: var(--bone); stroke-width: 3; } .kid-sign.stick .k { fill: var(--bone); }
-.on-pad .kid-menu { background: linear-gradient(90deg, var(--amber) var(--k, 0%), var(--panel) var(--k, 0%)); }
 @media (orientation: landscape) and (max-height: 520px) { .kid-sign { min-width: 28px; height: 28px; font-size: 14px; border-width: 2px; padding: 0 5px; } .kid-sign.face { width: 28px; font-size: 16px; } .kid-side .kid-signs { top: calc(50% + 28px); } .kid-sign.stick, .kid-sign.stick svg { width: 34px; height: 34px; } }
 .kid-note { margin: -4px 0 4px; }
 @media (prefers-reduced-motion: reduce) { .kid-go.down, .kid-horn.down, .kid-fly.down, .kid-move.down { transform: none; } }
