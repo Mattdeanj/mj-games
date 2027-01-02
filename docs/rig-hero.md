@@ -6819,10 +6819,13 @@ should. Heist: police cars are full rigs (0 to 60 in 3.3 to 4.9 s, 1.0 to 1.2 g 
   differentials of "Why every road car drove wrong", 8 m after). Bounced about on the wall, it has two tyres in the air one moment
   and the other two the next; traction control read that as a differential at its limit and cut the motor each time the car came
   down. It now judges a differential only with the rig settled on at least three tyres (`TC_DOWN`, `set3` in `js/physics.js`). A
-  hairpin that lifts the inside rear tyre leaves three down, so the GT3 RS fix stands (`tests/track.mjs gt3`). The same gate stopped
-  the computer racers in Boston driving through city cars (`tests/city-race.mjs`, k21 medium: 3.3 s inside a city car and four
-  knocks over 10 mph, the worst at 21, before; 0.3 s, two knocks, the worst at 12, now). That check shifts with any small change,
-  so it is one passing run, not proof the gate alone did it.
+  hairpin that lifts the inside rear tyre leaves three down, so the GT3 RS fix stands (`tests/track.mjs gt3`).
+  It does not settle `tests/city-race.mjs`, as first thought. That check runs three rivals through traffic and fails a line at
+  1 s inside a city car or three knocks over 10 mph on Easy. Five versions of the code gave five different sets of lines: the
+  live game before this failed k21 medium (3.3 s), this change passed, this change on top of the newest live game fails k20 easy
+  (three knocks) and k21 medium (1.2 s), the same code with the gate switched off passes, and the newest live game alone passes.
+  Counted over all six lines the versions are alike (13 or 14 knocks over 10 mph, about 1 s inside a car). Its limits sit inside
+  its own scatter, so it cannot judge a physics change on one run.
 - *The 911 GT3 RS's collision box* was 7 cm too wide each side (its model had changed; `js/bodies.js`).
 - *Checks that had stopped looking.* `tests/bodies.mjs` died on the first rig without a model file (people on foot), so it had
   not compared a single box since Kestrel arrived. `tests/release.mjs`, `tests/reverse.mjs` and `tests/road-grip.mjs` failed on
@@ -6854,6 +6857,7 @@ collisions. Run it after any change to `js/physics.js`, `js/legs.js`, `js/tracks
   stand-in traffic lacked the list of cars that block a lane; it has one now and that line passes.)
 - `tests/derby-games.mjs` failed one heat in one run: the Utahraptor's middle was inside a Coliseum pillar's outline for a single
   frame as it cut the corner. The check now allows two such frames; a beast that walks through a pillar is inside for many.
+- `tests/city-convoy.mjs` fails one line on the newest live game too (k21 lead at 25 mph: the convoy rig runs into something 8 times).
 - `tests/kid-fly.mjs` has one case in 144 (t9, DeLorean, wheel pulled about, from 900 m) where the car, after a soft landing on
   the trail, slides off it and Kid controls puts it back. Over eight other random seeds (576 flights) it never happens, before or
   after this change; any one-line change to the physics makes that case pass or fail.
