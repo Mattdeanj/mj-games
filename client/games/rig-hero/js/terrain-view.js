@@ -248,11 +248,11 @@ export class TerrainView {
     this.layer = this.trailDetail ? COVERAGE : MAT; this.classes = this.trailDetail ? CLASSES : KLS;
     this.pal = PALETTES[this.meta.dunes ? "dunes" : this.meta.look || this.meta.biome] || PALETTES.forest;
     if (this.meta.clay) { const c = this.pal.cls.slice(); c[DIRT] = this.full ? L(142, 108, 82) : L(196, 152, 108); this.pal = { ...this.pal, cls: c, tint: 0 }; }      // the derby's pit: dry clay, not the arena's dark, damp floor
+    // A city on High: the photographed asphalt is darker than the plain colour it is laid over, and a street came out coal black
+    if (this.full && this.meta.city) { const c = this.pal.cls.slice(); c[ASPHALT] = this.meta.rows ? L(102, 107, 116) : L(130, 129, 128); this.pal = { ...this.pal, cls: c }; }      // (Paris has the warmest light: there the lighter grey came out as brown dust)
+    if (this.meta.rows) { const c = this.pal.cls.slice(); c[DIRT] = L(206, 190, 158); this.pal = { ...this.pal, cls: c, tint: 0.15 }; }      // Paris: the gardens are laid out in pale sand
     // A mountain road baked with a graded summer picture (`paved.summer`): the ground takes nearly all its hue and its
     // light and dark from that picture, so meadows, scree, rock ribs and old snow show as they lie, near and far.
-    // A city on High: the photographed asphalt is darker than the plain colour it is laid over, and a street came out coal black
-    if (this.full && this.meta.city) { const c = this.pal.cls.slice(); c[ASPHALT] = L(130, 129, 128); this.pal = { ...this.pal, cls: c }; }
-    if (this.meta.rows) { const c = this.pal.cls.slice(); c[DIRT] = L(206, 190, 158); this.pal = { ...this.pal, cls: c, tint: 0.15 }; }      // Paris: the gardens are laid out in pale sand
     if (this.meta.paved && this.meta.paved.summer) { const c = this.pal.cls.slice(); c[GRASS] = L(112, 150, 64); c[ROCK] = L(150, 148, 142); c[DIRT] = L(120, 116, 86); this.pal = { ...this.pal, cls: c, tint: 0.92, direct: 0.85, cliff: L(104, 103, 100) }; }
     // A road whose ground takes its colour from the satellite picture as it is (`paved.picture`: how much of it)
     if (this.meta.paved && this.meta.paved.picture) this.pal = { ...this.pal, tint: 0.92, direct: this.meta.paved.picture };
