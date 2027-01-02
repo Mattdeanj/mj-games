@@ -135,7 +135,7 @@ function lettering(shops, size = 1024) {
 const face = `
 uniform sampler2D brickMap,stoneMap,cementMap,graniteMap,signMap;
 uniform samplerCube street;
- uniform float mirrorOn,dark,sunny,tall,london,rich,rows;
+uniform float mirrorOn,dark,sunny,tall,london,rows,rich;
 uniform vec3 airLow,airHigh;
 varying vec2 bay;
 varying vec4 kind;
@@ -432,8 +432,8 @@ export class Streets {
       sunny: { value: sunny ? 1 : 0 },
       tall: { value: tall ? 1 : 0 },
       london: { value: london ? 1 : 0 },
-      rich: { value: lite ? 0 : 1 },
       rows: { value: rows ? 1 : 0 },
+      rich: { value: lite ? 0 : 1 },
       airLow: { value: new T.Color(sky.S.horizon) },
       airHigh: { value: new T.Color(sky.S.zenith) },
       signMap: { value: signs },
