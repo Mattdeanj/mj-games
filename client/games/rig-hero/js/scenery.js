@@ -1,4 +1,5 @@
 import { steady } from "./steady.js";
+import { withThin } from "./thin.js";
 import { marshal } from "./people-high.js";
 import { boulderDetail } from "./ground-high.js";
 import { Signs, sign } from "./signs.js";
@@ -606,6 +607,7 @@ const TREES = {
 export const TREE_VARIANTS = 6;
 const SMALL = { banana: 1, sage: 1, rabbitbrush: 1, bush: 1, manzanita: 1, yucca: 1, pricklypear: 1, palmetto: 1, tuft: 1, reed: 1, stone: 1, fern: 1, clump: 1, log: 1 };
 // what grows where: [type, share, trunk radius for bumping into (0 = drive through), scale]
+const STANDS = new Set();      // everything in a mix that is not SMALL: what has a far shape of its own
 const MIX = {
   slickrock: [["juniper", 0.22, 0.3, 1], ["pinyon", 0.08, 0.28, 1], ["sage", 0.4, 0, 1], ["rabbitbrush", 0.14, 0, 1], ["yucca", 0.12, 0, 0.9], ["snag", 0.04, 0.2, 0.6]],
   dunes: [["sage", 0.72, 0, 1.15], ["rabbitbrush", 0.28, 0, 1.1]],
@@ -622,6 +624,7 @@ const MIX = {
   polar: [["stone", 1, 0, 1]],      // (Antarctica: no plants at all)
   route66: [["sage", 0.4, 0, 1.1], ["saguaro", 0.13, 0.3, 1.15], ["pricklypear", 0.14, 0, 1.1], ["yucca", 0.13, 0, 1], ["rabbitbrush", 0.1, 0, 1], ["juniper", 0.07, 0.3, 0.9], ["snag", 0.03, 0.2, 0.6]]      // red rock with cactus (`meta.mix`, the town on Route 66)
 };
+for (const m of Object.values(MIX)) for (const [type] of m) if (!SMALL[type]) STANDS.add(type);
 // ground cover by what the ground is: how often a spot has something, and what [dirt, rock, sand, mud, snow, grass, gravel, creek bed]
 const COVER = [[0.22, "tuft", "stone"], [0.1, "stone", "stone"], [0.1, "tuft", "tuft"], [0, "reed", "tuft"], [0.03, "tuft", "stone"], [0.8, "tuft", "tuft"], [0.3, "stone", "tuft"], [0, "stone", "reed"], [0, "stone", "stone"]];
 const DRY = { slickrock: 1, desert: 1 };
@@ -754,6 +757,7 @@ function shadowFewNear(r, o, c, sc) {
 }
 function shadowNone(r, o, c, sc) { this.userData.all = this.count; if (nearSun(sc)) this.count = 0; }
 function shadowFew() { this.userData.all = this.count; this.count = this.userData.sh || 0; }
+function shadowFewThin() { shadowFew.call(this); const t = this.geometry.userData.thin; if (t) this.geometry.setDrawRange(t[0], t[1]); }
 function shadowAll() { this.count = this.userData.all; const t = this.geometry.userData.thin; if (t) this.geometry.setDrawRange(0, t[0]); }
 // Trees for a town's streets and squares, near and far versions: a palm, a broad-leaved street tree and a pine.
 function palm(seed) {
@@ -821,7 +825,8 @@ export function headPlants(biome, time, bare = false) {
 const CELL = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4), CLEAR = 2.6, CLEAR_LOW = 1.4;      // m from the driven line to the bark of the nearest tree, and to the middle of a bush
 export class Forest {
   // `bare` (Low graphics): each square's plants of one kind are one mesh of plain solid shapes, with no ground cover
-  constructor(scene, world, quality = 1, bare = false, full = false) {
+  constructor(scene, world, quality = 1, bare = false, full = false, lite = false) {
+    this.lite = lite;      // a phone's Medium: the same trees in the same places, in full out to 98 m, each throwing its far shape's shadow
     this.all = full;      // High: every tree throws a shadow and wears its own (js/sun-cascade.js), and the greens are a real wood's
     this.trailDetail = !bare && photoGround(world.meta, full);
     this.bare = bare; if (bare) this.matBare = bareMaterial();
@@ -862,7 +867,8 @@ export class Forest {
     }
     const geo = type === "stone" && this.trailDetail ? scree(v * 17 + 3) : buildPlant(type, v * 17 + 3, low);
     if (low && !SMALL[type]) matchCrown(geo, this._geo(type, v, false));
-    return this.geo[key] = geo;
+    this.geo[key] = geo; if (this.lite && !low && STANDS.has(type)) withThin(geo, this._geo(type, v, true));
+    return geo;
   }
   // Does the driven line run within r metres of here? (The baked picture of where things grow is a metre or two out in places,
   // and stood trees in the middle of the trail.)
@@ -1008,7 +1014,7 @@ export class Forest {
         if (!low && !lod) im.customDepthMaterial = this.depth; im.castShadow = !floorPatch && !SMALL[type] && (!lod || this.all); im.receiveShadow = this.all; if (this.all && lod && !low) { im.customDepthMaterial = this.depth; im.onBeforeShadow = shadowNone; im.onAfterShadow = shadowAll; } im.userData.kind = low ? 2 : lod; im.visible = false;
         // only drawn when some of it is in view (and only into the shadow picture when it is near enough to cast there): the ball round all of its plants, with room for the wind
         im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;
-        im.userData.type = type; if (pair) { if (lod) pair.far = im; else { pair.full = im; pair.m = im.instanceMatrix.array.slice(); pair.c = im.instanceColor.array.slice(); im.onBeforeShadow = this.all ? shadowFewNear : shadowFew; im.onAfterShadow = shadowAll; } } else cover.push(im);
+        im.userData.type = type; if (pair) { if (lod) pair.far = im; else { pair.full = im; pair.m = im.instanceMatrix.array.slice(); pair.c = im.instanceColor.array.slice(); im.onBeforeShadow = this.all ? shadowFewNear : this.lite ? shadowFewThin : shadowFew; im.onAfterShadow = shadowAll; } } else cover.push(im);
         this.scene.add(im); meshes.push(im);
       }
     }
@@ -1096,7 +1102,7 @@ export class Forest {
     if (this.bare) return;
     if (!still) this.time.value += dt;
     if (this.replant) this._replant();
-    const R = this.plants ? 85 * (this.boost || 1) : FULL_TREE * this.q * (this.boost || 1), reach = this._reach(), far = Math.max(R, reach), half = this.world.NS * 0.7072;
+    const R = this.plants ? 85 * (this.boost || 1) : FULL_TREE * (this.lite ? 0.75 : this.q) * (this.boost || 1), reach = this._reach(), far = Math.max(R, reach), half = this.world.NS * 0.7072;
     let a = null, b = null;
     for (const m of this.tiles.values()) {
       const d = Math.hypot(m.cx - x, m.cz - z);
