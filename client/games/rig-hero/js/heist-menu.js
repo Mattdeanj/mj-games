@@ -67,8 +67,9 @@ export function jobScreen(app) {
   for (const j of Object.values(JOBS)) { const c = el("button", "job-card"), t = el("div", "txt"); c.type = "button"; c.dataset.id = j.id; c.setAttribute("role", "radio"); c.setAttribute("aria-checked", String(j.id === H.job && !bigSetup(H))); t.append(el("b", null, j.name), el("i", null, j.small), el("span", null, j.note), el("em", null, "Up to " + money(mostOf(j.id, H.level, H.city)) + " · " + posterLine(H.best[H.city + ":" + j.id]))); c.append(icon(j.icon), t); c.onclick = () => { H.big = false; if (H.job !== j.id) { H.job = j.id; H.seed = fresh(); } again(app, show); const q = app.menu.querySelector('.job-card[data-id="' + j.id + '"]'); if (q) q.focus({ preventScroll: true }); }; cards.append(c); }
   { const B = bigOf(H.city), on = ready(H), c = el("button", "job-card big"), t = el("div", "txt"); c.type = "button"; c.dataset.id = "big"; c.disabled = !on; c.setAttribute("role", "radio"); c.setAttribute("aria-checked", String(!!bigSetup(H))); t.append(el("b", null, B.name), el("i", null, "the big score"), el("span", null, B.note), el("em", null, "Up to " + money(mostBig(H.level, have(H), H.city)) + " · " + (on ? bigLine(H) : "Still to do, any " + (NEED - have(H).length) + ": " + list(missing(H).map(k => JOBS[k].name.toLowerCase()))))); c.append(icon("gem"), t); c.onclick = () => { if (H.job !== "bank") { H.job = "bank"; H.seed = fresh(); } H.big = true; again(app, show); }; cards.append(c); }
   app.show(withTable(head(app, "Pick the job", "Get there, take what you can carry, and lose the police. Any rig goes.", () => home(app)), app, "town"), cards,
-    choose("City", CITIES[H.city].name + ": " + CITIES[H.city].sub + ".", Object.entries(CITIES).map(([id, c]) => [id, c.name, c.short]), H.city, v => { if (v !== H.city) { H.city = v; H.seed = fresh(); } again(app, show); }),
+    choose("City", CITIES[H.city].name + ": " + CITIES[H.city].sub + ".", Object.entries(CITIES).map(([id, c]) => [id, c.name, c.short]), H.city, v => { if (v !== H.city) { H.city = v; H.seed = fresh(); } again(app, show); }, "fit-many"),
     choose("Police", LEVEL_NOTE[H.level], Object.values(POLICE_LEVELS).map(l => [l.id, l.name, LEVEL_PAY[l.id] === 1 ? "the usual pay" : LEVEL_PAY[l.id] > 1 ? "+" + Math.round((LEVEL_PAY[l.id] - 1) * 100) + "% pay" : Math.round((1 - LEVEL_PAY[l.id]) * 100) + "% less pay"]), H.level, v => { H.level = v; again(app, show); }),
+    seats(app, role => crewScreen(app, role, show)),
     foot(app, btn("Plan it", "", () => planScreen(app, () => jobScreen(app))))).classList.add("heist-screen");
 }
 
@@ -119,10 +120,18 @@ export function secondRig(app, after) {
 
 // ---------------------------------------------------------------- the crew (js/heist-crew.js): four seats, eight jobs, and three people for each
 export const faceOf = id => IDS.indexOf(id); const IDS = Object.keys(PEOPLE); export const face = id => { const e = el("span", "face"), i = IDS.indexOf(id); e.style.backgroundPosition = (i % 6) * 20 + "% " + Math.floor(i / 6) * 100 / 3 + "%"; return e; }, cheap = n => n >= 1e6 ? "$" + (n / 1e6).toFixed(1).replace(".0", "") + "M" : "$" + Math.round(n / 1000) + "k", share = x => Math.round(x * 100) + "%";
+// The first job in the crew nobody has yet: what a tap on a free seat opens.
+export const freeRole = H => Object.keys(ROLES).find(r => !H.crew.some(c => PEOPLE[c].role === r));
+// The crew in one line, on the page a job is started from: planning is optional, so it must be seen there that people can be hired.
+export function crewLine(app, back) {
+  const H = heistSave(app), n = H.crew.length, b = el("button", "crew-line"), f = el("span", "faces"); b.type = "button";
+  for (let i = 0; i < SEATS_N; i++) { const p = PEOPLE[H.crew[i]]; f.append(p ? face(p.id) : el("span", "face free", "+")); } f.setAttribute("aria-hidden", "true");
+  b.append(el("span", "what", "Crew"), f, el("b", null, n ? "They take " + share(crewCut(H.crew)) : "Hire help")); b.setAttribute("aria-label", n ? "Crew, " + n + " of " + SEATS_N + " seats. They take " + share(crewCut(H.crew)) : "Crew, nobody yet. Hire help"); b.onclick = () => crewScreen(app, n < SEATS_N ? freeRole(H) : PEOPLE[H.crew[0]].role, back); return b;
+}
 // The four seats, as they are taken. open(role): what a tap on one does.
 function seats(app, open, now) {
   const H = heistSave(app), box = el("div", "panel fit race-row crewbox"), row = el("div", "seats"), h = el("div", "crewhead"); h.append(el("h3", null, "Crew"), el("span", "sub", H.crew.length ? H.crew.length + " of " + SEATS_N + " seats · they take " + share(crewCut(H.crew)) : "Nobody yet. Four seats, and everyone wants a cut.")); box.append(h, row);
-  for (let i = 0; i < SEATS_N; i++) { const p = PEOPLE[H.crew[i]], b = el("button", "seat" + (p ? "" : " free")); b.type = "button"; if (p) { b.append(face(p.id), el("b", null, p.name), el("small", null, ROLES[p.role].name)); b.setAttribute("aria-pressed", String(p.role === now)); } else b.append(el("span", "face", "+"), el("b", null, "Hire"), el("small", null, "free seat")); b.onclick = () => open(p ? p.role : Object.keys(ROLES).find(r => !H.crew.some(c => PEOPLE[c].role === r))); row.append(b); } return box;
+  for (let i = 0; i < SEATS_N; i++) { const p = PEOPLE[H.crew[i]], b = el("button", "seat" + (p ? "" : " free")); b.type = "button"; if (p) { b.append(face(p.id), el("b", null, p.name), el("small", null, ROLES[p.role].name)); b.setAttribute("aria-pressed", String(p.role === now)); } else b.append(el("span", "face", "+"), el("b", null, "Hire"), el("small", null, "free seat")); b.onclick = () => open(p ? p.role : freeRole(H)); row.append(b); } return box;
 }
 export function crewScreen(app, role, back) {
   into(app); const H = heistSave(app), R = ROLES[role] || ROLES.driver, show = r => crewScreen(app, r || R.id, back), goBack = back || (() => planScreen(app)), cards = el("div", "people"); cards.setAttribute("role", "radiogroup"); cards.setAttribute("aria-label", R.name);
