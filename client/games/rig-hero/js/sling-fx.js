@@ -26,6 +26,13 @@ export function feedback(g,playState){
   const s=g.veh.tracks,t=g.veh.time,P=g.input.pads;
   for(const e of s.events){
     play(g.sound,e.type,e.power);P?.pulse(e.power,e.type==="impact"?170:70);
+    if(e.type==="burst"&&playState.combat?.puff){
+      // White scraps of web flung out, a ring of dust on the ground, and a jolt.
+      const [x,y,z]=playState.combat.puff,R=Math.random;playState.combat.puff=null;
+      for(let i=0;i<46;i++){const b=R()*6.283,k=5+R()*13;g.parts?.emit(x,y+.3,z,cos(b)*k,2+R()*7,sin(b)*k,.93,.96,.97,.95,.07+R()*.12,.6+R()*.5,7,.3);}
+      for(let i=0;i<30;i++){const b=i*.2094;g.parts?.emit(x,y,z,cos(b)*11,.8+R(),sin(b)*11,.74,.72,.68,.5,.34,.9,.2,2.4);}
+      if(!playState.reduced)playState.recoil=.1;
+    }
     if(e.type==="impact"&&s.ride){
       // A fist through a roof: sparks off the metal, a ring of dust, and the view jumps with it.
       const a=s.yaw,x=g.veh.p[0]+sin(a)*.36,y=g.veh.p[1]-g.veh.cgH+.05,z=g.veh.p[2]-cos(a)*.36,V=g.veh.v,R=Math.random;
@@ -104,4 +111,45 @@ export class Filaments {
     this.pos.needsUpdate=!!this.n;this.lines.geometry.setDrawRange(0,this.n);
   }
   dispose(){this.lines.removeFromParent();this.lines.geometry.dispose();this.lines.material.dispose();}
+}
+// The webs over whatever is tied up (js/webbed.js), on every screen it is seen on: bands across the roof and down to the ground on both sides,
+// two along it, and a few threads from one to the next. Flat tapes, wide enough to see from a car. Made again each frame for as long as they hold.
+const CALM=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches,MOST=9000;
+export class Ties {
+  constructor(scene){
+    const geo=new T.BufferGeometry(),pos=this.pos=new T.BufferAttribute(new Float32Array(MOST*3),3);
+    geo.setAttribute("position",pos.setUsage(T.DynamicDrawUsage));
+    this.mesh=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xe6eef0,transparent:true,opacity:.93,side:T.DoubleSide,depthWrite:false}));
+    this.mesh.frustumCulled=false;scene.add(this.mesh);this.age=new WeakMap();
+  }
+  tape(a,b,w){
+    if(this.n>MOST-12)return;
+    const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],l=hypot(x,z)||1,P=this.pos,sx=-z/l*w,sz=x/l*w,d=hypot(x,y,z)||1;
+    const flat=(u,v,q)=>{for(const [e,k] of [[a,1],[a,-1],[b,1],[b,1],[a,-1],[b,-1]])P.setXYZ(this.n++,e[0]+u*k,e[1]+v*k,e[2]+q*k);};
+    flat(sx,0,sz);flat(-x*y/d/l*w,l/d*w,-z*y/d/l*w);      // (one lying flat and one on edge, so it has a width from anywhere)
+  }
+  draw(dt,cars,ground){
+    this.n=0;
+    for(const c of cars){
+      if(!(c.webbed>0)||c.p[1]<-900)continue;
+      if(c.webCopy&&(c.webbed-=dt)<=0)continue;
+      const age=(this.age.get(c)||0)+dt;this.age.set(c,age);
+      const q=c.traffic,m=c.m||(q?[-q.tz,0,q.tx,0,1,0,-q.tx,0,-q.tz]:[1,0,0,0,1,0,0,0,1]),W=(c.rig?.w||1.9)/2+.04,L=c.L/2,top=(c.rig?.roof||c.roof||1.6)-(c.cgH||.82)+.04,mid=top*.25;
+      const k=min(1,age*9),going=c.webbed<1.1&&!CALM?(1.1-c.webbed)*.09:0,wide=.024+min(.045,c.L*.0055);
+      const at=(x,y,z)=>{const j=going*sin(age*50+x*9+z*7);return [c.p[0]+m[0]*x+m[3]*y+m[6]*z+j,c.p[1]+m[1]*x+m[4]*y+m[7]*z+j*.5,c.p[2]+m[2]*x+m[5]*y+m[8]*z];};
+      const down=(x,z)=>{const e=at(x,0,z);e[1]=ground(e[0],e[2])+.03;return e;};
+      const run=(pts,w=1)=>{for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];this.tape(a,k<1?a.map((v,j)=>v+(b[j]-v)*k):b,wide*w);}};
+      const rows=[];
+      for(let i=0;i<5;i++){
+        const z=(-.82+i*.41)*L,s=(i%2?1:-1)*.3,h=Math.abs(i-2)===2?top*.45:top;      // (lower over the nose and the tail)
+        const a=at(-W,mid,z-s),b=at(-W*.72,h,z-s*.5),d=at(W*.72,h,z+s*.5),e=at(W,mid,z+s);rows.push([a,b,d,e]);
+        run([down(-W-1.25,z-s*2.6),a,b,d,e,down(W+1.25,z+s*2.6)]);
+        run([down(-W-.7,z+s*2),a],.6);run([e,down(W+.7,z-s*2)],.6);
+      }
+      for(let i=1;i<5;i++)for(let j=0;j<4;j++){run([rows[i-1][j],rows[i][j]],.55);if(j<3)run([rows[i-1][j+i%2],rows[i][j+1-i%2]],.4);}
+      for(const s of [-1,1]){run([rows[s<0?0:4][1],at(0,mid*.6,s*(L+.05)),down(s*.5,s*(L+1.4))],.9);run([rows[s<0?0:4][2],at(0,mid*.6,s*(L+.05)),down(-s*.6,s*(L+1.3))],.9);}
+    }
+    this.pos.needsUpdate=!!this.n;this.mesh.visible=!!this.n;this.mesh.geometry.setDrawRange(0,this.n);
+  }
+  dispose(){this.mesh.removeFromParent();this.mesh.geometry.dispose();this.mesh.material.dispose();}
 }

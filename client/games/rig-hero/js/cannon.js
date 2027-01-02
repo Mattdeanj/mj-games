@@ -386,7 +386,7 @@ export class Cannon {
   }
   _noise(c) { this.nc = c; const n = this.nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1; }
   // Were the weapons knocked out while a key was held?
-  get jammed() { const g = this.g, D = g.derby && g.derby.me && g.derby.me.dmg; return !!(D && (D.armsOut || D.dead) || g.harm && g.harm.unarmed); }
+  get jammed() { const g = this.g, D = g.derby && g.derby.me && g.derby.me.dmg; return !!(g.veh.webbed > 0 || D && (D.armsOut || D.dead) || g.harm && g.harm.unarmed); }
   _rippling(dt) {
     const g = this.g, v = g.veh, S = this.salvo, w = this.sight && this.sight.list[0], Q = STREAM.hydra; S.t -= dt; if (w && w.down) { if (S.left > 0 && !this.jammed) S.left = Math.max(S.left, dt + 0.05); else if (!(S.left > 0) && this.again && loaded(v, "hydra")) this.ripple(); } this.again = !loaded(v, "hydra") && w && w.down;
     if (g.done || this.jammed) S.left = 0; if (S.left > 0) { v.firing |= Q.bit; S.left -= dt; if (S.t <= 0) { S.t = Q.every; this.volley(v, "hydra"); if (spend(v, "hydra", 2)) { S.left = 0; g.sound.clunk(); g.hud.say("Rocket pods empty. Reloading.", 2); } } }

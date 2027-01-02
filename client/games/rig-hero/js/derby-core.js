@@ -17,6 +17,7 @@ import { Tangles } from "./tangle.js";
 import { loaded } from "./mags.js";
 import { hidden, smokeAt, cuts } from "./slicks.js";
 import { makeGame } from "./derby-games.js";
+import { web, thrown as blown, loose, SNARED, BURST } from "./webbed.js";
 import { PILLAR } from "./derby-arenas.js";
 
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -58,9 +59,12 @@ export const WEAPONS = {
   crush: { name: "Bucket", dmg: 20, tire: 10, wait: 0, steel: true },
   thrown: { name: "Thrown", dmg: 16, tire: 12, wait: 0, steel: true },
   // Kestrel's hands (js/sling-combat.js). Steel too: a fist, a panel torn off, a rig swung round and let go.
-  fist: { name: "Punch", dmg: 66, tire: 30, wait: 0, steel: true },
+  fist: { name: "Punch", dmg: 92, tire: 30, wait: 0, steel: true },
   rip: { name: "Torn off", dmg: 12, tire: 60, wait: 0, steel: true },
   toss: { name: "Thrown", dmg: 6, tire: 4, wait: 0, steel: true },
+  // his webs (js/webbed.js), which need the Weapons switch: what they hold stands still; the burst also throws and hurts
+  web: { name: "Snare", dmg: 7, tire: 0, wait: 0 },
+  burst: { name: "Web burst", dmg: 44, tire: 26, wait: 0, pierce: 0.6 },
   punch: { name: "Fists", dmg: 12, tire: 16, wait: 0, steel: true },
   // teeth, tails and feet (js/beasts.js): steel too, as far as the Weapons switch goes
   bite: { name: "Teeth", dmg: 30, tire: 34, wait: 0, steel: true, pierce: 0.55 },
@@ -149,7 +153,7 @@ export class Damage {
     this.side = { ...SIDE_HP }; this.engine = 100; this.gearbox = 100; this.rad = 100; this.arms = 100; this.steer = 0; this.heat = 0;
     this.wheels = [100, 100, 100, 100]; this.parts = Object.fromEntries(PARTS.map(p => [p.id, 100])); this.bias = 0; this.brake = 1;
     this.nextImpact = -Infinity; this.lives = (this.lives || 0) + 1; this.dent = { front: 0, rear: 0 }; this.shape(); this.lame = [0, 0, 0, 0];
-    this.slung = null; this.flung = 0; this.dead = this.bail = ""; this.last = null; this.lastAt = -99; this.cut = 1; this.armsOut = false; const v = this.v, was = this.locks;
+    this.slung = null; this.flung = 0; loose(this.v); this.dead = this.bail = ""; this.last = null; this.lastAt = -99; this.cut = 1; this.armsOut = false; const v = this.v, was = this.locks;
     v.tq = this.tq0; v.power = this.power0; v.brakeN = this.brake0; for (const w of v.wheels) w.flat = w.gone = false; if (v.tracks && v.tracks.thrown) v.tracks.thrown.fill(false); if (was) { v.rearLock = was[0]; v.frontLock = was[1]; this.locks = null; }
   }
   // 0 to 100: how close it still is to running as it did.
@@ -177,6 +181,7 @@ export class Damage {
   // Returns what got through the armor.
   take(h, t = 0) {
     const his = thrower(h.by) || ((h.kind === "ram" || h.kind === "wall") && thrower(this)); if (his && his !== h.by) h = { ...h, by: his };
+    if ((h.kind === "web" || h.kind === "burst") && !this.dead && !this.bail && t >= this.safe) this._web(h);
     if (h.kind === "rip" && !this.rig.beast) return this.rip(h, t); if (h.kind === "toss") { this.slung = h.by; this.flung = this.v.time + FLUNG; }
     const v = this.v, shrug = h.pierce && this.shrug > 1 ? 1 + (this.shrug - 1) * h.pierce : this.shrug, d = h.dmg / shrug * (v.ram && (h.kind === "ram" || h.kind === "wall") && this.sideOf(h.dir, h.at) === "front" ? NOSE : 1) * (v.tool ? v.tool.guard(h.at, h.dir, h.kind) : 1) * (v.form && v.form.open || 1); if (!(d > 0) || this.bail || t < this.safe) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
     if (this.rig.slinger) {
@@ -227,6 +232,8 @@ export class Damage {
     if (h.by && h.by !== this) { h.by.given += d; h.by.best = Math.max(h.by.best, d); }
     return d;
   }
+  // Tied up, and by a burst thrown first. (js/sling-combat.js has done it already to a rig that is driven in the same game: js/webbed.js takes it once.)
+  _web(h) { const v = this.v, k = h.hold == null ? 1 : h.hold, m = v.m, d = h.dir; if (h.kind === "burst") { blown(v, [m[0] * d[0] + m[3] * d[1] + m[6] * d[2], 0, m[2] * d[0] + m[5] * d[1] + m[8] * d[2]], k); web(v, BURST, 0.5 + 0.5 * k, 0.75); } else web(v, SNARED, k); }
   // Somebody on the roof tears off what is nearest the way they look (h.at, from the middle out): a panel, or behind it a wheel, which takes two pulls.
   rip(h, t = 0) {
     if (this.rig.slinger || this.bail || this.dead || t < this.safe) return 0; const v = this.v, L = v.L / 2, W = v.rig.w / 2, l = Math.hypot(h.at[0], h.at[2]) || 1, x = h.at[0] / l, z = h.at[2] / l; let best = null, top = -9;
@@ -367,7 +374,7 @@ export function slashed(by, veh, dt, hit) {
 export function strike(cars, s, t) {
   const c = cars.find(q => q.veh === s.veh), w = WEAPONS[s.kind]; if (!c || !w || !c.dmg || c.far) return 0; const by = cars.find(q => q.veh === s.by), k = (s.power == null ? 1 : s.power) * (by && by.wild ? WILD.bite : 1); if (mates(by, c)) return 0;
   const dir = s.dir ? turnIn(c.veh, s.dir[0], s.dir[1], s.dir[2]) : [-Math.sign(s.at[0]), 0, 0];
-  return c.dmg.take({ dmg: w.dmg * k, tire: w.tire * k, kind: s.kind, by: by && by.dmg, at: s.at, dir, pierce: w.pierce }, t);
+  return c.dmg.take({ dmg: w.dmg * k, tire: w.tire * k, kind: s.kind, by: by && by.dmg, at: s.at, dir, pierce: w.pierce, hold: k }, t);
 }
 
 // ---------------------------------------------------------------- the computer in a derby
