@@ -6887,9 +6887,7 @@ collisions. Run it after any change to `js/physics.js`, `js/legs.js`, `js/tracks
 **Left alone, and why.**
 - Heavy rigs at street pressure bog in mud and sand (the Hummer EV, 4.2 t on 35s, cannot move in flat mud at any throttle; aired
   down it drives off). That is ground pressure doing what it says, and the coach names the fix.
-- The electric trucks have no speed governor: on a paved track the Hummer EV reaches 185 mph, the R1T 178, the Cybertruck 179
-  (the real ones are held to 106, 125 and 130). Top speed follows power unless a rig has `vmax`. Setting it would move lap times
-  and the Race Index, so it is the owner's call.
+- (The electric trucks had no speed limiter. Done since: see "Speed limiters" below.)
 - A rig that leaves a kicker slowly enough for its front wheels to drop while the rear ones are still on it noses over (a Wrangler
   off a 2.7 m drop at 25 mph lands on its roof). Real, and the arena's ramps are shaped so it does not happen at speed.
 - The Batpod can end on its back off a steep ramp and stays there until it is set down again.
@@ -6909,3 +6907,31 @@ collisions. Run it after any change to `js/physics.js`, `js/legs.js`, `js/tracks
 - `tests/kid-fly.mjs` has one case in 144 (t9, DeLorean, wheel pulled about, from 900 m) where the car, after a soft landing on
   the trail, slides off it and Kid controls puts it back. Over eight other random seeds (576 flights) it never happens, before or
   after this change; any one-line change to the physics makes that case pass or fail.
+
+## Speed limiters (owner, 2027-01-02: "Yes they should have real top speeds")
+
+The physics check found the electric trucks running to 178 to 185 mph on a track, and gas trucks past their limiters too. Eight
+rigs now carry `limit` in `js/rigs.js` (metres a second), the speed their maker holds them to:
+
+| Rig | Before | Limit | Now | Figure from |
+|---|---|---|---|---|
+| GMC Hummer EV | 185 mph | 106 | 105 | RealTruck and Ford-Trucks lists of fastest pickups (Jalopnik: 112, or 105 on mud tyres) |
+| Rivian R1T (835 hp quad) | 178 | 110 | 109 | Wikipedia, Rivian R1T (the 2026 quad is 130) |
+| Tesla Cybertruck (Cyberbeast) | 179 | 130 | 129 | RealTruck, Ford-Trucks |
+| Jeep Wrangler Rubicon 392 | 143 | 100 | 99 | Jalopnik, "vehicles that reach top speed in the quarter mile" |
+| Mercedes-AMG G 63 | 154 | 137 | 134 | Top Gear first drive (149 with the AMG package) |
+| Ineos Grenadier | 108 | 99 | 96 | Auto Express specification table |
+| Ford Ranger Raptor | 136 | 107 | 105 | owners' reports on ranger6g.com, not a Ford page |
+| Ford F-150 Raptor R | 160 | 114 | 112 | Jalopnik, RealTruck |
+
+None of these came from a maker's own page: the search here returned press and reference pages only. No figure was found for the
+Bronco Raptor (127 mph in the game), the GX 550 (134) or the 4Runner (132), so they are as they were; the Defender Octa (159
+against a real 155) and the rest are within a few mph of real or are not real cars.
+
+How: `limit` only caps speed (`vlim` in `js/physics.js`), on any ground. It is separate from a road car's `vmax`, which also
+spaces the gears: the first try reused `vmax`, and that respaced a Wrangler's gearbox and changed how it drove at 15 mph. With
+`limit`, a truck below its limit drives bit for bit as before (four trucks, nine seconds of full throttle with steering: same
+position to the last digit), so no trail grade can move. An engine upgrade lifts the limit with the cube root of power, as
+`vmax` does. Race Index: Hummer EV 530 to 496, R1T 527 to 501, F-150 Raptor R 522 to 513, Wrangler 474 to 459; the other four
+never reached their limit on the ranking lap. Measure: `/mnt/project-files/rig-hero/physics-audit/top.mjs`.
+

@@ -630,7 +630,8 @@ export class Vehicle {
     // powertrain.js, the gear in gearbox.js), through the range. Power builds toward the redline and falls back at a change.
     // (Regear and tyre size, `gk`: every gear tops out that much sooner or later. Geared deep enough that top gear runs
     // out of revs before the rig's own top speed, the redline in top gear is the new top speed.)
-    const boxTop = tcLow ? vlim0 : this.redV || Math.max(50, paved ? vlim0 : 0) / gk, vlim = tcLow || gk === 1 && !this.redV || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), vmost = this.box.backing ? Math.min(vlim, REV_MS / gk) : vlim, pl = (this.box.rev = !!input.reverse, this.box.lc = this.launch > 0, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
+    // (`limit`: a truck's speed limiter, on any ground. It is not its top gear: the gears stay spread for the speed the power would reach.)
+    const boxTop = tcLow ? vlim0 : this.redV || Math.max(50, paved ? vlim0 : 0) / gk, vfree = tcLow || gk === 1 && !this.redV || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), vlim = this.rig.limit ? Math.min(vfree, this.rig.limit * Math.cbrt(Math.max(0.5, this.power / (this.rig.kw * 850)))) : vfree, vmost = this.box.backing ? Math.min(vlim, REV_MS / gk) : vlim, pl = (this.box.rev = !!input.reverse, this.box.lc = this.launch > 0, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
     const Fall = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6));
     // (Part of what `shareOf` holds back is what spins up the engine, shafts and wheels as the rig gains speed. Leaning on a hill nothing is being
     // spun up, so the more of the push the climb takes, the more of that comes back: CLIMB_EFF.)
