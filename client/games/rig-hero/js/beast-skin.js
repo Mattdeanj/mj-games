@@ -37,6 +37,17 @@ vec2 hideAt(vec3 p, vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + 
 ${low ? "" : `{ vec3 bn = normalize(vBindN), bp = vBind / float(${hide.size.toFixed(3)}); vec2 a = hideAt(bp, bn); vec2 b = hideAt(bp * 0.31 + 0.37, bn); ${hide.kind === "coat" ? "float skin = smoothstep(0.36, 0.42, vColor.a) * (1.0 - 0.75 * smoothstep(0.57, 0.62, vColor.a));" : "float skin = smoothstep(0.38, 0.6, vColor.a);"}
 hideH = a.x * skin; diffuseColor.rgb *= mix(1.0, ${hide.kind === "coat" ? "(0.93 + 0.1 * a.x)" : "(0.72 + 0.34 * a.x)"} * (1.0 + (a.y - 0.5) * float(${hide.shade.toFixed(3)})) * ${hide.kind === "coat" ? "1.0" : "(0.9 + 0.2 * b.y)"}, skin);
 torn = smoothstep(1.02 - hurt * 0.5, 1.1 - hurt * 0.5, b.y * 0.7 + a.y * 0.3 + 0.1 * b.x) * skin * step(0.02, hurt); diffuseColor.rgb = mix(diffuseColor.rgb, ${hide.kind === "coat" ? "vec3(0.2, 0.15, 0.1)" : "vec3(0.16, 0.018, 0.012)"} * (0.6 + 0.6 * a.x), torn * 0.85); }`}
+${hide.toy ? `// Shirt check and diagonal twill in bind space, filtered at chase distance.
+if(vColor.a>.925){
+  vec2 uv=vec2(vBind.x+vBind.z*.68,vBind.y)*24.;
+  vec2 fw=max(fwidth(uv),vec2(.001));
+  vec2 line=1.-smoothstep(vec2(.043)-fw*.5,vec2(.043)+fw*.5,abs(fract(uv)-.5));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.041,.012),max(line.x,line.y)*(1.-smoothstep(.24,.85,max(fw.x,fw.y))));
+}
+${low ? "" : `if((vColor.a>.45 && vColor.a<.52) || vColor.a>.79){
+  float u=dot(vBind,vec3(680.,740.,-620.));
+  diffuseColor.rgb*=1.+.16*sin(u)*(1.-smoothstep(.9,3.,fwidth(u)));
+}`}` : ""}
 diffuseColor.rgb *= 1.0 - 0.35 * wet;`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\nroughnessFactor *= vColor.a; roughnessFactor = mix(roughnessFactor, 0.3, max(${hide.kind === "coat" ? "0.0" : "torn * 0.7"}, wet * 0.75));`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>\n${hide.kind === "coat" ? "metalnessFactor = 0.85 * smoothstep(0.1, 0.13, vColor.a) * (1.0 - smoothstep(0.17, 0.24, vColor.a)); roughnessFactor = mix(roughnessFactor, 0.34, metalnessFactor);" : ""}`)
@@ -44,5 +55,5 @@ diffuseColor.rgb *= 1.0 - 0.35 * wet;`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
 ${low ? "" : `{ float fade = 1.0 - smoothstep(5.0, 15.0, length(vViewPosition)); if (fade > 0.0) { vec2 dh = vec2(dFdx(hideH), dFdy(hideH)) * float(${hide.relief.toFixed(4)}) * fade; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 g = sign(det) * (dh.x * r1 + dh.y * r2); normal = normalize(abs(det) * normal - g); } }`}`);
   };
-  m.customProgramCacheKey = () => "hide-" + hide.kind + hide.size + hide.relief + hide.shade + low; return m;
+  m.customProgramCacheKey = () => "hide-" + hide.kind + hide.size + hide.relief + hide.shade + low + !!hide.toy; return m;
 }

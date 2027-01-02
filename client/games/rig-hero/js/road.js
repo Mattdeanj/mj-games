@@ -22,7 +22,7 @@ const BRAKE = {
 };
 // --- Downforce. `rig.aero` (newtons per (m/s) squared, up to `aeroMax` times the weight) presses on the tyres; this is the
 // share of it on the front axle. A car with less of it in front than it has weight there pushes wide in a fast bend.
-const AERO_FRONT = { f1: 0.44, sports: 0.4, rally: 0.38 }, AERO_F = { "porsche-gt3-rs": 0.36, "corvette-zr1x": 0.4, "audi-quattro-s1": 0.46, "lancia-delta-s4": 0.36 };
+const AERO_FRONT = { f1: 0.44, sports: 0.4, rally: 0.38 }, AERO_F = { "porsche-gt3-rs": 0.4, "corvette-zr1x": 0.4, "audi-quattro-s1": 0.46, "lancia-delta-s4": 0.36 };
 // --- All-wheel drive with no transfer case. A transfer case in 4H or 4L locks the two axles together: they turn at one
 // speed and each takes what its tyres can hold (as the model always did). These cars instead share the torque by a
 // fixed split: `front` is the front axle's share, `lock` how much of what one axle cannot use is handed to the other
@@ -44,9 +44,21 @@ const PULL = {
   "porsche-gt3-rs": [0.99, 1.3], "corvette-zr1x": [0.92, 1], "audi-quattro-s1": [1, 0.93], "lancia-delta-s4": [1, 0.94], "red-bull-rb1": [1, 1.07],
   "grave-digger": [1, 1.08], "toyota-supra-mk4": [1, 1.15], "cherry-bomb": [1, 1.1], hitch: [0.85, 1], unimog: [0.9, 1], "m1-abrams": [0.77, 1], bulldozer: [0.7, 1], excavator: [0.7, 1]
 };
+// --- How a car built for the track turns. A rig without a row here drives as it always did. Everything here is for pavement and fades in with road
+// speed, but `bar` and `yaw`, which are the car itself.
+// `bar`: its anti-roll bars against the usual ones, front and rear: a softer front gives the nose more of the grip. `front`: the front tyres' grip against
+// the rear's. Both are left out with the aids Off, where nothing else catches the tail. `bite`: how little slip its tyres need to hold (1 a road tyre, less is
+// stiffer: they answer sooner). `yaw`: how hard it is to turn, against a car with its weight spread evenly. `nose`: how far past the tyres' best the wheel
+// can be turned at speed (1 as the rest: more than these stiff tyres want, so the nose scrubbed wide).
+// `tail`: stability control: its slack On and in Sport, rad/s, and how hard it pulls in Sport. `sport`: how much more than the tyres can hold traction
+// control lets through in Sport (TC_SPORT for the rest). `lock`: an electronic differential lock, aids On or Sport and Off: the share of the car's weight, as
+// push at the tread, the rear axle can always hand to the tyre that has grip, even with the other in the air.
+const TURN = {
+  "porsche-gt3-rs": { bar: [0.4, 0.6], front: 1.04, bite: 0.8, yaw: 0.92, nose: 0.7, tail: [0.1, 0.2, 0.9], lock: [0.9, 0.6], sport: 0.45 }
+};
 export function roadOf(rig) {
   const b = BRAKE[rig.id] || BRAKE_TYPE[rig.type] || BRAKE_TYPE.suv;
-  return { brake: rig.brake || b[0], bias: rig.bias || b[1], aeroF: rig.aeroF != null ? rig.aeroF : AERO_F[rig.id] || AERO_FRONT[rig.type] || 0.42, split: SPLIT[rig.id] || null, eff: (PULL[rig.id] || [1, 1])[0], bite: (PULL[rig.id] || [1, 1])[1] };
+  return { brake: rig.brake || b[0], bias: rig.bias || b[1], aeroF: rig.aeroF != null ? rig.aeroF : AERO_F[rig.id] || AERO_FRONT[rig.type] || 0.42, split: SPLIT[rig.id] || null, eff: (PULL[rig.id] || [1, 1])[0], bite: (PULL[rig.id] || [1, 1])[1], turn: TURN[rig.id] || null };
 }
 // The share that applies now. Off the pavement it comes in with speed (m/s, from and over): at a crawl in sand or up a dirt climb a rig has
 // all it had before, and by a brisk pace it is no quicker there than on the road. (Not with the aids Off, physics.js: a slide on gravel is held on every bit of the power.)

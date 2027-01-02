@@ -4520,6 +4520,23 @@ for one part; `cars` times the road cars against the real ones, whose figures we
 - **The Supra** carries the built 2JZ (1,000 hp, 800 lb-ft, one big turbo) as its own engine, on the owner's word.
 - `rearW` (rigs.js) puts a little more weight on the rear of the 911, ZR1X, DeLorean and buggy (52%; the real cars
   carry about 60%, which made them slow to come straight on loose ground in `tests/release.mjs`).
+- **How the 911 GT3 RS turns** (`TURN` in `js/road.js`, 2027-01-02; the only rig with a row, the rest drive as before). The owner, after racing it up Pikes
+  Peak: no turn-in against what you expect of that car, "either true neutral turn in or controlled oversteer", and later "it was just loosing traction like
+  crazy". Two causes. The front tyres slipped further than the rear in any hard bend, more so the further the wheel was turned. And in the steep tight
+  hairpins past 12 km the inside rear tyre lifts: a limited-slip differential can hand nothing across from a tyre with no load, and traction control counted
+  the outer tyre's grip, so the inside one spun up 35 mph past the road on full gas while the car crawled. Now: softer bars, a little more front grip,
+  quicker tyres, less wasted lock at speed, an electronic differential lock, and traction control that knows what the differential can pass on.
+
+  | GT3 RS | before | now |
+  |---|---|---|
+  | front slipping more than the rear at 60 mph, 70% lock / full lock, aids On | 3.1 / 5.7 deg | 2.0 / 3.5 deg |
+  | round in the first second from 60 mph, aids On | 27.7 deg | 30.4 deg |
+  | full gas in a bend from 50 mph, Sport: tail out | 6 deg | 11 deg, and held there |
+  | Pikes Peak 12 to 13.4 km, a simple driver, aids On: a wheel spinning / stability control at work | 5.9 / 16.3 s | 0.2 / 5.5 s |
+
+  Softer bars and the extra front grip are left out with the aids Off: there a lift or a dab of brake in a bend brought the tail round 38 degrees. Off it
+  still spins if floored in a bend. Checks: `node tests/track.mjs gt3`. Not driven by hand. Other quick rear-drive cars (Supra) spin the same inside tyre in
+  those hairpins, and so does the ZR1X: give them a `lock` if the owner wants it.
 
 Not built, by the owner's choice: tyre temperature and wear, alignment, pavement tyre pressure.
 Not checked: how any of it feels by hand on a phone.
