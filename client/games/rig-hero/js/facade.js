@@ -56,8 +56,8 @@ export class Facade {
   sub(h, I) {
     const A = this.ape, V = A.veh, p = V.p, T = V.tool; this._at(p[0], p[2]); this.high = this.list.length > 0 && this.roof(p[0], p[2], p[1]) > this.base.height(p[0], p[2]) + 2; this.free = max(0, this.free - h);
     if (this.spin !== null) { if (this.mode || this.free < 0.4 && A.up && A.up.length) this.spin = null; else V.w[1] = -lim(wrap(this.spin - V.heading()) * 4, 3.4); }      // (thrown off backwards, it comes round in the air)
-    if (!this.mode) { this.cling = max(0, this.cling - h * 4); if ((this.tick = (this.tick + 1) % 4) || T && (T.out || T.act && T.act.id !== "leap") || V.m[4] < 0.6 || A.swims) return false; this._look(h * 4, I); if (!this.mode) return false; }
-    if (hypot(V.v[0] - this.was[0], V.v[1] - this.was[1], V.v[2] - this.was[2]) > KNOCK || T && T.out) { this.fall(); return false; }
+    if (!this.mode) { this.cling = max(0, this.cling - h * 4); if (this.off || (this.tick = (this.tick + 1) % 4) || T && (T.out || T.act && T.act.id !== "leap") || V.m[4] < 0.6 || A.swims) return false; this._look(h * 4, I); if (!this.mode) return false; }
+    if (hypot(V.v[0] - this.was[0], V.v[1] - this.was[1], V.v[2] - this.was[2]) > KNOCK || T && T.out || this.off) { this.fall(); return false; }
     A.two = true; A.rise = 1; A.swims = false; A.deep = 0; const from = [p[0], p[1], p[2]], hd = V.heading();
     if (this.mode === "move") this._move(h); else if (!this._climb(h, I)) { this.fall(3); return false; }
     for (let i = 0; i < 3; i++) this.was[i] = V.v[i] = (p[i] - from[i]) / h; if (!this.mode) { V.v.fill(0); V.w.fill(0); return true; } V.w[0] = V.w[2] = 0; V.w[1] = -wrap(V.heading() - hd) / h;
