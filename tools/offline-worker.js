@@ -97,8 +97,23 @@ self.addEventListener('activate', (event) => {
 // Save what is to be there with no connection, a few at a time so a game loading is not held up, then clear out what
 // the site no longer has. Cut short, it carries on from there the next time a page opens.
 let filling = Promise.resolve();
-const fill = () => (filling = filling.then(fillUp).catch(() => {}));      // one after another: with nothing missing it is only a look
-async function fillUp() {
+const fill = (from) => (filling = filling.then(() => fillUp(from)).catch(() => {}));      // one after another: with nothing missing it is only a look
+// One file from the site into the store. Asked for twice at once (by `fill` and by the page), it comes down once.
+// 'saved'; 'gone': not on the list; 'full': the device has no room; 'failed': no connection, or not the file the list means (an update on its way).
+const onTheWay = new Map();
+function bring(path) {
+  if (!onTheWay.has(path)) onTheWay.set(path, bringOne(path).catch((e) => (e && e.name === 'QuotaExceededError' ? 'full' : 'failed')).finally(() => onTheWay.delete(path)));
+  return onTheWay.get(path);
+}
+async function bringOne(path) {
+  const print = (await list()).files[path], store = await caches.open(STORE); if (!print) return 'gone';
+  if (await store.match(slot(path, print))) return 'saved';
+  const response = await fetch(path, { cache: 'no-cache' });
+  return response.status === 200 && (await save(store, path, print, response)) ? 'saved' : 'failed';
+}
+// The game that is open comes first, its page and scripts before its pictures, its sounds last: closed early, it still opens with no connection.
+const turn = (path, home) => (path.startsWith(home) ? 0 : 10) + (/\.(html|js|css|json|woff2)$/.test(path) ? 0 : /\/sounds\//.test(path) ? 2 : 1);
+async function fillUp(from) {
   const { files, keep } = await list(), store = await caches.open(STORE);
   const saved = new Set((await store.keys()).map((request) => { const url = new URL(request.url); return url.pathname + url.search; }));
   const missing = (path) => files[path] && !saved.has(slot(path, files[path]));
@@ -111,23 +126,31 @@ async function fillUp() {
       try { if (await save(store, path, files[path], await old.match(request))) saved.add(slot(path, files[path])); } catch {}
     }
   }
-  const todo = keep.filter(missing); let failed = 0;
+  const home = from ? new URL('.', from).pathname : '/', todo = keep.filter(missing).sort((a, b) => turn(a, home) - turn(b, home)); let failed = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let path; (path = todo.shift());) {
-      try {
-        const response = await fetch(path, { cache: 'no-cache' });
-        if (response.status !== 200 || !(await save(store, path, files[path], response))) failed++;
-      } catch { failed++; }
+      if ((await bring(path)) !== 'saved') failed++;
     }
   }));
   if (failed || !keep.length) return;
   for (const name of await olderCaches()) await caches.delete(name);
-  for (const request of await store.keys()) {
-    const url = new URL(request.url);
-    if (url.pathname !== LIST && url.pathname !== '/offline-reopened' && files[url.pathname] !== url.searchParams.get('print')) await store.delete(request);
+  // An older copy of a file the site has changed stays until the new one is here (the newest of them, if there are more): a
+  // trail saved for a trip still opens if the update could not be fetched in time.
+  const now = new Set(), last = new Map(), requests = await store.keys();
+  for (const request of requests) { const url = new URL(request.url); if (files[url.pathname] === url.searchParams.get('print')) now.add(url.pathname); else last.set(url.pathname, request); }
+  for (const request of requests) {
+    const url = new URL(request.url), path = url.pathname;
+    if (path === LIST || path === '/offline-reopened' || files[path] === url.searchParams.get('print')) continue;
+    if (!files[path] || now.has(path) || last.get(path) !== request) await store.delete(request);
   }
 }
-self.addEventListener('message', (event) => { if (event.data === 'fill') event.waitUntil(fill()); });      // each page asks as it opens (tools/vercel-build.mjs)
+// Each page asks for `fill` as it opens (tools/vercel-build.mjs). Rig Hero's "Play offline" asks for one file at a time, { save: path },
+// and is answered on the port it sends along; a browser ends a worker that takes long over one message.
+self.addEventListener('message', (event) => {
+  const ask = event.data, port = event.ports[0];
+  if (ask === 'fill') event.waitUntil(fill(event.source && event.source.url));
+  else if (ask && ask.save && port) event.waitUntil(bring(ask.save).then((how) => port.postMessage(how)));
+});
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
