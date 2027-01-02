@@ -6,17 +6,29 @@
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 // ---------------------------------------------------------------- oil
-// r: how far a patch spreads, m · gap: metres between two · spray: seconds a press lasts · life: seconds it stays · most: patches at once ·
-// grip: the share of its grip a tire has left on it · film: and for the first moments after it, with the tread still oily
-export const OIL = { r: 3.3, gap: 2.6, spray: 5, life: 60, most: 72, grip: 0.1, film: 0.42 };
-export function oiled(world, x, y, z) {
-  for (const S of [world.slicks, world.spill]) if (S) for (const s of S) { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz < s.r * s.r && (s.y == null || Math.abs(y - s.y) < 2.5)) return true; }      // (spill: a heist's, js/heist-core.js)
-  return false;
+// (the owner, 2027-01-02, once a tire on it had a tenth of its grip for a whole minute: it "should lose its slipperiness at some point, rigs shouldn't stay
+// stuck there and they should still have some traction, just a lot less, so it takes some time to get outside ... or if they go into it with speed they
+// might get out quickly but be sent sideways, following physics as best as possible")
+// r: how far a patch spreads, m · gap: metres between two · spray: seconds a press lasts · life: seconds it stays · dry: the last of them, in which it soaks in
+// and loses its slip · most: patches at once ·
+// slow, fast: the share of its grip a tire has left on fresh oil. A tire that rolls slowly has time to press through the film to the ground; at speed, or
+// spinning, it rides on it (`ride`: m/s for most of the way from one to the other) ·
+// rub, pass: how much of a patch goes for each metre a tire spins on it, and each metre one rolls over it: a wheel that spins on the spot wipes its way down to the ground ·
+// film: what a tire has left just after it, with the tread still oily · turn: the fastest it sets a rig turning when it is met at speed, rad/s
+export const OIL = { r: 3.3, gap: 2.6, spray: 5, life: 40, dry: 25, most: 72, slow: 0.3, fast: 0.13, ride: 5, rub: 0.011, pass: 0.004, film: 0.5, turn: 1.5 };
+// How slippery a patch still is: 1 fresh, 0 no longer. (t: seconds it has left, worn: what tires have taken off it.)
+export const slickness = s => (s.t == null ? 1 : clamp(s.t / OIL.dry, 0, 1)) * (1 - (s.worn || 0));
+const under = (s, x, y, z) => { const dx = x - s.x, dz = z - s.z; return dx * dx + dz * dz < s.r * s.r && (s.y == null || Math.abs(y - s.y) < 2.5); };
+// How slippery the ground is at a spot, 0 to 1. wipe: what a tire there takes off every patch under it.
+export function oiled(world, x, y, z, wipe = 0) {
+  let k = 0; for (const S of [world.slicks, world.spill]) if (S) for (const s of S) if (under(s, x, y, z)) { k = Math.max(k, slickness(s)); if (wipe) s.worn = Math.min(1, (s.worn || 0) + wipe); }      // (spill: a heist's, js/heist-core.js)
+  return k;
 }
 // The share of its grip a wheel has left, and the oil it carries on with: what a tread picked up wears off as it rolls and spins.
 export function oilGrip(world, wh, h, roll) {
-  if (oiled(world, wh.px, wh.cy, wh.pz)) { wh.oil = 1; return OIL.grip; }
-  if (!(wh.oil > 0)) return 1; wh.oil = Math.max(0, wh.oil - h * (0.14 + roll * 0.011 + Math.min(20, wh.spin) * 0.02)); return 1 - (1 - OIL.film) * wh.oil;
+  const spin = Math.min(20, wh.spin), on = oiled(world, wh.px, wh.cy, wh.pz, h * (spin * OIL.rub + roll * OIL.pass)), was = wh.oil || 0;
+  wh.oil = Math.max(on, was - h * (0.14 + roll * 0.02 + spin * 0.03)); if (!(wh.oil > 0)) return 1;
+  const tread = 1 - (1 - OIL.film) * wh.oil; return on > 0 ? Math.min(tread, 1 - (1 - OIL.fast - (OIL.slow - OIL.fast) * Math.exp(-(roll + spin) / OIL.ride)) * on) : tread;
 }
 
 // ---------------------------------------------------------------- smoke

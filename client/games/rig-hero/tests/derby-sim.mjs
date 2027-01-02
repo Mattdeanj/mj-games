@@ -8,7 +8,7 @@ import { carried, blow, struck } from "../js/diggers.js";
 import { Yard } from "../js/derby-arenas.js";
 import { turn, formOf, along, wants } from "../js/coppersmith.js";
 import { blow as bitten, struck as thrown } from "../js/beasts.js";
-import { MAGS, loaded, spend, reload } from "../js/mags.js";
+import { MAGS, LASER, loaded, spend, reload } from "../js/mags.js";
 
 const SHELL = 420;      // m/s, SPEED in js/cannon.js
 export const REST = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
@@ -30,7 +30,7 @@ export function heat(w, pit, cars, max = 480, till = null, play = null) {      /
       let on = true; if (c.veh.rig.tracks && !c.veh.rig.tracks.legs && c.drv.goal && rotors(c.drv.goal.veh)) { const T = c.drv.goal.veh, m = c.veh.m, x = T.p[0] - c.veh.p[0], y = T.p[1] - c.veh.p[1], z = T.p[2] - c.veh.p[2], want = Math.atan2(x * m[0] + z * m[2], -(x * m[6] + z * m[8])), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), d = wrap(want - (c.tur || 0)); c.tur = wrap((c.tur || 0) + Math.max(-0.7 / 60, Math.min(0.7 / 60, d))); on = Math.abs(d) < 0.05 && Math.atan2(y, Math.hypot(x, z)) < 0.349; }      // (a tank's turret takes its time to come round to something that flies past)
       const id = c.dmg.dead ? "" : c.drv.trigger(1 / 60, c, c.arms, q => on && !(c.ready[q] > t) && loaded(c.veh, q) && !(c.shoot && c.shoot.id === q)); reload(c.veh, 1 / 60); if (id) { c.ready[id] = t + (MAGS[id] ? 0 : WAIT_OF[id] || 7); c.shoot = { id, t: id === "minis" ? 5 : 3 }; }
       // (the game's own guns are in js/gadgets.js: here each fires straight ahead at its real rate)
-      if (c.shoot && (c.shoot.t -= 1 / 60) > 0) { const k = ROUND_OF[c.shoot.id], rate = { cannon: 1 / 0.2, gun: 2 / 0.11, mini: 4 / 0.03, chin: 1 / 0.096, hydra: 2 / 0.55 }[k], one = k === "rocket" || k === "shell", d = aim(c, k), q = d && (rate || one) && ray(cars, c.veh, c.veh.p, d), h = q && pit.yard && pit.yard.blocked(c.veh.p, c.veh.p.map((x, i) => x + d[i] * q.t)) ? null : q; if (h) c.idle = 0; if (h && k === "hydra") { if (Math.random() < rate / 60) { const p = [0, 1, 2].map(i => c.veh.p[i] + d[i] * h.t); blasted(cars, "hydra", c.veh, ...p, s => strike(cars, s, t)); } } else if (h) strike(cars, { kind: k, by: c.veh, veh: h.car.veh, power: one ? 1 : rate / 60 * (HELD[k] || 1), at: h.at, dir: d }, t); if (one) c.shoot = null; else if (rate && spend(c.veh, c.shoot.id, rate / 60)) c.shoot = null; }
+      if (c.shoot && (c.shoot.t -= 1 / 60) > 0) { const k = ROUND_OF[c.shoot.id], rate = { cannon: 1 / 0.2, gun: 2 / 0.11, mini: 4 / 0.03, chin: 1 / 0.096, hydra: 2 / 0.55 }[k], one = k === "rocket" || k === "shell", d = aim(c, k), q = d && (rate || one) && ray(cars, c.veh, c.veh.p, d), h = q && pit.yard && pit.yard.blocked(c.veh.p, c.veh.p.map((x, i) => x + d[i] * q.t)) ? null : q; if (h) c.idle = 0; if (h && k === "hydra") { if (Math.random() < rate / 60) { const p = [0, 1, 2].map(i => c.veh.p[i] + d[i] * h.t); blasted(cars, "hydra", c.veh, ...p, s => strike(cars, s, t)); } } else if (h) strike(cars, { kind: k, by: c.veh, veh: h.car.veh, power: one ? 1 : rate / 60 * (HELD[k] || 1) * (k === "cannon" && c.veh.rig.beams ? LASER : 1), at: h.at, dir: d }, t); if (one) c.shoot = null; else if (rate && spend(c.veh, c.shoot.id, rate / 60)) c.shoot = null; }
     }
     if (pit.yard) for (const c of cars) if (!c.gone) for (const wh of c.veh.wheels) pit.yard.press(wh, 1 / 60);
     // the Coppersmith changes as the game has it do (js/coppersmith.js, Forms)

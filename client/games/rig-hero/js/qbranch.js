@@ -3,7 +3,7 @@
 // demolition, or a friend, whose game says in its reports what is running (TAIL below, js/remote.js) so that the same oil is under your
 // tires and the same smoke is in your eyes.
 import * as THREE from "../vendor/three.module.min.js";
-import { OIL, SMOKE, MINE, smokeAt, trips } from "./slicks.js";
+import { OIL, SMOKE, MINE, slickness, smokeAt, trips } from "./slicks.js";
 
 const R = Math.random, PATCH = 1 + 12 * 2;      // points in one patch of oil: the middle, and two rings of twelve
 // beside the bits of STREAM and LAUNCH (js/cannon.js) in a report's 38: oil running, smoke running, cutters out, and how many mines have been laid, 0 to 3 and round again
@@ -53,7 +53,7 @@ export class Laid {
   // ---------------------------------------------------------------- oil: one mesh, laid over the ground as it is
   pour(x, z, near) {
     const w = this.w, S = w.slicks, y = w.height(x, z); if (Math.abs(near - y) > 2.5) return;      // (off a jump, or over a bridge's edge)
-    const old = S.find(s => Math.hypot(s.x - x, s.z - z) < 1.2); if (old) { old.t = OIL.life; return; } if (!this.free.length) this._dry(0);
+    const old = S.find(s => Math.hypot(s.x - x, s.z - z) < 1.2); if (old) { old.t = OIL.life; old.worn = 0; return; } if (!this.free.length) this._dry(0);
     if (!this.oil) {
       const n = OIL.most, G = new THREE.BufferGeometry(), idx = []; this.pos = new Float32Array(n * PATCH * 3); this.nrm = new Float32Array(n * PATCH * 3); this.col = new Float32Array(n * PATCH * 4);
       for (let k = 0; k < n; k++) for (let i = 0; i < 12; i++) { const c = k * PATCH, a = c + 1 + i, b = c + 1 + (i + 1) % 12; idx.push(c, b, a, a, b, a + 12, b, b + 12, a + 12); }
@@ -113,7 +113,7 @@ export class Laid {
   // ---------------------------------------------------------------- once a frame
   update(dt) {
     this._friends(dt); const g = this.g, S = this.w.slicks, C = this.w.smokes;
-    for (let i = S.length - 1; i >= 0; i--) { const s = S[i], age = OIL.life - (s.t -= dt); if (s.t <= 0) { this._dry(i); continue; } s.r = Math.max(s.r, 0.9 + (OIL.r - 0.9) * Math.min(1, age)); this._shade(s, 0.9 * Math.min(1, Math.max(age, s.a) * 1.3) * Math.min(1, s.t / 5)); }
+    for (let i = S.length - 1; i >= 0; i--) { const s = S[i], age = OIL.life - (s.t -= dt); if (s.t <= 0 || s.worn >= 1) { this._dry(i); continue; } s.r = Math.max(s.r, 0.9 + (OIL.r - 0.9) * Math.min(1, age)); this._shade(s, 0.9 * Math.min(1, Math.max(age, s.a) * 1.3) * Math.min(1, slickness(s) * 1.25)); }
     for (let i = C.length - 1; i >= 0; i--) { const s = C[i]; s.age += dt; if (s.age >= SMOKE.life) { C.splice(i, 1); continue; } const e = Math.exp(-dt * 1.2); s.x += s.vx * dt; s.z += s.vz * dt; s.vx *= e; s.vz *= e; s.y += dt * 0.07; s.r = 1 + (SMOKE.r - 1) * (1 - Math.exp(-s.age * 1.7)); s.k = Math.min(1, s.age * 3) * Math.min(1, (SMOKE.life - s.age) / SMOKE.fade); }
     if (!C.length && !this.smoke) return; if (!this.smoke) this._clouds();
     let n = 0; const A = this.at.array, B = this.as.array; for (const s of C) for (let j = 0; j < this.per; j++) { const a = s.seed + j * 3.1, q = j ? s.r * 0.34 : 0; A.set([s.x + Math.cos(a) * q, s.y + (j ? 0.9 : 0.5), s.z + Math.sin(a) * q, s.r * (j ? 0.95 : 1.15)], n * 4); B.set([s.k, a, s.own, s.floor], n * 4); n++; }
