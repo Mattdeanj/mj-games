@@ -63,7 +63,7 @@ export class Roads {
   cut(e) { const was = this.edges, adj = this.adj, off = this._unlink(e); this.edges = was.filter(q => q !== e); const n = this.edges.length; this._net(); if (this.edges.length < n * 0.97) { off(); this.edges = was; this._net(); return false; } return true; }
   _unlink(e) { const back = []; for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { const A = this.adj[a]; for (let k = 0; k < A.length; k += 2) if (A[k] === b) { A.splice(k, 2); back.push([A, b]); break; } } return () => { for (const [A, b] of back) A.push(b, e.len); }; }
   // Shut for a while: still a street, but a long way round is quicker.
-  _cost(e, d) { for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { const A = this.adj[a]; for (let k = 0; k < A.length; k += 2) if (A[k] === b) { A[k + 1] = d; break; } } }
+  _cost(e, d) { this.rev = (this.rev | 0) + 1; for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { const A = this.adj[a]; for (let k = 0; k < A.length; k += 2) if (A[k] === b) { A[k + 1] = d; break; } } }
   block(e) { e.shut = true; this._cost(e, e.len + 900); }
   reopen(e) { e.shut = false; this._cost(e, e.len); }
   // The nearest street to a spot: { e, u (0 at a, 1 at b), x, z, d }. `way`: a heading, and the streets that run that way are preferred.
@@ -90,7 +90,7 @@ export class Roads {
     const da = this.D[e.a] + u * e.len + (al > 0.3 ? 22 : 0), db = this.D[e.b] + (1 - u) * e.len + (al < -0.3 ? 22 : 0); let i = da < db ? e.a : e.b, len = da < db ? u * e.len : (1 - u) * e.len; const all = Math.min(da, db); if (!isFinite(all)) return Infinity;
     const put = (f, t, cut) => { const g = this._by.get(f * 65536 + t), o = g ? g.a === f ? g.off : -g.off : 0, ux = (this.x[t] - this.x[f]) / (g ? g.len : 1), uz = (this.z[t] - this.z[f]) / (g ? g.len : 1); if (!cut) out.push(this.x[f] - uz * o, this.z[f] + ux * o); out.push(this.x[t] - uz * o, this.z[t] + ux * o); };
     put(i === e.a ? e.b : e.a, i, true);
-    for (let n = 0; n < 60; n++) { const j = this.to[i]; if (j < 0) break; put(i, j, Math.abs((this._by.get(i * 65536 + j) || e).off) < 0.1 && out.length > 0); len += Math.hypot(this.x[j] - this.x[i], this.z[j] - this.z[i]); i = j; if (len > far) return all; }
+    for (let n = 0; n < 2000; n++) { const j = this.to[i]; if (j < 0) break; put(i, j, Math.abs((this._by.get(i * 65536 + j) || e).off) < 0.1 && out.length > 0); len += Math.hypot(this.x[j] - this.x[i], this.z[j] - this.z[i]); i = j; if (len > far) return all; }
     out.push(T.x, T.z); return all;
   }
   // Straight on from a spot, as somebody driving on would: [{ x, z, tx, tz, w, lo, hi, d }] every `step` metres out to `far`.

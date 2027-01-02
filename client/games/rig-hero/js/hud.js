@@ -107,7 +107,7 @@ export class Hud {
     this.dashShow = key("Rig controls ▴", "Show the rig controls", dk); this.dashShow.classList.add("dash-show"); this.dashShow.onclick = () => this.showDash(true); left.append(this.dashShow);
     root.classList.toggle("dash-off", !!game.settings.hideDash);
     // --- gear keys
-    const acts = this.acts = $("div", "actions"); this.act = {};
+    const acts = this.acts = $("div", "actions"); this.act = {}; this.key = key;
     ACTIONS.forEach(([id, label, k]) => {
       if (!game.gear.has(id)) return; const b = key(label, GEAR_BY_ID[id].drive, k); b.onclick = () => game.useGear(id); acts.append(b); this.act[id] = b;
       // with the line out, a second key lets the winch pull on its own
