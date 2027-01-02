@@ -189,14 +189,14 @@ export class Gadgets {
         // straight at the point the cross is on, ahead of a rig that is moving; a computer's rig, which has no cross, fires where its nose points
         const a = this.at(0, 0.75, v.noseZ - 0.2), mt = v.m, sp = leaves(v.fwdSpeed || 0); let d = [-mt[6], -mt[7], -mt[8]];
         if (v.sight) { const T = pointed(v), who = v.sight.aim && v.sight.aim[3], t = flight(Math.hypot(T[0] - a[0], T[1] - a[1], T[2] - a[2]), sp); if (who && !v.sight.off) { T[0] += who.v[0] * t; T[2] += who.v[2] * t; } const L = Math.hypot(T[0] - a[0], T[1] - a[1], T[2] - a[2]) || 1; d = T.map((q, i) => (q - a[i]) / L); }
-        this.rockets.push(new Rocket(g.scene, g.parts, a, d, sp)); v.launched = ((v.launched || 0) + 1) % 4; this.hiss(1.1); this._burst(420, "bandpass", 0.6, 0.7, 1); this.boom(0.45); g.feel.tap(0.5, true);
+        this.rockets.push(new Rocket(g.scene, g.parts, a, d, sp)); v.launched = ((v.launched || 0) + 1) % 4; g.guns().snd.play("rocket", v.p); g.feel.tap(0.5, true);
         break;
       }
       case "grapple": {
         if (v.winch) { v.winch = null; say("Grapple released."); break; }
         const w = g.world, mt = v.m, d = 24, x = v.p[0] - mt[6] * d, z = v.p[2] - mt[8] * d, h = v.hook(1, []), y = w.height(x, z) + 0.2, dist = Math.hypot(x - h[0], y - h[1], z - h[2]);
         v.winch = { ax: x, ay: y, az: z, len: Math.max(1.5, dist - 0.15), pull: true, auto: true, fast: 8, end: 1, tension: 0, dist };
-        this.hiss(0.4); this.shot(true); for (let i = 0; i < 8; i++) g.parts.emit(x, y, z, (Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 3, 0.6, 0.48, 0.36, 0.7, 0.25, 0.8, 2, 1.4);
+        this.hiss(0.4); this.shot(); for (let i = 0; i < 8; i++) g.parts.emit(x, y, z, (Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 3, 0.6, 0.48, 0.36, 0.7, 0.25, 0.8, 2, 1.4);
         say("Grapple in. Reeling.", 3); break;
       }
       case "circuits": { const on = !this.on.circuits; this.set("circuits", on); g.sound.clunk(); say(on ? "Time circuits on. Take it to 88 miles an hour." : "Time circuits off."); break; }
@@ -292,7 +292,7 @@ export class Gadgets {
     if (!this.wh || this.whC !== c) { if (k < 0.02) return; const g = c.createGain(), f = c.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 2.5; g.gain.value = 0; const o = [0, 7].map(d => { const x = c.createOscillator(); x.type = "sawtooth"; x.detune.value = d * 9; x.connect(f); x.start(); return x; }); f.connect(g); g.connect(s.master); this.wh = { g, f, o }; this.whC = c; }
     const w = this.wh, t = c.currentTime, hz = 180 + k * 760; for (const x of w.o) x.frequency.setTargetAtTime(hz, t, 0.05); w.f.frequency.setTargetAtTime(hz * 2.2, t, 0.05); w.g.gain.setTargetAtTime(this.g.paused ? 0 : k * 0.07, t, 0.08);
   }
-  shot(heavy) { this._burst(heavy ? 300 : 900, "bandpass", 0.7, heavy ? 0.65 : 0.3, heavy ? 0.24 : 0.07); if (heavy) this.g.sound.thump(0.85); }
+  shot() { this._burst(300, "bandpass", 0.7, 0.65, 0.24); this.g.sound.thump(0.85); }
   hiss(len) { this._burst(2600, "highpass", 0.5, 0.16, len); }
   boom(k) { this._burst(160, "lowpass", 0.6, 0.9 * k + 0.2, 0.9); this.g.sound.thump(2 + k * 3); }
   // A blast at a point (js/cannon.js draws it, digs its crater and throws the rigs near it). size: 1 for a rocket or a mine, less for a cannon round.
@@ -319,13 +319,13 @@ export class Gadgets {
   // The guns that are firing (js/cannon.js flies the rounds): each has its own beat, and for as long as its key is held it goes on.
   _fire(dt) {
     const g = this.g, v = g.veh; let bits = 0; const stop = id => { this.fire[id] = 0; this.set(id, false); if (this.n[id]) this.n[id].visible = false; };
-    for (const id of !this.shown && reload(v, dt) || []) if (this.sight) { const w = this.sight.list.find(q => q.id === id); if (!w) continue; g.sound.clunk(); if (w.down) this.trigger(id); }      // (still held: it goes on)
+    for (const id of !this.shown && reload(v, dt) || []) if (this.sight) { const w = this.sight.list.find(q => q.id === id); if (!w) continue; g.guns().snd.play("ready"); if (w.down) this.trigger(id); }      // (still held: it goes on)
     for (const id in this.fire) {
       if (!(this.fire[id] > 0)) continue; const S = STREAM[id], w = this.sight && this.sight.list.find(q => q.id === id); if (w && w.down && !g.guns().jammed) this.fire[id] = Math.max(this.fire[id], dt + 0.05);
       this.fire[id] -= dt; if (this.fire[id] <= 0) { stop(id); continue; }
-      bits |= S.bit; if ((this.gunT[id] = (this.gunT[id] || 0) - dt) > 0) continue; this.gunT[id] = Math.max(0, this.gunT[id] + S.every); this.shot(S.heavy);      // (what is left over counts: the beat holds at any frame rate)
+      bits |= S.bit; if ((this.gunT[id] = (this.gunT[id] || 0) - dt) > 0) continue; this.gunT[id] = Math.max(0, this.gunT[id] + S.every); g.guns().snd.volley(id, v);      // (what is left over counts: the beat holds at any frame rate)
       const e = g.guns().volley(v, id); if (S.heavy && e && !e.water) this.blast(e.p[0], e.p[1] + (e.veh ? 0 : 0.05), e.p[2], ROUND, e.veh ? e : null, e.d);      // every cannon round bursts
-      if (!this.shown && spend(v, id, S.turn ? 1 : S.at(v).length)) { stop(id); if (this.sight) { g.sound.clunk(); g.hud.say(ROUNDS[id] + " empty. Reloading.", 2); } }
+      if (!this.shown && spend(v, id, S.turn ? 1 : S.at(v).length)) { stop(id); if (this.sight) { g.guns().snd.play("empty"); g.hud.say(ROUNDS[id] + " empty. Reloading.", 2); } }
     }
     v.firing = bits + (this.bond ? (this.tail.oil > 0 ? TAIL.oil : 0) + (this.tail.smoke > 0 ? TAIL.smoke : 0) + (this.on.slash ? TAIL.slash : 0) + TAIL.mine * this.laidMines : 0);
   }

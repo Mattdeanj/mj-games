@@ -115,7 +115,7 @@ export class RangerPlay {
     if(!this.firing||this.wait>0||!this.at||!loaded(v,"wrist")||g.derby&&!g.derby.arm("wrist")||g.harm&&!g.harm.may("wrist")){if(!(s.aim>.15))v.firing=0;return;}
     this.wait=STREAM.wrist.every;v.firing=STREAM.wrist.bit;s.aimAt=this.at.slice(0,3);s.aim=.7;s.shots=(s.shots||0)+1;
     const W=STREAM.wrist,q=wrist(v),a=q.slice(0,3),d=q.slice(3);this.pulse(W,a,d);
-    this.cannon._zap(v.p,false);g.feel.tap(.12);if(g.input.pads)g.input.pads.pulse(.18,45);
+    this.cannon.snd.volley("wrist",v);g.feel.tap(.12);if(g.input.pads)g.input.pads.pulse(.18,45);
     if(spend(v,"wrist")){g.sound.clunk();g.hud.say("Laser empty. Recharging.",2);}
   }
   // One pulse. Roofs, walls and the cars of a city stop it here; everything else is the game's own round (js/cannon.js).

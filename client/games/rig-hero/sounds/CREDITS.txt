@@ -59,3 +59,17 @@ FluidR3 GM soundfont by Frank Wen, under the MIT licence:
   publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do
   so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or
   substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+WHERE THE GUNS COME FROM (guns.m4a)
+
+Cut, slowed, layered and levelled from the recordings below (tools/rig-hero/gun-sounds.py). All are CC0 1.0, which asks for no credit; here it is anyway.
+  "Gunshot Sounds", a Mosin Nagant, an SKS, a shotgun and a CZ-52 recorded at target practice, by Tabasco      https://opengameart.org/content/gunshot-sounds
+  firework-1 and firework-2, by kingsrow      https://freesound.org/s/349797/  https://freesound.org/s/349804/
+  firework-4, by sloppyjoe24      https://freesound.org/s/325663/
+  All of those by way of game-sound-effects 0.2.6 (https://github.com/ChrisWu132/game-sfx, more-sounds.json), which took the fireworks from the clips the FSD50K dataset marks CC0.
+  By way of C-Dogs SDL 2.0.0 (its Debian copyright file names each):
+  explosion, by ReadeOnly      https://freesound.org/people/ReadeOnly/sounds/186951/
+  explosion_small, by unfa      https://freesound.org/people/unfa/sounds/259300/
+  launch, by superfreq      https://freesound.org/people/superfreq/sounds/191583/
+  mg_switch, by wadaltmon and ani_music      https://freesound.org/people/wadaltmon/sounds/263513/  https://freesound.org/people/ani_music/sounds/167916/
+  powergun_r, by j1987 and Julien Matthey      https://freesound.org/people/j1987/sounds/107795/  https://freesound.org/people/Julien%20Matthey/sounds/118340/
