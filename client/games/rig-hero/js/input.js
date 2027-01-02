@@ -84,7 +84,7 @@ export class Input {
   }
   // Up and down for a helicopter: the pair of keys on the glass, E and Q (or Page Up and Page Down), a controller's triggers.
   // (a dragon's: Space goes up as well, and on a controller two buttons, since its triggers are teeth and claws)
-  rise() { const k = this.keys, P = this.pads, on = (...c) => c.some(q => k.has(q)) ? 1 : 0, key = on("KeyE", "PageUp", "Equal") - on("KeyQ", "PageDown", "Minus"); if (this.rotor === "wings") return this.touch.climb || key || on("Space") || (P && P.connected ? (P.held.handbrake ? 1 : 0) - (P.held.special ? 1 : 0) : 0); return this.touch.climb || key || (P && P.connected ? (P.squeezeR || 0) - (P.squeezeL || 0) : 0); }
+  rise() { const k = this.keys, P = this.pads, on = (...c) => c.some(q => k.has(q)) ? 1 : 0, key = on("KeyE", "PageUp", "Equal") - on("KeyQ", "PageDown", "Minus"); if (this.rotor === "wings") return this.touch.climb || on("KeyE", "PageUp", "Equal", "Space") - on("KeyZ", "PageDown", "Minus") || (P && P.connected ? (P.held.handbrake ? 1 : 0) - (P.held.special ? 1 : 0) : 0); return this.touch.climb || key || (P && P.connected ? (P.squeezeR || 0) - (P.squeezeL || 0) : 0); }
   // Two sticks: the walker, and any rig that asks for them. One stick (the pad on the glass, W A S D, a controller's left stick) says which way it goes and how fast. `way`: x to the right, y ahead, as the
   // view has it, 0 to 1 long. The game turns that into a way on the map (`_walk` in js/game.js). A key held builds from a walk to a run; Shift keeps it at a walk.
   walk(dt) {

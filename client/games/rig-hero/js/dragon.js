@@ -39,7 +39,7 @@ export class Wyrm extends Ape {
     const V = this.veh, T = V.tool, C = this.climb, rise = this.auto ? this._self(h) : clamp(I.climb || 0, -1, 1), fit = !(V.stalled > 0) && !(T && T.out) && !this.hot && !V.winch && !V.strap && !V.strap2; if (this.auto && this.auto.to !== undefined) I = { drive: this.auto.m, brake: 0, steer: 0, stick: { m: this.auto.m, to: this.auto.to, rel: 0 } };
     if (!this.limited) { this.pack = 1; this.hot = false; } else if (this.fly) { this.pack = max(0, this.pack - h / AIR); if (!this.pack) this.hot = true; } else if (this.up && this.up.length || this.on) { this.pack = min(1, this.pack + h * REST / AIR * (this.hot ? 1.5 : 1)); if (this.pack > 0.99) this.hot = false; }
     if (!this.fly) {
-      const held = this.on, stood = this.up && this.up.length || this.swims; this.crouch = rise > 0.3 && fit && (held || stood) && (held || V.m[4] > 0.6) ? this.crouch + h : 0;
+      const held = this.on, stood = this.up && this.up.length || this.swims; this.crouch = rise > 0.3 && fit && (held || (stood || this.crouch > 0) && V.m[4] > 0.6) ? this.crouch + h : 0;      // (at a run there are moments with no foot down)
       if (this.crouch > CROUCH) this._off(held, I); else if (fit && !held && !stood && V.v[1] < -5.5 && V.m[4] > 0.55 && !(this.off > 0) && this.clear > 5) this._open();      // (walked off a roof, or thrown high: the wings come out)
       if (this.off > 0) this.off -= h;
     }
@@ -74,7 +74,7 @@ export class Wyrm extends Ape {
     v[1] += clamp((vy - v[1]) * 2.6, -13, 15) * h; for (let i = 0; i < 3; i++) p[i] += v[i] * h;
     // ---- the ground
     const floor = max(this._floor(L, p[0], p[2]), here - 0.6), under = p[1] - V.cgH - floor;
-    if (under <= 0.04) {
+    if (under <= (v[1] > 0 ? 0 : 0.04)) {
       const hit = -v[1]; if (L.waterDepth && (L.waters && L.waters.length || L.sea != null) && L.waterDepth(p[0], p[2], floor - 1) > V.clr && down) { this._ground(); v[1] = -1; this.off = 0.5; }      // (into deep water: it swims)
       else if (down || rise <= 0 && hit > 4) { p[1] = max(p[1], floor + V.cgH); if (hit > 9) V._hit((hit - 9) * 2, "belly"); this._set(L, 0.9 + min(0.9, max(0, hit) * 0.16)); } else { p[1] = floor + V.cgH; v[1] = max(0, v[1]); }
     }
