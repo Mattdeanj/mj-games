@@ -47,7 +47,7 @@ export const QUILL = "Detective Quill";
 export const TRICKS = {
   paint: { name: "paint shops", said: "She has a car watching the paint shops." }, garage: { name: "parking garages", said: "She has the garage exits covered. They will be waiting." }, alley: { name: "alleys", said: "She has spikes in the alleys." },
   leap: { name: "jumps", said: "She has a roadblock waiting past the ramps." }, scaffold: { name: "scaffolding", said: "She had the scaffolding taken down." }, swap: { name: "swapping rigs", said: "She found your second rig." },
-  gadget: { name: "gadgets", said: "Her drivers keep their distance from your gadgets." }, safe: { name: "the safe house", said: "She is watching the safe house. Lose them the old way." }
+  gadget: { name: "gadgets", said: "Her drivers keep their distance from your gadgets." }
 };
 export const learned = habits => Object.entries(habits || {}).filter(([k, n]) => TRICKS[k] && n >= 1.5).sort((a, b) => b[1] - a[1]).map(([k]) => k);
 // After each job: what was used counts, and the older things fade.
