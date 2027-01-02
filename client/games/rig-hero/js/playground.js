@@ -8,6 +8,7 @@ import { sign } from "./signs.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { PlayMap } from "./play-map.js";
 import { rigStats } from "./stats.js";
+import { alive } from "./character.js";
 
 export const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 export function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
@@ -525,7 +526,7 @@ export class Playground {
     this.prevS = on ? s : -1;
     const dl = this.lapOn ? "Lap " + lapTime(this.lapT).slice(0, -1) : this.best ? "Best lap " + lapTime(this.best) : "";
     if (hud.dist.textContent !== dl) hud.dist.textContent = dl;
-    if (this.tip > 0 && (this.tip -= dt) <= 0) hud.tip("Drive anywhere. Go to, top left, sets you down at any spot. Only laps of the oval are timed.", 8);
+    if (this.tip > 0 && (this.tip -= dt) <= 0) hud.tip((alive(g.rig) ? "Go" : "Drive") + " anywhere. Go to, top left, sets you down at any spot. Only laps of the oval are timed.", 8);
     // the fire, the flags, the balloons
     const df = Math.hypot(this.fire[0] - x, this.fire[2] - z);
     if (!still) {

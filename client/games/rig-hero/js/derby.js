@@ -3,7 +3,7 @@
 // real harm, and the last rig running wins. What a hit does, the computer's driving and the rules of a heat are in
 // js/derby-core.js; how metal bends is in js/wreck.js; this puts them on the screen. The same damage on trails and everywhere else is a switch in
 // Settings, off to begin with: js/harm.js.
-import { Called, tell } from "./character.js";
+import { alive, Called, tell } from "./character.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { Arena } from "./arena.js";
 import { CrowdSound } from "./crowd-sound.js";
@@ -136,7 +136,7 @@ export class Derby extends Arena {
     if (this.link && !this.n) put(g.veh, g.net.slot); else if (this.cars.length) for (const c of this.cars) { if (c.gone || c.far && c.man) continue; put(c.veh, c.k); if (c.r) { c.rest = c.veh.wheels.map(w => w.c); if (c.far) c.r.tag.visible = false; } } else put(g.veh, 0); this.w.boards.length = 0; g.aim = false; g.pi = this.w.nearestOnPath(g.veh.p[0], g.veh.p[2]); g.s = this.w.ns; g.camYaw = g.veh.heading();
   }
   // The key that sets a rig back on its wheels: only for one that is over, and the roof pays for it.
-  upright() { const c = this.me, v = c.veh; if (c.dmg.dead) return; if (v.upY > 0.5) return this.g.hud.say("Still on your wheels. If you are boxed in, rock it back and forth."); c.over = 99; }
+  upright() { const c = this.me, v = c.veh; if (c.dmg.dead) return; if (v.upY > 0.5) return this.g.hud.say(alive(c.rig || v.rig) ? "Still on your feet. If you are boxed in, push back and forth." : "Still on your wheels. If you are boxed in, rock it back and forth."); c.over = 99; }
 
   // ------------------------------------------------------------ driving
   hold(inp) { if (this.state === "grid" || this.g.paused) return HOLD; return this.me ? this.me.dmg.drive(inp) : inp; }

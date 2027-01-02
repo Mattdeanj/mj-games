@@ -1,6 +1,7 @@
 // What a spotter would call when the rig isn't getting anywhere: one thing to do at a time, in an order that gets it out.
 // Kept apart from the game so tests/coach.mjs can do exactly what it says and count the places where that works.
 import { MODES, SURFACES, SAND, MUD, SNOW } from "./surfaces.js";
+import { alive, stuckWord } from "./character.js";
 
 // Creeping: the gas down on sand, mud or snow, the tyres digging, and slower than this (m/s) for this long (s). It is never quite stuck,
 // so nothing was said, and on street pressure a heavy rig went on at 1 to 4 mph for as long as the sand lasted.
@@ -47,7 +48,7 @@ export class Coach {
     // nothing on board has done it, and there is another rig to pull: once a spot
     if (a && a.do === "line" && c.mate && this.said.filter(x => x === "line").length >= MATE_AFTER && !this.said.some(x => x === "mate" || x === "strap")) a = c.mate.ready ? { do: "strap", text: c.mate.name + " can pull you out. Hook the tow strap%.", key: "U" } : { do: "mate", text: c.mate.name + " can pull you out. Send it ahead with the Convoy key% and hold still.", key: "J" };
     // the last resort, another line, has failed TRIES times: say so rather than call it for ever
-    if (a && a.do === "line" && c.past && this.said.filter(x => x === "line").length >= TRIES) a = { do: "past", text: (c.has("winch") ? "Nothing left to try here. " : "Beaten here without a winch. ") + c.past + "% sets you down just past it.", key: "⌫" };
+    if (a && a.do === "line" && c.past && this.said.filter(x => x === "line").length >= TRIES) a = { do: "past", text: (c.has("winch") || alive(v.rig) ? "Nothing left to try here. " : "Beaten here without a winch. ") + c.past + "% sets you down just past it.", key: "⌫" };
     if (a) { if (!this.at) this.at = [v.p[0], v.p[2], this.s]; this.said.push(a.do); }
     return a;
   }
@@ -62,6 +63,7 @@ const labours = v => v.tc !== "4L" && v.kit.ranges.indexOf("4L") >= 0 && !v.ev &
 // Returns { do, text, key }: `%` in the text is where the key goes on a keyboard.
 export function advise(v, c) {
   const kit = v.kit, W = v.wheels, say = (id, text, key) => ({ do: id, text, key });
+  if (alive(v.rig)) return c.stuckT > 3 ? say("line", stuckWord(v.rig)) : null;      // nobody here has an axle to lock
   const lifted = W.some(w => !w.contact || w.N < w.nStatic * 0.15), spinning = W.some(w => w.spin > 1.2), sunk = W.some(w => w.sink + (w.rut || 0) > 0.12);
   const on = k => W.filter(w => w.contact && w.surf === k).length, soft = on(SAND) + on(MUD) + on(SNOW) >= 2;
   const under = soft ? [SAND, MUD, SNOW].find(k => on(k) >= 2) : undefined, want = under === undefined ? null : MODES.find(m => m.matches.indexOf(SURFACES[under].terrain) >= 0);

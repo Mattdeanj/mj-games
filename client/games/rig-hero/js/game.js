@@ -110,6 +110,7 @@ import { RimDrive } from "./rim-drive.js";
 const DRY_LIGHT = ["slickrock", "desert"];      // pale rock and sand (and a city's concrete) throw the light back: the brighter sun of High would bleach them
 import { Regroup, ReadyCheck } from "./together.js";
 import { POCKET } from "./quality.js";
+import { afoot } from "./character.js";
 
 const DATA = new URL("../data/", import.meta.url).href;
 // (in half a split screen the other half wants the same file: it is fetched once, and each takes a copy)
@@ -1386,7 +1387,7 @@ export class Game {
   togglePause() { if (this.replay && this.replay.on) { this.replay.skip = true; return; } if (this.done || this.app._swap || this.app._picking) return; this.paused = !this.paused; if(this.paused)this.sling?.cancelTouches(); this.app.paused(this.paused); this.sound.update(this.veh, this.paused); this.last = performance.now(); }
 
   // ---------------------------------------------------------------- camera and drawing
-  _obNote(ob) { return this.settings.units === "km" ? ob.note : ob.note.replace(/(\d+) cm/g, (m, n) => Math.round(n / 2.54) + " in").replace(/(\d+) m\b/g, (m, n) => Math.round(n * 3.281) + " ft"); }
+  _obNote(ob) { const note = afoot(this.rig, ob.note); return this.settings.units === "km" ? note : note.replace(/(\d+) cm/g, (m, n) => Math.round(n / 2.54) + " in").replace(/(\d+) m\b/g, (m, n) => Math.round(n * 3.281) + " ft"); }
   // Whoever is tied up by Kestrel's webs, as this screen sees them (js/webbed.js), and a word to the driver if it is this rig.
   _ties(dt) {
     const v = this.veh, all = [...new Set([...this._rigs(), ...(this.sling && this.sling.s.targets || [])])].filter(c => c.webbed > 0), W = this.world; if (!this.ties) { if (!all.length) return; this.ties = new Ties(this.scene); }

@@ -9,6 +9,16 @@ import { BEASTS } from "./beast-data.js";
 export const who = rig => !rig ? null : rig.beast ? BEASTS[rig.id] && BEASTS[rig.id].rider ? "horse" : "animal" : rig.bot ? "robot" : rig.slinger ? "hero" : null;
 // An animal, a horse and rider, or somebody on foot: no factory, no engine, no wheels. (A robot has all its machinery, and one of them is a truck half the time.)
 export const alive = rig => { const k = who(rig); return !!k && k !== "robot"; };
+// A place on the trail as it is described to somebody on feet: what is there, without what it asks of a machine (lockers, tire sizes, diffs, gas). The sentences
+// about those are left out; if that is all there is, only the words are changed.
+const MACHINE = /\b(rigs?|tires?|tyres?|wheels?|wheelbase|diffs?|lock(ed|ers?)?|lock up|winch|gas|throttle|sway|low range|4L|air(ed)? (it )?down|clutch|gears?|brakes?|engine|steer\w*|high-cent\w+|drivers?|driven|strap|hull|truck|snorkel|axles?|\d\ds|Grave Digger|trail scale)\b/i;
+const FEET = [[/\bone rig's width\b/g, "a car's width"], [/, tyres still slick/g, ""], [/\bthe rig\b/gi, "you"], [/\b(two|all|opposite) wheels\b/gi, "$1 feet"], [/\ba wheel\b/gi, "a foot"], [/\bwheels\b/gi, "feet"], [/\bhooks? the strap,? and pull\b/gi, "pull"], [/\byou drive\b/gi, "you go"], [/\bDrive\b/g, "Go"], [/\bdrive\b/g, "go"], [/\b(leans|twists|throws|drops|tips) you\b/gi, "$1 you"]];
+export function afoot(rig, text) {
+  if (!alive(rig) || !text) return text; text = text.replace(/as tall as a 40 inch tire/g, "1 m tall"); const all = text.match(/[^.!?]+(?:\.\d[^.!?]*)*[.!?]*\s*/g) || [text], left = all.filter(q => !MACHINE.test(q)).join("").trim();
+  return FEET.reduce((t, [r, to]) => t.replace(r, to), left || all[0].trim());
+}
+// Getting nowhere: what a spotter calls to a driver is about axles and tires, so these are told something else (js/coach.js)
+export const stuckWord = rig => who(rig) === "hero" ? "No way through. Jump it, climb it or go round." : rig.tracks && rig.tracks.wings ? "No way through. Fly over it, or back up and go round." : "No way through. Back up and go round, or take a run at it.";
 // What to call it in a sentence: "the Jeep Wrangler", "the T-Rex", but "Tamarack" and "Buzz Lightyear", who have names of their own. And where you are:
 // in the Jeep Wrangler, as the T-Rex, as Tamarack. The: the same to begin a sentence with.
 const NAMED = new Set(["tamarack", "undertow", "princess", "cowboy", "kestrel", "meridian"]);
