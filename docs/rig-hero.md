@@ -414,6 +414,8 @@ filled the phone. Counted on Medium at a phone's size, in a headless browser (wh
   `giveBack()` last, and `shrink()` while a picture is kept out of sight (a phone's full screen is 45 MB). Two rounds with music and eight quick
   taps: 306 to 308 MB, three surfaces made in all. Before: 371 to 428 MB in three rounds, 23 made. None of it was measured on a real phone.
 - RULE: a menu picture never makes its own `THREE.WebGLRenderer`. Check: `node tests/menu-memory.mjs`.
+- The heist's planning table kept every city it had shown (Matt, 2027-01-01: "I had the app crash again while flipping through different cities"): the painted ground, the windows, the lights and the city's own data. At a phone's size on Medium: 135 MB when opened, 351 after all six cities, 535 after twelve. Now only the city on the table is held: 122 when opened and the same after two rounds, 209 at most (New York). The old city is let go before the next is fetched, so the two are never there together. Trail map, pit wall and fight posters were measured the same way and stay level (126, 123, 105 MB).
+- RULE: whatever is made for one city, track or poster is let go when the next is shown, its textures too (three.js does not free a material's textures with it). Check: `node tests/table-memory.mjs` and `node tests/flip-memory.mjs`. Not tried on a real phone.
 - Dispose a render target, not its `.texture`: that frees nothing.
 - When it is closed all the same (`js/black-box.js`; check: `node tests/black-box.mjs`): the game notes what it is doing and marks the note when it
   is left the ordinary way. A note without the mark at the next opening means it was closed by itself. A plain drive is then offered again where it
