@@ -6206,7 +6206,13 @@ The princess's home: a round green valley 560 m across with a castle on an islan
 - **Who lives there** (`KINDS` added to `js/critters.js`'s `Herd`): townsfolk who look at you, step out of any rig's way and go back to where they were; a crowd at the joust that jumps about when you win; deer that bolt from speed and let a slow walker come close; swans.
 - **Magic:** eight fallen stars to find (`kingStars` in the save) and fireworks when the last is found; three times round the fairy ring lifts you; the castle at night.
 - **Weight:** 1.0 MB of ground, no pictures but its card. On Medium it draws fewer triangles and calls than Lost Basin from the same kind of view.
-- **Check:** `node tests/kingdom.mjs` (parts can be named and run side by side).
+- **Inside the castle** (`js/kingdom-inside.js`; owner, 2027-01-01: "my daughter is very disappointed that you can't actually go inside the castle, so please fix that", and of the rooms "Probably all those ... maybe you have a really tall tower off in the woods somewhere"). The keep is hollow: throne room in the middle, ballroom west, feast east, a stair (its own door from the yard, and one from the feast) up to the princess's bedroom and out on the roof. Doors open as somebody comes near.
+  Riding up to the throne makes the court bow, riding round the ballroom starts the waltz (`Music`, written here), and her own room, the throne, the waltz and the tower are four more goals (17 in all).
+- **The Nightingale Tower** stands alone in the wood in the south-west: a ramp five times round the inside, 35 m up, a bird that sings, and a balcony. Ride off it and the wind carries her down (`FALL`); nobody is hurt.
+- **Floors over floors.** The ground is one height to a spot, so `Floors` is set as `world.props` and answers with the highest floor that whoever is nearest could step onto (`STEP`, 0.9 m). Set `floors.force` while placing somebody upstairs. A wall box has a foot (`b[8]`, `wall(..., foot)`) so that one upstairs does not stop anybody below. `Kingdom.over` keeps the camera under the ceiling and the arches.
+  `w._bare` is the ground without the floors: the cobbles use it.
+- **Kid controls in there.** `Kingdom.tight(x, z)` says where there are rooms and doors: the help looks only a few steps ahead and goes gently, somebody on legs turns on the spot at a wall, and nosing at a wall does not count as stuck.
+- **Check:** `node tests/kingdom.mjs` (parts can be named and run side by side; `inside` rides the princess through all of it, `KID=only` with Kid controls).
 - **Not done:** people, deer, fences, knights and the dragon are each player's own, not shared online; Kid controls have no button of their own for the jump there; the sounds were not listened to; not tried on a real phone.
 
 ## The riders (`js/rider-data.js`, `js/rider-pose.js`; owner, 2027-01-01: "I want you to build to horseback riders. 1 a princess and 1 a cowboy.")

@@ -48,7 +48,7 @@ export class Kid {
     // what is in the way: race rivals, the convoy rig, friends, a city's cars
     const others = () => { all.length = 0; if (g.race && g.race.cars) all.push(...g.race.cars); if (g.net) { for (const r of g.remotes.values()) if (r && r.seen) all.push(r); } else if (g.convoy && g.convoy.veh) all.push(g.convoy); const T = g.city && g.city.traffic; if (T) all.push(...T.along(this.help.w)); return all; };
     const R = g.rig.w * 0.55 + 0.3, solid = play ? (x, z) => (play.blocked && play.blocked(x, z, R)) || (play.solid || []).some(q => Math.hypot(q[0] - x, q[1] - z) < R + q[2]) : g.arena ? (x, z) => g.arena.out(x, z) > -2.5 : null;
-    this._help = () => { const v = g.veh, line = g.city ? g.city.raceLine() : null, free = !!play || !!g.arena; this.help = g.sling ? new (g.rig.ranger ? KidRanger : KidSling)(w, v, { line, free, city: !!g.city }) : new KidHelp(w, v, { others, line, free, solid, water: !!play }); this.help.moved(g.s); };
+    this._help = () => { const v = g.veh, line = g.city ? g.city.raceLine() : null, free = !!play || !!g.arena; this.help = g.sling ? new (g.rig.ranger ? KidRanger : KidSling)(w, v, { line, free, city: !!g.city }) : new KidHelp(w, v, { others, line, free, solid, water: !!play, tight: play && play.tight ? (x, z) => play.tight(x, z) : null }); this.help.moved(g.s); };
     this.ask = {}; this._help(); this._ui();
   }
   // Who the guns, the turret and the arm mean (js/cannon.js asks): a child does not aim.
