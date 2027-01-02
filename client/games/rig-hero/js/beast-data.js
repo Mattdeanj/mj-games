@@ -11,7 +11,7 @@ const mirror = q => { const o = { ...q }; for (const k in q) if (k.endsWith("R")
 
 // The giants are sculpted at the size of an ordinary animal and grown `k` times: every joint and every length of the pose with them. `sketch` is the small one
 // (tools/rig-hero/beasts/ works in it), `grow` is k. What is in `real` is in metres of the grown animal already.
-const grown = (B, k) => { const up = a => a.map(v => v * k), P = { ...B.pose }; for (const n of ["stride", "sway", "clear", "snout", "thick"]) P[n] *= k; if (P.swim) P.swim = { ...P.swim, up: P.swim.up * k, back: P.swim.back * k, amp: P.swim.amp * k }; if (P.up) P.up = { ...P.up, y: P.up.y * k, z: P.up.z * k, hang: up(P.up.hang), swing: P.up.swing * k };
+const grown = (B, k) => { const up = a => a.map(v => v * k), P = { ...B.pose }; for (const n of ["stride", "sway", "clear", "snout", "thick"]) P[n] *= k; if (P.swim) P.swim = { ...P.swim, up: P.swim.up * k, back: P.swim.back * k, amp: P.swim.amp * k }; if (P.up) P.up = { ...P.up, y: P.up.y * k, z: P.up.z * k, hang: up(P.up.hang), swing: P.up.swing * k, shift: P.up.shift * k };
   return { ...B, ...B.real, pose: P, sketch: B, grow: k, size: B.size, joints: Object.fromEntries(Object.entries(B.joints).map(([n, a]) => [n, up(a)])), tip: up(B.tip), nose: up(B.nose), ends: B.ends.map(up), at: B.at * k, hide: { ...B.hide, size: B.hide.size * k * 0.6, relief: B.hide.relief * k * 0.6 } }; };
 
 export const BEASTS = {
@@ -127,7 +127,7 @@ export const BEASTS = {
       note: "An ape taller than a house, with slabs of its own mountain grown into its back. Swing at what is in front, pick a rig up and throw it, or pound the ground with both fists: everybody near is knocked about. In a city it climbs the buildings. It leaps seventy feet, and where it lands the ground shakes." },
     pose: { jaw: 0.03, stride: 0.8, wave: 8, sway: 0.03, breath: 0.03, lean: -0.02, hipYaw: 0.06, hipRoll: 0.05, into: 0.3, neck: 0.9, snout: 0.35, clear: 0.2, stretch: 0.05, share: [0.08, 0.17, 0.35, 0.4], nod: [0.04, 0.12, 0.42, 0.42], gaitNod: 0.08, steady: 0.6,
       droop: [], tail: 0, drag: 0, thick: 0, splay: 0.12, roll: 0, fold: 0, toes: 0.35, swim: { f: 2.6, up: 0.28, back: 0.1, amp: 0.25, tail: 0 },
-      up: { pitch: 0.92, y: 0.06, z: -0.3, neck: 0.62, hang: [0.56, 0.52, -0.3], swing: 0.24 } },      // (upright, js/ape.js: how far the back is raised, where the hips go, and where the hands hang)
+      bound: 1.7, up: { pitch: 0.98, y: 0.01, z: -0.26, neck: 0.66, hang: [0.13, 1.07, 0.0], swing: 0.42, twist: 0.3, list: 0.1, shift: 0.07 } },      // (upright, js/ape.js: how far the back is raised, where the hips go, where the hands hang from the shoulders and how far they swing; how far the shoulders turn against the hips at each step, and it leans and shifts over the foot it stands on)
     real: { reach: 3.2, mouth: { neck: -3.4, out: 3.2, up: 3 },
       moves: [
         { id: "swing", name: "Swing", code: "KeyF", title: "Swing a fist at whoever is in front", T: 1.15, hit: [0.44, 0.44], wait: 1.4, near: 3, lunge: 5 },

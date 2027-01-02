@@ -86,6 +86,7 @@ node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one tr
 node client/games/rig-hero/tests/pad-map.mjs            # what every controller button does on each kind of rig (all: every rig)
 node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made-up pads: feel, buttons, rig wheel, menus
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
+PART=1/4 node client/games/rig-hero/tests/heist-touch.mjs      # the parts of a heist you tap, with every kind of controls: nothing on them ("Heist touch check passed."; four parts side by side take a minute)
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 node client/games/rig-hero/tests/back.mjs             # after adding a screen or a sheet, or touching a way back: the key, B, Esc and the phone's back go the same way from each menu ("Back check passed."); LIVE=1 adds the trail map
 node client/games/rig-hero/tests/touch.mjs            # after touching a held control or the page's touch rules: pedals and pad come on and let go, the browser keeps out ("Touch check passed.")
@@ -3643,6 +3644,11 @@ for the box to grow to the left for it). `Vehicle.output` works it out from the 
 at the revs on the tachometer, times the share of it that is in use: the foot, turbo lag, thin air, damage, a gear change,
 traction control and Nitrous all show. Off the gas it reads 0. Jets, thrusters and the Roadster's fans are not the engine
 and are left out. `tests/engine-output.mjs` holds every rig to its rated figures.
+**What opens over the driving screen** (the inside job, "Look inside", the crew's calls) has no fixed place: `js/free-spot.js` looks at what this rig has on
+this screen and takes the nearest free place, and looks again four times a second. Where there is no room at all, keys that are not for driving make way
+while it is open (class `under`). During the inside job everything in the two stacks is put away but the gas, or the stick a rig walks with. Something new that
+opens there: make a `Spot` for it. In a heist the Crew key and the gadget's are flat and stand in the row of weapons, on a rig that has one (`_seat`, `js/heist.js`).
+
 `node client/games/rig-hero/tests/hud-overlap.mjs [scene or screen]` opens a drive for each kind of rig and measures every
 pair of controls in every combination of shown and hidden, on phones (upright, on the side, inside the Claude app, with
 a notch), iPads and a desktop; `SHOTS=dir` saves pictures of what fails. Run it after any change to the driving screen.
@@ -6344,8 +6350,16 @@ Two giant monsters of our own, built on the animals. They are not the film chara
 - **Two feet.** `tracks.upright: [4.8, 6]` in its row: past 6 m/s (13 mph) it drops on to its hands, below 4.8 it stands up again. On a hill over about 20 degrees, in deep water, hurt or lying down it is on all fours. The body box, the weight and the damage are as they were: `rise` (0 to 1) only says how it is drawn (`pose.up` in `js/beast-data.js`) and where its hind feet stand. In a move, `stand` says how far it stoops.
 - **Walls.** In a city, its own driver pushes it at a building taller than it can step (3.4 m) and it takes hold. The stick is up, down and sideways (4.5, 5.5 and 4 m/s); let go of, it holds on. It goes round corners, over setbacks and up towers, and pulls itself on to the roof. Roofs are ground to it: it walks, runs, leaps and pounds up there. Pushed at the edge of a roof for a third of a second, it turns round and climbs down. Leap throws it off the wall backwards, turning in the air; Swing works there, Throw and Pound do not. A hard blow (6 m/s) or the building coming down has it off.
 - **How.** The walls are `js/sling-sites.js`'s, as Kestrel's are, and only buildings: no fence, garden wall or barrier. On a wall the physics stand still and `Facade` moves it; `City.collide` leaves it alone meanwhile. `Facade.land(world)` is the world with the roofs in it, and stands in for the real one only while its legs are worked out. Anything else that asks the ground's height under it up there gets the street: ask `tracks.land || world`.
-- **Who.** Its own driver's ape and friends' (seen here from nothing but where they are: no new messages). Not the computer's, and not under Kid controls, which follow the road. A roof is high enough to leap a low barrier from: whatever keeps a rig inside a map has to go by where it is, and not by a wall's height.
+- **Who.** Its own driver's ape and friends' (seen here from nothing but where they are: no new messages). Not the computer's. Under Kid controls only by the Climb button (below). A roof is high enough to leap a low barrier from: whatever keeps a rig inside a map has to go by where it is, and not by a wall's height.
 - **Checks.** `node tests/ape-climb.mjs [walls] [cities]` (real walls of the cities, up, over and down again), `node tests/ape-online.mjs` (a friend sees it climb), `node tests/beasts.mjs tamarack`, and for its looks `node tools/rig-hero/beast-strobe.mjs <dir> tamarack walk 4 near 2`.
+- **Climb under Kid controls** (`js/kid-climb.js`; owner, 2027-01-01: "if something has cool capabilities ... it should be buttons for those"). One tap: it walks to the nearest wall it can see within 75 m (8 to 75 m tall), goes up and
+  stands on the roof. The key then says Down. A tap, Go, or 15 s with nobody asking, and it comes down the same side, walks back to where it left the road and `KidHelp` has it again. Nothing at hand: it goes on looking for 12 s. Getting nowhere gives that wall up;
+  stuck on the way down, it is set down on the road. Not in a race, a heist, the hunt or a recovery job. Check: `node tests/kid-moves.mjs climb`.
+- **How it carries itself** (owner, 2027-01-02: "Can you make he move and fight a little more natural?"). All of it is how it is drawn, but for the bound. In `js/beast-model.js`, from numbers in `pose.up` (`js/beast-data.js`): the arms hang from the
+  shoulders and swing against the legs, a little late; the shoulders turn against the hips (`twist`); it leans and shifts over the foot it stands on (`list`, `shift`); a hand with nothing under it goes on along its forearm instead of lying flat like a foot; with
+  somebody near to fight, both are up in front of it (`S.ready`). It runs in a bound (`gait.gallop` in its row, as the horses do). With nothing to do it also drums on its chest and scratches its ribs (`IDLES` in `js/beast-life.js`).
+- **How it fights** (`POSES.tamarack` in `js/beasts.js`). `flow` goes through its points where `key` stops at each, so a fist is still moving as it lands. `step`: a foot goes forward; `z`: the hips follow; `at`: for a moment the hands are where the one it means
+  really is (`T.hitOn` or `T.prey`), as far as the arms reach. The fists take turns. When a blow lands, how far it reaches, what it costs and how long it takes to come back are as they were.
 
 ## What weapons break (`js/ruin.js`, `js/ruin-link.js`; owner, 2027-01-01: "Let's make the environment destroyable when using weapons by anything")
 
