@@ -10,6 +10,7 @@ import { Vehicle } from "./physics.js";
 import { touch, trunks } from "./contact.js";
 import { hidden, smokeAt } from "./slicks.js";
 import { CITIES } from "./heist-cities.js";
+import { Edge, KEEP } from "./edge.js";
 import { Trouble } from "./heist-trouble.js";
 import { COPS, HEAT, HEAT_SAID, POLICE_LEVELS } from "./police.js";
 import { RIG } from "./rigs.js";
@@ -28,9 +29,10 @@ export const rnd = seed => { let s = (seed >>> 0) || 1; return () => { s = (s + 
 // Every corner and junction is a point; `D` after field(): how far each is from the target by road, `to`: the next point on the way there.
 // The streets a job is laid out on, the same in the menu (which has no walls to go by) as in the city. `heist` in city.json (from
 // tools/rig-hero/cities.json) can leave out what nobody can drive to: { x0, x1, z0, z1 } in metres. In Boston that is the far side of the
-// river: a fence stands across the bridge to Charlestown, so neither the police nor a planned way could get over it.
+// river: a fence stands across the bridge to Charlestown, so neither the police nor a planned way could get over it. Left out everywhere: what
+// runs out of town, where every street is shut (js/edge.js).
 export function townRoads(data, id) {      // id: the city's line in js/heist-cities.js
-  const R = new Roads(data.streets), B = data.heist; R.run = (CITIES[id] || {}).run || 0; if (!B) return R; const { x0 = -1e9, x1 = 1e9, z0 = -1e9, z1 = 1e9 } = B, in_ = i => R.x[i] > x0 && R.x[i] < x1 && R.z[i] > z0 && R.z[i] < z1;
+  const R = new Roads(data.streets), B = data.heist || {}, rim = data.box ? new Edge(data, id) : null; R.run = (CITIES[id] || {}).run || 0; const { x0 = -1e9, x1 = 1e9, z0 = -1e9, z1 = 1e9 } = B, in_ = i => (!rim || rim.depth(R.x[i], R.z[i]) > KEEP) && R.x[i] > x0 && R.x[i] < x1 && R.z[i] > z0 && R.z[i] < z1;
   R.edges = R.edges.filter(e => in_(e.a) && in_(e.b)); R.adj.forEach((A, i) => { for (let k = A.length - 2; k >= 0; k -= 2) if (!(in_(i) && in_(A[k]))) A.splice(k, 2); }); R._net(); return R;
 }
 export class Roads {
@@ -63,7 +65,7 @@ export class Roads {
   cut(e) { const was = this.edges, adj = this.adj, off = this._unlink(e); this.edges = was.filter(q => q !== e); const n = this.edges.length; this._net(); if (this.edges.length < n * 0.97) { off(); this.edges = was; this._net(); return false; } return true; }
   _unlink(e) { const back = []; for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { const A = this.adj[a]; for (let k = 0; k < A.length; k += 2) if (A[k] === b) { A.splice(k, 2); back.push([A, b]); break; } } return () => { for (const [A, b] of back) A.push(b, e.len); }; }
   // Shut for a while: still a street, but a long way round is quicker.
-  _cost(e, d) { for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { const A = this.adj[a]; for (let k = 0; k < A.length; k += 2) if (A[k] === b) { A[k + 1] = d; break; } } }
+  _cost(e, d) { this.rev = (this.rev | 0) + 1; for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { const A = this.adj[a]; for (let k = 0; k < A.length; k += 2) if (A[k] === b) { A[k + 1] = d; break; } } }
   block(e) { e.shut = true; this._cost(e, e.len + 900); }
   reopen(e) { e.shut = false; this._cost(e, e.len); }
   // The nearest street to a spot: { e, u (0 at a, 1 at b), x, z, d }. `way`: a heading, and the streets that run that way are preferred.
@@ -90,7 +92,7 @@ export class Roads {
     const da = this.D[e.a] + u * e.len + (al > 0.3 ? 22 : 0), db = this.D[e.b] + (1 - u) * e.len + (al < -0.3 ? 22 : 0); let i = da < db ? e.a : e.b, len = da < db ? u * e.len : (1 - u) * e.len; const all = Math.min(da, db); if (!isFinite(all)) return Infinity;
     const put = (f, t, cut) => { const g = this._by.get(f * 65536 + t), o = g ? g.a === f ? g.off : -g.off : 0, ux = (this.x[t] - this.x[f]) / (g ? g.len : 1), uz = (this.z[t] - this.z[f]) / (g ? g.len : 1); if (!cut) out.push(this.x[f] - uz * o, this.z[f] + ux * o); out.push(this.x[t] - uz * o, this.z[t] + ux * o); };
     put(i === e.a ? e.b : e.a, i, true);
-    for (let n = 0; n < 60; n++) { const j = this.to[i]; if (j < 0) break; put(i, j, Math.abs((this._by.get(i * 65536 + j) || e).off) < 0.1 && out.length > 0); len += Math.hypot(this.x[j] - this.x[i], this.z[j] - this.z[i]); i = j; if (len > far) return all; }
+    for (let n = 0; n < 2000; n++) { const j = this.to[i]; if (j < 0) break; put(i, j, Math.abs((this._by.get(i * 65536 + j) || e).off) < 0.1 && out.length > 0); len += Math.hypot(this.x[j] - this.x[i], this.z[j] - this.z[i]); i = j; if (len > far) return all; }
     out.push(T.x, T.z); return all;
   }
   // Straight on from a spot, as somebody driving on would: [{ x, z, tx, tz, w, lo, hi, d }] every `step` metres out to `far`.
@@ -299,7 +301,7 @@ export class Chase {
     for (const b of this.blocks) for (const q of b.cars) { const a = q.v; q.p[0] += a[0] * dt; q.p[2] += a[2] * dt; q.yaw += q.w[1] * dt; const s = Math.hypot(a[0], a[2]), k = s > 1e-3 ? Math.max(0, s - 7 * dt) / s : 0; a[0] *= k; a[2] *= k; a[1] = 0; q.w[1] *= Math.exp(-dt * 3.2); this._turn(q); }
     for (let i = 0; i < W.length; i++) { const a = W[i]; if (a.scrap) continue; for (let j = i + 1; j < W.length; j++) { if (a.tram && (W[j].tram || W[j].scrap) || a === v && W[j].cop && W[j].cop.friend) continue; const h = touch(a, W[j]); if (h > 1.5) this._met(a, W[j], h); } for (const b of this.blocks) for (const q of b.cars) { const h = touch(a, q); if (h > 2) { b.hit = true; if (a === v) { this.hits++; a._hit((h - 1.5) * 3, "rig"); this.tell("crash", h); } else if (a.cop && !a.cop.mate) a.cop.stun = Math.max(a.cop.stun, 0.5); } } }
     for (const c of [...this.cops, ...this.mates]) if (!c.out) { const q = c.veh; this.city.collide(q, c.rig.w * 0.55); for (const e of q.events) if (e.type === "hit" && e.kind !== "rig" && e.amount > 22) c.take((e.amount - 22) * 0.9, "wall"); q.events.length = 0; if (!isFinite(q.p[0] + q.p[1] + q.p[2])) { c.out = true; q.place(0, 0, 0); } }
-    if (this.blocks.length) this._spikes(v);
+    if (this.blocks.length || this.on && this.city.rim) this._spikes(v);
   }
   _turn(q) { const s = Math.sin(q.yaw), k = Math.cos(q.yaw); q.m[0] = k; q.m[2] = s; q.m[6] = -s; q.m[8] = k; }
   // Two rigs met: what it does to the police car in it, by how hard it was and who is heavier.
@@ -396,7 +398,7 @@ export class Chase {
   _parked(x, z, yaw, heavy) { const kind = heavy ? "heavy" : Math.floor(x + z) & 1 ? "suv" : "patrol", r = COPS[kind], L = r.wb + r.fo + r.ro, q = { block: true, kind, p: [x, this.world.coarse(x, z) + 0.6, z], v: [0, 0, 0], w: [0, 0, 0], yaw, m: [1, 0, 0, 0, 1, 0, 0, 0, 1], body: [L / 2, L / 2, r.w / 2], L, halfTrack: 0.85, cgH: 0.6, a: 9, rig: { roof: r.roof, w: r.w }, noseZ: -L / 2, tailZ: L / 2, mass: r.mass, inv: 1 / r.mass, Iy: r.mass * 2.3 }; this._turn(q); return q; }
   // A tire over the spikes goes flat; it is the police's strip, so theirs do not. Tracks, legs and rotors have none to lose.
   _spikes(v) {
-    if (v.tracks || this.spiked > 0 && this.spiked > (this.spikeS || SPIKED_S) - 3) return; let n = 0; for (const b of this.blocks) { const s = b.strip; if (!s || Math.hypot(b.x - v.p[0], b.z - v.p[2]) > 16) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz;
+    if (v.tracks || this.spiked > 0 && this.spiked > (this.spikeS || SPIKED_S) - 3) return; let n = 0; for (const b of this.city.rim ? this.blocks.concat(this.city.rim.strips_(v.p[0], v.p[2])) : this.blocks) { const s = b.strip; if (!s || Math.hypot(b.x - v.p[0], b.z - v.p[2]) > 16) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz;
       for (const w of v.wheels) { if (w.flat || w.gone || !w.contact) continue; const u = ((w.px - s.ax) * dx + (w.pz - s.az) * dz) / l2; if (u < -0.02 || u > 1.02) continue; const ex = w.px - s.ax - dx * u, ez = w.pz - s.az - dz * u; if (ex * ex + ez * ez < 0.3) { w.flat = w.spk = true; n++; } } }
     if (n) { const was = this.spiked > 0; this.spiked = this.spikeS = SPIKED_S * (1 - 0.65 * this.sk("mechanic")); if (!was) this.tell("spiked"); }
   }

@@ -64,5 +64,5 @@ export const PRINT = { "t-rex": CLAW3, "utahraptor": CLAW3, "undertow": "M1 6L10
 const GAITS = { horse: [["Standing", 0.4], ["Walk", 2.2], ["Trot", 5.5], ["Canter", 10], ["Gallop", 99]] };
 export function pace(v) {
   const s = Math.hypot(v.v[0], v.v[2]), L = v.tracks, k = who(v.rig), T = v.tool; if (k === "robot") return L && L.sliding > 0.3 ? "Sliding" : T && T.mode === "hold" ? "Holding" : s < 0.4 ? "Ready" : s < v.rig.vmax * 0.5 ? "Walking" : "Running";
-  if (T.out) return "Down"; if (T.rest > 0.5) return "Resting"; if (L.swims) return "Swimming"; if (L.deep > v.rig.roof) return "On the bottom"; if (T.act) return T.act.name; if (k === "horse") return GAITS.horse.find(q => s < q[1])[0]; return s < 0.4 ? "Standing" : s < v.rig.vmax * 0.5 ? "Walking" : "Running";
+  if (T.out) return "Down"; if (L.on && !T.act) return v.speed < 0.3 ? "Holding on" : "Climbing"; if (T.rest > 0.5) return "Resting"; if (L.swims) return "Swimming"; if (L.deep > v.rig.roof) return "On the bottom"; if (T.act) return T.act.name; if (k === "horse") return GAITS.horse.find(q => s < q[1])[0]; return s < 0.4 ? "Standing" : s < v.rig.vmax * 0.5 ? "Walking" : "Running";
 }
