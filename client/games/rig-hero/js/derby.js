@@ -153,6 +153,7 @@ export class Derby extends Arena {
       c.inp = D.drive(c.wild && H.done ? HOLD : c.drv.input(dt, c, this.cars, this)); D.step(dt, c.inp.drive); v.step(dt, c.inp); v.events.length = 0; if (v.tool && !H.done) c.drv.work(dt, c, this.cars);
       if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { const q = grid(this, c.k, this.cars.length); v.place(q.x, q.z, q.hd); }
       if (c.arm && !c.pod) { const T = !H.done && !D.dead && c.drv.goal; if (T && rotors(T.veh)) { const m = c.drv.off || [0, 0]; swing(v, [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1], T.veh], dt); } else if (v.sight) v.sight = null; }      // (its guns look up at a helicopter)
+      if (c.veh.webbed > 0) c.drv.trig = Math.max(c.drv.trig, 0.3);      // (webbed up: nothing it has fires)
       if (c.arm && !H.done) { const id = c.drv.trigger(dt, c, c.arms, a => !this._behind(c) && !c.arm.on[a] && loaded(v, a) && !(c.ready[a] > t)); if (id) c.arm.use(id); if (c.arm.on.slash && c.drv.trig <= 0) c.arm.use("slash"); }
       else if (c.rig.ranger) {      // a computer's space ranger: on foot, and his laser on whoever he is after
         const T = !H.done && !D.dead && this.setup.weapons && c.drv.goal, m = c.drv.off || [0, 0]; v.tracks.aimAt = T ? [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1]] : null; this.g.guns().stream(c, dt);
@@ -182,7 +183,7 @@ export class Derby extends Arena {
     if (c && c.far) return true;      // (shown here, worked out in its own game)
     if (this.watch && c === this.me) return false; const you = c === this.me, say = s => you && this.g.hud.say(s, 2.5), G = you ? this.g.gadgets : c.arm; if (!(id in WAIT_OF) && id !== "shell") { say("Not in the derby. The wheels stay on the ground."); return false; }
     if (this.state !== "run" || c.dmg.dead) return false; const L = this.link, tell = () => { if (L && id !== "shell" && !(you && STREAM[id])) L.arm(c, id); return true; }; if (id === "seat" || id === "stealth") return true; if (id === "smoke") return tell();
-    if (!this.setup.weapons) { say("Weapons are off for this derby."); return false; } if (c.dmg.armsOut) { say("Your weapons are knocked out."); return false; } if (G && G.on[id]) return tell();
+    if (!this.setup.weapons) { say("Weapons are off for this derby."); return false; } if (c.dmg.armsOut) { say("Your weapons are knocked out."); return false; } if (c.veh.webbed > 0) { say("Your weapons are webbed up."); return false; } if (G && G.on[id]) return tell();
     const t = this.heat.t, left = (c.ready[id] || 0) - t; if (left > 0) { say("Reloading: " + Math.ceil(left) + " s."); return false; } c.ready[id] = t + (id === "shell" ? WEAPONS.shell.wait : WAIT_OF[id]); return tell();
   }
   get reload() { return WEAPONS.shell.wait; }

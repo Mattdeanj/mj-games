@@ -41,6 +41,7 @@ const GAIT = {
   ford: 2.6                               // how deep it wades, m
 };
 const FALLEN = 0.35;                       // the lean it cannot come back from (cosine)
+const AIR_SPIN = [4, 8];                   // in the air its balance holds it in full up to this much pitch and roll (rad/s) and not at all past this much
 const LOOK = [-0.4, 0, 0.4], WIDE = [-0.22, 0, 0.22];      // where round the next spot a better foothold is looked for, m: along, across
 const CLEAR = [-0.4, 0.4, 0.75, 1.1];      // where the ground is looked at to keep a swinging hoof over it: heel, ball, toes and what comes next
 const HULL_K = 170;
@@ -224,7 +225,13 @@ export class Legs {
       const I = V.Ix, kp = 60 * I, kd = 13 * I; let X = ex * kp - w[0] * kd, Y = ey * kp, Z = ez * kp - w[2] * kd; const q = Math.hypot(X, Y, Z), j = q > can ? can / q : 1; T[0] += X * j; T[1] += Y * j; T[2] += Z * j;
       T[1] += lim((-this.yaw - w[1]) * 9 * V.Iy, mass * G * 0.8 * Math.min(1, mu || 1));
       if (rise) { v[0] *= 1 - 2 * h; v[2] *= 1 - 2 * h; }
-    } else { this.ref = undefined; this.hill = 0; for (const f of A) f.slip = 0; }
+    } else { this.ref = undefined; this.hill = 0; for (const f of A) f.slip = 0;
+      // Off the ground with nothing under a hoof (off a ramp, a ledge, a crest at a run): its balance still works. An animal
+      // keeps its feet under it with its tail and its back, the walker with its gyros, as hard as they hold it on the
+      // ground and no harder. Without this it kept whatever turn it left the ground with and came down on its back off
+      // any jump. Only while it is turning slowly, though (AIR_SPIN, rad/s): one thrown spinning by a hit is tumbling, and
+      // goes over as it always did.
+      if (stood && !this.up.length && !afloat) { const I = V.Ix, sp = Math.hypot(w[0], w[2]), can = mass * G * this.g.right * Math.max(0, Math.min(1, (AIR_SPIN[1] - sp) / (AIR_SPIN[1] - AIR_SPIN[0]))); let X = -uz * 60 * I - w[0] * 13 * I, Z = ux * 60 * I - w[2] * 13 * I; const q = Math.hypot(X, Z), j = q > can ? can / q : 1; T[0] += X * j; T[2] += Z * j; } }
     this.N = N; this.lying = lying;
 
     // ---- 4. the hull against the ground

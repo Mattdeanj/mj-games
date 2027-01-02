@@ -28,8 +28,8 @@ export class SlingPlay {
     // Where the pedals would be, so the row of keys above makes room for it.
     const box=this.box=document.createElement("div");box.className="sling-keys";root.classList.add("is-sling");hud.feet.append(box);
     box.style.cssText="display:grid;justify-self:end;margin-left:auto;grid-template-columns:repeat(2,clamp(54px,15vw,72px));gap:6px;pointer-events:auto;touch-action:none";
-    const status=this.status=document.createElement("div");root.append(status);
-    status.style.cssText="position:absolute;bottom:5%;left:50%;transform:translateX(-50%);padding:5px 9px;background:#091c2cbf;color:white;border-radius:10px;font:600 11px system-ui;pointer-events:none;white-space:nowrap";
+    const status=this.status=document.createElement("div");status.className="sling-say";root.append(status);
+    status.style.cssText="position:absolute;bottom:5%;left:46%;transform:translateX(-50%);padding:5px 9px;background:#091c2cbf;color:white;border-radius:10px;font:600 11px system-ui;pointer-events:none;white-space:nowrap";
     this.buttons={};
     for(const [name,title] of Object.entries({cannon:"Snare",bomb:"Burst",jump:"Jump",dodge:"Flip",left:"L",right:"R",melee:"Punch"})){
       const b=document.createElement("button");b.textContent=title;box.append(b);this.buttons[name]=b;
@@ -125,7 +125,7 @@ export class SlingPlay {
       if(button.textContent!==remaining){button.textContent=remaining;button.style.opacity=seconds>0?".61":"1";}
     }
     const keys=!g.hud.fingers||P?.connected;
-    const message=s.ride?(s.grip<.95?"HOLD ON · "+Math.ceil(s.grip*100)+"%":keys?"ON ROOF · X PUNCH · B RIP":"ON ROOF"):s.haul?"SWINGING · RELEASE":s.brace?"BRACED":s.shaken>0?"THROWN OFF":this.combat.lock?"LOCKED · RELEASE":s.charge?"LAUNCH  "+Math.round(s.charge*100)+"%":s.wall?"CLIMB":s.wallrun?"WALL RUN":s.perch?"PERCHED":s.dive?"DIVE":s.web.some(Boolean)?"LINKED":Math.round(v.speed*3.6)+" km/h";
+    const message=s.ride?(s.grip<.95?"HOLD ON · "+Math.ceil(s.grip*100)+"%":keys?"ON ROOF · X PUNCH · B RIP":"ON ROOF"):s.haul?"SWINGING · RELEASE":s.brace?"BRACED":s.shaken>0?"THROWN OFF":this.combat.lock?"LOCKED · RELEASE":this.combat.caught>0?"WEBBED UP":s.charge?"LAUNCH  "+Math.round(s.charge*100)+"%":s.wall?"CLIMB":s.wallrun?"WALL RUN":s.perch?"PERCHED":s.dive?"DIVE":s.web.some(Boolean)?"LINKED":Math.round(v.speed*3.6)+" km/h";
     if(this.status.textContent!==message)this.status.textContent=message;
   }
   // Kid controls (js/kid-sling.js): the buttons are pressed for him, and the view comes round behind the way he is going.
