@@ -11,7 +11,7 @@ const mirror = q => { const o = { ...q }; for (const k in q) if (k.endsWith("R")
 
 // The giants are sculpted at the size of an ordinary animal and grown `k` times: every joint and every length of the pose with them. `sketch` is the small one
 // (tools/rig-hero/beasts/ works in it), `grow` is k. What is in `real` is in metres of the grown animal already.
-const grown = (B, k) => { const up = a => a.map(v => v * k), P = { ...B.pose }; for (const n of ["stride", "sway", "clear", "snout", "thick"]) P[n] *= k; if (P.swim) P.swim = { ...P.swim, up: P.swim.up * k, back: P.swim.back * k, amp: P.swim.amp * k };
+const grown = (B, k) => { const up = a => a.map(v => v * k), P = { ...B.pose }; for (const n of ["stride", "sway", "clear", "snout", "thick"]) P[n] *= k; if (P.swim) P.swim = { ...P.swim, up: P.swim.up * k, back: P.swim.back * k, amp: P.swim.amp * k }; if (P.up) P.up = { ...P.up, y: P.up.y * k, z: P.up.z * k, hang: up(P.up.hang), swing: P.up.swing * k };
   return { ...B, ...B.real, pose: P, sketch: B, grow: k, size: B.size, joints: Object.fromEntries(Object.entries(B.joints).map(([n, a]) => [n, up(a)])), tip: up(B.tip), nose: up(B.nose), ends: B.ends.map(up), at: B.at * k, hide: { ...B.hide, size: B.hide.size * k * 0.6, relief: B.hide.relief * k * 0.6 } }; };
 
 export const BEASTS = {
@@ -113,7 +113,7 @@ export const BEASTS = {
   // ---- The giants (the owner, 2027-01-01, asked for a giant ape and a giant sea monster). Both are this game's own animals, with their own names, shapes, colours and voices, and are to
   // stay so: nothing of any film's monsters goes into them.
   // Tamarack: a mountain ape as tall as a three-storey house, in a coat the gold of a larch in autumn, slate skinned, with broad cheek pads and slabs of its own mountain grown into its back.
-  // It walks on its knuckles, and rears up to use its hands.
+  // It stands and walks on two feet and runs on all fours (js/ape.js), and climbs buildings (js/facade.js).
   "tamarack": grown({
     size: 2.2,
     joints: mirror({
@@ -123,10 +123,11 @@ export const BEASTS = {
     tail: [], spine: ["spine1", "chest", "neck1", "head"], tip: [0, 0.84, 0.62], nose: [0, 1.44, -1.0], hangs: ["chest", "pelvis"], bends: [-1, 1],
     legs: [["humR", "radR", "handR"], ["thighR", "shinR", "footR"]], ends: [[0.45, 0.04, -0.6], [0.33, 0.03, 0.12]], gape: 0.4, shut: 0.06, at: 0,
     lid: { up: [0.25, 0.95, 0.1], look: [0.3, 0.0, -1] }, hide: { kind: "feathers", size: 0.34, relief: 0.004, shade: 0.3 },
-    words: { engine: "Muscle, and a mountain to practise on", fit: "Nothing to bolt on and nothing to swap: it is all ape.", tip: "Leap into the middle of them, then pound.", setup: "forty-four tons of ape", figs: [["Weight", "44 tons"], ["Height", "29 ft"]],
-      note: "An ape taller than a house, with slabs of its own mountain grown into its back. Swing at what is in front, pick a rig up and throw it, or pound the ground with both fists: everybody near is knocked about. It leaps seventy feet, and where it lands the ground shakes." },
+    words: { engine: "Muscle, and a mountain to practise on", fit: "Nothing to bolt on and nothing to swap: it is all ape.", tip: "Leap into the middle of them, then pound.", setup: "forty-four tons of ape", figs: [["Weight", "44 tons"], ["Height", "36 ft"]],
+      note: "An ape taller than a house, with slabs of its own mountain grown into its back. Swing at what is in front, pick a rig up and throw it, or pound the ground with both fists: everybody near is knocked about. In a city it climbs the buildings. It leaps seventy feet, and where it lands the ground shakes." },
     pose: { jaw: 0.03, stride: 0.8, wave: 8, sway: 0.03, breath: 0.03, lean: -0.02, hipYaw: 0.06, hipRoll: 0.05, into: 0.3, neck: 0.9, snout: 0.35, clear: 0.2, stretch: 0.05, share: [0.08, 0.17, 0.35, 0.4], nod: [0.04, 0.12, 0.42, 0.42], gaitNod: 0.08, steady: 0.6,
-      droop: [], tail: 0, drag: 0, thick: 0, splay: 0.12, roll: 0, fold: 0, toes: 0.35, swim: { f: 2.6, up: 0.28, back: 0.1, amp: 0.25, tail: 0 } },
+      droop: [], tail: 0, drag: 0, thick: 0, splay: 0.12, roll: 0, fold: 0, toes: 0.35, swim: { f: 2.6, up: 0.28, back: 0.1, amp: 0.25, tail: 0 },
+      up: { pitch: 0.92, y: 0.06, z: -0.3, neck: 0.62, hang: [0.56, 0.52, -0.3], swing: 0.24 } },      // (upright, js/ape.js: how far the back is raised, where the hips go, and where the hands hang)
     real: { reach: 3.2, mouth: { neck: -3.4, out: 3.2, up: 3 },
       moves: [
         { id: "swing", name: "Swing", code: "KeyF", title: "Swing a fist at whoever is in front", T: 1.15, hit: [0.44, 0.44], wait: 1.4, near: 3, lunge: 5 },

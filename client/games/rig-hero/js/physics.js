@@ -41,6 +41,7 @@ import { Beast } from "./beasts.js";
 import { toolOf } from "./diggers.js";
 import { Chopper } from "./chopper.js";
 import { Paws } from "./paws.js";
+import { Ape } from "./ape.js";
 import { Legs } from "./legs.js";
 import { BotLegs, Fists } from "./coppersmith-body.js";
 import { oilGrip } from "./slicks.js";
@@ -247,7 +248,7 @@ export class Vehicle {
     this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.landT = 0; this.wade = 0;
     this._basis();
     this.tool = rig.beast ? new Beast(this) : rig.bot ? new Fists(this) : rig.blade || rig.arm ? toolOf(this) : null;      // a bulldozer's blade, an excavator's arm: js/diggers.js
-    if (rig.tracks) this.tracks = rig.ranger ? new Ranger(this) : rig.slinger ? new Slinger(this) : rig.bot ? new BotLegs(this, rubbed) : rig.tracks.legs ? new (rig.tracks.fore ? Paws : Legs)(this, rubbed) : rig.tracks.rotor ? new Chopper(this, rubbed) : new Tracks(this, rubbed);      // a tank, a walker or a helicopter: a driving model of its own, js/tracks.js, js/legs.js and js/chopper.js
+    if (rig.tracks) this.tracks = rig.ranger ? new Ranger(this) : rig.slinger ? new Slinger(this) : rig.bot ? new BotLegs(this, rubbed) : rig.tracks.legs ? new (rig.tracks.upright ? Ape : rig.tracks.fore ? Paws : Legs)(this, rubbed) : rig.tracks.rotor ? new Chopper(this, rubbed) : new Tracks(this, rubbed);      // a tank, a walker or a helicopter: a driving model of its own, js/tracks.js, js/legs.js and js/chopper.js
   }
 
   get air() { return PRESSURES[this.pressure].air; }
