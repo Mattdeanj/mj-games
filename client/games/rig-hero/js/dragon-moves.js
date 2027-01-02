@@ -1,0 +1,33 @@
+// What a dragon fights with besides its teeth (js/beasts.js has those, and the roar): a foreclaw that throws whoever it catches, and fire. Mixed into `Beast`.
+// How each of them looks is here too, in the terms of js/beasts.js' POSES; `wings` and `lift` open and raise the wings on the ground (js/dragon-pose.js).
+import { key } from "./beasts.js";
+const { hypot, sin, cos, atan2, max, min, acos, abs } = Math, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+
+export const DRAGON = {
+  // A foreclaw, from low on one side up through whoever is there. In the air it reaches down for them.
+  _rake(M) { const [x, z] = this._mouth(), sky = this.v.tracks.fly; let best = null; for (const o of this._others()) { const q = this._on(o, x * 0.7, z * (sky ? 0.5 : 0.85)); if (q.gap < M.near + (sky ? 1.5 : 0) && q.top > (sky ? -3.5 : -1) && (!best || q.gap < best.gap)) best = q; } this.hitOn = best && best.veh; this._say(best ? "rake" : "snap", best ? { ...best, side: this.side, power: this.fury > 0 ? 1.15 : 1 } : { p: this.spot(x, z * 0.8) }); },
+  // Where the fire leaves it and which way it goes, in the world: at whoever it is after, or down on to the ground ahead. Every game works this out for itself from where the dragon looks.
+  _jet(M, dt) {
+    const v = this.v, S = this.B.jet, yw = this.yaw, from = this.muzzle && this.muzzle() || this.spot(-sin(yw) * S.out, S.neck - cos(yw) * S.out, S.y - v.cgH), hd = v.heading() - yw, A = this.aim && this.aim[3]; let to = null, top = 1e9;
+    for (const o of this._others(40)) { const dx = o.p[0] - from[0], dz = o.p[2] - from[2], d = hypot(dx, dz), a = abs(atan2(sin(atan2(dx, -dz) - hd), cos(atan2(dx, -dz) - hd))); if (d > M.r + 8 || a > 0.4 + 2 / max(2, d)) continue; const k = d + a * 30 - (o === A ? 20 : 0); if (k < top) { top = k; to = [o.p[0], o.p[1], o.p[2]]; } }
+    if (!to) { const w = v.tracks.land || v.world, r = 15 + (v.tracks.clear || 0) * 0.7, x = from[0] + sin(hd) * r, z = from[2] - cos(hd) * r; to = [x, max(w && w.height ? w.height(x, z) : 0, from[1] - r * 1.6), z]; }
+    const d = [0, 1, 2].map(i => to[i] - from[i]), l = hypot(...d) || 1, D = this.jetD, k = D ? 1 - Math.exp(-9 * dt) : 1, n = d.map((x, i) => D ? D[i] + (x / l - D[i]) * k : x / l), L = hypot(...n) || 1; this.jetD = n.map(x => x / L); this.jetP = from; this.dip = Math.asin(clamp(-this.jetD[1], -1, 1));
+  },
+  // The fire, counted every `every` seconds on all it reaches
+  _fire(M, k, dt) {
+    if (!this.off) { this.off = true; this.puff = 0; this.jetD = null; } this._jet(M, dt); this.puff -= dt; if (this.puff > 0) return; this.puff = M.every; const P = this.jetP, D = this.jetD, [x, z] = this._mouth();
+    for (const o of this._others(40)) { const q = this._on(o, x, z), e = [q.p[0] - P[0], o.p[1] - P[1], q.p[2] - P[2]], d = hypot(...e); if (d > M.r + 4) continue; const a = acos(clamp((e[0] * D[0] + e[1] * D[1] + e[2] * D[2]) / (d || 1), -1, 1)); if (d > 2.5 && a > M.wide + 2 / max(2, d) || this.sees && !this.sees(P, q.p)) continue; this._say("blaze", { ...q, power: 1 - 0.45 * min(1, d / M.r) }); }
+  }
+};
+
+const claw = (T, s, a) => ({ hands: { [s > 0 ? "R" : "L"]: a } });
+export const DRAGON_POSES = {
+  // the neck drawn back like a snake's, and down and out over them; then a shake, if there is something in its jaws
+  bite: (u, T) => { const low = T.v.tracks.fly ? 0.45 : 1 - 0.5 * T.low, got = T.hitOn ? 1 : 0.25, shake = got * key(u, [[0.42, 0], [0.52, 1], [0.8, 1], [0.95, 0]]) * sin(T.t * 15), out = key(u, [[0, 0], [0.22, -0.3], [0.4, 1], [0.66, 0.9], [1, 0]]); return { pitch: -0.24 * low * max(0, out), y: -1.5 * low * max(0, out), neck: -(out < 0 ? 1.55 : 2.15) * low * out, head: key(u, [[0, 0], [0.24, -0.25], [0.4, 0.55 * low], [0.66, 0.45 * low], [1, 0]]), yaw: 0.22 * shake, roll: 0.18 * shake, open: key(u, [[0, 0.02], [0.24, 1.1], [0.36, 1.15], [0.42, got > 0.5 ? 0.2 : 0], [0.8, got > 0.5 ? 0.15 : 0], [1, 0.02]]), tailUp: 0.1 * max(0, out), wings: 0.3 * key(u, [[0, 0], [0.3, 1], [1, 0]]), lift: 0.3, squint: key(u, [[0.34, 0], [0.42, 0.7], [0.8, 0.5], [1, 0]]) }; },
+  // the weight back on three feet with the wings out to steady it, and the claw comes round low and on up over its head
+  rake: (u, T) => { const s = T.side, up = key(u, [[0, 0], [0.16, 1], [0.76, 1], [1, 0]]), x = s * key(u, [[0, 1.9], [0.27, 3.9], [0.44, 0.9], [0.6, -2], [1, 1.9]]), y = key(u, [[0, 0.5], [0.27, 2.6], [0.4, 1.3], [0.48, 2.6], [0.62, 8.2], [0.76, 6.5], [1, 0.5]]), z = key(u, [[0, -2.3], [0.27, -1.9], [0.43, -7], [0.6, -5.8], [1, -2.6]]); return { ...claw(T, s, [x, y, z, up]), pitch: key(u, [[0, 0], [0.27, 0.16], [0.44, 0.03], [0.62, 0.3], [1, 0]]), bank: -s * key(u, [[0, 0], [0.27, 0.12], [0.5, -0.12], [1, 0]]), hip: -s * key(u, [[0, 0], [0.27, 0.22], [0.5, -0.25], [1, 0]]), yaw: -s * key(u, [[0, 0], [0.27, -0.2], [0.5, 0.25], [1, 0]]), neck: key(u, [[0, 0], [0.27, 0.15], [0.44, -0.4], [0.64, 0.15], [1, 0]]), open: key(u, [[0, 0.02], [0.3, 0.6], [0.6, 0.8], [1, 0.02]]), wings: 0.75 * key(u, [[0, 0], [0.3, 0.8], [0.6, 1], [1, 0]]), lift: 0.62, tail: s * key(u, [[0, 0], [0.27, 1], [0.6, -1.4], [1, 0]]), squint: 0.4 * up }; },
+  // a long breath in, the throat lighting from below; then the neck goes out flat and the head follows whoever it is after
+  fire: (u, T, M) => { const a = M.hit[0], fill = key(u, [[0, 0], [a * 0.8, 1], [a * 1.15, 0], [1, 0]]), on = key(u, [[a * 0.8, 0], [a * 1.15, 1], [M.hit[1], 1], [1, 0]]), q = on * sin(T.t * 43) * 0.012, dip = T.v.tracks.fly ? (T.dip || 0) : clamp((T.dip || 0.3) - 0.25, 0, 0.6); return { pitch: 0.13 * fill - 0.04 * on, y: 0.3 * fill - 0.35 * on, neck: 0.5 * fill - (0.75 + 0.5 * dip) * on + q, head: -0.3 * fill + (0.4 - 0.75 * dip) * on, puff: 0.2 * fill - 0.03 * on, yaw: q, open: 0.02 + 0.15 * fill + 1.12 * on + q, glow: max(key(u, [[0, 0], [a * 0.9, 1.2], [a * 1.2, 0]]), on * (1.1 + q * 8)), wings: 0.5 * max(fill * 0.7, on), lift: 0.45 + q, tailUp: 0.06 * on, squint: 0.45 * on }; },
+  // up on its hind legs, near enough, wings thrown wide, and its whole weight behind it
+  roar: (u, T) => { const on = key(u, [[0.16, 0], [0.3, 1], [0.78, 1], [0.95, 0]]), q = on * sin(T.t * 47) * 0.014, sky = T.v.tracks.fly; return { pitch: sky ? 0 : key(u, [[0, 0], [0.16, -0.08], [0.32, 0.24], [0.8, 0.18], [1, 0]]), neck: key(u, [[0, 0], [0.16, -0.55], [0.32, 0.22], [0.8, 0.12], [1, 0]]), head: key(u, [[0, 0], [0.16, -0.2], [0.32, 0.14], [0.8, 0], [1, 0]]) + q, yaw: on * 0.26 * sin(T.t * 2.4) + q, open: key(u, [[0, 0.02], [0.18, 0.1], [0.31, 1.2], [0.76, 1.15], [0.95, 0.02]]) + q * 2, puff: key(u, [[0, 0], [0.2, 0.14], [0.8, -0.02], [1, 0]]), wings: key(u, [[0, 0], [0.15, 0.1], [0.34, 1], [0.8, 0.95], [1, 0]]), lift: 0.75 + q * 3, sweep: -0.25, tailUp: 0.08 * on, glow: 0.6 * on, squint: 0.5 * on }; }
+};

@@ -13,12 +13,16 @@ const KIND = {
   "hippo": { bob: 0.022, thud: 0.6, lean: 0.06, dive: 0.05, rears: -0.07, neck: 0.5, idle: [["yawn", 3.4, 1.9], ["sniff", 4, 0.5], ["scan", 4, 0.5], ["shake", 1.1, 0.14]] },
   "crocodile": { bob: 0.008, thud: 0, lean: 0.03, dive: 0.02, rears: -0.02, neck: 0.2, idle: [["yawn", 7, 0.75], ["scan", 6, 0.35]] },
   "tamarack": { bob: 0.16, thud: 1, lean: 0.09, dive: 0.1, rears: -0.08, neck: 0.5, idle: [["scan", 4.6, 0.8], ["sniff", 4, 0.45], ["yawn", 2.8, 0.8], ["shake", 1.6, 0.14]] },
+  "caldera": { bob: 0.12, thud: 1, lean: 0.1, dive: 0.08, rears: -0.08, neck: 0.6, idle: [["scan", 4.8, 0.8], ["stretch", 5, 1], ["sniff", 4, 0.9], ["ruffle", 1.7, 1], ["yawn", 3, 0.9], ["tilt", 3, 0.3]] },
   "undertow": { bob: 0.2, thud: 1, lean: 0.08, dive: -0.1, rears: 0.12, neck: 0.5, idle: [["scan", 5.4, 0.8], ["tilt", 3.2, 0.25], ["yawn", 3, 0.8]] },
   "horse": { bob: 0.02, thud: 0.1, lean: 0.17, dive: 0.09, rears: -0.1, neck: 1.5, idle: [["toss", 1.5, 1], ["scan", 3, 0.5], ["graze", 5.5, 0.9], ["shake", 0.9, 0.16]] }
 };
 const IDLES = {
   sniff: (t, k) => { const on = hump(t, 0, 0.3, 0.75, 1), s = on * Math.sin(t * 46) * 0.03; return { neck: -0.85 * k * on, head: -0.12 * on + s, yaw: 0.45 * on * Math.sin((t - 0.3) * 7.5), pitch: -0.06 * k * on, puff: s * 0.5 }; },
   scan: (t, k) => { const a = hump(t, 0, 0.16, 0.42, 0.56), b = hump(t, 0.46, 0.64, 0.86, 1); return { yaw: 0.85 * k * (a - b), neck: 0.14 * k * (a + b), hip: -0.05 * k * (a - b) }; },
+  // (a dragon's: the wings opened wide and shaken out, and settled on its back again)
+  stretch: (t, k) => { const on = hump(t, 0.02, 0.36, 0.66, 0.94), q = Math.sin(t * 60) * hump(t, 0.56, 0.62, 0.68, 0.76) * 0.07; return { wings: 0.95 * k * on, lift: 0.35 * on + q, neck: 0.35 * on, head: -0.2 * on, pitch: 0.07 * on, puff: 0.05 * on, squint: 0.6 * on, tailUp: 0.05 * on }; },
+  ruffle: (t, k) => { const on = hump(t, 0, 0.2, 0.7, 1); return { wings: 0.22 * k * on * (1 + 0.5 * Math.sin(t * 38)), lift: 0.3 * on, roll: 0.06 * on * Math.sin(t * 30) }; },
   tilt: (t, k) => { const a = hump(t, 0, 0.12, 0.45, 0.55), b = hump(t, 0.5, 0.6, 0.9, 1); return { roll: k * (a - b), yaw: 0.2 * (a - b), neck: 0.1 * (a + b) }; },
   yawn: (t, k) => { const on = hump(t, 0.05, 0.4, 0.68, 0.95); return { open: k * on, head: 0.24 * on, neck: 0.18 * on, squint: 0.8 * on, puff: 0.06 * hump(t, 0, 0.35, 0.4, 0.9) }; },
   shake: (t, k) => { const on = hump(t, 0, 0.15, 0.7, 1); return { yaw: k * on * Math.sin(t * 30), roll: k * 1.2 * on * Math.sin(t * 30 + 0.9), neck: -0.12 * on }; },

@@ -76,6 +76,9 @@ export const WEAPONS = {
   // the giants': a fist as big as a car, and a breath that is counted five times a second
   maul: { name: "Fist", dmg: 42, tire: 40, wait: 0, steel: true, pierce: 0.55 },
   scald: { name: "Breath", dmg: 5.5, tire: 5, wait: 0, steel: true, pierce: 0.35 },
+  // the dragon's (js/dragon-moves.js): a foreclaw that throws, and fire, counted five times a second as the breath is
+  rake: { name: "Claws", dmg: 26, tire: 34, wait: 0, steel: true, pierce: 0.5 },
+  blaze: { name: "Dragon fire", dmg: 5.5, tire: 7, wait: 0, steel: true, pierce: 0.35 },
   chin: { name: "Chin gun", dmg: 1.1, tire: 2.6, wait: 0, pierce: 0.4 },
   hydra: { name: "Rockets", dmg: 5, tire: 9, wait: 0, reach: 3.2, pierce: 0.15 },
   wrist: { name: "Wrist laser", dmg: 3.6, tire: 4, wait: 0, pierce: 0.5 }

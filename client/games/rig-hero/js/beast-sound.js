@@ -17,6 +17,12 @@ export const CALLS = {
     grunt: { T: 0.55, f: [[0, 60], [0.3, 78], [1, 42]], rings: [[150, 5, 1], [340, 5, 0.6]], rough: 0.5, growl: 18, air: 0.4, boom: [36, 0.55], env: [[0, 0], [0.1, 1], [0.5, 0.6], [1, 0]] },
     pain: { T: 0.9, f: [[0, 96], [0.2, 150], [1, 60]], rings: [[240, 6, 1], [610, 6, 0.7]], rough: 0.5, growl: 22, air: 0.4, boom: [40, 0.3], env: [[0, 0], [0.08, 1], [0.5, 0.7], [1, 0]] }
   },
+  // a rasp that climbs out of a deep chest, tears open at the top and falls away in gravel
+  "caldera": {
+    roar: { T: 2.5, f: [[0, 48], [0.12, 92], [0.3, 176], [0.42, 158], [0.6, 128], [0.8, 74], [1, 36]], rings: [[190, 5, 1], [470, 6, 0.95], [1080, 6, 0.55], [2500, 5, 0.24]], rough: 0.68, growl: 23, air: 0.75, boom: [34, 0.7], env: [[0, 0], [0.07, 0.6], [0.28, 1], [0.55, 0.95], [0.8, 0.5], [1, 0]] },
+    grunt: { T: 0.5, f: [[0, 62], [0.25, 86], [1, 40]], rings: [[170, 4, 1], [430, 5, 0.6], [1900, 2, 0.16]], rough: 0.6, growl: 21, air: 0.7, boom: [38, 0.5], env: [[0, 0], [0.12, 1], [0.5, 0.6], [1, 0]] },
+    pain: { T: 0.85, f: [[0, 130], [0.2, 235], [1, 70]], rings: [[290, 6, 1], [840, 6, 0.8], [2100, 5, 0.3]], rough: 0.55, growl: 27, air: 0.55, boom: [42, 0.25], env: [[0, 0], [0.08, 1], [0.5, 0.7], [1, 0]] }
+  },
   // from deep water: two slow falling tones, like a ship's hull working, with a hiss of steam behind them
   "undertow": {
     roar: { T: 2.5, f: [[0, 88], [0.2, 74], [0.45, 52], [0.5, 96], [0.75, 60], [1, 34]], rings: [[130, 9, 1], [290, 9, 0.9], [1900, 2, 0.16]], rough: 0.25, growl: 9, air: 0.55, boom: [28, 0.7], env: [[0, 0], [0.08, 0.9], [0.4, 0.7], [0.47, 0.2], [0.53, 1], [0.8, 0.6], [1, 0]] },
@@ -89,7 +95,7 @@ export class Breath {
 // ground does (crunch, squelch, creak), and on something hard the claws a moment later. big: the weight, as loudness · low: its note, Hz · pad: how dull it lands, Hz · claw: how much of it · drag: how long it scuffs on, s
 const FEET = {
   "t-rex": { big: 1, low: 58, pad: 260, claw: 0.55, drag: 0.1 }, "utahraptor": { big: 0.16, low: 120, pad: 620, claw: 0.9, drag: 0.03 }, "hippo": { big: 0.5, low: 82, pad: 240, claw: 0, drag: 0.05 },
-  "crocodile": { big: 0.16, low: 95, pad: 420, claw: 0.5, drag: 0.24 }, "tamarack": { big: 1.35, low: 46, pad: 200, claw: 0.1, drag: 0.16 }, "undertow": { big: 1.5, low: 40, pad: 190, claw: 0.3, drag: 0.2 }
+  "crocodile": { big: 0.16, low: 95, pad: 420, claw: 0.5, drag: 0.24 }, "tamarack": { big: 1.35, low: 46, pad: 200, claw: 0.1, drag: 0.16 }, "caldera": { big: 1.25, low: 48, pad: 230, claw: 0.6, drag: 0.1 }, "undertow": { big: 1.5, low: 40, pad: 190, claw: 0.3, drag: 0.2 }
 };
 // what the ground adds: [Hz, how narrow, how loud, s], by js/surfaces.js' ids (dirt, rock, sand, mud, snow, grass, gravel, creek bed, asphalt, ice, packed snow)
 const UNDER = [[700, 0.7, 0.5, 0.1], null, [1900, 0.5, 0.45, 0.16], [330, 2.6, 1.5, 0.2], [1500, 2.2, 0.55, 0.17], [2600, 0.6, 0.28, 0.13], [2100, 0.8, 0.8, 0.12], [1300, 0.8, 0.6, 0.12], null, null, [1700, 2, 0.4, 0.12]];
@@ -105,4 +111,4 @@ export function paw(s, id, hard, surf, wet, k = 1) {
   if (P.drag > 0.15 && P.big < 1) noise("bandpass", 1400, 700, 0.8, 0.045 * v, 0.03, P.drag, 0.06);      // (a belly that slides along with it)
 }
 // What it says to itself every so often with nothing going on: a low word in its throat. The chance of it is the caller's.
-export const MURMUR = { "t-rex": [0.66, 0.42], "utahraptor": [1.25, 0.22], "hippo": [0.9, 0.34], "crocodile": [0.8, 0.3], "tamarack": [0.85, 0.4], "undertow": [0.8, 0.4], "cowboy": [1, 0.34], "princess": [1.08, 0.32] };
+export const MURMUR = { "t-rex": [0.66, 0.42], "utahraptor": [1.25, 0.22], "hippo": [0.9, 0.34], "crocodile": [0.8, 0.3], "tamarack": [0.85, 0.4], "caldera": [0.75, 0.4], "undertow": [0.8, 0.4], "cowboy": [1, 0.34], "princess": [1.08, 0.32] };

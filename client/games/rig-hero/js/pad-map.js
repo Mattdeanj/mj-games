@@ -60,6 +60,7 @@ export function layout(g) {
   } else {
     const guns = gunSlots(g, open); for (const a in guns) { const i = guns[a], w = g.sight.list[i]; put(a, { id: w.id, name: w.name, gun: i, run: () => g.sight.press(i), key: () => w.key, mag: w.mag }); }
     if (g.rig.arm && g.sticks) put("brake", { id: "drop", name: "Dump, or let go", run: () => { const T = g.veh.tool; if (T) T.drop(); } });
+    if (g.sticks && g.rig.tracks && g.rig.tracks.wings) { put("handbrake", { id: "up", name: "Fly: held, up" }); put("special", { id: "down", name: "Down, and land" }); }
     if (K.fl) put("front", { id: "front", name: "Front locker", own: true, run: () => g.toggleLock("front"), key: () => H.root.querySelector('.d-hero[aria-label="Front locker"]') });
     if (K.rl && !K.rlAuto) put("rear", { id: "rear", name: "Rear locker", own: true, run: () => g.toggleLock("rear"), key: () => H.root.querySelector('.d-hero[aria-label="Rear locker"]') });
     if (K.sway && !K.swayAuto) put("sway", { id: "sway", name: "Sway bar", own: true, run: () => g.toggleSway(), key: () => H.root.querySelector('.d-hero[aria-label="Sway bar disconnect"]') });

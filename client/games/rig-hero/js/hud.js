@@ -264,7 +264,7 @@ export class Hud {
     this.aimAt = [0, 0]; const flies = g.rig.tracks && g.rig.tracks.rotor, two = [make("go", arrows, flies ? "Fly" : walks ? "Walk" : "Drive", (x, y) => { [T.wayX, T.wayY] = bent(x, y, 0.1, 1.35); }),
       make("sights", "<svg viewBox='0 0 100 100' aria-hidden='true'><circle cx='50' cy='50' r='33'/><path d='M50 4v20M50 76v20M4 50h20M76 50h20'/></svg>", "Aim", (x, y, on) => { this.aimAt = bent(x, y, 0.06, 1.7); const S = g.sight; if (S && S.swipes) if (on) S.swipes.add(this); else S.swipes.delete(this); })];
     // A helicopter goes up and down as well: a pair of keys beside the stick that aims, held for as long as it should climb or sink. Either thumb reaches them.
-    if (flies) {
+    if (flies || walks && g.rig.tracks.wings) {
       const box = $("div", "chop"), pair = $("div", "climb"), up = $("button"), down = $("button"); up.innerHTML = "<b>\u25B2</b>Up"; down.innerHTML = "Down<b>\u25BC</b>"; [[up, 1, "Go up"], [down, -1, "Go down, and land at the bottom"]].forEach(([b, k, label]) => { b.type = "button"; b.setAttribute("aria-label", label);
         this.holds.push(hold(b, { down: () => { b.classList.add("down"); T.climb = k; }, move: () => {}, up: () => { b.classList.remove("down"); if (T.climb === k) T.climb = 0; } })); pair.append(b); }); box.append(pair, two[1]); two[1] = box; }
     return two;
@@ -305,8 +305,8 @@ export class Hud {
     { const ob = this.g.retryOb(), on = !!ob; if (this.act.retry.hidden === on) this.act.retry.hidden = !on; if (this.again.hidden === on) this.again.hidden = !on;
       if (on && this.again._ob !== ob) { this.again._ob = ob; this.again.setAttribute("aria-label", "Retry " + ob.name); } }
     const g = this.g, v = g.veh, km = g.settings.units === "km";
-    this.speed.textContent = Math.round((v.tracks && v.tracks.on ? v.speed : g.flies ? Math.hypot(v.v[0], v.v[2]) : Math.abs(v.fwdSpeed)) * (km ? 3.6 : 2.237));
-    { const r = g.rig.beast ? "" : g.flies ? Math.round(Math.max(0, v.tracks.clear) * (km ? 1 : 3.281) / (v.tracks.clear > 30 ? 10 : 1)) * (v.tracks.clear > 30 ? 10 : 1) + (km ? " m up" : " ft up") : (v.kit.ranges.length > 1 ? v.tc : v.tc === "2H" ? "RWD" : "AWD") + (v.stalled > 0 ? " · stalled" : ""); if (r !== this._range) { this._range = r; this.range.textContent = r; } }      // the gear is on the rev readout under it
+    this.speed.textContent = Math.round((v.tracks && v.tracks.on ? v.speed : g.flies || v.tracks && v.tracks.fly ? Math.hypot(v.v[0], v.v[2]) : Math.abs(v.fwdSpeed)) * (km ? 3.6 : 2.237));
+    { const r = g.rig.beast && !(v.tracks.fly && v.tracks.clear > 1) ? "" : g.flies || g.rig.beast ? Math.round(Math.max(0, v.tracks.clear) * (km ? 1 : 3.281) / (v.tracks.clear > 30 ? 10 : 1)) * (v.tracks.clear > 30 ? 10 : 1) + (km ? " m up" : " ft up") : (v.kit.ranges.length > 1 ? v.tc : v.tc === "2H" ? "RWD" : "AWD") + (v.stalled > 0 ? " · stalled" : ""); if (r !== this._range) { this._range = r; this.range.textContent = r; } }      // the gear is on the rev readout under it
     if (g.cruise) this.time.hidden = true; else this.time.textContent = fmtTime(g.clock);
     const left = Math.max(0, g.world.length - g.s) / (km ? 1000 : 1609.34); if (!g.jobs && !g.heist && !g.hunted) this.dist.textContent = g.cruise ? "Free drive" : g.race && g.race.state !== "idle" ? g.race.line(km) : g.rally ? g.rally.line(km) : (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + (km ? " km" : " mi") + " to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";

@@ -471,7 +471,7 @@ export class Game {
   tick(dt) {
     const v = this.veh, w = this.world;
     if (!this.paused) for (const code of this.input.take()) if(!this.sling || !/^(Space|Key[QEBXYFGC]|Arrow.*)$/.test(code)) this._key(code);
-    const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying); this.input.paved = !!(this.arena || this.drag) || v.wheels.some(k => k.contact && k.surf === ASPHALT); this.input.bends = v.aidMode === 0 && !this.arena && !this.drag; this.input.sticks = this.sticks; this.input.rotor = this.flies;
+    const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying); this.input.paved = !!(this.arena || this.drag) || v.wheels.some(k => k.contact && k.surf === ASPHALT); this.input.bends = v.aidMode === 0 && !this.arena && !this.drag; this.input.sticks = this.sticks; this.input.rotor = this.flies || this.walks && !!this.rig.tracks.wings && "wings";
     this.rim.step(dt); this.input.lockK = v.lockK || 1;      // a steering wheel, if one is plugged in (js/rim-drive.js)
     let inp = this.input.read(dt, v.fwdSpeed, this.kid || v.crawl || v.man || v.winch || v.strap || v.strap2 || v.airborne > 0.1 || v.upY < 0.5); const own = inp;
     if (inp.way) { if (this.flies) this._pilot(dt, inp); else if (this.roams) { this._walk(dt, inp); if (this.rig.arm) this.digs.drive(inp, this.way.to, this.way.m); } this.hud.aimBy(dt); } this.digs.before(dt); this.hunt.before(dt);
@@ -1230,7 +1230,7 @@ export class Game {
     if (V.orbit && !V.yaw) { this.camYaw += this.orbit; this.orbit = 0; }      // (its view belongs to the world and not to its nose: set down anew, both start together again)
     const sight = V.orbit ? this.camYaw + this.orbit : hd, eye = sight + (V.orbit ? V.yaw : 0); let face; W.m = m;
     if (W.nose = this._nosed(dt)) {      // (an animal goes nose first: js/nose.js)
-      if (m > 0.02) { W.rel = Math.atan2(x, y); W.to = eye + W.rel; } W.astern = W.turning = false; const T = v.tool, sq = T.square ? T.square() : undefined; Object.assign(inp, nose(v, W.to, m, W, v.winch ? undefined : sq)); if (v.tracks.climb) inp.stick = { m, to: W.to || 0, rel: W.rel || 0 }; return;
+      if (m > 0.02) { W.rel = Math.atan2(x, y); W.to = eye + W.rel; } W.astern = W.turning = false; const T = v.tool, sq = T.square ? T.square() : undefined; Object.assign(inp, nose(v, W.to, m, W, v.winch ? undefined : sq)); if (v.tracks.climb || v.tracks.wings) inp.stick = { m, to: W.to || 0, rel: W.rel || 0 }; return;
     }
     if (m > 0.02) {
       const rel = W.rel = Math.atan2(x, y); W.astern = Math.abs(rel) > (W.astern ? 1.65 : 2.05); W.turning = false; const way = W.to = eye + rel, a = W.astern ? way + Math.PI : way, off = wrap(a - sight);
@@ -1464,7 +1464,7 @@ export class Game {
     // Easing toward a moving rig leaves the camera behind by its speed over the easing rate: 9 m at 140 mph, and the point
     // it looks at ended up behind the car. So as speed builds, both are carried along with the rig and only the rest is
     // eased. Sideways and forwards only (bumps stay soft), and not at a crawl, where the easing hides the rocking.
-    const was = this._camP || (this._camP = [p[0], p[2]]), mx = p[0] - was[0], mz = p[2] - was[1]; was[0] = p[0]; was[1] = p[2]; if (this.flies && !snap && !flying && this._look && V.orbit) { const my = v.v[1] * dt * 0.8; cam.position.y += my; this._look.y += my; }
+    const was = this._camP || (this._camP = [p[0], p[2]]), mx = p[0] - was[0], mz = p[2] - was[1]; was[0] = p[0]; was[1] = p[2]; if ((this.flies || v.tracks && v.tracks.fly) && !snap && !flying && this._look && V.orbit) { const my = v.v[1] * dt * 0.8; cam.position.y += my; this._look.y += my; }
     if (!snap && !flying && this._look) {
       const u = Math.min(1, Math.max(0, (Math.hypot(v.v[0], v.v[2]) - 4) / 10)), c = u * u * (3 - 2 * u);
       if (V.orbit) { cam.position.x += mx * c; cam.position.z += mz * c; }
