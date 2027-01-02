@@ -122,7 +122,7 @@ export class Mechanic extends Figure {
   }
   _whole(i) { const W = this._wreck(); return !W || !W.gone[i]; }
   // ---- the view of it: beside the figure, looking across at what the hands are doing. Dragging turns it round the work and it stays there; the Camera key, or two taps, gives the usual view back.
-  get watching() { return this.on && !this.mine && !CALM && !!this.was && this.was !== "in"; }
+  get watching() { return this.on && !this.mine && !this.game.aim && !CALM && !!this.was && this.was !== "in"; }
   look_by(yaw, pitch) { if (!this.watching) return false; if (Math.abs(yaw) + Math.abs(pitch) > 1e-5) { this.turn += yaw; this.tip = clamp(this.tip + pitch, -0.3, 1); } return true; }
   recentre() { if (!this.watching) return false; if (this.turn || this.tip) this.turn = this.tip = 0; else this.mine = true; return true; }
   watch(portrait, zoom) {
