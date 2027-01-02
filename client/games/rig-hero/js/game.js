@@ -23,7 +23,7 @@ import { MODES, MUD, ASPHALT } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig, shareKit } from "./rig-model.js";
 import { plainDrivers } from "./driver.js";
-import { mend } from "./mechanic.js";
+import { mend, swing } from "./mechanic.js";
 import { Cannon, SWING } from "./cannon.js";
 import { Swipe } from "./crosshair.js";
 import { Digs } from "./digger-ui.js";
@@ -1284,13 +1284,14 @@ export class Game {
     if (this.veh.draft > 0.45 && !this._draftSaid) { this._draftSaid = true; this.hud.tip("In the draft: less air to push, and less on the wings.", 3); }
   }
   nextCamera() { if (this.heist && this.heist.visit && this.heist.visit.next()) return; this.setCamera(VIEW_ORDER[(VIEW_ORDER.indexOf(this.cam) + 1) % VIEW_ORDER.length]); }
-  setCamera(n) { this.cam = n; this.orbit = 0; this.camPitch = 0; this.hud.say(VIEWS[n].name + " view", 2); }
-  centreCamera() { if (this.roams) this.camYaw = this.veh.heading(); else if (!this.orbit && !this.camPitch) return; this.orbit = 0; this.camPitch = 0; this.hud.say("View centred", 2); }
+  setCamera(n) { if (this.mechanic) this.mechanic.mine = true; this.cam = n; this.orbit = 0; this.camPitch = 0; this.hud.say(VIEWS[n].name + " view", 2); }
+  centreCamera() { if (this.mechanic && this.mechanic.recentre()) return; if (this.roams) this.camYaw = this.veh.heading(); else if (!this.orbit && !this.camPitch) return; this.orbit = 0; this.camPitch = 0; this.hud.say("View centred", 2); }
   get canTurn() { const V = VIEWS[this.cam]; return !!(V.orbit || V.look); }
   // How far down a view that circles the rig looks: more for a rig whose own body would hide what it is working on (`high` on its row).
   _tilt(V) { return V.pitch + (V.pitch < 0.6 ? this.rig.high || 0 : 0); }
   // Turn and tilt the view: yaw + to the right, pitch + down. A view that circles the rig cannot tilt below the ground line or past straight down.
   _look_by(yaw, pitch) {
+    if (this.mechanic && this.mechanic.look_by(yaw, pitch)) return;      // (round the repair, while that is what is being watched)
     if (this.aim) return this.aimer.stick(yaw, pitch); if (this.sling && this.sling.look) return this.sling.look(yaw, pitch);
     const V = VIEWS[this.cam]; if (!V.orbit && !V.look) return;
     const was = this.camPitch; this._swung = (this._swung || 0) + yaw;
@@ -1335,7 +1336,7 @@ export class Game {
     this.done = true;
     if (this.race && this.race.on) this.race.crossed();
     const splits = this.race && this.race.road ? null : this.lapSplits();      // (laps: each was kept as it ended)
-    this.result = { road: !!this.world.meta.paved, lap: !!(this.world.meta.paved && this.world.meta.paved.loop), heist: this.heist ? this.heist.result() : null, hunted: this.hunted ? this.hunted.result() : null, jobs: this.jobs ? this.jobs.result() : null, race: this.race && this.race.state === "over" ? this.race.result() : null, trail: this.trailId, rig: this.rig.id, ci: ["race", "heist"].includes(menuOf(this.trailId)) ? INDEX.race.stats(this.rig, [...this.gear]).score : this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, kid: !!this.kidRun, time: this.clock, resets: this.resets, length: this.world.startS ? this.world.finishS - this.world.startS : this.world.length, obstacles: this.world.obstacles.length, score: this.scoring() ? this.card.total() : null, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length, splits, rally: this.rally ? this.rally.result() : null };
+    this.result = { road: !!this.world.meta.paved, lap: !!(this.world.meta.paved && this.world.meta.paved.loop), heist: this.heist ? this.heist.result() : null, hunted: this.hunted ? this.hunted.result() : null, jobs: this.jobs ? this.jobs.result() : null, race: this.race && this.race.state === "over" ? this.race.result() : null, trail: this.trailId, rig: this.rig.id, ci: this.heist ? INDEX.heist.stats(this.rig, [...this.gear]).score : ["race", "heist"].includes(menuOf(this.trailId)) ? INDEX.race.stats(this.rig, [...this.gear]).score : this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, kid: !!this.kidRun, time: this.clock, resets: this.resets, length: this.world.startS ? this.world.finishS - this.world.startS : this.world.length, obstacles: this.world.obstacles.length, score: this.scoring() ? this.card.total() : null, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length, splits, rally: this.rally ? this.rally.result() : null };
     if (this.net && !this.jobs && !this.raceSetup) this.net.event("finish", { n: [Math.round(this.clock), this.skipped ? 1 : 0] });
     const r = this.result; setTimeout(() => { if (this.done && this.result === r && !this.gone) this.app.finished(r); }, 1600);      // (not when a new race or the next trail has begun by then)
   }
@@ -1467,7 +1468,10 @@ export class Game {
       if (V.orbit) { cam.position.x += mx * c; cam.position.z += mz * c; }
       this._look.x += mx * c; this._look.z += mz * c;
     }
-    if (snap || hard || !V.orbit && !flying) cam.position.set(tx, ty, tz);
+    // While the driver is out mending the rig the view goes round to see the work, then back to where it was put (js/mechanic.js).
+    const M = this.mechanic && !snap && !aiming && !flying ? this.mechanic.watch(portrait, this.zoom || 1) : null; if (M) { [tx, ty, tz, lx, ly, lz] = M; this._after = 1.6; } else if (this._after > 0) this._after = v.speed > 2.5 && V.orbit || snap ? 0 : this._after - dt;
+    if (M || this._after > 0) { swing(cam.position, p, tx, ty, tz, 1 - Math.exp(-dt * (M ? 2.6 : 3.4))); if (this._look) { const e = 1 - Math.exp(-dt * 4); this._look.x += (lx - this._look.x) * e; this._look.y += (ly - this._look.y) * e; this._look.z += (lz - this._look.z) * e; cam.lookAt(this._look); return; } }
+    else if (snap || hard || !V.orbit && !flying) cam.position.set(tx, ty, tz);
     else { const k = Math.min(1, dt * (flying ? 2.5 : 6)); cam.position.x += (tx - cam.position.x) * k; cam.position.y += (ty - cam.position.y) * k; cam.position.z += (tz - cam.position.z) * k; }
     this._look = this._look || new THREE.Vector3(lx, ly, lz);
     const k = snap || hard ? 1 : Math.min(1, dt * (hold && V.look ? 25 : 10)); this._look.x += (lx - this._look.x) * k; this._look.y += (ly - this._look.y) * k; this._look.z += (lz - this._look.z) * k;

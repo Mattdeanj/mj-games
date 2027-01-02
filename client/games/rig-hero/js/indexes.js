@@ -1,4 +1,4 @@
-// One score for a rig in each of the three main menus. The owner, 2027-01-01, of the Crawl Index (js/stats.js): "I like everything to still
+// One score for a rig in each of the four main menus. The owner, 2027-01-01, of the Crawl Index (js/stats.js): "I like everything to still
 // have that index when we're in the crawl menu, but now that we have two other menus, we should have two other indexes, right? Like a race
 // index and a battle index, where there's new criteria, and every rig gets one of those scores when it's in that."
 //
@@ -7,6 +7,8 @@
 //  - The weights are not a guess. RACE is held to what the computer's best driver laps with each rig on the Nürburgring and Laguna Seca, BATTLE to
 //    who beat whom in 358 heats of the derby at Hard. tests/indexes.mjs keeps them to it. (docs/rig-hero.md, "Race Index and Battle Index")
 //  - Every kind of rig has both: wheels, tracks, legs, rotors, animals and the two on foot.
+//  - The Heist Index (the owner, 2027-01-02: "Heist needs its own index looks like it shares the race index right now") goes by whole getaways played
+//    without a browser, every rig in two cities (tests/heist.mjs): getting round short blocks counts most, then what it does to police cars.
 // No three.js in here.
 import { Vehicle } from "./physics.js";
 import { rigStats, statsAhead, STAT_ROWS } from "./stats.js";
@@ -67,6 +69,24 @@ function* battle(rig, gear) {
   return { tough: round(rig.slinger ? HERO : D.shrug * (rig.huge ? HUGE : 1), 2), lb: rig.slinger ? undefined : st.lb, charge: Math.round(at / MPH), ram: Math.round(crash(at, DUMMY, v.mass * (legs ? 1.5 : 1), 0) * (v.tool ? v.tool.hits : 1)), fire: Math.round(fire * 60 / 10) * 10 };
 }
 
+// ---------------------------------------------------------------- heists
+// Round the block with the loot on board: streets of BLOCK metres with a square corner at each end, flat out in between, in the time it takes to get going and
+// to stop again. What it does on the way is measured, as for racing, with three bags in the back. LOOT: kg (js/heist-jobs.js). CORNER: m, the curve of a corner.
+const BLOCK = 130, LOOT = 165, CORNER = 11, YARDS = 91.44;
+// Kestrel is over the roofs on his webs, about 34 m/s between the houses of a city, and turns as he likes.
+const ON_WEBS = { speed: 34, hard: 1.6 };
+function* city(rig, gear) {
+  const B = yield* make("derby", rig, gear), fight = { lb: B.lb, fire: B.fire };
+  if (rig.slinger) { const q = rig.ranger ? ON_WINGS : ON_WEBS, d = q.speed * q.speed / 2 / q.hard / G; return { off: round(d < YARDS ? q.speed / q.hard / G + (YARDS - d) / q.speed : Math.sqrt(2 * YARDS / q.hard / G), 1), pace: Math.round(q.speed * (rig.ranger ? 0.8 : 0.9) / MPH), turn: q.hard, stop: q.hard, ...fight }; }
+  const v = stood(rig, gear, ROAD), k = (v.mass + LOOT) / v.mass; v.mass += LOOT; v.inv = 1 / v.mass; v.Ix *= k; v.Iy *= k; v.Iz *= k;
+  const at = [[0, 0]]; let t = 0, off = 0; for (let i = 0; i < 2400 && gone(v) < 260; i++) { go(v, 1); t += DT; const d = gone(v); if (!off && d >= YARDS) off = t; if (d > at[at.length - 1][0]) at.push([d, Math.max(0.5, v.fwdSpeed)]); if (i % SLICE === 0) yield; }
+  const u = v.fwdSpeed, from = gone(v); for (let i = 0; i < 1200 && Math.abs(v.fwdSpeed) > 0.5; i++) { go(v, 0, 1); if (i % SLICE === 0) yield; }
+  const stop = Math.max(0.1, u * u / 2 / Math.max(0.5, gone(v) - from) / G), turn = Math.max(0.1, yield* bend(rig, gear, 14)), top = at.reduce((m, q) => Math.max(m, q[1]), 1), c = Math.min(top, Math.sqrt(turn * G * CORNER));
+  // from the corner's speed along what was measured, and never faster than it can still stop for the next corner
+  let i = at.findIndex(q => q[1] >= c); if (i < 0) i = at.length - 1; const d0 = at[i][0]; let time = 0; for (let d = 0.5; d < BLOCK; d += 1) { while (i < at.length - 1 && at[i][0] - d0 < d) i++; time += 1 / Math.min(Math.max(c, at[i][1]), Math.sqrt(c * c + 2 * stop * G * (BLOCK - d))); }
+  return { off: round(off || t, 1), pace: Math.round((BLOCK + CORNER * 1.5) / (time + CORNER * 1.5 / c) / MPH), turn: round(turn, 2), stop: round(stop, 2), ...fight };
+}
+
 // ---------------------------------------------------------------- the rows and what they weigh
 // As STAT_ROWS in js/stats.js: [key, label, low end of the bar, high end, unit, digits, weight]. Where less is better the low end is the larger number.
 // `log` after that: each doubling is worth as much as the last, as it is in a fight.
@@ -78,14 +98,18 @@ export const RACE_ROWS = [
 export const BATTLE_ROWS = [
   ["tough", "Toughness", 0.5, 5, "×", 1, 0.37, 1], ["lb", "Weight", 1000, 140000, " lb", 0, 0.34, 1], ["fire", "Weapons", 0, 1400, " a minute", 0, 0.22], ["ram", "Ramming", 0, 130, "", 0, 0.07], ["charge", "Charge speed", 5, 60, " mph", 0, 0]
 ];
+export const HEIST_ROWS = [
+  ["pace", "Round the block", 15, 60, " mph", 0, 0.36], ["off", "First 100 yards", 13, 2.5, " s", 1, 0.2], ["lb", "Weight", 1000, 140000, " lb", 0, 0.24, 1],
+  ["fire", "Weapons", 0, 1400, " a minute", 0, 0.2], ["turn", "Cornering", 0.25, 1.4, " g", 2, 0], ["stop", "Braking", 0.5, 2, " g", 2, 0]
+];
 // Gear whose help is in none of the numbers.
-const RACE_EXTRA = { nitrous: 30 }, BATTLE_EXTRA = { nitrous: 8, "beadlock-wheels": 12 };
+const RACE_EXTRA = { nitrous: 30 }, BATTLE_EXTRA = { nitrous: 8, "beadlock-wheels": 12 }, HEIST_EXTRA = { nitrous: 30 };
 // Where a number is along its bar, 0 to 1 and beyond.
 export const along = ([, , lo, hi, , , , log], x) => log ? Math.log(Math.max(x, 1e-3) / lo) / Math.log(hi / lo) : (x - lo) / (hi - lo);
 function total(rows, s, gear, extra) { let a = 0, b = 0; for (const r of rows) if (r[6] && s[r[0]] !== undefined) { a += r[6] * Math.max(0, Math.min(1.15, along(r, s[r[0]]))); b += r[6]; } for (const id of gear) a += (extra[id] || 0) / 1000 * b; return Math.round(a / b * 1000); }
 
-const made = { race: new Map(), derby: new Map() }, keyOf = (rig, ids) => rig.id + "|" + [...ids].sort().join(",");
-const MAKE = { race: [race, RACE_ROWS, RACE_EXTRA], derby: [battle, BATTLE_ROWS, BATTLE_EXTRA] };
+const made = { race: new Map(), derby: new Map(), heist: new Map() }, keyOf = (rig, ids) => rig.id + "|" + [...ids].sort().join(",");
+const MAKE = { race: [race, RACE_ROWS, RACE_EXTRA], derby: [battle, BATTLE_ROWS, BATTLE_EXTRA], heist: [city, HEIST_ROWS, HEIST_EXTRA] };
 function* make(kind, rig, gear) { const key = keyOf(rig, gear); if (made[kind].has(key)) return made[kind].get(key); const [fn, rows, extra] = MAKE[kind], s = yield* fn(rig, gear); s.score = total(rows, s, gear, extra); made[kind].set(key, s); return s; }
 const whole = it => { let q; do q = it.next(); while (!q.done); return q.value; };
 // The same numbers ahead of being asked for, a few steps at a time. breath: waits, then says whether to carry on.
@@ -97,6 +121,7 @@ export const INDEX = {
   race: { name: "Race Index", rows: RACE_ROWS, stats: (rig, gear) => whole(make("race", rig, gear)), ahead: (rig, gear, breath) => ahead("race", rig, gear, breath), tip: "One score for the whole build on pavement: acceleration, speed, braking and cornering. Winning with a low score is the bigger flex.",
     note: "Race Index is for pavement: every number is this build driven flat out, stopped and turned on a level road. Loose ground is another story." },
   derby: { name: "Battle Index", rows: BATTLE_ROWS, stats: (rig, gear) => whole(make("derby", rig, gear)), ahead: (rig, gear, breath) => ahead("derby", rig, gear, breath), tip: "One score for the whole build in a demolition: toughness, weight, weapons and how hard it rams. Winning with a low score is the bigger flex.",
-    note: "Toughness is how many times the punishment of an ordinary car it takes. Weapons is the damage it can deal in a minute, by gun, tooth or fist, and counts as if Weapons are on. Ramming is what it does to a parked truck from across the pit." }
+    note: "Toughness is how many times the punishment of an ordinary car it takes. Weapons is the damage it can deal in a minute, by gun, tooth or fist, and counts as if Weapons are on. Ramming is what it does to a parked truck from across the pit." },
+  heist: { name: "Heist Index", rows: HEIST_ROWS, stats: (rig, gear) => whole(make("heist", rig, gear)), ahead: (rig, gear, breath) => ahead("heist", rig, gear, breath), tip: "One score for the whole build in a getaway: how quickly it gets round city blocks with the loot on board, and how well it deals with police cars. Getting away with a low score is the bigger flex.",
+    note: "Round the block is the average speed through short city streets with a square corner at each end, and three bags in the back. The corners and the brakes are in that number. Weight is for shoving police cars aside. Weapons is the damage it can deal in a minute." }
 };
-INDEX.heist = INDEX.race;      // (getting away is done on streets: the same numbers count)
