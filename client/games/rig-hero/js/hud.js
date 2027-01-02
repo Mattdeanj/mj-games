@@ -372,7 +372,7 @@ export class Hud {
   fit(force) {
     const r = this.root; if (r.hidden || !this.msg || this.g.kid) return;      // (Kid controls puts all of it away)
     let open = 0; for (const m of this.msg.children) if (!m.hidden && (m === this.hint ? m.classList.contains("show") && m.textContent.length : m.offsetWidth)) open += m === this.hint ? m.textContent.length : 1000;
-    const pan = this.right.querySelector(".gadgets"), sig = innerWidth + "x" + innerHeight + r.className + this.acts.querySelectorAll(".key:not([hidden])").length + (pan && !pan.hidden ? "g" : "") + open;
+    const pan = this.right.querySelector(".gadgets"), sig = (this.top.querySelector(".qcall") ? "q" : "") + innerWidth + "x" + innerHeight + r.className + this.acts.querySelectorAll(".key:not([hidden])").length + (pan && !pan.hidden ? "g" : "") + open;
     if (!force && sig === this._sig) return; this._sig = sig;
     for (let t = 0; t <= 3; t++) { if (t) r.dataset.tight = t; else delete r.dataset.tight; if (this._fits()) break; }
   }
@@ -384,6 +384,7 @@ export class Hud {
     const top = this.top.getBoundingClientRect(), l = this.left.getBoundingClientRect(), rt = this.right.getBoundingClientRect();
     if ((l.height > 0 && l.top < top.bottom + 2) || (rt.height > 0 && rt.top < top.bottom + 2) || hit(l, rt)) return false;
     for (const m of this.msg.children) { if (m.hidden || (m === this.hint && !m.classList.contains("show"))) continue; const b = m.getBoundingClientRect(); if (hit(b, l) || hit(b, rt)) return false; }
+    const q = this.top.querySelector(".qcall"), b = q && q.getBoundingClientRect(); if (q && (hit(b, l) || hit(b, rt))) return false;      // (the detective on the phone, js/heist-phone.js)
     return true;
   }
   // Settings can turn off two kinds of line (the owner, 2026-12-28): Tips (`tip`: how to drive, what to try) and
