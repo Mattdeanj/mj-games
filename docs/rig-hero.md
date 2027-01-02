@@ -1961,6 +1961,15 @@ are the derby's own. With it off nothing in the physics changes, so grades, race
   engine, radiator, gearbox, lost wheels, then steering, tires, weapons, body panels, bodywork. Each is fixed as it is worked on, so letting go halfway leaves
   the rest broken. It says what is being fixed, and when the rig can be driven (`drives`). A wreck takes about 25 s, under 10 to be drivable; Zip Ties halve it.
 - **The figure** that gets out is `js/mechanic.js`, which reads `game.harm.fix`. Both walk the same line round the rig (`walk` here, `wayRound` there).
+- **The tools** (`js/repair-kit.js`; owner, 2027-01-01: "improve the repair animation? Probably actually have some tools and such?"). The order and the times above are as they were;
+  this only shows. The driver carries a toolbox from job to job and stands it open beside them. `plan` says which tools a job takes and until how far through it: a dead engine is sprayed
+  with an extinguisher first, then a ratchet and oil (an impact driver and a screwdriver on an electric rig); coolant; a ratchet under the sill for the gearbox; a lost wheel is a farm jack, the
+  wheel lifted on, and a cross wrench; a wrench for the steering; an air line from a compressor for a flat; an impact driver for panels; a hammer and block, then a rag, for the bodywork. Shapes are
+  in `DRAW` (working end at 0, handle towards +z), how each is held and moved in `MOVES`, its sounds in `toolSound`. A new tool is a row in `DRAW`, `ARC` and `MOVES`. Each tool is two draw calls.
+- **The rig while it is worked on** (`Mechanic._rig`): the corner with the lost wheel is drawn up on the jack (the model's root is turned; the physics knows nothing), the hood is open for the
+  engine and the radiator (`Wreck.prop`, when the body has been taken apart), and all of it is put back when a job ends or Repair is let go.
+- **The view** (`Mechanic.watch`, at the end of `Game._camera`): while somebody is out, it comes round to beside them, whichever view was on, and goes back after to exactly where the driver had
+  put it. A drag turns it about the work and it stays there; two taps undo the drag, then leave; the Camera key leaves at once. Not with reduced motion. Animals, riders, the robot and the two living cars have nobody out, so nothing changes for them.
 - **It stays until you repair it** (owner, 2026-12-29: "I think the damage should stay with you until ... you repair it"). Back to trail, Retry, a skip, a regroup, the Playground's
   reset and Flip upright set the rig down as broken as it was (`Harm.back`), and a dead one is reminded of Repair. A change of gear cards on the same rig is a new game, so
   `keep` and `give` carry the damage over. `setDown` tries its spots with `veh.harm` off, so being set down hurts nothing. Whole again without a repair: another rig, a new drive,
@@ -1969,7 +1978,7 @@ are the derby's own. With it off nothing in the physics changes, so grades, race
 - **Friends and split screens** (`HarmLink`): each game says what its own rig has been through, with the derby's records under a leg number of their own (-7) in
   `rig:pit`. Whoever arrives later is told everything so far. Each driver's own switch says whether they can be hurt; on a split screen it is one switch. Friends
   see the damage and the repair happen, but not the figure.
-- **Checks.** `tests/harm.mjs` (rules and repair, no browser), `tests/harm-ui.mjs` (`ONLY=switch|repair|others|weapons`), `tests/harm-online.mjs`, `tests/harm-split.mjs`, and the
+- **Checks.** `tests/harm.mjs` (rules and repair, no browser), `tests/harm-ui.mjs` (`ONLY=switch|stays|repair|tools|others|weapons`), `tests/harm-online.mjs`, `tests/harm-split.mjs`, and the
   `damage` scenes of `tests/hud-overlap.mjs`.
 - **Not done.** The thresholds were set by computer drivers and arithmetic, not by a person. Taking the body apart the first time something bends costs one long frame,
   not timed on a real device.
@@ -6493,7 +6502,8 @@ The same figure, stood up and without the seat belt, acts out `game.harm.fix` wh
 top of the file). It climbs out by the seat, goes round the rig along a line 0.4 m off the body and never through it, kneels or
 stands with both hands on the job, and climbs back in. A door does not open: in a closed rig it passes through. It comes out of
 the Tumbler and the tank too, from the top. The living cars have nobody, so nobody gets out of them. `wayRound(veh, from, to).len` is how far
-it has to go, for allowing time. Friends online do not see it. `node tests/mechanic.mjs` checks every rig on a slope.
+it has to go, for allowing time. Friends online do not see it. `node tests/mechanic.mjs` checks every rig on a slope. What is in
+its hands is under "Damage anywhere, and trail repair".
 
 ### Rebuilt rigs on Low graphics (2026-12-28)
 

@@ -201,7 +201,7 @@ export class Harm {
     if (f.phase === "out") { f.k = Math.min(1, f.t / OUT); if (!asked) return this._leave(f, 1 - f.k); if (f.k >= 1) this._next(f); return; }
     if (f.phase === "in") { f.k = Math.min(1, f.t / f.secs); if (f.k >= 1) this._stop(); return; }
     const job = f.jobs[f.i]; f.k = Math.min(1, f.t / (f.walk + job.secs)); f.p = clamp((f.t - f.walk) / job.secs, 0, 1); if (f.p > 0) { job.set(f.p); this._alive(D); D._apply(); }
-    if (f.p > 0 && (f.tap = (f.tap || 0) - dt) <= 0) { f.tap = 0.35 + Math.random() * 0.3; if (!this.flesh) crunch(g.sound, 0.03, 0); }
+    if (f.p > 0 && (f.tap = (f.tap || 0) - dt) <= 0) { f.tap = 0.35 + Math.random() * 0.3; if (!this.flesh && !(g.mechanic && g.mechanic.on)) crunch(g.sound, 0.03, 0); }      // (the driver's own tools make their own noise: js/repair-kit.js)
     if (f.p >= 1) { job.done(); f.did++; this._alive(D); D._apply(); c.news = true; if (!f.was && !f.said && drives(D)) { f.said = true; this.clunk(); this.say(f.i + 1 < f.jobs.length ? "Drivable now. Let go to drive off, or keep holding to fix the rest." : "Drivable now.", 4.5); } this._next(f); if (!asked && f.phase === "work") this._leave(f); return; }
     if (!asked) this._leave(f);
   }
