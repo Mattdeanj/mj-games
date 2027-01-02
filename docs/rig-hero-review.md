@@ -820,3 +820,5 @@ Mended:
 High graphics, Play offline and Paris needed nothing. High, Paris and London change the same files, so they are joined on London's branch and that join is looked at next.
 
 Not tried: a real phone, a real gaming laptop, the new characters' sounds by ear.
+
+Later the same evening: Paris joined with High graphics (5e61dcde), the plain Settings key (PR 222, fe24e10f) and London joined with Paris (f976741c) were read and are clear. Left for later: about 215 m from London's start a computer racer passing another on the left runs into a parked car, because `js/race-driver.js` looks for the room beside it too late.
