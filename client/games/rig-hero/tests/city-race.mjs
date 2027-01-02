@@ -15,7 +15,7 @@ export async function cityRace(id, level, rigs, dist = 1500) {
   const w = await loadWorld(id); w.restore(); const data = JSON.parse(fs.readFileSync(path.join(ROOT, "data", id, "city.json"))), city = new City(new THREE.Scene(), w, data, "low", null), T = city.traffic;
   const all = [], cars = rigs.map((q, k) => new Racer(w, RIG[q], [], level, { finish: dist, seed: k + 1, line: city.raceLine(), others: () => all.concat(T.along(w)) })); all.push(...cars);
   cars.forEach((r, k) => { const q = gridSlot(k, rigs.length); r.stand(q.s, q.lat); });
-  const g = { world: w, veh: cars[0].veh, rig: cars[0].rig, gear: new Set(), s: 0, pi: 0, done: false, race: { cars, _mine: () => true }, city }, st = { inside: 0, hits: [], resets: 0, time: 0, t: 0 };
+  const g = { world: w, scene: new THREE.Scene(), veh: cars[0].veh, rig: cars[0].rig, gear: new Set(), s: 0, pi: 0, done: false, race: { cars, _mine: () => true }, city }, st = { inside: 0, hits: [], resets: 0, time: 0, t: 0 };
   for (; st.t < 420 && !cars.every(r => r.done); st.t += DT) {
     const lead = cars.filter(r => !r.done).sort((a, b) => b.s - a.s)[0] || cars[0]; g.veh = lead.veh; g.rig = lead.rig; g.s = lead.s;
     shove(cars.map(r => r.veh)); for (const r of cars) if (r.step(DT, st.t)) st.resets++;

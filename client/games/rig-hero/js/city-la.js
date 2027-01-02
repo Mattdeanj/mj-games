@@ -1,6 +1,6 @@
 // What makes Los Angeles look like itself (map k23), on top of what every city gets from js/city.js: palms, the pier with its wheel and
 // coaster, the beach, the concrete river and its bridges, the Hollywood sign, the theatres and the Walk of Fame, Capitol Records, the
-// steel concert hall, the arena, the crowns of the towers, neon, billboards and freeway signs, and the low town that runs on past the edge.
+// steel concert hall, the arena, the crowns of the towers, neon, billboards and and freeway signs.
 // Shapes are drawn here by rule from where the map (tools/rig-hero/la.py) says things stand; buildings marked `x` in city.json are solid
 // there but drawn here. Everything that shares a material is one mesh, so a landmark costs one draw call and not fifty.
 import * as THREE from "../vendor/three.module.min.js";
@@ -137,7 +137,7 @@ export class LosAngeles {
     if (city.detail) this._grain(city.detail.stuff);
     this.lit = this._mat(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     this.K = new Map(); this.S = new Sheet(city.low ? 1024 : 2048);
-    this._palms(); this._lots(); this._river(); this._beach(); this._pier(); this._hollywood(); this._downtown(); this._sign(); this._signs(); this._stars(); this._beyond(); this._stays();
+    this._palms(); this._lots(); this._river(); this._beach(); this._pier(); this._hollywood(); this._downtown(); this._sign(); this._signs(); this._stars(); this._stays();
     for (const [k, K] of this.K) { const [, kind] = k.split("|"); if (K.p.length) city._add(K.geometry(), this[kind], kind !== "lit"); } this.K = null; this._sheet();
     this.hour(city.night);
   }
@@ -443,19 +443,6 @@ export class LosAngeles {
     const L = this.city.blocks, inside = (o, x, z) => { let hit = false; for (let i = 0, j = o.X.length - 1; i < o.X.length; j = i++) if (o.Z[i] > z !== o.Z[j] > z && x < o.X[i] + (z - o.Z[i]) * (o.X[j] - o.X[i]) / (o.Z[j] - o.Z[i])) hit = !hit; return hit; };
     const near = (o, x, z) => x > o.x0 - 7 && x < o.x1 + 7 && z > o.z0 - 7 && z < o.z1 + 7; for (const o of L) if (o.b.k || this.tops.some(q => near(o, q[0], q[1]))) o.keep = true;
     const set = L.filter(o => o.keep); for (const o of L) if (!o.keep && set.some(q => near(o, q.cx, q.cz) && inside(o, q.cx, q.cz) || near(q, o.cx, o.cz) && inside(q, o.cx, o.cz))) o.keep = true;
-  }
-
-  // ---------------------------------------------------------------- the town that runs on past the edge of the map: low blocks, to the hills and to the south
-  _beyond() {
-    const C = this.city, [X0, Z0, X1, Z1] = this.D.box, W = C.world, cells = new Map(), far = C.low ? 300 : 620, tints = ["#d9cdb8", "#e6ddcc", "#c9a98a", "#b9b4aa", "#d7b79a", "#a89f93", "#e9e4d8", "#9fb0b3"].map(lin);
-    for (let bx = X0 - far; bx < X1 + far; bx += 104) for (let bz = Z0 - far; bz < Z1 + far; bz += 74) for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
-      const r = hash(bx + i * 7.3, bz + j * 3.9); if (r < 0.16) continue; const w = 13 + 8 * hash(bz + i, bx), d = 15 + 13 * hash(bx + j, bz + i), x = bx + 12 + i * 22, z = bz + 14 + j * 30, out = Math.max(X0 - x, x - X1, Z0 - z, z - Z1); if (out < 26 || out > far) continue;
-      const y = W.coarse(x, z); if (y < 4 || Math.abs(W.coarse(x + 10, z) - W.coarse(x - 10, z)) > 6 || Math.abs(W.coarse(x, z + 10) - W.coarse(x, z - 10)) > 6) continue; const h = r > 0.95 ? 14 + 20 * hash(z, x) : 3.6 + 6 * hash(z, x), k = Math.floor((x - X0) / 420) * 100 + Math.floor((z - Z0) / 420); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push([x, y, z, w, h, d, tints[Math.floor(hash(x, z + 4) * 7.99)]]);
-      if (out < 90) this._solid(x, z, w, d, y + h);
-    }
-    const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); { const n = g.attributes.normal, c = []; for (let i = 0; i < n.count; i++) { const v = n.getY(i) > 0.5 ? 0.62 : 1; c.push(v, v, v); } g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); } const M = new THREE.Matrix4(), q = new THREE.Color(); C.geos.push(g);
-    const mat = this._mat(new THREE.MeshLambertMaterial({ vertexColors: true })); mat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vB;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvB = vec3(dot(vec3(instanceMatrix[0][0], 0.0, instanceMatrix[2][2]) * position, abs(normal.zyx)), position.y * instanceMatrix[1][1], abs(normal.y));"); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vB;").replace("#include <color_fragment>", "#include <color_fragment>\n{ vec2 g = vB.xy / vec2(3.4, 3.2), f = fract(g), w = fwidth(g); float a = step(0.28, f.x) * step(f.x, 0.74) * step(0.3, f.y) * step(f.y, 0.78) * step(vB.z, 0.5); diffuseColor.rgb *= 1.0 - 0.72 * mix(a, 0.22 * step(vB.z, 0.5), clamp(max(w.x, w.y) * 2.0, 0.0, 1.0)); }"); };
-    for (const c of cells.values()) { const m = new THREE.InstancedMesh(g, mat, c.length); c.forEach((b, i) => { M.makeScale(b[3], b[4] + 3, b[5]); M.setPosition(b[0], b[1] - 3, b[2]); m.setMatrixAt(i, M); m.setColorAt(i, q.setRGB(...b[6])); }); m.computeBoundingSphere(); m.receiveShadow = true; C.group.add(m); }
   }
 
   // once a frame: the surf, the wheel and the coaster, as long as the rig is anywhere near them
