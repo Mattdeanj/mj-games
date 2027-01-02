@@ -27,6 +27,7 @@ export const SKIES = {
   boreal: { zenith: "#3f7cc0", horizon: "#e3e8e6", sun: "#fff0d4", sunEl: 36, sunAz: 215, fog: 0.00018, amb: 1.12 },      // a Finnish summer day
   pine: { zenith: "#4a86c2", horizon: "#f0dcc0", sun: "#ffe2b8", sunEl: 30, sunAz: 240, fog: 0.0002, amb: 1.1 },
   socal: { zenith: "#1a5fc2", horizon: "#cddbe6", sun: "#ffe3b6", sunEl: 35, sunAz: 242, fog: 0.00017, amb: 1.0, fair: 0.17 },      // Los Angeles: hardly a cloud, a warm sun and a little haze over the hills
+  paris: { zenith: "#3a76bd", horizon: "#dfe3e2", sun: "#ffe0b4", sunEl: 33, sunAz: 196, fog: 0.00017, amb: 1.05, fair: 0.3 },      // Paris: a soft afternoon, small white clouds, the sun low enough to light the fronts
   manhattan: { zenith: "#1f63bd", horizon: "#d3dfe8", sun: "#ffeccd", sunEl: 47, sunAz: 191, fog: 0.00014, amb: 1.0, fair: 0.08 },      // New York: a clear day after rain, the sun nearly straight up the avenues (this map is turned to them)
   london: { zenith: "#3a72ae", horizon: "#d9dfe2", sun: "#fff0d4", sunEl: 36, sunAz: 205, fog: 0.00019, amb: 1.12, fair: 0.3 },      // London: a bright day between showers, high white cloud and soft air over the river
   prairie: { zenith: "#4382c4", horizon: "#e6e2cc", sun: "#ffe6bc", sunEl: 32, sunAz: 235, fog: 0.00016, amb: 1.1 },
@@ -660,7 +661,7 @@ export function treePair(type, seed) {
   return { near, far: matchCrown(buildPlant(type, seed, true), near) };
 }
 // The greens (and not greens) of one city's street trees, a colour to a shape in turn
-export const LEAVES_OF = { la: [[0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.42, 0.28, 0.78], [0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.2, 0.31, 0.095]], ny: [[0.17, 0.27, 0.075], [0.27, 0.34, 0.09], [0.14, 0.235, 0.08]] };
+export const LEAVES_OF = { la: [[0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.42, 0.28, 0.78], [0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.2, 0.31, 0.095]], paris: [[0.20, 0.30, 0.08], [0.24, 0.33, 0.10], [0.16, 0.26, 0.085], [0.27, 0.34, 0.10]], ny: [[0.17, 0.27, 0.075], [0.27, 0.34, 0.09], [0.14, 0.235, 0.08]] };
 export function cityTrees(time, bare = false, leaves = null) {
   if (bare) { const g = barePlant("street", treePair("street", 3).far); return { near: [g], far: [g], mat: bareMaterial(), depth: leafDepth() }; }      // Low graphics: one plain solid tree
   const pairs = Array.from({ length: TREE_VARIANTS }, (_, i) => treePair("street", i*17+3));

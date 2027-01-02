@@ -252,6 +252,7 @@ export class TerrainView {
     // light and dark from that picture, so meadows, scree, rock ribs and old snow show as they lie, near and far.
     // A city on High: the photographed asphalt is darker than the plain colour it is laid over, and a street came out coal black
     if (this.full && this.meta.city) { const c = this.pal.cls.slice(); c[ASPHALT] = L(130, 129, 128); this.pal = { ...this.pal, cls: c }; }
+    if (this.meta.rows) { const c = this.pal.cls.slice(); c[DIRT] = L(206, 190, 158); this.pal = { ...this.pal, cls: c, tint: 0.15 }; }      // Paris: the gardens are laid out in pale sand
     if (this.meta.paved && this.meta.paved.summer) { const c = this.pal.cls.slice(); c[GRASS] = L(112, 150, 64); c[ROCK] = L(150, 148, 142); c[DIRT] = L(120, 116, 86); this.pal = { ...this.pal, cls: c, tint: 0.92, direct: 0.85, cliff: L(104, 103, 100) }; }
     // A road whose ground takes its colour from the satellite picture as it is (`paved.picture`: how much of it)
     if (this.meta.paved && this.meta.paved.picture) this.pal = { ...this.pal, tint: 0.92, direct: this.meta.paved.picture };
@@ -304,7 +305,9 @@ export class TerrainView {
     if (near && this.meta.biome === "jungle") m.defines.RH_JUNGLE = 1;
     if (near) m.defines.RH_NEAR = 1; else m.defines.RH_SHADE_PIX = 1;
     if (near !== 1 && cover > 0) m.defines.RH_TREES = 1;
+    if (this.meta.rows) m.defines.RH_QUAY = 1;      // (a river between quay walls: the ground's slope down to its bed is not drawn, or it would stick out through the walls)
     m.onBeforeCompile = sh => {
+      if (m.defines.RH_QUAY) sh.fragmentShader = sh.fragmentShader.replace("void main() {", "void main() {\n{ vec3 rhQ = normalize(cross(dFdx(vWp), dFdy(vWp))); if (abs(rhQ.y) < 0.93) discard; }");
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
       shadeUniforms(sh.uniforms); sh.uniforms.uRain = L.rain; sh.uniforms.uSnow = L.snow; sh.uniforms.uRig = L.rig; sh.uniforms.uRigBox = L.rigBox;
       sh.uniforms.uVeg = { value: new THREE.Vector4(this.pal.veg[0], this.pal.veg[1], this.pal.veg[2], cover) };
@@ -377,7 +380,9 @@ export class TerrainView {
     if (near === 1 && m.defines.RH_TRAIL) m.defines.RH_BANK = 1;
     if (near && cover >= 0.6) m.defines.RH_WOODS = 1; if (near && this.meta.biome === "jungle") m.defines.RH_JUNGLE = 1;
     if (this.meta.dunes) m.defines.RH_DUNES = 1;
+    if (this.meta.rows) m.defines.RH_QUAY = 1;      // (a river between quay walls: the ground's slope down to its bed is not drawn, or it would stick out through the walls)
     m.onBeforeCompile = sh => {
+      if (m.defines.RH_QUAY) sh.fragmentShader = sh.fragmentShader.replace("void main() {", "void main() {\n{ vec3 rhQ = normalize(cross(dFdx(vWp), dFdy(vWp))); if (abs(rhQ.y) < 0.93) discard; }");
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
       if (m.defines.RH_DUFF) sh.uniforms.uDuff={value:this.duff};
       if (m.defines.RH_TRAIL) sh.uniforms.uSoil = { value: [ROCK,ROCK,DIRT,GRAVEL,GRASS,SAND,MUD,SNOW].map(i => new THREE.Vector3(...this.pal.cls[i])) };
@@ -784,7 +789,7 @@ export class TerrainView {
     const p = this.pal, T = this.town;
     // in a town everything that is not the road itself is paved pale: the near ground off the tread, and the coarse ground round it
     const c = T && (cls === ASPHALT ? tread < 0.5 : coarse && cls === DIRT && (x - T[0]) ** 2 + (z - T[1]) ** 2 < T[2]) ? TOWN : p.cls[cls];
-    let r = c[0], g = c[1], b = c[2];
+    let r = c[0], g = c[1], b = c[2]; if (cls === DIRT && this.meta.rows && !this.meta.rows.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3])) { r = TOWN[0] * 0.55; g = TOWN[1] * 0.55; b = TOWN[2] * 0.55; }      // (past the barriers: streets, and not garden sand)
     if (cls !== MUD && cls !== SNOW && cls !== BED && cls !== ICE && !(cls === ASPHALT && this.meta.look === "airfield") && this._sat(x, z)) {
       const t = this._tint, m = this.cmean, k = p.tint * (cls === GRAVEL ? 0.5 : 1);
       if (p.direct && cls !== ASPHALT) { const q = p.direct * (cls === GRAVEL ? 0.45 : 1); r += (t[0] - r) * q; g += (t[1] - g) * q; b += (t[2] - b) * q; } else {
