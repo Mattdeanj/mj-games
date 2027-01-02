@@ -808,3 +808,15 @@ Mended:
 - **The pool table and the heist car stood in each other.** The table is now left of your rig, where a phone shows it.
 
 The steering wheel needed nothing: without one, `acceleration` and `hairpins` print the same numbers as main. No real wheel has been tried.
+
+## 2027-01-01, 17:20 Denver: characters (PR 224, 3e6904d4), Play offline (PR 225, c1b67a00), High graphics in every place (PR 226, fde5c4db), Paris (PR 227, ff0bef9c), London (PR 228, 2c136384, not clear yet)
+
+Mended:
+- **A character's nose turned faster on a fast screen** (`js/game.js`, `_nosed`, PR 224). It went by drawn frames; now by time.
+- **Kestrel and the ranger could break the game by hitting a London bus** (`js/sling-combat.js`, `js/ranger-play.js`). A bus had no weight there, so its speed became "not a number". It has one now, and its real length.
+- **A burnt bus was solid only in its middle** (`js/ruin.js`), and police and convoy rigs saw only its middle (`spots` in `js/city-traffic.js`).
+- **Racers near a wreck were told it had no length at all**, in every city (`Traffic.along`, new with London).
+
+High graphics, Play offline and Paris needed nothing. High, Paris and London change the same files, so they are joined on London's branch and that join is looked at next.
+
+Not tried: a real phone, a real gaming laptop, the new characters' sounds by ear.
