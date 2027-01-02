@@ -7,6 +7,7 @@ import { hold, forget, onRelease } from "./touch.js";
 import { KidHelp } from "./kid.js";
 import { KidSling, KidRanger } from "./kid-sling.js";
 import { ICONS, movesOf, formKey, aim } from "./kid-moves.js";
+import { KidClimb } from "./kid-climb.js";
 import { KID_KEYS, labelsFor, spoken } from "./gamepad.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -49,7 +50,7 @@ export class Kid {
     const others = () => { all.length = 0; if (g.race && g.race.cars) all.push(...g.race.cars); if (g.net) { for (const r of g.remotes.values()) if (r && r.seen) all.push(r); } else if (g.convoy && g.convoy.veh) all.push(g.convoy); const T = g.city && g.city.traffic; if (T) all.push(...T.along(this.help.w)); return all; };
     const R = g.rig.w * 0.55 + 0.3, solid = play ? (x, z) => (play.blocked && play.blocked(x, z, R)) || (play.solid || []).some(q => Math.hypot(q[0] - x, q[1] - z) < R + q[2]) : g.arena ? (x, z) => g.arena.out(x, z) > -2.5 : null;
     this._help = () => { const v = g.veh, line = g.city ? g.city.raceLine() : null, free = !!play || !!g.arena; this.help = g.sling ? new (g.rig.ranger ? KidRanger : KidSling)(w, v, { line, free, city: !!g.city }) : new KidHelp(w, v, { others, line, free, solid, water: !!play, tight: play && play.tight ? (x, z) => play.tight(x, z) : null }); this.help.moved(g.s); };
-    this.ask = {}; this._help(); this._ui();
+    this.ask = {}; this._help(); this.climb = KidClimb.can(g) ? new KidClimb(this) : null; this._ui();
   }
   // Who the guns, the turret and the arm mean (js/cannon.js asks): a child does not aim.
   aim(wide) { return aim(this.g, wide); }
@@ -154,6 +155,7 @@ export class Kid {
         return out;
       }
     }
+    if (this.climb) { const out = this.climb.step(dt, inp); if (out) return out; }      // (up a building, or on the way to one)
     const held = !!(g.race && g.race.holding) || !!v.man || v.stalled > 0;
     const out = H.step(dt, inp, held); out.climb = 0;
     if (this.lifts) { if (up || out.drive > 0.5 && inp.drive > 0.1) this.restT = FLOAT_AFTER; else this.restT = (this.restT || 0) - dt; if (up) out.climb = 1; else if (this.restT <= 0 && v.tracks.up && v.tracks.clear > FLOAT) out.climb = -0.5; }

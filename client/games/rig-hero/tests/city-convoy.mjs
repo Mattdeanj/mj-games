@@ -14,7 +14,7 @@ const DT = 1 / 60, MPH = 0.447, YOU = "jeep-wrangler-jl";
 
 export async function cityRun(id, mate, mode, mph, secs = 240) {
   const w = await loadWorld(id); w.restore(); const data = JSON.parse(fs.readFileSync(path.join(ROOT, "data", id, "city.json"))), city = new City(new THREE.Scene(), w, data, "low", null), cars = city.traffic.cars;
-  const v = makeRig(w, YOU, [], 20), g = { world: w, veh: v, rig: RIG[YOU], convoyRig: RIG[mate], gear: new Set(), s: 20, pi: 0, bends: [], done: false, busy: 0, city }, c = g.convoy = new Convoy(g, RIG[mate], null), o = {}, a = {}, b = {};
+  const v = makeRig(w, YOU, [], 20), g = { world: w, scene: new THREE.Scene(), veh: v, rig: RIG[YOU], convoyRig: RIG[mate], gear: new Set(), s: 20, pi: 0, bends: [], done: false, busy: 0, city }, c = g.convoy = new Convoy(g, RIG[mate], null), o = {}, a = {}, b = {};
   c.mode = mode; mode === "lead" ? c.place(33, 1) : c.place(9, -1); const st = { hits: [], caught: 0, gap: 0, t: 0, wide: 0, swings: 0 }; let stop = 0;
   for (; st.t < secs && g.s < w.length - 60; st.t += DT) {
     // you: along the tour, slower for bends, and stopping behind a car in front

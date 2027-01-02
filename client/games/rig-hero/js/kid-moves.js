@@ -8,6 +8,7 @@
 const S = (d, w = "") => '<svg viewBox="0 0 48 48" aria-hidden="true">' + (d ? '<path d="' + d + '"/>' : "") + (w ? '<path class="w" d="' + w + '"/>' : "") + "</svg>";
 import { hidden } from "./slicks.js";
 import { ARM_ICONS, DOES_ICONS } from "./coppersmith-wheel.js";
+import { KidClimb } from "./kid-climb.js";
 const TEETH = S("M6 14h36l-4 8-4-5-4 6-4-6-4 6-4-6-4 5zM9 36h30l-3-8-4 5-4-6-4 6-4-6-4 6-4-5z"), SHOTS = S("M30 9h12v6H30zM20 21h12v6H20zM30 33h12v6H30z", "M6 12h14M4 24h9M6 36h14"), ROAR = S("M6 16l16-7v30L6 32z", "M29 17c3 4 3 10 0 14M35 12c6 7 6 17 0 24"), BOMB = S("M20 17a13 13 0 1 0 .1 0zM17 11h9v6h-9z", "M26 11c3-6 8-6 11-2M39 5l2-2M41 10h3"), TAIL = S("", "M6 38c14 2 30-2 28-15-1-9-12-9-12-2 0 5 7 6 12 1l7-10M37 8l5 3-2 6"), CLAW = S("M10 6c6 8 6 24 1 36 9-9 11-26-1-36zM22 6c6 8 6 24 1 36 9-9 11-26-1-36zM34 6c6 8 6 24 1 36 9-9 11-26-1-36z"), BUCKET = S("M8 12h32l-3 17c-1 7-6 11-13 11S12 36 11 29z", "M12 12l3-7M24 12V5M36 12l-3-7"), RUN = S("M28 6l14 18-14 18V31H18V17h10z", "M5 17h7M3 24h9M5 31h7"), HAND = S("M14 24V11a3 3 0 0 1 6 0v9h1V7a3 3 0 0 1 6 0v13h1V9a3 3 0 0 1 6 0v13h1v-7a3 3 0 0 1 5 0v15c0 8-6 13-13 13-7 0-10-4-13-9L8 26c-2-4 2-6 4-4z"), FIST = S("M9 17c0-4 5-5 7-2 1-4 7-4 8 0 1-4 7-4 8 0 2-3 8-2 8 3v10c0 8-6 13-15 13S9 36 9 28z", "M17 16v8M25 16v8M32 17v7"), SPIN = S("M33 4l9 9-12 3z", "M36 12A16 16 0 1 0 40 27"), UP = S("M24 5l16 17H30v20H18V22H8z");
 export const ICONS = { ...ARM_ICONS, ...DOES_ICONS,
   horn: S("M6 19h9l17-9v28l-17-9H6z", "M37 17c3 4 3 10 0 14M41 12c6 7 6 17 0 24"), other: S("M24 4l6 13 14 2-10 10 3 14-13-7-13 7 3-14L4 19l14-2z"),
@@ -18,6 +19,7 @@ export const ICONS = { ...ARM_ICONS, ...DOES_ICONS,
   seat: S("M15 20h7l3 12h11v5H19zM25 3l8 9h-5v6h-6v-6h-5z", "M18 42l-2 4M26 42v4M33 42l2 4"), oil: S("M24 4c8 11 13 17 13 25a13 13 0 0 1-26 0c0-8 5-14 13-25z"), smoke: S("M13 38a9 9 0 0 1-1-18 12 12 0 0 1 23-4 10 10 0 0 1 2 22z"), slash: S("M24 3l5 13 15-3-9 11 9 11-15-3-5 13-5-13-15 3 9-11-9-11 15 3z"),
   eject: S("M34 29a8 8 0 1 0 .1 0zM13 30a7 7 0 1 0 .1 0z", "M13 36l8-15h10l4 15M28 21l-2-7h-7M6 10h8M4 16h6"), back: S("M6 20h36l-5-9H14zM4 22h40v11H4zM8 33h8v6H8zM32 33h8v6h-8z"), grapple: S("M36 4l8 8-9 2z", "M4 44L36 12M26 8c0 8 6 14 14 14"),
   fly: '<svg viewBox="0 0 48 30" aria-hidden="true"><path d="M7 26 24 7l17 19"/></svg>', jump: UP, flip: SPIN, trick: SPIN, time: S("", "M24 6a18 18 0 1 0 .1 0M24 13v11l8 6"), boost: S("M28 2L9 27h12l-3 19 21-27H26z"),
+  climb: S("M30 4l11 12h-7v9h-8v-9h-7z", "M6 44V16h10v28M6 24h10M6 32h10M16 44V30h24v14M24 30v14M32 30v14"),
   web: S("", "M24 4v40M6 14l36 20M42 14L6 34M24 13l10 6v11l-10 6-10-6V19zM24 4L42 14v20L24 44 6 34V14z"), webball: S("M24 19a12 12 0 1 0 .1 0z", "M24 12V4M12 16L7 9M36 16l5-7M8 27l-6-2M40 27l6-2"), swing: S("M30 23a5 5 0 1 0 .1 0z", "M6 4l22 21M6 4h12M31 33c-8 1-14 5-16 11M32 34c4 1 6 4 6 8"),
 };
 const NAMES = { shell: "Boom", lasers: "Zaps", cannons: "Cannons", roll: "Roll", chin: "Guns" }, TRICKS = ["kick", "back", "spin"];
@@ -42,6 +44,7 @@ export function movesOf(g) {
   }
   if (g.rig.morph) L.push({ id: "form", name: g.rig.bot ? "Truck" : "Robot", down: () => g.forms.press(), state: () => ({ wait: !!v.form && v.form.k !== v.form.to }) });
   if (g.gear.has("nitrous") && !g.rig.bot) L.push({ id: "boost", name: "Boost", down: () => g.useGear("nitrous"), state: () => ({ wait: g.nosCool > 0 && !(v.nitro > 0), on: v.nitro > 0, fill: 1 - Math.max(0, g.nosCool || 0) / 66 }) });
+  if (KidClimb.can(g)) { const C = () => g.kid && g.kid.climb; L.push({ id: "climb", name: "Climb", down: () => C() && C().press(), state: () => { const c = C(); return { name: c && c.up ? "Down" : "Climb", on: !!c && (c.wish > 0 || !!c.state), wait: !!c && !c.free }; } }); }      // (the giant ape in a city)
   if (g.kidMoves) L.push(...g.kidMoves);      // (a rig with something of its own can hand more in)
   return L;
 }
