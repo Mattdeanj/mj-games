@@ -1,12 +1,9 @@
-// Meridian, the space ranger, built in code. An original: a marigold suit, charcoal shell, a faceted helmet whose gold visor hides the face,
-// a twin-bell pack, and two pairs of long dragonfly wings that lie flat down his back until he flies. Keep him our own: nothing here
-// may drift toward a film's or a toy's ranger (no white, green and purple suit, no clear dome, no striped delta wings, no catchphrase).
-// Everything is set down where it is on a man standing still, and hangs on one skeleton; five materials, so five draws.
+// Buzz Lightyear. Rest-space parts batched by material on the flight skeleton.
 import * as T from "../vendor/three.module.min.js";
 import {cycleLength} from "./sling.js";
 import {BOOST} from "./ranger.js";
 const {sin,cos,min,max,PI,abs,hypot,atan2}=Math;
-const SUIT=0xe79a1c,SEAM=0xb36a0c,SHELL=0x2b3038,DARK=0x14171c,STEEL=0x7d8794,GLOW=0x3df0e0;
+const STEEL=0x828891;
 const V=T.Vector3,down=new V(0,-1,0);
 const ease=x=>{x=min(1,max(0,x));return x*x*(3-2*x);},mix=(a,b,t)=>a+(b-a)*t;
 const ARM=[.3,.275],LEG=[.447,.428];
@@ -46,101 +43,159 @@ export function buildRanger(v,low=false){
   const drum=(name,bone,c,x,y,z,r0,r1,h,n,rx=0,ry=0,rz=0,flat=true)=>part(name,bone,c,new T.CylinderGeometry(r0,r1,h,n,1),x,y,z,rx,ry,rz,flat);
   const brick=(name,bone,c,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>part(name,bone,c,new T.BoxGeometry(w,h,d),x,y,z,rx,ry,rz);
   const rod=(name,bone,c,a,b,r0,r1,n=5)=>{const A=new V(...a),B=new V(...b),d=B.clone().sub(A),g=new T.CylinderGeometry(r1,r0,d.length(),n,1),e=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new V(0,1,0),d.normalize())),m=A.add(B).multiplyScalar(.5);part(name,bone,c,g,m.x,m.y,m.z,e.x,e.y,e.z);};
-  // ---- the suit's trunk: a soft middle with pressure folds
-  rings("suit",spine,SUIT,[[.85,.07,.075,0,0,1],[.9,.155,.135,0,.008,1],[.97,.182,.145,0,.01,1],[1.03,.178,.138,0,.006,.9],
-    [1.055,.168,.128,0,.004,.75,SEAM],[1.08,.178,.137,0,.004,.6],[1.105,.168,.129,0,.004,.45,SEAM],[1.13,.18,.138,0,.004,.3],[1.155,.172,.131,0,0,.2,SEAM],
-    [1.2,.19,.142,0,0,.1],[1.3,.21,.152],[1.42,.222,.15],[1.5,.19,.12],[1.55,.12,.1],[1.58,.1,.095]]);
-  rings("hard",spine,SHELL,[[1,.187,.149,0,.006,.95],[1.012,.194,.156,0,.006,.95,STEEL],[1.036,.194,.156,0,.006,.9,STEEL],[1.048,.186,.147,0,.006,.9]],low?10:20);
-  brick("hard",hip,DARK,0,1.024,-.155,.07,.042,.022);
-  // the breastplate: cut from flat faces, open at the sides
-  for(const s of [-1,1]){
-    const g=new T.BufferGeometry(),z=-.172,q=[[0,1.47,z+.02],[s*.155,1.475,z+.05],[s*.2,1.38,z+.072],[s*.168,1.25,z+.058],[s*.07,1.205,z+.032],[0,1.215,z+.018],[0,1.35,z-.03],[s*.1,1.36,z-.006]],f=[[0,1,7],[1,2,7],[2,3,7],[3,4,7],[4,5,7],[5,6,7],[6,0,7]],P=[];
-    for(const [a,b,c] of f)for(const i of s>0?[a,b,c]:[a,c,b])P.push(...q[i]);
-    // (and its edge, back to the suit)
-    const rim=[0,1,2,3,4,5];for(let i=0;i<5;i++){const a=q[rim[i]],b=q[rim[i+1]],A=[a[0]*.97,a[1],a[2]+.055],B=[b[0]*.97,b[1],b[2]+.055];for(const t of s>0?[a,B,b,a,A,B]:[a,b,B,a,B,A])P.push(...t);}
-    g.setAttribute("position",new T.Float32BufferAttribute(P,3));g.setIndex([...Array(P.length/3).keys()]);g.computeVertexNormals();part("hard",spine,SHELL,g,0,0,0);
+  // Molded plastic shell, flexible waist and nested collar
+  const white=0xfffaf0, green=0x8ddd32, purple=0x653296, ink=0x221b29, skin=0xffbd86, red=0xec1625;
+  const orb=(b,c,...p)=>ball("hard",b,c,...p);
+  const line=(b,c,a,z,r,t=r)=>rod("hard",b,c,a,z,r,t,low?5:9);
+  const profile=(b,c,rows,x=0,z=0)=>rings("hard",b,c,rows.map(([y,w,d=w])=>[y,w,d,x,z]));
+  const band=(b,c,x,y,z,w,d,h)=>profile(b,c,[[y-h,0],[y-h,w*.96,d*.96],[y-h*.68,w,d],[y+h*.7,w,d],[y+h,w*.96,d*.96],[y+h,0]],x,z);
+  const arc=(b,c,n,pt,r)=>{for(let i=0;i<n;i++)line(b,c,pt(i/n),pt((i+1)/n),r);};
+  orb(hip,white,0,.94,0,.207,.144,.161);
+  band(hip,green,0,1.02,0,.219,.177,.031);
+  for(let i=0;i<5;i++)band(spine,i%2?0x17151f:0x39373c,0,1.055+.041*i,0,.193+i*.006,.158+i*.005,.026);
+  profile(spine,white,[[1.17,.183,.152],[1.19,.24,.192],[1.28,.278,.22],[1.44,.31,.237],[1.54,.287,.215],[1.562,.24,.188],[1.568,0]]);
+  for(const s of [-1,1])arc(spine,purple,12,t=>[s*.268*sin(.46+2.26*t),1.398-.166*sin(PI*t),-.216*cos(.46+2.26*t)],.031);
+  profile(spine,green,[[1.346,.01,.236],[1.36,.175,.237],[1.41,.253,.25],[1.493,.298,.242],[1.548,.283,.228],[1.571,.225,.205],[1.573,0]]);
+  band(spine,STEEL,0,1.575,0,.256,.235,.018);
+  band(spine,ink,0,1.59,0,.224,.208,.011);
+  // Instrument panel and winged shield
+  for(const [i,c] of [0xe52c31,0x149447,0x175dbf].entries()){
+    const x=.092+i*.042,z=-.239+.055*i/2;
+    orb(spine,ink,x,1.442,z,.023,.047,.023);
+    orb(spine,c,x,1.443,z-.008,.019,.041,.022);
   }
-  // his mark: a ring crossed by one line, a meridian, low on his left breast; and a slash of light down the other side
-  part("glow",spine,GLOW,new T.TorusGeometry(.024,.0042,5,low?10:20),-.088,1.335,-.187,.1,.18);rod("glow",spine,GLOW,[-.1,1.3,-.186],[-.076,1.371,-.187],.003,.003,4);
-  rod("glow",spine,GLOW,[.05,1.43,-.172],[.105,1.25,-.166],.0055,.0055,4);
-  // ---- the helmet: collar, a shell of flat facets, and the visor that hides the face
-  rings("hard",spine,STEEL,[[1.545,.118,.113,0,-.004],[1.552,.142,.136,0,-.004],[1.583,.142,.136,0,-.004],[1.592,.122,.116,0,-.004]],low?10:20);
-  rings("hard",head,SHELL,[[1.578,.1,.105,0,0],[1.6,.136,.146,0,.004],[1.66,.158,.17,0,.008],[1.745,.163,.176,0,.01],[1.82,.143,.158,0,.016],[1.87,.1,.112,0,.022],[1.893,.05,.06,0,.026],[1.896,0,0,0,.026]],low?8:12,true,.5);
-  // a ridge over the crown, front to back
-  { const R=[];for(let i=0;i<=8;i++){const a=mix(-.95,1.25,i/8);R.push([0,1.72+.187*cos(a)*1.02,.016+.19*sin(a)]);}for(let i=0;i<8;i++)rod("hard",head,i%2?SUIT:SUIT,R[i],R[i+1],.0135,.0135,5); }
-  // the visor: a wide gold shield bent round the front, and its frame
-  const shield=(name,c,out,grow)=>{
-    const P=[],I=[],n=low?9:22,m=low?3:7,W=1.12+grow;
-    for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){const a=mix(-W,W,i/n),t=j/m,side=abs(a)/W,lo=1.628-grow*.09+.03*side*side,hi=1.79+grow*.09-.022*side*side,y=mix(lo,hi,t),bulge=sin(PI*t)*.016,w=.166+out+bulge,d=.18+out+bulge-.022*max(0,t-.55);P.push(w*sin(a),y,.008-d*cos(a));if(i&&j){const k=j*(n+1)+i,l=k-n-1;I.push(l-1,k,l,k,l-1,k-1);}}
-    const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();part(name,head,c,g,0,0,0);
-  };
-  shield("hard",DARK,.002,.13);shield("visor",0xffffff,.0085,0);
-  for(const s of [-1,1]){
-    drum("hard",head,STEEL,s*.166,1.7,.03,.05,.056,.03,low?6:8,0,0,PI/2);drum("hard",head,SUIT,s*.184,1.7,.03,.03,.036,.014,low?6:8,0,0,PI/2);drum("glow",head,GLOW,s*.192,1.7,.03,.013,.013,.004,8,0,0,PI/2);
+  orb(spine,ink,-.137,1.432,-.211,.042,.044,.021);
+  orb(spine,red,-.137,1.433,-.219,.036,.038,.023);
+  brick("hard",spine,ink,-.127,1.498,-.215,.126,.03,.01,0,.44);
+  brick("hard",spine,0xffd63b,-.129,1.498,-.22,.119,.022,.009,0,.44);
+  // A stamped nameplate. Batch the tiny glyphs with the shell, no font or decal requests.
+  if(!low){
+    const glyphs={L:"44447",I:"72227",G:"74557",H:"55755",T:"72222",Y:"55222",E:"74647",A:"25755",R:"65655"};
+    const pos=[],idx=[];
+    [..."LIGHTYEAR"].forEach((letter,i)=>[...glyphs[letter]].forEach((bits,y)=>{
+      for(let x=0;x<3;x++)if(+bits & (4>>x)){
+        const n=pos.length/3,u=(17-i*4-x)*.003,v=(2-y)*.003;
+        pos.push(u,v,0,u+.0027,v,0,u+.0027,v+.0027,0,u,v+.0027,0);
+        idx.push(n,n+2,n+1,n,n+3,n+2);
+      }
+    }));
+    const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+    part("hard",spine,ink,g,-.132,1.497,-.226,0,.44);
   }
-  rod("hard",head,STEEL,[-.18,1.73,.045],[-.188,1.94,.085],.0055,.003);ball("glow",head,GLOW,-.188,1.944,.0855,.007,.007,.007,6);
-  // ---- the pack: a spine housing, two tanks, two bells
-  brick("hard",spine,SHELL,0,1.33,.195,.2,.3,.1);brick("hard",spine,DARK,0,1.34,.252,.11,.22,.03);brick("hard",spine,SUIT,0,1.455,.2,.13,.055,.115,.12);
-  for(let i=0;i<3;i++)brick("glow",spine,GLOW,0,1.3+.045*i,.2685,.05,.01,.003);
+  brick("hard",spine,white,0,1.468,-.249,.135,.075,.009);
+  brick("hard",spine,0x47bbdb,0,1.468,-.255,.124,.066,.005);
+  for(const s of [-1,1])for(let i=0;i<3;i++)line(spine,white,[0,1.446+i*.01,-.26],[s*(.028+.012*i),1.46+i*.01,-.26],.004);
+  orb(spine,0x295381,0,1.464,-.264,.012,.012,.006);
+  // Hood wraps the cheeks, with a separate tapered jaw and a cleft chin
+  orb(head,purple,0,1.764,.007,.157,.207,.163,low?14:32);
+  band(head,purple,0,1.633,0,.134,.133,.069);
+  rings("suit",head,skin,[[1.603,0,0,0,-.11],[1.615,.071,.05,0,-.113],[1.644,.112,.079,0,-.112],[1.698,.131,.092,0,-.102],[1.748,.13,.092,0,-.087],[1.79,.125,.074,0,-.085],[1.856,.119,.076,0,-.083],[1.905,.101,.064,0,-.077],[1.925,.06,.045,0,-.074],[1.926,0,0,0,-.074]],low?16:36);
+  for(const s of [-1,1]){
+    const x=s*.053;
+    orb(head,0xb46b46,x,1.824,-.153,.046,.042,.02);
+    orb(head,white,x,1.823,-.159,.041,.031,.022);
+    orb(head,0x165681,s*.047,1.823,-.18,.017,.018,.006);
+    orb(head,ink,s*.047,1.823,-.185,.011,.014,.004);
+    orb(head,white,s*.047+.004,1.83,-.189,.004,.005,.002,6);
+    arc(head,ink,8,t=>[s*(.01+.092*t),1.841+.025*t+.012*sin(PI*t),-.177+.042*t*t],.009);
+    orb(head,purple,s*.232,1.609,0,.026,.035,.036);
+  }
+  rings("suit",head,skin,[[1.747,0,0,0,-.175],[1.758,.036,.03,0,-.18],[1.77,.03,.032,0,-.181],[1.816,.014,.014,0,-.164],[1.833,0,0,0,-.15]]);
+  arc(head,0x7b3523,16,t=>{const x=t*2-1;return [.082*x,1.714+.018*x*x+.01*x,-.196+.024*x*x];},.004);
+  if(!low)arc(head,0xb46b49,22,t=>[.014*t*cos(11*t),1.659+.011*t*sin(11*t),-.195],.0015);
+  part("visor",spine,white,new T.SphereGeometry(.264,low?20:44,low?14:30,0,PI*2,0,2.055),0,1.714,0);
+  // Split backpack, turbine, paired thrusters and telescoping wings
   const bells=[];
+  band(spine,white,0,1.38,.239,.256,.099,.238);
+  band(spine,purple,0,1.347,.326,.053,.025,.177);
+  for(const [r,c,z] of [[.046,ink,.35],[.039,STEEL,.355],[.022,purple,.36]])
+    drum("hard",spine,c,0,1.375,z,r,r,.012,18,PI/2,0,0,false);
   for(const s of [-1,1]){
-    rings("hard",spine,SUIT,[[1.14,.03,.03,s*.15,.21],[1.155,.062,.062,s*.15,.21,0,SHELL],[1.2,.068,.068,s*.15,.21,0,SHELL],[1.204,.07,.07,s*.15,.21],[1.4,.07,.07,s*.15,.21],[1.44,.062,.062,s*.15,.21],[1.475,.036,.036,s*.15,.21],[1.486,0,0,s*.15,.21]],low?8:14);
-    rings("hard",spine,STEEL,[[1.15,.028,.028,s*.15,.215],[1.125,.03,.03,s*.15,.218],[1.085,.05,.05,s*.15,.225],[1.03,.07,.07,s*.15,.235],[1.026,.064,.064,s*.15,.235,0,DARK],[1.085,.042,.042,s*.15,.225,0,DARK],[1.12,.01,.01,s*.15,.218,0,DARK]],low?8:16);
-    const flame=new T.Group();flame.position.set(s*.15,1.035-1.13,.235);flame.rotation.x=-.16;spine.add(flame);bells.push(flame);
+    const x=s*.15;
+    profile(spine,green,[[1.21,.012,.01],[1.265,.045,.028],[1.54,.096,.046],[1.58,.086,.042],[1.595,0]],x,.292);
+    band(spine,STEEL,x,1.136,.235,.073,.078,.041);
+    band(spine,ink,x,1.094,.235,.056,.061,.009);
+    for(let i=-1;i<=1;i++)brick("hard",spine,red,x+i*.032,1.155,.311,.017,.057,.018);
+    brick("hard",spine,ink,x,1.203,.32,.122,.03,.01);
+    for(let j=-2;j<=2;j++)brick("hard",spine,0xfed236,x+j*.021,1.204,.327,.012,.017,.004,0,0,-.3);
+    brick("hard",spine,STEEL,x,1.127,.314,.12,.005,.006);
+    const flame=new T.Group();flame.position.set(x,1.087-1.13,.235);flame.rotation.x=-.16;spine.add(flame);bells.push(flame);
+    const X=s*.251,Y=1.55,Z=.266,w=joint(spine,X,Y-1.13,Z);wings.push({w,s});
+    const pt=(t,f)=>[X+s*1.23*t,Y-.14*t-f*(.285-.141*t),Z];
+    for(const [a,b,c] of [[0,.22,white],[.22,.93,purple],[.93,1,green]]){
+      const g=new T.BufferGeometry(),p=[...pt(a,0),...pt(a,1),...pt(b,0),...pt(b,1)];
+      g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex([0,1,2,2,1,3]);g.computeVertexNormals();part("film",w,c,g,0,0,0);
+    }
+    for(let i=0;i<20;i++)line(w,i%2?red:white,pt(i/20,0),pt((i+1)/20,0),.025);
+    for(const t of [.35,.68,.94])line(w,green,pt(t,0),pt(t,1),.012);
+    line(w,green,pt(1,-.08),pt(1,1.1),.032);
+    ball("glow",w,s>0?0xff2222:0x46ff77,...pt(1,0),.033,.038,.037);
   }
-  // ---- the wings. Each is drawn open, flat in the plane of his back: out along x, its leading edge up
-  for(const s of [-1,1])for(const k of [0,1]){
-    const X=s*.085,Y=k?1.285:1.4,Z=.272+.014*k,span=k?1.2:1.5,chord=k?.25:.235,w=joint(spine,X,Y-1.13,Z);wings.push({w,s,k});
-    const lead=t=>.018+.05*sin(PI*t*.9)*(k?-.6:1),wide=t=>chord*(.28+.72*sin(PI*min(1,.16+.62*t)))*Math.sqrt(max(0,1-t**7)),n=low?7:16,P=[],I=[];
-    for(let i=0;i<=n;i++){const t=.06+.94*i/n,x=X+s*span*t;P.push(x,Y+lead(t),Z,x,Y+lead(t)-wide(t),Z);if(i){const q=i*2;I.push(q-2,q-1,q,q,q-1,q+1);}}
-    const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();part("film",w,0xffffff,g,0,0,0);
-    const pt=(t,f)=>[X+s*span*t,Y+lead(t)-wide(t)*f,Z];
-    for(let i=0;i<n;i++){const a=i/n,b=(i+1)/n;rod("hard",w,DARK,pt(a,0),pt(b,0),mix(.017,.006,a),mix(.017,.006,b),5);rod("glow",w,GLOW,pt(max(.06,a),1),pt(max(.07,b),1),.0032,.0032,4);}
-    for(let i=0;i<n-1;i++){const a=i/n,b=(i+1)/n;rod("hard",w,SHELL,pt(a,.36+.12*a),pt(b,.36+.12*b),.0055,.0045,4);}
-    if(!low)for(let i=1;i<9;i++){const t=i/9.5;rod("hard",w,SHELL,pt(t,0),pt(min(.98,t+.05),.99),.0035,.0022,4);}
-    drum("hard",w,STEEL,X,Y,Z,.036,.036,.03,10,PI/2,0,0,false);
-  }
-  // ---- arms and legs
   for(const s of [-1,1]){
-    const x=s*.232,L=s*.098,arm=joint(spine,x,.315),elbow=joint(arm,0,-ARM[0]),hand=joint(elbow,0,-ARM[1]),leg=joint(hip,L,0),knee=joint(leg,0,-LEG[0]),foot=joint(knee,0,-LEG[1]);
-    rings("suit",arm,SUIT,[[1.1,.03,.032,x],[1.13,.062,.064,x],[1.19,.07,.074,x],[1.215,.064,.068,x,0,0,SEAM],[1.24,.074,.078,x],[1.33,.079,.084,x],[1.4,.082,.088,x,0,.06],[1.47,.078,.085,x,0,.12],[1.515,.03,.034,x,0,.2]]);
-    rings("suit",elbow,SUIT,[[.872,.046,.048,x],[.9,.055,.055,x],[.99,.066,.068,x],[1.06,.068,.07,x],[1.08,.062,.064,x,0,.08,SEAM],[1.1,.068,.071,x,0,.18],[1.12,.062,.064,x,0,.34,SEAM],[1.145,.064,.067,x,0,.5],[1.17,.03,.03,x,0,.65]]);
-    // the shoulder's shell: three plates, each over the next
-    for(let i=0;i<3;i++)part("hard",arm,i===1?SUIT:SHELL,new T.SphereGeometry(1,low?8:14,low?4:6,0,2*PI,0,PI*.46).scale(.104-.006*i,.1,.112-.006*i),x+s*(.006+.008*i),1.425-.045*i,0,0,0,-s*(.35+.12*i));
-    rings("hard",elbow,STEEL,[[.868,.05,.052,x],[.872,.06,.061,x],[.892,.06,.061,x],[.896,.052,.053,x]],low?8:14);
-    ball("hard",elbow,SHELL,x,1.125,.05,.052,.066,.034);
-    ball("hard",hand,DARK,x,.832,-.002,.041,.052,.05);rings("hard",hand,DARK,[[.77,.02,.026,x,-.006],[.785,.036,.046,x,-.006],[.82,.04,.05,x],[.875,.038,.04,x]],low?6:10);
-    for(let i=0;i<4;i++)rod("hard",hand,SHELL,[x-s*.008,.795,-.036+.024*i],[x-s*.034,.772,-.034+.023*i],.0125,.011,6);rod("hard",hand,SHELL,[x-s*.012,.84,-.046],[x-s*.03,.8,-.058],.013,.011,6);
+    const x=s*.33,L=s*.117,arm=joint(spine,x,.315),elbow=joint(arm,0,-ARM[0]),hand=joint(elbow,0,-ARM[1]),leg=joint(hip,L,0),knee=joint(leg,0,-LEG[0]),foot=joint(knee,0,-LEG[1]);
+    orb(arm,ink,x,1.44,0,.112,.121,.122);
+    orb(arm,STEEL,x+s*.038,1.44,0,.092,.108,.108);
+    profile(arm,white,[[1.173,.063],[1.21,.081],[1.34,.096],[1.397,.092],[1.403,.072]],x);
+    orb(arm,ink,x,1.145,0,.072,.073,.074);
+    orb(arm,STEEL,x+s*.009,1.145,0,.073,.064,.066);
+    brick("hard",arm,s>0?ink:0x005675,x+s*.088,1.333,0,.009,.023,.099);
+    for(let i=-2;i<=2;i++)brick("hard",arm,s>0?0xffd444:white,x+s*.094,1.333,i*.016,.004,.014,.009);
+    orb(arm,s>0?red:0x1e7899,x+s*.082,1.286,0,.014,.039,.04);
+    profile(elbow,white,[[.869,.057],[.89,.064],[1.044,.101],[1.089,.099],[1.119,.068]],x);
+    band(elbow,green,x,1.064,0,.108,.108,.037);
+    band(elbow,purple,x,.882,0,.065,.065,.014);
     if(s>0){
-      // the laser, along the outside of his right forearm
-      const o=x+.066;brick("hard",elbow,SHELL,o,.965,-.004,.05,.2,.084);brick("hard",elbow,SUIT,o+.024,.985,-.004,.012,.13,.052);brick("hard",elbow,DARK,o+.004,1.07,-.004,.04,.02,.066);
-      drum("hard",elbow,STEEL,o+.004,.845,-.004,.03,.025,.06,low?6:8);drum("hard",elbow,DARK,o+.004,.81,-.004,.027,.03,.016,low?6:8);drum("glow",elbow,GLOW,o+.004,.8015,-.004,.019,.019,.003,10);
-      for(let i=0;i<4;i++)brick("glow",elbow,GLOW,o+.0312,.94+.028*i,-.004,.002,.015,.034);
-    }else{ brick("hard",elbow,SHELL,x-.06,.97,-.004,.026,.115,.082);brick("glow",elbow,GLOW,x-.0738,.985,-.004,.002,.05,.05); }
-    rings("suit",leg,SUIT,[[.47,.04,.045,L],[.52,.072,.08,L],[.56,.066,.074,L,0,0,SEAM],[.6,.08,.088,L],[.72,.096,.112,L],[.82,.103,.121,L],[.9,.1,.118,L,.01,.08],[.965,.09,.1,L,.01,.25],[1.014,.057,.075,L,0,.5]]);
-    rings("suit",knee,SUIT,[[.27,.06,.068,L,.008],[.32,.073,.085,L,.014],[.4,.072,.083,L,.012],[.44,.064,.072,L,.004,.05,SEAM],[.47,.072,.078,L,0,.14],[.5,.064,.07,L,0,.28,SEAM],[.535,.064,.072,L,0,.46],[.562,.03,.03,L,0,.7]]);
-    ball("hard",knee,SHELL,L,.497,-.05,.062,.082,.042);brick("hard",leg,SHELL,L+s*.098,.78,-.006,.02,.16,.08,0,0,s*.05);brick("glow",leg,GLOW,L+s*.1095,.8,-.006,.002,.06,.008,0,0,s*.05);
-    rings("hard",knee,SHELL,[[.088,.06,.066,L,.002],[.1,.074,.08,L,.002],[.2,.072,.08,L,.008],[.28,.083,.094,L,.014],[.3,.085,.097,L,.014,0,SUIT],[.318,.085,.097,L,.014,0,SUIT],[.322,.072,.083,L,.014]],low?8:12,true);
-    rings("hard",foot,SHELL,[[.002,0,0,L,-.052,0,DARK],[.002,.064,.142,L,-.052,0,DARK],[.02,.072,.153,L,-.054,0,DARK],[.034,.072,.153,L,-.054,0,SUIT],[.046,.071,.151,L,-.053,0,SUIT],[.05,.068,.146,L,-.05],[.085,.064,.12,L,-.036],[.12,.058,.078,L,-.006],[.15,.05,.06,L]],low?10:18);
+      brick("hard",elbow,red,x+.076,.94,-.004,.021,.067,.036,0,0,-.2);
+      drum("hard",elbow,STEEL,x+.07,.851,-.004,.026,.017,.094,12);
+      ball("glow",elbow,red,x+.07,.803,-.004,.016,.007,.016);
+    }
+    orb(hand,white,x,.823,0,.054,.066,.064);
+    orb(hand,green,x+s*.039,.83,0,.018,.041,.048);
+    for(let i=0;i<4;i++){
+      const z=(i-1.5)*.029;
+      line(hand,white,[x,.804,z],[x-s*.012,.75,z],.016,.014);
+      line(hand,purple,[x-s*.012,.75,z],[x-s*.04,.743,z],.014,.012);
+    }
+    line(hand,white,[x,.84,-.048],[x-s*.052,.791,-.061],.022,.016);
+    profile(leg,white,[[.52,.062],[.56,.073],[.762,.094],[.884,.105],[.951,.084]],L);
+    orb(knee,STEEL,L,.513,0,.081,.085,.084);
+    orb(knee,white,L,.496,-.054,.077,.091,.051);
+    profile(knee,white,[[.108,.084],[.149,.12,.13],[.226,.119,.129],[.4,.091],[.5,.077]],L);
+    band(knee,green,L,.161,0,.123,.134,.033);
+    orb(knee,green,L+s*.113,.162,0,.022,.047,.05);
+    band(foot,purple,L,.02,-.05,.117,.19,.019);
+    orb(foot,white,L,.074,-.048,.113,.085,.178);
+    orb(foot,green,L,.064,-.166,.088,.061,.071);
+    orb(foot,green,L,.076,.092,.065,.061,.053);
+    for(let j=-2;j<=2;j++)brick("hard",foot,ink,L,.002,-.052+j*.054,.165,.006,.015);
     sides.push({s,arm,elbow,hand,leg,knee,foot});
   }
   const gun=new T.Object3D();gun.position.set(.07,-.335,-.004);sides[1].elbow.add(gun);
   // ---- skins
   const mats={
     suit:new T.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:0}),
-    hard:new T.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.35}),
-    glow:new T.MeshStandardMaterial({color:0x0c3a38,emissive:0x16e0d0,emissiveIntensity:1.15,roughness:.4}),
-    visor:new T.MeshStandardMaterial({color:0xffb437,roughness:.07,metalness:1,envMapIntensity:1.5,emissive:0x5a2c00,emissiveIntensity:.5}),
-    film:new T.MeshStandardMaterial({color:0x39cfc6,emissive:0x0f8f8a,emissiveIntensity:.45,roughness:.25,metalness:.1,transparent:true,opacity:.46,side:T.DoubleSide,depthWrite:false}),
+    hard:new T.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.065}),
+    glow:new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}),
+    visor:new T.MeshStandardMaterial({color:0xe4f8ff,roughness:.08,metalness:.22,transparent:true,opacity:.16,depthWrite:false,envMapIntensity:2}),
+    film:new T.MeshStandardMaterial({vertexColors:true,roughness:.33,side:T.DoubleSide}),
+  };
+  // Keep the face clear and pick up a brighter reflection along the rim.
+  mats.visor.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
+      float edge = pow(1.0 - abs(dot(normal,normalize(vViewPosition))), 2.5);
+      diffuseColor.a = .065 + .54 * edge;
+      outgoingLight += vec3(.37,.53,.75) * edge;
+      #include <opaque_fragment>`);
   };
   root.updateMatrixWorld(true);const skeleton=new T.Skeleton(bones),skins=[];
   for(const name in buckets){
     const b=buckets[name],g=new T.BufferGeometry();
     g.setAttribute("position",new T.Float32BufferAttribute(b.pos,3));g.setAttribute("normal",new T.Float32BufferAttribute(b.nor,3));g.setAttribute("color",new T.Float32BufferAttribute(b.col,3));
     g.setAttribute("skinIndex",new T.Uint16BufferAttribute(b.si,4));g.setAttribute("skinWeight",new T.Float32BufferAttribute(b.sw,4));g.setIndex(b.idx);
-    const m=new T.SkinnedMesh(g,mats[name]);m.name=name;m.frustumCulled=false;m.castShadow=name!=="film";m.receiveShadow=name!=="film"&&name!=="glow";if(name==="film")m.renderOrder=3;
+    const m=new T.SkinnedMesh(g,mats[name]);m.name=name;m.frustumCulled=false;m.castShadow=name!=="visor";m.receiveShadow=name!=="visor"&&name!=="glow";if(name==="visor")m.renderOrder=3;
     body.add(m);m.updateMatrixWorld(true);m.bind(skeleton,m.matrixWorld);skins.push(m);
   }
+  body.scale.set(1.17,1,1.1);
   // what the bells breathe: a hot core in a wider, softer plume
   const cone=new T.ConeGeometry(1,1,low?8:14,1,true).rotateX(PI).translate(0,-.5,0),fire=[[.03,.3,0xd8fffb,.8],[.052,.62,0x19c9ff,.34]].map(([r,l,c,o])=>({r,l,m:new T.MeshBasicMaterial({color:c,transparent:true,opacity:o,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false,fog:false})}));
   for(const b of bells){b.visible=false;for(const f of fire){const m=new T.Mesh(cone,f.m);m.scale.set(f.r,.01,f.r);m.renderOrder=7;b.add(m);}}
@@ -195,9 +250,9 @@ export function buildRanger(v,low=false){
       else{pose(arm,.35+s*.5,0,s*.85);pose(elbow,.8);pose(hand,0);}
     }
     // wings: down the back and drawn in, or out to the sides; a shiver in them when he hovers, and they turn with him
-    for(const {w,s,k} of wings){
-      const hum=still*(1-go)*open*sin(t*(k?31:34)+s+k*2)*.055,set=k?-.34-.16*go:.2-.3*go,a=mix(-1.45-.05*k,set,ease(open));
-      w.rotation.set(0,s*(mix(.02,-.16+.1*go,open)+hum),s*(a-(S.bank||0)*s*.12*open));const c=mix(.56,1,ease(open*1.15));w.scale.set(c,mix(.82,1,open),1);
+    for(const {w,s} of wings){
+      const hum=still*(1-go)*open*sin(t*34+s)*.055,set=.055-.14*go,a=mix(-1.46,set,ease(open));
+      w.rotation.set(0,s*(mix(.02,-.16+.1*go,open)+hum),s*(a-(S.bank||0)*s*.12*open));const c=mix(.34,1,ease(open*1.15));w.scale.set(c,mix(.48,1,open),1);
     }
     const th=S.thrust||0,fl=low?1:.86+.14*sin(t*71)*still;for(const b of bells){b.visible=th>.04;if(b.visible)b.children.forEach((m,i)=>{const f=fire[i];m.scale.set(f.r*(.75+.4*th),(.1+f.l*th*(.55+.75*go))*fl*(S.boost?1.35:1),f.r*(.75+.4*th));});}
     root.updateMatrixWorld(true);gun.getWorldPosition(A);S.muzzle=[A.x-v.p[0],A.y-v.p[1],A.z-v.p[2]];
