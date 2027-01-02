@@ -38,4 +38,8 @@ for (const id of Object.keys(BEASTS)) { if (ONLY && ONLY !== id) continue; const
   { const C = CALLS[id]; for (const k of ["roar", "grunt", "pain"]) { const d = voice(C[k]), peak = d.reduce((a, x) => Math.max(a, Math.abs(x)), 0), rms = Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length); if (!(peak > 0.8 && peak <= 1 && rms > 0.08 && d.every(isFinite) && Math.abs(d[d.length - 1]) < 0.05)) check(n + "'s " + k, false, "peak " + peak.toFixed(2) + ", rms " + rms.toFixed(2)); } check(n + " has a voice", true, "roar, grunt, pain"); }
   { const { pack } = await import("../js/remote.js"), v = make(id, flat(DIRT)); v.world.meta = { id: "t1" }; v.tool.go(BEASTS[id].moves[0].id); run(v, 0.2, I({ drive: 1 })); const a = pack(v, 0, HOLD, 1); check(n + " is told to friends in numbers", a.every(Number.isFinite), a.length + " numbers"); }
 }
+{      // Tamarack's hands in its moves: never a jump, and the fist is still moving as it lands
+  const v = make("tamarack", flat(DIRT)), T = v.tool; for (const M of T.moves) { T.act = M; T.side = 1; let was = null, top = 0, lands = 0; for (let n = 0; n <= 400; n++) { T.t = M.T * n / 400; const H = T.pose(M).hands.R, p = [0, 1, 2].map(i => H[i] * H[3]); if (was) { const sp = Math.hypot(...p.map((q, i) => q - was[i])) / (M.T / 400); top = Math.max(top, sp); if (!(sp >= 0)) top = Infinity; if (Math.abs(n / 400 - M.hit[0]) < 0.004) lands = sp; } was = p; }
+    const fine = top < 170 && (M.id !== "swing" || lands > 15); if (!fine) bad++; console.log((fine ? "ok   " : "FAIL ") + "tamarack " + M.id + ": its hand moves at " + top.toFixed(0) + " m/s at the most, " + lands.toFixed(0) + " as it lands"); } T.act = null;
+}
 console.log(bad ? bad + " failed" : "Animals check passed."); process.exitCode = bad ? 1 : 0;

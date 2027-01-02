@@ -31,6 +31,8 @@ for (const id of ids) {
   const spots = E.lines.flatMap(l => [0.03, 0.37, 0.71, 0.97].map(u => ({ x: l.ax + (l.bx - l.ax) * u, z: l.az + (l.bz - l.az) * u, tx: l.nx, tz: l.nz })));
   for (const s of some(spots, 12)) { go("tesla-roadster", [], s.x - s.tx * 130, s.z - s.tz * 130, out(s), 60, 170, 5, "a flying car"); go("tumbler", ["thrusters"], s.x - s.tx * 14, s.z - s.tz * 14, out(s), 70, 0, 1.5, "a rig thrown at it"); go("tesla-roadster", [], s.x - s.tx * 40, s.z - s.tz * 40, out(s) + 0.8, 45, FLY_ALT[2], 3, "a flying car at a slant"); go("tesla-roadster", [], s.x - s.tx * 90, s.z - s.tz * 90, out(s) - 0.7, 70, 25, 3, "a low flying car"); }
   const long = city.traffic.lanes.filter(l => l.s1 - l.s0 > 14).length; if (city.traffic.live.length < long * 0.8) bad(id + ": hardly a street left for the traffic");
+  // (a hill of one-way streets that all ran down to the edge once lost its traffic with them: where Boston's tour starts)
+  if (!city.traffic.live.some(l => Math.hypot(l.mx - w.px[0], l.mz - w.pz[0]) < 210)) bad(id + ": no traffic where the tour starts");
   // what is built
   const kinds = {}; for (const s of R.ways) kinds[s.kind] = (kinds[s.kind] || 0) + 1; if (R.ways.some(s => !s.kind) || !R.blocks.length) bad(id + ": a street out of town is not shut");
   // the helicopter and the roadblock's cars come and go
