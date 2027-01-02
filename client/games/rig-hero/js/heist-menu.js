@@ -131,7 +131,7 @@ export const freeRole = H => Object.keys(ROLES).find(r => !H.crew.some(c => PEOP
 export function crewLine(app, back) {
   const H = heistSave(app), n = H.crew.length, b = el("button", "crew-line"), f = el("span", "faces"); b.type = "button";
   for (let i = 0; i < SEATS_N; i++) { const p = PEOPLE[H.crew[i]]; f.append(p ? face(p.id) : el("span", "face free", "+")); } f.setAttribute("aria-hidden", "true");
-  b.append(el("span", "what", "Crew"), f, el("b", null, n ? "They take " + share(crewCut(H.crew)) : "Hire help")); b.setAttribute("aria-label", n ? "Crew, " + n + " of " + SEATS_N + " seats. They take " + share(crewCut(H.crew)) : "Crew, nobody yet. Hire help"); b.onclick = () => crewScreen(app, n < SEATS_N ? freeRole(H) : PEOPLE[H.crew[0]].role, back); return b;
+  b.append(el("span", "what", "Crew"), f, el("b", null, n ? share(crewCut(H.crew)) + " cut" : "Hire help")); b.setAttribute("aria-label", n ? "Crew, " + n + " of " + SEATS_N + " seats. They take " + share(crewCut(H.crew)) : "Crew, nobody yet. Hire help"); b.onclick = () => crewScreen(app, n < SEATS_N ? freeRole(H) : PEOPLE[H.crew[0]].role, back); return b;
 }
 // The four seats, as they are taken. open(role): what a tap on one does.
 function seats(app, open, now) {
