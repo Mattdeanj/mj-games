@@ -15,13 +15,26 @@ Branch codex/kestrel-derby starts at 49b8743. In a weapons-enabled derby, hold o
 The owner: "he's supposed to be a superhero, but he's incredibly weak in demolitions". He approved everything proposed except a ground slam, which he does not want.
 
 - **Hits count everywhere.** `Combat.step(dt, input, derby, game)` reports to whichever counts hits: the derby, or `game.strike` (js/harm.js), which covers the Damage setting and "Demolition here". Before, those two never heard of his punches. With weapons off in the derby his fists still count; Snare and Burst do not.
-- **Strength.** `WEAPONS.fist` in derby-core.js. Blows to the roof to finish: old Toyota 5, Humvee 9, tank 20, one every 0.8 s. On the ground a punch is 0.6 of that, and steps in up to 4 m to land. A full launch kick is about one blow.
+- **Strength.** (Raised 2027-01-02, below.) `WEAPONS.fist` in derby-core.js, one blow every 0.8 s. On the ground a punch is less, and steps in up to 4 m to land. A full launch kick is about one blow.
 - **Holding on.** `s.grip` runs from 1 to 0 while the car throws him about: its acceleration, its turning, and its driver sawing at the wheel (`CALM`, `LOOSEN`, `WHIRL`, `SAW` in sling-combat.js). At 0 he is thrown, loses a few HP and cannot board for 1.6 s. People shake him off the same way. Computer drivers notice him after `shake` seconds and saw at the wheel, holding each lock for `saw` seconds (`DERBY_LEVELS`): a ride lasts about 3 s on Easy, 2 to 3 on Medium and 1.6 on Hard.
 - **Rip.** B, or Flip which reads Rip while he is on a roof. `Damage.rip` takes off the panel nearest the way he looks, then the wheels there, two pulls each. What was under a panel is open to the next punch.
 - **Swing.** Hold Snare on the ground within 16 m of a car under 8 t: it goes round him and flies where he looks when he lets go, or at a rig near that line. For 2.2 s what it does, and what is done to it, is credited to him (`slung`, `flung` in Damage). A car driven by another player's game (`s.theirs`), a heavier one and city traffic are snared as before.
 - **Brace.** Hold Punch on the ground: for up to 1.9 s he weighs 26 t (`plant` in sling.js) to whatever comes from in front, so js/contact.js stops the car and the crash hurts it. From behind he is knocked over. A friend's game does the same with his copy there.
 - **On the wire.** Three more bits in the pose number (2048 braced, 4096 ripping, 8192 swinging). Weapon kinds `fist`, `rip`, `toss` are at the end of both KINDS lists; a friend with an older copy of the game open does not feel those hits until they reload.
 - **Touch.** Punch has a key of its own, across the bottom. His keys stand in the pedals' place in the layout, so the row of gear keys makes room. Camera (he has one view) and, in the derby, Flip upright are not shown for him.
+
+## Snare, Burst and harder blows (2027-01-02)
+
+The owner: "seems pretty underpowered. His snare and burst hardly do anything. They break out of snare way too easy and I don't even know if burst does anything".
+Measured first: a snared rig drove on 20 to 33 m and never stopped (one elastic line, broken by 4 m of stretch), and a burst was thrown at where a car was, so it flew past anything that moved, and did no damage.
+
+- **js/webbed.js** is what a web does now: `veh.webbed` seconds in which the rig stands still, gives no gas and fires nothing (`held`, called by `Vehicle.step`). About 6.5 s for a light rig, 4 s for the tank; half as long within 4 s of getting free; 0.65 of it for a rig another game drives. A derby helicopter is pulled down.
+- **Snare** takes whoever he looks at, else whoever is near and not behind him, and on a roof the rig under him. Wait 4.5 s.
+- **Burst** follows its target. Everybody within 12.5 m is thrown, hurt (`WEAPONS.burst`) and webbed about 3.5 s once down. Wait 8 s.
+- **Blows**: `WEAPONS.fist` 92 (was 66): roof punches to finish are 4, 7 and 14 (were 5, 9 and 20). From the ground a punch is .75 of one (was .6) and shoves about twice as hard. A webbed rig takes 1.3 times as much.
+- The rig's own game does the holding: the hit travels as weapon kind `web` or `burst` (at the end of both KINDS lists) and `Damage.take` applies it. Everybody else's copy is only `shown`. Weapons off: neither works.
+- Drawn by `Ties` in js/sling-fx.js, on every screen, by js/game.js.
+- Checks: `tools/rig-hero/sling-webs.mjs` (how long, how far, how much) and `client/games/rig-hero/tests/sling-webs.mjs` (real keys in a real demolition; `his` or `yours` runs half).
 
 ## Walls and roofs (2026-12-31)
 

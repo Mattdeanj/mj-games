@@ -36,7 +36,7 @@ export const BODY = {
   "audi-quattro-s1": [2.03, 2.28, 0.96],
   "lancia-delta-s4": [2.09, 1.93, 0.94],
   "red-bull-rb1": [2.65, 1.94, 0.71],
-  "porsche-gt3-rs": [2.31, 2.26, 1.03],
+  "porsche-gt3-rs": [2.32, 2.25, 0.96],
   "corvette-zr1x": [2.39, 2.31, 1.08],
   "m1-abrams": [4.02, 4.27, 1.84],
   "bulldozer": [4.26, 3.29, 2.2],      // (with its blade carried low)

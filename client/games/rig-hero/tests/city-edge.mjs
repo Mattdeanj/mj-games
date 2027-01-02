@@ -34,6 +34,8 @@ for (const id of ids) {
   for (const s of some(spots, 6)) for (const up of [70, 12]) { const v = makeRig(w, "caldera", []), x = s.x - s.tx * 60, z = s.z - s.tz * 60, to = out(s), sx = Math.sin(to), sz = -Math.cos(to); tries++; v.place(x, z, to); v.p[1] += up; v.v[0] = sx * 27; v.v[2] = sz * 27; v.tracks._open();
     for (let t = 0; t < 5; t += DT) { v.step(DT, { drive: 1, brake: 0, steer: 0, reverse: false, handbrake: false, climb: 0, stick: { m: 1, to, rel: 0 } }); city.collide(v, v.rig.w * 0.55); v.events.length = 0; if (!hold(v, "a dragon")) break; } }
   const long = city.traffic.lanes.filter(l => l.s1 - l.s0 > 14).length; if (city.traffic.live.length < long * 0.8) bad(id + ": hardly a street left for the traffic");
+  // (a hill of one-way streets that all ran down to the edge once lost its traffic with them: where Boston's tour starts)
+  if (!city.traffic.live.some(l => Math.hypot(l.mx - w.px[0], l.mz - w.pz[0]) < 210)) bad(id + ": no traffic where the tour starts");
   // what is built
   const kinds = {}; for (const s of R.ways) kinds[s.kind] = (kinds[s.kind] || 0) + 1; if (R.ways.some(s => !s.kind) || !R.blocks.length) bad(id + ": a street out of town is not shut");
   // the helicopter and the roadblock's cars come and go
