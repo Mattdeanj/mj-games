@@ -22,15 +22,16 @@ export class Paws extends Legs {
     const V = this.veh, A = this.feet, m = V.m, l = Math.hypot(m[6], m[8]) || 1, fx = -m[6] / l, fz = -m[8] / l, y = f => f.on ? f.y : f.fy + (f.ty - f.fy) * f.sw, ramp = ((y(A[0]) + y(A[1])) - (y(A[2]) + y(A[3]))) / 2 / (this.fore + this.aft), mid = (y(A[0]) + y(A[1]) + y(A[2]) + y(A[3])) / 4, rise = (V.world.height(V.p[0] + fx * this.nose, V.p[2] + fz * this.nose) - mid - V.clr * 0.4) / this.nose, up = Math.max(ramp, Math.min(ramp + 0.5, rise)), side = ((y(A[1]) + y(A[3])) - (y(A[0]) + y(A[2]))) / 2 / (2 * this.veh.halfTrack) * 0.8, x = -fx * up + fz * side, z = -fz * up - fx * side, L = Math.hypot(x, 1, z); this._s[0] = x / L; this._s[1] = 1 / L; this._s[2] = z / L; return this._s;
   }
   _step(h, u, side, yaw) {
-    const V = this.veh, m = V.m, p = V.p, w = V.world, A = this.feet, g = this.g, au = Math.hypot(u, side), turn = Math.abs(yaw), eff = au + turn * (this.fore + this.aft) * 0.45, run = one((au - g.trot[0]) / (g.trot[1] - g.trot[0])), S = Math.min(g.stride[2], g.stride[0] + g.stride[1] * eff), rate = eff / S, gal = this.gal = g.gallop ? one((au - g.gallop[0]) / (g.gallop[1] - g.gallop[0])) : 0, duty = mix(mix(g.duty[0], g.duty[1], run), g.duty[2] || 0, gal), turnOf = g.gallop ? s => mix(mix(HORSE[0][s], HORSE[1][s], run), HORSE[2][s], gal) : s => mix(WALK[s], TROT[s], run), going = eff > 0.14, spring = g.gallop ? 0.15 * run + 0.15 * gal : 0;      // (at a gallop the shoulder and the back give as well)
-    if (going) this.ph = (this.ph + rate * h) % 1; const stance = going ? duty / rate : 0, base = A.reduce((s, f) => s + (f.on ? f.y : f.fy), 0) / 4, paddling = !A.some(f => f.on);
+    const V = this.veh, m = V.m, p = V.p, w = V.world, A = this.feet, g = this.g, au = Math.hypot(u, side), turn = Math.abs(yaw), eff = au + turn * (this.fore + this.aft) * 0.45, run = one((au - g.trot[0]) / (g.trot[1] - g.trot[0])), S = Math.min(g.stride[2], g.stride[0] + g.stride[1] * eff), rate = eff / S, gal = this.gal = g.gallop ? one((au - g.gallop[0]) / (g.gallop[1] - g.gallop[0])) : 0, duty = mix(mix(g.duty[0], g.duty[1], run), g.duty[2] || 0, gal), two = this.two, turnOf = g.gallop ? s => mix(mix(HORSE[0][s], HORSE[1][s], run), HORSE[2][s], gal) : s => mix(WALK[s], TROT[s], run), going = eff > 0.14, spring = g.gallop ? 0.15 * run + 0.15 * gal : 0;      // (at a gallop the shoulder and the back give as well)
+    if (going) this.ph = (this.ph + rate * h) % 1; const stance = going ? duty / rate : 0, base = A.reduce((s, f) => s + (f.on ? f.y : f.fy), 0) / 4, stood = two ? 2 : 4, paddling = !A.some(f => f.on);
     const hip = f => { const x = f.side * this.hipX, y = this.hipY, z = -f.fore; return [p[0] + m[0] * x + m[3] * y + m[6] * z, p[1] + m[1] * x + m[4] * y + m[7] * z, p[2] + m[2] * x + m[5] * y + m[8] * z]; };
     for (const f of A) {
+      if (two && f.s < 2) { this._held(f); continue; }      // (upright: a hand, js/ape.js)
       const limp = this.thrown[f.s], H = hip(f); this._under(f, 0, 0); const hx = f.tx, hz = f.tz;
       if (f.on) {
         const far = Math.hypot(f.x - H[0], f.y - H[1], f.z - H[2]); if (far > this.most + 0.1 + spring) { this._lift(f, g.swing[1]); continue; }
         const c = (this.ph + turnOf(f.s)) % 1, due = going && c < (1 - duty) * 0.6, stray = Math.hypot(f.x - hx, f.z - hz), others = A.filter(q => q.on).length;
-        if (due && !f.went || !going && stray > g.stray && others === 4) { this._lift(f, going ? Math.max(g.swing[1], Math.min(g.swing[0], (1 - duty) / rate)) : g.swing[0] * 0.8); f.went = true; } else if (c > 0.5) f.went = false;
+        if (due && !f.went || !going && stray > g.stray && others === stood) { this._lift(f, going ? Math.max(g.swing[1], Math.min(g.swing[0], (1 - duty) / rate)) : g.swing[0] * 0.8); f.went = true; } else if (c > 0.5) f.went = false;
         continue;
       }
       // in the air: on its way to a foothold, which it goes on choosing until it is half way there

@@ -15,14 +15,14 @@ export class BrakeLine {
   read(veh, s) {
     const a = this._a, b = this._b, sp = Math.abs(veh.fwdSpeed), L = this.w.length; this._at(s, a);
     // a rig that has turned round and is driving back along the road is shown the bends that way
-    { const h = veh.heading(), on = Math.sin(h) * a.hx - Math.cos(h) * a.hz; if (on < -0.3) this.dir = -1; else if (on > 0.3) this.dir = 1; }
+    { const h = veh.heading(), on = Math.sin(h) * a.hx - Math.cos(h) * a.hz; if (this.w.oneWay) this.dir = 1; else if (on < -0.3) this.dir = -1; else if (on > 0.3) this.dir = 1; }
     let mu = 0, m = 0; for (const wh of veh.wheels) if (wh.contact && wh.mu > 0) { mu += wh.mu; m++; } mu = m ? mu / m : this.mu || 0.9; this.mu = this.mu ? this.mu + (mu - this.mu) * 0.3 : mu;
     const lat = Math.min(GRIP * this.mu * G, TIP * veh.halfTrack / Math.max(0.3, veh.cgH) * G), brake = BRAKE * this.mu * G, reach = Math.max(90, sp * sp / (2 * brake) + sp * 2.5 + 40), step = this.step = Math.min(5, reach / POINTS), d = this.dir;
     this.from = s; this.n = POINTS;
     let v = TOP;
     for (let k = POINTS - 1; k >= 0; k--) {
       const at = s + d * (3 + k * step); this.s[k] = at;
-      if (!this.loop && (at < 0 || at > L)) { this.v[k] = TOP; v = TOP; continue; }
+      if (!this.loop && (at < 0 || at > L)) { v = this.v[k] = at > L && this.w.halt ? 4 : TOP; continue; }      // (halt: the way ends where you have to stop)
       this._at(at - HALF, a); this._at(at + HALF, b);
       const turn = Math.abs(wrap(Math.atan2(b.hx, b.hz) - Math.atan2(a.hx, a.hz))) / (2 * HALF);
       const grade = d * (this.w.height(b.x, b.z) - this.w.height(a.x, a.z)) / (2 * HALF);
