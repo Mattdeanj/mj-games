@@ -18,6 +18,7 @@ import { POCKET } from "./quality.js";
 import { groundOf } from "./net.js";
 import { CITIES } from "./heist-cities.js";
 import { CALLS, callOn } from "./heist-calls.js";
+import { Spot } from "./free-spot.js";
 import { face } from "./heist-menu.js";
 import { Visit } from "./heist-visit.js";
 import { Phone } from "./heist-phone.js";
@@ -182,7 +183,13 @@ export class Heist {
   }
 
   // ---------------------------------------------------------------- once a drawn frame
-  sync(dt) { if (this.kit) this.kit.night.value = this.g.city.night;
+  // Beside a row of weapons two more round keys are more than a phone has room for: there they are two flat ones, one over the other, at its left. (Looked at
+  // again all the time: a robot has its row only while it stands, and takes it along when it goes.)
+  _seat() {
+    const feet = this.g.hud.feet, L = [this.crewK, this.key].filter(Boolean); if (!feet || !L.length) return; const F = [...feet.children].find(e => e.classList.contains("fires")), P = F ? this.squad || (this.squad = el("div", "squad")) : feet; if (F && P.parentNode !== F) F.prepend(P); if (L.every(k => k.parentNode === P)) return;
+    if (F) P.append(...L); else { P.prepend(...L); if (this.squad) this.squad.remove(); }
+  }
+  sync(dt) { this._seat(); if (this.calls && !this.calls.hidden) { if (this.visit && this.visit.can) this.askCrew(false); else this.callsAt.keep(""); } if (this.kit) this.kit.night.value = this.g.city.night;
     const g = this.g, c = this.chase, cam = g.camera.position, shadow = g.settings.quality !== "low", seen = new Set(); if (g.paused && this.siren) { const t = this.sc.currentTime; for (const v of this.siren) v.v.gain.setTargetAtTime(0, t, 0.03); this.rotor.v.gain.setTargetAtTime(0, t, 0.03); }      // (nothing wails over the menu)
     { const h = this.h, J = c.job; if (this.truck) { this.truck.sync(J.veh, dt); this.truck.swing(J.open, dt); } if (this.tram) this.tram.forEach((G, i) => { const q = J.cars[i], a = 3, s = Math.sin(q.yaw), k = Math.cos(q.yaw), y0 = h(q.p[0] + s * a, q.p[2] - k * a), y1 = h(q.p[0] - s * a, q.p[2] + k * a); G.position.set(q.p[0], (y0 + y1) / 2, q.p[2]); G.rotation.set(Math.atan2(y0 - y1, 2 * a), -q.yaw, 0, "YXZ"); G.userData.crates.forEach((b, n) => { b.visible = (i - 1) * 4 + n < J.left; }); }); if (this.hand) this._hand(dt); if (this.bus) this.bus.sync(J, dt, !c.over);
       for (const G of this.frames || []) { const q = G.userData.of; G.visible = !q.gone; if (q.t >= 0) tip(G, q); }
@@ -203,15 +210,17 @@ export class Heist {
   _key() { this._tool(); this._crewKey(); }
   // ---- the crew's moments (js/heist-calls.js): one key, and a face for each of them to tap
   _crewKey() {
-    if (this.crewK) this.crewK.remove(); if (this.calls) this.calls.remove(); this.crewK = this.calls = null; const c = this.chase, g = this.g; if (c.shadow) return; const L = c.crew.filter(m => m.cut && CALLS[m.role]); if (!L.length) return;
+    if (this.crewK) this.crewK.remove(); if (this.calls) { this.callsAt.done(); this.calls.remove(); } this.crewK = this.calls = null; const c = this.chase, g = this.g; if (c.shadow) return; const L = c.crew.filter(m => m.cut && CALLS[m.role]); if (!L.length) return;
     const k = this.crewK = el("button", "nosb lightk crewk" + (this.key ? " two" : "")); k.type = "button"; k.title = "Each of your crew can do one thing for you, once (9)"; k.setAttribute("aria-haspopup", "true"); k.append(el("b", null, "Crew"), el("i")); k.onclick = () => this.askCrew(); g.hud.feet.prepend(k); const P = this.calls = el("div", "crewcalls"); P.hidden = true; P.setAttribute("role", "group"); P.setAttribute("aria-label", "Call on your crew");
     for (const m of L) { const b = el("button", "crewcall"), t = el("span"); b.type = "button"; b.dataset.role = m.role; b.title = CALLS[m.role].does; t.append(el("b", null, CALLS[m.role].word), el("i", null, PEOPLE[m.id].name.split(" ")[0])); b.append(face(m.id), t); b.onclick = () => { const no = callOn(c, m.role); if (no) g.hud.say(no, 2.5); else this.askCrew(false); this._crewLeft(); }; P.append(b); } g.hud.root.append(P); this._crewLeft();
+    // as near its key as there is room (js/free-spot.js)
+    this.callsAt = new Spot(P, g.hud.root, (w, h) => { const r = k.getBoundingClientRect(); return innerHeight > innerWidth ? [r.left - w - 8, r.bottom - h] : [r.right - w, r.top - h - 8]; });
   }
   _crewLeft() { const c = this.chase; if (!this.crewK) return; let n = 0; for (const b of this.calls.children) { const off = c.called.has(b.dataset.role); b.disabled = off; if (!off) n++; } this.crewK.lastChild.textContent = n ? n + " ready" : "all done"; this.crewK.disabled = !n; }
   // opened and shut by its key; the key on a keyboard goes along the faces once it is open
   askCrew(to) {
-    const P = this.calls, k = this.crewK; if (!P || !k || k.disabled) return; const open = !P.hidden; if (to === true && open) { const L = [...P.children].filter(b => !b.disabled), i = L.indexOf(document.activeElement); if (i === L.length - 1) { P.hidden = true; document.activeElement.blur(); } else L[i + 1].focus(); return; }
-    P.hidden = to === false || to === undefined && open; if (P.hidden) { if (P.contains(document.activeElement)) document.activeElement.blur(); return; } const r = k.getBoundingClientRect(), up = innerHeight > innerWidth; P.style.right = (up ? innerWidth - r.left + 8 : Math.max(8, innerWidth - r.right)) + "px"; P.style.bottom = (up ? innerHeight - r.bottom : innerHeight - r.top + 8) + "px"; if (to === true) P.children[0].focus();
+    const P = this.calls, k = this.crewK; if (!P || !k || k.disabled) return; const open = !P.hidden; if (to === true && open) { const L = [...P.children].filter(b => !b.disabled), i = L.indexOf(document.activeElement); if (i === L.length - 1) { P.hidden = true; this.callsAt.done(); document.activeElement.blur(); } else L[i + 1].focus(); return; }
+    P.hidden = to === false || to === undefined && open; if (P.hidden) { this.callsAt.done(); if (P.contains(document.activeElement)) document.activeElement.blur(); return; } this.callsAt.keep(""); if (to === true) P.children[0].focus();
   }
   _tool() { const G = this.chase.gadget; if (G.id === "none") return; const k = this.key = el("button", "nosb lightk"); k.type = "button"; k.title = G.note + " (0)"; k.append(el("b", null, { smoke: "Smoke", oil: "Oil", tacks: "Tacks", jammer: "Jam" }[G.id]), el("i", null, G.n + " left")); k.onclick = () => this.press(); this.g.hud.feet.prepend(k); }
   far_(m) { return this.g.settings.units === "km" ? Math.round(m / 10) * 10 + " m" : m > 480 ? (m / 1609.34).toFixed(1) + " mi" : Math.round(m * 3.281 / 50) * 50 + " ft"; }
