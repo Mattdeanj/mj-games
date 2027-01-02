@@ -1,13 +1,13 @@
 // The city from above: a Map key in the rig controls opens it, and a tap on it sets the rig down at that spot.
 // Drawn once from city.json (streets, buildings, lawns of trees, the tour and its sights), north up.
+import { mapKey } from "./map-key.js";
 export class CityMap {
   constructor(game, city) {
     this.game = game; this.city = city; this.open = false;
     const acts = game.app.hudEl.querySelector(".actions"); if (!acts) return;
     const b = this.key = document.createElement("button"); b.className = "key"; b.type = "button"; b.title = "See the city from above. Tap a spot to be set down there."; b.textContent = "Map";
-    const k = document.createElement("kbd"); k.textContent = "Q"; b.append(k); b.onclick = () => this.toggle();
+    this._kd = mapKey(game, this, b); b.onclick = () => this.toggle();
     acts.insertBefore(b, acts.querySelector(".acts-fold"));
-    addEventListener("keydown", this._kd = e => { if (e.code === "KeyQ" && !e.repeat && !game.done) this.toggle(); else if (e.code === "Escape" && this.open) { e.stopPropagation(); this.toggle(); } }, true);
   }
 
   toggle() {

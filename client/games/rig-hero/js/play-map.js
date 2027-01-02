@@ -2,6 +2,7 @@
 // It looks and works like the city's map (js/city-map.js on the Salt Lake City branch): drag, pinch, tap, Q to open.
 // The picture is drawn once from the ground itself (surface type, shaded by slope), with every place named.
 // red rock country (the town on Route 66): the same nine surfaces, in its colours
+import { mapKey } from "./map-key.js";
 const RED = [[176, 124, 92], [214, 160, 126], [222, 170, 124], [92, 64, 46], [236, 240, 244], [150, 140, 92], [186, 150, 122], [128, 100, 78], [64, 64, 68]];
 const COL = [[124, 96, 66], [128, 124, 118], [214, 190, 132], [74, 56, 40], [236, 240, 244], [84, 128, 62], [150, 144, 132], [140, 132, 120], [58, 60, 64]];
 // the crater: red clay and green
@@ -15,9 +16,8 @@ export class PlayMap {
     this.game = game; this.play = play; this.open = false; this.box = play.P.box || BOX0;
     const acts = game.app.hudEl.querySelector(".actions"); if (!acts) return;
     const b = this.key = document.createElement("button"); b.className = "key"; b.type = "button"; b.title = "See " + (play.P.town || play.P.habitat ? play.title : "the Playground") + " from above. Tap a spot to be set down there."; b.textContent = "Map";
-    const k = document.createElement("kbd"); k.textContent = "Q"; b.append(k); b.onclick = () => this.toggle();
+    this._kd = mapKey(game, this, b); b.onclick = () => this.toggle();
     acts.insertBefore(b, acts.querySelector(".acts-fold"));
-    addEventListener("keydown", this._kd = e => { if (e.code === "KeyQ" && !e.repeat && !game.done) this.toggle(); else if (e.code === "Escape" && this.open) { e.stopPropagation(); this.toggle(); } }, true);
   }
 
   toggle() {
