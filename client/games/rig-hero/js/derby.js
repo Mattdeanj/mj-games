@@ -3,7 +3,7 @@
 // real harm, and the last rig running wins. What a hit does, the computer's driving and the rules of a heat are in
 // js/derby-core.js; how metal bends is in js/wreck.js; this puts them on the screen. The same damage on trails and everywhere else is a switch in
 // Settings, off to begin with: js/harm.js.
-import { tell } from "./character.js";
+import { Called, tell } from "./character.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { Arena } from "./arena.js";
 import { CrowdSound } from "./crowd-sound.js";
@@ -77,7 +77,7 @@ export class Derby extends Arena {
       add(c, k + 1); c.drv = new DerbyDriver(this.setup.level, (this.setup.seed || 1) + k * 13); if (c.rig.cannon && this.setup.weapons) aimGun(c.veh); else if (c.arms.length && !rig.ranger && this.setup.weapons) { c.armed = true; } c.tag = plate(c); g.scene.add(c.tag);
     }
     if (!this.link && wildOf(this.setup)) try {      // (what waits behind the gates: WILD in js/derby-core.js)
-      const rig = RIG[wildOf(this.setup)], asset = await loadRig(rig, { kit: g.kit }), gear = new Set(rig.comes || []), veh = new Vehicle(rig, gear, this.w, {}), model = buildRig(rig, veh, gear, asset), c = { rig, veh, model, name: "The " + rig.name }; veh.rain = g.rain; model.root.visible = false; g.scene.add(model.root); add(c, this.setup.cars.length + 1); this._beast(c, this.setup.seed);
+      const rig = RIG[wildOf(this.setup)], asset = await loadRig(rig, { kit: g.kit }), gear = new Set(rig.comes || []), veh = new Vehicle(rig, gear, this.w, {}), model = buildRig(rig, veh, gear, asset), c = { rig, veh, model, name: Called(rig) }; veh.rain = g.rain; model.root.visible = false; g.scene.add(model.root); add(c, this.setup.cars.length + 1); this._beast(c, this.setup.seed);
     } catch (e) { console.error(e); }
     g.strike = s => this.strike(s); this.me = this.cars[0]; this._heat();
     if (!g.sling) { g.impact = new Impact(g); g.replay = new Replay(g, { scrap: this.scrap, out: (x, z) => Math.max(this.out(x, z), this.yard ? this.yard.within(x, z) : -99), floor: (x, z) => this.yard ? this.y0 + Math.max(0, this.yard.add(x, z)) : this.y0, hide: on => { for (const c of this.cars) if (c.tag) c.tag.visible = !on; } }); g.replay.done = () => { this.overT = 2.9; }; }
@@ -116,7 +116,7 @@ export class Derby extends Arena {
       this._add(c, k + 1); c.k = k; if (!c.far) { c.drv = new DerbyDriver(S.level, S.seed + k * 13); if (S.weapons && rig.cannon) this.aim(c); } cars.push(c);
     }
     if (wildOf(S)) try {
-      const rig = RIG[wildOf(S)], asset = await loadRig(rig, { kit: g.kit }); if (g.gone) return; const k = this.n, r = new RemoteRig(g, { id: "c" + k, name: "The " + rig.name, rig: rig.id, gear: rig.comes || [] }, rig, asset), c = { rig, veh: r.veh, model: r.model, name: "The " + rig.name, far: !link.leads, id: r.id, r }; r.veh.rain = g.rain; r.delay = 0.09; r.model.root.visible = r.tag.visible = false; r.near = g.net.local; this._add(c, k); this._beast(c, S.seed); cars.push(c);
+      const rig = RIG[wildOf(S)], asset = await loadRig(rig, { kit: g.kit }); if (g.gone) return; const k = this.n, r = new RemoteRig(g, { id: "c" + k, name: Called(rig), rig: rig.id, gear: rig.comes || [] }, rig, asset), c = { rig, veh: r.veh, model: r.model, name: Called(rig), far: !link.leads, id: r.id, r }; r.veh.rain = g.rain; r.delay = 0.09; r.model.root.visible = r.tag.visible = false; r.near = g.net.local; this._add(c, k); this._beast(c, S.seed); cars.push(c);
     } catch (e) { console.error(e); }
     this.watch = !cars.includes(own[0]); if (this.watch) own[0].dmg.dead = "Watching";
     for (const c of cars) { if (S.weapons && c.arms.length && !c.rig.cannon && !c.rig.ranger && !c.you) c.arm = new RivalArms(g, c); if (c.you || c.wild) continue; c.tag = plate(c); g.scene.add(c.tag); }
