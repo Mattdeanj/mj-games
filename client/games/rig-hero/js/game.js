@@ -670,7 +670,7 @@ export class Game {
     const v = this.veh, h = this.hud;
     this.hintCool -= dt;
     if (this.heat || this.heist || this.hunted) return;      // trail advice (lockers, low range, boards) is no use in the pit, and a locked axle there only steers worse
-    this.coach.watch(dt, v, inp.drive, this.busy > 0, this.arena || this.play ? undefined : this.s);
+    this.coach.watch(dt, v, inp.drive, this.busy > 0 || !!(v.tracks && v.tracks.climb && (v.tracks.on || v.tracks.climb.high)), this.arena || this.play ? undefined : this.s);
     if (off > 45 && !this.arena && !this.play && !this.city) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.tip("You're off the " + this.wayWord + ". Back to " + this.wayWord + " (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
     if (this.hintCool > 0 || this.done || this.rally && this.rally.holding) return;
     const mate = this._mate(), pulled = this.convoy && this.convoy.strap && this.convoy.pulling;
@@ -1231,7 +1231,7 @@ export class Game {
     if (V.orbit && !V.yaw) { this.camYaw += this.orbit; this.orbit = 0; }      // (its view belongs to the world and not to its nose: set down anew, both start together again)
     const sight = V.orbit ? this.camYaw + this.orbit : hd, eye = sight + (V.orbit ? V.yaw : 0); let face; W.m = m;
     if (W.nose = this._nosed(dt)) {      // (an animal goes nose first: js/nose.js)
-      if (m > 0.02) { W.rel = Math.atan2(x, y); W.to = eye + W.rel; } W.astern = W.turning = false; const T = v.tool, sq = T.square ? T.square() : undefined; Object.assign(inp, nose(v, W.to, m, W, v.winch ? undefined : sq)); return;
+      if (m > 0.02) { W.rel = Math.atan2(x, y); W.to = eye + W.rel; } W.astern = W.turning = false; const T = v.tool, sq = T.square ? T.square() : undefined; Object.assign(inp, nose(v, W.to, m, W, v.winch ? undefined : sq)); if (v.tracks.climb) inp.stick = { m, to: W.to || 0, rel: W.rel || 0 }; return;
     }
     if (m > 0.02) {
       const rel = W.rel = Math.atan2(x, y); W.astern = Math.abs(rel) > (W.astern ? 1.65 : 2.05); W.turning = false; const way = W.to = eye + rel, a = W.astern ? way + Math.PI : way, off = wrap(a - sight);
@@ -1240,6 +1240,8 @@ export class Game {
   }
   // Does it go nose first now? Everything alive does, and the robot while its hands and its cannon are at rest.
   _nosed(dt) { const v = this.veh, T = v.tool; if (this.rig.beast) return true; if (!this.rig.bot || !T) return false; const S = this.sight, at = T.busy || S && S.list.some(q => q.down); this.fought = at ? 0.9 : Math.max(0, (this.fought || 0) - dt); return !(this.fought > 0); }
+  // On a wall (js/facade.js) the view comes round to face it, unless its driver has just looked elsewhere.
+  _wallward(dt) { if (this.veh.time - (this._looked || -9) < 2.5) return 0; const o = this.veh.tracks.climb.facing - this.camYaw, a = Math.atan2(Math.sin(o), Math.cos(o)); return Math.abs(a) < 0.35 ? 0 : Math.max(-1.4, Math.min(1.4, a * 1.6)) * dt; }
   // How far the view of a walker turns by itself in dt: pushed up and to one side it walks a curve, the view coming round after it. Straight to the side, back, or while its driver aims, it stays put.
   _follow(dt) { const W = this.way, S = this.sight; if (!W || W.m < 0.05 || S && (S.aiming || S.swipes && S.swipes.size || S.list.some(q => q.down)) || this.input.keys.size && W.k) return 0; return Math.sin(W.rel) * Math.max(W.nose ? 0.45 : 0, Math.cos(W.rel)) * (W.nose ? 1.25 : 1) * FOLLOW * Math.min(1, W.m * 1.4) * dt; }
   // A controller in the hand (gamepad.js): the right stick looks around, one button looks behind, and the rumble
@@ -1295,7 +1297,7 @@ export class Game {
     if (this.mechanic && this.mechanic.look_by(yaw, pitch)) return;      // (round the repair, while that is what is being watched)
     if (this.aim) return this.aimer.stick(yaw, pitch); if (this.sling && this.sling.look) return this.sling.look(yaw, pitch);
     const V = VIEWS[this.cam]; if (!V.orbit && !V.look) return;
-    const was = this.camPitch; this._swung = (this._swung || 0) + yaw;
+    if (yaw) this._looked = this.veh.time; const was = this.camPitch; this._swung = (this._swung || 0) + yaw;
     this.orbit += yaw; while (this.orbit > Math.PI) this.orbit -= 2 * Math.PI; while (this.orbit < -Math.PI) this.orbit += 2 * Math.PI;
     const base = V.orbit ? this._tilt(V) : 0; this.camPitch = Math.max(Math.max(PITCH_LO, -0.04 - base), Math.min(Math.min(PITCH_HI, 1.42 - base), this.camPitch + pitch));
     this._tipped = (this._tipped || 0) + this.camPitch - was;
@@ -1395,7 +1397,7 @@ export class Game {
     const hd = v.heading();
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
     if (this.arena && v.airborne > 0.12 && !snap) dy = 0;      // in the arena the camera holds its line through a flip instead of swinging round with the nose
-    dy = this.roams && !snap && V.orbit && !V.yaw && !aiming ? this._follow(dt) : dy * (snap ? 1 : Math.min(1, dt * 3.2)); this.camYaw += dy;
+    dy = this.roams && !snap && V.orbit && !V.yaw && !aiming ? v.tracks && v.tracks.on ? this._wallward(dt) : this._follow(dt) : dy * (snap ? 1 : Math.min(1, dt * 3.2)); this.camYaw += dy;
     // While the driver is aiming, the aim stays where it is put as the rig turns under it: a turret's all the way round, a car's
     // as far as its weapons turn (past that the view comes along with the nose again).
     const S = this.sight, hold = S && S.aiming && !snap && !aiming;

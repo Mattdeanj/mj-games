@@ -84,7 +84,7 @@ export class Ruin {
   // A blow from something alive at p. power: 120 is a tank's shell.
   blow(p, power, r, way, by) { if (this.off || this._theirs(by)) return; this.hit(p, power, r, way, true); }
   // A giant puts its weight on whatever is under it. way: which way it goes.
-  tread(p, r, way) { if (this.off) return; for (const o of this._near(p[0], p[2], r)) if (o.r && Math.hypot(o.x - p[0], o.z - p[2]) < r + o.r && p[1] < o.y + o.h + 2) this._break(o, way, { flat: true }); for (const c of this._cars(p[0], p[2], r + 1.5)) if (p[1] < this._moving(c).y + 2) this._wreck(c, way, true); this._trunks(p[0], p[2], r, (t, L, i) => this._tree(t, L[i], L[i + 1], 999, way)); }
+  tread(p, r, way) { if (this.off) return; for (const o of this._near(p[0], p[2], r)) if (o.r && Math.hypot(o.x - p[0], o.z - p[2]) < r + o.r && p[1] < o.y + o.h + 2) this._break(o, way, { flat: true }); for (const c of this._cars(p[0], p[2], r + 1.5)) if (p[1] < this._moving(c).y + 2) this._wreck(c, way, true); this._trunks(p[0], p[2], r, (t, L, i) => { if (p[1] < L[i + 3] + 1) this._tree(t, L[i], L[i + 1], 999, way); }); }
   // A car that drives was struck by something that found it by itself (a fist, a pulse of Meridian's laser).
   struck(c, k, way, by) { if (!this.cells) this._index(); if (this.off || this._theirs(by) || !c.on) return; this._hurt(this._moving(c), k, way); }
 
@@ -221,7 +221,7 @@ export class Ruin {
   }
   // Nothing of a stretch of a mesh is drawn any more.
   _hide(m, v0, v1) { const a = m.geometry.attributes.position; a.array.fill(0, v0 * 3, v1 * 3); a.addUpdateRange(v0 * 3, (v1 - v0) * 3); a.needsUpdate = true; if (!m.userData.ranged) { m.userData.ranged = true; a.onUpload(() => a.clearUpdateRanges()); } }
-  _unwall(o) { const C = this.g.city; for (const w of o.walls) C.unseg(w.ax, w.az, w.bx, w.bz); const T = this.g.veh && this.g.veh.tracks, S = T && T.sites; if (S && S.raze) S.raze(o); }
+  _unwall(o) { const C = this.g.city; for (const w of o.walls) C.unseg(w.ax, w.az, w.bx, w.bz); const T = this.g.veh && this.g.veh.tracks, S = T && T.sites; if (S && S.raze) S.raze(o); const H = this.g.hunt && this.g.hunt.sites; if (H) H.raze(o); }
   // What a climber's web could hold to is gone with it.
   _unsite(x, z) { const T = this.g.veh && this.g.veh.tracks, S = T && T.sites; if (S && S.unpost) S.unpost(x, z); }
 
