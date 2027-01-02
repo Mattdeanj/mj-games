@@ -53,7 +53,7 @@ export function openHome(app, warm) {
     const p = el("button", "home-drive"), i = el("img"), mid = el("div", "mid"); p.type = "button"; p.onclick = () => held ? app.carryOn() : app.drive(next.id); i.src = app.trailSrc(next); i.alt = "";
     mid.append(el("p", "kicker", held ? "Carry on where you were" : S.best[next.id] ? "Run it again" : S.last === next.id ? "Pick up where you left off" : "Start here"), el("h3", null, next.name), el("div", "sub", app.stateName(next.state) + " · difficulty\u00a0" + next.difficulty + " · " + miles(next.built.length).replace(" ", "\u00a0"))); p.append(i, mid, el("span", "go", "Drive")); dock.push(p);
   }
-  const row = el("div", "camp-row"); row.append(btn("Ways to play", "ways-key", () => waysToPlay(app, built.length > trails.length, states))); if (!S.last && !done) row.append(btn("How to drive", "", () => app.how())); dock.push(row);
+  const row = el("div", "camp-row"); row.append(btn("Ways to play", "ways-key", () => waysToPlay(app, built.length > trails.length, states))); if (!S.last && !done) row.append(btn("How to drive", "", () => app.how())); row.append(btn("Settings", "set-plain", () => app.settingsSheet())); dock.push(row);      // (Settings: also the radio on the table, which is easy to miss)
 
   let view = null, riding = false, room = null; const shape = () => app.menu.clientWidth + "x" + app.menu.clientHeight;
   // the garage is up the road, and the camera goes there first

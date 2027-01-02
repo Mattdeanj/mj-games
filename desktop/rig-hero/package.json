@@ -1,0 +1,41 @@
+{
+  "name": "rig-hero",
+  "productName": "Rig Hero",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rig Hero for Windows: the game from the website in its own program, on the gaming graphics card.",
+  "author": "MJ Games",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "build": {
+    "appId": "games.mj.righero",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "offline.html"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "compression": "maximum",
+    "win": {
+      "icon": "../../client/games/rig-hero/icons/icon-512.png",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Rig-Hero-Setup.${ext}",
+      "createDesktopShortcut": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

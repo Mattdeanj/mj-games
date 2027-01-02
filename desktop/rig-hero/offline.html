@@ -1,0 +1,4 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Rig Hero</title>
+<style>body{margin:0;height:100vh;display:grid;place-content:center;justify-items:center;gap:16px;background:#14110d;color:#f1e8d6;font:18px "Segoe UI",sans-serif;text-align:center}h1{margin:0;font-size:40px;text-transform:uppercase}p{margin:0;max-width:36ch;color:#b9ac93}a{background:#e0a33a;color:#1b1408;padding:14px 28px;border-radius:8px;font-weight:600;text-decoration:none}</style>
+<h1>No connection</h1><p>Rig Hero needs the internet the first time it opens. After that it also opens without it.</p><a id="again" href="#">Try again</a>
+<script>document.getElementById("again").href = new URLSearchParams(location.search).get("to") || "#"; addEventListener("online", () => document.getElementById("again").click());</script></html>
