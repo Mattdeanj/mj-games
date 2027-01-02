@@ -264,7 +264,7 @@ export class Hud {
     this.aimAt = [0, 0]; const flies = g.rig.tracks && g.rig.tracks.rotor, two = [make("go", arrows, flies ? "Fly" : walks ? "Walk" : "Drive", (x, y) => { [T.wayX, T.wayY] = bent(x, y, 0.1, 1.35); }),
       make("sights", "<svg viewBox='0 0 100 100' aria-hidden='true'><circle cx='50' cy='50' r='33'/><path d='M50 4v20M50 76v20M4 50h20M76 50h20'/></svg>", "Aim", (x, y, on) => { this.aimAt = bent(x, y, 0.06, 1.7); const S = g.sight; if (S && S.swipes) if (on) S.swipes.add(this); else S.swipes.delete(this); })];
     // A helicopter goes up and down as well: a pair of keys beside the stick that aims, held for as long as it should climb or sink. Either thumb reaches them.
-    if (flies || walks && g.rig.tracks.wings) {
+    if (flies || walks && g.rig.tracks?.wings) {
       const box = $("div", "chop"), pair = $("div", "climb"), up = $("button"), down = $("button"); up.innerHTML = "<b>\u25B2</b>Up"; down.innerHTML = "Down<b>\u25BC</b>"; [[up, 1, "Go up"], [down, -1, "Go down, and land at the bottom"]].forEach(([b, k, label]) => { b.type = "button"; b.setAttribute("aria-label", label);
         this.holds.push(hold(b, { down: () => { b.classList.add("down"); T.climb = k; }, move: () => {}, up: () => { b.classList.remove("down"); if (T.climb === k) T.climb = 0; } })); pair.append(b); }); box.append(pair, two[1]); two[1] = box; }
     return two;
