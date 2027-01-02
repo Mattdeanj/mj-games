@@ -64,6 +64,21 @@ const cityShops = [
   ["FRESH & FAST", "SALADS SOUPS JUICE", "#f4f2ea", "#2c7a3f"],
   ["Larkmoor", "HOTEL & LOBBY BAR", "#101010", "#d8b56a"]
 ];
+// Paris: what stands under a block of flats there; nobody runs these either
+const parisShops = [
+  ["Café Mirabelle", "BRASSERIE", "#7a1620", "#f6dfa4"],
+  ["BOULANGERIE", "PAINS & CROISSANTS", "#f2e6cb", "#6b3a16"],
+  ["Le Chat Perché", "CAFÉ TABAC", "#12402f", "#f0d48a"],
+  ["FROMAGERIE", "CINQ CENTS FROMAGES", "#1f3c66", "#fbf3dc"],
+  ["Librairie Lune", "LIVRES ANCIENS", "#16241f", "#e8c46a"],
+  ["PHARMACIE", "HERBORISTERIE", "#f4f6f0", "#1a7f45"],
+  ["Maison Odile", "PARFUMS & SAVONS", "#e9d3cf", "#5a2438"],
+  ["BISTROT DU COIN", "PLAT DU JOUR", "#a5281f", "#fff1cf"],
+  ["Aux Trois Clés", "ANTIQUITES", "#3a2618", "#dcb26a"],
+  ["CHOCOLATIER", "PRALINES & GANACHES", "#2b1712", "#d9a566"],
+  ["Fleurs d'Ines", "BOUQUETS", "#7d9a83", "#fffdf2"],
+  ["ATELIER NORD", "CHAPEAUX & GANTS", "#101318", "#f4efe2"]
+];
 function lettering(shops, size = 1024) {
   const c = document.createElement("canvas"),
     ctx = c.getContext("2d");
@@ -105,7 +120,7 @@ function lettering(shops, size = 1024) {
 const face = `
 uniform sampler2D brickMap,stoneMap,cementMap,graniteMap,signMap;
 uniform samplerCube street;
-uniform float mirrorOn,dark,sunny,tall,rich;
+uniform float mirrorOn,dark,sunny,tall,rows,rich;
 uniform vec3 airLow,airHigh;
 varying vec2 bay;
 varying vec4 kind;
@@ -120,6 +135,24 @@ vec3 front(vec3 tint){
   float st=floor(kind.x+.5), seed=floor(kind.y+.5);
   float dist=length(cameraPosition-wp), nearWall=1.-smoothstep(30.,100.,dist);
   vec3 N=normalize(wn), V=normalize(cameraPosition-wp);
+  // Paris: the leaning storey on top, slate or zinc, with a window in every other bay
+  if(rows>.5&&st>7.5){
+    vec2 cs=vec2(2.4,1.), c=floor(bay/cs); float fx=fract(bay.x/2.4)*2.4-1.2, up=bay.y;
+    bool zinc=fract(seed*.318)<.38; float away=clamp(fwidth(bay.x)*1.6-.2,0.,1.);
+    vec4 grit=texture2D(graniteMap,bay/4.);
+    vec2 sl=bay/vec2(.24,.17); sl.x+=.5*mod(floor(sl.y),2.); vec2 sf=fract(sl); float fine=clamp(1.-fwidth(sl.y)*1.4,0.,1.);
+    vec3 roof=zinc?vec3(.30,.345,.39)*(.8+grit.r*1.6)*(1.-.35*fine*(1.-smoothstep(.0,.05,abs(fract(bay.x/.6)-.5)*.6)))
+      :vec3(.085,.098,.125)*(.7+grit.r*2.2)*mix(1.,(.75+.5*hashBay(floor(sl)+seed))*(1.-.5*step(sf.y,.1)),fine);
+    if(kind.z>.5&&mod(c.x,2.)<.5){
+      float in1=step(abs(fx),.62)*step(.45,up)*step(up,2.45), in2=step(abs(fx),.43)*step(.62,up)*step(up,2.2);
+      vec3 pane=mix(vec3(.03,.04,.055),airHigh*.22,.5)*(1.-.8*dark); float lit=step(.72,hashBay(c+seed*1.7));
+      if(in2>.5)glow=dark*lit*vec3(1.1,.72,.38)*.8;
+      roof=mix(mix(roof,tint*.95,in1),pane,in2);
+    }
+    if(up<.28)roof=mix(roof,vec3(.33,.36,.39),.8);
+    relief=(1.-fine)*0.+fine*.006*sf.y;
+    return roof;
+  }
   if(st>6.5){
     vec2 uv=abs(N.y)>.5?wp.xz:vec2(dot(wp.xz,vec2(N.z,-N.x)),wp.y);
     vec4 sheet=texture2D(cementMap,uv/6.);
@@ -136,10 +169,12 @@ vec3 front(vec3 tint){
   // plain walls of paired sashes, or bands of glass. Half a bay each, so they still line up at the corners.
   float kin=0.;
   if(tall>.5&&s==1&&bay.y>dy&&abs(kind.z-1.)<.5){float q=fract(sin(seed*12.9898)*43758.5453);kin=q<.44?1.:q<.8?2.:3.;if(kin<2.5)dx=1.6;}
+  bool flats=rows>.5&&s==1, plain=flats&&kind.z>1.1;      // (Paris: blocks of flats in dressed stone; plain: an older plastered house with shutters)
+  if(flats){dx=2.4;dy=3.3;}
   vec2 size=vec2(dx,dy), cell=floor(bay/size), f=fract(bay/size);
   float rand=hashBay(cell+seed), r=fract(rand*41.);
   bool shop=(s==1||s==2)&&abs(kind.z-1.)<.5&&mod(seed,5.)!=0.&&cell.y==0.;
-  bool door=cell.y==0.&&abs(kind.z-1.)<.5&&(shop||s==4||s==2||s==1)&&mod(cell.x+seed,3.)==0.;
+  bool door=cell.y==0.&&abs(kind.z-1.)<.5&&(shop||s==4||s==2||s==1)&&mod(cell.x+seed,flats?7.:3.)==0.;
   vec2 halfPane=vec2(float[7](.47,.35,.247,.48,.215,.21,.39)[s],float[7](.413,.31,.29,.255,.275,.32,.16)[s]);
   vec2 mid=vec2(.5,.54);
   if(shop){halfPane=vec2(.439,.32);mid.y=.423;}
@@ -149,11 +184,12 @@ vec3 front(vec3 tint){
   if(kin>2.5){halfPane=vec2(.492,.255);mid.y=.6;}
   else if(kin>1.5){halfPane=vec2(.325,.265);mid.x=mod(cell.x,2.)<.5?.59:.41;}
   else if(kin>.5)halfPane=vec2(.30,.285);
+  if(flats&&!shop){halfPane=cell.y==0.?vec2(.25,.30):plain?vec2(.205,.30):vec2(.235,.365);mid.y=cell.y==0.?.48:plain?.49:.465;}
   if(door){halfPane=vec2(.206,.35);mid.y=.385;}
   vec2 p=(f-mid)*size, h=halfPane*size;
   float aa=max(.006,max(fwidth(bay.x),fwidth(bay.y))*.65);
   vec2 uv=bay/3.;
-  bool ashlar=tall>.5&&s==5;      // (New York's stone is sawn and laid in courses)
+  bool ashlar=(tall>.5||rows>.5)&&s==5;      // (New York's stone is sawn and laid in courses)
   vec4 texel=s==2?texture2D(brickMap,bay/1.32):ashlar?texture2D(graniteMap,uv):s==5?texture2D(stoneMap,uv):(s==1&&sunny<.5)||s==0?texture2D(graniteMap,uv):texture2D(cementMap,uv);
   relief=texel.a*(s==5?.048:s==2?.018:.012);
   vec3 wall=s==2?texel.rgb*(.55+1.35*tint.r)*mix(vec3(.78,.65,.63),vec3(1.,1.09,1.2),fract(seed*.37)):ashlar?tint*vec3(.95,.90,.82)*(.56+texel.rgb*3.)*(1.-.28*nearWall*max(1.-smoothstep(.0,.03,fract(bay.y/.7)),1.-smoothstep(.0,.015,fract(bay.x/1.4+.5*mod(floor(bay.y/.7),2.))))):s==5?texel.rgb*vec3(.93,1.,1.15):tint*(.58+texel.rgb*(s<2?5.:1.65));
@@ -167,6 +203,30 @@ vec3 front(vec3 tint){
     else if(look<.2)wall*=f.y<.25||f.y>.9?1.05:.9;
     relief=coat*.010;
   }
+  if(flats){
+    // pale limestone, cut in courses near the ground, a little soot under every ledge; or plaster, patched and warm
+    float soot=texture2D(graniteMap,vec2(bay.x*.21,bay.y*.05)+seed*.19).r, coat=texture2D(cementMap,bay/7.+seed*.27).r;
+    wall=tint*(plain?.72+.28*coat+.16*soot:.66+.72*texel.r+.2*coat);
+    wall*=1.-.26*smoothstep(.16,.5,soot)*(.35+.65*smoothstep(.6,1.,f.y));
+    float seen=clamp(1.3-fwidth(bay.y)*9.,0.,1.);
+    if(!plain){
+      float deep=bay.y<dy*2.?1.:.28, y=fract(bay.y/.55), x=fract(bay.x/1.2+.5*mod(floor(bay.y/.55),2.));
+      wall*=1.-.42*deep*seen*(1.-smoothstep(.0,.075,y))-.16*deep*seen*(1.-smoothstep(.0,.02,x));
+    }
+    // a ledge at each floor, deeper under the two long balconies
+    float g=f.y*dy, big=(cell.y==2.||cell.y==5.)&&!plain?1.:0.;
+    if(cell.y>0.&&g<.11+.13*big)wall*=1.16;
+    if(cell.y>0.&&g>dy-.16-.2*big)wall*=.80;
+    // the surround of a window, with a keystone over it
+    vec2 sp=abs(p)-h;
+    if(!shop&&!door&&cell.y>0.&&sp.x<.15&&sp.y<.15&&max(sp.x,sp.y)>0.)wall*=1.13;
+    if(plain&&cell.y>0.&&sp.x>.02&&sp.x<.50&&sp.y<.02){
+      float slat=mix(.82,.6+.4*smoothstep(.2,.5,fract(bay.y/.085)),clamp(1.4-fwidth(bay.y)*22.,0.,1.));
+      vec3 wood=fract(seed*.41)<.55?vec3(.56,.56,.53):fract(seed*.41)<.8?vec3(.30,.36,.38):vec3(.34,.40,.33);
+      wall=wood*slat*(1.-.4*step(.46,sp.x)-.4*step(sp.x,.05));
+    }
+    relief=texel.a*.008;
+  }
   wall*=.58+.42*smoothstep(.0,1.28,bay.y+.14*sin(bay.x*8.)+texel.a*.46);
   float ledge=kind.w-bay.y;
   if(kin>.5&&kin<2.5){
@@ -176,14 +236,15 @@ vec3 front(vec3 tint){
     if(kind.w>24.){float course=max(1.-step(.45,abs(bay.y-11.3)),1.-step(.5,abs(ledge-8.6)));if(course>.5)return mix(wall,tint*(1.1+.5*texel.r),.9);}
   }
   // Far off the windows are smaller than a pixel: what they come to, instead of a shimmer
-  float lod=tall>.5&&s!=3?clamp(max(fwidth(bay.x)/dx,fwidth(bay.y)/dy)*2.3-.55,0.,1.):0.;
+  float lod=(tall>.5||rows>.5)&&s!=3?clamp(max(fwidth(bay.x)/dx,fwidth(bay.y)/dy)*2.3-.55,0.,1.):0.;
   float share=4.*halfPane.x*halfPane.y;
   vec3 farGlow=mix(mix(airLow,airHigh,.6)*(1.-.93*dark)*.15,vec3(.10,.07,.045),dark);
   if(lod>0.&&dark>.5){      // (by night a lit window in every few stays a point of light however far off it is)
     vec2 many=exp2(ceil(log2(max(fwidth(bay)/size*1.15,vec2(1.)))));
     farGlow+=vec3(1.5,1.05,.62)*step(.8,hashBay(floor(cell/many)+seed+.5));
   }
-  if(ledge<.62)wall=mix(wall,vec3(.32,.29,.25),s==2?.75:.13);
+  if(rows>.5&&(s==1||s==5)){if(ledge<.7)wall*=ledge<.12?.7:ledge<.42?1.2:.86+.2*step(.5,fract(bay.x/.36));}      // (a cornice on little brackets)
+  else if(ledge<.62)wall=mix(wall,vec3(.32,.29,.25),s==2?.75:.13);
   wall*=1.-.33*exp(-abs(ledge-.45)*6.);
   // a hall's long wall with no windows (High): cast panels, a fin every few of them, louvres high up, and rain down it all
   if(rich>.5&&s==6&&kind.z<.5&&bay.y>0.){
@@ -198,8 +259,12 @@ vec3 front(vec3 tint){
   if(kind.z<.5||bay.y<0.||cell.y*dy+dy*(mid.y+halfPane.y)>kind.w-.23)return wall;
   if(lod>=1.&&!shop&&!door){glazed=share*.6;glow=farGlow*share;return mix(wall,vec3(.035,.045,.055),share);}
   float row=mod(seed+floor((cell.x+mod(seed,3.))/3.),12.);
+  if(shop&&flats){      // (Paris: the whole shop front is painted wood, each house its own colour)
+    float w=mod(seed,7.); vec3 wood=w<1.?vec3(.022,.075,.05):w<2.?vec3(.02,.04,.10):w<3.?vec3(.10,.014,.018):w<4.?vec3(.022,.022,.025):w<5.?vec3(.21,.19,.14):w<6.?vec3(.06,.10,.11):vec3(.075,.036,.018);
+    float ledge=step(.985,f.y)+step(abs(f.y-.76),.012); vec2 pq=abs(vec2(fract(f.x*2.)-.5,f.y-.07)); wall=wood*(.85+.3*texel.a)*(1.+.9*ledge)*(1.-.35*step(abs(max(pq.x-.40,(pq.y-.035)*4.)),.012)*nearWall);
+  }
   if(shop&&f.y>.77&&f.y<.975&&abs(f.x-.5)<.46){
-    if(!door&&cell.x>.5)return mix(wall,vec3(.047,.041,.033),.88);
+    if(!door&&cell.x>.5)return flats?wall:mix(wall,vec3(.047,.041,.033),.88);
     vec3 ink=texture2D(signMap,vec2((f.x-.04)/.92,1.-(row+(.975-f.y)/.205)/12.)).rgb;
     glow=ink*dark*.45;return ink;
   }
@@ -207,9 +272,12 @@ vec3 front(vec3 tint){
   float edge=min(gap.x,gap.y);
   bool arch=s==5||kind.z>1.5;
   if(arch&&p.y>h.y-h.x)edge=min(edge,h.x-length(vec2(p.x,p.y-h.y+h.x)));
-  if(!door&&s>0&&s!=3&&gap.x>-.115){
+  if(!door&&s>0&&s!=3&&!flats&&gap.x>-.115){
     if(abs(p.y+h.y+.07)<.077||(!arch&&abs(p.y-h.y-.079)<.078)) wall=vec3(.38,.35,.30)*(.75+texel.a*.5);
     if(p.y< -h.y-.14)wall*=1.-exp((p.y+h.y+.14)*3.)*(.26+.26*texel.a);
+  }
+  if(flats&&!plain&&(cell.y==2.||cell.y==5.)&&dist>105.&&kind.w>cell.y*dy+3.){      // (the long balconies, once too far off to be drawn in iron)
+    float g=f.y*dy; if(g<1.05)return mix(mix(wall,vec3(.035,.045,.055),.5*step(0.,edge)),vec3(.03),.62*smoothstep(105.,135.,dist));
   }
   if(edge< -aa)return wall;
   // Intersect the ray with the back of the reveal. Rays leaving its
@@ -219,7 +287,7 @@ vec3 front(vec3 tint){
   vec2 rim=h-abs(q);
   float inset=min(rim.x,rim.y);
   if(arch&&q.y>h.y-h.x)inset=min(inset,h.x-length(vec2(q.x,q.y-h.y+h.x)));
-  vec3 frame=(s==2&&!shop)?vec3(.43,.4,.34):vec3(.032,.042,.044);
+  vec3 frame=(s==2||flats)&&!shop?vec3(.43,.4,.34):vec3(.032,.042,.044);
   vec3 pane=wall*(.27+.48*step(rim.x,rim.y)+.18*step(0.,-q.y));
   float coverage=smoothstep(-aa,aa,edge);
   relief*=1.-coverage;
@@ -250,16 +318,21 @@ vec3 front(vec3 tint){
     }
     if(!shop&&r>.47&&q.y/h.y>1.-(r-.47)*2.4)paint=vec3(.58,.54,.46)*(.8+.2*cos(q.y*96.));
     vec3 R=reflect(-V,N); vec3 env=textureLod(street,R,1.45+rand).rgb*mirrorOn;
-    if(mirrorOn<.5&&(sunny>.5||tall>.5)){      // (no picture of the street on Medium: the sky over a broken line of roofs)
+    if(mirrorOn<.5&&(sunny>.5||tall>.5||rows>.5)){      // (no picture of the street on Medium: the sky over a broken line of roofs)
       float roofs=(tall>.5?.34:.10)+(tall>.5?.55:.22)*hashBay(floor(vec2(atan(R.x,R.z)*9.,seed)))+.06*rand;
       env=mix(mix(airLow,airHigh,clamp(R.y*1.3,0.,1.)),airLow*vec3(.30,.27,.25),1.-smoothstep(roofs-.02,roofs+.02,R.y))*(1.-.93*dark);
+    }
+    if(flats&&!shop&&!door&&cell.y>0.&&q.y<-h.y+.92){      // a low iron rail across each tall window
+      float bars=max(1.-smoothstep(.012,.02+fwidth(bay.x),abs(fract(p.x/.13)-.5)*.13),step(abs(q.y+h.y-.89),.03)+step(abs(q.y+h.y-.12),.02));
+      paint*=1.-.9*clamp(bars,0.,1.);env*=1.-.9*clamp(bars,0.,1.);
     }
     float fres=(shop?.115:.22)+.6*pow(max(0.,1.-ray.z),3.);
     vec3 light=paint*vec3(1.55,1.08,.67)*dark*(shop?.88:step(.69,rand));
     pane=paint*(shop?.42:.08+rand*.18);
     glow=(clamp(env,0.,3.)*fres+light*(1.-fres))*coverage;
     float bar=min(inset-.066,abs(q.y-h.y*(shop?.65:.04))-.027);
-    if(!door)bar=min(bar,abs(q.x)-.024);
+    if(!door)bar=min(bar,abs(q.x)-(flats&&!shop?.045:.024));
+    if(flats&&!shop&&!door)bar=min(bar,abs(abs(q.y+.25)-.42)-.02);      // (tall casements of three panes)
     if(door&&q.y<-.52*h.y)bar=-1.;
     glazed=coverage*smoothstep(-aa,aa,bar);
     if(s==3){glazed=0.;glow=vec3(0.);pane=vec3(.012);}
@@ -327,10 +400,11 @@ export class Streets {
       city.texs.push(t);
       return t;
     };
-    const lite = !city.high, sunny = !!city.data.made, tall = !!city.data.skyline;
-    this.awnings = sunny ? [0x1f6f78, 0xb8442c, 0xd9a23c, 0x2f4d7a, 0xe8dcc2, 0x3f7a4e, 0xc96a86] : tall ? [0x1d4a33, 0x6e1d1f, 0x1c2b4b, 0x17181a, 0x8c2a20, 0x2e5a50, 0xb9a77f] : [0x275449, 0x812f28, 0x293752, 0x805334];
+    const lite = !city.high, sunny = !!city.data.made, rows = !!city.data.rows, tall = !!city.data.skyline && !rows;
+    this.rows = rows;
+    this.awnings = sunny ? [0x1f6f78, 0xb8442c, 0xd9a23c, 0x2f4d7a, 0xe8dcc2, 0x3f7a4e, 0xc96a86] : rows ? [0x7a1a22, 0x1d4a35, 0x8c2a20, 0x24344f, 0xd8cbb0, 0x5a1620] : tall ? [0x1d4a33, 0x6e1d1f, 0x1c2b4b, 0x17181a, 0x8c2a20, 0x2e5a50, 0xb9a77f] : [0x275449, 0x812f28, 0x293752, 0x805334];
     this.lite = lite;
-    const signs = lettering(sunny ? sunnyShops : tall ? cityShops : null, lite ? 512 : 1024);
+    const signs = lettering(sunny ? sunnyShops : rows ? parisShops : tall ? cityShops : null, lite ? 512 : 1024);
     city.texs.push(signs);
     const U = {
       street: SHINE.tex,
@@ -338,6 +412,7 @@ export class Streets {
       dark: { value: city.night },
       sunny: { value: sunny ? 1 : 0 },
       tall: { value: tall ? 1 : 0 },
+      rows: { value: rows ? 1 : 0 },
       rich: { value: lite ? 0 : 1 },
       airLow: { value: new T.Color(sky.S.horizon) },
       airHigh: { value: new T.Color(sky.S.zenith) },
@@ -461,16 +536,18 @@ export class Streets {
   dispose() {
     for (const c of this.cells.values()) c.mesh?.dispose();
   }
-  side(b, x, z, nx, nz, len, y, H) {
+  // face (only in a town of joined houses, `w` in city.json): -2 when the wall looks onto a street
+  side(b, x, z, nx, nz, len, y, H, face = -2) {
     const s = b.s,
-      w = widths[s],
-      dy = floors[s],
+      flats = this.rows && s === 1,
+      w = flats ? 2.4 : widths[s],
+      dy = flats ? 3.3 : floors[s],
       n = Math.max(1, Math.floor(len / w)),
       pad = (len - n * w) / 2;
     const metal = 0x303738,
       stone = s === 2 ? 0xbda990 : 0x878580;
     const shop = (s === 1 || s === 2) && b.c % 5 && !b.o && !b.m;
-    if (len > 4 && H > 4 && b.r !== "obelisk") {
+    if (face === -2 && len > 4 && H > 4 && b.r !== "obelisk") {
       const bx = x + (nz * len) / 2,
         bz = z - (nx * len) / 2,
         B = this.builder(bx, y, bz, nx, nz);
@@ -497,7 +574,7 @@ export class Streets {
             break;
           }
         if (!safe) continue;
-        if (shop && H > dy && b.c % 3 !== 1) {
+        if (shop && H > dy && (flats ? b.c % 4 < 2 : b.c % 3 !== 1)) {
           const cloth = this.awnings[b.c % this.awnings.length];
           B(a - len / 2, 2.7, 0.48, w * 0.9, 0.065, 1.07, cloth, 0.33);
           B(a - len / 2, 2.45, 0.97, w * 0.9, 0.18, 0.055, cloth);
@@ -568,6 +645,7 @@ export class Streets {
           const type = ++k % 9,
             walk = type >= 7,
             bench = type === 0;
+          if (this.rows && type === 3) continue;      // (no hydrants stand about in Paris)
           const offset = st.w / 2 + (C.data.narrow ? 2.47 : 2.28);
           const { x, z, tx, tz } = L.at(a, side * offset, {}),
             nx = side * tz,

@@ -43,6 +43,18 @@ export function weld(g) {
   }
   g.setIndex(new THREE.BufferAttribute(list, 1)); return g;
 }
+// The same for walls that weapons take down one at a time (js/ruin.js): corners are only shared within one run, so that each run still has
+// corners of its own in one piece. `at`: where runs begin, in order, the first 0. Gives where each begins afterwards: old corner -> new.
+// The triangles stay in order, so the ones of a run are still the list from its old beginning to its old end.
+export function weldRuns(g, at) {
+  const n = g.attributes.position.count, to = new Map(), W = []; if (g.index || !n) return null;
+  for (const k of Object.keys(g.attributes)) { const A = g.attributes[k], a = A.isInterleavedBufferAttribute ? A.data.array : A.array, w = (A.isInterleavedBufferAttribute ? A.data.stride : A.itemSize) * a.BYTES_PER_ELEMENT / 4; if (w % 1 || a.byteOffset % 4) return null; W.push({ k, A, a, w, v: new Int32Array(a.buffer, a.byteOffset, n * w) }); }
+  const from = new Int32Array(n), idx = new Uint32Array(n), alike = (i, j) => { for (const { v, w } of W) for (let c = 0; c < w; c++) if (v[i * w + c] !== v[j * w + c]) return false; return true; }; let m = 0;
+  for (let r = 0; r < at.length; r++) { const end = r + 1 < at.length ? at[r + 1] : n, m0 = m; to.set(at[r], m); for (let i = at[r]; i < end; i++) { let j = m - 1; const low = Math.max(m0, m - 48); while (j >= low && !alike(i, from[j])) j--; if (j < low) { j = m; from[m++] = i; } idx[i] = j; } }
+  to.set(n, m);
+  for (const { k, A, a, w, v } of W) { const d = new Int32Array(m * w); for (let j = 0; j < m; j++) for (let c = 0; c < w; c++) d[j * w + c] = v[from[j] * w + c]; const b = new a.constructor(d.buffer); g.setAttribute(k, A.isInterleavedBufferAttribute ? new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(b, A.data.stride), A.itemSize, A.offset, A.normalized) : new THREE.BufferAttribute(b, A.itemSize, A.normalized)); }
+  g.setIndex(new THREE.BufferAttribute(m < 65536 ? new Uint16Array(idx) : idx, 1)); return to;
+}
 // The corners v0 to v1 of an attribute, on their own, however it is kept.
 export function cut(A, v0, v1) {
   if (A.isInterleavedBufferAttribute) { const w = A.data.stride; return new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(A.data.array.slice(v0 * w, v1 * w), w), A.itemSize, A.offset, A.normalized); }
