@@ -47,7 +47,7 @@ export const armsOf = rig => rig.id === "tumbler" ? ["cannons", "rocket"] : rig.
 // before the key works again, from the moment it is pressed · reach: metres of the blast · pierce: the share of armor that counts against it.
 export const WEAPONS = {
   mini: { name: "Miniguns", dmg: 0.24, tire: 0.6, wait: 0, pierce: 0.85 },
-  gun: { name: "Machine guns", dmg: 0.55, tire: 2, wait: 0 },
+  gun: { name: "Machine guns", dmg: 1.6, tire: 3, wait: 0, pierce: 0.8 },
   cannon: { name: "Cannons", dmg: 9, tire: 12, wait: 0, pierce: 0.6 },
   rocket: { name: "Rockets", dmg: 34, tire: 40, wait: 7, reach: 7 },
   mine: { name: "Mines", dmg: 32, tire: 70, wait: 6, reach: 6 },
@@ -92,8 +92,8 @@ export const ROUND_OF = { cannons: "cannon", guns: "gun", minis: "mini", rocket:
 // Guns with a magazine have no wait: they reload when it is empty (js/mags.js). With about 20 seconds of fire in one instead of a burst of three
 // to five, each round is worth this share of its damage in a derby, so a good long burst hurts and a whole magazine wrecks. (Mine. Until 2027-01-02 it did
 // not: five seconds of miniguns in the tail of a Jeep cost it 4 of its 100, and the owner, of the DB5 and the Tumbler: "the machine gun also seems to hardly
-// do any damage", "too weak with its cannons". tests/gun-power.mjs prints how long each takes.)
-export const HELD = { mini: 0.72, gun: 0.5, cannon: 0.55, chin: 1, wrist: 1 };
+// do any damage", "too weak with its cannons"; then, of the Batpod's and the tank's machine guns: "raise those too". tests/gun-power.mjs prints how long each takes.)
+export const HELD = { mini: 0.72, gun: 0.72, cannon: 0.55, chin: 1, wrist: 1 };
 export const WAIT_OF = { cannons: 0, guns: 0, minis: 0, rocket: 7, mine: 6, oil: 12, smoke: 12, seat: 0, slash: 0, stealth: 0, chin: 0, hydra: 0, wrist: 0 };
 
 // The panels that can come off, where each sits on the rig (x to the right, y up, z back, each -1 to 1 of the body's own
