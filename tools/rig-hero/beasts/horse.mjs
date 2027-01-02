@@ -1,5 +1,6 @@
 // A riding horse, tacked up, for the two riders: horse(id, style) gives cast() its skins and its small hard things. cowboy.mjs and princess.mjs say what colour
 // it is and what it wears. Built from a horse's own anatomy: withers 1.58 m, the head 0.62 m long, two and a half heads from chest to quarters.
+import { SphereGeometry } from "three";
 import { BEASTS, sweep, ball, egg, limb, join, cut, noise, clouds, clamp, mix, step, hex, blend, horn, eye, lid, flip, follow, other, turned, weigher } from "./sculpt.mjs";
 const { abs, sin, cos, max, min, hypot, PI, sqrt } = Math;
 export const sym = p => [abs(p[0]), p[1], p[2]];
@@ -73,17 +74,35 @@ export function horse(id, style) {
     const q = sym(p), [x, y, z] = q; let [r, g, b, rough] = style.coat(p, n, q), c = [r, g, b]; const h = headS(q);
     for (const [X, Z] of [[0.155, -0.505], [0.15, 0.585]]) if (y < 0.13 && abs(z - Z + 0.07) < 0.14) { const k = step(0.004, -0.001, y - 0.083 - (z - Z + 0.08) * -0.25); c = blend(c, blend(style.hoof, hex(0x1b1613), 0.35 * step(0.05, 0, y) + 0.25 * (0.5 + 0.5 * sin(y * 420))), k); rough = mix(rough, 0.44, k); }
     if (z < -1.05) {
+      const socket=hypot((h[0]-.054)*1.2,h[1]-.199,h[2]-.077);
+      c=blend(c,hex(0x301811),.65*step(.077,.042,socket));
       const in1 = step(0.004, -0.004, max(abs(h[2] - LIPS) - 0.006, 0.475 - h[1])), nos = step(0.004, -0.002, nostril(h)), soft = step(0.36, 0.46, h[1] + 0.02 * clouds(p, 9, 2)); c = blend(c, style.muzzle, 0.85 * soft); rough = mix(rough, 0.72, soft); c = blend(c, hex(0x1a0f0d), max(nos, in1 * 0.9));
       const inner = egg([q[0] - 0.047 - (y - 1.945) * 0.08, (y - 1.945) * 1.17, z + 1.178 + (y - 1.945) * 0.2], [0.016, 0.08, -0.018], [0.016, 0.066, 0.02]); c = blend(c, style.muzzle, 0.7 * step(0.003, -0.003, inner) * step(1.95, 1.98, y));
     } return [...c.map(v => clamp(v)), rough];
   };
   const put = (mesh, colour, bone, far) => bits.push({ mesh, colour, bone, far }), pair = (mesh, colour, bone, far) => { put(mesh, colour, bone, far); put(flip(mesh), colour, other(bone), far); };
-  const look = [.58, -.04, -.81], R = id === "cowboy" ? .062 : .046; pair(eye(headP(.068,.19,.057), look, R, { iris: style.iris, size: .46, white: 0xfff9ef, slit: 0 }), [0, 0, 0, 0], "head", true); pair(lid(headP(.068,.19,.057), R * 1.025, B.lid.up,{span:.79}), [...style.rim, 0.6], "lidR");
+  const toy=id==="cowboy", look = [.04,-.26,-.96], R = toy?.054:.046; pair(eye(headP(.054,.199,toy?.07:.078), look, R, { iris: style.iris, size: .463, white: 0xfff9ef, slit: 0 }), [0, 0, 0, 0], "head", true); pair(lid(headP(.054,.199,toy?.07:.078), R * 1.025, B.lid.up,{span:.63}), [...hex(toy?0xa25a31:0xc7bfb0), 0.6], "lidR");
 
   for(let i=0;i<7;i++){
-    const t=i/7, brow=u=>headP(.036+.075*u,.105+.037*(1-u),.105-.065*u+.019*sin(PI*u));
+    const t=i/7, brow=u=>headP(.019+.077*u,.131+.042*(1-u),.117-.049*u+.014*sin(PI*u));
     const a=brow(t),d=brow(t+1/7).map((v,j)=>v-a[j]),l=hypot(...d);
     pair(horn(a,d.map(v=>v/l),[0,.00001,.00001],l*1.18,.011,{n:6,m:2,tip:.85}),[...hex(id==="cowboy"?0x451811:0x9c7950),.6],"head");
+  }
+  // Rounded upper muzzle, lip, mouth and recessed nostril colours.
+  function pad(x,s,u,w,h,d,color,both=false,far=true){
+    const g=new SphereGeometry(1,both?10:18,both?6:10),p=g.attributes.position;
+    for(let i=0;i<p.count;i++)p.setXYZ(i,...headP(x+w*p.getX(i),s+h*p.getY(i)-(both?0:.039*p.getX(i)**2),u+d*p.getZ(i)));
+    g.computeVertexNormals();
+    (both?pair:put)({P:[...p.array],N:[...g.attributes.normal.array],I:[...g.index.array]},[...hex(color),.58],"head",far);
+  }
+  pad(0,.502,.027,.087,.093,.081,toy?0xffb097:0x806465);
+  pad(0,.532,-.068,.075,toy?.112:.087,.065,toy?0xe18a71:0x957778);
+  pad(0,.545,-.021,.075,toy?.081:.054,.035,0x391c1b);
+  if(toy)pad(0,.596,-.003,.058,.025,.021,0xffeac7);
+  pad(.051,.484,.094,.016,.034,.01,toy?0xb96551:0x372328,true);
+  pad(.046,.178,toy?.12:.117,.005,.007,.006,0xffffff,true,false);
+  if(toy)for(let i=-1;i<=1;i++){
+    put(horn(headP(.026*i,.029,.058),[.2*i,.79,-.45],[.18,.09,.33],.137-.028*abs(i),.029,{n:8,m:6,tip:.12}),[...hex(0x481510),.54],"head",true);
   }
   // The mane: a fall of hair down the right of the neck, sculpted in strands, with loose locks over it and along its edge. It swings on the mane bones.
   const top = z => { let a = 1.3, b = 2.2; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (join(trunk([0, m, z]), neck([0, m, z]), 0.14) > 0) b = m; else a = m; } return a; }, Z0 = -0.43, Z1 = -1.12, crestY = Array.from({ length: 41 }, (_, i) => top(mix(Z0, Z1, i / 40))), crest = t => { const k = clamp(t) * 40, i = min(39, Math.floor(k)); return [0, mix(crestY[i], crestY[i + 1], k - i), mix(Z0, Z1, clamp(t))]; };
@@ -94,7 +113,7 @@ export function horse(id, style) {
   const shade = (k, u) => [...blend(M.root, M.tip, clamp(u * 0.7 + 0.35 * k + 0.1)).map(c => clamp(c * (1 + 0.45 * k))), M.rough || 0.6];
   const manePaint = p => { const { t, v } = inMane(p); return shade(ridge(t * 0.69, v, 1), v / LEN); }, maneWeigh = p => { const { t, v } = inMane(p); return hung(crest(t), t, step(0.12, 0.8, v / longAt(t))); };
   const many = Math.round(M.locks || 30); for (let i = 0; i < many; i++) { const t = clamp((i + 0.5 + (rnd() - 0.5) * 0.8) / many, 0.03, 0.97), a = crest(t), len = longAt(t) * (0.9 + 0.35 * rnd()), L = lock([0.012, a[1] + 0.004, a[2]], [0.95, 0.25, 0.1 * (rnd() - 0.5)], [-0.25, -3.6, 0.35 + 0.5 * (rnd() - 0.5)], len, 0.019 + 0.008 * rnd(), { ...M, flat: 0.3, m: 8 }); bits.push({ mesh: L, weigh: p => hung(a, t, step(0.12, 0.75, part(p, L))), far: i % 3 === 0 }); }
-  for (let i = 0; i < 15; i++) { const k = (i - 7) / 7, a = headP(k * 0.026, -0.045 + 0.02 * rnd(), 0.062), L = lock(a, [k * 0.3, -SA + CA * 0.45, -CA - SA * 0.45], [k * 0.2 + 0.15 * (rnd() - 0.5), -SA * 2.4 - CA * 0.34, -CA * 2.4 + SA * 0.34], 0.23 + 0.07 * rnd() - 0.05 * abs(k), 0.0125, { ...M, flat: 0.4 }); bits.push({ mesh: L, bone: "head", far: i % 2 === 0 }); }
+  for (let i = 0; i < (toy?0:15); i++) { const k = (i - 7) / 7, a = headP(k * 0.026, -0.045 + 0.02 * rnd(), 0.062), L = lock(a, [k * 0.3, -SA + CA * 0.45, -CA - SA * 0.45], [k * 0.2 + 0.15 * (rnd() - 0.5), -SA * 2.4 - CA * 0.34, -CA * 2.4 + SA * 0.34], 0.23 + 0.07 * rnd() - 0.05 * abs(k), 0.0125, { ...M, flat: 0.4 }); bits.push({ mesh: L, bone: "head", far: i % 2 === 0 }); }
   // the tail: the same, all round the dock and down to the hocks
   const T = ["pelvis", ...B.tail], tp = [[0, 1.4, 0.7], ...B.tail.map(n => J[n]), B.tip], K = M.tail || 1, tailY = y => 1.4 - (1.4 - y) * K, tailF = sweep([[0, 1.425, 0.79, 0.034, 0.03, 0.03], [0, 1.37, 0.87, 0.042, 0.038, 0.04], [0, tailY(1.22), 0.925, 0.056, 0.045, 0.05], [0, tailY(1.0), 0.945, 0.073, 0.055, 0.058], [0, tailY(0.78), 0.95, 0.07, 0.052, 0.052], [0, tailY(0.6), 0.945, 0.042, 0.032, 0.032], [0, tailY(0.5), 0.94, 0.014, 0.012, 0.012]]), strandsOf = p => ridge(Math.atan2(p[0], p[2] - 0.93 + 0.4 * max(0, p[1] - 1.2)) * 0.11, (1.4 - p[1]), 5);
   const tailWeigh = p => follow([0, p[1], p[2]], tp, T); for (let i = 0; i < (M.tails || 26); i++) { const k = i / (M.tails || 26), a = i * 2.4, L = lock([cos(a) * 0.03, 1.41 - 0.12 * k, 0.83 + 0.07 * k + 0.02 * sin(a)], [cos(a) * 0.3, -0.75, 0.42], [cos(a) * 0.1, -3.4, -0.5 + 0.14 * sin(a)], (0.8 + 0.22 * rnd()) * K * (1 - 0.1 * k), 0.018 + 0.008 * rnd(), { ...M, m: 10, flat: 0.4 }); bits.push({ mesh: L, weigh: tailWeigh, far: i % 3 === 0 }); }
@@ -106,13 +125,13 @@ export function horse(id, style) {
   const skins = [
     { name: "body", f: p => max(whole(p), -off(p) - 0.012), lo: [-0.4, 0.772, -1.13], hi: [0.4, 2.02, 1.04], near: [0.0125 * Q, 0.001, 6500], far: [0.03, 0.008, 2200], paint, weigh, tint: 0.004 },
     { name: "legs", f: p => max(whole(p), p[1] - 0.803), lo: [-0.29, -0.015, -0.72], hi: [0.29, 0.815, 0.8], near: [0.0088 * Q, 0.0008, 5150], far: [0.02, 0.005, 1700], paint, weigh, slack: 3 },
-    { name: "head", f: p => max(whole(p), off(p)), lo: [-0.2, 1.3, -1.7], hi: [0.2, 2.15, -0.8], near: [0.0062 * Q, 0.0005, 5900], far: [0.018, 0.004, 1500], paint, weigh, slack: 3, tint: 0.003 },
+    { name: "head", f: p => max(whole(p), off(p), headS(p)[1]-.516), lo: [-0.2, 1.3, -1.7], hi: [0.2, 2.15, -0.8], near: [0.0062 * Q, 0.0005, 5900], far: [0.018, 0.004, 1500], paint, weigh, slack: 3, tint: 0.003 },
     { name: "mane", f: mane, lo: [-0.06, 1.1, -1.2], hi: [0.26, 2.08, -0.34], near: [0.0062 * Q, 0.0007, 2750], far: [0.016, 0.004, 900], paint: manePaint, weigh: maneWeigh, slack: 3, tint: 0.006 },
     { name: "tail", f: p => tailF(p) - 0.007 * strandsOf(p), lo: [-0.13, 0.3, 0.72], hi: [0.13, 1.5, 1.06], near: [0.0075 * Q, 0.0009, 1500], far: [0.02, 0.005, 500], paint: p => shade(strandsOf(p), (1.4 - p[1]) / 0.9), weigh: tailWeigh, slack: 3, tint: 0.006 },
     { name: "saddle", f: p => max(tack(p), -0.93 - p[2] - 9 * step(1.35, 1.3, p[1])), lo: [-0.45, 0.76, -1.04], hi: [0.45, 1.85, 0.6], near: [0.0088 * Q, 0.0009, 4050], far: [0.022, 0.005, 1300], paint: tackPaint, weigh: tackWeigh, slack: 3, tint: 0.006 },
     { name: "bridle", f: p => max(tack(p), p[2] + 0.94, 1.33 - p[1]), lo: [-0.15, 1.34, -1.68], hi: [0.15, 2.08, -0.94], near: [0.0047 * Q, 0.0005, 2800], far: [0.014, 0.003, 700], paint: tackPaint, weigh: tackWeigh, slack: 3 }
   ];
-  return { skins, bits };
+  return { skins: toy ? skins.filter(part=>part.name!=="bridle") : skins, bits };
 }
 // ------------------------------------------------------------------------------------------------ tack that both wear
 const line = (q, a, b, w) => { const y = b[0] - a[0], z = b[1] - a[1], l = hypot(y, z), u = (q[1] - a[0]) * y / l + (q[2] - a[1]) * z / l, v = abs((q[1] - a[0]) * z / l - (q[2] - a[1]) * y / l); return max(v - w, -u, u - l); };
