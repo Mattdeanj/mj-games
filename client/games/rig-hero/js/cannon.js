@@ -22,7 +22,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { SURFACES } from "./surfaces.js";
 import { Crosshair } from "./crosshair.js";
-import { loaded, spend, reload, counter } from "./mags.js";
+import { LASER, loaded, spend, reload, counter } from "./mags.js";
 import { hidden } from "./slicks.js";
 import { Rocket, leaves } from "./rocket.js";
 import { Grenade, lob, THROW } from "./grenade.js";
@@ -110,7 +110,7 @@ export const STREAM = {
   // ("Cannons should fire slower than the machine gun because they hit harder": five a second, one barrel and then the other, and every round bursts)
   cannons: { every: 0.2, turn: true, bit: 4, kind: "cannon", shove: 400, heavy: true, at: v => v.rig.pod ? [[0.3, 0.5], [-0.3, 0.5]] : [[0.22, 0.62], [-0.22, 0.62]] },
   coax: { every: 0.085, bit: 8, kind: "gun", shove: 45 },
-  lasers: { every: 0.2, turn: true, bit: 32, kind: "cannon", shove: 400, beam: true, from: v => BEAMS.light.map(q => beam(v, q, [])) },      // (the cannons' rate, one barrel and then the other, and as hard a hit)
+  lasers: { every: 0.2, turn: true, bit: 32, kind: "cannon", share: LASER, shove: 400, beam: true, from: v => BEAMS.light.map(q => beam(v, q, [])) },      // (the cannons' rate, one barrel and then the other; `share`: of what one of their rounds does)
   // the helicopter's: 625 rounds a minute, each of which bursts where it lands, and two rockets every half a second and a bit
   chin: { every: 0.096, bit: 16, kind: "chin", shove: 110, heavy: true, from: v => [muzzle(v)] },
   hydra: { every: 0.55, bit: 256, kind: "hydra", shove: 0, rocket: true },
@@ -321,8 +321,8 @@ export class Cannon {
       P.emit(a[0], a[1], a[2], by.v[0], by.v[1], by.v[2], 1, 0.85, 0.4, 1, heavy ? 0.7 : 0.28, 0.05, 0, 0); P.emit(a[0] + d[0] * 0.35, a[1] + d[1] * 0.35, a[2] + d[2] * 0.35, by.v[0], by.v[1], by.v[2], 1, 0.7, 0.25, 0.9, heavy ? 0.5 : 0.18, 0.05, 0, 0);
       if (!S.tracer || R() < S.tracer) this._tracer(a, d, far, heavy);
     }
-    if (g.heist && h && h.veh && by === g.veh) g.heist.round(S.kind, h.veh); if (g.hunted && h && h.veh && by === g.veh) g.hunted.shot(S.kind, h.veh);
-    const met = h && (h.tree || h.loose) ? false : g.derby ? g.derby.round(S.kind, by, a, d) : g.harm && h && h.veh ? g.harm.round(S.kind, by, a, d) : false; if (!h) return null; const [x, y, z] = h.p;      // (a derby, and the Damage switch, count what each round does, and draw their own sparks)
+    if (g.heist && h && h.veh && by === g.veh) g.heist.round(S.kind, h.veh, S.share); if (g.hunted && h && h.veh && by === g.veh) g.hunted.shot(S.kind, h.veh, S.share);
+    const met = h && (h.tree || h.loose) ? false : g.derby ? g.derby.round(S.kind, by, a, d, S.share) : g.harm && h && h.veh ? g.harm.round(S.kind, by, a, d, S.share) : false; if (!h) return null; const [x, y, z] = h.p;      // (a derby, and the Damage switch, count what each round does, and draw their own sparks)
     if (by === g.veh && g.sight && (h.veh || met)) g.sight.hit(1, h.veh);
     if (h.veh) {
       const v = h.veh; if (!g.derby && g.owns(v)) for (let i = 0; i < 3; i++) v.v[i] += d[i] * S.shove / v.mass;      // (online each game moves its own rig)
