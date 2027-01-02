@@ -11,14 +11,14 @@ export const trunk = sweep([[0, 1.2, 0.87, 0.05, 0.07, 0.1], [0, 1.23, 0.79, 0.1
 export const neck = sweep([[0, 0.98, -0.2, 0.13, 0.2, 0.2, 1.9], [0, 1.1, -0.32, 0.165, 0.25, 0.3, 1.9], [0, 1.2, -0.44, 0.17, 0.27, 0.32, 1.9], [0, 1.3, -0.61, 0.158, 0.255, 0.305, 1.9], [0, 1.45, -0.78, 0.124, 0.225, 0.255, 1.9], [0, 1.6, -0.93, 0.1, 0.19, 0.195, 1.9], [0, 1.75, -1.045, 0.086, 0.155, 0.15, 2], [0, 1.88, -1.13, 0.078, 0.105, 0.115, 2]]);
 // Deep through the jaw (0.27 m), half that at the muzzle, and never a tube: a horse's head is a wedge.
 const H = (s, u) => headP(0, s, u), row = (s, u, ...r) => [...H(s, u), ...r], skull = sweep([row(-0.03, -0.005, 0.06, 0.05, 0.08), row(0.04, 0, 0.086, 0.075, 0.125), row(0.11, 0, 0.099, 0.092, 0.15, 2.2), row(0.18, 0, 0.101, 0.096, 0.158, 2.3), row(0.26, 0, 0.086, 0.086, 0.138, 2.3), row(0.35, 0, 0.067, 0.075, 0.112, 2.3), row(0.44, 0, 0.057, 0.066, 0.088, 2.3), row(0.51, 0, 0.057, 0.061, 0.08, 2.2), row(0.56, 0, 0.053, 0.052, 0.07, 2.2), row(0.6, -0.01, 0.036, 0.028, 0.042)]);
-const inHead = f => p => f(headS(p)), EYE = [0.087, 0.19, 0.03], LIPS = -0.046, almond = h => { const a = 0.28, s = h[1] - 0.19, u = h[2] - 0.029; return egg([h[0], s * cos(a) - u * sin(a), u * cos(a) + s * sin(a)], [0.118, 0, 0], [0.034, 0.0235, 0.0155]); }, nostril = h => egg([h[0], h[1] + (h[2] - 0.02) * 0.7, h[2]], [0.074, 0.532, 0.02], [0.022, 0.0125, 0.0195]);
+const inHead = f => p => f(headS(p)), LIPS = -0.046, nostril = h => egg([h[0], h[1] + (h[2] - 0.02) * 0.7, h[2]], [0.074, 0.532, 0.02], [0.022, 0.0125, 0.0195]);
 const face = p => {      // (p has x >= 0)
   let d = skull(p); if (d > 0.3) return d; const h = headS(p); d += 0.013 * step(-0.035, -0.1, h[2]) * step(0.24, 0.34, h[1]);      // the lower jaw is the narrower one
   d = join(d, egg(h, [0.05, 0.135, -0.062], [0.05, 0.1, 0.098]), 0.025);      // the cheek, flat and round
   d = join(d, limb(h, [0.084, 0.24, 0.002], [0.06, 0.385, -0.008], 0.012, 0.006), 0.022);      // the bone under the eye
   d = cut(d, egg(h, [0.078, 0.43, 0.018], [0.014, 0.055, 0.012]), 0.025); d = cut(d, egg(h, [0.088, 0.32, -0.045], [0.016, 0.07, 0.018]), 0.03);      // the hollows before and under it
   d = join(d, egg(h, [0.082, 0.165, 0.052], [0.028, 0.042, 0.022]), 0.025); d = cut(d, egg(h, [0.092, 0.1, 0.045], [0.014, 0.03, 0.02]), 0.03);      // the brow, and the hollow over it
-  d = join(d, egg(h, [0.088, 0.19, 0.029], [0.0285, 0.037, 0.029]), 0.014); d = cut(d, almond(h), 0.004);      // the lids
+  d = join(d, egg(h, [0.088, 0.19, 0.029], [0.0285, 0.037, 0.029]), 0.014);      // the lids
   d = join(d, egg(h, [0.046, 0.53, 0.016], [0.0285, 0.042, 0.034]), 0.02); d = cut(d, nostril(h), 0.006);
   d = join(d, egg(h, [0, 0.57, -0.008], [0.046, 0.036, 0.036]), 0.02); d = join(d, egg(h, [0, 0.55, -0.064], [0.037, 0.042, 0.023]), 0.025);      // the upper lip, and the chin
   return max(d, -max(abs(h[2] - LIPS + 0.3 * max(0, h[1] - 0.55)) - 0.003, 0.475 - h[1], h[0] - 0.09));      // the mouth
@@ -73,13 +73,18 @@ export function horse(id, style) {
     const q = sym(p), [x, y, z] = q; let [r, g, b, rough] = style.coat(p, n, q), c = [r, g, b]; const h = headS(q);
     for (const [X, Z] of [[0.155, -0.505], [0.15, 0.585]]) if (y < 0.13 && abs(z - Z + 0.07) < 0.14) { const k = step(0.004, -0.001, y - 0.083 - (z - Z + 0.08) * -0.25); c = blend(c, blend(style.hoof, hex(0x1b1613), 0.35 * step(0.05, 0, y) + 0.25 * (0.5 + 0.5 * sin(y * 420))), k); rough = mix(rough, 0.44, k); }
     if (z < -1.05) {
-      const in1 = step(0.004, -0.004, max(abs(h[2] - LIPS) - 0.006, 0.475 - h[1])), nos = step(0.004, -0.002, nostril(h)), soft = step(0.42, 0.53, h[1] + 0.02 * clouds(p, 9, 2)); c = blend(c, style.muzzle, 0.85 * soft); rough = mix(rough, 0.72, soft); c = blend(c, hex(0x1a0f0d), max(nos, in1 * 0.9));
-      const e = almond(h); c = blend(c, style.rim, 0.9 * step(0.009, 0, e)); const inner = egg([q[0] - 0.047 - (y - 1.945) * 0.08, (y - 1.945) * 1.17, z + 1.178 + (y - 1.945) * 0.2], [0.016, 0.08, -0.018], [0.016, 0.066, 0.02]); c = blend(c, style.muzzle, 0.7 * step(0.003, -0.003, inner) * step(1.95, 1.98, y));
+      const in1 = step(0.004, -0.004, max(abs(h[2] - LIPS) - 0.006, 0.475 - h[1])), nos = step(0.004, -0.002, nostril(h)), soft = step(0.36, 0.46, h[1] + 0.02 * clouds(p, 9, 2)); c = blend(c, style.muzzle, 0.85 * soft); rough = mix(rough, 0.72, soft); c = blend(c, hex(0x1a0f0d), max(nos, in1 * 0.9));
+      const inner = egg([q[0] - 0.047 - (y - 1.945) * 0.08, (y - 1.945) * 1.17, z + 1.178 + (y - 1.945) * 0.2], [0.016, 0.08, -0.018], [0.016, 0.066, 0.02]); c = blend(c, style.muzzle, 0.7 * step(0.003, -0.003, inner) * step(1.95, 1.98, y));
     } return [...c.map(v => clamp(v)), rough];
   };
   const put = (mesh, colour, bone, far) => bits.push({ mesh, colour, bone, far }), pair = (mesh, colour, bone, far) => { put(mesh, colour, bone, far); put(flip(mesh), colour, other(bone), far); };
-  const E = J.lidR, look = [0.92, 0.12, -0.36], R = 0.0245; pair(eye(headP(...EYE), look, R, { iris: style.iris, size: 1.15, white: 0x120b08, slit: 0 }), [0, 0, 0, 0], "head", true); pair(lid(headP(...EYE), R * 1.08, B.lid.up), [...style.rim, 0.6], "lidR");
+  const look = [.58, -.04, -.81], R = id === "cowboy" ? .062 : .046; pair(eye(headP(.068,.19,.057), look, R, { iris: style.iris, size: .46, white: 0xfff9ef, slit: 0 }), [0, 0, 0, 0], "head", true); pair(lid(headP(.068,.19,.057), R * 1.025, B.lid.up,{span:.79}), [...style.rim, 0.6], "lidR");
 
+  for(let i=0;i<7;i++){
+    const t=i/7, brow=u=>headP(.036+.075*u,.105+.037*(1-u),.105-.065*u+.019*sin(PI*u));
+    const a=brow(t),d=brow(t+1/7).map((v,j)=>v-a[j]),l=hypot(...d);
+    pair(horn(a,d.map(v=>v/l),[0,.00001,.00001],l*1.18,.011,{n:6,m:2,tip:.85}),[...hex(id==="cowboy"?0x451811:0x9c7950),.6],"head");
+  }
   // The mane: a fall of hair down the right of the neck, sculpted in strands, with loose locks over it and along its edge. It swings on the mane bones.
   const top = z => { let a = 1.3, b = 2.2; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (join(trunk([0, m, z]), neck([0, m, z]), 0.14) > 0) b = m; else a = m; } return a; }, Z0 = -0.43, Z1 = -1.12, crestY = Array.from({ length: 41 }, (_, i) => top(mix(Z0, Z1, i / 40))), crest = t => { const k = clamp(t) * 40, i = min(39, Math.floor(k)); return [0, mix(crestY[i], crestY[i + 1], k - i), mix(Z0, Z1, clamp(t))]; };
   const LEN = M.len || 0.3, longAt = t => LEN * (0.45 + 0.75 * sin(PI * clamp(t * 0.86 + 0.1)));
@@ -99,12 +104,12 @@ export function horse(id, style) {
   const tackWeigh = p => { const q = sym(p); let d = 9, c = null; for (const t of style.tack) { const v = t.f(q, p); if (v < d) { d = v; c = t; } } if (c.weigh) return c.weigh(p, q); if (p[2] < -0.93 && p[1] > 1.33) return [["head", 1]]; const o = new Map(); for (const [W, k] of [[weigh([p[0], p[1], p[2]]), 0.3], [back(p), 0.7]]) for (const [n, w] of W) o.set(n, (o.get(n) || 0) + w * k); return [...o]; };      // (leather and cloth follow the back, and a leg under them only a little)
   const off = p => p[2] + 0.955 + 0.35 * (1.75 - p[1]);      // where the head's skin takes over from the body's: a slant across the neck
   const skins = [
-    { name: "body", f: p => max(whole(p), -off(p) - 0.012), lo: [-0.4, 0.772, -1.13], hi: [0.4, 2.02, 1.04], near: [0.0125 * Q, 0.001, 9000], far: [0.03, 0.008, 2200], paint, weigh, tint: 0.004 },
-    { name: "legs", f: p => max(whole(p), p[1] - 0.803), lo: [-0.29, -0.015, -0.72], hi: [0.29, 0.815, 0.8], near: [0.0088 * Q, 0.0008, 6300], far: [0.02, 0.005, 1700], paint, weigh, slack: 3 },
+    { name: "body", f: p => max(whole(p), -off(p) - 0.012), lo: [-0.4, 0.772, -1.13], hi: [0.4, 2.02, 1.04], near: [0.0125 * Q, 0.001, 6500], far: [0.03, 0.008, 2200], paint, weigh, tint: 0.004 },
+    { name: "legs", f: p => max(whole(p), p[1] - 0.803), lo: [-0.29, -0.015, -0.72], hi: [0.29, 0.815, 0.8], near: [0.0088 * Q, 0.0008, 5150], far: [0.02, 0.005, 1700], paint, weigh, slack: 3 },
     { name: "head", f: p => max(whole(p), off(p)), lo: [-0.2, 1.3, -1.7], hi: [0.2, 2.15, -0.8], near: [0.0062 * Q, 0.0005, 5900], far: [0.018, 0.004, 1500], paint, weigh, slack: 3, tint: 0.003 },
-    { name: "mane", f: mane, lo: [-0.06, 1.1, -1.2], hi: [0.26, 2.08, -0.34], near: [0.0062 * Q, 0.0007, 3700], far: [0.016, 0.004, 900], paint: manePaint, weigh: maneWeigh, slack: 3, tint: 0.006 },
-    { name: "tail", f: p => tailF(p) - 0.007 * strandsOf(p), lo: [-0.13, 0.3, 0.72], hi: [0.13, 1.5, 1.06], near: [0.0075 * Q, 0.0009, 1900], far: [0.02, 0.005, 500], paint: p => shade(strandsOf(p), (1.4 - p[1]) / 0.9), weigh: tailWeigh, slack: 3, tint: 0.006 },
-    { name: "saddle", f: p => max(tack(p), -0.93 - p[2] - 9 * step(1.35, 1.3, p[1])), lo: [-0.45, 0.76, -1.04], hi: [0.45, 1.85, 0.6], near: [0.0088 * Q, 0.0009, 5000], far: [0.022, 0.005, 1300], paint: tackPaint, weigh: tackWeigh, slack: 3, tint: 0.006 },
+    { name: "mane", f: mane, lo: [-0.06, 1.1, -1.2], hi: [0.26, 2.08, -0.34], near: [0.0062 * Q, 0.0007, 2750], far: [0.016, 0.004, 900], paint: manePaint, weigh: maneWeigh, slack: 3, tint: 0.006 },
+    { name: "tail", f: p => tailF(p) - 0.007 * strandsOf(p), lo: [-0.13, 0.3, 0.72], hi: [0.13, 1.5, 1.06], near: [0.0075 * Q, 0.0009, 1500], far: [0.02, 0.005, 500], paint: p => shade(strandsOf(p), (1.4 - p[1]) / 0.9), weigh: tailWeigh, slack: 3, tint: 0.006 },
+    { name: "saddle", f: p => max(tack(p), -0.93 - p[2] - 9 * step(1.35, 1.3, p[1])), lo: [-0.45, 0.76, -1.04], hi: [0.45, 1.85, 0.6], near: [0.0088 * Q, 0.0009, 4050], far: [0.022, 0.005, 1300], paint: tackPaint, weigh: tackWeigh, slack: 3, tint: 0.006 },
     { name: "bridle", f: p => max(tack(p), p[2] + 0.94, 1.33 - p[1]), lo: [-0.15, 1.34, -1.68], hi: [0.15, 2.08, -0.94], near: [0.0047 * Q, 0.0005, 2800], far: [0.014, 0.003, 700], paint: tackPaint, weigh: tackWeigh, slack: 3 }
   ];
   return { skins, bits };
