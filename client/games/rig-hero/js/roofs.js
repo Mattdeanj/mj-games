@@ -13,6 +13,8 @@ export function roofOf(b, Y, all) {
   cx /= n; cz /= n;
   const rh = b.rh || 0, top = ground + b.h, R = { X, Z, cx, cz, top, rh, kind: "flat", eave: top };
   const named = POINTED.has(b.r) ? "point" : ROUND.has(b.r) ? "dome" : RIDGE.has(b.r) ? "ridge" : b.r === "skillion" ? "lean" : "";
+  // a leaning storey of slate round a flat top (Paris): the walls end at its foot
+  if (b.r === "mansard" && b.w && rh > 0) { R.kind = "mansard"; R.eave = top - rh; R.deck = top; R.at = () => top; return R; }
   // Drawn with a roof shape but no height for it, or none at all: flat.
   if (!named || !(rh > 0)) { const deck = b.h > 7 && b.s !== 4 ? top - PARAPET : top; R.deck = deck; R.at = () => deck; return R; }
   R.kind = named; R.eave = top - rh;

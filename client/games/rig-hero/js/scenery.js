@@ -7,7 +7,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { EXTENSION } from "./aim.js";
 import { GuideLine } from "./guide-line.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, ICE, PACKED, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
-import { PALETTES, isTrail } from "./terrain-view.js";
+import { PALETTES, photoGround } from "./terrain-view.js";
 import { SHADE_GLSL, STIR_GLSL, shadeUniforms } from "./hill-shade.js";
 import { NATURAL, NATURAL_GLSL } from "./natural.js";
 import { highPlants, highPlantMaterial, highPlantDepth } from "./plants-high.js";
@@ -27,6 +27,7 @@ export const SKIES = {
   boreal: { zenith: "#3f7cc0", horizon: "#e3e8e6", sun: "#fff0d4", sunEl: 36, sunAz: 215, fog: 0.00018, amb: 1.12 },      // a Finnish summer day
   pine: { zenith: "#4a86c2", horizon: "#f0dcc0", sun: "#ffe2b8", sunEl: 30, sunAz: 240, fog: 0.0002, amb: 1.1 },
   socal: { zenith: "#1a5fc2", horizon: "#cddbe6", sun: "#ffe3b6", sunEl: 35, sunAz: 242, fog: 0.00017, amb: 1.0, fair: 0.17 },      // Los Angeles: hardly a cloud, a warm sun and a little haze over the hills
+  paris: { zenith: "#3a76bd", horizon: "#dfe3e2", sun: "#ffe0b4", sunEl: 33, sunAz: 196, fog: 0.00017, amb: 1.05, fair: 0.3 },      // Paris: a soft afternoon, small white clouds, the sun low enough to light the fronts
   manhattan: { zenith: "#1f63bd", horizon: "#d3dfe8", sun: "#ffeccd", sunEl: 47, sunAz: 191, fog: 0.00014, amb: 1.0, fair: 0.08 },      // New York: a clear day after rain, the sun nearly straight up the avenues (this map is turned to them)
   prairie: { zenith: "#4382c4", horizon: "#e6e2cc", sun: "#ffe6bc", sunEl: 32, sunAz: 235, fog: 0.00016, amb: 1.1 },
   // Antarctica in summer: the sun low in the north all day, and air so clean the volcano 25 miles off looks close
@@ -654,12 +655,12 @@ function matchCrown(far, near) {
   const a = extent(near), b = extent(far), width = a.width / b.width;
   return far.scale(width, a.height / b.height, width);
 }
-function treePair(type, seed) {
+export function treePair(type, seed) {
   const near = buildPlant(type, seed, false);
   return { near, far: matchCrown(buildPlant(type, seed, true), near) };
 }
 // The greens (and not greens) of one city's street trees, a colour to a shape in turn
-export const LEAVES_OF = { la: [[0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.42, 0.28, 0.78], [0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.2, 0.31, 0.095]], ny: [[0.17, 0.27, 0.075], [0.27, 0.34, 0.09], [0.14, 0.235, 0.08]] };
+export const LEAVES_OF = { la: [[0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.42, 0.28, 0.78], [0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.2, 0.31, 0.095]], paris: [[0.20, 0.30, 0.08], [0.24, 0.33, 0.10], [0.16, 0.26, 0.085], [0.27, 0.34, 0.10]], ny: [[0.17, 0.27, 0.075], [0.27, 0.34, 0.09], [0.14, 0.235, 0.08]] };
 export function cityTrees(time, bare = false, leaves = null) {
   if (bare) { const g = barePlant("street", treePair("street", 3).far); return { near: [g], far: [g], mat: bareMaterial(), depth: leafDepth() }; }      // Low graphics: one plain solid tree
   const pairs = Array.from({ length: TREE_VARIANTS }, (_, i) => treePair("street", i*17+3));
@@ -789,10 +790,10 @@ function clearTrunk(g, top) {
 // High: once the scanned plants are here (js/plants-high.js), a street's trees wear them too, each as tall as the one it was.
 // `rows`: { type, near, far }, the instanced trees that share a shape. `gone` says whether the place has been left meanwhile;
 // `own` takes what is to be thrown away with it.
-export function scannedTrees(rows, time, gone, own) {
+export function scannedTrees(rows, time, gone, own, fall = SNOWFALL) {
   highPlants().then(p => {
     if (!p || gone()) return;
-    const mat = highPlantMaterial(0.0025, 0.03, time, SNOWFALL), depth = highPlantDepth(), made = new Map(); own.push(mat, depth);
+    const mat = highPlantMaterial(0.0025, 0.03, time, fall), depth = highPlantDepth(), made = new Map(); own.push(mat, depth);
     for (const { type, near, far } of rows) {
       const was = near.geometry;
       if (!made.has(was)) {
@@ -818,7 +819,7 @@ export class Forest {
   // `bare` (Low graphics): each square's plants of one kind are one mesh of plain solid shapes, with no ground cover
   constructor(scene, world, quality = 1, bare = false, full = false) {
     this.all = full;      // High: every tree throws a shadow and wears its own (js/sun-cascade.js), and the greens are a real wood's
-    this.trailDetail = !bare && (isTrail(world.meta) || world.meta.biome === "polar");
+    this.trailDetail = !bare && photoGround(world.meta, full);
     this.bare = bare; if (bare) this.matBare = bareMaterial();
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
     this.mat = swayMaterial(0.0045, this.time); this.matLow = swayMaterial(0.06, this.time); this.depth = leafDepth();

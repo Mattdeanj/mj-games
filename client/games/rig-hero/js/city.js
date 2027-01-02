@@ -1,4 +1,4 @@
-import { Buf, STYLE_ROOF, slim, weld } from "./city-buf.js";
+import { Buf, STYLE_ROOF, slim, weld, weldRuns } from "./city-buf.js";
 import { Pedestrians } from "./people-high.js";
 import { Streets } from "./buildings-high.js";
 import { streetSigns } from "./signs.js";
@@ -15,6 +15,7 @@ import { CityMap } from "./city-map.js";
 import { cityTrees, LEAVES_OF, scannedTrees } from "./scenery.js";
 import { Traffic } from "./city-traffic.js";
 import { LosAngeles } from "./city-la.js";
+import { Paris, lean } from "./city-paris.js";
 import { Moving, Parked, carPaint } from "./city-cars.js";
 
 const WALL_BOUNCE = 0.12, WALL_RUB = 0.35;      // what a rig gets back from a wall, a post or a car, and how hard it scrapes along it
@@ -52,26 +53,31 @@ const inPieces = p => { const o = [p[0], p[1]]; for (let i = 2; i < p.length; i 
 
 // Walls whose windows are worked out in the shader from metres along the wall and up it, so they stay sharp near
 // and settle to an even tone far off. aSt: kind of building, a number of its own, 1 where windows belong (2 on an old brick landmark), wall height.
-function facadeMaterial(night, town, tall) {
+function facadeMaterial(night, town, tall, rows) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });      // both sides: a roof's parapet is seen from behind
-  m.userData.night = { value: night }; m.userData.town = { value: town ? 1 : 0 }; m.userData.tall = { value: tall ? 1 : 0 };
+  m.userData.night = { value: night }; m.userData.town = { value: town ? 1 : 0 }; m.userData.tall = { value: tall ? 1 : 0 }; m.userData.rows = { value: rows ? 1 : 0 };
   m.onBeforeCompile = sh => {
-    sh.uniforms.uNight = m.userData.night; sh.uniforms.uTown = m.userData.town; sh.uniforms.uTall = m.userData.tall;
+    sh.uniforms.uNight = m.userData.night; sh.uniforms.uTown = m.userData.town; sh.uniforms.uTall = m.userData.tall; sh.uniforms.uRows = m.userData.rows;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aUv;\nattribute vec4 aSt;\nvarying vec2 vFuv;\nvarying vec4 vSt;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFuv = aUv; vSt = aSt;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vFuv;\nvarying vec4 vSt;\nuniform float uNight;\nuniform float uTown, uTall;\nfloat cWin = 0.0, cLit = 0.0;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vFuv;\nvarying vec4 vSt;\nuniform float uNight;\nuniform float uTown, uTall, uRows;\nfloat cWin = 0.0, cLit = 0.0;")
       .replace("#include <color_fragment>", `#include <color_fragment>
       {
         float st = floor(vSt.x + 0.5), sd = floor(vSt.y + 0.5), bs = fract(sin(sd * 12.9898) * 43758.5453);
         bool town = uTown > 0.5;      // an old brick town: laid brick, stone lintels, front doors, quieter shop signs
         float grain = fract(sin(dot(mod(floor(vFuv * vec2(1.6, 4.0)), 97.0), vec2(12.9898, 78.233))) * 43758.5453);
-        if (st < 6.5) {
+        if (uRows > 0.5 && st > 7.5) {      // Paris: the leaning storey, with a window in every other bay
+          vec2 c = vec2(floor(vFuv.x / 2.4), 0.0); float fx = abs(fract(vFuv.x / 2.4) * 2.4 - 1.2), win = vSt.z * step(mod(c.x, 2.0), 0.5) * step(fx, 0.45) * step(0.6, vFuv.y) * step(vFuv.y, 2.2), rim = vSt.z * step(mod(c.x, 2.0), 0.5) * step(fx, 0.63) * step(0.45, vFuv.y) * step(vFuv.y, 2.4);
+          vec3 roof = fract(sd * 0.318) < 0.38 ? vec3(0.34, 0.385, 0.43) : vec3(0.10, 0.115, 0.145);
+          diffuseColor.rgb = mix(mix(roof * (0.9 + 0.2 * grain), vColor.rgb, rim), vec3(0.03, 0.04, 0.055), win); cLit = win * step(0.7, fract(sin(c.x * 12.9 + sd) * 437.5));
+        } else if (st < 6.5) {
           vec2 cell = st < 0.5 ? vec2(1.7, 3.9) : st < 1.5 ? vec2(3.2, 3.7) : st < 2.5 ? vec2(2.9, 3.8) : st < 3.5 ? vec2(8.0, 3.1) : st < 4.5 ? vec2(3.6, 2.9) : st < 5.5 ? vec2(4.4, 5.6) : vec2(11.0, 6.5);
           vec2 lo = st < 0.5 ? vec2(0.03, 0.24) : st < 1.5 ? vec2(0.16, 0.30) : st < 2.5 ? vec2(0.26, 0.26) : st < 3.5 ? vec2(0.0, 0.40) : st < 4.5 ? vec2(0.32, 0.34) : st < 5.5 ? vec2(0.36, 0.16) : vec2(0.08, 0.58);
           vec2 hi = st < 0.5 ? vec2(0.97, 1.0) : st < 1.5 ? vec2(0.84, 0.82) : st < 2.5 ? vec2(0.74, 0.80) : st < 3.5 ? vec2(1.0, 0.94) : st < 4.5 ? vec2(0.68, 0.76) : st < 5.5 ? vec2(0.64, 0.84) : vec2(0.92, 0.86);
           // a city of towers: its office blocks are old ones with piers running up them, plain ones with small windows, or bands of glass
           float kind = uTall > 0.5 && st > 0.5 && st < 1.5 && vFuv.y > 3.7 ? (bs < 0.42 ? 1.0 : bs < 0.78 ? 2.0 : 3.0) : 0.0;
           if (kind > 2.5) { lo = vec2(0.02, 0.36); hi = vec2(0.98, 0.86); } else if (kind > 1.5) { cell.x = 2.3; lo = vec2(0.27, 0.27); hi = vec2(0.73, 0.76); } else if (kind > 0.5) { cell.x = 2.05; lo = vec2(0.2, 0.3); hi = vec2(0.8, 0.84); }
+          bool flats = uRows > 0.5 && st > 0.5 && st < 1.5; if (flats) { cell = vec2(2.4, 3.3); lo = vec2(0.265, 0.10); hi = vec2(0.735, 0.83); }
           // shop fronts at street level on the brick and office blocks
           float old = step(1.5, vSt.z);      // an old brick landmark: no shop fronts, round-headed windows
           // in a town not every block has shops under it: the rest have a front door every few windows
@@ -105,6 +111,10 @@ function facadeMaterial(night, town, tall) {
             glass = mix(glass, frame, bar * det * (shop ? 0.0 : 1.0));
             float edge = 1.0 - smoothstep(0.0, 0.06, min(min(wf.x, 1.0 - wf.x), min(wf.y, 1.0 - wf.y)));
             glass = mix(glass, frame * 0.6, edge * det * 0.8);
+          }
+          if (flats) {      // the long iron balconies of the second and fifth floor, and a ledge at every one
+            float gy = f.y * cell.y; bool iron = vSt.z < 1.1 && (id.y == 2.0 || id.y == 5.0) && gy > 0.1 && gy < 1.1;
+            wall *= gy < 0.12 ? 1.12 : gy > 3.1 ? 0.82 : 1.0; if (iron) { float bars = mix(0.5, step(0.55, fract(vFuv.x / 0.16)), det); wall = mix(wall, vec3(0.03), 0.75 * bars); glass = mix(glass, vec3(0.02), 0.6 * bars); }
           }
           // courses of brick or stone
           if (brick && town) {
@@ -194,7 +204,7 @@ export class City {
     // a walked route hugs the kerb: note where it runs, 3 m squares, so nothing is parked on it
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
     world.walkY = (x, z) => this.walkY(x, z);
-    const Own = { k22: NewYork }[world.meta.id]; if (Own) Own.ready(data);      // what one city has and no other
+    const Own = { k22: NewYork, k24: Paris }[world.meta.id]; if (Own) Own.ready(data);      // what one city has and no other
     if (this.high || ((data.made || data.skyline) && !this.low)) this.detail = new Streets(this, sky);      // (Los Angeles and New York have its fronts and street furniture on Medium too)
     this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide(); if (data.made) this.made = new LosAngeles(this, Line);      // a town with a file of its own for what only it has
     if (this.detail) { this.detail.furnish(Line); this.detail.seal(); this.people = new Pedestrians(this); }
@@ -220,7 +230,7 @@ export class City {
 
   // ---------------------------------------------------------------- buildings
   _buildings() {
-    const Y = this.Y, chunks = new Map(), mat = this.wall = this.detail?.wall || facadeMaterial(this.night, !!this.data.narrow, !!this.data.skyline); this.mats.push(mat);
+    const Y = this.Y, chunks = new Map(), mat = this.wall = this.detail?.wall || facadeMaterial(this.night, !!this.data.narrow, !!this.data.skyline && !this.data.rows, !!this.data.rows); this.mats.push(mat);
     const hilly = !!(this.data.made || this.data.skyline), FLOOR = [3.9, 3.7, 3.8, 3.1, 2.9, 5.6, 6.5]; this.boxes = []; let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
     for (const b of this.data.buildings) {
       const n = b.p.length / 2, X = new Float64Array(n), Z = new Float64Array(n); let area = 0, cx = 0, cz = 0, g0 = Infinity, g1 = -Infinity;
@@ -232,25 +242,31 @@ export class City {
       if (b.x) { let g = -Infinity; for (let i = 0; i < n; i++) g = Math.max(g, Y(X[i], Z[i])); for (let i = 0; i < n; i++) { const j = (i + 1) % n, l = Math.hypot(X[j] - X[i], Z[j] - Z[i]); if (l > 0.05) this._seg(X[i], Z[i], X[j], Z[j], -(Z[j] - Z[i]) / l * sign, (X[j] - X[i]) / l * sign, g + b.h); } continue; }      // drawn by the town's own file
       const st = b.s, tints = (this.data.made && SUNNY[st]) || TINT[st] || TINT[1], col = b.r === "obelisk" ? [0.47, 0.47, 0.45] : b.t || tints[(b.k === "crown" ? 1 : b.c) % tints.length], seed = b.c;      // the monument is grey granite
       const roof = roofOf(b, Y, this.data.buildings), rh = b.rh || 0, base = b.m ? g1 + b.m : g0 - 0.6, top = g1 + b.h, eave = roof.eave;
-      const solid = !b.m || b.m < 2.5, blank = b.r === "obelisk" || (st === 6 && b.c % 3 === 0) ? 0 : b.o ? 2 : 1;
+      const solid = !b.m || b.m < 2.5, blank = b.r === "obelisk" || (st === 6 && b.c % 3 === 0) ? 0 : b.o ? 2 : b.old ? 1.25 : 1;
       // an obelisk draws in as it rises
       const tp = b.r === "obelisk" ? 0.5 : 1, TX = i => cx + (X[i] - cx) * tp, TZ = i => cz + (Z[i] - cz) * tp;
-      let u = 0; const tier = FLOOR[st] || 3.7; B.h = eave - g1; const it = { b, mesh: B, v0: B.p.length / 3, g: gilt.p.length / 3, walls: [], X, Z, cx, cz, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), g1, base, top, eave, col, area: Math.abs(area) / 2 }; this.blocks.push(it); if (this.detail) this.detail.owner = this.blocks.length - 1;
+      let u = 0; const tier = this.data.rows && st === 1 ? 3.3 : FLOOR[st] || 3.7; B.h = eave - g1; const it = { b, mesh: B, v0: B.p.length / 3, g: gilt.p.length / 3, walls: [], X, Z, cx, cz, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), g1, base, top, eave, col, area: Math.abs(area) / 2 }; this.blocks.push(it); if (this.detail) this.detail.owner = this.blocks.length - 1;
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < 0.05) continue;
         const nx = -dz / l * sign, nz = dx / l * sign;
         // on a hill each side's ground floor is at the street in front of it, a whole number of floors down, so the windows still line up round the corner
         let g = g1; if (hilly && !b.m) { const mx = (X[i] + X[j]) / 2, mz = (Z[i] + Z[j]) / 2, lo = Math.min(Y(X[i] + nx * 2, Z[i] + nz * 2), Y(X[j] + nx * 2, Z[j] + nz * 2), Y(mx + nx * 2, mz + nz * 2)); g = g1 - Math.max(0, Math.floor((g1 - lo) / tier + 0.3)) * tier; } B.h = eave - g;
-        if (this.detail) u = this.detail.side(b, sign > 0 ? X[i] : X[j], sign > 0 ? Z[i] : Z[j], nx, nz, l, g, B.h) + (sign < 0 ? l : 0);
-        const endU = u + (this.detail ? sign : 1) * l, from = B.p.length / 3;
+        const face = b.w ? b.w[i] : -2; if (face === -1) continue;      // (joined houses, as in Paris: another stands against this wall)
+        if (face > 0) {      // a blank wall over the roof of a lower neighbour, right up to the top of this one
+          const y0 = g1 + face / 10, hi = roof.deck || eave, v0 = B.p.length / 3; B.h = 99; B.quad([X[i], y0, Z[i]], [X[j], y0, Z[j]], [X[j], hi, Z[j]], [X[i], hi, Z[i]], [col[0] * 0.86, col[1] * 0.84, col[2] * 0.82], st, seed, 0, [0, face / 10], [l, face / 10], [l, hi - g1], [0, hi - g1], nx, 0, nz);
+          this._seg(X[i], Z[i], X[j], Z[j], nx, nz, hi); it.walls.push({ ax: X[i], az: Z[i], bx: X[j], bz: Z[j], l, nx, nz, g, y0, y1: hi, u0: 0, u1: l, col, win: 0, v0, v1: B.p.length / 3 }); continue;
+        }
+        if (this.detail) u = this.detail.side(b, sign > 0 ? X[i] : X[j], sign > 0 ? Z[i] : Z[j], nx, nz, l, g, B.h, face) + (sign < 0 ? l : 0);
+        const endU = u + (this.detail ? sign : 1) * l, from = B.p.length / 3; if (b.w) (it.at || (it.at = []))[i] = [u, endU];
         B.quad([X[i], base, Z[i]], [X[j], base, Z[j]], [TX(j), eave, TZ(j)], [TX(i), eave, TZ(i)], col, st, seed, l > 2.2 ? blank : 0,
           [u, base - g], [endU, base - g], [endU, eave - g], [u, eave - g], nx, 0, nz);
         if (solid) this._seg(X[i], Z[i], X[j], Z[j], nx, nz, top);
-        it.walls.push({ ax: X[i], az: Z[i], bx: X[j], bz: Z[j], l, nx, nz, g, y0: base, y1: eave, u0: u, u1: endU, col, win: l > 2.2 ? blank : 0, v0: from, v1: B.p.length / 3 });
+        it.walls.push({ ax: X[i], az: Z[i], bx: X[j], bz: Z[j], l, nx, nz, g, y0: base, y1: eave, u0: u, u1: endU, col, win: l > 2.2 ? blank : 0, f: face, v0: from, v1: B.p.length / 3 });
         u += l;
       }
       // the roof
       const shape = b.r, house = st === 4, rc = (shape === "dome" || shape === "onion" ? [0.34, 0.37, 0.39] : st === 5 && shape ? col : house || (b.o && shape) ? (this.data.made ? TILES : SHINGLE)[b.c % 4] : ROOF[b.c % 4]).slice(); if (b.k === "plaza" && shape) rc[0] = 0.10, rc[1] = 0.24, rc[2] = 0.19;      // green copper
+      if (b.rc) rc.splice(0, 3, ...b.rc); else if (this.data.rows) rc.splice(0, 3, ...(shape && shape !== "flat" ? [0.13, 0.145, 0.175] : [0.33, 0.37, 0.41]));      // (Paris: slate where it leans, zinc where it is flat)
       if (rh > 60 && !b.k && this.data.skyline) rc.splice(0, 3, 0.10, 0.15, 0.19);      // a tower that leans in all the way up is glass, not roof
       const uv = [0, 0], P = i => [TX(i), eave, TZ(i)];
       // the State House dome and the lantern on it are gilded
@@ -266,6 +282,8 @@ export class City {
           if (prev) for (let i = 0; i < n; i++) { const j = (i + 1) % n; RB.quad(prev[i], prev[j], ring[j], ring[i], rc, STYLE_ROOF, seed, 0, uv, uv, uv, uv, X[i] + X[j] - 2 * cx, 0.6 + k, Z[i] + Z[j] - 2 * cz); }
           prev = ring;
         }
+      } else if (roof.kind === "mansard") {
+        lean(this, B, b, X, Z, sign, it, roof, col, g1);
       } else if (roof.kind === "lean") {
         // one slope from wall to wall, and the walls carried up to meet it
         const at = i => [X[i], roof.at(X[i], Z[i]), Z[i]], pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(X[i], Z[i]));
@@ -281,7 +299,7 @@ export class City {
         const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(X[i], Z[i]));
         for (const f of THREE.ShapeUtils.triangulateShape(pts, [])) B.tri([X[f[0]], ry, Z[f[0]]], [X[f[1]], ry, Z[f[1]]], [X[f[2]], ry, Z[f[2]]], rc, STYLE_ROOF, seed, 0, uv, uv, uv, 0, 1, 0);
         // what stands on it: plant rooms and air handlers, where there is room for them
-        if (A > 260 && b.h > 9 && !b.k) {
+        if (A > 260 && b.h > 9 && !b.k && !this.data.rows) {
           const inPoly = (x, z) => { let hit = false; for (let i = 0, j = n - 1; i < n; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) hit = !hit; return hit; };
           const R = Math.sqrt(A), cnt = 1 + b.c % 3, pc = [rc[0] * 1.5 + 0.06, rc[1] * 1.5 + 0.06, rc[2] * 1.5 + 0.06];
           for (let k = 0; k < cnt; k++) {
@@ -298,7 +316,8 @@ export class City {
       it.v1 = B.p.length / 3; if (gilt.p.length / 3 > it.g) it.gilt = [it.g, gilt.p.length / 3]; if (apex && !apex.it) apex.it = it;
     }
     if (this.detail) this.detail.owner = -1;
-    for (const B of chunks.values()) if (B.p.length) { const m = this._add(B.geometry(), mat); for (const it of this.blocks) if (it.mesh === B) it.mesh = m; }
+    for (const B of chunks.values()) if (B.p.length) { const m = this._add(B.geometry(), mat), mine = this.blocks.filter(it => it.mesh === B); for (const it of mine) it.mesh = m;
+      if (this.data.rows) { const at = new Set([0]); for (const it of mine) { at.add(it.v0); at.add(it.v1); for (const w of it.walls) { at.add(w.v0); at.add(w.v1); } } at.delete(B.p.length / 3); const to = weldRuns(m.geometry, [...at].sort((a, b) => a - b)); if (to) for (const it of mine) { it.list = [it.v0, it.v1]; it.v0 = to.get(it.v0); it.v1 = to.get(it.v1); for (const w of it.walls) { w.v0 = to.get(w.v0); w.v1 = to.get(w.v1); } } } }
     if (gilt.p.length) { const gm = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.3, emissive: 0x3a2600 }); this.mats.push(gm); this.gilt = this._add(gilt.geometry(), gm); }
     // the gilded figure on the temple's tallest spire
     if (apex) {
@@ -347,11 +366,13 @@ export class City {
     });
     this.texs.push(tex);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.mats.push(mat);
-    this.detail?.pave(mat); if (this.detail && this.data.made) mat.color.setRGB(1.2, 1.27, 1.17); else if (this.detail && this.data.skyline) mat.color.setRGB(0.82, 0.76, 0.64);      // (warm, sun-worn concrete; New York's is grey and trodden)
+    this.detail?.pave(mat); if (this.detail && this.data.made) mat.color.setRGB(1.2, 1.27, 1.17); else if (this.detail && this.data.rows) mat.color.setRGB(0.60, 0.565, 0.50); else if (this.detail && this.data.skyline) mat.color.setRGB(0.82, 0.76, 0.64);      // (warm, sun-worn concrete; New York's is grey and trodden)
     const kerb = new THREE.MeshStandardMaterial({ color: brick ? 0xa9a7a2 : 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
     // (a made town's pavement comes in slabs: where two of them meet there is no kerb)
-    const met = new Set(); if (this.data.made) for (const w of this.data.walks) for (let o = w.o, i = 0, n = o.length; i < n; i += 2) met.add(o[i] + "," + o[i + 1] + "," + o[(i + 2) % n] + "," + o[(i + 3) % n]);
+    const met = new Set(); if (this.data.made || this.data.rows) for (const w of this.data.walks) for (let o = w.o, i = 0, n = o.length; i < n; i += 2) met.add(o[i] + "," + o[i + 1] + "," + o[(i + 2) % n] + "," + o[(i + 3) % n]);
     const chunks = new Map(), bucket = (x, z) => { const k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = chunks.get(k); if (!c) chunks.set(k, c = { p: [], u: [], kp: [] }); return c; };
+    // (where the ground is even, as on most of Paris's squares, a large triangle lies on it as well as sixteen small ones)
+    const flat = !!this.data.rows, lies = t => { const h = t.map(v => Y(v.x, v.y)), n = Math.ceil(Math.max(t[0].distanceTo(t[1]), t[1].distanceTo(t[2]), t[2].distanceTo(t[0])) / 8); for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) { const u = i / n, v = j / n, w = 1 - u - v; if (Math.abs(Y(t[0].x * u + t[1].x * v + t[2].x * w, t[0].y * u + t[1].y * v + t[2].y * w) - h[0] * u - h[1] * v - h[2] * w) > 0.025) return false; } return true; };
     for (const w of this.data.walks) {
       const ring = f => { const a = []; for (let i = 0; i < f.length; i += 2) a.push(new THREE.Vector2(f[i] / 10, f[i + 1] / 10)); return a; };
       const o = ring(w.o), holes = w.h.map(ring), all = o.concat(...holes), c = bucket(o[0].x, o[0].y);
@@ -360,11 +381,11 @@ export class City {
         const a = all[f[0]], b = all[f[1]], d = all[f[2]], up = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x) < 0;
         // a triangle is cut up until it is small enough to lie on the ground under it (a long strip of pavement over a
         // rise stood up to half a metre clear of it)
-        const todo = [up ? [a, b, d] : [a, d, b]], MAX = 16, K = brick ? 1.05 : 3;
+        const todo = [up ? [a, b, d] : [a, d, b]], MAX = 16, K = brick ? 1.05 : 3, put = t => { for (const v of t) { c.p.push(v.x, Y(v.x, v.y) + KERB_Y, v.y); c.u.push(v.x / K, v.y / K); } };
         while (todo.length) {
           const t = todo.pop(), l0 = t[0].distanceTo(t[1]), l1 = t[1].distanceTo(t[2]), l2 = t[2].distanceTo(t[0]), m = Math.max(l0, l1, l2);
-          if (m > MAX) { const i = m === l0 ? 0 : m === l1 ? 1 : 2, p = t[i], q = t[(i + 1) % 3], r = t[(i + 2) % 3], h = new THREE.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2); todo.push([p, h, r], [h, q, r]); continue; }
-          for (const v of t) { c.p.push(v.x, Y(v.x, v.y) + KERB_Y, v.y); c.u.push(v.x / K, v.y / K); }
+          if (m > MAX) { const i = m === l0 ? 0 : m === l1 ? 1 : 2, p = t[i], q = t[(i + 1) % 3], r = t[(i + 2) % 3], h = new THREE.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2); if (flat && m < 70 && lies(t)) { put(t); continue; } todo.push([p, h, r], [h, q, r]); continue; }
+          put(t);
         }
       }
       // the kerb's face, all the way round the outside
@@ -504,7 +525,7 @@ export class City {
 
   _paint() {
     const Y = this.Y, chunks = new Map(), o = {}, q = {};
-    const WHITE = [0.82, 0.82, 0.78], YELLOW = [0.85, 0.6, 0.06], STEEL = [0.5, 0.5, 0.52], BED = [0.2, 0.2, 0.2];
+    const WHITE = [0.82, 0.82, 0.78], YELLOW = this.data.white ? WHITE : [0.85, 0.6, 0.06], STEEL = [0.5, 0.5, 0.52], BED = [0.2, 0.2, 0.2];
     const quad = (a, b, c, d, col, dy) => {
       const k = KEY(Math.floor(a.x / 512), Math.floor(a.z / 512)); let B = chunks.get(k); if (!B) chunks.set(k, B = { p: [], c: [] });
       for (const v of [a, b, c, a, c, d]) { B.p.push(v.x, Y(v.x, v.z) + dy, v.z); B.c.push(col[0], col[1], col[2]); }
@@ -533,7 +554,7 @@ export class City {
       const park = w >= 12.5 ? 2.4 : 0, lw = Math.max(2.8, Math.min(3.6, (w - park * 2) / Math.max(1, st.l)));
       if (st.o) { for (let k = 1; k < st.l; k++) dashes(L, m0, m1, (k - st.l / 2) * lw, WHITE); }
       else {
-        band(L, m0, m1, -0.14, 0.06, YELLOW); band(L, m0, m1, 0.14, 0.06, YELLOW);
+        if (this.data.white) { if (st.l > 2) band(L, m0, m1, 0, 0.07, WHITE); else dashes(L, m0, m1, 0, WHITE); } else { band(L, m0, m1, -0.14, 0.06, YELLOW); band(L, m0, m1, 0.14, 0.06, YELLOW); }
         for (let k = 1; k < Math.floor(st.l / 2); k++) { dashes(L, m0, m1, k * lw, WHITE); dashes(L, m0, m1, -k * lw, WHITE); }
       }
       if (park) { band(L, m0, m1, w / 2 - park, 0.05, WHITE); band(L, m0, m1, -w / 2 + park, 0.05, WHITE); }
@@ -555,7 +576,7 @@ export class City {
     const Y = this.Y, T = this.data.trees, cells = new Map(), soft = this.data.soft ? this.data.soft.trees : undefined;      // from `soft` on they stand on the walked route: drawn, not solid
     for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 192), Math.floor(z / 192)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, soft === undefined || i / 2 < soft ? 1 : 0); }
     // the trail's leafy trees: three shapes, a full one near the rig and a plain one further off
-    const K = cityTrees(this.time = { value: 0 }, this.low, this.data.made ? LEAVES_OF.la : this.data.skyline ? LEAVES_OF.ny : null); this.mats.push(K.mat, K.depth); this.geos.push(...K.near, ...K.far); this.groves = [];
+    const K = cityTrees(this.time = { value: 0 }, this.low, this.data.made ? LEAVES_OF.la : this.data.rows ? LEAVES_OF.paris : this.data.skyline ? LEAVES_OF.ny : null); this.mats.push(K.mat, K.depth); this.geos.push(...K.near, ...K.far); this.groves = [];
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     for (const c of cells.values()) {
       const n = c.length / 3, by = [[], [], []]; let sx = 0, sz = 0;

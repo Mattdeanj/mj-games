@@ -4,6 +4,8 @@
 // A circuit through a town (Monaco) also has: rail (how far outside the road's edge its barriers stand; 3.3 m if not
 // given), tunnel ([from, to] in metres along the lap), sea (the level of the water), pools (the map's swimming pools).
 export const TUNNEL_H = 5.6;      // road to ceiling, m
+import { madeLook, MADE } from "./made-high.js";
+import { POCKET } from "./quality.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { Street } from "./street.js";
 import { Speedway } from "./speedway.js";
@@ -159,7 +161,7 @@ export class Track {
     if (!this.tmat) {
       const conc = canvas(128, 128, x => { let sd = 5; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; x.fillStyle = "#7c7b76"; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 700; i++) { const v = 100 + R() * 50 | 0; x.fillStyle = "rgba(" + v + "," + v + "," + (v - 4) + ",.3)"; x.fillRect(R() * 128, R() * 128, 2 + R() * 5, 1 + R() * 3); } x.fillStyle = "rgba(40,40,40,.35)"; x.fillRect(0, 0, 128, 3); x.fillRect(0, 0, 3, 128); });
       conc.wrapS = THREE.RepeatWrapping;
-      this.tmat = [new THREE.MeshStandardMaterial({ map: conc, roughness: 0.92, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: 0xffe9b8 })];
+      this.tmat = [new THREE.MeshStandardMaterial({ map: conc, roughness: 0.92, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: 0xffe9b8 })]; if (this.high && !POCKET) madeLook(this.tmat[0], { layer: MADE.concrete, much: 0.8 });
       this.mats.push(...this.tmat);
     }
     // a ring of eight points at each step: floor edge, wall top inside, and the outside of the box, both sides
@@ -218,7 +220,7 @@ export class Track {
       x.fillStyle = "#8d8a83"; x.fillRect(0, 0, 256, 10);
     });
     arch.wrapS = THREE.RepeatWrapping;
-    const mat = new THREE.MeshStandardMaterial({ map: arch, roughness: 0.95, side: THREE.DoubleSide }), cap = new THREE.MeshStandardMaterial({ color: 0x8a877f, roughness: 0.95 }); this.mats.push(mat, cap);
+    const mat = new THREE.MeshStandardMaterial({ map: arch, roughness: 0.95, side: THREE.DoubleSide }), cap = new THREE.MeshStandardMaterial({ color: 0x8a877f, roughness: 0.95 }); if (this.high && !POCKET) for (const m of [mat, cap]) madeLook(m, { layer: MADE.concrete, much: 0.8 }); this.mats.push(mat, cap);
     const add = (pos, uv, idx, m) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const me = new THREE.Mesh(g, m); me.receiveShadow = true; this.group.add(me); };
     for (const sp of list) for (const sd of [-1, 1]) {
       const ft = sd < 0 ? sp.l : sp.r, m = ft.length; let deep = 0; for (let k = 0; k < m; k++) deep = Math.max(deep, Y(sp.i + k) - ft[k] / 100);

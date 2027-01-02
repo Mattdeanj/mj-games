@@ -22,6 +22,9 @@ const TOWN = L(152, 148, 140);      // a town's pavements and squares (a circuit
 // Ground colours by landscape (sRGB bytes): dirt, rock, sand, mud, snow, grass, gravel, creek bed
 // How much of the far country is under trees, by the kind of country (what the trail's own trees would add up to from a distance).
 export const isTrail = m => /^t[0-9]+$/.test(m.id) || m.biome === "jungle";      // the real trails wear the photographed ground; so does the jungle road
+// On High every other place wears it too: the pits and arenas, the circuits, the mountain roads, the park. Not open dunes (sand
+// with its own ripples) or a town's ground (asphalt and concrete).
+export const photoGround = (m, full) => isTrail(m) || m.biome === "polar" || (!!full && !m.dunes && !m.city && !(m.paved && (m.paved.street || m.paved.flush)));
 const TREE_COVER = { boreal: 0.92, jungle: 1, forest: 0.95, pine: 0.8, alpine: 0.75, sierra: 0.65, prairie: 0.3, desert: 0.14, slickrock: 0.1 };
 export const PALETTES = {
   slickrock: { cls: [L(168, 116, 86), L(226, 176, 142), L(214, 152, 108), L(84, 56, 40), L(240, 242, 248), L(138, 132, 84), L(180, 140, 112), L(120, 92, 70), L(54, 55, 58)], far: L(196, 138, 104), cliff: L(190, 124, 92), veg: L(96, 104, 62), tint: 0.5, band: 1.0 },
@@ -65,7 +68,7 @@ function trailMargins(g, w, tile, n, step) {
   const ox = tile.tx*w.NS, oz = tile.tz*w.NS, {px,pz} = w;
   const attr = new Int8Array(g.attributes.position.count*3);
   for (let i=0;i<attr.length;i+=3) attr[i]=127;
-  if (step <= 2) {
+  if (step <= 2 && (isTrail(w.meta) || w.meta.biome === "polar")) {      // (wheel lanes: only where the line is a trail, not an arena's floor or a race track's)
     const dist = new Float32Array(n*n).fill(16);
     for (let k=1;k<px.length;k++) {
       const x=px[k-1]-ox, z=pz[k-1]-oz, dx=px[k]-px[k-1], dz=pz[k]-pz[k-1];
@@ -241,10 +244,13 @@ export class TerrainView {
     this.full = full && photos; this.highOn = { value: 0 };      // High graphics: the sharper photos and the traced ground (js/ground-high.js)
     this.bare = bare;      // Low graphics: the plain ground (`_bareMaterial`), and fine ground only close to the rig
     this.scene = scene; this.world = world; this.meta = world.meta;
-    this.polar = this.meta.biome === "polar"; this.trailDetail = !bare && (isTrail(this.meta) || this.polar);
+    this.polar = this.meta.biome === "polar"; this.trailDetail = !bare && photoGround(this.meta, this.full);
     this.layer = this.trailDetail ? COVERAGE : MAT; this.classes = this.trailDetail ? CLASSES : KLS;
     this.pal = PALETTES[this.meta.dunes ? "dunes" : this.meta.look || this.meta.biome] || PALETTES.forest;
-    if (this.meta.clay) { const c = this.pal.cls.slice(); c[DIRT] = L(196, 152, 108); this.pal = { ...this.pal, cls: c, tint: 0 }; }      // the derby's pit: dry clay, not the arena's dark, damp floor
+    if (this.meta.clay) { const c = this.pal.cls.slice(); c[DIRT] = this.full ? L(142, 108, 82) : L(196, 152, 108); this.pal = { ...this.pal, cls: c, tint: 0 }; }      // the derby's pit: dry clay, not the arena's dark, damp floor
+    if (this.meta.rows) { const c = this.pal.cls.slice(); c[DIRT] = L(206, 190, 158); this.pal = { ...this.pal, cls: c, tint: 0.15 }; }      // Paris: the gardens are laid out in pale sand
+    // A city on High: the photographed asphalt is darker than the plain colour it is laid over, and a street came out coal black
+    if (this.full && this.meta.city) { const c = this.pal.cls.slice(); c[ASPHALT] = this.meta.rows ? L(102, 107, 116) : L(130, 129, 128); this.pal = { ...this.pal, cls: c }; }
     // A mountain road baked with a graded summer picture (`paved.summer`): the ground takes nearly all its hue and its
     // light and dark from that picture, so meadows, scree, rock ribs and old snow show as they lie, near and far.
     if (this.meta.paved && this.meta.paved.summer) { const c = this.pal.cls.slice(); c[GRASS] = L(112, 150, 64); c[ROCK] = L(150, 148, 142); c[DIRT] = L(120, 116, 86); this.pal = { ...this.pal, cls: c, tint: 0.92, direct: 0.85, cliff: L(104, 103, 100) }; }
@@ -299,7 +305,9 @@ export class TerrainView {
     if (near && this.meta.biome === "jungle") m.defines.RH_JUNGLE = 1;
     if (near) m.defines.RH_NEAR = 1; else m.defines.RH_SHADE_PIX = 1;
     if (near !== 1 && cover > 0) m.defines.RH_TREES = 1;
+    if (this.meta.rows) m.defines.RH_QUAY = 1;      // (a river between quay walls: the ground's slope down to its bed is not drawn, or it would stick out through the walls)
     m.onBeforeCompile = sh => {
+      if (m.defines.RH_QUAY) sh.fragmentShader = sh.fragmentShader.replace("void main() {", "void main() {\n{ vec3 rhQ = normalize(cross(dFdx(vWp), dFdy(vWp))); if (abs(rhQ.y) < 0.93) discard; }");
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
       shadeUniforms(sh.uniforms); sh.uniforms.uRain = L.rain; sh.uniforms.uSnow = L.snow; sh.uniforms.uRig = L.rig; sh.uniforms.uRigBox = L.rigBox;
       sh.uniforms.uVeg = { value: new THREE.Vector4(this.pal.veg[0], this.pal.veg[1], this.pal.veg[2], cover) };
@@ -372,7 +380,9 @@ export class TerrainView {
     if (near === 1 && m.defines.RH_TRAIL) m.defines.RH_BANK = 1;
     if (near && cover >= 0.6) m.defines.RH_WOODS = 1; if (near && this.meta.biome === "jungle") m.defines.RH_JUNGLE = 1;
     if (this.meta.dunes) m.defines.RH_DUNES = 1;
+    if (this.meta.rows) m.defines.RH_QUAY = 1;      // (a river between quay walls: the ground's slope down to its bed is not drawn, or it would stick out through the walls)
     m.onBeforeCompile = sh => {
+      if (m.defines.RH_QUAY) sh.fragmentShader = sh.fragmentShader.replace("void main() {", "void main() {\n{ vec3 rhQ = normalize(cross(dFdx(vWp), dFdy(vWp))); if (abs(rhQ.y) < 0.93) discard; }");
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
       if (m.defines.RH_DUFF) sh.uniforms.uDuff={value:this.duff};
       if (m.defines.RH_TRAIL) sh.uniforms.uSoil = { value: [ROCK,ROCK,DIRT,GRAVEL,GRASS,SAND,MUD,SNOW].map(i => new THREE.Vector3(...this.pal.cls[i])) };
@@ -779,7 +789,7 @@ export class TerrainView {
     const p = this.pal, T = this.town;
     // in a town everything that is not the road itself is paved pale: the near ground off the tread, and the coarse ground round it
     const c = T && (cls === ASPHALT ? tread < 0.5 : coarse && cls === DIRT && (x - T[0]) ** 2 + (z - T[1]) ** 2 < T[2]) ? TOWN : p.cls[cls];
-    let r = c[0], g = c[1], b = c[2];
+    let r = c[0], g = c[1], b = c[2]; if (cls === DIRT && this.meta.rows && !this.meta.rows.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3])) { r = TOWN[0] * 0.55; g = TOWN[1] * 0.55; b = TOWN[2] * 0.55; }      // (past the barriers: streets, and not garden sand)
     if (cls !== MUD && cls !== SNOW && cls !== BED && cls !== ICE && !(cls === ASPHALT && this.meta.look === "airfield") && this._sat(x, z)) {
       const t = this._tint, m = this.cmean, k = p.tint * (cls === GRAVEL ? 0.5 : 1);
       if (p.direct && cls !== ASPHALT) { const q = p.direct * (cls === GRAVEL ? 0.45 : 1); r += (t[0] - r) * q; g += (t[1] - g) * q; b += (t[2] - b) * q; } else {

@@ -23,6 +23,7 @@ import { Grime } from "./grime.js";
 import { inPieces, letDown, shaders } from "./ready.js";
 import { gridSet } from "./grid-set.js";
 import { yardSet } from "./yard-set.js";
+import { POCKET } from "./quality.js";
 import { hideoutSet } from "./hideout-set.js";
 import { beat, settle } from "./co-stars.js";
 
@@ -36,7 +37,7 @@ export class EventView {
   // host: what the canvas fills. place: "race" or "derby". clear(): the part of it the keys leave free, [left, top, width, height].
   // onmarks(): after each picture, with what `marks` names where it is. ontap(x, y): a tap on the picture. Throws where there is no WebGL.
   constructor(host, place, { quality = "medium", clear, onmarks, ontap, loot } = {}) {
-    this.loot = loot; this.host = host; this.place = place; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear; this.onmarks = onmarks || (() => {}); this.ontap = ontap || (() => {});
+    this.loot = loot; this.host = host; this.place = place; this.lite = quality === "low"; this.high = quality === "high" && !POCKET; this.cap = quality === "low" ? 1 : 2; this.clear = clear; this.onmarks = onmarks || (() => {}); this.ontap = ontap || (() => {});
     const r = this.renderer = borrow("camp-live"), c = this.canvas = r.domElement; c.className = "camp-live"; c.setAttribute("role", "img"); c.setAttribute("aria-label", place === "race" ? "Your rig on the starting grid" : place === "heist" ? "Your rig in the hideout" : "Your rig in the scrapyard");
     r.debug.checkShaderErrors = false; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400); this.others = []; this.turn = this.tilt = this.sway = this.t = this.idle = 0; this.dirty = this.shade = true; this._v = V(0, 0, 0);

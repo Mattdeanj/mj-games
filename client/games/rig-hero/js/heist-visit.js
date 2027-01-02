@@ -3,6 +3,7 @@
 // and keeps what is on the glass: a tap is the next camera, a finger drags the view round, and a key goes back to the street and in again.
 // Nothing stops for it. The bar with the radar, the pedals and the keys stay where they are, and the gas takes you straight back to the rig.
 import { Inside, ROOM_NAMES, hasRoom } from "./heist-inside.js";
+import { POCKET } from "./quality.js";
 import { bigOf } from "./heist-big.js";
 import { loadFigure } from "./driver.js";
 import { Hands } from "./heist-hands.js";
@@ -15,7 +16,7 @@ export class Visit {
   // The room is made while the city loads, and its shaders with it, so that going in is not a stop.
   async make() {
     const h = this.h, g = this.g, c = h.chase; if (!hasRoom(this.job)) return; const figure = await loadFigure().catch(() => null); if (!figure || this.gone || h.chase !== c) return;
-    const room = new Inside({ job: this.job, big: c.big && bigOf(c.big.city), props: h.props, figure, crew: c.crew, night: (g.city.night || 0) > 0.4, env: g.scene.environment, low: h.low }); try { await g.app.renderer.compileAsync(room.scene, room.cam); } catch (e) { /* then the first look makes them */ } if (this.gone) room.dispose(); else this.room = room;
+    const room = new Inside({ job: this.job, big: c.big && bigOf(c.big.city), props: h.props, figure, crew: c.crew, night: (g.city.night || 0) > 0.4, env: g.scene.environment, low: h.low, high: g.settings.quality === "high" && !POCKET }); try { await g.app.renderer.compileAsync(room.scene, room.cam); } catch (e) { /* then the first look makes them */ } if (this.gone) room.dispose(); else this.room = room;
   }
   // What is being emptied at this moment, if it is done indoors
   _pile() { const c = this.h.chase, J = c.job; if (c.over || c.shadow && !c.inside || this.h.riding) return null; if (J.id === "prison") return J.left > 0 && Math.hypot(this.g.veh.p[0] - J.bx, this.g.veh.p[2] - J.bz) < 17 && !J.lit ? J : null; const s = J.at; return s && !s.extra && (s.left > 0 || s === this.last) && (J.id !== "truck" || J.open) ? s : null; }
