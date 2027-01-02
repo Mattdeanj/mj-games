@@ -6,6 +6,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { Figure, HELD, SEATS, SIDES, fit, loadFigure, rim } from "./driver.js";
 import { BIND, ELBOW, KNEE, LEN } from "./driver-pose.js";
+import { who } from "./character.js";
 
 const ALONE = ["cherry-bomb", "hitch"];      // the living cars have nobody in them, so they mend themselves
 const HIP = 0.97, KNEEL = 0.53, ANKLE = 0.095, GAP = 0.42, GRIP = 0.055;      // hips above the ground standing and on one knee, an ankle above it, how far from the body to walk, half of what the hands hold, m
@@ -145,7 +146,7 @@ export class Mechanic extends Figure {
 
 // Called once a frame by the game. The figure is fetched when there is first something to mend, and made on the first repair.
 export function mend(game, dt) {
-  const fix = game.harm && game.harm.fix, veh = game.veh; if (!game.harm || ALONE.includes(veh.rig.id)) return;
+  const fix = game.harm && game.harm.fix, veh = game.veh; if (!game.harm || ALONE.includes(veh.rig.id) || who(veh.rig)) return;      // (nor has anybody alive a mechanic: js/harm.js has them lie down)
   if (!game.mechanic) { if (!game._mechanicP) game._mechanicP = loadFigure().then(m => { if (m && !game.gone) game.mechanic = new Mechanic(game, m); else if (!m) game._mechanicP = null; }); return; }
   game.mechanic.sync(fix, veh, dt);
   const seated = game.model.root.getObjectByName("Driver"); if (seated) seated.visible = !game.mechanic.on;

@@ -2,7 +2,7 @@
 // round the menus without a touch, the button prompts on the keys, and the Controller sheet (feel, live test, layout).
 // Reading the controller itself, and the pedal and steering feel, are in gamepad.js.
 import * as THREE from "../vendor/three.module.min.js";
-import { Pads, ACTIONS, DEFAULT_MAP, nameOf, labelsFor, spoken } from "./gamepad.js";
+import { Pads, ACTIONS, DEFAULT_MAP, nameOf, labelsFor, spoken, KID_KEYS } from "./gamepad.js";
 import { Teach, PRESET, SLOTS } from "./rim.js";
 import { layout } from "./pad-map.js";
 
@@ -16,7 +16,7 @@ export class PadUI {
     this.app = app; const pads = this.pads = new Pads(app.settings); app.input.pads = pads;
     this.wheel = null; this.rep = { dir: "", t: 0 }; this.on = false; this._tagKey = ""; this.learn = null; this.sheetOpen = false;
     this.toast = el("div", "pad-toast"); this.toast.setAttribute("role", "status"); document.body.append(this.toast);
-    pads.onchange = what => { if (what === "on") this._wake(), this.say(nameOf(pads) + " connected. " + (pads.kid ? "Hold " + labelsFor(pads.type)[9] + " for the menu." : "Pause for the layout.")); else if (!pads.connected) { if (app.seat && app.seat.keys) return; if (!app.seat) { this.say("Controller disconnected."); this._mode(false); } const g = app.game; if (g && this._driving() && !g.done) g.togglePause(); } };
+    pads.onchange = what => { if (what === "on") this._wake(), this.say(nameOf(pads) + " connected. " + (pads.kid ? labelsFor(pads.type)[9] + " for the menu." : "Pause for the layout.")); else if (!pads.connected) { if (app.seat && app.seat.keys) return; if (!app.seat) { this.say("Controller disconnected."); this._mode(false); } const g = app.game; if (g && this._driving() && !g.done) g.togglePause(); } };
     // a touch or a key hands the screen back to the touch controls
     addEventListener("pointerdown", e => { if (e.pointerType === "touch" && e.isTrusted) this._mode(false); }, { capture: true, passive: true });
     addEventListener("keydown", e => { if (e.isTrusted) this._mode(false); }, { capture: true, passive: true });
@@ -41,7 +41,7 @@ export class PadUI {
     const driving = this._driving();
     if (this.teach) this._taught(dt); else if (this.learn) { if (edges.length) this._learned(edges[0]); }
     else if (this.wheel) this._wheelFrame(edges, driving);
-    else if (driving) { for (const i of edges) this._drive(p.actionOf(i)); }
+    else if (driving) { for (const i of edges) this._drive(p.kid ? KID_KEYS.menu.includes(i) ? "pause" : null : p.actionOf(i)); }
     else this._menu(edges, dt);
     this._holds(driving);
     if (!driving || this.app.game.done) { p.quiet(); if (p.force && p.force.state !== "find") p.force.rest(); }
@@ -83,7 +83,7 @@ export class PadUI {
   // ---------------------------------------------------------------- driving
   _drive(action) {
     const g = this.app.game; if (!action || g.done) return;
-    if (g.kid) return;      // Kid controls read the controller themselves (kid-ui.js), and no button does anything else
+    if (g.kid && action !== "pause") return;      // Kid controls read the rest of the controller themselves (kid-ui.js)
     if (action === "pause") return g.togglePause(); if (action === "rig") return this._openWheel();
     if (action === "handbrake" && g.aim) return this._aimAhead();
     const job = layout(g)[action];      // what this button is for on this rig (js/pad-map.js)
@@ -235,7 +235,7 @@ export class PadUI {
     const p = this.pads, out = [], L = a => p.label(a);
     if (p.kid) {
       const N = labelsFor(p.type), k = this.app.game && this.app.game.kid, all = l => l.map(i => N[i]).join("  "); out.push(["Either stick, or \u2190 \u2192", "Steer"], [all(k ? k.goes : [0, 6, 7]), "Go"]); if (k && k.flies) out.push([N[3], "Hold to fly, let go to float down"]);
-      if (k) k.moves.forEach((m, i) => { if (k.on[i].length) out.push([all(k.on[i]), m.word]); }); if (!k || k.keys.horn && k.toots.length) out.push([all(k ? k.toots : [1, 2, 4, 5]), "Horn"]); out.push(["Hold " + N[9], "This menu"]); return out;
+      if (k) k.moves.forEach((m, i) => { if (k.on[i].length) out.push([all(k.on[i]), m.word]); }); if (!k || k.keys.horn && k.toots.length) out.push([all(k ? k.toots : [1, 2, 4, 5]), "Horn"]); out.push([N[9], "This menu"]); return out;
     }
     // what the sticks and the pedals do, then every button as it is on this rig (js/pad-map.js)
     if (p.rim) return this._rimRows();

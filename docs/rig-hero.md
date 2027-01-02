@@ -97,6 +97,7 @@ node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, k
 node client/games/rig-hero/tests/kid.mjs             # Kid controls: four "children" drive trails and roads ("Kid controls check passed."; LONG=1 drives them end to end)
 node client/games/rig-hero/tests/kid-fly.mjs         # Kid controls in the air ("Kid flying check passed.")
 node client/games/rig-hero/tests/kid-pad.mjs         # Kid controls with a controller ("Kid controller check passed.")
+node client/games/rig-hero/tests/kid-water.mjs       # Kid controls in the water, and one press of a controller's menu button to pause ("Kid water check passed.")
 node client/games/rig-hero/tests/kid-moves.mjs       # Kid controls: a button for each thing each rig can do, Kestrel, a controller ("Kid moves check passed."; a name runs part)
 node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the browser: switch, screen, touches, flip, stuck, places, race ("Kid screen check passed.")
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
@@ -213,12 +214,19 @@ A switch in Settings, off by default. Off, `g.kid` is null and nothing of it run
   35 mph. The higher it is the further it may wander (28 m at most); it climbs over ground, trees and walls in front, comes
   home as it sinks and is set down over the trail. The put-back and the push do not run in the air; held still there for
   14 s it is put back. On keys, Page Up is Fly.
+- **Water** (owner, 2027-01-02: "allow you to go into the water"). In the places with no trail (the Playground, Lost Basin, the
+  Kingdom, the town) a child who steers at water or holds Go goes in (`KidHelp._wet`, `_clear`); with nobody steering it keeps out.
+  Animals swim as they do for a grown-up. Anything else is held up at about its belt, rides level, paddles along at 5 mph (10 with Go)
+  and turns with the wheel (`_paddle`), and no engine drowns. This is the help's doing: for a grown-up a car stalls in deep
+  water as before. Stuck in there, it is set down on the bank it went in from. A rig that flies may come down on the water.
+  Trails are as they were: the crossings on the line, and no lake beside it. Check: `tests/kid-water.mjs`.
 - **Controller** (owner, 2026-12-27: "you need to create kid controls for a controller"). A layout of its own (`kidPad` in
   `js/gamepad.js`, whatever the grown-up's layout is): either stick or the D-pad steers, either trigger or the lower button is Go, the
   top button flies, the other face buttons and the bumpers are the horn. A rig with moves has them on those, in order: B, X, right
   bumper, left bumper, top button, D-pad (`PAD` in `kid-ui.js`); the spare ones are the horn, or the first move. Kestrel: either trigger
   swings, X punches, B webs, and the lower button alone is Go. On a keyboard the moves are 1 to 9. No brake, no camera. The
-  menu is Options, Menu or + held for 1.2 s (`KID_HOLD`). The screen's controls wear the pad's own signs and light up as they are
+  menu is one press of Options, Menu or +, as for a grown-up (owner, 2027-01-02; it had to be held 1.2 s), wherever the grown-up's layout
+  has pause; a second press drives on. The screen's controls wear the pad's own signs and light up as they are
   pressed. It is a flag on that player's `Pads` (`pads.kid`, set by `Kid`), so in split screen one player can have it and the
   other not.
 - **Button sizes.** On a phone on its side Go is 72 px (owner: "way too massive ... when you turn the phone sideways").
@@ -252,7 +260,10 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
 - **High is open** since 2026-12-28 (`HIGH_READY` in `js/quality.js`), on the owner's word and before anyone had measured it on a gaming chip. Nobody is moved to it: it has to be picked, on any device. Its files (`textures/high/`, 33 MB) are fetched only then.
 - **Older saves** (`settle`, once, marked `look: 2`): High becomes Medium with the sharpness it had settled at. Medium becomes the new Medium, except on a device whose picture was already down to about its smallest, on a tablet, and for split screen on a computer's small chip: the new Medium draws about twice the old one, so those go to Low.
 - **New players** start on Medium; a tablet (touch, short side 700 or more) on Low.
-- **Graphics chip.** On a computer, Settings names the chip the game runs on, and says how to change it when it is the small one in the processor. Chrome on Windows does not let a page choose (Chrome's own docs: it uses the adapter its other work is on, usually the integrated one).
+- **Graphics chip.** On a computer, Settings names the chip the game runs on, and says how to change it when it is the small one in the processor. Chrome on Windows does not let a page choose (Chrome's own docs: it uses the adapter its other work is on, usually the integrated one). The game also says so once when it opens on Windows on a small chip (`_smallChip`), and Settings says what it is open in (`shellOf`).
+- **Installed from the browser** ("Install Rig Hero" in Chrome or Edge), the game runs in the same browser program as a tab: same chip, same settings, nothing faster. The owner, 2027-01-01, found the installed one slower than the tab. Not reproduced: in an app window (`--app`) the menu loads as in a tab. Chrome's `force-high-performance-gpu` flag is being retired (Chromium 570641499), so the steps use Windows' own Graphics page.
+- **A computer's first time** (`startOn` in `js/quality.js`): an older built-in chip, or none, starts on Low; the rest on Medium. What a player picked is never changed (owner, 2027-01-01: a friend's computer has no gaming card).
+- **The Windows app** (`desktop/rig-hero/`, the owner's pick on 2027-01-01): Electron, a window on the live site, so always the newest game; offline through the site's own worker. Being a program of its own, it can ask Windows for the fastest chip the computer has: it writes the note Windows Settings' Graphics page writes (`GpuPreference=2`) before its drawing process starts, names no card, and leaves a choice made by hand alone. It is not signed, so Windows warns the first time. Its saves are its own, apart from Chrome's. The page sees `window.rigHeroApp` (`version`, `chips`: how many chips the computer has, 0 not known). `.github/workflows/rig-hero-windows.yml` builds the installer and runs `test.mjs` on a Windows machine that has no graphics card. **Not yet tried on a two-chip laptop.**
 - **High, step 1: light** (target: an RTX 4060 laptop, 2880 x 1800).
   - `js/sun-cascade.js`: three sun shadow pictures, 60, 240 and 960 m across, each 4096. The second and third belong to lights that shine nothing; the shared lighting code (`THREE.ShaderChunk`) reads the finest picture that holds a spot when there are exactly three shadow-casting suns, and is unchanged otherwise. The wide two are drawn every second and fifth frame and move by whole dots, so edges do not crawl. Far trees throw shadows and plants receive them. A new shadow-casting directional light in a scene would break the count of three.
   - `js/ao.js`: shade where things meet, at half size, in place of Medium's crease shading.
@@ -6162,6 +6173,17 @@ Four rigs that are alive: `t-rex`, `utahraptor`, `hippo`, `crocodile`, under Her
 - **Online.** A friend's animal is told by which move it is doing; each game plays the move itself (`Hunt.before` steps it) and throws its own rig when it is hit. Damage is told by whoever did it.
 - **Not done:** wild ones that chase you; anyone driving them on a real phone.
 
+### Somebody, not a car (`js/nose.js`, `js/beast-life.js`, `js/character.js`, `js/vitals.js`; owner, 2027-01-01: "their controls and animations and weapons feel a little bit more natural", "the T-Rex kind of sounds like a car when it's going", "It should feel like you're playing a dinosaur in a dinosaur game")
+For every animal, both riders, and the Coppersmith on its feet.
+- **Going where the stick points.** `nose()` turns the stick into a heading: it walks nose first, slows for a tight turn and wheels round when the stick is pulled back, always the one way. `turn`, `ease` and
+  `wheel` in the `gait` of a row in `js/rigs.js` say how fast, how soon and how much it slows. `Game._nosed()` decides; the robot steps sideways again while it fights. The walker, Kid controls, computers and friends' rigs go as before.
+- **Moves.** `Beast.press(id)` is the driver's key: a press up to `KEEP` s early is kept and done as soon as it can be. The first key held repeats. `square()` turns the body to the prey while a move winds up. No damage or wait was changed.
+- **Life.** `Life.pose()` is added to whatever pose it is in: rise and fall with the steps, a jar at each footfall, leaning, nose down to run and chest up to stop, a start when hit, a limp when badly hurt, idles (`KIND`), and lying down while it is mended (`tool.rest`).
+- **Sound.** `quiet` and `onFoot` in `js/audio.js`: no engine for what is alive, no tires for anything on feet. Footsteps are `paw()` in `js/beast-sound.js`, by weight and ground; the walker and the robot keep the steel `step()`.
+- **Dash.** `Vitals` takes over the gauges' box: heart, what it is doing, speed, footprints for pace, and who is nearest and which way (or how long a roar or a charge lasts).
+- **Damage.** `tell(rig, text)` gives the car words as they are said of this one, and `figure(rig)` its picture. New words about damage need a line in `WORDS`. Nobody gets out with a spanner. Rules and times are the same.
+- **Checks.** `tests/nose.mjs`, `tests/beast-steps.mjs` (rendered sound, not listened to), `tests/character.mjs`; film strips with `tools/rig-hero/beast-strobe.mjs <out> <rig|robot> <walk,run,turn,stop,rest,move>`.
+
 ### The giants (`tamarack`, `undertow`; owner, 2027-01-01: "I'd like you to build a King Kong and a Godzilla")
 Two giant monsters of our own, built on the animals. They are not the film characters: keep the names, shapes, colors, voices and details original (no black gorilla, no upright grey reptile with back plates, no film roar).
 - **Tamarack**, a golden mountain ape with slate skin and slabs of granite grown into its back: 29 ft, 44 tons, walks on its knuckles. Swing (F), Throw (R), Pound (B, everybody near), Leap (G, the landing shakes them).
@@ -6217,7 +6239,13 @@ The princess's home: a round green valley 560 m across with a castle on an islan
 - **Who lives there** (`KINDS` added to `js/critters.js`'s `Herd`): townsfolk who look at you, step out of any rig's way and go back to where they were; a crowd at the joust that jumps about when you win; deer that bolt from speed and let a slow walker come close; swans.
 - **Magic:** eight fallen stars to find (`kingStars` in the save) and fireworks when the last is found; three times round the fairy ring lifts you; the castle at night.
 - **Weight:** 1.0 MB of ground, no pictures but its card. On Medium it draws fewer triangles and calls than Lost Basin from the same kind of view.
-- **Check:** `node tests/kingdom.mjs` (parts can be named and run side by side).
+- **Inside the castle** (`js/kingdom-inside.js`; owner, 2027-01-01: "my daughter is very disappointed that you can't actually go inside the castle, so please fix that", and of the rooms "Probably all those ... maybe you have a really tall tower off in the woods somewhere"). The keep is hollow: throne room in the middle, ballroom west, feast east, a stair (its own door from the yard, and one from the feast) up to the princess's bedroom and out on the roof. Doors open as somebody comes near.
+  Riding up to the throne makes the court bow, riding round the ballroom starts the waltz (`Music`, written here), and her own room, the throne, the waltz and the tower are four more goals (17 in all).
+- **The Nightingale Tower** stands alone in the wood in the south-west: a ramp five times round the inside, 35 m up, a bird that sings, and a balcony. Ride off it and the wind carries her down (`FALL`); nobody is hurt.
+- **Floors over floors.** The ground is one height to a spot, so `Floors` is set as `world.props` and answers with the highest floor that whoever is nearest could step onto (`STEP`, 0.9 m). Set `floors.force` while placing somebody upstairs. A wall box has a foot (`b[8]`, `wall(..., foot)`) so that one upstairs does not stop anybody below. `Kingdom.over` keeps the camera under the ceiling and the arches.
+  `w._bare` is the ground without the floors: the cobbles use it.
+- **Kid controls in there.** `Kingdom.tight(x, z)` says where there are rooms and doors: the help looks only a few steps ahead and goes gently, somebody on legs turns on the spot at a wall, and nosing at a wall does not count as stuck.
+- **Check:** `node tests/kingdom.mjs` (parts can be named and run side by side; `inside` rides the princess through all of it, `KID=only` with Kid controls).
 - **Not done:** people, deer, fences, knights and the dragon are each player's own, not shared online; Kid controls have no button of their own for the jump there; the sounds were not listened to; not tried on a real phone.
 
 ## The riders (`js/rider-data.js`, `js/rider-pose.js`; owner, 2027-01-01: "I want you to build to horseback riders. 1 a princess and 1 a cowboy.")

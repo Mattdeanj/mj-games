@@ -5,6 +5,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { BEASTS } from "./beast-data.js";
 import { hideOf } from "./beast-skin.js";
 import { rider } from "./rider-pose.js";
+import { Life, both } from "./beast-life.js";
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q4 = () => new THREE.Quaternion(), clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
 const per = (x, k) => Array.isArray(x) ? x[k] : x;      // (one number for every leg, or one for the front pair and one for the hind)
@@ -41,6 +42,7 @@ export function buildBeast(rig, veh, scene) {
   // What it carries from one frame to the next
   const S = { t: 0, lift: 0, placed: false, g: [], turn: [], lastYaw: 0, look: 0, tip: 0, open: M.jaw, blink: 0, next: 2, tailUp: 0, noseUp: 0, run: 0, low: 0, hurt: 0, sway: 0, wet: 0, sp: 0, sw: 0 }; let previous = veh.time || 0, clock = 0;
   const n = B.spine.length, nt = B.tail.length; for (let i = 0; i <= nt + 1; i++) { S.g.push(0); S.turn.push(0); }
+  const life = new Life(veh, B, CALM);
   const toBody = (v, x, y, z) => v.set(x - body.position.x, y - body.position.y, z - body.position.z).applyQuaternion(bi).sub(hide.position);
 
   function sync(input) {
@@ -56,12 +58,13 @@ export function buildBeast(rig, veh, scene) {
     const a = T && T.act, c = a ? T.pose(a) : null; let P = c || NONE; const breath = Math.sin(clock * (1.3 + 2.2 * S.run)) * (CALM ? 0.3 : 1), down = veh.m[4] < 0.45 || F.lying, dead = !!(T && T.out), still = (1 - go) * (dead ? 0 : 1);
     const air = A.reduce((s, f) => s + (f.on ? 0 : Math.sin(Math.PI * f.sw) * f.side), 0) / Math.max(1, A.length / 2); S.sway += (air * go - S.sway) * k(12);
 
+    P = both(P, life.pose({ dt, u, sp, go, run: S.run, gal: F.gal || 0, dead, down, hurt: T && T.hurt || 0, act: a, at: a ? T.t / a.T : 0, n: T ? T.n : 0, busy: !!(T && T.aim && T.aim[3]), rest: !!(T && T.rest) }), M.jaw);      // (its weight, a start when it is hit, and what it does when there is nothing to do)
     hide.position.set(0, -cg, B.at); hide.quaternion.identity(); S.sw += ((F.swims && M.swim ? 1 : P.tuck2 || 0) - S.sw) * k(P.tuck2 ? 14 : 4); const W = M.swim, beat = W && F.swims ? S.sw * (0.3 + 0.7 * go) * W.tail * 0.11 : 0;
 
     // a gallop: the whole of it rocks, forehand up as the hind feet come under it and down as the front ones take the weight, and the back folds between
     const gal = F.gal || 0, rock = a => gal ? gal * Math.cos(2 * Math.PI * ((F.ph || 0) - a)) : 0, rP = 0.075 * rock(0.94), bow = 0.1 * rock(0.68), rY = 0.035 * rock(0.68); if (gal) { P = { ...P, pitch: (P.pitch || 0) + rP, y: (P.y || 0) + rY, neck: (P.neck || 0) - rP * 1.9, head: (P.head || 0) + rP * 0.3 }; }
     // ---- the hips, and the back forward from them
-    const pelvis = O.pelvis, g0 = S.g[0], tn = S.turn[0]; pelvis.position.copy(rest.pelvis); pelvis.position.x -= M.sway * S.sway; pelvis.position.y += (P.y || 0) + M.breath * 0.4 * breath * still - 0.02 * go; const lay = W && W.lay ? W.lay * S.sw : 0; euler(pelvis.quaternion, (P.pitch || 0) + M.lean * S.run - lay, M.hipYaw * g0 + (P.hip || 0), M.hipRoll * S.sway); if (gal) pelvis.quaternion.multiply(euler(q3, -bow, 0));
+    const pelvis = O.pelvis, g0 = S.g[0], tn = S.turn[0]; pelvis.position.copy(rest.pelvis); pelvis.position.x -= M.sway * S.sway; pelvis.position.y += (P.y || 0) + M.breath * 0.4 * breath * still - 0.02 * go; const lay = W && W.lay ? W.lay * S.sw : 0; euler(pelvis.quaternion, (P.pitch || 0) + M.lean * S.run - lay, M.hipYaw * g0 + (P.hip || 0), M.hipRoll * S.sway + (P.bank || 0)); if (gal) pelvis.quaternion.multiply(euler(q3, -bow, 0));
     const seen = T ? T.yaw : 0, lookY = clamp(seen + M.into * tn * (1 - still) + (still ? 0.1 * Math.sin(clock * 0.41) * Math.sin(clock * 0.23) * (T && T.busy ? 0 : 1) : 0), -M.neck, M.neck) * (dead ? 0.3 : 1) + (P.yaw || 0), lookP = (T ? T.pitch : 0) + (P.head || 0); S.look += (lookY - S.look) * (c ? 1 - Math.exp(-22 * dt) : k(7)); S.tip += (lookP - S.tip) * k(c ? 24 : 6);
     // the ground ahead of its nose, and under its tail: both keep clear of it
     if (world) { const q = O.head.position; tmp.copy(q).addScaledVector(Z, -M.snout).add(hide.position).applyQuaternion(bq).add(body.position); const gap = world.height(tmp.x, tmp.z) + S.lift + M.clear - tmp.y; S.noseUp = clamp(S.noseUp + clamp(gap, -0.5, 0.5) * dt * 6, 0, 0.5) * (P.pitch < -0.1 ? 0.98 : 1); }

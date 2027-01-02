@@ -1,3 +1,4 @@
+const NO_TYRES = [];
 const SILENCE = "data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAPAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";      // half a second of silence, looped (see unlock)
 // Tyres, water, knocks and the running gear, all synthesised (no sound files). The engine: engine-sound.js.
 // Tyres are one loop of noise coloured per surface, plus two pitched parts: the hum of tread blocks on a hard road (its
@@ -7,6 +8,8 @@ const SILENCE = "data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 // coming back down there is a thump.
 import { EngineVoice } from "./engine-sound.js";
 import { MetalSound } from "./metal-sound.js";
+// What is alive has no engine to hear, and nothing on feet has tyres (the owner, 2027-01-01: "the T-Rex kind of sounds like a car when it's going"). Its steps, breath and voice: js/beast-sound.js; a hero's: js/sling-fx.js.
+const quiet = eng => !!(eng.beast || eng.mute), onFoot = rig => !!rig && !!(rig.beast || rig.bot || rig.slinger || rig.tracks && rig.tracks.legs);
 const DUCK = 0.4, HELD = 3;      // HELD: seconds the sound goes on by itself once the page draws no more frames
 export class Sound {
   // vol: how loud. pan: -1 to 1, which side it comes from; split screen turns each half down and sets it to its own side.
@@ -23,7 +26,7 @@ export class Sound {
   // eng: the rig's engine (engineOf in rigs.js). A different engine gets a new voice.
   start(eng) {
     eng = eng && eng.lay ? eng : { id: "plain", lay: eng ? "ev" : "i4", air: "na", fuel: "petrol", idle: 750, red: 6000 };
-    if (this.ctx) { if (this.engId !== eng.id && this.buf) { if (this.voice) this.voice.stop(); this.voice = new EngineVoice(this.ctx, this.master, this.buf, eng); this.engId = eng.id; this.ev = eng.lay === "ev"; } this.unlock(); return; }
+    if (this.ctx) { if (this.engId !== eng.id && this.buf) { if (this.voice) this.voice.stop(); this.voice = quiet(eng) ? null : new EngineVoice(this.ctx, this.master, this.buf, eng); this.engId = eng.id; this.ev = eng.lay === "ev"; } this.unlock(); return; }
     const ev = eng.lay === "ev";
     if (!this.on) return;
     const c = this.open(); if (!c) return;
@@ -67,7 +70,7 @@ export class Sound {
       this.gw = c.createOscillator(); this.gw.type = "triangle"; this.gwg = c.createGain(); this.gwg.gain.value = 0; this.gw.connect(this.gwg); this.gwg.connect(this.master); this.gw.start();
       this.prevW = [0, 0, 0, 0]; this.wetT = [0, 0, 0, 0]; this.pingT = c.currentTime; this.prevC = [0, 0, 0, 0]; this.knockT = 0; this.crunch = 0;
       n.start();
-      this.buf = buf; this.ev = ev; this.voice = new EngineVoice(c, this.master, buf, eng); this.engId = eng.id;
+      this.buf = buf; this.ev = ev; this.voice = quiet(eng) ? null : new EngineVoice(c, this.master, buf, eng); this.engId = eng.id;
       if (this.away) this.leave();      // (a trail that finished loading with nobody here)
       this.metal = new MetalSound(c, this.master);      // the body on the rock, beside the engine, never through it
     } catch (e) { this.ctx = null; }
@@ -105,10 +108,10 @@ export class Sound {
   update(veh, paused, pedal = 0, brake = 0) {
     const c = this.ctx; if (!c) return;
     const t = c.currentTime, ev = this.ev;
-    const rpm = veh.rpm, load = veh.load, dead = veh.stalled > 0 || paused;
-    if (this.voice) { this.voice.update(rpm || 0, load || 0, Math.abs(veh.fwdSpeed || 0), dead, paused, veh.gearNo, veh.boxKind, veh.box?.shiftLen, pedal, veh.boost, veh, brake); this.voice.jet((veh.jetOn || veh.man) && !dead && !paused ? 1 : 0); }
+    const rpm = veh.rpm, load = veh.load, dead = veh.stalled > 0 || paused, foot = onFoot(veh.rig), bot = !!(veh.rig && veh.rig.bot);      // (the robot's engine only turns its pumps: low, and no gears)
+    if (this.voice) { this.voice.update((rpm || 0) * (bot ? 0.22 : 1), (load || 0) * (bot ? 0.2 : 1), bot ? 0 : Math.abs(veh.fwdSpeed || 0), dead, paused, bot ? 1 : veh.gearNo, veh.boxKind, veh.box?.shiftLen, pedal, veh.boost, veh, brake); this.voice.jet((veh.jetOn || veh.man) && !dead && !paused ? 1 : 0); }
     // what each tyre is on (ids in surfaces.js) and what it is doing there
-    const on = [0, 0, 0, 0, 0, 0, 0, 0, 0], ws = veh.wheels;
+    const on = [0, 0, 0, 0, 0, 0, 0, 0, 0], ws = foot ? NO_TYRES : veh.wheels;
     let slip = 0, scrub = 0, wet = 0, mud = 0, jolt = 0, skid = 0, sandSpin = 0, snowSpin = 0, down = 0, loose = 0;
     for (let i = 0; i < ws.length; i++) {
       const w = ws[i];
@@ -170,12 +173,12 @@ export class Sound {
     for (const [o, k] of this.sq) o.frequency.setTargetAtTime(sqf * k, t, 0.04);
     this.qf2.frequency.setTargetAtTime(sqf * 1.1, t, 0.04); this.qq.gain.setTargetAtTime(q * Math.min(0.05, Math.max(0, this.squeal - 0.08) * 0.06), t, 0.05);
     // back on the ground after a jump: the tyres slap down
-    const up = veh.airborne || 0; if (this.air0 > 0.3 && up === 0 && !paused) this.land(Math.min(1, this.air0 / 1.2)); this.air0 = up;
+    const up = veh.airborne || 0; if (this.air0 > 0.3 && up === 0 && !paused && !foot) this.land(Math.min(1, this.air0 / 1.2)); this.air0 = up;
     if (this.amb) this.amb.frame(this, paused);      // the place itself: birds, wind, a town (ambience.js)
     if (this.metal) this.metal.update(veh.rub, paused); if (veh.rub) veh.rub.hits.length = 0;
-    this.ag.gain.setTargetAtTime(paused ? 0 : Math.min(0.16, sp * sp / 2600), t, 0.2); this.af.frequency.setTargetAtTime(300 + sp * 22, t, 0.2);
+    this.ag.gain.setTargetAtTime(paused ? 0 : Math.min(0.16, sp * sp / 2600) * (foot ? 0.5 : 1), t, 0.2); this.af.frequency.setTargetAtTime(300 + sp * 22, t, 0.2);
     const low = veh.tc === "4L";
-    this.gw.frequency.setTargetAtTime(160 + sp * (low ? 150 : 46), t, 0.05); this.gwg.gain.setTargetAtTime(paused || dead || ev ? 0 : Math.min(0.03, (low ? 0.012 : 0.004) * Math.min(1, sp) * (0.5 + load)), t, 0.08);
+    this.gw.frequency.setTargetAtTime(160 + sp * (low ? 150 : 46), t, 0.05); this.gwg.gain.setTargetAtTime(paused || dead || ev || foot ? 0 : Math.min(0.03, (low ? 0.012 : 0.004) * Math.min(1, sp) * (0.5 + load)), t, 0.08);
     // a spring slamming shut: the knock of a tyre dropping off a ledge or hitting one
     if (jolt > 0.018 && t > this.knockT && !paused) { this.knockT = t + 0.16; this.knock(Math.min(1, (jolt - 0.018) * 22)); }
   }

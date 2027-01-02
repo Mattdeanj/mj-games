@@ -52,7 +52,7 @@ export function pull(b) { return !b ? 0 : b.value > 0 ? b.value : b.pressed ? 1 
 
 // Kid controls. Whatever a small hand gets hold of does something, and nothing it does can change the rig: either stick or the
 // D-pad steers, either trigger or the lower button is Go, the top button flies (on a rig that cannot, it is one more horn), and the
-// other two face buttons and the bumpers are the horn. The middle button is the menu, but only held (KID_HOLD, in kid-ui.js).
+// other two face buttons and the bumpers are the horn. The middle button is the menu (a press, as for a grown-up: pad-ui.js).
 // A rig that can do things has them on those buttons instead (Kid.signs, in kid-ui.js: it goes by `on`). The rest do nothing.
 // p: a Gamepad -> { steer, go, fly, horn, menu, on(button) }; go: the buttons that are Go, where the rig has other ones
 const KID_DEAD = 0.3, KID_FULL = 0.75;      // a stick this far over starts to steer, and this far is all the way
