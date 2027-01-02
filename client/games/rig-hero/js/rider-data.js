@@ -28,12 +28,12 @@ const jump = { id: "leap", dull: true, quiet: true, name: "Jump", code: "KeyB", 
 const kick = { id: "kick", name: "Kick", code: "KeyR", title: "Kick out behind with both hind feet", T: 0.95, hit: [0.4, 0.4], wait: 1.8, try: -2.9, near: 1.25, power: 1 };
 
 export const RIDERS = {
-  "cowboy": { ...horse, hide: { kind: "coat", size: 0.13, relief: 0.0002, shade: 0.05 },
-    words: { engine: "One quarter horse, fed on oats", fit: "Nothing to bolt on: a good saddle, a good rope and a good horse.", tip: "Rope what is ahead, kick what is behind.", setup: "one horse and a rope", figs: [["Weight", "1,390 lb"], ["Horse", "15.2 hands"]],
-      note: "A cowboy on a bay quarter horse, the quickest breed there is over a short distance: 50 mph when it gallops. He ropes a rig up to 40 feet ahead and the horse hauls it round. Kick out behind, or jump what is in the way.", kid: "Throw the rope" },
+  "cowboy": { ...horse, hide: { toy: true, kind: "coat", size: 0.13, relief: 0.0002, shade: 0.05 },
+    words: { engine: "Bullseye, fed on oats", fit: "Nothing to bolt on: a good saddle, a good rope and a good horse.", tip: "Rope what is ahead, kick what is behind.", setup: "Bullseye and a lasso", figs: [["Weight", "1,390 lb"], ["Horse", "15.2 hands"]],
+      note: "Woody rides Bullseye at up to 50 mph. Woody ropes a rig up to 40 feet ahead and Bullseye hauls it round. Kick out behind, or jump what is in the way.", kid: "Throw the rope" },
     moves: [{ id: "lasso", name: "Rope", code: "KeyF", title: "Rope whoever is ahead, and haul", T: 1.9, hit: [0.34, 0.92], wait: 3, reach: 12.5, try: 8, power: 1 }, kick, { ...jump }, { ...gallop, gain: 1.45 }] },
   "princess": { ...horse, hide: { kind: "coat", size: 0.13, relief: 0.0002, shade: 0.05 },
-    words: { engine: "One grey mare, fed on apples", fit: "Nothing to bolt on: a crown, a sceptre and a very good mare.", tip: "Throw stars at what is ahead, kick what is behind.", setup: "one horse and a sceptre", figs: [["Weight", "1,280 lb"], ["Horse", "15.2 hands"]],
-      note: "A princess on a dappled grey mare. Her sceptre throws a burst of stars that knocks a rig back from 50 feet off. The mare is light and nimble, jumps higher than the cowboy's horse, and leaves a trail of sparkles at a gallop.", kid: "Throw stars" },
+    words: { engine: "Maximus, fed on apples", fit: "Nothing to bolt on: a star wand and a very good horse.", tip: "Throw stars at what is ahead, kick what is behind.", setup: "Maximus and a star wand", figs: [["Weight", "1,280 lb"], ["Horse", "15.2 hands"]],
+      note: "Rapunzel rides Maximus. Her star wand throws a burst of stars that knocks a rig back from 50 feet off. Maximus is light and nimble, jumps higher than Bullseye, and leaves a trail of sparkles at a gallop.", kid: "Throw stars" },
     moves: [{ id: "star", name: "Stars", code: "KeyF", title: "Throw a burst of stars at whoever is ahead", T: 0.8, hit: [0.42, 0.95], wait: 1.7, reach: 15.5, try: 8, power: 1 }, { ...kick }, { ...jump, up: 6.5 }, { ...gallop }] }
 };

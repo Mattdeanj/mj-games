@@ -173,10 +173,10 @@ export const RIGS = [
     tracks: { legs: true, hip: 4.6, hipX: 0.92, thigh: 2.02, shin: 2.32, ankle: 1.35, gait: { grip: 1.15, holds: 1.9, lie: 0.15, up: 3.0, down: 3.2, stride: [2.0, 0.5, 6.4], swing: [0.95, 0.4], stray: 0.95, high: 0.55, foot: [[-0.7, 0], [0, -0.5], [0, 0.5], [0.7, 0], [1.2, -0.6], [1.2, 0.6]], pace: 1.4, push: 0.5, hold: 1.0, pivot: 0.85, side: 0.5, bob: [0.08, 0.02, 0.24], sway: 0.05, right: 2.6, rise: 1.4, astern: 0.3, abeam: 0.25, face: 1.15, turn: 1.45, ease: 3.6, swim: { draft: 5.4, lift: 1.5, top: 17 } } }, armor: 0.92 }),
   // The two riders (the owner, 2027-01-01: "I want you to build to horseback riders. 1 a princess and 1 a cowboy."): a horse each, with somebody in the saddle
   // (js/rider-data.js, js/rider-pose.js). 15.2 hands. Weights are horse, rider and tack; the speeds are a quarter horse's and a little under it.
-  R("princess", "Princess", "A princess on a grey mare", { mass: 580, wb: 1.1, track: 0.31, tire: 24, tq: 52000, kw: 130, low: 1, travel: 0.3, clr: 0.82, steer: 46,
-    type: "walker", vmax: 15, cg: 1.22, cd: 0.9, sharp: 0.8, hNose: 1.2, hTail: 1.2, color: "#b01f56", fo: 0.45, ro: 0.4, w: 0.7, hood: 1.5, belt: 1.35, roof: 2.35, tab: "hero", ws: 0.3, rake: 0.4, tail: 0.3, ev: false, art: true, back: 0.7, high: 0.1, yard: true, beast: true, swims: true,
+  R("princess", "Rapunzel & Maximus", "A burst of stars and a soaring jump", { mass: 580, wb: 1.1, track: 0.31, tire: 24, tq: 52000, kw: 130, low: 1, travel: 0.3, clr: 0.82, steer: 46,
+    type: "walker", vmax: 15, cg: 1.22, cd: 0.9, sharp: 0.8, hNose: 1.2, hTail: 1.2, color: "#b862cc", fo: 0.45, ro: 0.4, w: 0.7, hood: 1.5, belt: 1.35, roof: 2.35, tab: "hero", ws: 0.3, rake: 0.4, tail: 0.3, ev: false, art: true, back: 0.7, high: 0.1, yard: true, beast: true, swims: true,
     tracks: { legs: true, hip: 1.2, hipX: 0.15, fore: 0.55, aft: 0.53, thigh: 0.52, shin: 0.52, ankle: 0.54, gait: { grip: 1.3, holds: 1.9, lie: 0.72, up: 0.85, down: 1.1, trot: [2, 3.6], gallop: [6, 8.5], duty: [0.7, 0.5, 0.25], stride: [1.0, 0.32, 6.2], swing: [0.44, 0.15], stray: 0.15, high: 0.09, tread: 0.12, foot: [[-0.06, 0], [0, -0.06], [0, 0.06], [0.07, 0]], pace: 1.2, push: 0.85, hold: 1.0, pivot: 2.3, side: 0.82, right: 1.6, rise: 0.9, astern: 0.16, abeam: 0.24, face: 3.4, turn: 3.7, ease: 15, wheel: 2.2, swim: { draft: 1.5, lift: 1.5, top: 2.9 } } }, armor: 0.34 }),
-  R("cowboy", "Cowboy", "A cowboy on a quarter horse", { mass: 630, wb: 1.1, track: 0.31, tire: 24, tq: 52000, kw: 130, low: 1, travel: 0.3, clr: 0.82, steer: 46,
+  R("cowboy", "Woody & Bullseye", "Sheriff’s lasso and a flying gallop", { mass: 630, wb: 1.1, track: 0.31, tire: 24, tq: 52000, kw: 130, low: 1, travel: 0.3, clr: 0.82, steer: 46,
     type: "walker", vmax: 16, cg: 1.22, cd: 0.9, sharp: 0.8, hNose: 1.2, hTail: 1.2, color: "#6e3d1f", fo: 0.45, ro: 0.4, w: 0.7, hood: 1.5, belt: 1.35, roof: 2.35, tab: "hero", ws: 0.3, rake: 0.4, tail: 0.3, ev: false, art: true, back: 0.7, high: 0.1, yard: true, beast: true, swims: true,
     tracks: { legs: true, hip: 1.2, hipX: 0.15, fore: 0.55, aft: 0.53, thigh: 0.52, shin: 0.52, ankle: 0.54, gait: { grip: 1.3, holds: 1.9, lie: 0.72, up: 0.75, down: 1.1, trot: [2, 3.6], gallop: [6, 8.5], duty: [0.7, 0.5, 0.25], stride: [1.0, 0.32, 6.2], swing: [0.44, 0.15], stray: 0.15, high: 0.09, tread: 0.12, foot: [[-0.06, 0], [0, -0.06], [0, 0.06], [0.07, 0]], pace: 1.2, push: 0.95, hold: 1.0, pivot: 2.1, side: 0.78, right: 1.6, rise: 0.9, astern: 0.16, abeam: 0.24, face: 3.1, turn: 3.5, ease: 15, wheel: 2.2, swim: { draft: 1.5, lift: 1.5, top: 2.9 } } }, armor: 0.37 }),
   // The bulldozer and the excavator (the owner, 2026-12-28: "I'd like a helicopter, an excavator, and a bulldozer ... actually move terrain around"). Both are this
@@ -195,7 +195,7 @@ export const RIGS = [
   // `yard`: too big for the garage, it stands outside.
   R("kestrel", "SpiderMan", "Web slinger · twin filament launchers", { slinger:true, wb:.48,track:.46,tire:12,tq:420,kw:8,low:1,travel:.12,clr:.12,steer:42,type:"web slinger",vmax:54,cg:.96,cd:.6,sharp:.8,hNose:.6,hTail:.6,color:"#d11025",fo:.12,ro:.12,w:.68,hood:1.2,belt:1,roof:1.89,ws:.3,rake:.3,tail:.2,ev:true,art:true,tracks:{slinger:true},armor:.15,sticks:true }),
   // On foot as Kestrel is (`slinger`), but with wings and a laser and no webs: js/ranger.js. An original, never a film's ranger.
-  R("meridian", "Meridian", "Space ranger · jetpack wings and a wrist laser", { slinger:true,ranger:true,arms:["wrist"],wb:.48,track:.46,tire:12,tq:420,kw:60,low:1,travel:.12,clr:.12,steer:42,type:"space ranger",vmax:54,cg:.96,cd:.6,sharp:.8,hNose:.6,hTail:.6,color:"#e79a1c",fo:.12,ro:.12,w:.72,hood:1.2,belt:1,roof:1.93,ws:.3,rake:.3,tail:.2,ev:true,art:true,tracks:{slinger:true},armor:.15,sticks:true }),
+  R("meridian", "Buzz Lightyear", "Space ranger · jetpack wings and a wrist laser", { slinger:true,ranger:true,arms:["wrist"],wb:.48,track:.46,tire:12,tq:420,kw:60,low:1,travel:.12,clr:.12,steer:42,type:"space ranger",vmax:54,cg:.96,cd:.6,sharp:.8,hNose:.6,hTail:.6,color:"#91d534",fo:.12,ro:.12,w:.72,hood:1.2,belt:1,roof:1.93,ws:.3,rake:.3,tail:.2,ev:true,art:true,tracks:{slinger:true},armor:.15,sticks:true }),
   R("apache", "AH-64D Apache", "Attack helicopter", { mass: 8006, wb: 3.0, track: 2.03, tire: 26, tq: 60000, kw: 2818, low: 1, travel: 0.3, clr: 0.85, steer: 46,
     type: "helicopter", vmax: 81, cg: 1.9, cd: 0.5, sharp: 0.8, hNose: 1.05, hTail: 1.5, color: "#4d5140", fo: 4.18, ro: 7.87, w: 2.0, hood: 1.95, belt: 1.95, roof: 3.0, ws: 0.6, rake: 0.6, tail: 0.3, ev: false, art: true, back: 7,
     tracks: { rotor: 7.315, mast: 3.6, tail: 8.95 }, armor: 0.12, cannon: true, sticks: true, yard: true })
@@ -244,15 +244,15 @@ const SPEC = {
   "utahraptor":       [37,   80,   70,   70,   148,  0,    1060,  "Kirkland and others 1993 and later estimates (4.9 to 7 m, 300 to 500 kg, toe claw 22 to 24 cm); speed made up for the game"],
   "hippo":            [16.5, 45,   50,   55,   255,  0,    5730,  "a big bull (3.5 m, 1.5 m at the shoulder, 2.6 t; trot 30 km/h, Hutchinson and Pringle 2024)"],
   "crocodile":        [8,    30,   50,   30,   120,  0,    1590,  "the largest Nile crocodiles (5 to 5.5 m, 700 kg and more); in water quicker than any real one"],
-  "princess":         [32,   50,   55,   55,   174,  0,    1280,  "a 15.2 hand riding horse (about 1,070 lb) with a rider and a side-draped saddle; top speed a little under a quarter horse's"],
-  "cowboy":           [32,   50,   55,   55,   174,  0,    1390,  "a 15.2 hand American Quarter Horse (about 1,150 lb) with a rider and a western saddle; galloping speeds up to 55 mph are claimed for the breed over a quarter mile"],
+  "princess":         [32,   50,   55,   55,   174,  0,    1280,  "Maximus with Rapunzel and a saddle, game estimates"],
+  "cowboy":           [32,   50,   55,   55,   174,  0,    1390,  "Bullseye with Woody and a western saddle, game estimates"],
   "t-rex":            [73,   80,   65,   70,   560,  0,    19400, "FMNH PR 2081 (length 12.3 m, hips 3.7 m with flesh, 8.9 t by volume) scaled a little down; speed from Sellers and others 2017 and Dececchi and others 2020, and made quicker for the game"],
   "tamarack":         [114,  70,   60,   70,   5630, 0,    88200, "none: this game's own animal, a great ape grown nearly five times"],
   "undertow":         [67,   45,   50,   40,   9390, 0,    198400, "none: this game's own animal"],
   "bulldozer":        [20,   75,   60,   50,   885,  4100, 134500, "none: this game's own machine, sized like a large real one and quicker"],
   "excavator":        [22,   75,   75,   50,   700,  3300, 125700, "none: this game's own machine, sized like a large real one and quicker"],
   "kestrel": [5,80,80,80,11,100,22,"SpiderMan with suit, game estimates"],
-  "meridian": [5,80,80,80,80,100,40,"Meridian in suit and pack, game estimates"],
+  "meridian": [5,80,80,80,80,100,40,"Buzz Lightyear in suit and pack, game estimates"],
   "apache":           [33,   60,   30,   20,   3780, 1190, 17650, "Wikipedia and army.mil, AH-64D (17,650 lb gross, two T700-GE-701C of 1,890 shp each, 182 mph); torque worked out at 20,900 rpm through the nose gearbox; clearance and angles est"],
   "tesla-roadster":   [4.3,  9,    9,    15,   1341, 1033, 3748, "Tesla's October 2026 reveal as reported (1 MW, over 1,400 N·m, just under 1,700 kg, 2,825 mm wheelbase, 2 m wide); length, height, clearance and angles est"]
 };
@@ -322,7 +322,7 @@ export const ENGINES = {
   "tamarack":         { name: "muscle", lay: "ev", legs: true, beast: true, air: "na", fuel: "leaves", idle: 0, red: 9000 },
   "undertow":         { name: "muscle", lay: "ev", legs: true, beast: true, air: "na", fuel: "fish", idle: 0, red: 9000 },
   "kestrel": {name:"Twin filament launchers",lay:"ev",mute:true,air:"na",fuel:"electric",idle:0,red:9000},
-  "meridian": {name:"Twin-bell jetpack",lay:"ev",mute:true,air:"na",fuel:"electric",idle:0,red:9000},
+  "meridian": {name:"Space Ranger jetpack",lay:"ev",mute:true,air:"na",fuel:"electric",idle:0,red:9000},
   "apache":           { name: "two General Electric T700 turboshafts, 3,780 hp", lay: "turbine", rotor: true, air: "na", fuel: "jet", idle: 1500, red: 3000 },
   "tesla-roadster":   { name: "two rear motors, 1 MW, and ten cold-gas thrusters", lay: "ev", jet: true }
 };
