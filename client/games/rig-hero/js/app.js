@@ -45,7 +45,7 @@ import { sides, seatKeys, setMode, move as moveSide, modes, noteFor, roster, tid
 import { guard, releaseAll, full, taps } from "./touch.js";
 import { Split, mySeat } from "./split.js";
 import { mend } from "./save.js";
-import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, shellOf, startOn, POCKET, Trial, CALMED } from "./quality.js";
+import { graphicsFor, graphicsName, phoneLevels, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, shellOf, startOn, POCKET, Trial, CALMED } from "./quality.js";
 import { drivable, openTrip } from "./trip.js";
 import { CITIES, HEISTS } from "./heist-cities.js";
 import { forgetTowns, heistDone, heistSave, heistSetup, heistSwap, jobs, planned } from "./heist-menu.js";
@@ -94,8 +94,8 @@ class App {
     if (!this.save.kitMine) { for (const b of [].concat((this.save.race || {}).cars, (this.save.derby || {}).cars, this.save.convoyBuild)) if (b && b.stock === false) delete b.stock; this.save.kitMine = 1; }
     if (!Array.isArray(this.save.gear)) this.save.gear = [];
     if (!this.save.gearMine) { if (this.save.gear.join() === DEFAULT_GEAR.join()) this.save.gear = []; this.save.gearMine = 1; }      // once: a save still holding the six cards the game used to hand out, untouched, starts empty too
-    if (s.settings && !this.seat) settle(s.settings, highOpen(this.params), isTablet(coarse, Math.min(screen.width, screen.height)));      // a save from when High was what Medium is now
-    this.settings = Object.assign({ units: "mi", quality: firstQuality(coarse, Math.min(screen.width, screen.height)), look: 2, sound: true, music: "on", ambience: "on", vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, coDriver: "voice", score: false, damage: false, tips: true, news: true, voice: false, kid: false, kidSteer: "sides", time: "trail", weather: "clear" }, s.settings || {}); setUnits(this.settings.units);
+    if (s.settings && !this.seat) settle(s.settings, highOpen(this.params), isTablet(coarse, Math.min(screen.width, screen.height)), phoneLevels(this.params));      // a save from when High was what Medium is now
+    this.settings = Object.assign({ units: "mi", quality: firstQuality(coarse, Math.min(screen.width, screen.height)), look: 3, sound: true, music: "on", ambience: "on", vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, coDriver: "voice", score: false, damage: false, tips: true, news: true, voice: false, kid: false, kidSteer: "sides", time: "trail", weather: "clear" }, s.settings || {}); setUnits(this.settings.units);
     if (!RIG[this.save.rig] || RIG[this.save.rig].off) this.save.rig = "jeep-wrangler-jl";
     if (this.save.convoy && (!RIG[this.save.convoy] || RIG[this.save.convoy].off)) this.save.convoy = "";
     if (!RIG[this.save.convoy]) this.save.convoy = "";
@@ -314,6 +314,7 @@ class App {
   // `this.save` reads and writes that build's rig, cards, mods and Stock or full kit choice, and everything else is your own save.
   _editOn(b) { this._editOff(); const real = this.save, p = Object.create(real); p.rig = b.rig; p.gear = b.gear; p.fit = b.fit; p.stock = b.stock; this._edit = { real, b }; this.save = p; }
   _editOff() { const e = this._edit; if (!e) return; e.b.rig = this.save.rig; e.b.stock = this.save.stock; this.save = e.real; this._edit = null; this.persist(); }
+  _level() { return graphicsName(this.settings.quality, phoneLevels(this.params)).toLowerCase(); }      // the Graphics setting by the name it has on this device
   fit() {
     // The canvas is measured when something has changed, not every frame: asking the page for a size makes it lay itself
     // out again on the spot, and the HUD has just been written to.
@@ -323,7 +324,7 @@ class App {
     }
     // The sharpest the picture is drawn on each setting, and how much sharper it gets when the rig is going slowly and
     // the device has shown it has room (resExtra, 0 to 1, from js/pace.js)
-    const w = this._box[0], h = this._box[1], q = this.settings.quality, cap = (q === "low" ? 1 : this.light ? 1.5 : 2) + (q === "low" ? 0.25 : 0.5) * (this.resExtra || 0);
+    const w = this._box[0], h = this._box[1], q = this.settings.quality, cap = (q === "low" ? 1 : this.light ? 1.5 : q === "lite" ? 1.6 : 2) + (q === "low" ? 0.25 : 0.5) * (this.resExtra || 0);
     if (!w || !h) this._box = null;
     // resScale: js/pace.js draws fewer pixels on a device that cannot keep up
     const pr = Math.min(window.devicePixelRatio || 1, cap) * (this.resScale || 1), key = w + "x" + h + "@" + pr;
@@ -333,7 +334,7 @@ class App {
 
   _bare() { if (window.RH_OPENING) window.RH_OPENING.end(); if (window.RH_EARLY) window.RH_EARLY.done(); this.menu.classList.remove("camp"); this.loading.hidden = true; this.menu.innerHTML = ""; }      // clear away the picture of the home screen shown while opening
   async boot() {
-    const closed = this.seat ? null : await Box.open({ quality: this.settings.quality }); this.light = POCKET && !this.seat && Box.lately() > 0;
+    const closed = this.seat ? null : await Box.open({ quality: this._level() }); this.light = POCKET && !this.seat && Box.lately() > 0;
     this.offline = !this.seat && canSave() ? new Offline(this) : null;      // (js/offline.js)
     try { this.catalog = await steadyJson(new URL("../data/catalog.json", import.meta.url)); }
     catch (e) { this._bare(); this.menu.append(el("p", "lede", "Couldn't load the trail list. Check your connection, then try again."), btn("Try again", "key-amber", () => location.reload())); return; }
@@ -350,7 +351,7 @@ class App {
     this.home(); if (closed) this._closedBefore(closed); if (this.sheet.hidden) this._noChip();
     setTimeout(() => this.offline && this.offline.go(), 8000);      // what was picked to be saved goes on, once the menu is up
   }
-  show(...nodes) { if (!this.seat) Box.doing("menu", PLACES[this.place], { quality: this.settings.quality }); this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "pit", "bill", "flat", "going", "tabletop", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
+  show(...nodes) { if (!this.seat) Box.doing("menu", PLACES[this.place], { quality: this._level() }); this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "pit", "bill", "flat", "going", "tabletop", "camp", "event", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); this.menu.dataset.depth = 1; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; this._stickBack(s); return s; }
   // A long screen scrolled down: its Back key and its name come along, on a slim bar at the top. They went off with the heading, and
   // on a phone held sideways that was a dozen swipes back up to leave (there is no browser back in the home-screen app).
   _stickBack(s) {
@@ -1031,7 +1032,7 @@ class App {
     { const note = el("p", "sub kid-note"); note.textContent = one ? aboutHurt(g.rig) : "Crashes, rocks, hard landings and weapons break things, on every trail, city and track: tires, wheels, steering, radiator, gearbox, engine and body panels. Stop and hold Repair to get out and fix it, the worst first. Damage stays until you repair it, also after Back to trail or a skip. The derby always has damage, and Kid controls never do."; rows.push(note); }
     opt("Speed", "units", [["mi", "mph"], ["km", "km/h"]]);
     rows = parts.Picture;
-    opt("Graphics", "quality", GRAPHICS); { const r = rows[rows.length - 1]; if (!this.seat && !highOpen(this.params)) { r.lastChild.disabled = true; r.append(el("span", "sub", HIGH_NOTE)); }
+    opt("Graphics", "quality", graphicsFor(phoneLevels(this.params))); { const r = rows[rows.length - 1]; if (!this.seat && !highOpen(this.params)) { r.lastChild.disabled = true; r.append(el("span", "sub", HIGH_NOTE)); }
       if (this.calmed && this.settings.quality === "medium") rows.push(el("p", "sub kid-note", CALMED));
       if (this.game && !this.game.done && !this.seat) rows.push(el("p", "sub kid-note", this.game.canRedraw ? "A change loads the trail again, with you right where you are." : "A change shows on your next drive: this one can't stop to load it."));
       const chip = !this.seat && !matchMedia("(pointer: coarse)").matches && this.renderer ? chipOf(this.renderer.getContext()) : null;
@@ -1285,7 +1286,7 @@ class App {
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
     if (this.place === "crawl" && this.mode !== "jobs" && this.mode !== "derby" && this.mode !== "chase" && trailId !== PIT && trailId !== HUNT) this.save.last = trailId; else if (this.place === "race" && this.mode === "race") this._raceSave().trail = trailId; this.persist();      // what the big key of that menu offers next time
     this.fit(); this._loading = true; this._cut = this._blind; let made = null; const joined = !!(net && net.joined), trial = POCKET && !this.seat && this.settings.quality === "high"; if (trial) Trial.begin();
-    if (!this.seat) { if (!kept) Box.drive = null; Box.doing("loading", t.name, { quality: this.settings.quality, rig: rigId || this.save.rig }); }
+    if (!this.seat) { if (!kept) Box.drive = null; Box.doing("loading", t.name, { quality: this._level(), rig: rigId || this.save.rig }); }
     onWeak(n => { text.textContent = n > 1 ? "Still waiting for the connection" : "Weak connection, asking again"; });
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId, placeFor(trailId)), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
