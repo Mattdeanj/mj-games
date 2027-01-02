@@ -11,8 +11,8 @@ const open = async (q, settings = {}) => {
   const ctx = await b.newContext({ viewport: { width: 393, height: 660 }, isMobile: true, hasTouch: true }), page = await ctx.newPage(), errs = [];
   page.on("pageerror", e => errs.push(e.message)); page.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
   // the settings are the player's own, saved, not a link's
-  await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [await key(), JSON.stringify({ settings: Object.assign({ look: 2, quality: "medium" }, settings) })]);
-  await page.goto(s.url + q + "&hook=1"); await ready(page); return { ctx, page, errs };
+  await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [await key(), JSON.stringify({ settings: Object.assign({ look: 3, quality: "medium" }, settings) })]);
+  await page.goto(s.url + q + "&hook=1&high=1"); await ready(page); return { ctx, page, errs };
 };
 const key = () => "rig-hero-v1";
 const ready = page => page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running && !window.__rh._loading, null, { timeout: 240000 });
