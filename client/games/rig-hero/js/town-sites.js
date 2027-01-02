@@ -1,3 +1,5 @@
+import { madeLook, MADE } from "./made-high.js";
+import { POCKET } from "./quality.js";
 import { sign } from "./signs.js";
 // Radiator Springs, built from the supplied street and aerial views.
 // Site uses local X along a facade and local +Z toward its street.
@@ -396,7 +398,7 @@ function mainStreet(T, G) {
 export function buildSites(T) {
   const P = T.P, G = P.sites, tiles = new Map(), wmats = new Map(), N = -11.6, So = 11.6;
   T.wallTile = (kind, col) => { const k = kind + col; let c = tiles.get(k); if (!c) { c = canvas(TPX, TPX); WALLS[kind](c.getContext("2d"), col); tiles.set(k, c); } return c; };
-  T.wallMat = (kind, col) => { const k = kind + col; let m = wmats.get(k); if (!m) { const t = T._tex(new THREE.CanvasTexture(T.wallTile(kind, col))); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; m = T._mat(new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 })); wmats.set(k, m); } return m; };
+  T.wallMat = (kind, col) => { const k = kind + col; let m = wmats.get(k); if (!m) { const t = T._tex(new THREE.CanvasTexture(T.wallTile(kind, col))); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; m = T._mat(new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 })); if (T.g.settings.quality === "high" && !POCKET) madeLook(m, { layer: MADE.concrete, much: 0.55, bump: 0.008 }); wmats.set(k, m); } return m; };
   const north = x => new Site(T, x, N, 0), south = x => new Site(T, x, So, Math.PI);
 
   // ---- Sarge’s Surplus: a steel army hut set back from the street, its yard full of what the army left behind

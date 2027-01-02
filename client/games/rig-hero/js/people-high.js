@@ -303,6 +303,14 @@ function batch(group, mat, id, capacity, crowd, stands) {
 }
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Everyday clothes, not sweets: the strongest colours are washed out a little, as cloth is under open sky
+function calmed(sh) {
+  sh.fragmentShader = sh.fragmentShader.replace(
+    "#include <alphatest_fragment>",
+    "{ float g = dot(diffuseColor.rgb, vec3(.3, .59, .11)), hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), lo = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(g), .5 * smoothstep(.25, .9, (hi - lo) / max(hi, .01))); }\n#include <alphatest_fragment>"
+  );
+}
+
 export class Fans {
   constructor(arena, rows, ring, R) {
     const seats = (arena.seats = []),
@@ -353,6 +361,10 @@ export class Fans {
     this.time = 0;
     this.energy = 0;
     this.calm = reduced();
+    // no two shirts quite alike: each person a little lighter, darker or more washed out than the next, and some in the shade
+    for (const q of all) { const v = 0.55 + 0.5 * R(), w = 0.12 * (R() - 0.5); q.tint = [v * (1 + w), v, v * (1 - w)]; }
+    for (const m of [...this.close, this.far]) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
+    mat.onBeforeCompile = calmed;
     flat.onBeforeCompile = (sh) => {
       sh.uniforms.pulse = this.P;
       sh.vertexShader =
@@ -367,6 +379,7 @@ export class Fans {
         transformed.x+=position.y*.016*sin(pulse.x*2.+phase);
       `
         );
+      calmed(sh);
     };
     this.update(0, arena.g.veh?.p || [0, 0, 0]);
   }
@@ -396,13 +409,17 @@ export class Fans {
       obj.rotation.y = q.yaw;
       obj.scale.setScalar(q.size);
       obj.updateMatrix();
-      if (near) m.setMatrixAt(m.count++, obj.matrix);
+      if (near) {
+        m.instanceColor.setXYZ(m.count, ...q.tint);
+        m.setMatrixAt(m.count++, obj.matrix);
+      }
       else {
         this.types.array[far.count] = q.id;
+        far.instanceColor.setXYZ(far.count, ...q.tint);
         far.setMatrixAt(far.count++, obj.matrix);
       }
     }
-    for (const m of [...this.close, far]) m.instanceMatrix.needsUpdate = true;
+    for (const m of [...this.close, far]) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
     this.types.needsUpdate = true;
   }
   dispose() {
