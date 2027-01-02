@@ -51,10 +51,10 @@ const PULL = {
 // stiffer: they answer sooner). `yaw`: how hard it is to turn, against a car with its weight spread evenly. `nose`: how far past the tyres' best the wheel
 // can be turned at speed (1 as the rest: more than these stiff tyres want, so the nose scrubbed wide).
 // `tail`: stability control: its slack On and in Sport, rad/s, and how hard it pulls in Sport. `sport`: how much more than the tyres can hold traction
-// control lets through in Sport (TC_SPORT for the rest). `lock`: an electronic differential lock, aids On or Sport and Off: the share of the car's weight, as
-// push at the tread, the rear axle can always hand to the tyre that has grip, even with the other in the air.
+// control lets through in Sport (TC_SPORT for the rest). (What its differential hands to the
+// tyre with grip is no longer here: every road differential does that now, ROAD_DIFF in physics.js.)
 const TURN = {
-  "porsche-gt3-rs": { bar: [0.4, 0.6], front: 1.04, bite: 0.8, yaw: 0.92, nose: 0.7, tail: [0.1, 0.2, 0.9], lock: [0.9, 0.6], sport: 0.45 }
+  "porsche-gt3-rs": { bar: [0.4, 0.6], front: 1.04, bite: 0.8, yaw: 0.92, nose: 0.7, tail: [0.1, 0.2, 0.9], sport: 0.45 }
 };
 export function roadOf(rig) {
   const b = BRAKE[rig.id] || BRAKE_TYPE[rig.type] || BRAKE_TYPE.suv;
