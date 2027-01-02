@@ -132,7 +132,7 @@ export class Town extends Playground {
       for (const s of this.solid) { const ex = cx - s[0], ez = cz - s[1]; if (Math.abs(ex) > 9 || Math.abs(ez) > 9) continue; const d = Math.hypot(ex, ez), min = R + s[2]; if (d < min && d > 1e-3) shove(ex / d, ez / d, min - d); }
       for (const b of this.boxes) {
         const dx = cx - b[0], dz = cz - b[1]; if (Math.abs(dx) > b[4] || Math.abs(dz) > b[4]) continue;
-        const lx = dx * b[5] - dz * b[6], lz = dx * b[6] + dz * b[5], px = b[2] + R - Math.abs(lx), pz = b[3] + R - Math.abs(lz); if (px <= 0 || pz <= 0 || v.p[1] - v.cgH > b[7]) continue;
+        const lx = dx * b[5] - dz * b[6], lz = dx * b[6] + dz * b[5], px = b[2] + R - Math.abs(lx), pz = b[3] + R - Math.abs(lz); if (px <= 0 || pz <= 0 || v.p[1] - v.cgH > b[7] - (b[8] > -1e8 ? 0.2 : 0) || v.p[1] < b[8]) continue;      // (b[8]: its foot, for a wall upstairs)
         if (px < pz) { const sg = lx < 0 ? -1 : 1; shove(sg * b[5], -sg * b[6], px); } else { const sg = lz < 0 ? -1 : 1; shove(sg * b[6], sg * b[5], pz); }
       }
     }

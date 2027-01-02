@@ -4,7 +4,7 @@
 // The designs are this game's own, after stone castles and half-timbered towns in general and nobody's in particular.
 import * as THREE from "../vendor/three.module.min.js";
 
-export const PLAIN = 0, STONE = 1, TIMBER = 2, TILES = 3, GLASS = 4, STRIPES = 5, CLOTH = 6, HEDGE = 7, GOLD = 8, PLANKS = 9, LAMP = 10, WATER = 11, COBBLES = 12, GLOW = 13;
+export const PLAIN = 0, STONE = 1, TIMBER = 2, TILES = 3, GLASS = 4, STRIPES = 5, CLOTH = 6, HEDGE = 7, GOLD = 8, PLANKS = 9, LAMP = 10, WATER = 11, COBBLES = 12, GLOW = 13, STAINED = 14, MARBLE = 15, CARPET = 16, DAMASK = 17, FLAME = 18;
 const TAU = Math.PI * 2;
 export const INK = { stone: "#cfc2a8", pale: "#e6dcc6", dark: "#9a8e7c", rose: "#a8465e", plum: "#7d3650", slate: "#5d5f78", gold: "#e9b645", cream: "#f1e7d2", night: "#35457e", timber: "#4b3323", green: "#3f6d3a" };
 
@@ -13,9 +13,10 @@ float mH(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33
 float mN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mH(i), mH(i + vec2(1, 0)), f.x), mix(mH(i + vec2(0, 1)), mH(i + vec2(1, 1)), f.x), f.y); }`;
 // The material all of it shares. U: { time, lit } (lit: 0 by day, 1 with the lamps and windows on)
 // `edged` is for the cobbles: aEdge is how far in from their edge a point is, and nothing is drawn past it.
-export function masonry(U, low, edged) {
+// `inside`: for what is indoors, where no sky lights it: a little light of its own, and the day comes in through its coloured glass.
+export function masonry(U, low, edged, inside) {
   const m = low ? new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
-  if (edged) m.defines = { ...m.defines, EDGED: "" };
+  if (edged) m.defines = { ...m.defines, EDGED: "" }; if (inside) m.defines = { ...m.defines, INSIDE: "" };
   m.onBeforeCompile = sh => {
     sh.uniforms.uTime = U.time; sh.uniforms.uLit = U.lit;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aKind; attribute vec2 aUv; varying float vKind; varying vec2 vM; uniform float uTime;\n#ifdef EDGED\nattribute float aEdge; varying float vEdge;\n#endif")
@@ -62,14 +63,24 @@ varying float vKind; varying vec2 vM; uniform float uTime; uniform float uLit; f
 #endif
         }
         else if (k == 13) { mGlow = c * (0.12 + 1.5 * uLit); c *= 0.8 + 0.3 * grime; }
+        else if (k == 14) {           // coloured glass from indoors, in rounds and diamonds, bright with the day behind it
+          vec2 q = vec2(p.x + p.y, p.x - p.y) / 0.5, i = floor(q), f = abs(fract(q) - 0.5); float d = length(f), id = mH(i), lead = max(smoothstep(0.42, 0.47, max(f.x, f.y)), smoothstep(0.03, 0.0, abs(d - 0.25))) * mid; vec3 t = mix(c, id > 0.66 ? vec3(1.0, 0.72, 0.28) : id > 0.33 ? c.gbr : vec3(0.92, 0.95, 1.0), d < 0.25 ? 0.5 : 0.12); c = mix(t * 0.25, vec3(0.03), lead); mGlow = t * (1.0 - lead) * mix(1.25, 0.3, uLit); mRough = 0.15;
+        } else if (k == 15) {         // polished squares, pale and the floor's own colour
+          vec2 q = vec2(p.x + p.y, p.x - p.y) / 1.9, f = fract(q), i = floor(q); float w = clamp(px * 0.9, 0.004, 0.5), j = smoothstep(0.0, 0.008 + w, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y))), v = mN(p * 1.6 + 4.0 * mN(p * 0.9)), e = mod(i.x + i.y, 2.0); c = mix(c, vec3(0.86, 0.79, 0.7), e) * (0.84 + 0.24 * smoothstep(0.25, 0.75, v)) * mix(0.72, 1.0, j); mRough = 0.24 + 0.2 * v;
+        } else if (k == 16) { vec2 q = p / 0.55, f = abs(fract(q + vec2(0.5 * mod(floor(q.y), 2.0), 0.0)) - 0.5); float s = smoothstep(0.17 + px, 0.17 - px, f.x + f.y); c = mix(c, c * 1.9 + vec3(0.05, 0.03, 0.0), s * 0.55 * mid) * (0.86 + 0.24 * mN(p * 40.0) * near); mRough = 1.0; }      // carpet with a small pattern in it
+        else if (k == 17) { vec2 q = p / vec2(0.62, 0.9); float row = floor(q.y); vec2 f = vec2(fract(q.x + 0.5 * mod(row, 2.0)) - 0.5, fract(q.y) - 0.5) * vec2(0.62, 0.9); float a = atan(f.x, f.y), d = length(f), s = smoothstep(0.012 + px, -px, d - 0.2 * (0.55 + 0.45 * abs(cos(a * 2.5)))) - 0.8 * smoothstep(0.012 + px, -px, d - 0.075); c = mix(c, c * 1.32 + 0.02, clamp(s, 0.0, 1.0) * mid) * (0.93 + 0.12 * grime); }      // silk on the walls, a flower in every other place
+        else if (k == 18) { mGlow = c * (0.95 + 0.1 * sin(uTime * 9.0 + p.x * 40.0 + p.y * 7.0)); }
         else c *= 0.86 + 0.28 * grime;
+#ifdef INSIDE
+        mGlow += c * vec3(1.0, 0.86, 0.7) * mix(0.1, 0.2, uLit); c *= mix(0.74, 1.0, uLit);
+#endif
         diffuseColor.rgb = c; }`)
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += mGlow;")
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mRough;").replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mMetal;")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       ${low ? "" : "{ vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition), r1 = cross(b, normal), r2 = cross(normal, a); float det = dot(a, r1); det *= faceDirection; vec3 g = sign(det) * (dFdx(mBump) * r1 + dFdy(mBump) * r2); if (abs(det) > 1e-9) normal = normalize(abs(det) * normal - g); }"}`);
   };
-  m.customProgramCacheKey = () => "masonry-" + !!low + !!edged; return m;
+  m.customProgramCacheKey = () => "masonry-" + !!low + !!edged + !!inside; return m;
 }
 
 // Gathers walls, roofs and the rest into one shape. `at` sets where the pieces that follow are: x, y, z and which way they are turned.
@@ -128,7 +139,7 @@ export class Mason {
 }
 
 // ---------------------------------------------------------------- the castle. T: the place it stands in (walls and posts go to T.wall and T.post)
-function tower(M, T, x, z, y, r, h, roof, { kind = STONE, colour = INK.stone, cap = INK.rose, n = 18, wins = 3, flag = true, solid = true } = {}) {
+export function tower(M, T, x, z, y, r, h, roof, { kind = STONE, colour = INK.stone, cap = INK.rose, n = 18, wins = 3, flag = true, solid = true } = {}) {
   M.round(r * 1.1, r, 2.2, x, y, z, kind, INK.dark, n).round(r, r * 0.97, h - 2.2, x, y + 2.2, z, kind, colour, n).round(r * 0.97, r * 1.16, 0.9, x, y + h - 0.9, z, STONE, INK.pale, n).round(r * 1.16, r * 1.16, 0.5, x, y + h, z, STONE, INK.pale, n, true).crown(r * 1.1, x, y + h + 0.5, z, INK.pale, Math.round(r * 2.3) + 4);
   M.round(r * 0.9, r * 0.9, 1.3, x, y + h + 0.5, z, STONE, colour, n).round(r * 1.1, 0.05, roof, x, y + h + 1.7, z, TILES, cap, n); const top = y + h + 1.7 + roof; M.round(0.06, 0.05, 1.9, x, top - 0.2, z, GOLD, INK.gold, 5).round(0.02, 0.2, 0.2, x, top + 0.5, z, GOLD, INK.gold, 8).round(0.2, 0.02, 0.2, x, top + 0.7, z, GOLD, INK.gold, 8); if (flag) M.pennant(x, top + 1.45, z, 2.3, 0.85, INK.gold, 0.5);
   for (let i = 0; i < wins; i++) for (const a of [0.4, 2.5, 4.6]) { const t = a + i * 0.9, q = y + 4 + i * (h - 6) / Math.max(1, wins), R = r * 0.985 * Math.cos(Math.PI / n); M.window(0.62, 1.6, x + Math.sin(t) * R, q, z + Math.cos(t) * R, t); }
@@ -145,18 +156,10 @@ export function castle(M, T, P) {
   for (const s of [-1, 1]) tower(M, T, s * 7.6, W + 0.6, 0, 3.5, 14, 7, { cap: INK.rose, wins: 2 });
   M.gate(13, 11.4, 5, 3.9, 3.4, 0, 0, W, STONE, INK.stone).teeth(10, 0, 11.4, W + 2.3, INK.pale).teeth(10, 0, 11.4, W - 2.3, INK.pale); for (let i = -4; i <= 4; i++) M.box(0.12, 2.1, 0.12, i * 0.85, 5.3 + (4 - Math.abs(i)) * 0.18, W + 1.9, PLAIN, "#33302c"); M.star(0, 9.6, W + 2.56, 0.95, INK.gold); for (const s of [-1, 1]) { M.banner(s * 7.6, 10.6, W + 4.2, 1.5, 4.6, s > 0 ? INK.rose : INK.night); }
   T.wall(C.x - 4.9, C.z + W, 0.95, 2.6, y + 11, 0); T.wall(C.x + 4.9, C.z + W, 0.95, 2.6, y + 11, 0);
-  // the keep: a great hall, four turrets, and the tall tower behind with a star on it
-  const kz = -15, hw = 13, hd = 8, kh = 15; M.box(2 * hw, kh, 2 * hd, 0, 0, kz, STONE, INK.stone).box(2 * hw + 0.7, 0.6, 2 * hd + 0.7, 0, kh, kz, STONE, INK.pale).roof(2 * hw - 1, 7.5, 2 * hd - 1, 0, kh + 0.5, kz, INK.rose, { gable: STONE, wall: INK.stone, lap: 0.3 }); T.wall(C.x, C.z + kz, hw, hd, y + kh, 0);
-  for (const [s, e] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) tower(M, T, s * hw, kz + e * hd, 0, 2.5, e > 0 ? 20 : 22, 8, { cap: e > 0 ? INK.plum : INK.rose, n: 14, wins: 3 });
-  tower(M, T, 0, kz - hd - 1, 0, 5.6, 31, 15, { cap: INK.plum, n: 22, wins: 5, flag: false }); M.star(0, 48.9, kz - hd - 1, 1.5, INK.gold).star(0, 48.9, kz - hd - 1.05, 1.5, INK.gold, Math.PI);
-  // its front: a stair, a door, a rose window over it, tall windows either side
-  const f = kz + hd; for (let i = 0; i < 4; i++) M.box(9 - i * 1.1, 0.2, 2.4 - i * 0.55, 0, i * 0.2, f + 1.2 - i * 0.27, STONE, INK.pale); T.wall(C.x, C.z + f + 1.2, 4.4, 1.1, y + 0.6, 0);
-  M.arch(4.4, 5.9, 0, 0.7, f + 0.06, STONE, INK.pale).arch(3.5, 5.3, 0, 0.8, f + 0.14, PLANKS, "#6b4128"); M.box(0.07, 4.6, 0.05, 0, 0.8, f + 0.17, PLAIN, "#2b211a"); for (const s of [-1, 1]) M.round(0.16, 0.16, 0.08, s * 0.5, 3, f + 0.2, GOLD, INK.gold, 8);
-  const ring = (r, z, k, c) => M.face(Array.from({ length: 20 }, (_, i) => { const a = i / 20 * TAU; return [Math.cos(a) * r, 10.6 + Math.sin(a) * r, f + z, Math.cos(a) * r, Math.sin(a) * r]; }), k, c); ring(2.5, 0.08, PLAIN, INK.pale); ring(2.1, 0.14, GLASS, "#c4567a"); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; M.face([[-0.05, 0], [0.05, 0], [0.05, 2.1], [-0.05, 2.1]].map(([u, v]) => [Math.cos(a) * u - Math.sin(a) * v, 10.6 + Math.sin(a) * u + Math.cos(a) * v, f + 0.18, 0, 0]), PLAIN, INK.pale); }
-  for (const s of [-1, 1]) { for (const x of [5, 8.6]) M.window(1.15, 4.6, s * x, 6.4, f, 0, "#7fa6c6").window(1.1, 2.4, s * x, 1.9, f, 0); M.banner(s * 6.8, 13.6, f + 0.25, 1.5, 5, s > 0 ? INK.night : INK.rose); for (let i = 0; i < 3; i++) M.window(1, 4, s * hw, 6, kz - 4.5 + i * 4.5, s * Math.PI / 2); }
+  // (the keep behind the yard is hollow: js/kingdom-inside.js)
   // against the walls: stables one side, a smithy the other, and beds of roses
-  for (const s of [-1, 1]) { M.box(5, 3.4, 17, s * (W - 4), 0, 7, TIMBER, INK.cream).roof(17, 2.8, 5, s * (W - 4), 3.4, 7, s > 0 ? INK.slate : INK.plum, { turn: Math.PI / 2 }); T.wall(C.x + s * (W - 4), C.z + 7, 2.5, 8.5, y + 3.4, 0); for (let i = 0; i < 4; i++) M.box(0.1, 2.1, 2.2, s * (W - 6.55), 0, 1 + i * 4, PLANKS, "#7a4f31").box(0.14, 0.9, 1.9, s * (W - 6.56), 1.2, 1 + i * 4, PLAIN, "#1d1713"); M.box(3, 0.9, 15, s * 18, 0, 8, HEDGE, INK.green).box(3.4, 0.35, 15.4, s * 18, 0, 8, STONE, INK.pale); T.wall(C.x + s * 18, C.z + 8, 1.7, 7.7, y + 0.9, 0); }
-  for (const [x, z] of [[-9, 24], [9, 24], [-9, 2], [9, 2], [-24, 24], [24, 24], [-24, -24], [24, -24]]) { M.lantern(x, 0, z, 3.1); T.post(C.x + x, C.z + z, 0.2); } T.lamps.push([C.x, y + 9, C.z + 10, 420, 60], [C.x, C.top + 6, C.z + W + 8, 120, 30]);
+  for (const s of [-1, 1]) { M.box(5, 3.4, 17, s * (W - 4), 0, 7, TIMBER, INK.cream).roof(17, 2.8, 5, s * (W - 4), 3.4, 7, s > 0 ? INK.slate : INK.plum, { turn: Math.PI / 2 }); T.wall(C.x + s * (W - 4), C.z + 7, 2.5, 8.5, y + 3.4, 0); for (let i = 0; i < 4; i++) M.box(0.1, 2.1, 2.2, s * (W - 6.55), 0, 1 + i * 4, PLANKS, "#7a4f31").box(0.14, 0.9, 1.9, s * (W - 6.56), 1.2, 1 + i * 4, PLAIN, "#1d1713"); M.box(3, 0.9, 10, s * 18, 0, 11, HEDGE, INK.green).box(3.4, 0.35, 10.4, s * 18, 0, 11, STONE, INK.pale); T.wall(C.x + s * 18, C.z + 11, 1.7, 5.2, y + 0.9, 0); }
+  for (const [x, z] of [[-9, 24], [9, 24], [-9, 2], [9, 2], [-24, 24], [24, 24]]) { M.lantern(x, 0, z, 3.1); T.post(C.x + x, C.z + z, 0.2); } T.lamps.push([C.x, y + 9, C.z + 10, 420, 60], [C.x, C.top + 6, C.z + W + 8, 120, 30]);
   // strings of little flags across the yard
   for (const z of [14, 30]) for (const s of [-1, 1]) M.bunting([0, 9.5, z - 20], [s * (W - 1.5), 8.4, z], 1.5, 22);
 }

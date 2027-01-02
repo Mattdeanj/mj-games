@@ -24,6 +24,7 @@ const SLIP = 1, SLIP_OUT = 1, SLIP_FOR = 0.4;   // going over an edge: this far 
 const LEAN = 0.16;                              // the outward slope across the rig that ends the room on that side: a rig slides down more than that
 const LOOK = 1.1, EASE_IN = 0.9;                // seconds ahead the edge is watched for; metres short of it the wheel starts to be taken
 const HANDS_FAST = 9, EDGE_EASE = 0.8;         // from this pace up (m/s) a child's full turn asks for less and less of the lock, or it would be a spin; the share of its pace it eases to near an edge with Go held
+const INDOORS = 4.2;                       // in rooms and through doors no faster than this, m/s
 const ROAM_FAR = 240, ROAM_BRAKE = 0.5, ROAM_FLY = 1.1;      // with no trail: the furthest it looks for something in the way (m), the share of the grip it counts on to brake, the pull off a crest or into a dip it allows (g)
 const HANDS = 0.7, ROUGH_HOLD = 0.55;           // how much lock a child's full turn is; the least share of the wheel the help keeps on an obstacle
 const WIDEST = 3, NARROWEST = 0.35;             // the most and the least room given either side of the line on a trail, m
@@ -41,8 +42,9 @@ const one = x => x < 0 ? 0 : x > 1 ? 1 : x, wrap = a => Math.atan2(Math.sin(a), 
 export class KidHelp {
   // opts.others(): rigs and cars in the way, as for RaceDriver · opts.line: a city's { world, room } · opts.free: a place with no
   // trail to keep to (the Playground, the town, the arena) · opts.solid(x, z): is something standing there?
+  // opts.tight(x, z): is it rooms and doors there? It looks only a few steps ahead, goes gently, and leaves the way to the child.
   constructor(world, veh, opts = {}) {
-    this.w = opts.line ? opts.line.world : world; this.v = veh; this.free = !!opts.free; this.solid = opts.solid || null;
+    this.w = opts.line ? opts.line.world : world; this.v = veh; this.free = !!opts.free; this.solid = opts.solid || null; this.tight = opts.tight || null;
     this.drv = this.free ? null : new RaceDriver(this.w, veh, LEVEL, { others: opts.others, room: opts.line && opts.line.room });
     this.st = 0; this.w8 = 1; this.inAir = false; this.land = false; this.back = 0; this.turn = 1; this._o = {}; this._edge = new Map(); this.lo = -1; this.hi = 1; this._lookT = 0; this._t = 0;
     this.moved(0);
@@ -58,7 +60,8 @@ export class KidHelp {
     this.st += (inp.steer - this.st) * Math.min(1, dt * 7);
     if (v.upY < 0.35) { this.downT += dt; if (this.downT > DOWN) this.why = "over"; } else this.downT = 0;
     const stop = inp.brake > 0.1 || inp.handbrake || inp.reverse, out = this.free ? this._roam(dt, inp) : this._trail(dt, inp);
-    if (held || stop) { this.hereT = 0; this.stillT = this.pushT = 0; this.px = v.p[0]; this.pz = v.p[2]; this.best = this.s; if (this.drv) { this.drv._bestT = this.drv._t; this.drv.back = 0; } }
+    const in1 = this.tight && v.rig.tracks && v.rig.tracks.legs && Math.abs(this.st) > 0.1 && this.tight(v.p[0], v.p[2]);      // (nosing at a wall indoors is not being stuck: she turns on the spot, so she stays where she is)
+    if (held || stop || in1) { this.hereT = 0; this.stillT = this.pushT = 0; this.px = v.p[0]; this.pz = v.p[2]; this.best = this.s; if (this.drv) { this.drv._bestT = this.drv._t; this.drv.back = 0; } }
     else this._unstick(dt);
     if (this.free) { if (Math.hypot(v.p[0] - this.hx, v.p[2] - this.hz) > NOWHERE) { this.hereT = 0; this.hx = v.p[0]; this.hz = v.p[2]; } else if ((this.hereT += dt) > NOWHERE_FOR) this.why = this.why || "stuck"; }
     out.drive = Math.min(out.drive, 0.95);      // never on the stop: that is what fires a jet or the rear thrusters
@@ -199,32 +202,34 @@ export class KidHelp {
     return far;
   }
   _roam(dt, inp) {
-    const { v, w } = this, o = this._o, sp = Math.abs(v.fwdSpeed), hd = v.heading(), cap = gas(inp.drive);
+    const { v, w } = this, o = this._o, sp = Math.abs(v.fwdSpeed), hd = v.heading(), inn = this.tight ? this.tight(v.p[0], v.p[2]) : 0, cap = inn ? Math.min(inn === 3 ? INDOORS * 1.5 : INDOORS, gas(inp.drive)) : gas(inp.drive);
     let mu = 0, on = 0, spin = 0, soft = 0; for (const q of v.wheels) if (q.contact) { on++; mu += q.mu || 0.7; spin = Math.max(spin, q.spin); if (SURFACES[q.surf].soft > 0.4) soft++; }
     // sand, mud and snow: tyres aired down, and the gas fed in when they spin, or a rig with no traction control digs itself in
     if (soft > 1) { this.firmT = 0; if (v.pressure < 2 && !v.tracks) v.pressure = 2; } else if ((this.firmT = (this.firmT || 0) + dt) > 6 && v.pressure) v.pressure = 0;
     this.feed = Math.min(soft && spin > 3 ? Math.max(0.3, 5 / spin) : 1, (this.feed ?? 1) + dt * 1.5);
-    const stopping = this.stopping = Math.max(2, (on ? mu / on : 0.7) * 9.81 * ROAM_BRAKE), far = Math.min(ROAM_FAR, v.a + 4 + sp * 1.8 + sp * sp / (2 * stopping));
+    const stopping = this.stopping = Math.max(2, (on ? mu / on : 0.7) * 9.81 * ROAM_BRAKE), far = inn ? v.a + 1.4 + sp * 0.6 : Math.min(ROAM_FAR, v.a + 4 + sp * 1.8 + sp * sp / (2 * stopping));
     if (this.back > 0) {      // nowhere to go but back
       this.back -= dt; const go = v.fwdSpeed > -1.6;
       return { drive: go ? -0.5 : 0, brake: go ? 0 : 0.3, steer: -this.turn, reverse: true, handbrake: false };
     }
     // which way the child is asking for; with nobody steering, along the road or path if there is one close by
     let ask = this.st * 0.7 * Math.min(1, HANDS_FAST / Math.max(1, sp)); this.s = 0;
-    if (Math.abs(this.st) < 0.1 && w.px.length > 3) {
+    if (!inn && Math.abs(this.st) < 0.1 && w.px.length > 3) {
       w.nearestOnPath(v.p[0], v.p[2], this._pi ?? -1, 60); const nd = w.nd, ns = w.ns; if (nd > 40) this._pi = undefined; else this._pi = Math.round(ns / w.meta.pathStep);
       if (nd < 14) { w.pathAt(ns, o); const way = Math.cos(Math.atan2(o.hx, -o.hz) - hd) < 0 ? -1 : 1, at = ns + way * (4 + sp * 1.1); if (at > 0 && at < w.length) { w.pathAt(at, o); ask = Math.max(-0.7, Math.min(0.7, wrap(Math.atan2(o.x - v.p[0], -(o.z - v.p[2])) - hd))); } }
     }
     if ((this._lookT -= dt) <= 0) {
-      this._lookT = 0.1; let open = this._clear(hd + ask * 0.8, far), best = ask; this._open = open; this._ease = this.ease;
+      this._lookT = 0.1; let open = inn === 2 ? far : this._clear(hd + ask * 0.8, far), best = ask; this._open = open; this._ease = this.ease;
       if (open < far - 0.8) { let score = open; for (const a of [-1.3, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.3]) { const c = this._clear(hd + a, Math.min(far, open + 30)), q = c - Math.abs(a - ask) * 1.2; if (q > score + 0.5) { score = q; best = a; this._open = c; this._ease = this.ease; } } }
       this._to = best;
       // turning away from something ahead takes room: slow enough to make the turn before it, or to stop
-      if (Math.abs(best) > 0.05) { const c = Math.max(0, this._clear(hd, Math.min(far, 150)) - v.a - 2); if (c < Math.min(far, 150) - v.a - 3) this._ease = Math.min(this._ease, Math.sqrt(stopping * c * Math.max(2, 0.8 / Math.abs(best)))); }
-      if (this._open < v.a + 2.2 && sp < 2.5) { this.back = 2.2; this.turn = best < 0 ? -1 : 1; }
+      if (Math.abs(best) > 0.05 && inn !== 2) { const c = Math.max(0, this._clear(hd, Math.min(far, 150)) - v.a - 2); if (c < Math.min(far, 150) - v.a - 3) this._ease = Math.min(this._ease, Math.sqrt(stopping * c * Math.max(2, 0.8 / Math.abs(best)))); }
+      if (this._open < v.a + (inn ? 0.45 : 2.2) && sp < 2.5) { this.back = inn ? 1.2 : 2.2; this.turn = best < 0 ? -1 : 1; }
     }
+    // indoors on legs the child does the steering, and turns on the spot at a wall: nothing in there can hurt, and the walls slide her along
+    if (inn && v.rig.tracks && v.rig.tracks.legs && Math.abs(this.st) > 0.1) { this.back = 0; const c = inn === 2 ? far : this._clear(hd, far) - v.a, want = Math.min(cap, Math.max(1.2, c * 1.6)) * (1 - 0.55 * Math.abs(this.st)), gap = want - v.fwdSpeed; return { drive: one(gap * 0.9), brake: gap < -0.5 ? one(-gap * 0.5) : 0, steer: this.st, reverse: false, handbrake: false }; }
     const err = this._to, lock = v.rig.steer * Math.PI / 180, steer = Math.max(-1, Math.min(1, Math.atan((v.a + v.b) * 2 * Math.sin(err) / (3 + sp * 0.8)) / (lock / (1 + sp * 0.045))));
-    const target = Math.min(cap, this._ease, Math.max(1.2, Math.min((this._open - v.a) * 0.75, Math.sqrt(2 * stopping * Math.max(0, this._open - v.a - 2))))) / (1 + Math.abs(err) * 0.6), gap = target - v.fwdSpeed;
+    const target = Math.min(cap, this._ease, Math.max(1.2, Math.min((this._open - v.a) * (inn ? 2 : 0.75), Math.sqrt(2 * stopping * Math.max(0, this._open - v.a - 2))))) / (1 + Math.abs(err) * 0.6), gap = target - v.fwdSpeed;
     return { drive: Math.min(this.feed, one(gap * 0.9 + Math.max(0, v.pitch) * 1.4 + (sp < 0.4 ? 0.3 + this.stillT * 0.15 : 0))), brake: gap < -0.6 ? one(-gap * 0.4) : 0, steer, reverse: false, handbrake: false };
   }
 }
