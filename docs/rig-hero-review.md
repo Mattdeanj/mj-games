@@ -832,3 +832,5 @@ Left: somebody who comes down on the keep's roof from the air falls through it i
 18:30 Denver: Kid controls in the water and pause from the controller (PR 230) are clear at 5f50bbdc. Mended: after Go to, a rig fetched out of the water could be put back at the lake it was at before (`js/kid.js`). The G920's menu button pauses too. London, the characters and the chip notice were checked against main 79596b6e and are still clear. From now on a cleared head goes live without asking Matt again (his words, 18:24).
 
 19:10 Denver: the 911 GT3 RS turning in on pavement (PR 231) is clear at ab61ffc5, unchanged. Every other rig drove the same 15 seconds as on main to the last digit. Aids Off still spins in the Pikes Peak hairpins, about as much as before.
+
+19:30 Denver: better looking London and Paris (PR 232) are clear at fc1a500d, unchanged. The 50 map pictures turned only bare earth into asphalt, and running the tool again changes nothing. Heists, races, damage, standing on the ground and High pass in both cities, and both were looked at on Low, Medium and High. Low keeps its plain fronts. Not tried on a real phone or graphics chip.
