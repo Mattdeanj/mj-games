@@ -171,6 +171,8 @@ function canvasTex(w, h, draw) { const c = document.createElement("canvas"); c.w
 
 // A line on the map with distances along it.
 const NONE = { seg: [], dot: [] };
+// (out here, and not where the slabs are built: a material keeps its shader function, and that would keep every list the slabs were built from, 80 MB in London)
+const graniteKerb = sh => { sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vKb;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvKb = position;"); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vKb;").replace("#include <color_fragment>", "#include <color_fragment>\n{ vec2 k = floor(vKb.xz / 0.9); float h = fract(sin(dot(mod(k, 97.0), vec2(12.9898, 78.233))) * 43758.5453), s = fract(sin(dot(floor(mod(vKb.xz, 64.0) * 24.0), vec2(39.346, 11.135))) * 43758.5453); diffuseColor.rgb *= (0.80 + 0.28 * h) * mix(1.0, 0.86 + 0.28 * s, 1.0 - smoothstep(0.02, 0.06, fwidth(vKb.x) + fwidth(vKb.z))); }"); };
 export class Line {
   constructor(flat, k = 0.1) {
     const n = flat.length / 2; this.x = new Float32Array(n); this.z = new Float32Array(n); this.s = new Float32Array(n);
@@ -371,7 +373,7 @@ export class City {
     this.detail?.pave(mat); if (this.detail && this.data.made) mat.color.setRGB(1.2, 1.27, 1.17); else if (this.detail && this.data.skyline && !this.data.rows) mat.color.setRGB(0.82, 0.76, 0.64);      // (warm, sun-worn concrete; New York's is grey and trodden)
     const kerb = new THREE.MeshStandardMaterial({ color: brick ? 0xa9a7a2 : 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
     // London and Paris: the kerb is a line of pale granite, seen from above as well as from the street
-    const stone = !!(this.detail && (this.data.rows || this.data.town === "london")), EDGE = 0.3; if (stone) { kerb.color.setRGB(0.40, 0.395, 0.375); kerb.polygonOffset = true; kerb.polygonOffsetFactor = -5; kerb.polygonOffsetUnits = -6; kerb.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vKb;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvKb = position;"); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vKb;").replace("#include <color_fragment>", "#include <color_fragment>\n{ vec2 k = floor(vKb.xz / 0.9); float h = fract(sin(dot(mod(k, 97.0), vec2(12.9898, 78.233))) * 43758.5453), s = fract(sin(dot(floor(mod(vKb.xz, 64.0) * 24.0), vec2(39.346, 11.135))) * 43758.5453); diffuseColor.rgb *= (0.80 + 0.28 * h) * mix(1.0, 0.86 + 0.28 * s, 1.0 - smoothstep(0.02, 0.06, fwidth(vKb.x) + fwidth(vKb.z))); }"); }; }
+    const stone = !!(this.detail && (this.data.rows || this.data.town === "london")), EDGE = 0.3; if (stone) { kerb.color.setRGB(0.40, 0.395, 0.375); kerb.polygonOffset = true; kerb.polygonOffsetFactor = -5; kerb.polygonOffsetUnits = -6; kerb.onBeforeCompile = graniteKerb; }
     // (a made town's pavement comes in slabs: where two of them meet there is no kerb)
     const met = new Set(); if (this.data.made || this.data.slabs || this.data.rows) for (const w of this.data.walks) for (let o = w.o, i = 0, n = o.length; i < n; i += 2) met.add(o[i] + "," + o[i + 1] + "," + o[(i + 2) % n] + "," + o[(i + 3) % n]);
     const chunks = new Map(), bucket = (x, z) => { const k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = chunks.get(k); if (!c) chunks.set(k, c = { p: [], u: [], kp: [] }); return c; };
