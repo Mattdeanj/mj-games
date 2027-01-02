@@ -13,6 +13,7 @@ const { hypot, sin, cos, atan, atan2, min, max, abs, PI } = Math, G = 9.81, clam
 const TOP = 27, PIT = 16, DIVE = 13;         // flat out, and over a pit, m/s; how much more it gets out of a steep dive
 const UP = 10, DOWN = 13;                    // climbing and sinking, m/s
 const TURN = [1.9, 1.15];                    // how fast it comes round: hanging still, and flat out, rad/s
+const LOFT = 16;                             // and how high over a pit, m
 const AIR = 9, REST = 0.55;                  // in a demolition: seconds its wings last, and how much of them comes back in a second on the ground (as a share of a second flown)
 const SPRING = 8.5, CROUCH = 0.16;           // how hard it leaves the ground, m/s, and how long it gathers itself, s
 const REEL = 6;                              // a blow that changes its speed by this much knocks it out of its stride, m/s
@@ -68,7 +69,7 @@ export class Wyrm extends Ape {
     let ahead = top * m * (1 - 0.45 * clamp(abs(off) / 1.6)) + (m > 0.3 ? max(0, -v[1]) * DIVE / DOWN : 0); if (down && gap < 9) ahead = min(ahead, V.rig.vmax * (0.55 + 0.45 * m) + gap * 1.6);
     const a = ahead - s, push = clamp(a * 1.5, -(6 + 5 * this.set), 8.5), ds = lost ? -s * 0.4 : push, dx = -side * (1.3 + 1.2 * (1 - q)); v[0] += (fx * ds - fz * dx) * h; v[2] += (fz * ds + fx * dx) * h;
     // ---- how high: over whatever is coming up, unless it is told to go down
-    let vy = rise > 0 ? rise * UP : rise * DOWN; if (lost) vy = -7; if (down) vy = gap < 9 ? max(vy || -3, -(1.3 + gap * 1.25)) : vy || -3;
+    let vy = rise > 0 ? rise * UP : rise * DOWN; if (this.limited && vy > 0) vy *= clamp((LOFT - gap) / 4); if (lost) vy = -7; if (down) vy = gap < 9 ? max(vy || -3, -(1.3 + gap * 1.25)) : vy || -3;
     else { let hill = -1e9; for (const t of [0.4, 0.9, 1.5]) hill = max(hill, this._floor(L, p[0] + v[0] * t, p[2] + v[2] * t)); const low = max(hill, here) + min(3.2, 0.9 + s * 0.16); if (sole < low) vy = max(vy, min(UP * 1.3, (low - sole) * 2.2)); }
     v[1] += clamp((vy - v[1]) * 2.6, -13, 15) * h; for (let i = 0; i < 3; i++) p[i] += v[i] * h;
     // ---- the ground
@@ -103,7 +104,7 @@ export class Wyrm extends Ape {
   }
 
   // A computer's: up, over to whoever it is after, and down beside them. `v`: that one
-  hop(v) { if (this.fly || this.auto || this.hot || this.pack < 0.9 || !this.up || this.up.length < 3) return false; this.auto = { v, t: 0, m: 0 }; return true; }
+  hop(v) { if (this.fly || this.auto || this.hot || this.pack < 0.9 || !this.up || !this.up.length) return false; this.auto = { v, t: 0, m: 0 }; return true; }
   _self(h) {
     const A = this.auto, V = this.veh, o = A.v, dx = o.p[0] + o.v[0] * 0.5 - V.p[0], dz = o.p[2] + o.v[2] * 0.5 - V.p[2], d = hypot(dx, dz); A.t += h; if (A.t > 1 && !this.fly || A.t > 9 || V.tool && V.tool.out) { this.auto = null; return 0; }
     A.to = this.fly ? atan2(dx, -dz) : undefined; A.m = this.fly ? clamp(d / 14, 0.15, 1) : 0; const c = this.clear; return d < 11 || A.t > 6 ? -1 : A.t < 0.9 || c < 3.5 ? 1 : c > 7 ? -0.1 : 0;

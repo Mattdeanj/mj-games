@@ -146,7 +146,7 @@ export class Beast {
     if (this.B.rider) { const A = this._ahead(this.moves[0].reach); if (can("kick") && all.some(o => { const q = this._on(o, 0, 1.45); return q.gap < 0.9 && q.z > 0.3; })) return this.go("kick"); if (A && can("star")) return this.go("star"); if (A && A.gap > 2 && can("lasso")) return this.go("lasso"); if (P.gap < 1 && r() < 0.03 && can("leap")) return this.go("leap"); }
     if (this.B.wings) {      // (the dragon: over to whoever is far off, fire from a little way away, the roar for a crowd)
       const at = list.find(q => q.z < -2 && q.gap > 3 && q.gap < 24 && Math.abs(Math.atan2(-q.x, -q.z)) < 0.7); if (at && can("fire") && r() < 0.5) { this.aim = [at.veh.p[0], at.veh.p[1], at.veh.p[2], at.veh]; return this.go("fire"); }
-      if (can("rake") && P.z < 0 && P.gap < 3 && r() < 0.5) return this.go("rake"); if (can("roar") && (list.filter(q => q.gap < 11).length > 1 || P.gap < 6 && P.z > 0) && r() < 0.4) return this.go("roar"); if (mine && Math.hypot(mine.p[0] - this.v.p[0], mine.p[2] - this.v.p[2]) > 24 && r() < 0.03 && this.v.tracks.hop(mine)) return true;
+      if (can("rake") && P.z < 0 && P.gap < 3 && r() < 0.5) return this.go("rake"); if (can("roar") && (list.filter(q => q.gap < 11).length > 1 || P.gap < 6 && P.z > 0) && r() < 0.4) return this.go("roar"); if (mine && Math.hypot(mine.p[0] - this.v.p[0], mine.p[2] - this.v.p[2]) > 22 && r() < 0.1 && this.v.tracks.hop(mine)) return true;
     }
     const S = this.B.reach || 1;      // (the giants' arms and necks are that much longer)
     if (can("pound") && list.filter(q => q.gap < 8).length > 1 | P.gap < 4 && r() < 0.35) return this.go("pound");

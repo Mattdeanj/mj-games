@@ -12,12 +12,8 @@ const KIND = {
   "utahraptor": { bob: 0.04, thud: 0.15, lean: 0.24, dive: -0.2, rears: 0.13, neck: 0.8, idle: [["scan", 2.2, 1], ["tilt", 1.8, 0.5], ["sniff", 2.6, 1.1], ["shake", 0.8, 0.3]] },
   "hippo": { bob: 0.022, thud: 0.6, lean: 0.06, dive: 0.05, rears: -0.07, neck: 0.5, idle: [["yawn", 3.4, 1.9], ["sniff", 4, 0.5], ["scan", 4, 0.5], ["shake", 1.1, 0.14]] },
   "crocodile": { bob: 0.008, thud: 0, lean: 0.03, dive: 0.02, rears: -0.02, neck: 0.2, idle: [["yawn", 7, 0.75], ["scan", 6, 0.35]] },
-<<<<<<< HEAD
-  "tamarack": { bob: 0.16, thud: 1, lean: 0.09, dive: 0.1, rears: -0.08, neck: 0.5, idle: [["scan", 4.6, 0.8], ["sniff", 4, 0.45], ["yawn", 2.8, 0.8], ["shake", 1.6, 0.14]] },
-  "caldera": { bob: 0.12, thud: 1, lean: 0.1, dive: 0.08, rears: -0.08, neck: 0.6, idle: [["scan", 4.8, 0.8], ["stretch", 5, 1], ["sniff", 4, 0.9], ["ruffle", 1.7, 1], ["yawn", 3, 0.9], ["tilt", 3, 0.3]] },
-=======
   "tamarack": { bob: 0.16, thud: 1, lean: 0.09, dive: 0.1, rears: -0.08, neck: 0.5, idle: [["scan", 4.6, 0.8], ["sniff", 4, 0.45], ["beat", 2.6, 1], ["yawn", 2.8, 0.8], ["scratch", 3.4, 1], ["shake", 1.6, 0.14]] },
->>>>>>> ee7bfbfc83978ca0a1ea1575ffe528c05e09bda4
+  "caldera": { bob: 0.12, thud: 1, lean: 0.1, dive: 0.08, rears: -0.08, neck: 0.6, idle: [["scan", 4.8, 0.8], ["stretch", 5, 1], ["sniff", 4, 0.9], ["ruffle", 1.7, 1], ["yawn", 3, 0.9], ["tilt", 3, 0.3]] },
   "undertow": { bob: 0.2, thud: 1, lean: 0.08, dive: -0.1, rears: 0.12, neck: 0.5, idle: [["scan", 5.4, 0.8], ["tilt", 3.2, 0.25], ["yawn", 3, 0.8]] },
   "horse": { bob: 0.02, thud: 0.1, lean: 0.17, dive: 0.09, rears: -0.1, neck: 1.5, idle: [["toss", 1.5, 1], ["scan", 3, 0.5], ["graze", 5.5, 0.9], ["shake", 0.9, 0.16]] }
 };

@@ -1,6 +1,6 @@
 // What a dragon fights with besides its teeth (js/beasts.js has those, and the roar): a foreclaw that throws whoever it catches, and fire. Mixed into `Beast`.
 // How each of them looks is here too, in the terms of js/beasts.js' POSES; `wings` and `lift` open and raise the wings on the ground (js/dragon-pose.js).
-import { key } from "./beasts.js";
+import { flow as key } from "./beasts.js";
 const { hypot, sin, cos, atan2, max, min, acos, abs } = Math, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 export const DRAGON = {
@@ -8,7 +8,7 @@ export const DRAGON = {
   _rake(M) { const [x, z] = this._mouth(), sky = this.v.tracks.fly; let best = null; for (const o of this._others()) { const q = this._on(o, x * 0.7, z * (sky ? 0.5 : 0.85)); if (q.gap < M.near + (sky ? 1.5 : 0) && q.top > (sky ? -3.5 : -1) && (!best || q.gap < best.gap)) best = q; } this.hitOn = best && best.veh; this._say(best ? "rake" : "snap", best ? { ...best, side: this.side, power: this.fury > 0 ? 1.15 : 1 } : { p: this.spot(x, z * 0.8) }); },
   // Where the fire leaves it and which way it goes, in the world: at whoever it is after, or down on to the ground ahead. Every game works this out for itself from where the dragon looks.
   _jet(M, dt) {
-    const v = this.v, S = this.B.jet, yw = this.yaw, from = this.muzzle && this.muzzle() || this.spot(-sin(yw) * S.out, S.neck - cos(yw) * S.out, S.y - v.cgH), hd = v.heading() - yw, A = this.aim && this.aim[3]; let to = null, top = 1e9;
+    const v = this.v, S = this.B.jet, yw = this.yaw, calc = this.spot(-sin(yw) * S.out, S.neck - cos(yw) * S.out, S.y - v.cgH), lips = this.muzzle && this.muzzle(), from = lips && hypot(lips[0] - calc[0], lips[1] - calc[1], lips[2] - calc[2]) < 6 ? lips : calc, hd = v.heading() - yw, A = this.aim && this.aim[3]; let to = null, top = 1e9;
     for (const o of this._others(40)) { const dx = o.p[0] - from[0], dz = o.p[2] - from[2], d = hypot(dx, dz), a = abs(atan2(sin(atan2(dx, -dz) - hd), cos(atan2(dx, -dz) - hd))); if (d > M.r + 8 || a > 0.4 + 2 / max(2, d)) continue; const k = d + a * 30 - (o === A ? 20 : 0); if (k < top) { top = k; to = [o.p[0], o.p[1], o.p[2]]; } }
     if (!to) { const w = v.tracks.land || v.world, r = 15 + (v.tracks.clear || 0) * 0.7, x = from[0] + sin(hd) * r, z = from[2] - cos(hd) * r; to = [x, max(w && w.height ? w.height(x, z) : 0, from[1] - r * 1.6), z]; }
     const d = [0, 1, 2].map(i => to[i] - from[i]), l = hypot(...d) || 1, D = this.jetD, k = D ? 1 - Math.exp(-9 * dt) : 1, n = d.map((x, i) => D ? D[i] + (x / l - D[i]) * k : x / l), L = hypot(...n) || 1; this.jetD = n.map(x => x / L); this.jetP = from; this.dip = Math.asin(clamp(-this.jetD[1], -1, 1));

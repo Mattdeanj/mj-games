@@ -70,11 +70,7 @@ export function buildBeast(rig, veh, scene) {
     if (Up) S.loft += ((A.some(f => f.on) || F.on ? 0 : 1) - S.loft) * k(8);
     S.ready += ((tall && T && T.aim && T.aim[3] && !P.hands && !dead && !cling && Math.hypot(T.aim[0] - p[0], T.aim[2] - p[2]) < 30 ? 1 - 0.6 * S.run : 0) - S.ready) * k(5); if (S.ready > 0.01 && tall) P = { ...P, pitch: P.pitch - 0.16 * S.ready, y: P.y - 0.35 * S.ready };
     // ---- the hips, and the back forward from them
-<<<<<<< HEAD
-    const pelvis = O.pelvis, g0 = S.g[0], tn = S.turn[0]; pelvis.position.copy(rest.pelvis); pelvis.position.x -= M.sway * S.sway; pelvis.position.z += tall * (Up ? Up.z : 0) + (P.z || 0); pelvis.position.y += (P.y || 0) + M.breath * 0.4 * breath * still - 0.02 * go; const lay = W && W.lay ? W.lay * S.sw : 0; euler(pelvis.quaternion, (P.pitch || 0) + M.lean * S.run - lay, M.hipYaw * g0 + (P.hip || 0), M.hipRoll * S.sway + (P.bank || 0)); if (gal) pelvis.quaternion.multiply(euler(q3, -bow, 0));
-=======
     const pelvis = O.pelvis, g0 = S.g[0], tn = S.turn[0]; pelvis.position.copy(rest.pelvis); pelvis.position.x -= M.sway * S.sway; pelvis.position.z += tall * (Up ? Up.z : 0) + (P.z || 0); if (tall) pelvis.position.x -= Up.shift * S.sway * tall; pelvis.position.y += (P.y || 0) + M.breath * 0.4 * breath * still - 0.02 * go; const lay = W && W.lay ? W.lay * S.sw : 0; euler(pelvis.quaternion, (P.pitch || 0) + M.lean * S.run - lay, M.hipYaw * g0 + (P.hip || 0), M.hipRoll * S.sway + (P.bank || 0)); if (gal) pelvis.quaternion.multiply(euler(q3, -bow, 0));
->>>>>>> ee7bfbfc83978ca0a1ea1575ffe528c05e09bda4
     const seen = T ? T.yaw : 0, lookY = clamp(seen + M.into * tn * (1 - still) + (still ? 0.1 * Math.sin(clock * 0.41) * Math.sin(clock * 0.23) * (T && T.busy ? 0 : 1) : 0), -M.neck, M.neck) * (dead ? 0.3 : 1) + (P.yaw || 0), lookP = (T ? T.pitch : 0) + (P.head || 0); S.look += (lookY - S.look) * (c ? 1 - Math.exp(-22 * dt) : k(7)); S.tip += (lookP - S.tip) * k(c ? 24 : 6);
     // the ground ahead of its nose, and under its tail: both keep clear of it
     if (world) { const q = O.head.position; tmp.copy(q).addScaledVector(Z, -M.snout).add(hide.position).applyQuaternion(bq).add(body.position); const gap = world.height(tmp.x, tmp.z) + S.lift + M.clear - tmp.y; S.noseUp = clamp(S.noseUp + clamp(gap, -0.5, 0.5) * dt * 6, 0, 0.5) * (P.pitch < -0.1 ? 0.98 : 1); }
