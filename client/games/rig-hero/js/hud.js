@@ -374,7 +374,7 @@ export class Hud {
     let open = 0; for (const m of this.msg.children) if (!m.hidden && (m === this.hint ? m.classList.contains("show") && m.textContent.length : m.offsetWidth)) open += m === this.hint ? m.textContent.length : 1000;
     const pan = this.right.querySelector(".gadgets"), sig = (this.top.querySelector(".qcall") ? "q" : "") + innerWidth + "x" + innerHeight + r.className + this.acts.querySelectorAll(".key:not([hidden])").length + (pan && !pan.hidden ? "g" : "") + open;
     if (!force && sig === this._sig) return; this._sig = sig;
-    for (let t = 0; t <= 3; t++) { if (t) r.dataset.tight = t; else delete r.dataset.tight; if (this._fits()) break; }
+    delete r.dataset.brim; for (let t = 0; t <= 4; t++) { if (t > 3) r.dataset.brim = ""; else if (t) r.dataset.tight = t; else delete r.dataset.tight; if (this._fits()) break; }
   }
   _fits() {
     const r = this.root, hit = (a, b) => a.width > 0 && b.width > 0 && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;

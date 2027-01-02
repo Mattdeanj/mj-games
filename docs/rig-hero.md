@@ -86,6 +86,7 @@ node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one tr
 node client/games/rig-hero/tests/pad-map.mjs            # what every controller button does on each kind of rig (all: every rig)
 node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made-up pads: feel, buttons, rig wheel, menus
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
+PART=1/4 node client/games/rig-hero/tests/heist-touch.mjs      # the parts of a heist you tap, with every kind of controls: nothing on them ("Heist touch check passed."; four parts side by side take a minute)
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 node client/games/rig-hero/tests/back.mjs             # after adding a screen or a sheet, or touching a way back: the key, B, Esc and the phone's back go the same way from each menu ("Back check passed."); LIVE=1 adds the trail map
 node client/games/rig-hero/tests/touch.mjs            # after touching a held control or the page's touch rules: pedals and pad come on and let go, the browser keeps out ("Touch check passed.")
@@ -3644,6 +3645,11 @@ for the box to grow to the left for it). `Vehicle.output` works it out from the 
 at the revs on the tachometer, times the share of it that is in use: the foot, turbo lag, thin air, damage, a gear change,
 traction control and Nitrous all show. Off the gas it reads 0. Jets, thrusters and the Roadster's fans are not the engine
 and are left out. `tests/engine-output.mjs` holds every rig to its rated figures.
+**What opens over the driving screen** (the inside job, "Look inside", the crew's calls) has no fixed place: `js/free-spot.js` looks at what this rig has on
+this screen and takes the nearest free place, and looks again four times a second. Where there is no room at all, keys that are not for driving make way
+while it is open (class `under`). During the inside job everything in the two stacks is put away but the gas, or the stick a rig walks with. Something new that
+opens there: make a `Spot` for it. In a heist the Crew key and the gadget's are flat and stand in the row of weapons, on a rig that has one (`_seat`, `js/heist.js`).
+
 `node client/games/rig-hero/tests/hud-overlap.mjs [scene or screen]` opens a drive for each kind of rig and measures every
 pair of controls in every combination of shown and hidden, on phones (upright, on the side, inside the Claude app, with
 a notch), iPads and a desktop; `SHOTS=dir` saves pictures of what fails. Run it after any change to the driving screen.

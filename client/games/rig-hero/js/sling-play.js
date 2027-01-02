@@ -29,8 +29,8 @@ export class SlingPlay {
     // Where the pedals would be, so the row of keys above makes room for it.
     const box=this.box=document.createElement("div");box.className="sling-keys";root.classList.add("is-sling");hud.feet.append(box);
     box.style.cssText="display:grid;justify-self:end;margin-left:auto;grid-template-columns:repeat(2,clamp(54px,15vw,72px));gap:6px;pointer-events:auto;touch-action:none";
-    const status=this.status=document.createElement("div");root.append(status);
-    status.style.cssText="position:absolute;bottom:5%;left:50%;transform:translateX(-50%);padding:5px 9px;background:#091c2cbf;color:white;border-radius:10px;font:600 11px system-ui;pointer-events:none;white-space:nowrap";
+    const status=this.status=document.createElement("div");status.className="sling-say";root.append(status);
+    status.style.cssText="position:absolute;bottom:5%;left:46%;transform:translateX(-50%);padding:5px 9px;background:#091c2cbf;color:white;border-radius:10px;font:600 11px system-ui;pointer-events:none;white-space:nowrap";
     this.buttons={};
     for(const [name,title] of Object.entries({cannon:"Snare",bomb:"Burst",jump:"Jump",dodge:"Flip",left:"L",right:"R",melee:"Punch"})){
       const b=document.createElement("button");b.textContent=title;box.append(b);this.buttons[name]=b;

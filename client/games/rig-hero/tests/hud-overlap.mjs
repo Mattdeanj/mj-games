@@ -54,6 +54,14 @@ const SCENES = [
   ["town", "?trail=k30&rig=jeep-wrangler-jl&gear=nitrous,thrusters,winch"],
   ["dunes", "?trail=k8&rig=dune-buggy&gear=nitrous,thrusters,winch"],
   ["heist", "?trail=k20&mode=chase&rig=jeep-wrangler-jl&gear=nitrous,winch&crew"],      // a getaway: the police, the goal line, the gadget and Crew keys, and the detective on the phone
+  // the same with each other kind of controls: a web slinger's keys, the ranger's, weapons with a gadget panel, sticks, a robot's row of weapons
+  ["heist-kestrel", "?trail=k20&mode=chase&rig=kestrel&crew"],
+  ["heist-ranger", "?trail=k20&mode=chase&rig=meridian&crew"],
+  ["heist-db5", "?trail=k20&mode=chase&rig=aston-db5&gear=nitrous,winch&crew"],
+  ["heist-tank", "?trail=k20&mode=chase&rig=m1-abrams&crew"],
+  ["heist-walker", "?trail=k20&mode=chase&rig=ibex-walker&crew"],
+  ["heist-beast", "?trail=k20&mode=chase&rig=crocodile&crew"],
+  ["heist-coppersmith", "?trail=k20&mode=chase&rig=coppersmith&gear=nitrous&crew"],
   ["jobs", "?trail=t34&mode=jobs&rig=jeep-wrangler-jl&gear=winch,tow-strap,nitrous"],
   ["online", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,traction-boards,nitrous,thrusters", true],      // in a room with a friend beside you: Jump, Strap, Regroup and Voice, the room line, and the card of a race that has been called (with all six cards, 3 of 1,152 layouts on the two smallest phones still touch, as they did before the Voice key)
 ];
