@@ -27,6 +27,7 @@ const CHASE = { x: 148, z: 128, rx: 62, rz: 34 };              // the steeplecha
 const MAZE = { x: -158, z: 92, n: 7, cell: 7.6 };
 const MILL = { x: -188, z: -24, r: 34, h: 7 };
 const GLADE = { x: -64, z: 206, r: 15 };                       // the fairy ring
+const TOWER = { x: -110, z: 222, r: 9, door: -1.385, rise: 7, turns: 5 };      // the Nightingale Tower, deep in the wood: how wide inside, which way its door looks (atan2(z, x)), and how far a turn of the way up climbs, and how many
 const MOUNT = { x: 200, z: -140, r: 82, h: 46, top: 17 };     // the dragon's mountain, and the hollow on top of it
 // The way up the mountain: from the south foot, round the west side over the lake, and round again. [turn, radius, height over the floor]
 const climbPts = []; for (let i = 0; i <= 44; i++) { const k = i / 44, a = Math.PI * (0.56 + 2.34 * k), r = 74 - 52 * Math.pow(k, 0.92); climbPts.push([MOUNT.x + Math.cos(a) * r, MOUNT.z + Math.sin(a) * r, MOUNT.h * sm(-0.04, 1.02, k) * 0.35 + MOUNT.h * 0.65 * k]); }
@@ -34,7 +35,7 @@ const climb = smooth(climbPts, false, 3);
 // The bridle path: once round the whole kingdom, closed. It starts at the foot of the bridge.
 const RING = [[0, -36], [-44, -42], [-104, -44], [-146, -66], [-196, -64], [-226, -26], [-214, 30], [-212, 96], [-196, 152], [-152, 184], [-104, 190], [-64, 228], [-10, 236], [46, 214], [96, 190], [150, 184], [206, 158], [226, 104], [232, 46], [214, -6], [166, -30], [112, -40], [60, -34]];
 const ring = smooth(RING, true, 3);
-const LANES = [[[0, -36], [0, 34], [0, 92], [-14, 150], [-10, 236]], [[0, 34], [60, 34], [112, 28]], [[0, 34], [-60, 40], [-122, 64]], [[112, 28], [104, 62], [148, 90]], [[-30, 120], [-58, 158], [-64, 204]], [[-122, 64], [-126, 92]], [[-60, 40], [-120, 8], [-164, -18]], [[196, -36], [188, -58], [climbPts[0][0], climbPts[0][1]]]].map(l => smooth(l, false, 4));
+const LANES = [[[0, -36], [0, 34], [0, 92], [-14, 150], [-10, 236]], [[0, 34], [60, 34], [112, 28]], [[0, 34], [-60, 40], [-122, 64]], [[112, 28], [104, 62], [148, 90]], [[-30, 120], [-58, 158], [-64, 204]], [[-122, 64], [-126, 92]], [[-60, 40], [-120, 8], [-164, -18]], [[-104, 190], [-106, 202], [-108.6, 214.5]], [[196, -36], [188, -58], [climbPts[0][0], climbPts[0][1]]]].map(l => smooth(l, false, 4));
 
 const ell = (E, x, z) => Math.hypot((x - E.x) / E.rx, (z - E.z) / E.rz);
 const wallR = t => 290 + 15 * Math.sin(3 * t + 1) + 8 * Math.sin(7 * t + 2) + 5 * Math.sin(13 * t);
@@ -43,7 +44,7 @@ const closed = [...ring, ring[0]];
 function laneD(x, z) { let d = lineD(closed, x, z)[0]; for (const l of LANES) d = Math.min(d, lineD(l, x, z)[0]); return d; }
 const inMaze = (x, z, pad = 0) => Math.max(Math.abs(x - MAZE.x), Math.abs(z - MAZE.z)) < MAZE.n * MAZE.cell / 2 + pad;
 // No trees here: the places to go, and room for the camera behind them
-const clearings = [[0, -40, 24], [SQUARE.x, SQUARE.z, 66], [0, 100, 20], [MILL.x, MILL.z, 42], [GLADE.x, GLADE.z, GLADE.r + 8], [-64, 176, 12], [148, 86, 20], [96, 100, 18], [-112, 92, 24], [176, -46, 22], [-150, -44, 34], [-10, 236, 14], [232, 46, 14], [-196, 152, 12], [70, -44, 20], [-206, 200, 12], [60, 236, 12]];
+const clearings = [[0, -40, 24], [SQUARE.x, SQUARE.z, 66], [0, 100, 20], [MILL.x, MILL.z, 42], [GLADE.x, GLADE.z, GLADE.r + 8], [-64, 176, 12], [148, 86, 20], [96, 100, 18], [-112, 92, 24], [176, -46, 22], [-150, -44, 34], [-10, 236, 14], [232, 46, 14], [-196, 152, 12], [70, -44, 20], [-206, 200, 12], [60, 236, 12], [TOWER.x, TOWER.z, 17], [-106, 204, 9]];
 
 // The ground at a point: height, surface class, how wooded, how worn.
 function ground(x, z) {
@@ -71,6 +72,8 @@ function ground(x, z) {
   { const q = Math.hypot(x - SQUARE.x, (z - SQUARE.z) * 0.82), k = sm(86, 54, q); if (k > 0) level(k, B + 0.6); }
   // --- the fairy ring
   { const q = Math.hypot(x - GLADE.x, z - GLADE.z); if (q < GLADE.r + 5) { level(sm(GLADE.r + 5, GLADE.r - 2, q), B + 0.9); cls = GRASS; } }
+  // --- the tower in the wood stands on a level lawn
+  { const q = Math.hypot(x - TOWER.x, z - TOWER.z), k = sm(27, 16, q); if (k > 0) { level(k, B + 0.9); if (q < 17) cls = q < 9.9 ? PAVED : GRASS; } }
   // --- the dragon's mountain, its trail cut into it, and the hollow on top
   { const mx = x - MOUNT.x, mz = z - MOUNT.z, q = Math.hypot(mx, mz), rr = MOUNT.r * (0.94 + 0.16 * fbm(x, z, 30, 61));
     if (q < MOUNT.r + 14) {
@@ -118,7 +121,10 @@ const N0 = 0, E0 = Math.PI / 2, S0 = Math.PI, W0 = -Math.PI / 2, hdAt = (P, i) =
 const ob = (id, name, k, m, rating, note) => { const a = at(k - K(9)), b = at(k + K(m)); return { id, name, rating, x: +a.x.toFixed(1), z: +a.z.toFixed(1), hd: Math.atan2(Math.cos(a.a), -Math.sin(a.a)), ex: +b.x.toFixed(1), ez: +b.z.toFixed(1), note }; };
 const spots = [
   { id: "bridge", name: "The long bridge", x: 0, z: -34, hd: N0, note: "The castle is straight ahead, over the lake. The gate is always open." },
-  { id: "castle", name: "Castle Rosemere", x: 0, z: -128, hd: N0, note: "The courtyard, inside the walls. Come back at night, when every window is lit." },
+  { id: "castle", name: "Castle Rosemere", x: 0, z: -128, hd: N0, note: "The courtyard, inside the walls. The great doors open for you: ride straight in. Come back at night, when every window is lit." },
+  { id: "throne", name: "The throne room", x: 0, z: -164.5, hd: N0, inside: 1, note: "The middle throne is yours. The ballroom is through the arch on the left, the feast on the right." },
+  { id: "ball", name: "The ballroom", x: -19.3, z: -162.5, hd: N0, inside: 1, note: "The music starts when you come in. Twice round the floor is a waltz." },
+  { id: "room", name: "The princess's bedroom", x: 19.4, z: -171, hd: -0.72, inside: 2, note: "At the top of the stair, in a round tower of its own. The south door leads out onto the roof." },
   { id: "village", name: "Rosemere village", x: 0, z: 62, hd: N0, note: "The market square, its fountain and the chapel. Mind the people: they will step out of your way." },
   { id: "joust", name: "The joust", x: LISTS.x - LISTS.hx - 4, z: LISTS.z - 12, hd: E0, note: "Knock down all twelve straw knights against the clock. The princess's stars do it from a distance." },
   { id: "chase", name: "The steeplechase", x: CHASE.x - CHASE.rx, z: CHASE.z + 14, hd: N0, note: "Ten fences, once round. Jump as you reach each one: a fence you knock down costs two seconds." },
@@ -126,6 +132,7 @@ const spots = [
   { id: "mill", name: "The windmill", x: MILL.x + 24, z: MILL.z + 8, hd: W0, note: "On its own hill over the meadows. Deer graze below it." },
   { id: "maze", name: "The rose maze", x: MAZE.x + MAZE.n * MAZE.cell / 2 + 7, z: MAZE.z, hd: W0, note: "Find the golden rose in the middle. The hedges are too tall to jump, and they do not give." },
   { id: "fairy", name: "The fairy ring", x: GLADE.x + 2, z: GLADE.z + 24, hd: N0, note: "A ring of toadstools in the deep wood. Go round inside it three times and see what happens. They glow at night." },
+  { id: "tower", name: "The Nightingale Tower", x: +(TOWER.x + Math.cos(TOWER.door) * 17).toFixed(1), z: +(TOWER.z + Math.sin(TOWER.door) * 17).toFixed(1), hd: Math.atan2(-Math.cos(TOWER.door), Math.sin(TOWER.door)), note: "The tallest tower in the kingdom, alone in the wood. The way up winds five times round the inside, and something sings at the top." },
   { id: "climb", name: "Dragonback", x: +climb[0][0].toFixed(1), z: +climb[0][1].toFixed(1), hd: hdAt(climb, 0), note: "The rock trail up the mountain: four obstacles, and something asleep at the top. Air down first." },
   ob("stair", "The Giant's Stair", STAIR, 27, 3, "Five ledges, one after another. Keep it slow and let the tires climb."),
   ob("teeth", "The Dragon's Teeth", TEETH, 31, 3, "Boulders from side to side. Pick a line and keep the diffs off them."),
@@ -170,7 +177,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     near: land.near, mid: land.mid, far: land.far, color: null,
     water: [{ x: 0, z: 0, rx: 300, rz: 300, rot: 0, level: L, lay: true }],
     obstacles: [], feats, rocks: kept.map(r => [Math.round(r[0] * 10), Math.round(r[1] * 10), Math.round(r[2] * 100), Math.round(r[3] * 100)]), zones: [], free: true,
-    play: { habitat: true, kingdom: true, title: "Rosemere", base: B, level: L, box: [-330, -330, 330, 330], river: RIVER, pool: POOL, lagoon: MERE, castle: CASTLE, bridge: BRIDGE, square: SQUARE, lists: LISTS, mill: MILL, glade: GLADE, mount: MOUNT, maze: { ...MAZE, walls: maze.walls }, fences, runs, smash: knights.map(k => [k[0], k[1], 0, 1]), stars,
+    play: { habitat: true, kingdom: true, title: "Rosemere", base: B, level: L, box: [-330, -330, 330, 330], river: RIVER, pool: POOL, lagoon: MERE, castle: CASTLE, bridge: BRIDGE, square: SQUARE, lists: LISTS, mill: MILL, glade: GLADE, tower: TOWER, mount: MOUNT, maze: { ...MAZE, walls: maze.walls }, fences, runs, smash: knights.map(k => [k[0], k[1], 0, 1]), stars,
       spots: spots.map(s => Object.assign({}, s, { hd: +s.hd.toFixed(4) })) },
     source: { route: "Not a real place: built for this game by tools/rig-hero/kingdom.mjs", named: 1, note: "The princess's home: a castle on a lake, a village, a tournament field, a maze, a fairy wood and a dragon's mountain." }
   };
