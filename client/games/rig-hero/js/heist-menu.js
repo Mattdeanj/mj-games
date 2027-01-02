@@ -15,6 +15,9 @@ import { CITIES, money } from "./heist.js";
 import { sign } from "./heist-props.js";
 import { POLICE_LEVELS } from "./police.js";
 import { RIG, RIGS } from "./rigs.js";
+import { bestFirst } from "./rig-ranks.js";
+import { INDEX } from "./indexes.js";
+import { isStock } from "./stock.js";
 import { miles } from "./units.js";
 import { tinyTown } from "./model-city.js";
 import { buy, has, owned, perks, THINGS } from "./heist-spend.js";
@@ -74,8 +77,10 @@ export function jobScreen(app) {
 }
 
 // ---------------------------------------------------------------- the planning table
+// A town is 20 MB and more once it is read, so only the last one asked for is held here (whoever shows one holds it too), and none during a drive.
 const towns = new Map(), HERE = new URL("../data/", import.meta.url);
-export function town(id) { let p = towns.get(id); if (!p) { p = steadyJson(new URL(id + "/city.json", HERE).href).then(d => ({ d, roads: townRoads(d, id), sights: d.sights.map(s => ({ name: s[0], x: s[1], z: s[2] })) })); towns.set(id, p); p.catch(() => towns.delete(id)); } return p; }
+export const forgetTowns = () => towns.clear();
+export function town(id) { let p = towns.get(id); if (!p) { towns.clear(); p = steadyJson(new URL(id + "/city.json", HERE).href).then(d => ({ d, roads: townRoads(d, id), sights: d.sights.map(s => ({ name: s[0], x: s[1], z: s[2] })) })); towns.set(id, p); p.catch(() => { if (towns.get(id) === p) towns.delete(id); }); } return p; }
 // the town's map fetched ahead while the hideout is up, and the model of it stood on the table there
 export const warmTown = app => { if (navigator.connection && navigator.connection.saveData) return; const id = heistSave(app).city, v = app.eventView; town(id).then(T => { if (!v || v.dead || app.eventView !== v || !v.set.model || v.shownTown === id) return; v.shownTown = id; const M = v.set.model; for (const c of M.children.splice(0)) { c.parent = null; c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } const m = tinyTown(T, 1.3); M.add(m.group); v.set.paper.scale.set(1.12, 1, 1.25); v.shade = v.dirty = true; }).catch(() => {}); };
 // the way between two places by the streets, for the dotted line
@@ -114,7 +119,7 @@ function draw(app, L, T, { map, cv, pins, cap, opts, at, H, P, again }) {
 // Pins that stand on top of each other are moved aside, and all of them stay on the map.
 function apart(pins, w, h) { const L = [...pins.children].map(e => ({ e, x: parseFloat(e.style.left), y: parseFloat(e.style.top), r: e.matches("button") ? 22 : 15 })); for (let n = 0; n < 30; n++) { for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x || 0.1, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.1, m = a.r + b.r; if (d < m) { const s = (m - d) / 2 / d; a.x -= dx * s; a.y -= dy * s; b.x += dx * s; b.y += dy * s; } } for (const q of L) { q.x = Math.max(q.r + 2, Math.min(w - q.r - 2, q.x)); q.y = Math.max(q.r + 2, Math.min(h - q.r - 2, q.y)); } } for (const q of L) { q.e.style.left = q.x.toFixed(1) + "px"; q.e.style.top = q.y.toFixed(1) + "px"; } }
 export function secondRig(app, after) {
-  const H = heistSave(app), g = el("div", "rally-cars second-rigs"); for (const r of RIGS) { if (r.off || r.id === app.save.rig) continue; const b = el("button", "rally-car"), im = el("img"); b.type = "button"; im.src = app.rigArt(r); im.alt = ""; im.loading = "lazy"; b.append(im, el("b", null, r.name)); b.onclick = () => { H.plan.second = r.id; app.persist(); app.closeSheet(); after(); }; g.append(b); }
+  const H = heistSave(app), g = el("div", "rally-cars second-rigs"); for (const r of bestFirst(RIGS, "heist", isStock(app.save))) { if (r.off || r.id === app.save.rig) continue; const b = el("button", "rally-car"), im = el("img"); b.type = "button"; im.src = app.rigArt(r); im.alt = ""; im.loading = "lazy"; b.append(im, el("b", null, r.name)); b.onclick = () => { H.plan.second = r.id; app.persist(); app.closeSheet(); after(); }; g.append(b); }
   app.openSheet(el("h2", null, "The second rig"), el("p", "sub", "It waits under a tarp. Stop next to it while nobody sees you, and carry on in it. It comes set up as you left it in the Garage."), g, btn("Close", "", () => { if (!H.plan.second) H.plan.swap = -1; app.closeSheet(); after(); }));
 }
 
@@ -168,7 +173,7 @@ export function spendScreen(app) {
 export function heistDone(app, r, wayBack) {
   const R = r.heist, H = heistSave(app), won = R.how === "away", k = r.trail + ":" + R.job + (R.big ? ":big" : ""), was = H.best[k], counts = !r.kid, top = won && counts && (!was || R.gold > was.gold || R.gold === was.gold && r.time < was.time), knew = learned(H.habits);
   if (top) H.best[k] = { gold: Math.round(R.gold), level: R.level, heat: R.heat, time: Math.round(r.time), rig: r.rig }; if (won) { if (counts) { H.total += Math.round(R.gold); H.jobs++; } H.habits = remember(H.habits, R.used); H.seed = fresh(); } const word = counts ? quillAfter(H, R, r.trail, won) : ""; const brought = won && counts ? prepared(H, r.trail, R.job, !!R.big) : null; const news = R.crew && R.crew.length && counts ? settle(H, R.crew, won) : null; app.persist(); const now = learned(H.habits).filter(q => !knew.includes(q)), j = R.big ? { ...jobOf(R.job), ...bigOf(R.big.city) } : jobOf(R.job);
-  const dl = el("dl", "result"), row = (a, b, cls) => dl.append(el("dt", cls, a), el("dd", cls, b)); row(won ? "Yours" : "Lost", money(won ? R.gold : R.had), "total"); if (won && R.cond < 0.995) row("Condition", Math.round(R.cond * 100) + "%"); if (won && R.form && R.form.grade) row("The inside job", R.form.grade > 0 ? "+15%" : "-10%"); if (won && R.bonus) row("Safe house", "+" + Math.round(R.bonus * 100) + "%"); if (won && R.cut) row("The crew's cut", "-" + money(R.cut)); row("Carried off", R.bars + " " + (R.bars === 1 ? j.bag[0] : j.bag[1])); row("Time", fmtTime(r.time)); row("Highest heat", R.heat + " of 5"); if (R.wrecks) row("Police cars wrecked", String(R.wrecks)); if (was && !top) row("Your best here", money(was.gold));
+  const dl = el("dl", "result"), row = (a, b, cls) => dl.append(el("dt", cls, a), el("dd", cls, b)); row(won ? "Yours" : "Lost", money(won ? R.gold : R.had), "total"); if (won && R.cond < 0.995) row("Condition", Math.round(R.cond * 100) + "%"); if (won && R.form && R.form.grade) row("The inside job", R.form.grade > 0 ? "+15%" : "-10%"); if (won && R.bonus) row("Safe house", "+" + Math.round(R.bonus * 100) + "%"); if (won && R.cut) row("The crew's cut", "-" + money(R.cut)); row("Carried off", R.bars + " " + (R.bars === 1 ? j.bag[0] : j.bag[1])); if (r.ci) row("Rig", app.rigName(r.rig) + " · " + INDEX.heist.name + " " + r.ci); row("Time", fmtTime(r.time)); row("Highest heat", R.heat + " of 5"); if (R.wrecks) row("Police cars wrecked", String(R.wrecks)); if (was && !top) row("Your best here", money(was.gold));
   const say = won ? (top ? "Your best " + "on this job so far, in the " : "Away clean in the ") + app.rigName(r.rig) + "." + (counts ? "" : " Kid controls were on, so it is not counted.") : R.had ? "They boxed you in and took it all back. Keep moving, and leave while you still can." : "They boxed you in. Keep moving.", keys = el("div", "row");
   keys.append(btn(won ? "Next job" : "Try again", "key-amber", () => { app.closeSheet(); if (won) { app.quit(); jobs(app); } else start(app); }), wayBack(btn("Back to the hideout", "", () => { app.closeSheet(); app.quit(); }), true));
   const film = app.game && app.game.heist && app.game.heist.film; if (film && film.ready) keys.append(btn("Watch it on the news", "", () => { app.closeSheet(); film.play(() => { if (app.game && app.game.heist && app.game.heist.film === film) app.openSheet(...page); }); }));

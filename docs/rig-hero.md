@@ -414,6 +414,8 @@ filled the phone. Counted on Medium at a phone's size, in a headless browser (wh
   `giveBack()` last, and `shrink()` while a picture is kept out of sight (a phone's full screen is 45 MB). Two rounds with music and eight quick
   taps: 306 to 308 MB, three surfaces made in all. Before: 371 to 428 MB in three rounds, 23 made. None of it was measured on a real phone.
 - RULE: a menu picture never makes its own `THREE.WebGLRenderer`. Check: `node tests/menu-memory.mjs`.
+- The heist's planning table kept every city it had shown (Matt, 2027-01-01: "I had the app crash again while flipping through different cities"): the painted ground, the windows, the lights and the city's own data. At a phone's size on Medium: 135 MB when opened, 351 after all six cities, 535 after twelve. Now only the city on the table is held: 122 when opened and the same after two rounds, 209 at most (New York). The old city is let go before the next is fetched, so the two are never there together. Trail map, pit wall and fight posters were measured the same way and stay level (126, 123, 105 MB).
+- RULE: whatever is made for one city, track or poster is let go when the next is shown, its textures too (three.js does not free a material's textures with it). Check: `node tests/table-memory.mjs` and `node tests/flip-memory.mjs`. Not tried on a real phone.
 - Dispose a render target, not its `.texture`: that frees nothing.
 - When it is closed all the same (`js/black-box.js`; check: `node tests/black-box.mjs`): the game notes what it is doing and marks the note when it
   is left the ordinary way. A note without the mark at the next opening means it was closed by itself. A plain drive is then offered again where it
@@ -1272,6 +1274,16 @@ All three work in an online room, in a split screen, and with both at once (up t
   Read from the derby's own rules (`js/derby-core.js`), so a change there moves it.
 - The weights were fitted, not guessed: every rig driven by the Hard computer on the Nordschleife (5 km) and Laguna Seca, and 358 derby heats of six rigs
   drawn by lot, Hard, weapons on. Order against order (1 is the same): race 0.96 on the Nordschleife, battle 0.96.
+- **Heist Index** (owner, 2027-01-02: "Heist needs its own index looks like it shares the race index right now"). Weights: round the block 36, first 100 yards 20,
+  weight 24 (by doublings), weapons 20. `city` in `js/indexes.js` drives the real `Vehicle` with three bags (165 kg) on board: how it gets going, stops and corners at
+  31 mph. From those it works out the average speed round blocks of 130 m with a square corner at each end. Cornering and braking are shown and counted only in
+  there. All live, so a change to the driving moves it; the garage order (`js/rig-ranks.js`) then has to be written again.
+  - Fitted to whole getaways without a browser (980 of them, `GETAWAYS` in `tests/indexes.mjs`): the stand-in driver of `tests/heist.mjs`, cornering as hard as the rig can and firing what it has, the
+    bank on Medium in Salt Lake City and Boston. Luck is a large part of one getaway, so the order agrees far less closely than lap times do: about half as well, which is
+    still about twice as well as the Race Index did. A computer plays them, and nobody has checked it against how he drives.
+  - Toughness made no difference (police only dent you with the Damage switch on) and is left out.
+  - By eye: Kestrel, over the roofs on his webs (`ON_WEBS`), and Meridian flying.
+  - Hunted, in the same menu, keeps the Crawl Index, and a race through a city the Race Index (`_scoreHere`, `scoreOf` in `js/app.js`).
 - By eye, not measured: Kestrel (races at a sprint, no buildings to swing from; no computer can fight as him), Meridian (races flying at Boost), what the two
   of them can take (`HERO`), and the points for nitrous and beadlocks.
 - A new rig needs nothing, unless it fights with something other than `armsOf` or a beast's moves: then add it to `hands`.
