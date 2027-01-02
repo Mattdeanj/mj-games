@@ -7,6 +7,7 @@ import { clearAway } from "./easel.js";
 import { Box, driveNote, line as boxLine, undo } from "./black-box.js";
 import { GarageView } from "./garage-view.js";
 import { BEASTS } from "./beast-data.js";
+import { alive, aboutHurt } from "./character.js";
 import { RIGS, RIG, GEAR, GEAR_BY_ID, GEAR_IN, gearArt, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices, TREADS, TREAD_BY_ID, stockTread, TUNES, INDUCTIONS, IND_BY_ID, stockInd, fitsRig, TABS } from "./rigs.js";
 import { TERRAIN_NAMES } from "./surfaces.js";
 import { AID_MODES } from "./road.js";
@@ -125,6 +126,7 @@ class App {
       if (!this.params.has("hook")) this.renderer.debug.checkShaderErrors = false;      // asking makes the browser wait for each one (the checks still ask)
       this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.82;
     } catch (e) { this.noGL = true; }
+    this.canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); this._dark(); }); this.canvas.addEventListener("webglcontextrestored", () => this._light());
     if (this.renderer && !coarse && !this.seat && !navigator.webdriver && (!(s.settings && s.settings.quality) && this.settings.quality === "medium" || this.settings.lowFor)) {      // a computer's first time: what its chip can run. Low put there for one chip (`lowFor`) is looked at again on another, or a gaming card switched on later would stay on Low.
       const c = chipOf(this.renderer.getContext()), o = this.settings; if (c && o.lowFor !== c.name) { o.quality = startOn(c); if (o.quality === "low") o.lowFor = c.name; else delete o.lowFor; }
     }
@@ -133,7 +135,6 @@ class App {
     if (window.visualViewport) visualViewport.addEventListener("resize", refit);
     if (!this.seat) {      // the black box (js/black-box.js)
       setInterval(() => this._note(), 5000); addEventListener("pagehide", () => this._note()); addEventListener("error", e => Box.error(e.message));
-      this.canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); this._lostPicture(); }); this.canvas.addEventListener("webglcontextrestored", () => this._foundPicture());
     }
     this.boot();
   }
@@ -158,10 +159,26 @@ class App {
       ...(d ? [btn("Carry on", "key-amber", go(false))] : []), ...(calm ? [btn(d ? "Carry on with Low graphics" : "Use Low graphics", "", go(true))] : []), btn("Not now", "", () => this.closeSheet()));
   }
   carryOn() { const d = Box.drive; if (!d || !RIG[d.rig] || RIG[d.rig].off || !this.catalog.trails.some(t => t.built && t.id === d.trail)) { Box.drive = null; return this.home(); } this.mode = ""; return this.drive(d.trail, d.rig, d.gear, undefined, false, { ...undo(d.k), carry: true }); }
+  // The device took the drive's graphics away: phones do it to a game left in the background, a computer when its graphics chip starts
+  // over. The drive waits in the pause menu. Given back, three.js sends everything again that the page still holds, but not what was
+  // only ever drawn on the chip: the sky as paint, glass and shade see it, without which a drive stayed dark to its end.
+  _dark() {
+    if (this._shut) return; this._blind = true; if (this._loading) this._cut = true; const g = this.game; if (this.seat && g && g.running && !g.paused && !g.done) g.togglePause();
+    if (!this.seat && g && !this._loading) return this._lostPicture();      // (what is left here: half a split screen, and a load)
+    const ask = () => { if (!this._blind || this._shut) return; if (document.hidden || !this.game && !this._once) { this._darkT = setTimeout(ask, 4000); return; }      // (away: nobody to tell yet)
+      this._told = true; this.openSheet(el("h2", null, "The picture is gone"), el("p", "sub", "This device took the game's graphics away and has not given them back. Load the game again to carry on. This drive starts over."), btn("Load again", "key-amber", () => location.reload())); };
+    clearTimeout(this._darkT); this._darkT = setTimeout(ask, 6000);
+  }
+  _light() {
+    clearTimeout(this._darkT); if (this._shut) return; this._blind = false; const g = this.game, told = this._told, once = this._once; this._told = false; if (once) { this._once = null; if (told) this.closeSheet(); return once(); } if (!this.seat) return this._foundPicture(); if (this._loading) { this._mend = true; return; } if (!g) return;
+    if (told) { this.closeSheet(); if (g.paused) this.paused(true); }
+    if (POCKET && g.drawn === "high") { if (g.canRedraw) return this.redraw(true); g.hud.say("Some of the picture was lost. Start over from the menu to get it back.", 8); }      // (there the page has let its own copies go: js/quality.js)
+    g.setHour(); this._fitKey = "";
+  }
   // The graphics chip let go of the drive's picture (a phone short of memory does this before it closes the page). The drive
   // stands still until it is back, and is then built again where it was. If it does not come back, the page is opened again.
   _lostPicture() {
-    const g = this.game; Box.error("The picture was lost"); if (!g || this._loading || g.stopped) return; g.stopped = true; if (g.running && !g.paused && !g.done && !g.net) g.togglePause(); this._note(); this.closeSheet();
+    const g = this.game; Box.error("The picture was lost"); if (!g || this._loading || g.stopped) return; g.stopped = true; clearTimeout(this._darkT); if (g.running && !g.paused && !g.done && !g.net) g.togglePause(); this._note(); this.closeSheet();
     document.getElementById("load-title").textContent = "One moment"; document.getElementById("load-text").textContent = "Bringing the picture back"; this.loading.hidden = false; clearTimeout(this._lostT);
     const ask = () => { if (!g.stopped || this.game !== g) return; if (document.hidden) { this._lostT = setTimeout(ask, 2000); return; } this.loading.hidden = true; const d = Box.drive; this.openSheet(el("h2", null, "The picture stopped"), el("p", "sub", "This device ran short of graphics memory. Open the game again" + (d && d.trail === g.trailId ? " and you can carry on from where you were." : " to go on.")), btn("Open again", "key-amber", () => location.reload())); }; this._lostT = setTimeout(ask, 6000);
   }
@@ -190,7 +207,7 @@ class App {
     clearTimeout(this._lostT); const g = this.game; if (this._loading) { this._again = true; return; } if (!g || !g.stopped) return;      // (while a trail loads: once it is in)
     g.stopped = false; g.last = performance.now(); this.loading.hidden = true; this.closeSheet();
     if (g.canRedraw) return this.redraw(true);      // what was drawn on the chip itself (reflections, baked light) is gone: built again
-    if (g.paused && !g.net) this.paused(true);
+    g.setHour(); this._fitKey = ""; if (g.paused && !g.net) this.paused(true);      // (the sky as paint, glass and shade see it was only ever on the chip: without it the drive stays dark to its end)
   }
   // A drive that fails at every picture would stand frozen for good.
   stuck() {
@@ -330,7 +347,7 @@ class App {
     if (this.params.get("room") && !(this.save.name || "").trim()) { this.home(); return this.onlineSheet("", this.params.get("room"), true); }      // someone new: a name first, then one tap
     if (this.params.get("room")) { this.home(); this.onlineSheet("Joining room " + this.params.get("room").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) + "…"); return this.joinRoom(this.params.get("room")).catch(e => this.onlineSheet(e.message, this.params.get("room"))); }
     if (t && this.params.get("host") && placeIn(this.catalog, t)) { this.home(); this.onlineSheet("Opening a room…"); return this.hostRoom(t).catch(e => this.onlineSheet(e.message)); }
-    if (t && placeIn(this.catalog, t)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build(null, placeFor(t)).join(",")).split(",").filter(Boolean));
+    if (t && placeIn(this.catalog, t)) return this.drive(t, RIG[this.params.get("rig")] ? this.params.get("rig") : this.save.rig, (this.params.get("gear") || this.build(null, placeFor(t)).join(",")).split(",").filter(Boolean));
     this.home(); if (closed) this._closedBefore(closed); if (this.sheet.hidden) this._noChip();
     setTimeout(() => this.offline && this.offline.go(), 8000);      // what was picked to be saved goes on, once the menu is up
   }
@@ -642,14 +659,14 @@ class App {
       img.src = this.rigArt(r); img.alt = r.name;
       if (view === undefined) { try { const was = onTrail || seat ? null : this._take("shop"), place = this._menuHere(onTrail); if (was) { was.dress(place); was.open(pic, free); } view = this.shopView = was || new GarageView(pic, { quality: this.settings.quality, clear: free, place }); view.q = this.settings.quality; if (from) view.enter(from, arrived); } catch (e) { console.error(e); view = this.shopView = null; this.menu.classList.add("shop-still"); arrived(); } }
       if (view) view.show(r, this.build()).then(ahead);
-      detail.append(el("h3", null, r.name), el("div", "sub", r.trim + (r.tracks?.legs || r.tracks?.rotor ? "" : " · " + AXLE_NAMES[r.ax])));
+      detail.append(el("h3", null, r.name), el("div", "sub", r.trim + (r.tracks?.legs || r.tracks?.rotor || alive(r) ? "" : " · " + AXLE_NAMES[r.ax])));
       // every number as the rig left the factory, then what the gear on it adds: the bar carries on in red past where
       // stock ended, and the new total is written in red. Gear the rig comes with (rig.comes) is part of stock
       const st = IX.stats(r, fitIds(r).concat(isStock(this.save) ? ["stock"] : [])), now = IX.stats(r, this.build()), up = now.score - st.score;      // "stock" is the rig with only its real controls, unless the full kit is picked
       const ci = el("div", "ci"), big = el("b", up ? "new" : "", String(now.score)); ci.append(el("span", "ci-lab", IX.name), big);
-      ci.append(el("span", "sub", up ? "stock " + st.score + ", " + (up > 0 ? "+" : "") + up + " from gear" : "stock build"));
-      ci.title = IX.tip;
-      detail.append(ci, el("div", "sub", IX.tip));
+      ci.append(el("span", "sub", up ? "stock " + st.score + ", " + (up > 0 ? "+" : "") + up + " from gear" : alive(r) ? "" : "stock build"));
+      ci.title = alive(r) && IX.alive || IX.tip;
+      detail.append(ci, el("div", "sub", alive(r) && IX.alive || IX.tip));
       for (const R of IX.rows) { const [k, label, , , unit, d] = R; if (now[k] === undefined || IX === INDEX.crawl && (r.slinger || r.beast && !/^(lb|gc|float)$/.test(k))) continue;      // (a tank has no tires, and nothing to cross up)
         const b = now[k], a = st[k] === undefined ? b : st[k], fa = Math.max(0.02, Math.min(1, along(R, a))), fb = Math.max(0.02, Math.min(1, along(R, b))), ch = fmt(a, d) !== fmt(b, d);
         const row = el("div", "stat" + (ch ? " changed" : "")), m = el("div", "meter"), base = el("i"); base.style.width = (Math.min(fa, fb) * 100).toFixed(1) + "%"; m.append(base);
@@ -669,9 +686,9 @@ class App {
       for (const c of [...cards, ...row.querySelectorAll("button")]) c.setAttribute("aria-pressed", c.dataset.id === r.id);
       // the same rig at a glance, out front
       const mods = fitIds(r, this.save.fit[r.id]).length - (r.comes || []).length, kit = this.gearOf().filter(g => fitsRig(r, g) && !(r.comes || []).includes(g)).length, on = [mods > 0 && mods + (mods === 1 ? " mod" : " mods"), kit > 0 && kit + (kit === 1 ? " gear card" : " gear cards")].filter(Boolean), liked = own.fav.includes(r.id);
-      name.textContent = r.name; trim.textContent = r.trim; worn.textContent = on.length ? "Fitted: " + on.join(", ") : r.beast ? "Just as nature made it" : "As it left the factory";
+      name.textContent = r.name; trim.textContent = r.trim; worn.textContent = on.length ? "Fitted: " + on.join(", ") : r.beast ? "Just as nature made it" : alive(r) ? "Everything needed is in the suit" : "As it left the factory";
       star.textContent = liked ? "\u2605" : "\u2606"; star.setAttribute("aria-pressed", liked); star.setAttribute("aria-label", liked ? "Take " + r.name + " off your favorites" : "Make " + r.name + " a favorite");
-      figs.replaceChildren(...(r.ranger?[["Sprint","27 mph"],["Flies at","103 mph"],[IX.name,String(now.score)]]:r.slinger?[["Sprint","12 m/s"],["Web reach","90 m"],[IX.name,String(now.score)]]:r.beast ? [...BEASTS[r.id].words.figs, [IX.name, String(now.score)]] : [["Power", Math.round(rigStats(r, this.build()).hp).toLocaleString("en-US") + " hp"], r.tracks && r.tracks.rotor ? ["Rotor", "48 ft"] : r.tracks && r.tracks.legs ? ["Legs", "2"] : r.blade ? ["Blade", Math.round(r.blade.w * 3.281) + " ft"] : r.arm ? ["Bucket", (r.arm.cap * 1.308).toFixed(1) + " yd³"] : r.cannon ? ["Gun", "120 mm"] : ["Tires", String(tireOf(r, this.build())).replace(/\.0$/, "") + "\u2033"], [IX.name, String(now.score)]]).map(([a, b]) => { const d = el("div"); d.append(el("b", null, b), el("span", null, a)); return d; }));
+      figs.replaceChildren(...(r.ranger?[["Sprint",metric()?"43 km/h":"27 mph"],["Flies at",metric()?"166 km/h":"103 mph"],[IX.name,String(now.score)]]:r.slinger?[["Sprint",metric()?"43 km/h":"27 mph"],["Web reach",feet(90,5)],[IX.name,String(now.score)]]:r.beast ? [...BEASTS[r.id].words.figs, [IX.name, String(now.score)]] : [["Power", Math.round(rigStats(r, this.build()).hp).toLocaleString("en-US") + " hp"], r.tracks && r.tracks.rotor ? ["Rotor", "48 ft"] : r.tracks && r.tracks.legs ? ["Legs", "2"] : r.blade ? ["Blade", Math.round(r.blade.w * 3.281) + " ft"] : r.arm ? ["Bucket", (r.arm.cap * 1.308).toFixed(1) + " yd³"] : r.cannon ? ["Gun", "120 mm"] : ["Tires", String(tireOf(r, this.build())).replace(/\.0$/, "") + "\u2033"], [IX.name, String(now.score)]]).map(([a, b]) => { const d = el("div"); d.append(el("b", null, b), el("span", null, a)); return d; }));
       title.textContent = at === "lot" ? titleText : r.name;
     };
     // Out front: five tabs of rigs (TABS in js/rigs.js), a card for each rig of the one that is open, and above them your own row:
@@ -731,7 +748,7 @@ class App {
           asking = false; const k = btn("Reset to factory", "key-small", () => { asking = true; again(); }); k.disabled = !any;
           row.append(el("span", "sub", what ? what + " on this rig" : "As it left the factory"), k);
         }
-        fitBox.append(row); }
+        if (any || !alive(r)) fitBox.append(row); }      // (an animal, a rider or a hero came from no factory)
       // a tank: no tires, axles or engine to swap
       if (r.tracks) { const q = el("p", "sub", r.ranger ? "Buzz Lightyear carries a twin-thruster pack with folding wings and a laser on his right wrist. Nothing here to swap." : r.slinger ? "Twin web launchers. Hold a web to reel in. Jump to leave a wall." : r.beast ? BEASTS[r.id].words.fit : r.tracks.rotor ? "Four blades and two 1,890 hp turbines, all as the Army has them. Nothing here to swap, but the gear cards that fit a helicopter are under Gear." : r.tracks.legs ? "Two hydraulic legs and a 1,050 hp gas turbine. Nothing here to swap, but the gear cards that fit a walker are under Gear." : r.blade || r.arm ? "Steel tracks and a turbo diesel, built for work. Nothing here to swap, but the gear cards that fit it are under Gear." : "Tracks, torsion bars and a 1,500 hp gas turbine, all as the Army has them. Nothing here to swap, but the gear cards that fit a tank are under Gear."); q.dataset.bay = "engine"; fitBox.append(q); return; }
       const scale = (title, note, opts, cur, label, pick, cls) => { const row = el("div", "fit-row"), keys = el("div", "fit-keys" + (cls ? " " + cls : "")); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title);
@@ -788,7 +805,7 @@ class App {
     // rig drives with only the drivetrain controls the real one has, and the line under it says which stay and which go.
     const stockBox = el("div", "panel stock-row");
     const drawStock = () => {
-      const r = RIG[this.save.rig], on = isStock(this.save), s = stockSummary(r, this.gearOf()); stockBox.innerHTML = "";
+      const r = RIG[this.save.rig], on = isStock(this.save), s = stockSummary(r, this.gearOf()); stockBox.innerHTML = ""; stockBox.hidden = alive(r); if (stockBox.hidden) return;      // no lockers and no 4 Low in a dinosaur
       const pick = el("div", "stock-pick"); pick.setAttribute("role", "group"); pick.setAttribute("aria-label", "Off-road controls");
       for (const [name, st] of [[STOCK_NAME, true], [KIT_NAME, false]]) { const b = btn(name, "key-small", () => { if (isStock(this.save) === st) return; this.save.stock = st; this.persist(); drawStock(); drawFit(); draw(); stockBox.querySelector('[aria-pressed="true"]').focus(); }); b.setAttribute("aria-pressed", on === st); pick.append(b); }
       stockBox.append(el("h3", null, "Off-road controls"), pick);
@@ -839,9 +856,11 @@ class App {
     // the stops along the menu: each key goes to its part of the list, and the camera goes to the part of the rig in view
     const strip = el("nav", "bays"); strip.setAttribute("aria-label", "Parts of the garage"); detail.dataset.bay = "rig"; left.dataset.bay = "rig"; stockBox.dataset.bay = "engine"; gearBox.dataset.bay = "gear";
     const sheet = this.show(detail, fitBox, stockBox, left, gearBox, foot); sheet.classList.add("shop-sheet", "in-shop"); strip.classList.add("in-shop"); this.menu.classList.add("shop"); this.menu.dataset.depth = edit || onTrail || event ? 2 : 1; this.menu.prepend(pic, bar, lot, strip); if (view && view.coming) this.menu.classList.add("rode");
-    let hold = 0; const stops = [["rig", "Stats"], ["tires", "Tires"], ["lift", "Suspension"], ["engine", "Engine"], ["gear", "Gear"]], stopOf = { axle: "lift", susp: "lift" };
+    let hold = 0; const stops = [["rig", "Stats"], ["tires", "Tires"], ["lift", "Suspension"], ["engine", "Engine"], ["gear", "Gear"]], stopOf = { axle: "lift", susp: "lift" }, part = id => [...sheet.querySelectorAll("[data-bay]")].find(e => (stopOf[e.dataset.bay] || e.dataset.bay) === id);
     const go2 = bay => { if (view) view.bay(bay); if (bay === at) return; at = bay; if (sheet.classList.contains("on-gear") !== (bay === "gear")) { sheet.classList.toggle("on-gear", bay === "gear"); sheet.scrollTop = 0; } for (const k of strip.children) k.setAttribute("aria-current", k.dataset.bay === (stopOf[bay] || bay) ? "true" : "false"); };
-    for (const [id, name] of stops) { const k = el("button", "bay-key", name); k.type = "button"; k.dataset.bay = id; k.onclick = () => { hold = Date.now() + 1200; go2(id); if (id === "gear") { sheet.scrollTop = 0; return; } const to = [...sheet.querySelectorAll("[data-bay]")].find(e => e.dataset.bay === id); sheet.scrollTo({ top: id === "rig" ? 0 : sheet.scrollTop + to.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 10, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }; if (id === "gear") k.append(tally); strip.append(k); }
+    for (const [id, name] of stops) { const k = el("button", "bay-key", name); k.type = "button"; k.dataset.bay = id; k.onclick = () => { hold = Date.now() + 1200; go2(id); if (id === "gear") { sheet.scrollTop = 0; return; } const to = part(id); if (to) sheet.scrollTo({ top: id === "rig" ? 0 : sheet.scrollTop + to.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 10, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }; if (id === "gear") k.append(tally); strip.append(k); }
+    // a tank, a walker, an animal or a hero has no tires or suspension to change: no key for what is not there (picking a rig draws the list anew)
+    const here = () => { for (const k of strip.children) { k.hidden = !part(k.dataset.bay); if (k.dataset.bay === "engine") { const n = alive(RIG[this.save.rig]) ? "Body" : "Engine"; if (k.textContent !== n) k.textContent = n; } } }; here(); new MutationObserver(here).observe(fitBox, { childList: true });
     // scrolled by hand: the part whose heading was last to pass a third of the way down the sheet
     let due = 0; sheet.addEventListener("scroll", () => { if (due) return; due = requestAnimationFrame(() => { due = 0; if (Date.now() < hold || at === "gear") return; const b = sheet.getBoundingClientRect(), line = sheet.scrollTop + b.height > sheet.scrollHeight - 4 ? b.bottom : b.top + b.height * 0.34; let now = "rig"; for (const e of sheet.querySelectorAll("[data-bay]")) if (e !== gearBox && e.getBoundingClientRect().top <= line) now = e.dataset.bay; if (at !== "lot") go2(now); }); }, { passive: true });
     for (const ev of ["wheel", "touchmove"]) sheet.addEventListener(ev, () => { hold = 0; }, { passive: true });      // a hand on the list takes over at once
@@ -990,7 +1009,7 @@ class App {
     const opt = (label, key, opts) => { if (this.seat && ["quality", "time", "weather", "touchSteer"].includes(key)) return; const r = el("div", "row"); r.dataset.set = key; r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { this.settings[key] = v; if (key === "units") setUnits(v); if (key === "quality") delete this.settings.lowFor; this.persist(); this._fitKey = ""; this.sound.setOn(this.settings.sound); this.input.feel = this.settings.touchSteer; [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (onChange) onChange(key); }); b.setAttribute("aria-pressed", this.settings[key] === v); r.append(b); }); rows.push(r); };
     // Kid controls (js/kid.js): the first line, so a grown-up finds the way out of it as well as in. How it steers is only asked while it is on.
     opt("Kid controls", "kid", [[false, "Off"], [true, "On"]]);
-    { const note = el("p", "sub kid-note"), lab = () => { const on = this.settings.kid; note.textContent = on ? this.settings.kidSteer === "tilt" ? "Turn the phone or tablet like a steering wheel. Touching a side steers too." : "Touch the left or right side of the screen to steer." + (this.padUI && this.padUI.pads.connected ? " On a controller, either stick steers." : "") : "For small children: it drives itself at about 10 mph, stays on the trail and gets itself unstuck."; if (this._kidRow) this._kidRow.hidden = !on; };
+    { const note = el("p", "sub kid-note"), lab = () => { const on = this.settings.kid; note.textContent = on ? this.settings.kidSteer === "tilt" ? "Turn the phone or tablet like a steering wheel. Touching a side steers too." : "Touch the left or right side of the screen to steer." + (this.padUI && this.padUI.pads.connected ? " On a controller, either stick steers." : "") : "For small children: it " + (this.game && !this.game.done && alive(this.game.rig) ? "goes by" : "drives") + " itself at about 10 mph, stays on the trail and gets itself unstuck."; if (this._kidRow) this._kidRow.hidden = !on; };
       this._kidRow = null; if (tilt.can()) { opt("Kid steering", "kidSteer", [["sides", "Touch a side"], ["tilt", "Tilt"]]); this._kidRow = rows[rows.length - 1]; }
       rows.push(note); lab();
       const was = onChange; onChange = k => {
@@ -999,6 +1018,8 @@ class App {
     // Traction and launch control: how the rig drives, kept between runs and rigs. In a drive they act at once.
     const g = this.game, pick = (label, key, opts, now, set) => { const r = el("div", "row"); r.dataset.set = key; r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { set(v); [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); }); b.setAttribute("aria-pressed", now === v); r.append(b); }); rows.push(r); };
     const aids = () => { this.persist(); if (g && !g.done) g.useAids(); };
+    const one = g && !g.done && alive(g.rig);      // in a drive as somebody with no wheels: no question that is only about a car
+    if (!one) {
     pick("Traction control", "aids", AID_MODES.map((m, i) => [i, m.name]), Math.max(0, Math.min(2, this.settings.aids | 0)), v => { this.settings.aids = v; aids(); tip(); });
     const tcNote = el("p", "sub kid-note"), tip = () => { tcNote.textContent = AID_MODES[Math.max(0, Math.min(2, this.settings.aids | 0))].tip; }; tip(); rows.push(tcNote);
     pick("Launch control", "launch", [[true, "On"], [false, "Off"]], !this.settings.launchOff, v => { this.settings.launchOff = !v; aids(); });
@@ -1006,8 +1027,9 @@ class App {
     opt("Braking line", "brakeLine", [[true, "On"], [false, "Off"]]);      // the line on the road turns red where the rig is too fast for the bend
     opt("Brake help", "brakeHelp", [[false, "Off"], [true, "On"]]);
     say("Both are for paved roads. The line turns red where you are too fast for the bend, and the help slows the rig for it.");
+    }
     opt("Damage", "damage", [[false, "Off"], [true, "On"]]);
-    { const note = el("p", "sub kid-note"); note.textContent = "Crashes, rocks, hard landings and weapons break things, on every trail, city and track: tires, wheels, steering, radiator, gearbox, engine and body panels. Stop and hold Repair to get out and fix it, the worst first. Damage stays until you repair it, also after Back to trail or a skip. The derby always has damage, and Kid controls never do."; rows.push(note); }
+    { const note = el("p", "sub kid-note"); note.textContent = one ? aboutHurt(g.rig) : "Crashes, rocks, hard landings and weapons break things, on every trail, city and track: tires, wheels, steering, radiator, gearbox, engine and body panels. Stop and hold Repair to get out and fix it, the worst first. Damage stays until you repair it, also after Back to trail or a skip. The derby always has damage, and Kid controls never do."; rows.push(note); }
     opt("Speed", "units", [["mi", "mph"], ["km", "km/h"]]);
     rows = parts.Picture;
     opt("Graphics", "quality", graphicsFor(phoneLevels(this.params))); { const r = rows[rows.length - 1]; if (!this.seat && !highOpen(this.params)) { r.lastChild.disabled = true; r.append(el("span", "sub", HIGH_NOTE)); }
@@ -1027,7 +1049,7 @@ class App {
     opt("Co-driver", "coDriver", [["voice", "Voice"], ["notes", "Notes only"], ["off", "Off"]]);
     say("On the rally stage, calls out the bends before you reach them.");
     opt("Trail score", "score", [[false, "Off"], [true, "On"]]);
-    { const note = el("p", "sub kid-note"); note.textContent = "Each named obstacle is scored out of 10 as you clear it, with a total at the end. Touching with anything but the tires costs points, and so do rollovers, retries, the winch, traction boards and a strap pull. Bonus points: lockers off or smaller tires where the obstacle calls for more, and nothing added to the rig. Gear it came with does not count as added, and tire pressure, terrain modes, 4L and the sway bar are always free to use."; rows.push(note); }
+    { const note = el("p", "sub kid-note"); note.textContent = one ? "Each named obstacle is scored out of 10 as you clear it, with a total at the end. Touching with anything but the feet costs points, and so do falls and retries." : "Each named obstacle is scored out of 10 as you clear it, with a total at the end. Touching with anything but the tires costs points, and so do rollovers, retries, the winch, traction boards and a strap pull. Bonus points: lockers off or smaller tires where the obstacle calls for more, and nothing added to the rig. Gear it came with does not count as added, and tire pressure, terrain modes, 4L and the sway bar are always free to use."; rows.push(note); }
     opt("Tips", "tips", [[true, "On"], [false, "Off"]]);
     opt("Announcements", "news", [[true, "On"], [false, "Off"]]);
     { const note = el("p", "sub kid-note"); note.textContent = "Tips say how to drive an obstacle and what to try when you are stuck. Announcements are place and obstacle names, what you conquered and what other drivers are doing. Answers to a key you press, start signals, your times and connection problems always show."; rows.push(note); }
@@ -1060,7 +1082,9 @@ class App {
     releaseAll();      // no pedal carries over a pause
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
-    (g.rig.ranger ? [["W A S D", "Run, or fly any way the view looks"], ["Shift", "Sprint; in the air, boost"], ["Space", "Jump; again in the air, fly. Hold it to climb"], ["E  Q", "Up, down; down at the bottom lands"], ["F", "Laser, for as long as it is held (or hold the mouse button on what you want to hit)"], ["\u2190 \u2191 \u2193 \u2192", "Look and aim (or drag the view)"], ["C", "Recenter"], ["\u232b", "Back to trail"]] : g.sling?[["W A S D","Move or climb"],["Shift","Sprint"],["Q E","Left and right webs: take turns to swing, look up to climb; hold both to launch"],["Space","Jump, leave a wall, or leap out of a swing; hold it in the air to dive, then web to pull up"],["Nothing","Let go by a ledge or a pole to perch; Space launches"],["B","Flip; on a roof, rip a part off"],["X","Punch; hold to brace against a charge"],["Y","Web strike"],["F","Snare; hold close by to swing the car"],["G","Web bomb"],["Arrows","Aim"],["C","Recenter"],["⌫","Back to trail"]]:[...(g.veh.rig.arm ? [["W A S D", "Drive, any direction; Shift for slow"], ["\u2190 \u2191 \u2193 \u2192", "Aim the arm"]] : g.flies ? [["W A S D", "Fly, any direction"], ["E  Q", "Up, down; down at the bottom lands"], ["\u2190 \u2191 \u2193 \u2192", "Turn and aim"]] : g.walks ? [["W A S D", "Walk, any direction; Shift for slow"], ["\u2190 \u2191 \u2193 \u2192", "Aim"]] : [["W A S D", "Drive"]]), ...(g.rig.tracks && g.rig.tracks.wings ? [["Space  E", "Held: take off, and fly up"], ["Z", "Held: down, and land"]] : []), ...(g.rig.tracks && g.rig.tracks.wings ? [] : [["Space", g.flies ? "Stop and hover" : g.walks ? "Stand still" : "Handbrake"]]), ["1 2 3", "2H, 4H, 4L"], ["4  5", "Traction control (On, Sport, Off), launch control"], ["0", "Night and day"], ...(g.veh.rig.arm ? [["F", "Dig, dump, grab, throw"], ["R", "Smash"]] : g.veh.rig.blade ? [["R  F", "Raise and lower the blade"]] : g.flies ? [["F  R", "Rockets, chin gun"]] : g.rig.beast ? g.veh.tool.moves.map(m => [m.code.slice(3), m.name]) : g.rig.bot ? [["F  R  B", "Cannon, punch, grab and throw"]] : g.walks ? [["F  R  B", "Heavy laser, green lasers, grenades"]] : [["F  R", "Front and rear lockers"], ["B", "Sway bar"]]), ...(g.rig.morph ? [["E", g.rig.bot ? "Be the truck again" : "Stand up as a robot"]] : []), ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ...(g.rig.beast ? [] : [["Z", "Winch pull in"]]), ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle (or past the one you are in)"], ["L", g.heist ? "Cancel the plan, or follow it again" : "Jump to the convoy rig"], ["C", "Camera"], ["I  .  ,", "Shift by hand, up, down"], ...(g.gear.has("nitrous") ? [["G", "Nitrous"]] : []), [g.gear.has("nitrous") ? "7" : "G", "Hide or show the rig controls"], ...(this.settings.damage ? [["8", "Hold to get out and repair the rig"]] : []), ...(g.net && !g.net.local ? [["J", "Voice chat: on, then mute and unmute"]] : []), ...(g.net ? [["6", "Regroup: everyone to the rig in front"], ["Enter", "Ready, when a race is called. On the drag strip: Start, or Line up"]] : []), ["⌫", "Back to trail"]]).forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
+    // what F, R, B and G do comes from the weapon keys on the screen (js/crosshair.js) where a rig has them: they win over the lockers, the sway bar and the rig controls
+    const arms = g.sight ? g.sight.list.map((w, i) => [g.sight.codes[i].slice(3), w.name]) : null, tookG = g.gear.has("nitrous") || !!arms && arms.some(a => a[0] === "G");
+    (g.rig.ranger ? [["W A S D", "Run, or fly any way the view looks"], ["Shift", "Sprint; in the air, boost"], ["Space", "Jump; again in the air, fly. Hold it to climb"], ["E  Q", "Up, down; down at the bottom lands"], ["F", "Laser, for as long as it is held (or hold the mouse button on what you want to hit)"], ["\u2190 \u2191 \u2193 \u2192", "Look and aim (or drag the view)"], ["C", "Recenter"], ["\u232b", "Back to trail"]] : g.sling?[["W A S D","Move or climb"],["Shift","Sprint"],["Q E","Left and right webs: take turns to swing, look up to climb; hold both to launch"],["Space","Jump, leave a wall, or leap out of a swing; hold it in the air to dive, then web to pull up"],["Nothing","Let go by a ledge or a pole to perch; Space launches"],["B","Flip; on a roof, rip a part off"],["X","Punch; hold to brace against a charge"],["Y","Web strike"],["F","Snare; hold close by to swing the car"],["G","Web bomb"],["Arrows","Aim"],["C","Recenter"],["⌫","Back to trail"]]:[...(g.veh.rig.arm ? [["W A S D", "Drive, any direction; Shift for slow"], ["\u2190 \u2191 \u2193 \u2192", "Aim the arm"]] : g.flies ? [["W A S D", "Fly, any direction"], ["E  Q", "Up, down; down at the bottom lands"], ["\u2190 \u2191 \u2193 \u2192", "Turn and aim"]] : g.walks ? [["W A S D", "Walk, any direction; Shift for slow"], ["\u2190 \u2191 \u2193 \u2192", "Aim"]] : [["W A S D", "Drive"]]), ...(g.rig.tracks && g.rig.tracks.wings ? [["Space  E", "Held: take off, and fly up"], ["Z", "Held: down, and land"]] : []), ...(g.rig.tracks && g.rig.tracks.wings ? [] : [["Space", g.flies ? "Stop and hover" : g.walks ? "Stand still" : "Handbrake"]]), ["1 2 3", "2H, 4H, 4L"], ["4  5", "Traction control (On, Sport, Off), launch control"], ["0", "Night and day"], ...(g.veh.rig.arm ? [["F", "Dig, dump, grab, throw"], ["R", "Smash"]] : g.veh.rig.blade ? [["R  F", "Raise and lower the blade"]] : g.flies ? [["F  R", "Rockets, chin gun"]] : g.rig.beast ? g.veh.tool.moves.map(m => [m.code.slice(3), m.name]) : g.rig.bot ? [["F  R  B", "Cannon, punch, grab and throw"]] : g.walks ? [["F  R  B", "Heavy laser, green lasers, grenades"]] : arms || [["F  R", "Front and rear lockers"], ["B", "Sway bar"]]), ...(g.toggleRearSteer ? [["Q", "Rear steering on and off"]] : []), ...(g.rig.jet && !g.pod ? [["E", "Eject the Batpod"]] : []), ...(g.rig.morph ? [["E", g.rig.bot ? "Be the truck again" : "Stand up as a robot"]] : []), ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ...(g.rig.beast ? [] : [["Z", "Winch pull in"]]), ...(g.net ? [["U", "Tow strap"]] : [["J  U", "Convoy ahead or behind, tow strap"]]), ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle (or past the one you are in)"], ["L", g.heist ? "Cancel the plan, or follow it again" : "Jump to the convoy rig"], ["C", "Camera"], ["I  .  ,", "Shift by hand, up, down"], ...(g.gear.has("nitrous") ? [["G", "Nitrous"]] : []), [tookG ? "7" : "G", "Hide or show the rig controls"], ...(this.settings.damage ? [["8", alive(g.rig) ? "Hold to get over what hurts" : "Hold to get out and repair the rig"]] : []), ...(g.net && !g.net.local ? [["J", "Voice chat: on, then mute and unmute"]] : []), ...(g.net ? [["6", "Regroup: everyone to the rig in front"], ["Enter", "Ready, when a race is called. On the drag strip: Start, or Line up"]] : []), ["⌫", "Back to trail"]]).concat(g.mapKey ? [[g.mapKey, "Map: see the place from above, and go anywhere on it"]] : []).filter(q => !(g.mapKey === "M" && q[1] === "Terrain mode")).filter(q => !g.rig.beast || !["1 2 3", "4  5", "N", "K  [  ]", "T", "M", "X  V  H", "I  .  ,"].includes(q[0])).forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
     // with a controller in the hand, its layout comes first
     if (this.padUI.pads.connected) { const ph = el("div", "keys-help pad-help"); this.padUI.helpRows().forEach(([k, t]) => ph.append(el("kbd", null, k), el("span", null, t))); this._padHelp = ph; } else this._padHelp = null;
     // a new rig or its gear right here, without leaving the trail; not in a race or a derby, where it would be a new one
@@ -1263,28 +1287,35 @@ class App {
     document.getElementById("load-title").textContent = this.mode === "derby" && trailId === "k4" ? "Demolition derby" : trailId === HUNT ? "Hunted" : this.mode === "chase" && CITIES[trailId] ? planned(heistSave(this)).name + " · " + CITIES[trailId].name : t.name;
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
     if (this.place === "crawl" && this.mode !== "jobs" && this.mode !== "derby" && this.mode !== "chase" && trailId !== PIT && trailId !== HUNT) this.save.last = trailId; else if (this.place === "race" && this.mode === "race") this._raceSave().trail = trailId; this.persist();      // what the big key of that menu offers next time
-    this.fit(); this._loading = true; const trial = POCKET && !this.seat && this.settings.quality === "high"; if (trial) Trial.begin();
+    this.fit(); this._loading = true; this._cut = this._blind; let made = null; const joined = !!(net && net.joined), trial = POCKET && !this.seat && this.settings.quality === "high"; if (trial) Trial.begin();
     if (!this.seat) { if (!kept) Box.drive = null; Box.doing("loading", t.name, { quality: this._level(), rig: rigId || this.save.rig }); }
     onWeak(n => { text.textContent = n > 1 ? "Still waiting for the connection" : "Weak connection, asking again"; });
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId, placeFor(trailId)), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
-      g.joinAt = !!(net && net.joined && !together); g.inLine = !!together; g.kept = kept || null; if (net) net.joined = !!net.pair;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
+      made = g; g.joinAt = !!(net && net.joined && !together); g.inLine = !!together; g.kept = kept || null; if (net) net.joined = !!net.pair;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
       await g.load((f, msg) => { bar.style.width = Math.round(f * 100) + "%"; text.textContent = msg; });
       onWeak(null); const gone = () => net && net.leg !== leg;      // the room went on to another trail while this one loaded
       if (this.seat && !gone()) await this.seat.together(() => { text.textContent = "Waiting for " + this.seat.other; });
       if (this._shut) return;
       this._loading = false; if (gone()) { g.dispose(); return this.moved(net); }
-      this.game = g; this.loading.hidden = true; if (trial) Trial.running(); if (!this.seat) { Box.doing("driving", t.name); if (this._again || this.renderer.getContext().isContextLost()) setTimeout(() => { if (this.game !== g) return; const back = this._again; this._again = false; if (back) this.redraw(true); else this._lostPicture(); }, 0); }
+      this._cuts = 0; this.game = g; this.loading.hidden = true; if (trial) Trial.running(); if (!this.seat) { Box.doing("driving", t.name); if (this._again || this.renderer.getContext().isContextLost()) setTimeout(() => { if (this.game !== g) return; const back = this._again; this._again = false; if (back) this.redraw(true); else this._lostPicture(); }, 0); } if (this._mend) { this._mend = false; setTimeout(() => { if (this.game === g) this._light(); }, 0); }
       this.sound.start(engineOf(g.rig, g.gear));
       if (kept && kept.carry) { g.start(true); g.resume(kept); g.kept = null; this.state = "drive"; g.hud.flash("Carrying on", t.name); return; }
       if (kept) { g.paused = true; g.start(true); g.resume(kept); g.kept = null; kept.at = null; this.state = "drive"; this.sound.update(g.veh, true); this.paused(true); const b = this.sheet.querySelector('[data-set="quality"] [aria-pressed="true"]'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "center" }); } return; }
       g.start(); this.state = "drive"; if (this.calmed && !this._toldCalm) { this._toldCalm = true; setTimeout(() => { if (this.game === g) g.hud.say(CALMED, 8); }, 6000); } if (this.trip && this.trip.id === trailId && this.trip.night) g.setNight(true);      // night, chosen on the trailhead's board
     } catch (e) {
-      onWeak(null); if (trial) Trial.end(); console.error(e); const was = this.net, mode = this.mode;
+      onWeak(null); if (trial) Trial.end();
+      // the graphics went away while it loaded (the phone was locked, or another app opened): not the trail's fault. Once more, as soon as they are back
+      const off = !!this.renderer && this.renderer.getContext().isContextLost();      // (the load can fail before the browser has said so)
+      if ((this._cut || off) && !e.lost && !this._shut && (this._cuts = (this._cuts || 0) + 1) < 4) {
+        this._cut = this._mend = this._again = false; if (made) try { made.dispose(); } catch (q) { /* half built */ } text.textContent = "Loading again"; const go = () => { if (net) net.joined = joined; this.drive(trailId, rigId, gear, net, together, kept); };
+        if (this._blind || off) { this._loading = false; this._once = go; } else go(); return;
+      }
+      console.error(e); const was = this.net, mode = this.mode, broke = e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError;      // (the game's own mistake: its words mean nothing to a player)
       this._loading = false; this.loading.hidden = true; this.hudEl.hidden = true;
       if (this.net) { this.net.close(); this.net = null; }
       if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else if (this.mode === "chase") this.heistScreen(); else if (trailId === HUNT) this.huntScreen(); else if (this.place !== "crawl") this.home(); else this.pickTrail(t.state);
-      this.openSheet(el("h2", null, (t.state === "TRK" ? "That place" : "That trail") + " didn't load"), el("p", "sub", String(e.message || e)), ...(e.lost && !was && !this.seat ? [btn("Try again", "key-amber", () => { this.closeSheet(); this.mode = mode; this.drive(trailId, rigId, gear); })] : []), ...(e.lost && this.offline ? [btn("See what is saved", "", () => { this.closeSheet(); this.offline.sheet(); })] : []), btn("OK", e.lost ? "" : "key-amber", () => this.closeSheet()));
+      this.openSheet(el("h2", null, (t.state === "TRK" ? "That place" : "That trail") + " didn't load"), el("p", "sub", broke ? "Something went wrong in the game while it loaded. Try it once more. If it happens again, close the game and open it again." : String(e.message || e)), ...((e.lost || broke) && !was && !this.seat ? [btn("Try again", "key-amber", () => { this.closeSheet(); this.mode = mode; this.drive(trailId, rigId, gear); })] : []), ...(e.lost && this.offline ? [btn("See what is saved", "", () => { this.closeSheet(); this.offline.sheet(); })] : []), btn("OK", e.lost || broke && !was && !this.seat ? "" : "key-amber", () => this.closeSheet()));
     }
   }
   // ---------------------------------------------------------------- half of a split screen (js/split.js)

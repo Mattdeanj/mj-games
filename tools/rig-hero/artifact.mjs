@@ -42,15 +42,19 @@ copy("trails", "art/trails", f => /^t\d+\.webp$/.test(f));
 for (const f of ["posters.webp", "posters.json"]) { fs.mkdirSync(path.join(OUT, "art"), { recursive: true }); fs.copyFileSync(path.join(SRC, "art", f), path.join(OUT, "art", f)); }      // the fight posters (js/bill-view.js)
 for (const d of ["art/rigs", "art/gear", "art/trails", "art/map", "art/land"]) if (fs.existsSync(path.join(SRC, d))) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });   // rigs that are only in this game
 // An artifact holds at most 512 files, so each trail's files are bundled: one for the far and middle ground and the
-// colour picture, then one per six stretches of near ground. meta.json says where each file sits (js/game.js, reader).
+// colour picture, then one per nine stretches of near ground. meta.json says where each file sits (js/game.js, reader).
 // The heights and grounds in them are packed tighter on the way, to the bit the same (grid.mjs): 167 MB becomes about 110.
 const png = path.join(OUT, "js/png.js"); fs.writeFileSync(png, addReader(fs.readFileSync(png, "utf8"))); const { decodePNG } = await import(pathToFileURL(png).href);
 for (const t of fs.readdirSync(path.join(OUT, "data"))) {
   const d = path.join(OUT, "data", t); if (!fs.statSync(d).isDirectory()) continue;
   const pics = fs.readdirSync(d).filter(f => f.endsWith(".png")); for (let i = 0; i < pics.length; i += 6) await Promise.all(pics.slice(i, i + 6).map(async f => fs.writeFileSync(path.join(d, f), await grid(fs.readFileSync(path.join(d, f)), decodePNG))));
   const meta = JSON.parse(fs.readFileSync(path.join(d, "meta.json"), "utf8")), map = {};
-  const names = fs.readdirSync(d).filter(f => f !== "meta.json").sort(), groups = {}, per = names.filter(f => f.startsWith("near-")).length > 24 ? 12 : 6;      // (Antarctica alone has 119 stretches)
+  const names = fs.readdirSync(d).filter(f => f !== "meta.json").sort(), groups = {}, per = names.filter(f => f.startsWith("near-")).length > 24 ? 12 : 9;      // (Antarctica alone has 119 stretches)
   for (const f of names) { const m = /^(near|surf)-(\d+)\./.exec(f); const g = f === "city.json" ? "city" : m ? "n" + String(Math.floor(+m[2] / per)).padStart(2, "0") : "base"; (groups[g] = groups[g] || []).push(f); }
+  // a last file of hardly anything goes with the one before it: every file counts (512 at most), and it is no heavier to fetch
+  { const near = Object.keys(groups).filter(g => /^n\d/.test(g)).sort(), last = near.pop(), size = g => groups[g].reduce((n, f) => n + fs.statSync(path.join(d, f)).size, 0); if (near.length && size(last) < 650e3) { groups[near.at(-1)].push(...groups[last]); delete groups[last]; } }
+  // a city's streets and houses are words and numbers: gzipped, a quarter of the size to keep and to fetch (js/game.js and the heist menu's map open it again)
+  if (groups.city) { const f = path.join(d, "city.json"); fs.writeFileSync(path.join(d, "city.bin"), Buffer.concat([Buffer.from("RHPACKED"), gzipSync(fs.readFileSync(f), { level: 9 })])); fs.rmSync(f); delete groups.city; }
   for (const g in groups) {
     const head = Buffer.from("RHBUNDLE"), parts = [head]; let off = head.length;   // a name first, so no host takes a bundle for the picture it starts with
     for (const f of groups[g]) { const b = fs.readFileSync(path.join(d, f)); map[f] = [g + ".bin", off, b.length]; off += b.length; parts.push(b); fs.rmSync(path.join(d, f)); }
@@ -60,10 +64,11 @@ for (const t of fs.readdirSync(path.join(OUT, "data"))) {
 }
 {
   const js = path.join(OUT, "js/game.js"), was = fs.readFileSync(js, "utf8"), read = 'steadyJson(dir + "meta.json")'; if (was.split(read).length !== 3 || was.split("meta.json").length !== 3) throw new Error("js/game.js no longer reads meta.json as it did: look at how the packed ones are opened");
-  fs.writeFileSync(js, was.replaceAll(read, () => 'steady(dir + "meta.bin").then(b => new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).json())'));
-  // the heist menu's map reads a city's streets by themselves: they have a bundle of their own, after its eight letters
+  const one = "const get = async f => { ", streets = `if (f === "city.json") return new Uint8Array(await new Response(new Blob([new Uint8Array(await steady(dir + "city.bin"), 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); `; if (was.split(one).length !== 2) throw new Error("js/game.js no longer has the reader it had: look at how the packed city.json is opened");
+  fs.writeFileSync(js, was.replace(one, () => one + streets).replaceAll(read, () => 'steady(dir + "meta.bin").then(b => new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).json())'));
+  // the heist menu's map reads a city's streets by themselves: they have a file of their own, gzipped after its eight letters
   const menu = path.join(OUT, "js/heist-menu.js"), had = fs.readFileSync(menu, "utf8"), town = 'steadyJson(new URL(id + "/city.json", HERE).href)'; if (had.split(town).length !== 2) throw new Error("js/heist-menu.js no longer reads city.json as it did: look at how the bundled one is opened");
-  fs.writeFileSync(menu, had.replace('import { steadyJson }', 'import { steady }').replace(town, () => 'steady(new URL(id + "/city.bin", HERE).href).then(b => JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8))))'));
+  fs.writeFileSync(menu, had.replace('import { steadyJson }', 'import { steady }').replace(town, () => 'steady(new URL(id + "/city.bin", HERE).href).then(b => new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).json())'));
 }
 // The little landscapes under the menu's places (js/land.js) go eight to a file, for the same reason.
 {

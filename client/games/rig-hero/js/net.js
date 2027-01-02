@@ -22,6 +22,8 @@ export const placeIn = (catalog, id) => { const t = catalog.trails.find(x => x.i
 export function slotOf(you, ids) { const n = x => +String(x).replace(/\D/g, "") || 0; return ids.filter(i => i !== you && n(i) < n(you)).length; }
 const GAP = 180;      // the server turns away a driver's messages that come closer together than 150 ms: they wait their turn here
 const away = base => { try { return new URL(base).origin !== location.origin; } catch (e) { return false; } };
+// The device itself knows it has no connection: said at once, not after a minute and a half of waiting for a server to wake.
+export const offline = base => away(base) && navigator.onLine === false;
 // Wake a sleeping room server ahead of the first Host or Join: as the menu opens for a driver who has been online before, and
 // as anything about friends opens. Asked again until it answers, and again after a while, so it does not fall asleep under a
 // driver who is still picking. Answers with what is known: "" (a server on this site, never asleep), "waking", "ready" or "down".
@@ -68,6 +70,7 @@ export class Net {
   }
   async open(onSlow) {
     if (this.sock) return;
+    if (offline(this.base)) throw new Error("Connect to the internet, then try again.");
     const { io } = await library();
     // A base with a path (the site's /api/rig function) is the socket's whole address: Vercel sends only that exact
     // path to the function, so nothing may be added after it. A bare host is the Node server, at /socket.io.

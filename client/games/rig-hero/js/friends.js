@@ -2,7 +2,7 @@
 // room server early, scan to join, a connection meter and a voice volume for each friend).
 //  - serverLine: whether the room server is up, for the sheets about friends. While one is open the server is kept awake.
 //  - roomSheet: the room's code as a QR code, and everyone in it: their connection (js/link.js) and how loud they are.
-import { joinLink, wake } from "./net.js";
+import { joinLink, offline, wake } from "./net.js";
 import { qrPicture } from "./qr.js";
 import { RIG } from "./rigs.js";
 import { WORDS, tripLevel } from "./link.js";
@@ -13,10 +13,10 @@ const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 // Runs draw() now and every ms while `at` is on the page.
 function live(at, ms, draw) { draw(); let was = false; const t = setInterval(() => { if (!at.isConnected) { if (was) clearInterval(t); return; } was = true; draw(); }, ms); }
 
-const SAYS = { "": "", waking: "Waking the game server. After a quiet spell this takes up to a minute. You can carry on here meanwhile.", ready: "The game server is ready.", down: "The game server does not answer. Check your internet connection. Trying again…" };
+const SAYS = { "": "", off: "No internet connection. Driving with friends needs one; driving alone does not.", waking: "Waking the game server. After a quiet spell this takes up to a minute. You can carry on here meanwhile.", ready: "The game server is ready.", down: "The game server does not answer. Check your internet connection. Trying again…" };
 export function serverLine(base) {
   const p = el("p", "sub server-line"); p.setAttribute("role", "status"); const t0 = performance.now();
-  live(p, 500, () => { const is = wake(base); if (is === "waking" && performance.now() - t0 < 1200) return; put(p, SAYS[is]); p.dataset.is = is; });      // (awake, it answers before there is anything to say)
+  live(p, 500, () => { const is = offline(base) ? "off" : wake(base); if (is === "waking" && performance.now() - t0 < 1200) return; put(p, SAYS[is]); p.dataset.is = is; });      // (awake, it answers before there is anything to say)
   return p;
 }
 

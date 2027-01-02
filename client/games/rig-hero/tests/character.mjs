@@ -22,4 +22,10 @@ for (const id of only.length ? only : ["t-rex", "crocodile", "undertow", "cowboy
   const CARS = id === "coppersmith" ? /engine|wheel|\btires?\b|gearbox|\bhp\b|lb-ft|AWD|\bft\b.*\bft\b/i : CAR, all = Object.entries(q).filter(e => typeof e[1] === "string"), no = all.filter(e => CARS.test(e[1]));
   check(id + " has a dash of its own", !no.length && /mph/.test(q.run) && q.prints >= 4 && !errs.length, q.still + " ... " + q.run + ", " + q.prints + " prints" + (no.length ? " NO: " + JSON.stringify(no) : "") + errs.join()); check(id + " says how hurt it is, beside the dash", q.side, q.hurt + "; key " + q.key); check(id + " gets better, with nobody out with a spanner", q.end > 98 && !q.mechanic && (id === "coppersmith" || q.lay), q.words + ", " + q.end); await c.close();
 }
+// the pause menu of a drive: nothing that is only about a car for somebody alive, all of it for a rig
+for (const id of only.length ? [] : ["t-rex", "kestrel", "ford-bronco"]) {
+  const c = await b.newContext({ viewport: { width: 393, height: 660 }, isMobile: true, hasTouch: true }), p = await c.newPage(); await p.goto(s.url + "?hook=1&trail=t34&rig=" + id); await p.waitForFunction(() => window.__rh?.game?.running, null, { timeout: 120000 });
+  const t = await p.evaluate(() => { window.__rh.game.togglePause(); return document.getElementById("sheet").textContent; }), CARS = /traction control|launch control|brake help|engine|radiator|gearbox|\btires\b/gi, got = t.match(CARS) || [];
+  check(id + "'s pause menu", id === "ford-bronco" ? got.length > 5 : !got.length && /Damage/.test(t), got.join()); await c.close();
+}
 await b.close(); s.close && s.close(); console.log(bad ? bad + " failed" : "Character check passed."); process.exit(bad ? 1 : 0);

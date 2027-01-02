@@ -1,0 +1,35 @@
+// node tests/picture-back.mjs [last | "a drive's name"] : the device takes the game's graphics away (a phone with the game in the background, a graphics chip that
+// starts over) and gives them back. The drive waits in the pause menu and then looks as it did: same light, paint and ground. Also when it
+// happens while a place loads; and when the picture never comes back the game says so, with a key. Ends "Picture back check passed."
+import assert from "node:assert/strict";
+import { serve } from "./serve.mjs";
+const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw, s = await serve();
+const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), errs = []; let at = "";
+const open = async (q, settings, view = { width: 393, height: 760 }) => { const c = await b.newContext({ viewport: view, isMobile: view.width < 600, hasTouch: view.width < 600 }), p = await c.newPage(); p.on("pageerror", e => errs.push(at + ": " + e.message)); await p.addInitScript(v => localStorage.setItem("rig-hero-v1", JSON.stringify({ settings: v })), Object.assign({ look: 2, quality: "low" }, settings)); await p.goto(s.url + "?hook=1" + q); return p; };
+const up = p => p.waitForFunction(() => { const A = window.__rh, g = A && A.game; return g && g.running && !A._loading && g.veh.time > 0.3; }, null, { timeout: 150000 });
+const take = p => p.evaluate(() => { window.__x = window.__x || window.__rh.renderer.getContext().getExtension("WEBGL_lose_context"); window.__x.loseContext(); }), give = p => p.evaluate(() => window.__x.restoreContext());
+// (the hills' long shadows are worked out bit by bit after the start and fade in: they are waited for)
+const calm = async p => { await p.evaluate(() => { const g = window.__rh.game; g.running = false; while (!g.hill.done) g.hill._rows(50); for (let i = 0; i < 45; i++) { g._lr = performance.now() - 100; g.hill.update(0.1, g.veh.p[0], g.veh.p[2], g.night.on); if (i % 15 === 0) g.render(); } }); };
+// the picture alone, in 6 by 6 squares: how bright each is
+const look = async p => { await calm(p); return p.evaluate(() => { const A = window.__rh, g = A.game; g.running = false; for (let i = 0; i < 3; i++) g.render(); const c = document.createElement("canvas"); c.width = c.height = 6; const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; g.render(); const m = document.createElement("canvas"); m.width = m.height = 96; m.getContext("2d").drawImage(A.canvas, 0, 0, 96, 96); x.drawImage(m, 0, 0, 6, 6); const d = x.getImageData(0, 0, 6, 6).data; return Array.from({ length: 36 }, (_, i) => Math.round((d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3)); }); };
+// pictures of leaves and bark still come in during the first seconds: the "before" is taken once nothing changes any more
+const settled = async p => { let was = await look(p); for (let k = 0; k < 20; k++) { await p.waitForTimeout(1500); const now = await look(p), same = was.every((v, i) => Math.abs(v - now[i]) <= 1); was = now; if (same && k > 0) return was; } return was; };
+const drive = p => p.evaluate(() => { const g = window.__rh.game; g.running = true; g.last = performance.now(); requestAnimationFrame(g._frame); });
+const ONE = process.argv[2];
+for (const [name, q, set, view] of (ONE === "last" ? [] : [["trail", "&trail=t10&rig=jeep-wrangler-jl", { quality: "medium" }], ["city at night", "&trail=k20&rig=ford-bronco", { time: "trail", night: true }], ["race", "&trail=k5&rig=porsche-gt3-rs&mode=race", {}], ["High on a phone", "&trail=k5&rig=porsche-gt3-rs", { quality: "high" }], ["computer", "&trail=p3&rig=princess", { quality: "medium" }, { width: 1280, height: 720 }]]).filter(q => !ONE || q[0] === ONE)) {
+  at = name; const p = await open(q, set, view); await up(p); if (set.night) await p.evaluate(() => window.__rh.game.setNight(true));
+  await p.waitForTimeout(3000); const was = await settled(p); await drive(p); await p.evaluate(() => { const g = window.__rh.game; if (g.paused) g.togglePause(); }); await take(p); await p.waitForFunction(() => window.__rh.game.paused, null, { timeout: 5000 });      // it stops by itself
+  await p.waitForTimeout(300); await give(p); await p.waitForFunction(() => !window.__rh._blind && !window.__rh._loading && window.__rh.game.paused, null, { timeout: 150000 }); await p.waitForTimeout(4000);      // (built again, the forest and the signs come with the first pictures)
+  assert(await p.evaluate(() => !window.__rh.sheet.hidden && [...document.querySelectorAll("#sheet button")].some(k => k.textContent.trim() === "Resume")), name + ": the pause menu is up");      // then driven on for a moment: built again while it waits, the trees come with the first step
+  await p.evaluate(() => { const g = window.__rh.game; if (g.paused) g.togglePause(); }); await p.waitForTimeout(3000);
+  const now = await settled(p), far = was.map((v, i) => Math.abs(v - now[i])), mean = far.reduce((a, v) => a + v, 0) / 36; console.log("  " + name + ": off by " + mean.toFixed(1) + " on average, " + Math.max(...far) + " at most");
+  assert(mean < 4, name + ": the picture is not what it was\n" + was + "\n" + now);
+  await p.close();
+}
+if (!ONE || ONE === "last") {
+at = "while loading"; { const p = await open(""); await p.waitForFunction(() => window.__rh && window.__rh.state === "menu"); await p.evaluate(() => { const A = window.__rh, bar = document.getElementById("load-bar"), eye = new MutationObserver(() => { if (!A._loading || parseFloat(bar.style.width) < 45) return; eye.disconnect(); window.__x = A.renderer.getContext().getExtension("WEBGL_lose_context"); window.__x.loseContext(); window.__cut = bar.style.width; }); eye.observe(bar, { attributes: true }); A.drive("t10"); }); await p.waitForFunction(() => window.__cut, null, { timeout: 60000 }); await p.waitForTimeout(200); await give(p); await up(p); await p.waitForTimeout(500); const lit = await settled(p); await p.evaluate(() => window.__rh.game.setHour()); const same = await look(p), off = lit.reduce((a, v, i) => a + Math.abs(v - same[i]), 0) / 36; console.log("  while loading: off by " + off.toFixed(1)); assert(off < 4, "a place that was loading comes up in its own light"); await p.close(); }
+at = "never back"; { const p = await open("&trail=p2&rig=jeep-wrangler-jl"); await up(p); await take(p); const t = await p.waitForFunction(() => { const e = document.querySelector("#sheet"); return !e.hidden && /Open again/i.test(e.innerText) && e.innerText; }, null, { timeout: 12000 }).then(h => h.jsonValue()); console.log("  never back: " + t.replace(/\s+/g, " "));
+  await give(p); await p.waitForFunction(() => /Resume/i.test(document.querySelector("#sheet").innerText), null, { timeout: 90000 });      // late, but there: the pause menu again
+  await p.close(); }
+}
+assert.deepEqual(errs, []); await b.close(); s.close(); console.log("Picture back check passed."); process.exit(0);

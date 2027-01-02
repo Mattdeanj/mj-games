@@ -1,14 +1,14 @@
 // A road from above: a Map key in the rig controls opens it, and a tap sets the rig down on the road at that spot.
 // It looks and works like the city's map (js/city-map.js) and the Playground's (js/play-map.js): drag, pinch, tap, Q to open.
 // The picture is the trail's own satellite picture with the road drawn over it and every named stretch marked.
+import { mapKey } from "./map-key.js";
 export class RoadMap {
   constructor(game) {
     this.game = game; this.open = false;
     const acts = game.app.hudEl.querySelector(".actions"); if (!acts) return;
     const b = this.key = document.createElement("button"); b.className = "key"; b.type = "button"; b.title = "See the road from above. Tap a spot to be set down there."; b.textContent = "Map";
-    const k = document.createElement("kbd"); k.textContent = "Q"; b.append(k); b.onclick = () => this.toggle();
+    this._kd = mapKey(game, this, b); b.onclick = () => this.toggle();
     acts.insertBefore(b, acts.querySelector(".acts-fold"));
-    addEventListener("keydown", this._kd = e => { if (e.code === "KeyQ" && !e.repeat && !game.done) this.toggle(); else if (e.code === "Escape" && this.open) { e.stopPropagation(); this.toggle(); } }, true);
     // the box of ground the map shows: the road with room around it, inside the picture
     const w = game.world, n = w.px.length; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (let i = 0; i < n; i++) { x0 = Math.min(x0, w.px[i]); x1 = Math.max(x1, w.px[i]); z0 = Math.min(z0, w.pz[i]); z1 = Math.max(z1, w.pz[i]); }

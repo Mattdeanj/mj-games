@@ -714,6 +714,7 @@ and use a `via` step with waypoints where the name runs short or long.
 An artifact holds at most 512 files, so the build packs each trail's tiles into a few bundle files
 (`base.bin`, `nNN.bin`) and lists where each tile sits in `meta.bundles`. The game reads a tile from
 its bundle when the trail has that list, and from the loose file otherwise (`reader` in `js/game.js`).
+A last bundle under 650 kB joins the one before it, and a city's `city.json` goes in gzipped as `city.bin`.
 
 ## Rig models
 
@@ -6828,6 +6829,9 @@ The save is read once, through `mend()` in `js/save.js`. Anything new kept there
 
 ## Downloads on a weak connection
 A file the game cannot do without is fetched with `steady(url)` (bytes) or `steadyJson(url)` from `js/steady.js`, never with a bare `fetch`: it asks again when the connection drops it or goes silent. Sounds and decoration may still use `fetch`, as they have something to fall back on. `tests/weak-connection.mjs` drops, stalls and refuses every data and model file.
+
+## When the device takes the graphics away
+A phone may drop a page's WebGL context in the background, and a computer when its graphics chip restarts. `App._dark` pauses the drive, `App._light` puts it right when the context is back: three.js sends geometry and pictures again by itself, but not what was only ever drawn on the chip, which is the sky's reflection (`Game.setHour` draws it again). On High on a phone the page lets its own copies of pictures go (`letGo` in `js/quality.js`), so there the drive is built again on the same spot (`redraw(true)`). Anything new that is drawn once into a render target must be drawn again in one of those two places. A load cut short starts again, three times at most. `tests/picture-back.mjs [last]`.
 
 ## A physics check of every menu (owner, 2027-01-01: "a physics evaluation and fix for each of the menus. I want to make sure nothing is being neglected")
 

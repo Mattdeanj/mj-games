@@ -2,6 +2,7 @@ import { Filaments,feedback } from "./sling-fx.js";
 import {Combat,trafficTargets} from "./sling-combat.js";
 import * as T from "../vendor/three.module.min.js";
 import {Sites} from "./sling-sites.js";
+import {metric} from "./units.js";
 
 const {sin,cos,atan2,min,max,hypot}=Math;
 export function controls(input,touch,yaw,pitch) {
@@ -125,7 +126,7 @@ export class SlingPlay {
       if(button.textContent!==remaining){button.textContent=remaining;button.style.opacity=seconds>0?".61":"1";}
     }
     const keys=!g.hud.fingers||P?.connected;
-    const message=s.ride?(s.grip<.95?"HOLD ON · "+Math.ceil(s.grip*100)+"%":keys?"ON ROOF · X PUNCH · B RIP":"ON ROOF"):s.haul?"SWINGING · RELEASE":s.brace?"BRACED":s.shaken>0?"THROWN OFF":this.combat.lock?"LOCKED · RELEASE":this.combat.caught>0?"WEBBED UP":s.charge?"LAUNCH  "+Math.round(s.charge*100)+"%":s.wall?"CLIMB":s.wallrun?"WALL RUN":s.perch?"PERCHED":s.dive?"DIVE":s.web.some(Boolean)?"LINKED":Math.round(v.speed*3.6)+" km/h";
+    const message=s.ride?(s.grip<.95?"HOLD ON · "+Math.ceil(s.grip*100)+"%":keys?"ON ROOF · X PUNCH · B RIP":"ON ROOF"):s.haul?"SWINGING · RELEASE":s.brace?"BRACED":s.shaken>0?"THROWN OFF":this.combat.lock?"LOCKED · RELEASE":this.combat.caught>0?"WEBBED UP":s.charge?"LAUNCH  "+Math.round(s.charge*100)+"%":s.wall?"CLIMB":s.wallrun?"WALL RUN":s.perch?"PERCHED":s.dive?"DIVE":s.web.some(Boolean)?"LINKED":Math.round(v.speed*(metric()?3.6:2.237))+(metric()?" km/h":" mph");
     if(this.status.textContent!==message)this.status.textContent=message;
   }
   // Kid controls (js/kid-sling.js): the buttons are pressed for him, and the view comes round behind the way he is going.
