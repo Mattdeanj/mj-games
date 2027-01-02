@@ -50,6 +50,8 @@ export class GuideLine {
     };
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.mesh.visible = false;
   }
+  // the road itself is another one now (a heist's plan, js/heist-plan.js): every row is laid again
+  again() { this.at.fill(NaN); this.readS = NaN; }
   _path(s) { if (this.loop) { const L = this.w.lapL || this.w.length; s = (s % L + L) % L; } return this.w.pathAt(s, this.o); }
   // Lay every row that is not yet where it should be: from the rig on, the way it is heading.
   _lay(s, dir) {
