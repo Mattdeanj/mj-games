@@ -18,6 +18,7 @@ function bend(id, surf, mph, amp) {
   return { held: Math.abs(held), gone: yaw.findIndex(y => y * Math.sign(held) < 0.37 * Math.abs(held)) / 60, back: Math.max(0, ...yaw.map(y => -y * Math.sign(held))) };
 }
 for (const id in RIG) {
+  if (RIG[id].slinger) continue;      // (on foot they do not reach these speeds and have no steering wheel to let go of: tests/character.mjs)
   const rows = [["pavement 60", ASPHALT, 60], ["gravel 50", GRAVEL, 50], ["snow 40", SNOW, 40]].map(([n, s, mph]) => [n, bend(id, s, mph, 1)]);
   const quarter = bend(id, GRAVEL, 50, 0.25).held / rows[1][1].held, ok = rows.every(([, r]) => r.gone > 0 && r.gone < 0.85 && r.back < 2.5) && (quarter < 0.91 || SLICK.includes(id) || !!RIG[id].tracks); if (!ok) bad++;
   console.log((ok ? "ok   " : "FAIL ") + id.padEnd(20) + rows.map(([n, r]) => `${n}: straight in ${r.gone.toFixed(2)} s, ${r.back.toFixed(1)} deg/s back`).join(" | ") + ` | quarter thumb on gravel ${(quarter * 100).toFixed(0)}%`);
