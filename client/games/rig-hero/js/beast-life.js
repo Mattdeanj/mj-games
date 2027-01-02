@@ -12,12 +12,20 @@ const KIND = {
   "utahraptor": { bob: 0.04, thud: 0.15, lean: 0.24, dive: -0.2, rears: 0.13, neck: 0.8, idle: [["scan", 2.2, 1], ["tilt", 1.8, 0.5], ["sniff", 2.6, 1.1], ["shake", 0.8, 0.3]] },
   "hippo": { bob: 0.022, thud: 0.6, lean: 0.06, dive: 0.05, rears: -0.07, neck: 0.5, idle: [["yawn", 3.4, 1.9], ["sniff", 4, 0.5], ["scan", 4, 0.5], ["shake", 1.1, 0.14]] },
   "crocodile": { bob: 0.008, thud: 0, lean: 0.03, dive: 0.02, rears: -0.02, neck: 0.2, idle: [["yawn", 7, 0.75], ["scan", 6, 0.35]] },
+<<<<<<< HEAD
   "tamarack": { bob: 0.16, thud: 1, lean: 0.09, dive: 0.1, rears: -0.08, neck: 0.5, idle: [["scan", 4.6, 0.8], ["sniff", 4, 0.45], ["yawn", 2.8, 0.8], ["shake", 1.6, 0.14]] },
   "caldera": { bob: 0.12, thud: 1, lean: 0.1, dive: 0.08, rears: -0.08, neck: 0.6, idle: [["scan", 4.8, 0.8], ["stretch", 5, 1], ["sniff", 4, 0.9], ["ruffle", 1.7, 1], ["yawn", 3, 0.9], ["tilt", 3, 0.3]] },
+=======
+  "tamarack": { bob: 0.16, thud: 1, lean: 0.09, dive: 0.1, rears: -0.08, neck: 0.5, idle: [["scan", 4.6, 0.8], ["sniff", 4, 0.45], ["beat", 2.6, 1], ["yawn", 2.8, 0.8], ["scratch", 3.4, 1], ["shake", 1.6, 0.14]] },
+>>>>>>> ee7bfbfc83978ca0a1ea1575ffe528c05e09bda4
   "undertow": { bob: 0.2, thud: 1, lean: 0.08, dive: -0.1, rears: 0.12, neck: 0.5, idle: [["scan", 5.4, 0.8], ["tilt", 3.2, 0.25], ["yawn", 3, 0.8]] },
   "horse": { bob: 0.02, thud: 0.1, lean: 0.17, dive: 0.09, rears: -0.1, neck: 1.5, idle: [["toss", 1.5, 1], ["scan", 3, 0.5], ["graze", 5.5, 0.9], ["shake", 0.9, 0.16]] }
 };
 const IDLES = {
+  // (a great ape's: hands as in a move's pose, js/beasts.js, but on its chest as sculpted, wherever that is: the 1 at the end.) It draws itself up and drums on its chest, one hand and then the other
+  beat: (t, k) => { const on = hump(t, 0, 0.2, 0.8, 1), d = hump(t, 0.2, 0.26, 0.72, 0.78), w = Math.cos(t * 2 * Math.PI * 9), h = s => [s * 1.1, 4.8 - d * 1.5 * (0.5 + 0.5 * w * s), -1.7, on * k, 1]; return { pitch: 0.16 * on, neck: 0.3 * on, y: 0.15 * on, open: 0.9 * hump(t, 0.15, 0.3, 0.75, 0.9), puff: 0.07 * on, twist: 0.1 * d * w, hands: { R: h(1), L: h(-1) } }; },
+  // and a hand goes up to its ribs, under the other arm
+  scratch: (t, k) => { const on = hump(t, 0, 0.2, 0.82, 1), q = hump(t, 0.2, 0.28, 0.74, 0.8) * Math.sin(t * 62); return { bank: 0.05 * on, twist: 0.22 * on, yaw: 0.35 * on, neck: -0.12 * on, squint: 0.5 * on, hands: { R: [-2, 4.3, -0.9 + 0.45 * q, on * k, 1], L: [-4.6, 4.9, -2.4, on * k, 1] } }; },
   sniff: (t, k) => { const on = hump(t, 0, 0.3, 0.75, 1), s = on * Math.sin(t * 46) * 0.03; return { neck: -0.85 * k * on, head: -0.12 * on + s, yaw: 0.45 * on * Math.sin((t - 0.3) * 7.5), pitch: -0.06 * k * on, puff: s * 0.5 }; },
   scan: (t, k) => { const a = hump(t, 0, 0.16, 0.42, 0.56), b = hump(t, 0.46, 0.64, 0.86, 1); return { yaw: 0.85 * k * (a - b), neck: 0.14 * k * (a + b), hip: -0.05 * k * (a - b) }; },
   // (a dragon's: the wings opened wide and shaken out, and settled on its back again)
@@ -60,9 +68,9 @@ export class Life {
     // nothing to do
     if (!s.rest && sp < 0.3 && !act && !busy && up) A.still += dt; else { A.still = 0; if (this.idle) this.idle.go = true; }
     if (!this.idle && A.still > 2.6) { const L = K.idle, n = this.turn++; A.still = -1.5 - 2.5 * (0.5 + 0.5 * Math.sin(this.t * 3.7)); this.idle = { q: L[n % L.length], t: 0, k: 1, side: Math.sin(this.t * 5.1) < 0 ? -1 : 1 }; }
-    if (this.idle) { const I = this.idle; I.t += dt / I.q[1]; if (I.go) I.k = Math.max(0, I.k - dt * 4); if (I.t >= 1 || I.k <= 0) this.idle = null; else { const P = IDLES[I.q[0]](I.t, I.q[2] * (this.calm ? 0.6 : 1)); for (const n in P) O[n] = (O[n] || 0) + P[n] * I.k * (n === "yaw" || n === "roll" || n === "hip" ? I.side : 1); } }
+    if (this.idle) { const I = this.idle, was = I.t; I.t += dt / I.q[1]; if (I.q[0] === "beat" && I.t > 0.22 && I.t < 0.74 && Math.floor(was * 18) !== Math.floor(I.t * 18) && !I.go && v.tool && v.tool._say) v.tool._say("beat"); if (I.go) I.k = Math.max(0, I.k - dt * 4); if (I.t >= 1 || I.k <= 0) this.idle = null; else { const P = IDLES[I.q[0]](I.t, I.q[2] * (this.calm ? 0.6 : 1)); if (P.hands) { O.hands = P.hands; for (const n in P.hands) P.hands[n][3] *= I.k * (v.tracks.rise || 0); delete P.hands; } for (const n in P) O[n] = (O[n] || 0) + P[n] * I.k * (n === "yaw" || n === "roll" || n === "hip" ? I.side : 1); } }
     return O;
   }
 }
 // The two together: what it is doing, and this. (`open` is how wide the jaw is, and left out means: as it is at rest.)
-export function both(P, L, rest) { const o = { ...P }; for (const n in L) if (L[n]) o[n] = n === "open" ? (P.open === undefined ? rest : P.open) + L[n] : (P[n] || 0) + L[n]; return o; }
+export function both(P, L, rest) { const o = { ...P }; for (const n in L) if (L[n]) o[n] = n === "hands" ? P.hands || L.hands : n === "open" ? (P.open === undefined ? rest : P.open) + L[n] : (P[n] || 0) + L[n]; return o; }

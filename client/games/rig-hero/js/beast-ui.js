@@ -38,7 +38,7 @@ export class Hunt {
     this.prey = best; const far = 18, to = run === null ? view : run; T.aim = best ? [best.p[0], best.p[1], best.p[2], best] : g.kid ? null : [v.p[0] + Math.sin(to) * far, v.p[1] + 0.8 - (run === null ? (g.camPitch || 0) * 9 : 0), v.p[2] - Math.cos(to) * far, null];
   }
   // In a city the giant ape climbs the buildings (js/facade.js): this driver's own, and friends' as they are seen here.
-  _city() { const g = this.g, c = g.city; if (!c || !c.grid || !c.data) return; for (const v of this._all()) { const L = v.tracks; if (L.climbs && !L.climb && (v === g.veh || v.tool.far)) L.climbs(this.sites || (this.sites = new Sites(g.world, c)), c); if (L.climb) L.climb.off = v === g.veh && !!g.kid; } }      // (not under Kid controls: those follow the road)
+  _city() { const g = this.g, c = g.city; if (!c || !c.grid || !c.data) return; for (const v of this._all()) { const L = v.tracks; if (L.climbs && !L.climb && (v === g.veh || v.tool.far)) L.climbs(this.sites || (this.sites = new Sites(g.world, c)), c); if (L.climb) L.climb.off = v === g.veh && !!g.kid && !(g.kid.climb && g.kid.climb.state); } }      // (under Kid controls only when its Climb button was pressed: js/kid-climb.js)
   // Every step of the physics, after the rigs have moved.
   step() {
     const g = this.g; for (const v of this._all()) { const T = v.tool; if (!T.near) { T.near = () => this._others(v); T.sees = (a, b) => this._clear(a, b); } if (v !== g.veh && T.events.length > 40) T.events.length = 0; while (T.events.length) this._happened(v, T.events.shift()); }
@@ -50,6 +50,7 @@ export class Hunt {
     if (!v.wild) { if (o && !T.far) { const B = blow(v, E); const H = g.heist ? g.heist.sling : g; if (B && H.strike) H.strike(B); if (B && me && g.hunted) g.hunted.strike(B); } if (o && this._ours(o)) struck(v, E); if (T.far && o === g.veh && g.hunted) g.hunted.bitten(E); }      // (a wild one's own rules see to that: js/hunted-core.js)
     if (g.ruin && !T.far) this._wreck(v, E);
     switch (E.e) {
+      case "beat": s.thump(1.6 * near); break;      // (on its own chest)
       case "swing-go": whoosh(s, 1, d); case "toss-go": case "pound-go": case "leap-go": if (v.rig.huge || BEASTS[id].rider) call(s, id, E.e === "pound-go" ? "roar" : "grunt", v.rig.huge ? 0.9 : 0.6, d); break;
       case "scald-go": call(s, id, "grunt", 1, d); hiss(s, E.T || 2.6, d); shake(0.3); break;
       case "maul": s.thump(10 * near); s.knock && s.knock(near); shake(1); this._bits(E.p, 18, 5); if (me && g.sight) g.sight.hit(2, o); break;

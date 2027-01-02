@@ -1351,8 +1351,26 @@ own size) instead of trusting the rig's nominal dimensions, so it works on every
 - V8 swap: a blower through the bonnet, and nothing else. Matt (2026-12-23): no extra exhaust tips, the rig models have their own; and a blower must sound like one. `SWAP.blower` in `js/rigs.js` adds the supercharger whine in `js/engine-sound.js` (pitch geared to the revs, louder with load, no lag).
 - Tow strap: a rolled strap and shackle at the back. Roll cage on a closed body: an outside cage over the roof.
 
-Check with pictures after changing it: every playable rig, gear on, from the front, back, side, above and low
-from each end (the parts under the rig only show from there).
+### Nothing floats (Matt, 2027-01-01 21:14 MT: "the tumbler and some of the other more interesting shaped rigs have a lot of floating gear")
+
+Gear is never placed from the rig's nominal length, width or height: those boxes do not describe a Tumbler. Places come from
+`survey(shell, body)` in `js/gear-fit.js`, three depth pictures of the real model at 2 cm (from above, ahead and beside), made
+only when a card asks. It answers how high the body is at x, z (`top`, `topOf`, `under`), where the nose, tail and sides are (`noseOf`,
+`tailOf`, `flankOf`), and where on an end something can be bolted (`perch`). Each tyre is measured too (`tyres[]` in
+`gear-looks.js`), since the Tumbler, the RB1 and the 911 wear different ones front and back.
+
+- `js/gear-looks-trail.js`: winch, roof rack, boards, tent, cans, snorkel, shovel, and the hoop on rigs with no roof.
+- `js/gear-looks-road.js`: wing, brakes, lightweight hood, armor, ram bumper, guard, run-flats, scanner, plates.
+- Every part has a foot, bracket, strap or leg that reaches the body. With no roof the boards go on the left side; where the nose
+  is too low for the radiator guard (the RB1) it stands on the ram bumper.
+- `veh.hApp`, `hDep` and `hBelly` already hold the lift (use `G(h)`); stock heights do not (use `Y(h)`).
+- Meshes carry `userData.gear`. Gear inside a wheel node is on the tyre, so 66s do not shrink it with the stock wheel.
+
+`node tests/gear-fit.mjs [rig ids] [card ids]` fits each card alone to each of the 35 wheeled rigs and fails for any group of pieces
+that does not touch the rig (2.2 cm). It counted 231 before this and 0 after. `WITH=tire-66,lift-3` tries it on a build. Run it after
+adding a card or a rig, or changing a model. Then look, since touching is not the same as looking right:
+`node tools/rig-hero/gear-fit-shot.mjs OUT.jpg "tumbler,dune-buggy" "winch,snorkel;nitrous,rear-wing" [views]` from the repo root.
+Building a rig with gear also got quicker (Wrangler with six cards 418 to 66 ms here), as it casts far fewer rays.
 
 ## Soft ground needs momentum
 
@@ -6307,8 +6325,16 @@ Two giant monsters of our own, built on the animals. They are not the film chara
 - **Two feet.** `tracks.upright: [4.8, 6]` in its row: past 6 m/s (13 mph) it drops on to its hands, below 4.8 it stands up again. On a hill over about 20 degrees, in deep water, hurt or lying down it is on all fours. The body box, the weight and the damage are as they were: `rise` (0 to 1) only says how it is drawn (`pose.up` in `js/beast-data.js`) and where its hind feet stand. In a move, `stand` says how far it stoops.
 - **Walls.** In a city, its own driver pushes it at a building taller than it can step (3.4 m) and it takes hold. The stick is up, down and sideways (4.5, 5.5 and 4 m/s); let go of, it holds on. It goes round corners, over setbacks and up towers, and pulls itself on to the roof. Roofs are ground to it: it walks, runs, leaps and pounds up there. Pushed at the edge of a roof for a third of a second, it turns round and climbs down. Leap throws it off the wall backwards, turning in the air; Swing works there, Throw and Pound do not. A hard blow (6 m/s) or the building coming down has it off.
 - **How.** The walls are `js/sling-sites.js`'s, as Kestrel's are, and only buildings: no fence, garden wall or barrier. On a wall the physics stand still and `Facade` moves it; `City.collide` leaves it alone meanwhile. `Facade.land(world)` is the world with the roofs in it, and stands in for the real one only while its legs are worked out. Anything else that asks the ground's height under it up there gets the street: ask `tracks.land || world`.
-- **Who.** Its own driver's ape and friends' (seen here from nothing but where they are: no new messages). Not the computer's, and not under Kid controls, which follow the road. A roof is high enough to leap a low barrier from: whatever keeps a rig inside a map has to go by where it is, and not by a wall's height.
+- **Who.** Its own driver's ape and friends' (seen here from nothing but where they are: no new messages). Not the computer's. Under Kid controls only by the Climb button (below). A roof is high enough to leap a low barrier from: whatever keeps a rig inside a map has to go by where it is, and not by a wall's height.
 - **Checks.** `node tests/ape-climb.mjs [walls] [cities]` (real walls of the cities, up, over and down again), `node tests/ape-online.mjs` (a friend sees it climb), `node tests/beasts.mjs tamarack`, and for its looks `node tools/rig-hero/beast-strobe.mjs <dir> tamarack walk 4 near 2`.
+- **Climb under Kid controls** (`js/kid-climb.js`; owner, 2027-01-01: "if something has cool capabilities ... it should be buttons for those"). One tap: it walks to the nearest wall it can see within 75 m (8 to 75 m tall), goes up and
+  stands on the roof. The key then says Down. A tap, Go, or 15 s with nobody asking, and it comes down the same side, walks back to where it left the road and `KidHelp` has it again. Nothing at hand: it goes on looking for 12 s. Getting nowhere gives that wall up;
+  stuck on the way down, it is set down on the road. Not in a race, a heist, the hunt or a recovery job. Check: `node tests/kid-moves.mjs climb`.
+- **How it carries itself** (owner, 2027-01-02: "Can you make he move and fight a little more natural?"). All of it is how it is drawn, but for the bound. In `js/beast-model.js`, from numbers in `pose.up` (`js/beast-data.js`): the arms hang from the
+  shoulders and swing against the legs, a little late; the shoulders turn against the hips (`twist`); it leans and shifts over the foot it stands on (`list`, `shift`); a hand with nothing under it goes on along its forearm instead of lying flat like a foot; with
+  somebody near to fight, both are up in front of it (`S.ready`). It runs in a bound (`gait.gallop` in its row, as the horses do). With nothing to do it also drums on its chest and scratches its ribs (`IDLES` in `js/beast-life.js`).
+- **How it fights** (`POSES.tamarack` in `js/beasts.js`). `flow` goes through its points where `key` stops at each, so a fist is still moving as it lands. `step`: a foot goes forward; `z`: the hips follow; `at`: for a moment the hands are where the one it means
+  really is (`T.hitOn` or `T.prey`), as far as the arms reach. The fists take turns. When a blow lands, how far it reaches, what it costs and how long it takes to come back are as they were.
 
 ## What weapons break (`js/ruin.js`, `js/ruin-link.js`; owner, 2027-01-01: "Let's make the environment destroyable when using weapons by anything")
 
