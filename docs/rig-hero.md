@@ -6261,6 +6261,18 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
 - **Checks.** `tests/tank.mjs` (driving and the gun, no browser), `tests/tank-online.mjs` (two browsers), the `tank` scene of `tests/hud-overlap.mjs`, `tests/models.mjs`.
 - **Not done.** Trees stop it as they stop any rig. The test driver, which drives it like a car, gets through 6 of the 8 obstacles on Hell's Revenge; the two it does not are hot tubs.
 
+## What the guns sound like (`js/gun-sound.js`; owner, 2027-01-02: "work on the guns sound effect it is not convincing")
+
+- Before, every gun was a 60 to 85 ms burst of filtered noise, the same one for a tank's machine gun and a helicopter's, and above 300 Hz (all a phone plays)
+  a machine gun was about a tenth as loud as an engine at work. Now they are recordings of real gunfire and explosions (`sounds/CREDITS.txt`, all CC0).
+- **Made by** `tools/rig-hero/gun-sounds.py SOURCES` (the recordings are in the project files, `rig-hero/gun-sounds/sources`): a shot is a real one, slowed
+  for a bigger gun, with the body of an explosion, the gun's metal and the ground's echo behind it, and overtones of its bass for small speakers. It writes `sounds/guns.m4a`
+  and `js/gun-sound-map.js` (where each take lies). The file opens with a click: decoders put different silences in front, and the click says how much.
+- **Playing one**: `game.guns().snd`, a `GunSound`. `volley(id, rig)` for a gun in `STREAM`, `cannon(p, mine)`, `blast(p, k)`, `play(name, p)`. How loud each is: `LEVEL`;
+  how far it carries: `CARRY`. Several takes a gun, never the same twice running; farther off is quieter, duller, later and from its own side. The miniguns
+  are a loop kept open round by round, and an end. All leave through one soft ceiling into `Sound.master`. A new gun: an entry in `S` in the script, in `LEVEL`, and in `STREAMS`.
+- `tests/gun-sound.mjs [folder]` plays every gun at its own rate through the game's sound chain, measures it, and writes each as a .wav. Nobody but the owner can say how they sound.
+
 ## The walker (`js/legs.js`, `js/walker-model.js`, `js/walker.js`; owner, 2026-12-28: "let's build a walker that will crush crawling ... walk up steep inclines and have good traction and slippery surfaces ... rival the tank in the demolition")
 The Imperial AT-ST appears under More. Its grey armour, hinged shutters, cheek weapons, chin barrels, cooling fans and circular feet follow the supplied Star Wars references. The chin barrels are decorative. The existing side weapons fire as before. The internal ID stays `ibex-walker` for saves and multiplayer. Game dimensions and performance are unchanged. Its row has `tracks: { legs: true, ... }`: all that asks `rig.tracks` ("no wheels") holds for it too.
 
