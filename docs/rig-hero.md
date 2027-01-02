@@ -319,6 +319,26 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
   - **On a phone** High takes the photographed ground, which it already had loaded, and the small sheet in the arenas. The rooms, hideout and towns stay as they were there.
 - Checks: `node tests/quality.mjs`, `node tests/high.mjs <trail>`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
 
+### A phone's own Medium and High (owner, 2027-01-02)
+"My phone was running really slow on medium, let's make medium the new high for phones ... what are the biggest costs for graphics that don't add much to the experience that we can remove to make medium run better but not be very compromised". It was on a trail.
+- **On a touch device** (`POCKET`) Settings offers Low, Medium and High, and they are `low`, `lite` and `medium` in code (`PHONE_GRAPHICS`, `graphicsFor`, `graphicsName` in `js/quality.js`). So a phone's High is a computer's Medium, unchanged, and a computer's High is no longer offered there (`?high=1` still opens it). Computers keep the three they had, and Low is unchanged everywhere.
+- **Older saves** (`look: 3`, once): a phone on Medium stays on "Medium", so it gets the lighter one without doing anything; one on High gets the new High.
+- **RULE**: `lite` passes every `!== "low"` test. Anything that costs a lot and shows little goes on `=== "medium"` (or is smaller where `lite`).
+- **What costs the most**, found by switching parts off one at a time at a phone's size (software drawing, so shares and not times): in the woods the shadows, 70% of the Rubicon's frame, nearly all of it leaves drawn into a 4096-dot picture; then sharpness (30% on Hell's Revenge from 2 to 1.5). Crease shading and edge smoothing are 2 to 4% each, grass next to nothing.
+- **What lite leaves out**: trees throw the shadow of their far shape (`withThin` in `js/thin.js`, `shadowFewThin`); the shadow picture is 2048 dots over 88 m, not 4096 over 112 (16 MB, not 64); sharpness 1.6, not 2; no crease shading; no mirrored view in mud and rain (pools and lakes keep theirs: without it the water is a white sheet); the Jeep's own live mirror picture; trees in full to 98 m, not 162; 1 m ground to 105 m, not 131. Every tree stands where it does on High: a rig comes up against them.
+- Frame time in the headless browser at 393x852, a phone's High to its Medium:
+
+| Place | Draw time, ms | Triangles, M | Draw calls |
+| --- | --- | --- | --- |
+| Rubicon (t8), 400 m in | 3,711 to 1,149 | 2.66 to 1.56 | 405 to 352 |
+| Amazon road (k10), 600 m in | 5,460 to 1,811 | 3.32 to 2.60 | 495 to 462 |
+| The lake on t9 | 3,247 to 1,208 | 2.28 to 1.46 | 374 to 337 |
+| Hell's Revenge (t34), the start | 1,456 to 821 | 1.18 to 1.11 | 250 to 253 |
+| Salt Lake City (k20), the start | 1,493 to 1,054 | 2.15 to 1.94 | 525 to 515 |
+
+- No recent update made trails slower: t34 and t8 had the same calls and triangles, and no more draw time, as on 2026-12-29. What did was the change of 2026-12-28, when the old High became Medium and phones on Medium went up with it.
+- **Not run on a real phone.** If it is still slow there: the rig (about 110 calls, drawn twice) and the near ground are next.
+
 ## High: buildings and people
 
 Use `?high=1` and select High. The default gate in `quality.js` is unchanged. The new branches in `city.js` and `arena.js` run only on High. The spotter reads the same High flag the game sets on `NATURAL` before building the scene and excludes k30.

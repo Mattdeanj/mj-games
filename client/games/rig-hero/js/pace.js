@@ -30,7 +30,7 @@ const RICH = 3;
 const SKIP_MS = 250;                     // a frame this long is a pause, a load or the app coming back, not the device's pace
 
 export class Pace {
-  // app: { settings, resScale, persist() }; quality: "low" | "medium" | "high"
+  // app: { settings, resScale, persist() }; quality: "low" | "lite" | "medium" | "high"
   constructor(app, quality) {
     this.app = app; this.quality = quality;
     this.min = quality === "low" ? 0.5 : 0.55;      // (Low is the setting for a device that cannot keep up: it may give up the most sharpness)

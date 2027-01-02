@@ -13,7 +13,7 @@ export class Post {
   // The day's light in the air: another time of day or weather (Game.setHour).
   hour(sunDir, sunCol, hazeCol) { const U = this.final.uniforms; U.sunDir.value.copy(sunDir); U.sunCol.value.copy(sunCol); U.hazeCol.value.copy(hazeCol); }
   constructor(renderer, quality, sunDir, sunCol, hazeCol) {
-    this.r = renderer; this.ao = quality !== "low" && quality !== "high"; this.shade = quality === "high" ? new AO() : null; this.air = this.shade ? new Air() : null; this.light = null;      // creases: read in the finishing pass itself, or on High worked out properly first
+    this.r = renderer; this.ao = quality === "medium"; this.shade = quality === "high" ? new AO() : null; this.air = this.shade ? new Air() : null; this.light = null;      // creases: read in the finishing pass itself, or on High worked out properly first
     const type = THREE.HalfFloatType;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type, samples: renderer.capabilities.isWebGL2 && quality !== "low" && renderer.getContextAttributes().antialias ? 4 : 0 });
     this.rt.depthTexture = new THREE.DepthTexture(4, 4); this.rt.depthTexture.type = THREE.UnsignedIntType;

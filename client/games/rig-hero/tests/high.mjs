@@ -9,7 +9,7 @@ const look = async (quality, q) => {
   const c = await b.newContext({ viewport: { width: 640, height: 360 } }), p = await c.newPage(), errs = [], big = [];
   p.on("request", r => { if (r.url().includes("/textures/high/")) big.push(r.url()); });
   p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if (m.type() === "error") errs.push(m.text().slice(0, 600)); });
-  await p.addInitScript(v => localStorage.setItem("rig-hero-v1", JSON.stringify({ rig: "jeep-wrangler-jl", gear: [], gearMine: 1, settings: { quality: v, look: 2, sound: false } })), quality);
+  await p.addInitScript(v => localStorage.setItem("rig-hero-v1", JSON.stringify({ rig: "jeep-wrangler-jl", gear: [], gearMine: 1, settings: { quality: v, look: 3, sound: false } })), quality);
   await p.goto(s.url + "?trail=" + id + "&hook=1" + q); await p.waitForFunction(() => window.__rh && __rh.game && __rh.game.running, null, { timeout: 120000 });
   await p.evaluate(() => { __rh.game.running = false; });      // (drawing in software leaves no time for the photos to be unpacked)
   if (quality === "high") await p.waitForFunction(() => __rh.game.view.highOn.value === 1 && __rh.game.forest.plants, null, { timeout: 90000, polling: 500 }).catch(() => {});

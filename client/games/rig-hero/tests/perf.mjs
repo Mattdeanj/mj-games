@@ -19,7 +19,7 @@ for (const id of ids.split(",")) {
   page.on("pageerror", e => errs.push("pageerror: " + e.message));
   page.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
   page.on("response", r => { reqs++; r.body().then(x => { bytes += x.length; }).catch(() => {}); });
-  await page.addInitScript(q => { try { const k = "rig-hero-v1", o = JSON.parse(localStorage.getItem(k) || "{}"); o.settings = Object.assign({}, o.settings, { quality: q, sound: false }); localStorage.setItem(k, JSON.stringify(o)); } catch (e) { /* ignore */ } }, quality);
+  await page.addInitScript(q => { try { const k = "rig-hero-v1", o = JSON.parse(localStorage.getItem(k) || "{}"); o.settings = Object.assign({}, o.settings, { quality: q, look: 3, sound: false }); localStorage.setItem(k, JSON.stringify(o)); } catch (e) { /* ignore */ } }, quality);
   const t0 = Date.now();
   await page.goto(s.url + "?trail=" + id + "&hook=1" + Q);
   const ok = await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 180000 }).then(() => true, e => (errs.push("never started: " + e.message), false));
