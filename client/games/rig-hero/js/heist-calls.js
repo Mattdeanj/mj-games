@@ -3,8 +3,9 @@
 // for longer. Somebody who has lost their nerve needs a moment first. The rules only; the keys are in js/heist.js.
 // word: on the key · does: in the crew's screen · said: as it happens · can(c): why not now, or nothing
 const on = c => c.on ? "" : "Save it for when the police are there.", near = (c, r) => { const v = c.me(); return c.cops.filter(q => !q.out && !q.wreck && Math.hypot(q.veh.p[0] - v.p[0], q.veh.p[2] - v.p[2]) < r); };
+const near_ = (c, s) => { const v = c.me(); return Math.hypot(s.x - v.p[0], s.z - v.p[2]); };
 export const CALLS = {
-  driver: { word: "Bring it", does: "Brings your other rig to a street close by, police or not.", said: "On the way with your other rig.", can: on, go(c) { c.rides = Math.max(1, c.rides); c.rideT = 99; c.rush = 8; } },
+  driver: { word: "Bring it", does: "Parks your other rig on a street ahead of you, under a purple light. Drive off, and it is brought after you.", said: "On the way with your other rig.", can: c => on(c) || (c.ways.swap && near_(c, c.ways.swap) < 120 ? "Your other rig is close by already, under the purple light." : ""), go(c) { c.rides = Math.max(1, c.rides); c.owed = 1.2; } },
   blocker: { word: "Hit them", does: "Goes for everybody behind you at once.", said: "Hold on to something!", can: c => on(c) || (near(c, 60).length ? "" : "Nobody close enough to hit."), go(c, k) { for (const q of near(c, 60)) { q.stun = Math.max(q.stun, 1.6 + 1.6 * k); q.veh.w[1] += (q.n & 1 ? 1 : -1) * 1.6; } } },
   lookout: { word: "Dazzle", does: "The drone shines in their eyes, and they lose you for a moment.", said: "Lights in their eyes. Go!", can: on, go(c, k) { c.dazzle = 3 + 3 * k; } },
   hacker: { word: "All green", does: "Every light in town goes green at once, and the police are stuck in the mess.", said: "Every light in town is green. What a mess!", can: on, go(c, k) { c.green = 5 + 5 * k; } },
