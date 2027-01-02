@@ -828,3 +828,5 @@ Later the same evening: Paris joined with High graphics (5e61dcde), the plain Se
 - **The yard's cobbles showed through the castle's marble floor** (`js/kingdom.js`). They are drawn with a pull toward the eye, which wins along a whole room. None are laid under the keep now.
 
 Left: somebody who comes down on the keep's roof from the air falls through it into the room below.
+
+18:30 Denver: Kid controls in the water and pause from the controller (PR 230) are clear at 5f50bbdc. Mended: after Go to, a rig fetched out of the water could be put back at the lake it was at before (`js/kid.js`). The G920's menu button pauses too. London, the characters and the chip notice were checked against main 79596b6e and are still clear. From now on a cleared head goes live without asking Matt again (his words, 18:24).
