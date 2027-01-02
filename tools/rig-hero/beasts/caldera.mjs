@@ -1,4 +1,4 @@
-// Caldera, the dragon: this game's own animal (js/beast-data.js says what it is). node tools/rig-hero/beasts/caldera.mjs
+// The Dragon (id caldera): this game's own animal (js/beast-data.js says what it is). node tools/rig-hero/beasts/caldera.mjs
 // Worked at the size of a large horse; `cast` grows it. It stands on four legs with its wings spread, the way they are easiest to make; js/dragon-pose.js folds them.
 import { BEASTS, cast, sweep, egg, limb, join, cut, spin, clouds, clamp, mix, step, hex, blend, horn, eye, lid, flip, weigher, follow, other } from "./sculpt.mjs";
 const { abs, sin, cos, max, min, hypot, sign, PI } = Math, ID = "caldera", B = BEASTS[ID].sketch, J = B.joints, GAPE = B.gape, sym = p => [abs(p[0]), p[1], p[2]], W = B.wings;

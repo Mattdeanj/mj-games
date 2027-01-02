@@ -161,7 +161,7 @@ export const BEASTS = {
         { id: "charge", name: "Surge", code: "KeyG", title: "Surge forward through whoever is there", T: 2.6, hit: [0.03, 0.99], wait: 8, lasts: 2.6, gain: 1.6, near: 1.6, try: 16 }
       ] }
   }, 4.6),
-  // Caldera: a mountain dragon, as tall as Tamarack and as heavy, the blue green of weathered copper over sand, with wings the colour of a fire burning low and seams of ember between the
+  // The Dragon (the owner, 2027-01-02: "Just call it dragon"; its id stays caldera): a mountain dragon, as tall as Tamarack and as heavy, the blue green of weathered copper over sand, with wings the colour of a fire burning low and seams of ember between the
   // plates of its throat, which light up before it breathes. Four legs and two wings: it walks, runs, flies (js/dragon.js), climbs buildings (js/facade.js) and breathes fire (js/dragon-fire.js).
   // `wings`: the right one, spread. arm: its two bones and the wrist · fingers: each two bones and a tip · root: where the skin of it meets the flank.
   "caldera": grown({
