@@ -50,7 +50,7 @@ const TOWN_BRAKE = 0.6;     // how much of its braking it counts on in a street,
 const G = 9.81, OB_PACE = [0, 0, 7, 4.5, 3.4, 3];      // the speed an obstacle of each rating is come up to, m/s
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
-const THREAD = { easy: 9, medium: 13, hard: 18 };      // m/s quicker than a city car it squeezes past
+const THREAD = { kid: 9, easy: 9, medium: 13, hard: 18 };      // m/s quicker than a city car it squeezes past
 export class RaceDriver {
   // opts.others(): the other rigs in the race, as [{ veh, s }]; opts.finish: where the race ends, metres along the trail
   constructor(world, v, level, opts = {}) {
@@ -260,7 +260,7 @@ export class RaceDriver {
       w.pathAt(q.s, o); const ql = (u.p[0] - o.x) * -o.hz + (u.p[2] - o.z) * o.hx, gap = Math.abs(ds) - (u.L + me.L) / 2, need = u.halfTrack + me.halfTrack + 0.45, v = Math.max(0, u.fwdSpeed);
       near.push({ ds, ql, gap, need, v, car: !!q.car });
       if (q.car && ds > 0 && (Math.abs(ql - lat) < need - 0.1 || gap > 0 && Math.abs(ql - this._pass) < need - 0.1)) cap = Math.min(cap, Math.sqrt(Math.max(0, v * v + 6 * (gap - 1.5 + Math.min(0, u.fwdSpeed) * 1.5))));      // a city car is slow or standing: in time to stop behind it, also when the street narrows and its lane is the only one
-      if (wide && q.car && ds > 0 && Math.min(Math.abs(ql - lat), Math.abs(ql - this._pass)) < need + 0.9) cap = Math.min(cap, Math.sqrt((v + THREAD[this.L.id || "medium"]) ** 2 + 6 * Math.max(0, gap)));      // close by a slower one: not at a speed where a twitch is a crash
+      if (wide && q.car && ds > 0 && Math.min(Math.abs(ql - lat), Math.abs(ql - this._pass)) < need + 0.9) cap = Math.min(cap, Math.sqrt((v + (THREAD[this.L.id] || THREAD.medium)) ** 2 + 6 * Math.max(0, gap)));      // close by a slower one: not at a speed where a twitch is a crash
       if (ds > 0 && Math.abs(ql - lat) < need - 0.1 && gap < 10) { if (gap < 3) behind = q; cap = Math.min(cap, Math.max(0, v + (gap - 1.2) * 0.8)); }      // right behind it: its pace, closing gently
     }
     let lo = -lim, hi = lim; if (this.room) { for (let k = 0; k <= 8 + sp * 1.2; k += 2) { const r = this.room(s + k); lo = Math.max(lo, me.halfTrack + 0.8 - r[0]); hi = Math.min(hi, r[1] - me.halfTrack - 0.8); } if (lo > hi) lo = hi = (lo + hi) / 2; }      // between the walls of a street

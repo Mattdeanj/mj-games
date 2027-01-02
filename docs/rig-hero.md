@@ -680,6 +680,7 @@ and use a `via` step with waypoints where the name runs short or long.
 An artifact holds at most 512 files, so the build packs each trail's tiles into a few bundle files
 (`base.bin`, `nNN.bin`) and lists where each tile sits in `meta.bundles`. The game reads a tile from
 its bundle when the trail has that list, and from the loose file otherwise (`reader` in `js/game.js`).
+A last bundle under 650 kB joins the one before it, and a city's `city.json` goes in gzipped as `city.bin`.
 
 ## Rig models
 
