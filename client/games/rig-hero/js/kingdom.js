@@ -5,6 +5,8 @@
 //  - For a rig: Dragonback, a rock trail with four obstacles up a mountain, and a dragon asleep on top of it that wakes, flies round the castle and comes home.
 //  - Eight fallen stars to find, a fairy ring, people who step out of the way, swans, and deer. At night every window is lit.
 // People, deer and the dragon are each screen's own, as Lost Basin's herds are.
+import { madeLook, MADE } from "./made-high.js";
+import { POCKET } from "./quality.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { rnd, still, lapTime } from "./playground.js";
 import { Habitat } from "./habitat.js";
@@ -87,7 +89,9 @@ export class Kingdom extends Habitat {
   // What the builders ask for: a wall (x, z, half its width, half its depth, its top, its turn), and a post.
   wall(x, z, hw, hd, top, turn = 0) { this.boxes.push([x, z, hw, hd, Math.hypot(hw, hd) + 4, Math.cos(turn), Math.sin(turn), top]); }
   post(x, z, r) { this.solid.push([x, z, r]); }
-  _built(M, far) { const g = M.geometry(), m = new THREE.Mesh(g, this.masons || (this.masons = this._mat(masonry(this.U, this.low)))); m.castShadow = !far; m.receiveShadow = true; this.group.add(m); return m; }
+  // High on a computer: the grain and stains of real stone and plaster under the drawn courses
+  _grit(m, layer) { return this.g.settings.quality === "high" && !POCKET ? madeLook(m, { layer, much: 0.55, bump: 0.008 }) : m; }
+  _built(M, far) { const g = M.geometry(), m = new THREE.Mesh(g, this.masons || (this.masons = this._mat(this._grit(masonry(this.U, this.low), MADE.concrete)))); m.castShadow = !far; m.receiveShadow = true; this.group.add(m); return m; }
   // The cobbles: a skin just over the ground on the square, the street, the bridge and the castle's yard, with a kerb along its edge (`in_` is how far in from there a point is).
   _cobbles() {
     const w = this.w, { square: Q, bridge: B, castle: K } = this.P, pos = [], uv = [], k = [], col = [], edge = [], idx = [], at = new Map(), c = new THREE.Color("#b9ab92"), m = Math.min, skin = 0.035;
@@ -95,7 +99,7 @@ export class Kingdom extends Habitat {
     const v = (x, z) => { const q = x * 4096 + z; let i = at.get(q); if (i === undefined) { i = k.length; at.set(q, i); pos.push(x, w.height(x, z) + skin, z); uv.push(x, z); k.push(COBBLES); col.push(c.r, c.g, c.b); edge.push(in_(x, z)); } return i; };
     for (let z = K.z - 37; z < Q.z + Q.r + 2; z++) for (let x = -37; x < 37; x++) if (Math.max(in_(x, z), in_(x + 1, z), in_(x, z + 1), in_(x + 1, z + 1)) > 0) { const a = v(x, z), b = v(x + 1, z), d = v(x, z + 1), e = v(x + 1, z + 1); idx.push(a, d, b, b, d, e); }
     const g = new THREE.BufferGeometry(); for (const [n, l, s] of [["position", pos, 3], ["aUv", uv, 2], ["aKind", k, 1], ["aEdge", edge, 1], ["color", col, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(l, s)); g.setIndex(idx); g.computeVertexNormals();
-    const mat = this._mat(masonry(this.U, this.low, true)); mat.polygonOffset = true; mat.polygonOffsetFactor = mat.polygonOffsetUnits = -2; const M = new THREE.Mesh(g, mat); M.receiveShadow = true; this.group.add(M);
+    const mat = this._mat(this._grit(masonry(this.U, this.low, true), MADE.slab)); mat.polygonOffset = true; mat.polygonOffsetFactor = mat.polygonOffsetUnits = -2; const M = new THREE.Mesh(g, mat); M.receiveShadow = true; this.group.add(M);
     w.walkY = (x, z) => in_(x, z) > 0 ? w.height(x, z) + skin : NaN;
   }
   _signs() {

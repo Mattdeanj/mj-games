@@ -120,7 +120,7 @@ function lettering(shops, size = 1024) {
 const face = `
 uniform sampler2D brickMap,stoneMap,cementMap,graniteMap,signMap;
 uniform samplerCube street;
-uniform float mirrorOn,dark,sunny,tall,rows;
+uniform float mirrorOn,dark,sunny,tall,rows,rich;
 uniform vec3 airLow,airHigh;
 varying vec2 bay;
 varying vec4 kind;
@@ -246,6 +246,16 @@ vec3 front(vec3 tint){
   if(rows>.5&&(s==1||s==5)){if(ledge<.7)wall*=ledge<.12?.7:ledge<.42?1.2:.86+.2*step(.5,fract(bay.x/.36));}      // (a cornice on little brackets)
   else if(ledge<.62)wall=mix(wall,vec3(.32,.29,.25),s==2?.75:.13);
   wall*=1.-.33*exp(-abs(ledge-.45)*6.);
+  // a hall's long wall with no windows (High): cast panels, a fin every few of them, louvres high up, and rain down it all
+  if(rich>.5&&s==6&&kind.z<.5&&bay.y>0.){
+    vec2 k=vec2(2.75,3.6), id=floor(bay/k), e=fract(bay/k); e=min(e,1.-e)*k; float w=max(.012,max(fwidth(bay.x),fwidth(bay.y))*.7), near=1.-smoothstep(.1,.5,w);
+    float join=1.-smoothstep(.012,.012+w*1.4,min(e.x,e.y)), fin=abs(mod(bay.x,11.)-5.5); fin=1.-smoothstep(.24,.24+w,fin);
+    float run=texture2D(graniteMap,vec2(bay.x*.34,bay.y*.012)+seed*.07).r, wide=texture2D(cementMap,bay/23.+seed*.31).r;
+    wall*=(.88+.2*hashBay(id+seed))*(.72+.75*wide)*(1.-.24*smoothstep(.12,.32,run)*smoothstep(kind.w*.2,kind.w,bay.y))*(1.-.5*join*(.35+.65*near));
+    float slat=bay.y-kind.w+3.1; if(slat>0.&&slat<1.7&&fin<.5)wall*=mix(.42,.25+.45*smoothstep(.2,.8,fract(slat*5.)),near);
+    wall*=mix(1.,1.14,fin)*(1.-.3*(1.-fin)*(1.-smoothstep(.0,.5,abs(mod(bay.x,11.)-5.5)-.24)));      // (each fin and the shade beside it)
+    if(bay.y<1.1)wall*=vec3(.62,.58,.55); relief+=.05*fin-.012*join;
+  }
   if(kind.z<.5||bay.y<0.||cell.y*dy+dy*(mid.y+halfPane.y)>kind.w-.23)return wall;
   if(lod>=1.&&!shop&&!door){glazed=share*.6;glow=farGlow*share;return mix(wall,vec3(.035,.045,.055),share);}
   float row=mod(seed+floor((cell.x+mod(seed,3.))/3.),12.);
@@ -403,6 +413,7 @@ export class Streets {
       sunny: { value: sunny ? 1 : 0 },
       tall: { value: tall ? 1 : 0 },
       rows: { value: rows ? 1 : 0 },
+      rich: { value: lite ? 0 : 1 },
       airLow: { value: new T.Color(sky.S.horizon) },
       airHigh: { value: new T.Color(sky.S.zenith) },
       signMap: { value: signs },

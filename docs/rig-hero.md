@@ -299,6 +299,13 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
   - The dial (`rich` in `js/pace.js`, 0 to 3, saved as `settings.rich`; starts at 1): 1 turns air and bounce on; 2 and 3 take full trees from 85 m to 149 and 204 m and grass from 46 m to 66 and 90 m (`RICH_TREES`, `RICH_GRASS` in `js/game.js`). It goes up while there is room and is given up before any sharpness is.
 - **High, ChatGPT's trail pass** (`astra/high-trail-detail`, 2026-12-28; numbered trails only). Boulders wear the cliff scans from three sides (`boulderDetail` in `js/ground-high.js`; granite toned from white to pale grey); a finer exposure of the ground close to (`HIGH_GRAIN`) and a bent repeat (`rhBend`); shade baked into crowns and flared trunks (`shapeTree`), bark moved per tree; grass and ferns in drifts. Draw calls and triangles stay about level.
 - **The High test copy.** `HIGH=1 node tools/rig-hero/artifact.mjs <dir>` keeps the High pictures and opens High (`window.RH_HIGH`); a computer starts on it. `ONLY=t9,k6` leaves the other places out. It is its own private artifact, never published over the phone copy. Settings there also shows "Frame rate" (also on a phone): pictures a second, picture size, sharpness and the dial, as `?high=1` does.
+- **High in every place** (owner, 2027-01-01: "make sure the city and wherever else, demolition pit, I want it to look pretty good"). The scanned ground had only ever been on for the numbered trails. `photoGround` (`js/terrain-view.js`) now turns it on for every place except the dunes, the cities and circuits in a town, which have their own. Medium and Low are untouched.
+  - **Made things** (`js/made-high.js`): `madeLook(material, { layer, ... })` dresses any standard material with one of eight photographed surfaces, laid by place from three sides: painted steel, ribbed steel, tread plate, floor slab, cast concrete, cut blocks, dark crag, planks (`MADE`), or with the ground's own photos (`GROUND`, needs `view`). All materials share one picture sheet, counted and let go of with the last of them: about 45 MB on a computer, a quarter of that each way on a phone (3 MB). Files: `textures/high/made.webp` and `made-shape.jpg`, built by `tools/rig-hero/made-high.py` from eight Poly Haven textures (CC0).
+  - **Demolition** (`js/derby-yard.js`, `js/arena.js`, `js/yard-high.js`): the pit's floor, ramps and banks are the same dirt, clay a shade darker so it no longer glares; containers have real ribs, rust and dirt up their sides; the crowd's brightest shirts are toned down and each person's varies. The lake has deep cracked ice, drifts and scanned firs; the roof stands in a town with streets; the volcano has crusted lava; the quarry cut rock; the carrier a worn deck, tie-downs and jets. On every level two of the roof's lamp posts moved, as one stood in the camera at the start.
+  - **Heists** (`js/room-high.js`, on a computer only): the lamps throw shadows, walls, wood and metal are dressed, and the bank's and museum's floors mirror the room. The hideout is dressed too.
+  - **Cities**: asphalt is grey and not coal black, the shade between buildings is lifted, and a hall's long blank wall has panels, fins, louvres and rain marks.
+  - The Kingdom, Painted Gap and the circuits' tunnels and bridges have the grain of stone and concrete (a computer only).
+  - **On a phone** High takes the photographed ground, which it already had loaded, and the small sheet in the arenas. The rooms, hideout and towns stay as they were there.
 - Checks: `node tests/quality.mjs`, `node tests/high.mjs <trail>`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
 
 ## High: buildings and people
@@ -1274,6 +1281,14 @@ All three work in an online room, in a split screen, and with both at once (up t
   phone with the older worker still showed the old truck for three openings.) A driving game opened under the older
   worker is opened again once by itself, and trails that worker saved are kept.
   Check: `node tests/e2e/offline-update.mjs`.
+- Play offline (owner, 2027-01-01: "make it so this game supports offline play on phone or desktop"): Settings, "Play offline" (`js/offline.js`). It saves
+  every place (245 MB; 279 with High's photos, which a phone below High leaves out) or the ones picked, each after the game itself and every rig. The page asks
+  the worker for one file a message (`{ save: path }`), so a closed game or a lost connection only stops it, and it goes on the next time the game opens; an update's
+  changed files come the same way. What is saved is read from the store, never from a note. With no connection a place that is not saved says so at once.
+  The sheet is only there where the built site has `<meta name="rh-offline">`. In the Windows app (`window.rigHeroApp`) everything is saved without being asked.
+  An older copy of a changed file stays until the new one is here. `/offline-files.json` has `sizes`, in the order of `files`. A new folder of big files
+  that is not a place needs a line in `partOf`, and in `tooBigToPrefetch` in `tools/vercel-build.mjs`. iPhone: the Home Screen icon and Safari keep separate copies.
+  Check: `node tools/vercel-build.mjs vercel-site`, then `node tests/offline.mjs` from the game folder. Never tried on a real iPhone.
 - `api/rig.ts`: the rooms as a Vercel Function (Socket.IO, WebSocket only, at `/api/rig` exactly: Vercel sends only that path to the function). On the free plan a
   connection is cut every 300 s: the game retakes its seat and, with `revive`, reopens a room that was lost. Rooms are in
   one instance's memory; if two friends ever land on different instances, the fix is a shared store (Redis).

@@ -7,7 +7,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { EXTENSION } from "./aim.js";
 import { GuideLine } from "./guide-line.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, ICE, PACKED, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
-import { PALETTES, isTrail } from "./terrain-view.js";
+import { PALETTES, photoGround } from "./terrain-view.js";
 import { SHADE_GLSL, STIR_GLSL, shadeUniforms } from "./hill-shade.js";
 import { NATURAL, NATURAL_GLSL } from "./natural.js";
 import { highPlants, highPlantMaterial, highPlantDepth } from "./plants-high.js";
@@ -655,7 +655,7 @@ function matchCrown(far, near) {
   const a = extent(near), b = extent(far), width = a.width / b.width;
   return far.scale(width, a.height / b.height, width);
 }
-function treePair(type, seed) {
+export function treePair(type, seed) {
   const near = buildPlant(type, seed, false);
   return { near, far: matchCrown(buildPlant(type, seed, true), near) };
 }
@@ -790,10 +790,10 @@ function clearTrunk(g, top) {
 // High: once the scanned plants are here (js/plants-high.js), a street's trees wear them too, each as tall as the one it was.
 // `rows`: { type, near, far }, the instanced trees that share a shape. `gone` says whether the place has been left meanwhile;
 // `own` takes what is to be thrown away with it.
-export function scannedTrees(rows, time, gone, own) {
+export function scannedTrees(rows, time, gone, own, fall = SNOWFALL) {
   highPlants().then(p => {
     if (!p || gone()) return;
-    const mat = highPlantMaterial(0.0025, 0.03, time, SNOWFALL), depth = highPlantDepth(), made = new Map(); own.push(mat, depth);
+    const mat = highPlantMaterial(0.0025, 0.03, time, fall), depth = highPlantDepth(), made = new Map(); own.push(mat, depth);
     for (const { type, near, far } of rows) {
       const was = near.geometry;
       if (!made.has(was)) {
@@ -819,7 +819,7 @@ export class Forest {
   // `bare` (Low graphics): each square's plants of one kind are one mesh of plain solid shapes, with no ground cover
   constructor(scene, world, quality = 1, bare = false, full = false) {
     this.all = full;      // High: every tree throws a shadow and wears its own (js/sun-cascade.js), and the greens are a real wood's
-    this.trailDetail = !bare && (isTrail(world.meta) || world.meta.biome === "polar");
+    this.trailDetail = !bare && photoGround(world.meta, full);
     this.bare = bare; if (bare) this.matBare = bareMaterial();
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
     this.mat = swayMaterial(0.0045, this.time); this.matLow = swayMaterial(0.06, this.time); this.depth = leafDepth();

@@ -22,6 +22,9 @@ const TOWN = L(152, 148, 140);      // a town's pavements and squares (a circuit
 // Ground colours by landscape (sRGB bytes): dirt, rock, sand, mud, snow, grass, gravel, creek bed
 // How much of the far country is under trees, by the kind of country (what the trail's own trees would add up to from a distance).
 export const isTrail = m => /^t[0-9]+$/.test(m.id) || m.biome === "jungle";      // the real trails wear the photographed ground; so does the jungle road
+// On High every other place wears it too: the pits and arenas, the circuits, the mountain roads, the park. Not open dunes (sand
+// with its own ripples) or a town's ground (asphalt and concrete).
+export const photoGround = (m, full) => isTrail(m) || m.biome === "polar" || (!!full && !m.dunes && !m.city && !(m.paved && (m.paved.street || m.paved.flush)));
 const TREE_COVER = { boreal: 0.92, jungle: 1, forest: 0.95, pine: 0.8, alpine: 0.75, sierra: 0.65, prairie: 0.3, desert: 0.14, slickrock: 0.1 };
 export const PALETTES = {
   slickrock: { cls: [L(168, 116, 86), L(226, 176, 142), L(214, 152, 108), L(84, 56, 40), L(240, 242, 248), L(138, 132, 84), L(180, 140, 112), L(120, 92, 70), L(54, 55, 58)], far: L(196, 138, 104), cliff: L(190, 124, 92), veg: L(96, 104, 62), tint: 0.5, band: 1.0 },
@@ -65,7 +68,7 @@ function trailMargins(g, w, tile, n, step) {
   const ox = tile.tx*w.NS, oz = tile.tz*w.NS, {px,pz} = w;
   const attr = new Int8Array(g.attributes.position.count*3);
   for (let i=0;i<attr.length;i+=3) attr[i]=127;
-  if (step <= 2) {
+  if (step <= 2 && (isTrail(w.meta) || w.meta.biome === "polar")) {      // (wheel lanes: only where the line is a trail, not an arena's floor or a race track's)
     const dist = new Float32Array(n*n).fill(16);
     for (let k=1;k<px.length;k++) {
       const x=px[k-1]-ox, z=pz[k-1]-oz, dx=px[k]-px[k-1], dz=pz[k]-pz[k-1];
@@ -241,13 +244,15 @@ export class TerrainView {
     this.full = full && photos; this.highOn = { value: 0 };      // High graphics: the sharper photos and the traced ground (js/ground-high.js)
     this.bare = bare;      // Low graphics: the plain ground (`_bareMaterial`), and fine ground only close to the rig
     this.scene = scene; this.world = world; this.meta = world.meta;
-    this.polar = this.meta.biome === "polar"; this.trailDetail = !bare && (isTrail(this.meta) || this.polar);
+    this.polar = this.meta.biome === "polar"; this.trailDetail = !bare && photoGround(this.meta, this.full);
     this.layer = this.trailDetail ? COVERAGE : MAT; this.classes = this.trailDetail ? CLASSES : KLS;
     this.pal = PALETTES[this.meta.dunes ? "dunes" : this.meta.look || this.meta.biome] || PALETTES.forest;
-    if (this.meta.clay) { const c = this.pal.cls.slice(); c[DIRT] = L(196, 152, 108); this.pal = { ...this.pal, cls: c, tint: 0 }; }      // the derby's pit: dry clay, not the arena's dark, damp floor
+    if (this.meta.clay) { const c = this.pal.cls.slice(); c[DIRT] = this.full ? L(142, 108, 82) : L(196, 152, 108); this.pal = { ...this.pal, cls: c, tint: 0 }; }      // the derby's pit: dry clay, not the arena's dark, damp floor
+    if (this.meta.rows) { const c = this.pal.cls.slice(); c[DIRT] = L(206, 190, 158); this.pal = { ...this.pal, cls: c, tint: 0.15 }; }      // Paris: the gardens are laid out in pale sand
+    // A city on High: the photographed asphalt is darker than the plain colour it is laid over, and a street came out coal black
+    if (this.full && this.meta.city) { const c = this.pal.cls.slice(); c[ASPHALT] = this.meta.rows ? L(102, 107, 116) : L(130, 129, 128); this.pal = { ...this.pal, cls: c }; }
     // A mountain road baked with a graded summer picture (`paved.summer`): the ground takes nearly all its hue and its
     // light and dark from that picture, so meadows, scree, rock ribs and old snow show as they lie, near and far.
-    if (this.meta.rows) { const c = this.pal.cls.slice(); c[DIRT] = L(206, 190, 158); this.pal = { ...this.pal, cls: c, tint: 0.15 }; }      // Paris: the gardens are laid out in pale sand
     if (this.meta.paved && this.meta.paved.summer) { const c = this.pal.cls.slice(); c[GRASS] = L(112, 150, 64); c[ROCK] = L(150, 148, 142); c[DIRT] = L(120, 116, 86); this.pal = { ...this.pal, cls: c, tint: 0.92, direct: 0.85, cliff: L(104, 103, 100) }; }
     // A road whose ground takes its colour from the satellite picture as it is (`paved.picture`: how much of it)
     if (this.meta.paved && this.meta.paved.picture) this.pal = { ...this.pal, tint: 0.92, direct: this.meta.paved.picture };
