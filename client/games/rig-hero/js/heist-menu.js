@@ -73,8 +73,10 @@ export function jobScreen(app) {
 }
 
 // ---------------------------------------------------------------- the planning table
+// A town is 20 MB and more once it is read, so only the last one asked for is held here (whoever shows one holds it too), and none during a drive.
 const towns = new Map(), HERE = new URL("../data/", import.meta.url);
-export function town(id) { let p = towns.get(id); if (!p) { p = steadyJson(new URL(id + "/city.json", HERE).href).then(d => ({ d, roads: townRoads(d, id), sights: d.sights.map(s => ({ name: s[0], x: s[1], z: s[2] })) })); towns.set(id, p); p.catch(() => towns.delete(id)); } return p; }
+export const forgetTowns = () => towns.clear();
+export function town(id) { let p = towns.get(id); if (!p) { towns.clear(); p = steadyJson(new URL(id + "/city.json", HERE).href).then(d => ({ d, roads: townRoads(d, id), sights: d.sights.map(s => ({ name: s[0], x: s[1], z: s[2] })) })); towns.set(id, p); p.catch(() => { if (towns.get(id) === p) towns.delete(id); }); } return p; }
 // the town's map fetched ahead while the hideout is up, and the model of it stood on the table there
 export const warmTown = app => { if (navigator.connection && navigator.connection.saveData) return; const id = heistSave(app).city, v = app.eventView; town(id).then(T => { if (!v || v.dead || app.eventView !== v || !v.set.model || v.shownTown === id) return; v.shownTown = id; const M = v.set.model; for (const c of M.children.splice(0)) { c.parent = null; c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } const m = tinyTown(T, 1.3); M.add(m.group); v.set.paper.scale.set(1.12, 1, 1.25); v.shade = v.dirty = true; }).catch(() => {}); };
 // the way between two places by the streets, for the dotted line
