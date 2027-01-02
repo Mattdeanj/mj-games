@@ -64,8 +64,9 @@ WHERE THE GUNS COME FROM (guns.m4a)
 
 Cut, slowed, layered and levelled from the recordings below (tools/rig-hero/gun-sounds.py). All are CC0 1.0, which asks for no credit; here it is anyway.
   "Gunshot Sounds", a Mosin Nagant, an SKS, a shotgun and a CZ-52 recorded at target practice, by Tabasco      https://opengameart.org/content/gunshot-sounds
-  Three fireworks by Freesound authors, from the clips that the FSD50K dataset marks CC0      https://zenodo.org/records/4060432
-  Those two by way of game-sound-effects 0.2.6 (https://github.com/ChrisWu132/game-sfx), which does not name the fireworks' authors.
+  firework-1 and firework-2, by kingsrow      https://freesound.org/s/349797/  https://freesound.org/s/349804/
+  firework-4, by sloppyjoe24      https://freesound.org/s/325663/
+  All of those by way of game-sound-effects 0.2.6 (https://github.com/ChrisWu132/game-sfx, more-sounds.json), which took the fireworks from the clips the FSD50K dataset marks CC0.
   By way of C-Dogs SDL 2.0.0 (its Debian copyright file names each):
   explosion, by ReadeOnly      https://freesound.org/people/ReadeOnly/sounds/186951/
   explosion_small, by unfa      https://freesound.org/people/unfa/sounds/259300/
