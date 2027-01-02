@@ -2,7 +2,7 @@
 // colors, with what they wear on their head. It walks, runs, carries, kneels and works as js/mechanic.js does, on a flat floor of its own.
 import * as THREE from "../vendor/three.module.min.js";
 import { Mechanic } from "./mechanic.js";
-import { Bits } from "./camp.js";
+import { Bits } from "./bits.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const HIP = 0.97, KNEEL = 0.53, FLAT = { height: () => 0 };

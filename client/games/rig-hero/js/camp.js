@@ -10,6 +10,8 @@
 // Metres, as in trip-view.js: the rig at the origin, nose toward -Z. The camera stands off its left front corner (+X, -Z).
 import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
+import { Bits } from "./bits.js";
+export { Bits };
 import { TripView } from "./trip-view.js";
 import { shrink } from "./easel.js";
 import { Vehicle } from "./physics.js";
@@ -28,19 +30,6 @@ const ASIDE = { apache: [-9.6, 0.4, -9.6, -3], bulldozer: [-9, 4, -11.5, 2], exc
 const LEAN = 0.75, BACK = 0.65, RIDE = 1.5, PULL = 2.8;      // seconds: in to the map, back out of it, up the road to the garage, the friend's drive in
 const PAL = "jeep-wrangler-jl", PAL_GEAR = ["40s-with-a-lift"];      // who drives up: the Wrangler of the start screen, always, on its big tires and with its light bar on (owner, 2026-12-28: "the thing that starts it is always in the next scene")
 
-// Shapes with a colour each, gathered into one mesh.
-export class Bits {
-  constructor() { this.p = []; this.n = []; this.c = []; this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
-  add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
-    const g = geo.index ? geo.toNonIndexed() : geo, k = new THREE.Color(color); g.applyMatrix4(this.m.makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z).premultiply(this.at)); g.computeVertexNormals();
-    const p = g.attributes.position.array, n = g.attributes.normal.array; for (let i = 0; i < p.length; i += 3) { this.p.push(p[i], p[i + 1], p[i + 2]); this.n.push(n[i], n[i + 1], n[i + 2]); this.c.push(k.r, k.g, k.b); }
-    if (g !== geo) g.dispose(); geo.dispose(); return this;
-  }
-  box(w, h, d, color, x, y, z, rx, ry, rz) { return this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z, rx, ry, rz); }
-  rod(a, b, r, color, n = 7) { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); return this.add(g, color, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); }
-  flat(pts, color) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts.flat(), 3)); return this.add(g, color); }      // triangles, three corners each
-  mesh(mat) { const g = new THREE.BufferGeometry(); for (const [k, a] of [["position", this.p], ["normal", this.n], ["color", this.c]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); return new THREE.Mesh(g, mat); }
-}
 export const drawn = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
 const skyOf = set => ({ biome: set.biome, dunes: false, time: set.light === "night" ? "dusk" : set.light, weather: "clear", night: set.light === "night" });

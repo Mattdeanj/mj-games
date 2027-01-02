@@ -234,6 +234,12 @@ export class Wreck {
     for (const p of this.parts) { let any = false; for (let t = 0; t < p.tag.length; t++) if (p.tag[t] === tag) { any = true; for (let q = t * 3; q < t * 3 + 3; q++) { if (p.whole) p.idx[q] = p.whole[q]; const j = p.idx[q] * 3; for (let i = j; i < j + 3; i++) { p.at.position.array[i] = p.rest[i]; p.at.normal.array[i] = p.nor[i]; p.at.color.array[i] = p.hue[i]; } } } if (any) for (const a of ["position", "normal", "color"]) p.at[a].needsUpdate = true; }
     this._hull();
   }
+  // A panel opened for somebody to work under it, and shut again as it was. loose: it is to go on hanging loose, as it did before. Gives back whether it is open.
+  prop(id, on, loose) {
+    let q = this.panels.find(q => q.id === id); if (on) { if (this.state[id] === 2) return false; if (!q) { this.panel(id, 1, null, 5, true); q = this.panels.find(q => q.id === id); if (!q) return false; q.ours = true; } if (q.was === undefined) q.was = q.to; q.to = q.h.open * 1.66; return true; }
+    if (!q || q.was === undefined) return false; if (loose || !q.ours) { q.to = loose && q.ours ? q.h.open : q.was; q.was = undefined; q.ours = false; return false; } q.to = 0; if (Math.abs(q.a) > 0.05) return true;
+    this.panels.splice(this.panels.indexOf(q), 1); this.group.remove(q.g); q.g.traverse(o => o.geometry && o.geometry.dispose()); delete this.state[id]; this._hull(); return false;
+  }
   wheelBack(i) { this.bend[i] = 0; if (!this.gone[i]) return; this.gone[i] = false; if (this.model.wheels[i]) this.model.wheels[i].g.visible = true; }
   // What it looks like now, to be put back a little later (js/replay.js). into: an older one, whose arrays are used again.
   save(into) {
@@ -274,6 +280,7 @@ export class Hull {
   burn() {}
   heal() {}
   mend() {}
+  prop() { return false; }
   wheelBack() {}
   restore() {}
   update() {}
