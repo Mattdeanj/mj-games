@@ -53,6 +53,15 @@ const SCENES = [
   ["kingdom", "?trail=p3&rig=princess"],
   ["town", "?trail=k30&rig=jeep-wrangler-jl&gear=nitrous,thrusters,winch"],
   ["dunes", "?trail=k8&rig=dune-buggy&gear=nitrous,thrusters,winch"],
+  ["heist", "?trail=k20&mode=chase&rig=jeep-wrangler-jl&gear=nitrous,winch&crew"],      // a getaway: the police, the goal line, the gadget and Crew keys, and the detective on the phone
+  // the same with each other kind of controls: a web slinger's keys, the ranger's, weapons with a gadget panel, sticks, a robot's row of weapons
+  ["heist-kestrel", "?trail=k20&mode=chase&rig=kestrel&crew"],
+  ["heist-ranger", "?trail=k20&mode=chase&rig=meridian&crew"],
+  ["heist-db5", "?trail=k20&mode=chase&rig=aston-db5&gear=nitrous,winch&crew"],
+  ["heist-tank", "?trail=k20&mode=chase&rig=m1-abrams&crew"],
+  ["heist-walker", "?trail=k20&mode=chase&rig=ibex-walker&crew"],
+  ["heist-beast", "?trail=k20&mode=chase&rig=crocodile&crew"],
+  ["heist-coppersmith", "?trail=k20&mode=chase&rig=coppersmith&gear=nitrous&crew"],
   ["jobs", "?trail=t34&mode=jobs&rig=jeep-wrangler-jl&gear=winch,tow-strap,nitrous"],
   ["online", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,traction-boards,nitrous,thrusters", true],      // in a room with a friend beside you: Jump, Strap, Regroup and Voice, the room line, and the card of a race that has been called (with all six cards, 3 of 1,152 layouts on the two smallest phones still touch, as they did before the Voice key)
 ];
@@ -109,6 +118,7 @@ const measure = (st) => {
   for (const e of root.querySelectorAll(".arenabar")) e.classList.toggle("live", !!st.extra);
   for (const e of root.querySelectorAll(".arenacall")) { if (st.extra && !e.firstChild) e.innerHTML = "<b>Backflip</b><span>+2,400</span>"; e.style.animation = "none"; e.style.opacity = st.extra ? 1 : 0; }
   if (g.rally) { const n = g.rally.notes, long = q => (q.long ? 5 : 0) + (q.tightens ? 9 : 0) + (q.dir && q.crest ? 6 : 0); g.rally.next = Math.min(n.length - 3, n.reduce((b, x, k) => long(x) > long(n[b]) ? k : b, 0)); g.rally._draw(true); g.rally.count.textContent = "GO"; }      // its longest note
+  for (const e of root.querySelectorAll(".qcall")) e.style.display = st.say ? "" : "none";
   hud.frame(0); hud.sync();
   if (hud.act.pull) hud.act.pull.hidden = hud.act.dbl.hidden = !st.extra; hud.act.retry.hidden = !st.extra; hud.again.hidden = !st.extra;
   hud.fit(true);      // the screen tightens itself when everything does not fit (js/hud.js)
@@ -150,12 +160,14 @@ for (const touch of [true, false]) {
     const page = await ctx.newPage(); const errs = [];
     if (NOFONT) await page.route(/fonts\.(googleapis|gstatic)\.com|vendor\/fonts\//, r => r.abort());      // the web fonts did not arrive: wider fallback letters
     page.on("pageerror", e => errs.push(e.message));
+    if (q.includes("&crew")) await page.addInitScript(() => localStorage.setItem("rig-hero-v1", JSON.stringify({ heist: { crew: ["teo", "dot", "wren", "ollie"], gadget: "jammer", city: "k20" } })));
     await page.goto(s.url + q + "&hook=1");
     await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 120000 });
     if (room) await online(page);
     await page.evaluate(() => { window.__rh.game.running = false; });
     if (scene === "robot") await page.evaluate(() => { const g = window.__rh.game; g.forms.press(); for (let i = 0; i < 180; i++) g.tick(1 / 60); if (!g.rig.bot) throw new Error("the robot did not stand up"); });
     if (q.includes("&hurt")) await page.evaluate(() => { const g = window.__rh.game; g.settings.damage = true; g.setDamage(true); const D = g.harm.me.dmg; D.wheel(0, 200, null); D.rad = 0; D.taken = 60; D.engine = 40; g.harm.tick(1 / 60); });
+    if (q.includes("&crew")) await page.evaluate(() => { const g = window.__rh.game, c = g.heist.chase; c.state = "chase"; c.heat = c.top = 4; c.bars = 2; c.take = 1500000; c.quill.call = { text: "You always turn left at the cathedral. I have people there tonight. Shall we save each other the trouble?", ask: true, on: false, talk: 0 }; c.tell("quillcall"); g.heist.sync(0.1); if (!g.hud.root.querySelector(".qcall") || !g.hud.root.querySelector(".crewk")) throw new Error("no call or no Crew key"); });
     const has = await page.evaluate(() => { const g = window.__rh.game; return { panel: !!(g.gadgets && g.gadgets.panel), manual: !!g.hud.shifter.el && !g.rig.bot }; });
     for (const [view, W, H, t, safe] of VIEWS) {
       if (t !== touch || (filter && !scene.includes(filter) && !views.includes(view))) continue;
