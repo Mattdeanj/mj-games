@@ -27,9 +27,9 @@ export const SKIES = {
   boreal: { zenith: "#3f7cc0", horizon: "#e3e8e6", sun: "#fff0d4", sunEl: 36, sunAz: 215, fog: 0.00018, amb: 1.12 },      // a Finnish summer day
   pine: { zenith: "#4a86c2", horizon: "#f0dcc0", sun: "#ffe2b8", sunEl: 30, sunAz: 240, fog: 0.0002, amb: 1.1 },
   socal: { zenith: "#1a5fc2", horizon: "#cddbe6", sun: "#ffe3b6", sunEl: 35, sunAz: 242, fog: 0.00017, amb: 1.0, fair: 0.17 },      // Los Angeles: hardly a cloud, a warm sun and a little haze over the hills
-  paris: { zenith: "#3a76bd", horizon: "#dfe3e2", sun: "#ffe0b4", sunEl: 33, sunAz: 196, fog: 0.00017, amb: 1.05, fair: 0.3 },      // Paris: a soft afternoon, small white clouds, the sun low enough to light the fronts
+  paris: { zenith: "#3a76bd", horizon: "#dfe3e2", sun: "#ffe0b4", sunEl: 33, sunAz: 196, fog: 0.00017, amb: 1.05, fair: 0.05 },      // Paris: a soft afternoon, small white clouds, the sun low enough to light the fronts
   manhattan: { zenith: "#1f63bd", horizon: "#d3dfe8", sun: "#ffeccd", sunEl: 47, sunAz: 191, fog: 0.00014, amb: 1.0, fair: 0.08 },      // New York: a clear day after rain, the sun nearly straight up the avenues (this map is turned to them)
-  london: { zenith: "#3a72ae", horizon: "#d9dfe2", sun: "#fff0d4", sunEl: 36, sunAz: 205, fog: 0.00019, amb: 1.12, fair: 0.3 },      // London: a bright day between showers, high white cloud and soft air over the river
+  london: { zenith: "#3a72ae", horizon: "#d9dfe2", sun: "#fff0d4", sunEl: 36, sunAz: 205, fog: 0.00019, amb: 1.12, fair: 0.02 },      // London: a bright day between showers, high white cloud and soft air over the river
   prairie: { zenith: "#4382c4", horizon: "#e6e2cc", sun: "#ffe6bc", sunEl: 32, sunAz: 235, fog: 0.00016, amb: 1.1 },
   // Antarctica in summer: the sun low in the north all day, and air so clean the volcano 25 miles off looks close
   polar: { zenith: "#2f6fc0", horizon: "#d6e6f3", sun: "#fff0dc", sunEl: 24, sunAz: 322, fog: 0.000013, amb: 1.2 }
@@ -631,6 +631,7 @@ const BARREN = [[0.34, "stone", "stone"], [0.3, "stone", "stone"], [0, "stone", 
 const WOODS = { boreal: { 0: [0.55, "fern", "clump", "stone"], 5: [0.9, "clump", "tuft"], 6: [0.12, "stone", "tuft"] }, jungle: { 0: [0.95, "fern", "clump", "log"], 5: [0.92, "clump", "fern"] }, forest: { 0: [0.5, "fern", "clump", "log"], 5: [0.9, "clump", "tuft"], 6: [0.35, "stone", "clump"] }, pine: { 0: [0.4, "clump", "tuft", "log"], 5: [0.9, "clump", "tuft"] },
   alpine: { 0: [0.4, "clump", "fern", "log"], 5: [0.9, "clump", "tuft"], 6: [0.35, "stone", "clump"] }, sierra: { 0: [0.36, "clump", "fern", "log"], 5: [0.9, "clump", "tuft"], 6: [0.35, "stone", "clump"] },
   prairie: { 0: [0.35, "clump", "tuft"], 5: [0.95, "clump", "tuft"] } };
+const mownPark = m => !!m.city && (!!m.rows || m.sky === "london");      // the lawns of London and Paris
 const FLAT = { stone: 1, log: 1 };      // cover the wind does not move
 const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 // A street tree for the cities: a clear trunk a rig's roof passes under, limbs forking out, a tall crown of leaf sprays.
@@ -661,12 +662,14 @@ export function treePair(type, seed) {
   return { near, far: matchCrown(buildPlant(type, seed, true), near) };
 }
 // The greens (and not greens) of one city's street trees, a colour to a shape in turn
-export const LEAVES_OF = { la: [[0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.42, 0.28, 0.78], [0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.2, 0.31, 0.095]], paris: [[0.20, 0.30, 0.08], [0.24, 0.33, 0.10], [0.16, 0.26, 0.085], [0.27, 0.34, 0.10]], ny: [[0.17, 0.27, 0.075], [0.27, 0.34, 0.09], [0.14, 0.235, 0.08]] };
-export function cityTrees(time, bare = false, leaves = null) {
+export const LEAVES_OF = { la: [[0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.42, 0.28, 0.78], [0.24, 0.35, 0.09], [0.29, 0.37, 0.12], [0.2, 0.31, 0.095]], paris: [[0.20, 0.30, 0.08], [0.24, 0.33, 0.10], [0.16, 0.26, 0.085], [0.27, 0.34, 0.10]], london: [[0.17, 0.265, 0.08], [0.21, 0.30, 0.095], [0.145, 0.235, 0.08], [0.24, 0.31, 0.10]], ny: [[0.17, 0.27, 0.075], [0.27, 0.34, 0.09], [0.14, 0.235, 0.08]] };
+export function cityTrees(time, bare = false, leaves = null, plane = false) {
   if (bare) { const g = barePlant("street", treePair("street", 3).far); return { near: [g], far: [g], mat: bareMaterial(), depth: leafDepth() }; }      // Low graphics: one plain solid tree
   const pairs = Array.from({ length: TREE_VARIANTS }, (_, i) => treePair("street", i*17+3));
   // (Los Angeles: dusty ficus and live oak, and every sixth shape a jacaranda in flower; New York: planes and honey locusts)
   if (leaves) pairs.forEach((p, i) => { const leaf = leaves[i % leaves.length]; for (const g of [p.near, p.far]) { const c = g.attributes.color, l = g.attributes.luv; let m = 0, n = 0; for (let k = 0; k < c.count; k++) if (l.getX(k) >= -1.5) { m += c.getY(k); n++; } m /= n || 1; for (let k = 0; k < c.count; k++) if (l.getX(k) >= -1.5) { const v = c.getY(k) / m; c.setXYZ(k, leaf[0] * v, leaf[1] * v, leaf[2] * v); } } });
+  // (London and Paris are planted with planes: their bark is pale and flakes off in patches)
+  if (plane) for (const p of pairs) for (const g of [p.near, p.far]) { const c = g.attributes.color, l = g.attributes.luv, q = g.attributes.position; for (let k = 0; k < c.count; k++) if (l.getX(k) < -1.5) { const v = 0.75 + 0.5 * Math.abs(Math.sin(q.getY(k) * 3.1 + q.getX(k) * 17)); c.setXYZ(k, 0.20 * v, 0.175 * v, 0.125 * v); } }
   return { near: pairs.map(p => p.near), far: pairs.map(p => p.far), mat: swayMaterial(0.0035, time), depth: leafDepth() };
 }
 // Fresh snow lying on plants and stones (falling-snow weather): the game sets it with the sky.
@@ -964,7 +967,7 @@ export class Forest {
           continue;
         }
       }
-      if (w.meta.city && cls === SAND) continue;      // a town beach is raked
+      if (w.meta.city && cls === SAND || cls === GRASS && mownPark(w.meta)) continue;      // a town beach is raked, and a royal park mown
       if (w.meta.look === "airfield" && tile.s[o + 2] < 40) continue;      // mown: nothing stands over the blades outside the woods
       if (a > cv[0] * (w.meta.dunes ? tile.s[o + 2] / 255 * 2 : 1) || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
       if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.14) continue;      // grass stops where the bare rock starts
@@ -1178,7 +1181,7 @@ const MEADOW = { reach: 46, step: 0.46, max: 30000, rows: 26 };
 export class Grass {
   constructor(scene, world, forest, view) {
     this.scene = scene; this.world = world; this.view = view; this.cx = Infinity; this.cz = Infinity; this.forest = forest;
-    this.cut = world.meta.paved && world.meta.paved.speedway ? world.meta.look === "airfield" ? 0 : 0.5 : 1;      // the grass beside a race track is kept mown
+    this.cut = world.meta.paved && world.meta.paved.speedway ? world.meta.look === "airfield" ? 0 : 0.5 : mownPark(world.meta) ? 0 : 1;      // the grass beside a race track is kept mown
     this.reach = GRASS_REACH; this.step = GRASS_STEP; this.max = GRASS_MAX; this.rows = Infinity;
     const R = rnd(977), parts = [];
     for (let i = 0; i < 2; i++) parts.push(upright(0.95, 0.62, i * 1.571 + R() * 0.5, 5, "#ffffff", 31 + i));
