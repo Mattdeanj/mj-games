@@ -7,6 +7,10 @@
 import { BEASTS } from "./beast-data.js";
 
 export const who = rig => !rig ? null : rig.beast ? BEASTS[rig.id] && BEASTS[rig.id].rider ? "horse" : "animal" : rig.bot ? "robot" : rig.slinger ? "hero" : null;
+// An animal, a horse and rider, or somebody on foot: no factory, no engine, no wheels. (A robot has all its machinery, and one of them is a truck half the time.)
+export const alive = rig => { const k = who(rig); return !!k && k !== "robot"; };
+// Settings > Damage, in the pause menu of a drive as one of them
+export const aboutHurt = rig => { const k = who(rig), key = WORDS[k].Repair; return "Falls, rocks, hard landings and weapons hurt " + { animal: "it", horse: "the horse", hero: "you" }[k] + ", on every trail, city and track. Stand still and hold " + key + " to get over it, the worst first. What hurts goes on hurting until then, also after Back to trail or a skip. A demolition always has damage, and Kid controls never do."; };
 // its breath, its nose, its eyes: what tells it that somebody is near, and what the dash says when nobody is
 const SENSE = { "t-rex": ["Scent", "Nothing on the wind"], "utahraptor": ["Prey", "Nothing moving"], "hippo": ["Too close", "All yours"], "crocodile": ["Prey", "Waiting"], "tamarack": ["Below", "Nobody below"], "undertow": ["Below", "Nobody below"], "cowboy": ["Ahead", "Open country"], "princess": ["Ahead", "All quiet"], "coppersmith": ["Target", "No targets"] };
 export const sense = rig => SENSE[rig.id] || ["Near", "All quiet"];
