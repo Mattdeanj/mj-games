@@ -333,7 +333,7 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
 | Rubicon (t8), 400 m in | 3,711 to 1,149 | 2.66 to 1.56 | 405 to 352 |
 | Amazon road (k10), 600 m in | 5,460 to 1,811 | 3.32 to 2.60 | 495 to 462 |
 | The lake on t9 | 3,247 to 1,208 | 2.28 to 1.46 | 374 to 337 |
-| Hell's Revenge (t34), the start | 1,536 to 807 | 1.18 to 1.06 | 250 to 227 |
+| Hell's Revenge (t34), the start | 1,456 to 821 | 1.18 to 1.11 | 250 to 253 |
 | Salt Lake City (k20), the start | 1,493 to 1,054 | 2.15 to 1.94 | 525 to 515 |
 
 - No recent update made trails slower: t34 and t8 had the same calls and triangles, and no more draw time, as on 2026-12-29. What did was the change of 2026-12-28, when the old High became Medium and phones on Medium went up with it.
