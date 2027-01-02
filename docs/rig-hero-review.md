@@ -822,3 +822,9 @@ High graphics, Play offline and Paris needed nothing. High, Paris and London cha
 Not tried: a real phone, a real gaming laptop, the new characters' sounds by ear.
 
 Later the same evening: Paris joined with High graphics (5e61dcde), the plain Settings key (PR 222, fe24e10f) and London joined with Paris (f976741c) were read and are clear. Left for later: about 215 m from London's start a computer racer passing another on the left runs into a parked car, because `js/race-driver.js` looks for the room beside it too late.
+
+18:07 Denver: the castle's inside and the Nightingale Tower (PR 229) are clear at 2c54e22e. Mended there:
+- **Kid controls broke in every city** (`js/race-driver.js`, on the website too). The child's driver had no number for passing a city car, so near a slower one the gas was "not a number", then the rig's position, then every frame failed.
+- **The yard's cobbles showed through the castle's marble floor** (`js/kingdom.js`). They are drawn with a pull toward the eye, which wins along a whole room. None are laid under the keep now.
+
+Left: somebody who comes down on the keep's roof from the air falls through it into the room below.
