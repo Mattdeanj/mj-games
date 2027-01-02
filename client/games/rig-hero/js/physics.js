@@ -816,7 +816,7 @@ export class Vehicle {
       const least = own.lsd && a || own.front ? Math.max(tbr, 2.8) : tbr, hold = Math.max(0, Math.min(1, 1 - swing * (R.cap < L.cap ? 1 : -1) / EDIFF_YAW));
       return tbr + (least + (most - least) * hold - tbr) * split;
     };
-    const A = [0, 0], tied = [false, false];
+    const A = [0, 0], tied = [false, false]; { let n = 0; for (const q of W) if (q.N > 0.05 * q.nStatic) n++; this.downT = n >= 3 ? (this.downT || 0) + h : 0; } const set3 = Math.max(0, Math.min(1, (this.downT - TC_DOWN[0]) / TC_DOWN[1]));
     const lock = [this.frontLock, this.rearLock];
     for (let a = 0; a < 2; a++) {
       const L = W[a * 2], R = W[a * 2 + 1];
@@ -838,7 +838,8 @@ export class Vehicle {
     let Tsp = null, exA = null;
     if (go && !off) T = Math.min(T, LC_GRIP * (cs4 && cs4.lock < 1 ? Math.min(tot, Math.max(A[1] / (1 - cs4.front), A[0] / cs4.front * (cs4.lock > 0 ? 1 : 0))) : tot));      // a launch asks each axle for no more than it can put down
     // Traction control holds the engine to what the differentials can pass on, not to what the tyres could hold between them: what the axle cannot pass only spins its light tyre. (Only as far as a differential is what limits it: with both tyres of each axle loaded alike nothing changes, and the launches timed against road tests are as they were.)
-    if (tcA > 0 && !go && !tcLow && !this.burn) { const all = (rwd ? 0 : W[0].cap + W[1].cap) + W[2].cap + W[3].cap, k = (hardR ? 1 : fastK) * Math.max(0, Math.min(1, (1 - tot / (all + 1)) / 0.08)), most = tot * (aidMode === 1 ? 1 + slack * Math.max(-1, Math.min(1, 1 - (this.spinMax || 0) / TC_SPORT[1])) : LC_GRIP); if (k > 0 && T > most) { T += (most - T) * tcA * k; this.tcCut = true; } }
+    // (And only with the rig settled on at least three tyres, `set3`. Off a crest, or bounced about on a wall the Roadster's fans hold it to, two tyres are in the air one moment and the other two the next: there is no differential to judge, and holding the engine to it cut the motor each time the car came down, so the Roadster no longer got up a wall through a tight curve. A hairpin that lifts the inside rear tyre leaves three down.)
+    if (tcA > 0 && !go && !tcLow && !this.burn) { const all = (rwd ? 0 : W[0].cap + W[1].cap) + W[2].cap + W[3].cap, k = (hardR ? 1 : fastK) * Math.max(0, Math.min(1, (1 - tot / (all + 1)) / 0.08)) * set3, most = tot * (aidMode === 1 ? 1 + slack * Math.max(-1, Math.min(1, 1 - (this.spinMax || 0) / TC_SPORT[1])) : LC_GRIP); if (k > 0 && T > most) { T += (most - T) * tcA * k; this.tcCut = true; } }
     let use = Math.min(T, tot), excess = T - use;
     if (cs4) { let tf = T * cs4.front, tr = T - tf;
       if (tf > A[0]) { tr = Math.min(A[1], tr + (tf - A[0]) * cs4.lock); tf = A[0]; } else if (tr > A[1]) { tf = Math.min(A[0], tf + (tr - A[1]) * cs4.lock); tr = A[1]; }
@@ -882,7 +883,7 @@ export class Vehicle {
         else acc = -(Math.max(0, grip - (wh.spinDir === sgn ? tw : 0)) + (wh.spinDir === sgn ? 0 : ex) + (thr < 0.02 && !crawling && driven ? dragT : 0) + SPIN_LOSS * was) / J * r;
         if (crawling && was > cap) acc -= 30;      // trail control's brake on a spinning wheel
         // and traction control's, on the road: a tyre turning faster than the road by more than it allows is braked back to it, when it is turning faster than the tyre across the axle too: a pair spinning together is the engine's to ease (it used to be left to spin down by itself, for seconds, with the engine's flywheel behind it)
-        if (tcA > 0 && !go && !tcLow && !this.burn && this.kit.tcs) { const k = wh.surf === ASPHALT ? 1 : fastK, free = (aidMode === 1 ? TC_SPORT[1] + TC_BRAKE[1] : TC_BRAKE[1]) + Math.abs(W[a * 2 + (wh === L ? 1 : 0)].spin || 0); if (k > 0 && was > free) acc -= TC_BRAKE[0] * (was - free) * tcA * k; }
+        if (tcA > 0 && !go && !tcLow && !this.burn && this.kit.tcs && set3 > 0) { const k = (wh.surf === ASPHALT ? 1 : fastK) * set3, free = (aidMode === 1 ? TC_SPORT[1] + TC_BRAKE[1] : TC_BRAKE[1]) + Math.abs(W[a * 2 + (wh === L ? 1 : 0)].spin || 0); if (k > 0 && was > free) acc -= TC_BRAKE[0] * (was - free) * tcA * k; }
         let sp = was + acc * h; if (acc > 0) sp = Math.min(sp, Math.max(cap, was));
         wh.spin = sp > 0 ? sp : 0;
         if (wh.spin > 0.05 && wh.contact && acc < 0 && was > idle + 0.05) wh.fx = wh.spinDir * grip / r;
@@ -1491,6 +1492,7 @@ const EDIFF = 4.5, EDIFF_YAW = 0.12, SPLIT_MU = [1.25, 1.5];      // how many ti
 const TC_LOOSE = [2, 4];                 // m/s: where traction control fades in for rigs that spin round on their own power
 const TC_WILD = [180, 260];              // watts per kilogram: from here to here that also counts for a trail rig in 4H. The strongest as built is under 180 (Cybertruck, 168)
 const ROAD_DIFF = [2.8, 0.1, 0.3, 1], TC_BRAKE = [14, 0.8];   // on the road: a limited-slip differential's bias and its preload (share of the axle's resting load, as push at the tread); what a motor for each wheel or traction control's brake can hold a tyre in the air with; how much of that brake Sport keeps. Its brake on a spinning tyre: how hard (1/s) and the spin (m/s) it leaves alone
+const TC_DOWN = [0.1, 0.2];                // seconds at least three tyres must have been on the ground before traction control judges a differential, and until it does in full
 const TC_BITE = 0.3;                      // how far under the tyres' grip traction control goes while one is still spinning
 const STALL_T = 1.2;                      // seconds a clutch box can be leant on at a standstill before the engine stalls
 const RUT_KEEP = 0.6, RUT_MAX = 0.22;     // share of a tyre's sinking that stays in the ground, and the deepest a rut gets (m, times the ground's softness)

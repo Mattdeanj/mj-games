@@ -6720,3 +6720,60 @@ The save is read once, through `mend()` in `js/save.js`. Anything new kept there
 
 ## Downloads on a weak connection
 A file the game cannot do without is fetched with `steady(url)` (bytes) or `steadyJson(url)` from `js/steady.js`, never with a bare `fetch`: it asks again when the connection drops it or goes silent. Sounds and decoration may still use `fetch`, as they have something to fall back on. `tests/weak-connection.mjs` drops, stalls and refuses every data and model file.
+
+## A physics check of every menu (owner, 2027-01-01: "a physics evaluation and fix for each of the menus. I want to make sure nothing is being neglected")
+
+All 52 rigs were put through the same measurements on made-up ground (flat, slopes, a pool, a kicker), then what each of the four menus
+adds was measured on top. What held, what did not, and what was left alone on purpose.
+
+**Held (no change).** Every rig falls at 9.81 m/s² and lands in one thump (3 m in 0.78 s). Stopping distance is the same at 30 frames a
+second as at 60 (the physics steps at 240 a second whatever the screen does). Left and right turns mirror each other to within 0.2 m.
+The brake holds every rig on a 20 degree slope. Braking from 60 mph is 0.84 g for the trucks and 1.1 to 1.3 g for the sports cars;
+grip on a 45 m circle is 0.7 to 0.85 g for trucks, 1.0 to 1.2 for sports cars, 1.8 for the RB1. Climbing in low range with both axles
+locked tops out at 34 to 37 degrees on rock, 29 to 32 on dirt, 12 to 15 on snow and ice. Water: everything wades 0.4 m, trucks get
+through 0.8 m slowly, 1.2 m drowns the engine, 2 m floats the body. Crawling's gear: 29 of 32 cards change the rig itself and the other
+three (zip ties, spotter, drone) are tools. Demolition: two rigs that meet keep 91 to 100% of the momentum they came with, whatever
+their weights (Jimny into Unimog, RB1 into Hummer EV, Batpod into Wrangler); what runs into the tank or a giant stops dead, as it
+should. Heist: police cars are full rigs (0 to 60 in 3.3 to 4.9 s, 1.0 to 1.2 g of brakes), and loot has weight (a Wrangler with
+1,200 kg aboard takes 6.5 s to 60 instead of 4.9, 4 m further to stop, and sits 8 cm lower).
+
+**Fixed.**
+- *Animals and riders turned over in the air.* With no hoof on the ground nothing held a rig on legs level: it kept whatever turn
+  it left the ground with, and the Utahraptor, both riders and (less) the T-Rex came down on their backs off any ramp, even 8
+  degrees. Now their balance works in the air as hard as on the ground (`AIR_SPIN` in `js/legs.js`), but only while they turn
+  slower than 4 to 8 rad/s, so one thrown spinning by a hit still goes over. The crocodile, low and wide, now keeps its feet
+  through the knock that rolls the others (`tests/beasts.mjs` knocks harder until each goes over).
+- *The Roadster no longer got up a wall through a tight curve* (`tests/fans.mjs`: 38 m up a 75 degree wall in 8 s before the road
+  differentials of "Why every road car drove wrong", 8 m after). Bounced about on the wall, it has two tyres in the air one moment
+  and the other two the next; traction control read that as a differential at its limit and cut the motor each time the car came
+  down. It now judges a differential only with the rig settled on at least three tyres (`TC_DOWN`, `set3` in `js/physics.js`). A
+  hairpin that lifts the inside rear tyre leaves three down, so the GT3 RS fix stands (`tests/track.mjs gt3`). The same gate stopped
+  the computer racers in Boston running into city cars (`tests/city-race.mjs`, k21 medium: five hits before, none now).
+- *The 911 GT3 RS's collision box* was 7 cm too wide each side (its model had changed; `js/bodies.js`).
+- *Checks that had stopped looking.* `tests/bodies.mjs` died on the first rig without a model file (people on foot), so it had
+  not compared a single box since Kestrel arrived. `tests/release.mjs`, `tests/reverse.mjs` and `tests/road-grip.mjs` failed on
+  people on foot, the walker and the helicopter, which they were never about. `tests/hunted.mjs`: its test driver missed the
+  ferry's ramp, drowned the engine in the river and sat there until the clock ran out; it now uses Back to track there, as a
+  player would.
+
+**New check.** `node tests/basics.mjs` (30 s): the list under "Held" for every rig, rigs on legs off ramps, and momentum in eight
+collisions. Run it after any change to `js/physics.js`, `js/legs.js`, `js/tracks.js` or `js/contact.js`, and for a new rig.
+
+**Left alone, and why.**
+- Heavy rigs at street pressure bog in mud and sand (the Hummer EV, 4.2 t on 35s, cannot move in flat mud at any throttle; aired
+  down it drives off). That is ground pressure doing what it says, and the coach names the fix.
+- The electric trucks have no speed governor: on a paved track the Hummer EV reaches 185 mph, the R1T 178, the Cybertruck 179
+  (the real ones are held to 106, 125 and 130). Top speed follows power unless a rig has `vmax`. Setting it would move lap times
+  and the Race Index, so it is the owner's call.
+- A rig that leaves a kicker slowly enough for its front wheels to drop while the rear ones are still on it noses over (a Wrangler
+  off a 2.7 m drop at 25 mph lands on its roof). Real, and the arena's ramps are shaped so it does not happen at speed.
+- The Batpod can end on its back off a steep ramp and stays there until it is set down again.
+- Rigs on legs climb far steeper than tyres on everything, ice included (the riders 40 degrees of ice, the Utahraptor 46).
+- People on foot (Kestrel, Meridian) fall at 17 m/s², not 9.81: their own feel, in `js/sling.js`.
+- The Unimog goes over on a 29 degree side slope; its track and the height of its mass alone would give 37. Soft long springs
+  take the rest.
+- Still open from before: `tests/race-grid.mjs` t17 (a grid of hard computer drivers is not quicker than a medium one: they
+  get in each other's way), and with the aids Off the Supra and ZR1X spin in the Pikes Peak hairpins, as 1,000 hp does.
+- `tests/kid-fly.mjs` has one case in 144 (t9, DeLorean, wheel pulled about, from 900 m) where the car, after a soft landing on
+  the trail, slides off it and Kid controls puts it back. Over eight other random seeds (576 flights) it never happens, before or
+  after this change; any one-line change to the physics makes that case pass or fail.
