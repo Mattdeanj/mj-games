@@ -184,7 +184,7 @@ export class Convoy {
   // In a town: a wall between it and (x, z), where its tail would back up to, or a car there.
   _behind(x, z) {
     const c = this.g.city, p = this.veh.p; if (!c || !c.sight) return false;
-    return c.sight(p[0], p[2], x, z, p[1] - 1.2) < 1 || !!c.traffic && c.traffic.all.some(q => q.on && Math.hypot(q.x - x, q.z - z) < 3.5);
+    return c.sight(p[0], p[2], x, z, p[1] - 1.2) < 1 || !!c.traffic && c.traffic.spots.some(q => q.on && Math.hypot(q.x - x, q.z - z) < 3.5);
   }
   _makeWay(dt) {
     const me = this.g.veh, v = this.veh, H = this.hx, l = H[H.length - 1], x = v.p[0], z = v.p[2];
@@ -289,7 +289,7 @@ export class Convoy {
       let side = 0; if (ds > GAP_AHEAD - 4 + my * HEADWAY && ds < GAP_AHEAD + 28 + my * HEADWAY) { const half = this._half(this.i); at(g.s); const q = (me.p[0] - o.x) * -o.hz + (me.p[2] - o.z) * o.hx; side = (q > 0 ? -1 : 1) * Math.max(0, Math.min(half - v.halfTrack - 0.3, me.halfTrack + v.halfTrack + 0.6 - Math.abs(q))); }
       // city traffic ahead of it on the road: round a car that stands or comes the other way where there is room, else behind it
       const T = town && g.city.traffic; if (T) {
-        const B = []; for (const c of T.all) if (c.on && Math.hypot(c.x - v.p[0], c.z - v.p[2]) < need + 10) for (let d = 2; d < need; d += 3) { at(s + d); const f = (c.x - o.x) * o.hx + (c.z - o.z) * o.hz; if (Math.abs(f) > 1.6) continue; const q = (c.x - o.x) * -o.hz + (c.z - o.z) * o.hx; if (Math.abs(q) < 7) B.push([d, q, c.v * (c.tx * o.hx + c.tz * o.hz), q + c.v * (c.tz * o.hx - c.tx * o.hz) * Math.min(2, d / Math.max(4, sp))]); break; }
+        const B = []; for (const c of T.spots) if (c.on && Math.hypot(c.x - v.p[0], c.z - v.p[2]) < need + 10) for (let d = 2; d < need; d += 3) { at(s + d); const f = (c.x - o.x) * o.hx + (c.z - o.z) * o.hz; if (Math.abs(f) > 1.6) continue; const q = (c.x - o.x) * -o.hz + (c.z - o.z) * o.hx; if (Math.abs(q) < 7) B.push([d, q, c.v * (c.tx * o.hx + c.tz * o.hz), q + c.v * (c.tz * o.hx - c.tx * o.hz) * Math.min(2, d / Math.max(4, sp))]); break; }
         // (a street can be narrower than the mapped road: never aside where a wall stands)
         const walled = q => { if (Math.abs(q) < 0.4) return false; const e = q + Math.sign(q) * (v.halfTrack + 0.8); for (const d of [0, 5, 10, 15]) { at(s + d); if (g.city.sight(o.x, o.z, o.x - o.hz * e, o.z + o.hx * e, w.height(o.x, o.z)) < 1) return true; } return false; };
         if (walled(side)) side = 0; if (walled(this._side || 0)) this._side *= 0.97;
@@ -316,7 +316,7 @@ export class Convoy {
       }
       if (this._drop() && this.off < 5) return null;
       // city traffic that has come between you and it, on the line you took: it slows for that car, and stops short of one that stands
-      const T = town && g.city.traffic; if (T) for (const c of T.all) {
+      const T = town && g.city.traffic; if (T) for (const c of T.spots) {
         if (!c.on || Math.hypot(c.x - v.p[0], c.z - v.p[2]) > need) continue;
         for (let q = k; q <= n; q += 2) { const d = C[q][2] - l0; if (d > need) break; if (Math.hypot(C[q][0] - c.x, C[q][1] - c.z) < v.halfTrack + 1.2) { const e = C[Math.min(n, q + 2)], a = C[Math.max(0, q - 2)], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1; hang(d, c.v * (c.tx * (e[0] - a[0]) + c.tz * (e[1] - a[1])) / l); break; } }
       }

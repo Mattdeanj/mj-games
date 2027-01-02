@@ -64,6 +64,8 @@ export class Traffic {
 
   // Every car there is to drive round: those that drive, and the burnt ones that stand where they were hit
   get all() { return this.wrecks.length ? this.cars.concat(this.wrecks) : this.cars; }
+  // The same for whoever looks at a car as one spot: a long one is three, its two ends as well as its middle
+  get spots() { const a = this.all; return a.some(c => c.ex && c.on) ? a.flatMap(c => c.ex && c.on ? [-c.ex, 0, c.ex].map(e => ({ on: true, x: c.x + c.tx * e, z: c.z + c.tz * e, tx: c.tx, tz: c.tz, v: c.v })) : [c]) : a; }
   // Is there room beside the wreck q for c, `off` from its lane? now: how far to the right of the car the wreck is. Nothing solid there, and nobody coming the other way through it
   _past(c, q, now, off) {
     const k = off - c.off, G = this.city.grid;      // (swinging out and back in takes some ten metres at either end)
@@ -109,7 +111,7 @@ export class Traffic {
       const s = l.s0 + 2 + R() * (l.s1 - l.s0 - 11); this._at(l, s, o);
       const d = Math.hypot(o.x - px, o.z - pz); if (d > far - 15 || d < near) continue;
       let clear = true; for (const q of this.cars) if (q.on && Math.hypot(q.x - o.x, q.z - o.z) < 13 + q.ex + c.ex) { clear = false; break; }
-      for (const q of this.wrecks) if (Math.hypot(q.x - o.x, q.z - o.z) < 13) clear = false;
+      for (const q of this.wrecks) if (Math.hypot(q.x - o.x, q.z - o.z) < 13 + q.ex + c.ex) clear = false;
       if (!clear) continue;
       c.on = true; c.hit = null; c.smoke = 0; c.hits = 0; c.ox = c.oz = c.yaw = c.kx = c.kz = c.kw = 0; c.lane = l; c.link = null; c.s = s; c.v = l.vmax * (0.5 + 0.4 * R()); c.lock = null; c.still = 0; c.hold = 0; c.off = 0; c.wait = 0; c.next = this._pick(l, c.ex); c.x = o.x; c.z = o.z; c.tx = o.tx; c.tz = o.tz; return true;
     }
@@ -170,7 +172,7 @@ export class Traffic {
         if (f > (c.wait > 5 ? hl + 1.5 : 0) && f < 34 && side < (c.wait > 5 ? 1.5 : 2.3)) { const away = Math.max(0, q.v[0] * c.tx + q.v[2] * c.tz); room = Math.min(room, f - hl + 2.4 + away * 1.2); if (f < hl + 5.5 && away < 1) { room = 0; c.rig = true; } } }
       // a wreck in its lane: slow down and go round it, on the side with more room
       let round = null; c.stuck = false; for (const q of this.wrecks) { const dx = q.x - c.x, dz = q.z - c.z; if (Math.abs(dx) > 28 || Math.abs(dz) > 28) continue;
-        const f = dx * c.tx + dz * c.tz, now = dz * c.tx - dx * c.tz, l = now + c.off; if (f < -6 || f > 28 || Math.abs(l) > 2.4) continue;
+        const f = dx * c.tx + dz * c.tz - q.ex - c.ex, now = dz * c.tx - dx * c.tz, l = now + c.off; if (f < -6 - 2 * (q.ex + c.ex) || f > 28 || Math.abs(l) > 2.4) continue;
         const a = l >= 0 ? l - 2.5 : l + 2.5, b = l >= 0 ? l + 2.5 : l - 2.5, go = this._past(c, q, now, a) ? a : this._past(c, q, now, b) ? b : null;
         want = Math.min(want, f > 0 && f < 14 && Math.abs(now) < 2 ? 2.6 : 4.5); if (go === null) { if (f > 0) room = Math.min(room, f); } else { round = go; if (f > 0 && f < 11 && Math.abs(now) < 1.8) room = Math.min(room, f); }
         if (f > 0) c.stuck = true; }
@@ -207,7 +209,7 @@ export class Traffic {
     const ns = w.ns, nd = w.nd, o = this._ao || (this._ao = {});
     for (const c of this.all) {
       if (!c.on) { c.al = null; continue; }
-      const a = c.al || (c.al = { car: true, s: 0, at: -9, nd: 99, veh: { p: [0, 0, 0], L: CAR, halfTrack: 0.95, fwdSpeed: 0 } }); a.veh.L = CAR + c.ex * 2;
+      const a = c.al || (c.al = { car: true, s: 0, at: -9, nd: 99, veh: { p: [0, 0, 0], L: CAR, halfTrack: 0.95, fwdSpeed: 0 } }); a.veh.L = CAR + (c.ex || 0) * 2;
       if (now - a.at > 0.25 || now < a.at) { w.nearestOnPath(c.x, c.z); w.pathAt(w.ns, o); a.at = now; a.nd = w.nd; a.s0 = w.ns + (c.x - o.x) * o.hx + (c.z - o.z) * o.hz; a.k = c.tx * o.hx + c.tz * o.hz; }
       if (a.nd > 9) continue;
       a.veh.p[0] = c.x; a.veh.p[2] = c.z; a.veh.fwdSpeed = c.v * a.k; a.s = a.s0 + a.veh.fwdSpeed * (now - a.at); out.push(a);

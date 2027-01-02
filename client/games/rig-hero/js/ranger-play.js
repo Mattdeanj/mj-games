@@ -122,7 +122,7 @@ export class RangerPlay {
   pulse(W,a,d){
     const g=this.g,v=g.veh,C=this.cannon,end=a.map((q,i)=>q+d[i]*FAR),hit=this.s.sites.ray(a,end);let t=hit.t*FAR,car=null;
     for(const c of this.cars){
-      const o=c.traffic,x=a[0]-c.p[0],z=a[2]-c.p[2],along=x*o.tx+z*o.tz,side=x*-o.tz+z*o.tx,y=a[1]-c.p[1]+.82,D=[d[0]*o.tx+d[2]*o.tz,-d[0]*o.tz+d[2]*o.tx,d[1]],O=[along,side,y],lo=[-2.25,-.95,0],hi=[2.25,.95,c.roof];let n=0,f=t;
+      const o=c.traffic,x=a[0]-c.p[0],z=a[2]-c.p[2],along=x*o.tx+z*o.tz,side=x*-o.tz+z*o.tx,y=a[1]-c.p[1]+.82,D=[d[0]*o.tx+d[2]*o.tz,-d[0]*o.tz+d[2]*o.tx,d[1]],O=[along,side,y],half=c.L/2+.05,lo=[-half,-.95,0],hi=[half,.95,c.roof];let n=0,f=t;
       for(let i=0;i<3;i++){if(abs(D[i])<1e-6){if(O[i]<lo[i]||O[i]>hi[i])f=-1;continue;}const p=(lo[i]-O[i])/D[i],q=(hi[i]-O[i])/D[i];n=max(n,min(p,q));f=min(f,max(p,q));}
       if(n<=f&&n<t){t=n;car=c;}
     }
