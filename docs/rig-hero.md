@@ -1351,8 +1351,26 @@ own size) instead of trusting the rig's nominal dimensions, so it works on every
 - V8 swap: a blower through the bonnet, and nothing else. Matt (2026-12-23): no extra exhaust tips, the rig models have their own; and a blower must sound like one. `SWAP.blower` in `js/rigs.js` adds the supercharger whine in `js/engine-sound.js` (pitch geared to the revs, louder with load, no lag).
 - Tow strap: a rolled strap and shackle at the back. Roll cage on a closed body: an outside cage over the roof.
 
-Check with pictures after changing it: every playable rig, gear on, from the front, back, side, above and low
-from each end (the parts under the rig only show from there).
+### Nothing floats (Matt, 2027-01-01 21:14 MT: "the tumbler and some of the other more interesting shaped rigs have a lot of floating gear")
+
+Gear is never placed from the rig's nominal length, width or height: those boxes do not describe a Tumbler. Places come from
+`survey(shell, body)` in `js/gear-fit.js`, three depth pictures of the real model at 2 cm (from above, ahead and beside), made
+only when a card asks. It answers how high the body is at x, z (`top`, `topOf`, `under`), where the nose, tail and sides are (`noseOf`,
+`tailOf`, `flankOf`), and where on an end something can be bolted (`perch`). Each tyre is measured too (`tyres[]` in
+`gear-looks.js`), since the Tumbler, the RB1 and the 911 wear different ones front and back.
+
+- `js/gear-looks-trail.js`: winch, roof rack, boards, tent, cans, snorkel, shovel, and the hoop on rigs with no roof.
+- `js/gear-looks-road.js`: wing, brakes, lightweight hood, armor, ram bumper, guard, run-flats, scanner, plates.
+- Every part has a foot, bracket, strap or leg that reaches the body. With no roof the boards go on the left side; where the nose
+  is too low for the radiator guard (the RB1) it stands on the ram bumper.
+- `veh.hApp`, `hDep` and `hBelly` already hold the lift (use `G(h)`); stock heights do not (use `Y(h)`).
+- Meshes carry `userData.gear`. Gear inside a wheel node is on the tyre, so 66s do not shrink it with the stock wheel.
+
+`node tests/gear-fit.mjs [rig ids] [card ids]` fits each card alone to each of the 35 wheeled rigs and fails for any group of pieces
+that does not touch the rig (2.2 cm). It counted 231 before this and 0 after. `WITH=tire-66,lift-3` tries it on a build. Run it after
+adding a card or a rig, or changing a model. Then look, since touching is not the same as looking right:
+`node tools/rig-hero/gear-fit-shot.mjs OUT.jpg "tumbler,dune-buggy" "winch,snorkel;nitrous,rear-wing" [views]` from the repo root.
+Building a rig with gear also got quicker (Wrangler with six cards 418 to 66 ms here), as it casts far fewer rays.
 
 ## Soft ground needs momentum
 
