@@ -43,6 +43,8 @@ const SCENES = [
   ["derby", "?trail=k4&mode=derby&rig=tumbler&gear=nitrous"],      // the damage picture, how many are left, and the weapons
   ["kestrel", "?trail=k20&rig=kestrel&gear=tow-strap&convoy=ford-bronco"],      // his own keys stand where the pedals would
   ["kestrel-derby", "?trail=k4&mode=derby&rig=kestrel"],
+  ["dragon", "?trail=k20&rig=caldera"],      // four moves, Up and Down, and a stick
+  ["dragon-derby", "?trail=k4&mode=derby&rig=caldera"],
   ["ranger", "?trail=k20&rig=meridian&convoy=ford-bronco"],      // the same spots, with Jump, Down, Boost, Laser and the jetpack readout
   ["ranger-derby", "?trail=k4&mode=derby&rig=meridian"],
   ["damage", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,nitrous,thrusters,tow-strap&hurt"],      // the Damage switch on, and the rig hurt: the damage picture and the Repair key

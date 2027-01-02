@@ -30,6 +30,9 @@ for (const id of ids) {
   for (const s of some(R.ways, 10)) { go("jeep-wrangler-jl", [], s.x - s.tx * 35, s.z - s.tz * 35, out(s), 28, 0, 2.5, "a Jeep on the street"); go("m1-abrams", [], s.x - s.tx * 24, s.z - s.tz * 24, out(s), 18, 0, 2.5, "a tank"); }
   const spots = E.lines.flatMap(l => [0.03, 0.37, 0.71, 0.97].map(u => ({ x: l.ax + (l.bx - l.ax) * u, z: l.az + (l.bz - l.az) * u, tx: l.nx, tz: l.nz })));
   for (const s of some(spots, 12)) { go("tesla-roadster", [], s.x - s.tx * 130, s.z - s.tz * 130, out(s), 60, 170, 5, "a flying car"); go("tumbler", ["thrusters"], s.x - s.tx * 14, s.z - s.tz * 14, out(s), 70, 0, 1.5, "a rig thrown at it"); go("tesla-roadster", [], s.x - s.tx * 40, s.z - s.tz * 40, out(s) + 0.8, 45, FLY_ALT[2], 3, "a flying car at a slant"); go("tesla-roadster", [], s.x - s.tx * 90, s.z - s.tz * 90, out(s) - 0.7, 70, 25, 3, "a low flying car"); }
+  // the dragon (js/dragon.js), flown straight at it: high, and low over the houses
+  for (const s of some(spots, 6)) for (const up of [70, 12]) { const v = makeRig(w, "caldera", []), x = s.x - s.tx * 60, z = s.z - s.tz * 60, to = out(s), sx = Math.sin(to), sz = -Math.cos(to); tries++; v.place(x, z, to); v.p[1] += up; v.v[0] = sx * 27; v.v[2] = sz * 27; v.tracks._open();
+    for (let t = 0; t < 5; t += DT) { v.step(DT, { drive: 1, brake: 0, steer: 0, reverse: false, handbrake: false, climb: 0, stick: { m: 1, to, rel: 0 } }); city.collide(v, v.rig.w * 0.55); v.events.length = 0; if (!hold(v, "a dragon")) break; } }
   const long = city.traffic.lanes.filter(l => l.s1 - l.s0 > 14).length; if (city.traffic.live.length < long * 0.8) bad(id + ": hardly a street left for the traffic");
   // (a hill of one-way streets that all ran down to the edge once lost its traffic with them: where Boston's tour starts)
   if (!city.traffic.live.some(l => Math.hypot(l.mx - w.px[0], l.mz - w.pz[0]) < 210)) bad(id + ": no traffic where the tour starts");
