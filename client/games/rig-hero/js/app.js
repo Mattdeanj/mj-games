@@ -44,7 +44,7 @@ import { sides, seatKeys, setMode, move as moveSide, modes, noteFor, roster, tid
 import { guard, releaseAll, full, taps } from "./touch.js";
 import { Split, mySeat } from "./split.js";
 import { mend } from "./save.js";
-import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, POCKET, Trial, CALMED } from "./quality.js";
+import { GRAPHICS, HIGH_NOTE, highOpen, settle, isTablet, firstQuality, chipOf, WEAK_NOTE, shellOf, startOn, POCKET, Trial, CALMED } from "./quality.js";
 import { drivable, openTrip } from "./trip.js";
 import { CITIES, HEISTS } from "./heist-cities.js";
 import { heistDone, heistSave, heistSetup, heistSwap, jobs, planned } from "./heist-menu.js";
@@ -126,6 +126,9 @@ class App {
       this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.82;
     } catch (e) { this.noGL = true; }
     this.canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); this._dark(); }); this.canvas.addEventListener("webglcontextrestored", () => this._light());
+    if (this.renderer && !coarse && !this.seat && !navigator.webdriver && (!(s.settings && s.settings.quality) && this.settings.quality === "medium" || this.settings.lowFor)) {      // a computer's first time: what its chip can run. Low put there for one chip (`lowFor`) is looked at again on another, or a gaming card switched on later would stay on Low.
+      const c = chipOf(this.renderer.getContext()), o = this.settings; if (c && o.lowFor !== c.name) { o.quality = startOn(c); if (o.quality === "low") o.lowFor = c.name; else delete o.lowFor; }
+    }
     const refit = () => { this._fitKey = ""; scrollTo(0, 0); };
     addEventListener("pagehide", () => this._keepMud()); addEventListener("resize", refit); addEventListener("orientationchange", () => { refit(); setTimeout(refit, 350); });
     if (window.visualViewport) visualViewport.addEventListener("resize", refit);
@@ -187,9 +190,18 @@ class App {
   // Graphics acceleration is off in the browser: the processor draws, and a menu takes the better part of a minute. Said once an opening.
   // (A browser run by a check is always like that: navigator.webdriver.)
   _noChip() {
-    const c = !navigator.webdriver && chipOf(this.renderer.getContext()); if (!c || !/swiftshader|llvmpipe|basic render/i.test(c.name)) return;
+    const c = !navigator.webdriver && chipOf(this.renderer.getContext()); if (!c) return; if (!/swiftshader|llvmpipe|basic render/i.test(c.name)) return this._smallChip(c);
     this.openSheet(el("h2", null, "Graphics acceleration is off"), el("p", "sub", "This browser draws the game without the graphics chip, so menus and trails take very long to load. Open the browser's settings, go to System, turn on graphics acceleration, then close every browser window and start it again. If it is on already, restarting the browser is often enough."), btn("OK", "key-amber", () => this.closeSheet()));
   }
+  // A gaming laptop has two chips, and Windows gives browsers the small one unless it is told otherwise; a page can't change that.
+  // Said once for each chip, on Windows only (a Mac's or a tablet's own chip is all it has).
+  _smallChip(c) {
+    const own = window.rigHeroApp; if (!c.weak || this.seat || own && own.chips < 2 || this.settings.chipTold === c.name || !/Windows/.test(navigator.userAgent)) return;      // (the Windows app knows when this is the only chip there is)
+    this.settings.chipTold = c.name; this.persist(); const s = this._shell(), who = s.name || "your browser";
+    this.openSheet(el("h2", null, "Two graphics chips?"), el("p", "sub", "The game is running on " + c.name + ", the chip built into the processor. If that is the only one in this computer, you are all set. If it also has a gaming card, the game runs much faster on that."),
+      el("p", "sub", "To switch, open Windows Settings, then System, Display, Graphics. Add " + who + ", choose High performance, then close every " + (s.name || "browser") + " window and open the game again." + (s.app ? " The Rig Hero app runs inside " + who + ", so " + who + " is the one to add." : "")), el("p", "sub", "These steps are also in Settings, Picture."), btn("OK", "key-amber", () => this.closeSheet()));
+  }
+  _shell() { const u = navigator.userAgentData; return shellOf(navigator.userAgent, u && u.brands || [], full.app()); }
   async _foundPicture() {
     clearTimeout(this._lostT); const g = this.game; if (this._loading) { this._again = true; return; } if (!g || !g.stopped) return;      // (while a trail loads: once it is in)
     g.stopped = false; g.last = performance.now(); this.loading.hidden = true; this.closeSheet();
@@ -990,7 +1002,7 @@ class App {
   settingsRows(onChange) {
     // Five groups, and a row of keys at the top that goes to each (it stays in sight while the list moves)
     const parts = { Driving: [], Picture: [], Help: [], Sound: [], Controls: [] }; let rows = parts.Driving; const say = t => rows.push(el("p", "sub kid-note", t));
-    const opt = (label, key, opts) => { if (this.seat && ["quality", "time", "weather", "touchSteer"].includes(key)) return; const r = el("div", "row"); r.dataset.set = key; r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { this.settings[key] = v; if (key === "units") setUnits(v); this.persist(); this._fitKey = ""; this.sound.setOn(this.settings.sound); this.input.feel = this.settings.touchSteer; [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (onChange) onChange(key); }); b.setAttribute("aria-pressed", this.settings[key] === v); r.append(b); }); rows.push(r); };
+    const opt = (label, key, opts) => { if (this.seat && ["quality", "time", "weather", "touchSteer"].includes(key)) return; const r = el("div", "row"); r.dataset.set = key; r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { this.settings[key] = v; if (key === "units") setUnits(v); if (key === "quality") delete this.settings.lowFor; this.persist(); this._fitKey = ""; this.sound.setOn(this.settings.sound); this.input.feel = this.settings.touchSteer; [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (onChange) onChange(key); }); b.setAttribute("aria-pressed", this.settings[key] === v); r.append(b); }); rows.push(r); };
     // Kid controls (js/kid.js): the first line, so a grown-up finds the way out of it as well as in. How it steers is only asked while it is on.
     opt("Kid controls", "kid", [[false, "Off"], [true, "On"]]);
     { const note = el("p", "sub kid-note"), lab = () => { const on = this.settings.kid; note.textContent = on ? this.settings.kidSteer === "tilt" ? "Turn the phone or tablet like a steering wheel. Touching a side steers too." : "Touch the left or right side of the screen to steer." + (this.padUI && this.padUI.pads.connected ? " On a controller, either stick steers." : "") : "For small children: it " + (this.game && !this.game.done && alive(this.game.rig) ? "goes by" : "drives") + " itself at about 10 mph, stays on the trail and gets itself unstuck."; if (this._kidRow) this._kidRow.hidden = !on; };
@@ -1020,7 +1032,8 @@ class App {
       if (this.calmed && this.settings.quality === "medium") rows.push(el("p", "sub kid-note", CALMED));
       if (this.game && !this.game.done && !this.seat) rows.push(el("p", "sub kid-note", this.game.canRedraw ? "A change loads the trail again, with you right where you are." : "A change shows on your next drive: this one can't stop to load it."));
       const chip = !this.seat && !matchMedia("(pointer: coarse)").matches && this.renderer ? chipOf(this.renderer.getContext()) : null;
-      if (chip) { const c = el("div", "row"); c.append(el("span", "lab", "Graphics chip"), el("span", null, chip.name)); if (chip.weak) c.append(el("span", "sub", WEAK_NOTE)); rows.push(c); }
+      if (chip) { const c = el("div", "row"); c.append(el("span", "lab", "Graphics chip"), el("span", null, chip.name)); if (chip.weak && !(window.rigHeroApp && window.rigHeroApp.chips < 2)) c.append(el("span", "sub", window.rigHeroApp ? WEAK_NOTE.replace("your browser", "Rig Hero").replace("every browser window and start it", "the game and open it") : WEAK_NOTE)); rows.push(c); 
+        const o = el("div", "row"), s = this._shell(); o.append(el("span", "lab", "Opened in"), el("span", null, s.text)); if (s.app) o.append(el("span", "sub", "The installed app runs inside " + (s.name || "your browser") + ", with the same graphics chip and settings. Close the game's browser tab while you play in the app.")); rows.push(o); }
       // how it has been running, so a device trying High out can be told apart from one that is struggling (phones too)
       const g = this.game; if (!this.seat && this.renderer && highOpen(this.params)) { const c = el("div", "row"), n = this.renderer.domElement, P = g && g.pace;
         c.append(el("span", "lab", "Frame rate"), el("span", null, P ? Math.round(P.fps) + " a second at " + n.width + " x " + n.height : "Drive first"), el("span", "sub", P ? "Measured while you were last driving. Sharpness is at " + Math.round(P.scale * 100) + "%" + (P.quality === "high" ? ", extra effects at " + P.rich + " of 3" : "") + ". Both come down by themselves when a device can't keep up." : "Open Settings from the pause menu after a minute of driving.")); rows.push(c); } }

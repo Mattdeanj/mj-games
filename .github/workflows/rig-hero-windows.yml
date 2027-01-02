@@ -1,0 +1,31 @@
+# Builds the Rig Hero app for Windows (desktop/rig-hero) and tries it on a real Windows machine: the program itself, then installed
+# by its installer. The installer is kept with the run for 14 days. Only when the app's own files change: the game comes from the site.
+name: Rig Hero for Windows
+on:
+  push:
+    paths: ["desktop/rig-hero/**", ".github/workflows/rig-hero-windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: desktop/rig-hero, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run dist
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - uses: actions/upload-artifact@v4
+        with: { name: Rig-Hero-Setup, path: desktop/rig-hero/dist/Rig-Hero-Setup.exe, retention-days: 14, compression-level: 0 }
+      - name: Install it the way a player does, then check it
+        run: |
+          powershell -Command "Start-Process -Wait dist/Rig-Hero-Setup.exe -ArgumentList '/S'"
+          ls -la "$LOCALAPPDATA/Programs" "$LOCALAPPDATA/Programs/rig-hero" "$USERPROFILE/Desktop" || true
+          SHOT=shot.png node test.mjs "$(cygpath -w "$LOCALAPPDATA/Programs/rig-hero/Rig Hero.exe")"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: picture, path: desktop/rig-hero/shot.png, if-no-files-found: ignore, retention-days: 14 }
