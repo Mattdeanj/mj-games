@@ -249,6 +249,8 @@ export class TerrainView {
     this.pal = PALETTES[this.meta.dunes ? "dunes" : this.meta.look || this.meta.biome] || PALETTES.forest;
     if (this.meta.clay) { const c = this.pal.cls.slice(); c[DIRT] = this.full ? L(142, 108, 82) : L(196, 152, 108); this.pal = { ...this.pal, cls: c, tint: 0 }; }      // the derby's pit: dry clay, not the arena's dark, damp floor
     if (this.meta.rows) { const c = this.pal.cls.slice(); c[DIRT] = L(206, 190, 158); this.pal = { ...this.pal, cls: c, tint: 0.15 }; }      // Paris: the gardens are laid out in pale sand
+    // Where a city ends, the far ground goes on as town: gray, and not the bare hills of the picture (js/city-edge.js builds on it)
+    if (this.meta.city) { const T = world.NS, q = (this.meta.near.packs || []).flatMap(p => p.tiles); this.cityBox = this.meta.rows || (q.length ? [[Math.min(...q.map(t => t[0])) * T, Math.min(...q.map(t => t[1])) * T, (Math.max(...q.map(t => t[0])) + 1) * T, (Math.max(...q.map(t => t[1])) + 1) * T]] : null); }
     // A city on High: the photographed asphalt is darker than the plain colour it is laid over, and a street came out coal black
     if (this.full && this.meta.city) { const c = this.pal.cls.slice(); c[ASPHALT] = this.meta.rows ? L(102, 107, 116) : L(130, 129, 128); this.pal = { ...this.pal, cls: c }; }
     else if (!bare && this.meta.city && (this.meta.rows || this.meta.sky === "london")) { const c = this.pal.cls.slice(); c[ASPHALT] = this.meta.rows ? L(116, 120, 127) : L(126, 127, 129); c[GRASS] = L(98, 118, 66); this.pal = { ...this.pal, cls: c }; }      // (London and Paris on Medium: worn grey streets, mown lawns)
@@ -790,7 +792,7 @@ export class TerrainView {
     const p = this.pal, T = this.town;
     // in a town everything that is not the road itself is paved pale: the near ground off the tread, and the coarse ground round it
     const c = T && (cls === ASPHALT ? tread < 0.5 : coarse && cls === DIRT && (x - T[0]) ** 2 + (z - T[1]) ** 2 < T[2]) ? TOWN : p.cls[cls];
-    let r = c[0], g = c[1], b = c[2]; if (cls === DIRT && this.meta.rows && !this.meta.rows.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3])) { r = TOWN[0] * 0.55; g = TOWN[1] * 0.55; b = TOWN[2] * 0.55; }      // (past the barriers: streets, and not garden sand)
+    let r = c[0], g = c[1], b = c[2];
     if (cls !== MUD && cls !== SNOW && cls !== BED && cls !== ICE && !(cls === ASPHALT && this.meta.look === "airfield") && this._sat(x, z)) {
       const t = this._tint, m = this.cmean, k = p.tint * (cls === GRAVEL ? 0.5 : 1);
       if (p.direct && cls !== ASPHALT) { const q = p.direct * (cls === GRAVEL ? 0.45 : 1); r += (t[0] - r) * q; g += (t[1] - g) * q; b += (t[2] - b) * q; } else {
@@ -883,6 +885,7 @@ export class TerrainView {
       const k = Math.min(1, Math.max(0, (0.8 - ny) * 3));
       col[o] = (p.far[0] + (p.cliff[0] - p.far[0]) * k) * n; col[o + 1] = (p.far[1] + (p.cliff[1] - p.far[1]) * k) * n; col[o + 2] = (p.far[2] + (p.cliff[2] - p.far[2]) * k) * n;
     } else this._shade(col, o, x, z, cls, 0, ny, 1, true);
+    if (this.cityBox) { let d = Infinity; for (const b of this.cityBox) d = Math.min(d, Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3]))); if (d > 0 && d < 2600) { const k = Math.min(1, (2600 - d) / 1700) * Math.min(1, Math.max(0, (ny - 0.86) * 12)), n = 0.56 + 0.1 * vnoise(x * 0.03, z * 0.03); for (let i = 0; i < 3; i++) col[o + i] += (TOWN[i] * (n + i * 0.035) - col[o + i]) * k; } }
     const i4 = o / 3 * 4; mat[i4] = cls === ROCK ? 200 : 60; mat[i4 + 1] = cls === SAND ? 200 : 40; mat[i4 + 2] = 0; mat[i4 + 3] = high * 255;
   }
 
@@ -964,6 +967,13 @@ export class TerrainView {
     // (a point of this sheet is pushed down under detailed ground that is showing: MID_DROP is room for that in the view test)
     const all = this._pieces(g, n, MID_PARTS, this.matMid, x0, z0, MID_DROP), m = all[0];
     this.midMesh.set(t, { mesh: m, n, base: g.attributes.position.array.slice() });
+  }
+  // Where a city's harbor or river runs on past its edge (`pools`, js/city-edge.js), the land the far ground has there goes under it.
+  sink(pools, y) {
+    const w = this.world, in_ = (x, z) => pools.some(p => { const t = (x - p.l.ax) * p.tx + (z - p.l.az) * p.tz, f = (x - p.l.ax) * p.l.nx + (z - p.l.az) * p.l.nz; return f > -1 && f < 1110 && t > p.a - 4 && t < p.b + 4; });
+    for (const [t, e] of this.midMesh) { const x0 = t.tx * w.MS, z0 = t.tz * w.MS, st = w.MS / (e.n - 1), P = e.mesh.geometry.attributes.position; let any = false;
+      for (let j = 0; j < w.MN; j++) for (let i = 0; i < w.MN; i++) if (t.h[j * w.MN + i] > y - 3 && in_(x0 + i * w.MR, z0 + j * w.MR)) t.h[j * w.MN + i] = y - 3;
+      for (let j = 0; j < e.n; j++) for (let i = 0; i < e.n; i++) { const o = (j * e.n + i) * 3 + 1; if (e.base[o] > y - 3 && in_(x0 + i * st, z0 + j * st)) { e.base[o] = y - 3; P.array[o] = Math.min(P.array[o], y - 3); any = true; } } if (any) P.needsUpdate = true; }
   }
   // Push the 16 m sheet down wherever a detailed tile is showing (or put it back).
   _depress(tile, on) {

@@ -319,6 +319,26 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
   - **On a phone** High takes the photographed ground, which it already had loaded, and the small sheet in the arenas. The rooms, hideout and towns stay as they were there.
 - Checks: `node tests/quality.mjs`, `node tests/high.mjs <trail>`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
 
+### A phone's own Medium and High (owner, 2027-01-02)
+"My phone was running really slow on medium, let's make medium the new high for phones ... what are the biggest costs for graphics that don't add much to the experience that we can remove to make medium run better but not be very compromised". It was on a trail.
+- **On a touch device** (`POCKET`) Settings offers Low, Medium and High, and they are `low`, `lite` and `medium` in code (`PHONE_GRAPHICS`, `graphicsFor`, `graphicsName` in `js/quality.js`). So a phone's High is a computer's Medium, unchanged, and a computer's High is no longer offered there (`?high=1` still opens it). Computers keep the three they had, and Low is unchanged everywhere.
+- **Older saves** (`look: 3`, once): a phone on Medium stays on "Medium", so it gets the lighter one without doing anything; one on High gets the new High.
+- **RULE**: `lite` passes every `!== "low"` test. Anything that costs a lot and shows little goes on `=== "medium"` (or is smaller where `lite`).
+- **What costs the most**, found by switching parts off one at a time at a phone's size (software drawing, so shares and not times): in the woods the shadows, 70% of the Rubicon's frame, nearly all of it leaves drawn into a 4096-dot picture; then sharpness (30% on Hell's Revenge from 2 to 1.5). Crease shading and edge smoothing are 2 to 4% each, grass next to nothing.
+- **What lite leaves out**: trees throw the shadow of their far shape (`withThin` in `js/thin.js`, `shadowFewThin`); the shadow picture is 2048 dots over 88 m, not 4096 over 112 (16 MB, not 64); sharpness 1.6, not 2; no crease shading; no mirrored view in mud and rain (pools and lakes keep theirs: without it the water is a white sheet); the Jeep's own live mirror picture; trees in full to 98 m, not 162; 1 m ground to 105 m, not 131. Every tree stands where it does on High: a rig comes up against them.
+- Frame time in the headless browser at 393x852, a phone's High to its Medium:
+
+| Place | Draw time, ms | Triangles, M | Draw calls |
+| --- | --- | --- | --- |
+| Rubicon (t8), 400 m in | 3,711 to 1,149 | 2.66 to 1.56 | 405 to 352 |
+| Amazon road (k10), 600 m in | 5,460 to 1,811 | 3.32 to 2.60 | 495 to 462 |
+| The lake on t9 | 3,247 to 1,208 | 2.28 to 1.46 | 374 to 337 |
+| Hell's Revenge (t34), the start | 1,456 to 821 | 1.18 to 1.11 | 250 to 253 |
+| Salt Lake City (k20), the start | 1,493 to 1,054 | 2.15 to 1.94 | 525 to 515 |
+
+- No recent update made trails slower: t34 and t8 had the same calls and triangles, and no more draw time, as on 2026-12-29. What did was the change of 2026-12-28, when the old High became Medium and phones on Medium went up with it.
+- **Not run on a real phone.** If it is still slow there: the rig (about 110 calls, drawn twice) and the near ground are next.
+
 ## High: buildings and people
 
 Use `?high=1` and select High. The default gate in `quality.js` is unchanged. The new branches in `city.js` and `arena.js` run only on High. The spotter reads the same High flag the game sets on `NATURAL` before building the scene and excludes k30.
@@ -1331,8 +1351,26 @@ own size) instead of trusting the rig's nominal dimensions, so it works on every
 - V8 swap: a blower through the bonnet, and nothing else. Matt (2026-12-23): no extra exhaust tips, the rig models have their own; and a blower must sound like one. `SWAP.blower` in `js/rigs.js` adds the supercharger whine in `js/engine-sound.js` (pitch geared to the revs, louder with load, no lag).
 - Tow strap: a rolled strap and shackle at the back. Roll cage on a closed body: an outside cage over the roof.
 
-Check with pictures after changing it: every playable rig, gear on, from the front, back, side, above and low
-from each end (the parts under the rig only show from there).
+### Nothing floats (Matt, 2027-01-01 21:14 MT: "the tumbler and some of the other more interesting shaped rigs have a lot of floating gear")
+
+Gear is never placed from the rig's nominal length, width or height: those boxes do not describe a Tumbler. Places come from
+`survey(shell, body)` in `js/gear-fit.js`, three depth pictures of the real model at 2 cm (from above, ahead and beside), made
+only when a card asks. It answers how high the body is at x, z (`top`, `topOf`, `under`), where the nose, tail and sides are (`noseOf`,
+`tailOf`, `flankOf`), and where on an end something can be bolted (`perch`). Each tyre is measured too (`tyres[]` in
+`gear-looks.js`), since the Tumbler, the RB1 and the 911 wear different ones front and back.
+
+- `js/gear-looks-trail.js`: winch, roof rack, boards, tent, cans, snorkel, shovel, and the hoop on rigs with no roof.
+- `js/gear-looks-road.js`: wing, brakes, lightweight hood, armor, ram bumper, guard, run-flats, scanner, plates.
+- Every part has a foot, bracket, strap or leg that reaches the body. With no roof the boards go on the left side; where the nose
+  is too low for the radiator guard (the RB1) it stands on the ram bumper.
+- `veh.hApp`, `hDep` and `hBelly` already hold the lift (use `G(h)`); stock heights do not (use `Y(h)`).
+- Meshes carry `userData.gear`. Gear inside a wheel node is on the tyre, so 66s do not shrink it with the stock wheel.
+
+`node tests/gear-fit.mjs [rig ids] [card ids]` fits each card alone to each of the 35 wheeled rigs and fails for any group of pieces
+that does not touch the rig (2.2 cm). It counted 231 before this and 0 after. `WITH=tire-66,lift-3` tries it on a build. Run it after
+adding a card or a rig, or changing a model. Then look, since touching is not the same as looking right:
+`node tools/rig-hero/gear-fit-shot.mjs OUT.jpg "tumbler,dune-buggy" "winch,snorkel;nitrous,rear-wing" [views]` from the repo root.
+Building a rig with gear also got quicker (Wrangler with six cards 418 to 66 ms here), as it casts far fewer rays.
 
 ## Soft ground needs momentum
 
@@ -1817,6 +1855,18 @@ In the heist menu only. From Buckingham Palace to Tower Bridge, both banks of th
 - **The model city** (`js/model-city.js`) stands a long town on end on a phone; its camera may now go farther off than it used to.
 - **Checks**: `heist-layout`, `heist`, `stands-on`, `city-race` with `k25`; `heist-ui.mjs london`. Not tried on a real phone.
 
+### Where a city ends (`js/edge.js`, `js/city-edge.js`; owner, 2027-01-02: "I've ran to a barren desert on every heist map where the map ends. We need to make it so you can't leave the map")
+
+Four ideas were put to the owner, and the answer was yes to all of them. In all six cities, in every mode:
+
+- **The line** (`Edge`, js/edge.js) runs 2.5 m in from the edge of the detailed ground, all the way round. `City.collide` holds every rig to it: yours, the convoy's, rivals, the crew, the police. It depends on nothing that stands there, so no weapon opens it. On the ground it is a hard stop; more than 3 m up it is a wind that lets you go no faster outward than 1.1 times what is left, each second, from 55 m in. Paris is four boxes side by side (`shape` in js/heist-cities.js, the same numbers as `rows` in its meta.json).
+- **What stands there** (`CityEdge`, js/city-edge.js): each street out of town is shut by police (one or two cars, spikes 9 m in front), roadworks (narrow streets), a tunnel with its door down, or a raised bridge where there is water ahead. Real police cars are only drawn at the nearest four (Low: two). The spikes flatten tires in a chase only. Roadblocks stay 16 m clear of a city's own tour.
+- **The city goes on** (`grow`, and `_ground`, `_walks`, `_blocks`, `_beyond` in `CityEdge`): rows of houses fill the gaps on the line, streets run on for 440 m (Low: 300) with the town's own pavement and kerb, houses, trees and parked cars along them, and plain blocks stand behind. Streets along the line and within 60 m have ordinary buildings of that city, which weapons cannot take down; the rest are plain blocks. No soil shows between them (owner, 2027-01-02, of the first version: "You can still see the bare dessert City around those barriers. Probably generate some extra city around so it looks cleaner"): the ground is one picture of lawns, car parks and paving, 96 m across, on 16 m squares that share the ground's own points. From there to 1900 m (Low: 1000) stand instanced boxes with a picture of windows, none on steep ground or on water. Streets stop where the land climbs more than 17 in 100. Harbors and rivers run on where the land beyond is as low as the water (`TerrainView.sink` puts it under). All by rule and always the same; none of it is the real street plan.
+- **Flyers** get a "Turn back" call and a police helicopter in front of them, then the wind. No damage.
+- **Nobody else has a way out**: `townRoads` (the police, the jobs, the safe houses) and the traffic leave out every street that reaches within 16 m (`KEEP`) of the edge, and traffic is not sent down a street whose only way on is shut. Near the edge there are fewer cars, by the share of streets that are shut, so the open ones are no busier than before. The map (Q) takes no tap within 12 m.
+- Numbers, Medium, against a city with none of this: about 4 to 10% more triangles drawn and up to 15% more draw calls; memory +49 MB in London (686 to 735), +47 MB in Los Angeles (521 to 568), counted by `tests/memory.mjs`. Not tried on a real phone.
+- **Checks**: `tests/city-edge.mjs [cities]` drives, flies and throws rigs at the edge all round each city, and looks at the police's roads, the traffic, the roadblocks and the helicopter ("City edge check passed."). Then `heist-layout`, `heist`, `stands-on`, `city-race`. In Boston `city-race k21` and the "lead" line of `city-convoy` depend on luck with the traffic: both fail some runs with and without this (lead: 2 of 6 traffic seeds each way, and the built-in seed is now one of the unlucky ones).
+
 ## The heists (`js/heist.js`, `js/heist-core.js`, `js/heist-jobs.js`, `js/heist-ways.js`, `js/heist-net.js`; owner, 2027-01-01: "I really like the idea of the heist. I could see it becoming its own menu if we're able to beef it up enough")
 
 The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in any rig. It grew out of the police chase (owner: "we should make that a CPU cop chase, right? ... I want to be able to be in any rig I want, not just a truck"), and he said "Go ahead and build all of those" to nine ideas: different jobs, a plan, a crew of friends, playing the police, greed, ways to escape, smarter police, getaway gadgets and the hideout itself. `app.mode` is `"chase"` and `game.heist` is there only in one. Places, people and jobs are made up.
@@ -1826,6 +1876,13 @@ The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in 
 **The jobs** (`JOBS`). The bank: eight bags, each one worth more and weighing 55 kg. The armored truck: on its round, runs once it is hit, opens when it is dented enough. The museum: three pieces that lose value with every knock. Night freight: a freight tram; stay beside it at its speed. Prison pickup: park by the broken-down bus out of the searchlight while three friends run over. Every bag raises the heat and really weighs on the rig. Pay is 0.8, 1 and 1.5 times by level (`LEVEL_PAY`).
 
 **The plan** (`save.heist.plan`). Three ways in: nearer is quicker, further gives you up to 9 seconds before the police are called. Three safe houses, at the far ends of town (`AWAY` in `js/heist-ways.js`; owner, 2027-01-01: "the safe houses are way too close"): by the streets usually 1.3 miles in Salt Lake City (it was 0.6, and as little as a quarter) and 0.9 in Boston, which is smaller. Reach one unseen and you are away with 15% on top. Halfway to each there is one more paint shop and one more scaffold. A second rig can wait in one of three places; stop beside it unseen and the same chase goes on in it (`_swap`: the game loads again with `heistSetup.back`). One gadget a job (smoke, oil, tacks, radio jammer: the 0 key and the round button). And the crew.
+
+**The plan as a line on the road** (`js/heist-plan.js`; owner, 2027-01-01: "If I make a plan for the heist can you put the race line on the ground to help me follow my plan? If I don't make a plan I'm okay without it also have a cancel plan button in the gear menu in case I need to improvise").
+- It is the line of the circuits (`js/guide-line.js`) on a way by the streets: to the job, then to the second rig if the plan has one, then to the planned safe house. Also on the radar and the city map. A truck or tram is followed as it moves.
+- A plan is made (`made` in `js/heist-menu.js`, `plan.made` is the seed of that job) by picking a way in, a safe house, a second rig, quiet or loud, or by "Start the job" on the planning table. Opening the table, or hiring somebody, is not one. No plan, or a room with friends: no line and no key.
+- Cancel plan is a gear key (L on a keyboard, where the convoy key is elsewhere); it then says Follow plan. Canceled stays canceled in the second rig.
+- `PlanRoute` keeps its own distances beside the police's (`_field`), and works the way out again 15 m off it, when the goal moves, or when a street is shut. Pointing the wrong way it goes round ahead of you. It does not go through walls (`_wall`), if there is another way.
+- Checks: `node tests/heist-plan.mjs k24` (a city at a time, side by side) and `node tests/heist-plan-ui.mjs phone|short|side|desk`.
 
 **The crew** (`js/heist-crew.js`; owner, 2027-01-01: "It could be fun to have to pick a team, hire a team in the planet phase"). Four seats, eight roles, three people for each: a rookie (4% of the take, about half as good, gets better with every job, may lose their nerve when the alarm goes or the heat reaches 3), a pro (6%) and a legend (8%, never panics). One of a role. Driver: brings a second rig near you once the police have lost you (the one from the plan, or their own), and you may swap into it. How it is brought is below, "The other rig". Blocker: rams police in their own heavy rig. Lookout: a drone over you, red marks over police through buildings, a longer radar, and the police give up sooner. Hacker: the alarm is raised later, green lights ahead of you (`city.hold`), garage cameras wiped. Safecracker: loads quicker and halves knocks to the museum's pieces. Muscle: bags weigh less and there are one or two more. Inside man: the first bag or two without an alarm, a truck that is half open, a slower tram and searchlight. Mechanic: mends one thing at a time while you hide or stand (`Harm.patch`) and airs spiked tires sooner. What each is worth is `gives` there, which is also the text on the screen; the chase asks `sk(role)`, 0 for nobody or somebody in a panic. When you are busted some of them may be locked up for three jobs, rookies more often than legends, or until you pay bail from the hideout (`settle`). Saved as `save.heist.crew`, `.people` and `.spent`. `heistSave` must give back the same object each time. In a friend's room whoever drives brings their own crew, without driver and blocker, and without a lookout when a friend is that: those are for friends. The portraits are `art/gear/crew.webp`, made by `node tools/rig-hero/crew-art.mjs`: run it again after a change to somebody's looks.
 
@@ -1866,6 +1923,13 @@ The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in 
 - Out of sight for four seconds it falls, a light at a time (`peak`, `_fade`), and at nothing you are away. Seen again, it goes on from where it had come down to.
 
 **Bigger cities** (`pay`, `run`, `hide` in `js/heist-cities.js`; owner, 2027-01-01: "the bigger cities should have the further away hideouts ... you can get more money from those bigger cities with the bigger banks, but you have a much further way to drive with the police on your tail"). Boston pays 1, Salt Lake City 1.2, New York 1.8, Los Angeles and Paris 2 times; the safe houses are usually 0.9, 1.3, 2.1, 2.2 and 2.6 miles off by the streets. With `run` the jobs are at the half of the places with the longest way out of them, and the safe houses in the last sixth of the way to the far end of town: nobody is sent in circles. With `hide` the heat takes a quarter longer to fall, so that the drive is worth it.
+
+**Hiding or the safe house** (`wait`, `net`, `_home` in `js/heist-core.js`, `wait` in `POLICE_LEVELS`; owner, 2027-01-02: "I always seem to wait out the police instead of go to the safe house, maybe we need to make the cooldown take longer"). Hiding took 9 to 20 seconds, whatever the safe house was worth.
+
+- With something on board it takes 45, 60 or 75 seconds by level (a little less at heat 2 and under, more above it, a quarter more in the big cities), and never less than the drive to the nearest safe house from where they lost you at an easy 40 mph with a quarter on top (`HOME_S`), up to three times that base. Parking does not make it go faster any more; it still makes you harder to spot. With nothing on board, with Kid controls and for a friend's second car it is as it was (`cool`).
+- They look round the place they last saw you, wider the longer it takes (180 m after 20 s, up to 420), and cars that join in come there, not to wherever you are: the drive to the safe house is a clear run, sitting close by is not.
+- The bar says both: "Safe house 0.8 mi, or hide 75 s". Detective Quill no longer says she watches the safe house (she only ever said so).
+- `LOST=1 GO=safe node tests/heist.mjs` and `GO=wait` start with the police just shaken off. Medium, a Supra, 12 each in four cities: 7 got away making for the safe house, 3 by parking 20 seconds on.
 
 **Play, watch or skip** (`js/heist-hands.js` the rules, `js/heist-hands-ui.js` the panel, `js/heist-visit.js` the picture; owner, 2027-01-01: "3 options that you're given when you pull up and drop off your crew ... You can either play, watch, or skip"). At the bank, the big score and the museum, once a job, while nobody has called the police yet.
 
@@ -6268,12 +6332,20 @@ For every animal, both riders, and the Coppersmith on its feet.
 
 ### The giants (`tamarack`, `undertow`; owner, 2027-01-01: "I'd like you to build a King Kong and a Godzilla")
 Two giant monsters of our own, built on the animals. They are not the film characters: keep the names, shapes, colors, voices and details original (no black gorilla, no upright grey reptile with back plates, no film roar).
-- **Tamarack**, a golden mountain ape with slate skin and slabs of granite grown into its back: 29 ft, 44 tons, walks on its knuckles. Swing (F), Throw (R), Pound (B, everybody near), Leap (G, the landing shakes them).
+- **Tamarack**, a golden mountain ape with slate skin and slabs of granite grown into its back: 36 ft, 44 tons, upright when it stands and walks, on all fours when it runs. Swing (F), Throw (R), Pound (B, everybody near), Leap (G, the landing shakes them).
 - **Undertow**, a violet sea reptile, smooth as a seal, that stands on two legs (the owner, 2027-01-01: "I want the sea reptile to stand on two legs not 4"; it was built on four first), with a long neck, coral gill fronds, webbed hands and feet, a tail fluke and amber lamps down its sides: 37 ft tall, 66 ft from nose to tail, 99 tons. It walks on `js/legs.js` like the T-Rex, bows from the hips to bite, and lies down to swim (`pose.swim.lay`). No plates on its back: that is the film's. Bite (F), Breath (R, a jet of scalding brine that looking round sweeps), Tail (B), Surge (G). About 21 mph on land, 35 in water.
 - **Size.** They are sculpted small and grown: `grown(B, k)` in `js/beast-data.js` (`.sketch` the small one, `.grow` k). `huge: true` on the row turns on the rest: longer sight, trees and fallen pillars that do not stop them, footfalls that thump, shake and raise dust (`_giant` in `js/beast-ui.js`), and a hide that feels 0.55 of a hit (`TOUGH` in `js/derby-core.js`).
 - **Weapons** `maul` and `scald` are at the end of `KINDS`. The breath is stopped by city walls and by what stands in an arena (`_clear`).
 - **Balance**, computer drivers, medium, 6 heats a pair: Undertow beat the T-Rex, the tank and the hippo 6 to 0 each; Tamarack beat the T-Rex 6 to 0; Undertow beat Tamarack 5 to 1 alone in the pit, and in two heats in each of the other 11 arenas with a Jeep and a Bronco it was Tamarack 12, Undertow 10.
 - **Not done:** buildings do not break and trees do not fall; nobody has listened to the voices, or played either on a real phone.
+
+#### Tamarack on two feet, and up the buildings (`js/ape.js`, `js/facade.js`; owner, 2027-01-02: "I would like the big monkey to be on two feet if he's standing or walking, running he can do on all four. Also he should be able to climb buildings")
+
+- **Two feet.** `tracks.upright: [4.8, 6]` in its row: past 6 m/s (13 mph) it drops on to its hands, below 4.8 it stands up again. On a hill over about 20 degrees, in deep water, hurt or lying down it is on all fours. The body box, the weight and the damage are as they were: `rise` (0 to 1) only says how it is drawn (`pose.up` in `js/beast-data.js`) and where its hind feet stand. In a move, `stand` says how far it stoops.
+- **Walls.** In a city, its own driver pushes it at a building taller than it can step (3.4 m) and it takes hold. The stick is up, down and sideways (4.5, 5.5 and 4 m/s); let go of, it holds on. It goes round corners, over setbacks and up towers, and pulls itself on to the roof. Roofs are ground to it: it walks, runs, leaps and pounds up there. Pushed at the edge of a roof for a third of a second, it turns round and climbs down. Leap throws it off the wall backwards, turning in the air; Swing works there, Throw and Pound do not. A hard blow (6 m/s) or the building coming down has it off.
+- **How.** The walls are `js/sling-sites.js`'s, as Kestrel's are, and only buildings: no fence, garden wall or barrier. On a wall the physics stand still and `Facade` moves it; `City.collide` leaves it alone meanwhile. `Facade.land(world)` is the world with the roofs in it, and stands in for the real one only while its legs are worked out. Anything else that asks the ground's height under it up there gets the street: ask `tracks.land || world`.
+- **Who.** Its own driver's ape and friends' (seen here from nothing but where they are: no new messages). Not the computer's, and not under Kid controls, which follow the road. A roof is high enough to leap a low barrier from: whatever keeps a rig inside a map has to go by where it is, and not by a wall's height.
+- **Checks.** `node tests/ape-climb.mjs [walls] [cities]` (real walls of the cities, up, over and down again), `node tests/ape-online.mjs` (a friend sees it climb), `node tests/beasts.mjs tamarack`, and for its looks `node tools/rig-hero/beast-strobe.mjs <dir> tamarack walk 4 near 2`.
 
 ## What weapons break (`js/ruin.js`, `js/ruin-link.js`; owner, 2027-01-01: "Let's make the environment destroyable when using weapons by anything")
 
