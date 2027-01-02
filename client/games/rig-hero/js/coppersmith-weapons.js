@@ -28,7 +28,7 @@ export const SHAPE = {
   broad: { blade: 3.9, wide: 0.62, thick: 0.17, guard: 1.25, grip: 1.15, hand2: 0.62, hit: [0.5, 4.2, 0.35] },      // hand2: how far below the right hand the left one holds
   energy: { blade: 3.5, wide: 0.36, guard: 0.7, grip: 0.95, hand2: 0.5, hit: [0.35, 3.8, 0.35] },
   hooks: { long: 0.95, reach: 24, hit: [0, 0.6, 0.45] },
-  shield: { tall: 2.5, wide: 1.9, field: 1.95, hit: [-0.9, 0.9, 0.85] },      // field: how much bigger than the steel the barrier is
+  shield: { tall: 2.5, wide: 1.9, field: 2.75, hit: [-0.9, 0.9, 0.85] },      // field: how much bigger than the steel the barrier is
   wave: { span: 5.4, high: 1.5 },
 };
 

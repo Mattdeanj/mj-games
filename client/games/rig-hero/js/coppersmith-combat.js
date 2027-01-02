@@ -128,9 +128,11 @@ export class Arsenal {
     let C = CLIPS[this.move], M = MOVES[this.move]; const v = this.v, K = this.key;
     // kept down, it waits at the top and gathers
     const from = C.hold && (M.charge || this.held); if (from && !this.easy && K.a && !this.tapped && this.t >= C.hold && !this.cut) {
-      if (!this.held) { const id = M.charge; if (!(this.cool[id] > 0)) { this.held = id; this.move = id; C = CLIPS[id]; M = MOVES[id]; this.tag++; this.ease = 0.34; this.charge = 0; this.sinceHeld = 0; this._say("charge"); } else this.cut = 1; }
+      if (!this.held) { const id = M.charge, top = CHARGE.most[this.weapon]; if (!(this.cool[id] > 0 && !(top && !(this.cool[top] > 0)))) { this.held = id; this.move = id; C = CLIPS[id]; M = MOVES[id]; this.tag++; this.ease = 0.34; this.charge = 0; this.sinceHeld = 0; this._say("charge"); } else this.cut = 1; }
       if (this.held) { this.t = C.hold; this.sinceHeld += dt; const full = CHARGE.full[this.weapon] || 1.4, was = this.charge; this.charge = clamp((this.sinceHeld - CHARGE.from) / full, 0, 1); const top = CHARGE.most[this.weapon]; if (this.charge >= 1 && was < 1) { this._say("full"); if (top && !(this.cool[top] > 0)) { this.held = this.move = top; this.tag++; this.ease = 0.3; this.t = CLIPS[top].hold; } } return; }
     }
+    // let go while the last wave is still cooling: the blade comes down all the same, and nothing leaves it
+    if (this.held && this.cool[this.held] > 0 && M.emit) { this.held = ""; this.move = "cutD"; C = CLIPS[this.move]; M = MOVES[this.move]; this.t = C.hold || 0; this.tag++; this.ease = 0.12; this.cut = 1; }
     if (this.held) { const top = this.held; this.held = ""; this.charge = Math.max(0.12, this.charge); if (M.cool) this.cool[top] = M.cool; this.cut = 1; this._say("loose", { k: this.charge }); }
     this.holding = false; if (this.t >= C.next && (this.ask || this.next)) { if (this.next) { this.then = ""; } }
     // the step into it

@@ -14,7 +14,7 @@ import { Foundry, VOICES } from "./coppersmith-weapon-audio.js";
 const R = Math.random, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const KIND = { punch: "fists", axe: "axe", blade: "blades", broad: "broad", energy: "energy", bash: "shield", hook: "hooks", wave: "energy", quake: "energy" }, HANDS = { jab: [1], hookL: [1], slashL: [1], crossed: [0, 1], spin: [0, 1] };
 // How a trail looks: how long it stays, s; how bright; how much of the blade's length it covers, from the root
-const TRAIL = { fists: [0.12, 0.3, 0.2], axe: [0.28, 0.8, 0.35], blades: [0.18, 0.7, 0.12], broad: [0.2, 0.2, 0.45], energy: [0.3, 0.85, 0.1], shield: [0.14, 0.25, 0] };
+const TRAIL = { fists: [0.12, 0.3, 0.2], axe: [0.28, 0.8, 0.35], blades: [0.18, 0.7, 0.12], broad: [0.26, 0.38, 0.45], energy: [0.3, 0.85, 0.1], shield: [0.14, 0.25, 0] };
 
 // A strip that remembers where an edge has been. N places, two points each; between two of them it is rounded off, so a fast blow still leaves a curve.
 const N = 48, trailMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { hot: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, power: { value: 1 } },
