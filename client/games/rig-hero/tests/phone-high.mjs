@@ -14,6 +14,8 @@ const open = async (touch, note) => {
 const sizes = p => p.evaluate(async () => {
   const g = __rh.game; g.running = false; for (let i = 0; i < 600 && !(g.view.highOn.value === 1 && g.forest.plants); i++) await new Promise(r => setTimeout(r, 250));
   while (g.forest.replant) g.forest.update(0.01, g.veh.p[0], g.veh.p[2]); g.render(); g.render();
+  // (a swept city street may have no wild plant in sight at the start: go along the route until one is drawn)
+  for (let at = 250; at <= 3000 && !g.renderer.properties.get(g.forest.mat).uniforms; at += 250) { g._spawn(at, false, 0); do g.forest.update(0.01, g.veh.p[0], g.veh.p[2]); while (g.forest.replant); g.render(); g.render(); }
   const suns = []; g.scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) suns.push(o.shadow.map.width); }); const f = g.view.photo.value, tex = g.forest.mat, U = g.renderer.properties.get(tex).uniforms;
   return { suns, ground: f.image.width, kept: !!f.image.data, leaves: U.uLeaf.value.image.width, sky: g.clouds.size, sheet: U.uExtra.value.image.width, note: localStorage.getItem("rig-hero-high-try") };
 });
