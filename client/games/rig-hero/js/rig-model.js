@@ -365,14 +365,7 @@ export function buildRig(rig, veh, gear, scene) {
     cg = veh.cgH,
     lift = veh.clr - rig.clr + r - rig.tire * 0.0127;
   const Y = (y) => y + lift - cg; // height above the ground -> rig axes
-  const fX = a + rig.fo,
-    rX = -(b + rig.ro),
-    w = rig.w;
-  const sill = rig.clr + 0.07,
-    belt = rig.belt,
-    hood = rig.hood,
-    roof = rig.roof,
-    wsX = a - rig.ws;
+  const w = rig.w;
   const root = new THREE.Group(),
     body = new THREE.Group();
   root.add(body);
@@ -450,64 +443,11 @@ export function buildRig(rig, veh, gear, scene) {
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = true;
     m.receiveShadow = false;
+    m.userData.gear = true;      // (tests/gear-fit.mjs looks for what hangs in the air)
     parent.add(m);
     return m;
   };
-  if (has("rooftop-tent") || has("traction-boards") || has("gas-cans")) {
-    const start = -wsX + rig.rake;
-    const end = rig.cab ? -wsX + rig.cab - rig.tail : rig.wide ? b - 0.25 : -rX - rig.tail - 0.096;
-    const rl = Math.min(1.84, end - start - 0.12),
-      rz = (start + end) / 2,
-      ry = Y(roof + 0.1);
-    if (rig.type !== "open" && rig.type !== "cyber" && rig.type !== "tumbler" && rig.type !== "pod" && rig.type !== "db5" && rig.type !== "roadster") {
-      // The stock Ranger has a bare roof. Mount the optional rack forward
-      // of the aerial, with feet reaching down to the curved roof rails.
-      if (ranger) {
-        for (const dz of [-0.3, 0.3]) {
-          add(box(1.46, 0.064, 0.056, 0, ry, rz + dz), black);
-          for (const sx of [-1, 1]) add(box(0.072, 0.17, 0.089, sx * 0.59, ry - 0.09, rz + dz), black);
-        }
-      }
-      if (!rig.rack) for (const sx of [-1, 1]) add(box(0.035, 0.035, rl, sx * w * 0.4, ry, rz), black);
-      if (!rig.rack) for (let i = 0; i < 5; i++) add(box(w * 0.8, 0.03, 0.035, 0, ry, rz - rl / 2 + (i * rl) / 4), black);
-      if (has("rooftop-tent"))
-        add(
-          box(w * 0.72, 0.26, Math.min(1.3, rl * 0.7), 0, ry + 0.16, ranger ? rz : rz + rl * 0.12),
-          new THREE.MeshStandardMaterial({ color: "#5d5a4e", roughness: 0.95 }),
-        );
-      if (has("traction-boards"))
-        for (let i = 0; i < 2; i++)
-          add(
-            box(0.05, 0.3, 1.1, -w * 0.44 - 0.03 * i, ry + 0.17, rz),
-            new THREE.MeshStandardMaterial({ color: "#d1621e", roughness: 0.8 }),
-          );
-    }
-  }
-  if (has("gas-cans"))
-    for (const sx of [-1, 1])
-      add(
-        box(0.16, 0.42, 0.32, sx * w * 0.3, Y(belt + 0.02), -(rX - 0.1)),
-        new THREE.MeshStandardMaterial({ color: "#a3261d", roughness: 0.6 }),
-      );
-  if (has("snorkel")) {
-    const sx = rig.snorkelX || w / 2 + 0.03; // where the body side is at the screen pillar
-    if (ranger) {
-      add(box(0.2, 0.115, 0.109, sx - 0.061, Y(hood + 0.03), -(wsX + 0.05)), black);
-      add(box(0.19, 0.037, 0.044, sx - 0.091, Y(hood + 0.111), -(wsX + 0.05)), black);
-    }
-    add(box(0.09, roof - hood + 0.1, 0.09, sx, Y((roof + hood) / 2 + 0.05), -(wsX + 0.05)), black);
-    add(box(0.13, 0.16, 0.13, sx, Y(roof + 0.12), -(wsX + 0.03)), black);
-  }
-  if (has("winch") && !rig.alive) {      // not across the living car's face
-    add(box(0.5, 0.16, 0.2, 0, Y(sill + 0.4), -(fX + 0.07)), steel);
-    add(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 10).rotateZ(Math.PI / 2).translate(0, Y(sill + 0.4), -(fX + 0.13)), black);
-  }
-  if (has("roll-cage") && rig.type === "open") {
-    for (const sx of [-1, 1]) add(box(0.05, 0.75, 0.05, sx * w * 0.42, Y(belt + 0.36), -(wsX - 1.1)), black);
-    add(box(w * 0.84, 0.05, 0.05, 0, Y(belt + 0.73), -(wsX - 1.1)), black);
-  }
-  if (has("shovel"))
-    add(box(0.05, 0.05, 1.0, w / 2 + 0.03, Y(belt - 0.12), -(rX + 1.0)), new THREE.MeshStandardMaterial({ color: "#8a6a3c" }));
+  // (winch, boards, rack, snorkel, shovel and the rest: js/gear-looks-trail.js)
   if (has("skid-plates")) add(box(w * 0.6, 0.02, a + b - 0.3, 0, veh.hBelly - cg + 0.01, (b - a) / 2), steel);
   const axMat = steel;
   const axles = [0, 1].map(() => {
