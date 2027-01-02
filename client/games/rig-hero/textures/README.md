@@ -49,3 +49,6 @@ canvases in `js/trailhead.js`, and pin and cut-earth shading in `js/trip-view.js
 and `js/land.js` are original procedural work for Rig Hero. No external texture,
 mesh, font or download was added. The underlying map still uses the existing
 public-domain Natural Earth data described in `tools/rig-hero/paper-map.py`.
+
+`high/made.webp` and `high/made-shape.jpg`: eight made surfaces for High graphics, built by `tools/rig-hero/made-high.py` from Poly Haven's CC0
+textures green_metal_rust, rusty_painted_metal, metal_plate, hangar_concrete_floor, concrete_wall_006, castle_wall_slates, dark_rock_02 and worn_planks.
