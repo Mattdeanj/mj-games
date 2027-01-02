@@ -44,7 +44,7 @@ export class Life {
     const F = v.tracks.feet; let air = 0, came = 0; F.forEach((f, i) => { air += f.on ? 0 : Math.sin(Math.PI * clamp(f.sw)); if (f.on && this.on[i] === false) came++; this.on[i] = f.on; }); air = clamp(air / (F.length / 2));
     A.bob += ((air - 0.45) * (1 - 1.9 * run) * go * (1 - gal) - A.bob) * q(14); A.nod += (A.bob - A.nod) * q(9);
     if (came && up) A.jv -= K.thud * (0.9 + 1.2 * run) * quiet; if (act && this.hitN !== s.n && s.at >= act.hit[0]) { this.hitN = s.n; if (!act.dull) A.jv -= 1.6 * Math.max(0.3, K.thud) * quiet; }
-    A.jv += (-A.jar * 420 - A.jv * 16) * dt; A.jar += A.jv * dt;
+    for (let n = Math.ceil(dt / 0.02), i = 0; i < n; i++) { A.jv += (-A.jar * 420 - A.jv * 16) * dt / n; A.jar += A.jv * dt / n; }      // (in small steps: at ten frames a second it grew instead of dying away)
     A.bank += ((up ? clamp(Math.atan(v.w[1] * u / G) * 0.42, -K.lean, K.lean) : 0) - A.bank) * q(5);
     const lame = up ? clamp((s.hurt - 0.55) * 2.2) : 0, off = F[0] && F[0].on && F[1] && !F[1].on ? go : 0; A.lame = (A.lame || 0) + (lame * off - (A.lame || 0)) * q(10);
     const a = A.acc * quiet, acc = a > 0 ? K.dive * a : K.rears * -a, free = act ? 0.35 : 1;

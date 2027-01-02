@@ -27,6 +27,7 @@ export class Beast {
   go(id) {
     const i = this.moves.findIndex(m => m.id === id), v = this.v, M = this.moves[i]; if (!M || this.act || this.cool[i] > 0 || this.out || !(v.m[4] > 0.45)) return false;
     if ((M.id === "pounce" || M.id === "leap") && !(v.tracks.up && v.tracks.up.length)) return false;
+    if (v.tracks.on && M.id !== "leap" && M.id !== "swing") return false;      // (holding on to a building: js/facade.js)
     if (M.id === "kick" && !(v.tracks.up && v.tracks.up.length)) return false;
     if (M.id === "stomp" && !(v.tracks.stamp && v.tracks.stamp(M.hit[0] * M.T))) return false;
     this._begin(i); this.cool[i] = M.wait; return true;
@@ -71,7 +72,7 @@ export class Beast {
     for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < M.r) this._say("stomp", { ...q, from: [f.x, f.z], power: q.gap < 0.7 ? 1 : 0.55 * (1 - q.gap / M.r) }); }
   }
   // The ground shaken at (x, z) in its own directions: all within r metres are thrown up and outward, the more the nearer.
-  _quake(x, z, r, power) { const p = this.spot(x, z), w = this.v.world, y = w && w.height ? w.height(p[0], p[2]) : p[1] - this.v.cgH; this._say("boom", { p: [p[0], y, p[2]], surf: w && w.surface ? w.surface(p[0], p[2]) : 0, big: r }); for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < r) this._say("stomp", { ...q, from: [p[0], p[2]], power: power * (q.gap < 2 ? 1.25 : 1 - 0.75 * q.gap / r) }); } }
+  _quake(x, z, r, power) { const p = this.spot(x, z), w = this.v.tracks.land || this.v.world, y = w && w.height ? w.height(p[0], p[2]) : p[1] - this.v.cgH; this._say("boom", { p: [p[0], y, p[2]], surf: w && w.surface ? w.surface(p[0], p[2]) : 0, big: r }); for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < r) this._say("stomp", { ...q, from: [p[0], p[2]], power: power * (q.gap < 2 ? 1.25 : 1 - 0.75 * q.gap / r) }); } }
   // Both fists into the ground ahead of it
   _pound(M) { this._quake(0, -M.out, M.r, 1); }
   // A fist swung across whoever is in front
@@ -111,7 +112,7 @@ export class Beast {
     if (!this.off) { this.off = true; this.rush = M.lasts; this.gain = M.gain; } this.v.bolts = !this.done.size; if (this.done.size) return; const v = this.v, s = Math.hypot(v.v[0], v.v[2]), [x, z] = this._mouth(); for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap > M.near || q.z > 0 || s < 2.5) continue; this.done.add(o); this.hitOn = o; this.rush = 0; this._say("butt", { ...q, power: clamp(s / 9, 0.3, 1.15) }); return; }
   }
   _toss(M) { const [x, z] = this._mouth(); let best = null; for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < M.near && (!best || q.gap < best.gap)) best = q; } this.hitOn = best && best.veh; this._say(best ? "toss" : "snap", best ? { ...best, power: this.fury > 0 ? 1.25 : 1 } : { p: this.spot(x, z) }); }
-  _leap(M) { this._say("off"); if (this.far) return; const v = this.v, m = v.m, s = Math.hypot(v.v[0], v.v[2]), go = Math.max(M.on, s + 1.5), x = s > 1.5 ? v.v[0] / s : -m[6], z = s > 1.5 ? v.v[2] / s : -m[8]; v.v[0] = x * go; v.v[2] = z * go; v.v[1] = Math.max(0, v.v[1]) + M.up; }
+  _leap(M) { this._say("off"); if (this.far || this.v.tracks.on && this.v.tracks.climb.spring(M)) return; const v = this.v, m = v.m, s = Math.hypot(v.v[0], v.v[2]), go = Math.max(M.on, s + 1.5), x = s > 1.5 ? v.v[0] / s : -m[6], z = s > 1.5 ? v.v[2] / s : -m[8]; v.v[0] = x * go; v.v[2] = z * go; v.v[1] = Math.max(0, v.v[1]) + M.up; }
   // The riders' (js/rider-data.js). Whoever is ahead within r: the one that is looked at, if it can be reached, or else the nearest.
   _ahead(r) { const A = this.aim && this.aim[3]; let best = null, top = 1e9; for (const o of this._others()) { const q = this._on(o, 0, -1.2); if (q.gap > r || q.z > -0.4 || Math.abs(q.x) > 1 + q.gap * 0.55) continue; const k = q.gap + Math.abs(q.x) * 0.6 - (o === A ? 6 : 0); if (k < top) { top = k; best = q; } } return best; }
   // The rope: thrown at once, round them a moment later, and then the horse sits back on it and hauls, four times.

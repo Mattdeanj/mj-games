@@ -8,6 +8,7 @@ import { blow, struck } from "./beasts.js";
 import { call, snap, whoosh, clop, chime, hiss, Breath, MURMUR } from "./beast-sound.js";
 import { buildBeast } from "./beast-model.js";
 import { gunLabel } from "./pad-map.js";
+import { Sites } from "./sling-sites.js";
 import { SURFACES, MUD, ROCK, ASPHALT, ICE } from "./surfaces.js";
 
 const R = Math.random, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -29,12 +30,14 @@ export class Hunt {
   // Before the physics, once a frame: what the head turns to.
   before(dt) {
     for (const v of this._all()) if (v.tool.far) { if (!v.tool.near) { v.tool.near = () => this._others(v); v.tool.sees = (a, b) => this._clear(a, b); } v.tool.step(dt); }      // (a friend's: no physics here moves it on)
-    this.t += dt; const g = this.g, T = this.T, S = this.sight; if (!T || !S) return; S.update(); if (S.list[0].down && !g.kid && !T.act && T.cool[0] <= 0 && !T.wish) this.go(T.moves[0].id);      // (its first key, held: again and again)
+    this.t += dt; const g = this.g, T = this.T, S = this.sight; this._city(); if (!T || !S) return; S.update(); if (S.list[0].down && !g.kid && !T.act && T.cool[0] <= 0 && !T.wish) this.go(T.moves[0].id);      // (its first key, held: again and again)
     const v = g.veh, W = g.way, run = !g.kid && W && W.nose && W.m > 0.1 ? W.to : null, view = g.kid ? v.heading() : g.sightLine(); let best = null, top = 1e9;
     for (const o of this._others(v)) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], L = Math.hypot(dx, dz); if (L > (v.rig.huge ? HUGE_SEES : SEES) || Math.abs(o.p[1] - v.p[1]) > (v.rig.huge ? 14 : 7)) continue; const b = Math.atan2(dx, -dz), a = Math.min(Math.abs(wrap(b - view)), run === null ? 9 : Math.abs(wrap(b - run)) + 0.15, L < 8 && !g.kid ? Math.abs(wrap(b - v.heading())) + 0.1 : 9) - 1.1 / Math.max(1.5, L), k = a + L * 0.02; if (a < (g.kid ? WIDE * 2 : WIDE) && k < top) { top = k; best = o; } }
     // (with nobody about, its head goes ahead of it into a turn; standing, it looks where its driver does)
     this.prey = best; const far = 18, to = run === null ? view : run; T.aim = best ? [best.p[0], best.p[1], best.p[2], best] : g.kid ? null : [v.p[0] + Math.sin(to) * far, v.p[1] + 0.8 - (run === null ? (g.camPitch || 0) * 9 : 0), v.p[2] - Math.cos(to) * far, null];
   }
+  // In a city the giant ape climbs the buildings (js/facade.js): this driver's own, and friends' as they are seen here.
+  _city() { const g = this.g, c = g.city; if (!c || !c.grid || !c.data) return; for (const v of this._all()) { const L = v.tracks; if (L.climbs && !L.climb && (v === g.veh || v.tool.far)) L.climbs(this.sites || (this.sites = new Sites(g.world, c)), c); } }
   // Every step of the physics, after the rigs have moved.
   step() {
     const g = this.g; for (const v of this._all()) { const T = v.tool; if (!T.near) { T.near = () => this._others(v); T.sees = (a, b) => this._clear(a, b); } if (v !== g.veh && T.events.length > 40) T.events.length = 0; while (T.events.length) this._happened(v, T.events.shift()); }
@@ -132,6 +135,6 @@ export class Hunt {
   // The one big button of Kid controls: whatever there is to do about whoever is there
   act() { const T = this.T; if (!T) return; if (T.B.rider) { const A = T.near ? T._ahead(T.moves[0].reach) : null, B = T.near ? T._others().some(o => { const q = T._on(o, 0, 1.45); return q.gap < 1.2 && q.z > 0.3; }) : false; if (!A && B && this.go("kick")) return; for (const id of [T.moves[0].id, "leap", "sprint"]) if (this.go(id)) return; return; }
     const P = T._prey(6); if (P && P.z < 0 && this.go(T.moves[0].id)) return; if (P && T.moves[1] && this.go(T.moves[1].id)) return; for (const M of [...T.moves].reverse()) if (this.go(M.id)) return; }
-  tip(P, keys) { const W = BEASTS[this.g.rig.id].words, M = this.T.moves, L = P && M.map((m, i) => gunLabel(this.g, P, i)); return P ? "Left stick walks any way you push it, right stick looks. " + M.map((m, i) => L[i] + " " + m.name.toLowerCase()).join(", ") + "." : keys ? "W A S D walks, any direction; the arrow keys or a drag look round. " + M.map(m => m.code.slice(3) + " " + m.name.toLowerCase()).join(", ") + "." : "Left stick walks any way you push it. The right one looks round, or drag the screen. " + W.tip; }
+  tip(P, keys) { const up = this.g.city && this.g.veh.tracks.climbs ? " Push at a building to climb it." : "", W = BEASTS[this.g.rig.id].words, M = this.T.moves, L = P && M.map((m, i) => gunLabel(this.g, P, i)); return P ? "Left stick walks any way you push it, right stick looks." + up + " " + M.map((m, i) => L[i] + " " + m.name.toLowerCase()).join(", ") + "." : keys ? "W A S D walks, any direction; the arrow keys or a drag look round." + up + " " + M.map(m => m.code.slice(3) + " " + m.name.toLowerCase()).join(", ") + "." : "Left stick walks any way you push it. The right one looks round, or drag the screen." + up + " " + W.tip; }
   dispose() { if (this.breath) this.breath.dispose(); if (this.sight) this.sight.dispose(); this.sight = null; }
 }

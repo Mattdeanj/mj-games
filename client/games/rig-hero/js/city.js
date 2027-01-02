@@ -766,7 +766,7 @@ export class City {
         v.p[0] += nx * pen; v.p[2] += nz * pen;
         const h = v.bump(-v.m[6] * v.L * k * lever, -v.m[8] * v.L * k * lever, nx, nz, WALL_BOUNCE, WALL_RUB); hit = Math.max(hit, h); return h;
       };
-      const sg = v.rig?.slinger ? NONE.seg : c.seg;
+      const sg = v.rig?.slinger || v.tracks?.on ? NONE.seg : c.seg;
       for (let i = 0; i < sg.length; i += 7) {
         if (v.p[1] - 1.2 > sg[i + 6]) continue;
         const ax = sg[i], az = sg[i + 1], dx = sg[i + 2] - ax, dz = sg[i + 3] - az, l2 = dx * dx + dz * dz, t = ((cx - ax) * dx + (cz - az) * dz) / l2;
