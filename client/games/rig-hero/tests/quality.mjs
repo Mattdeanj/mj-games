@@ -1,8 +1,8 @@
 // node tests/quality.mjs — the Graphics setting: what older saves turn into, and that High waits (no browser).
 import assert from "node:assert/strict";
-import { settle, highOpen, firstQuality, chipName, shellOf, startOn } from "../js/quality.js";
+import { graphicsName, settle, highOpen, firstQuality, chipName, shellOf, startOn } from "../js/quality.js";
 const go = (o, open) => settle(structuredClone(o), open);
-assert.deepEqual(go({ quality: "high", pace: { high: 0.8, medium: 0.6 } }), { quality: "medium", pace: { medium: 0.8 }, look: 2 }, "the old High is the new Medium, as sharp as it had settled");
+assert.deepEqual(go({ quality: "high", pace: { high: 0.8, medium: 0.6 } }), { quality: "medium", pace: { medium: 0.8 }, look: 3 }, "the old High is the new Medium, as sharp as it had settled");
 assert.deepEqual(go({ quality: "high", pace: { medium: 0.6 } }).pace, { medium: 1 }, "what the old Medium settled at is not the new one's");
 assert.equal(go({ quality: "medium" }).quality, "medium");
 assert.equal(go({ quality: "medium", pace: { medium: 0.8 } }).quality, "medium");
@@ -16,8 +16,16 @@ assert.equal(go({ quality: "medium", pace: { medium: 0.55 }, look: 2 }).quality,
 assert.equal(go({ quality: "high", look: 2 }, false).quality, "medium", "High is not to be had until it is ready");
 assert.equal(go({ quality: "high", look: 2 }, true).quality, "high");
 assert.equal(go({ quality: "junk", look: 2 }).quality, "medium");
+// a phone: Medium is the lighter picture, and its High is what Medium was (owner, 2027-01-02)
+const phone = o => settle(structuredClone(o), true, false, true);
+assert.deepEqual(phone({ quality: "medium", look: 2, pace: { medium: 0.6 } }), { quality: "lite", look: 3, pace: { medium: 0.6 } }, "a phone on Medium stays on Medium, starting at full sharpness");
+assert.equal(phone({ quality: "high", look: 2 }).quality, "medium", "a phone on a computer's High goes to its own High");
+assert.equal(phone({ quality: "low", look: 2 }).quality, "low"); assert.equal(phone({ quality: "medium", look: 3 }).quality, "medium", "only once: a phone's picked High is kept");
+assert.equal(phone({ quality: "high", look: 3 }).quality, "medium"); assert.equal(phone({ quality: "junk", look: 3 }).quality, "lite"); assert.equal(phone({ units: "km" }).quality, undefined);
+assert.equal(go({ quality: "lite", look: 3 }, true).quality, "medium", "a computer has no lighter Medium");
+assert.deepEqual(["low", "lite", "medium"].map(q => graphicsName(q, true)), ["Low", "Medium", "High"]); assert.equal(graphicsName("medium", false), "Medium");
 assert.equal(highOpen(new URLSearchParams("high=1")), true);
-assert.equal(firstQuality(true, 393), "medium"); assert.equal(firstQuality(true, 1024), "low"); assert.equal(firstQuality(false, 1080), "medium");
+assert.equal(firstQuality(true, 393), "lite"); assert.equal(firstQuality(true, 1024), "low"); assert.equal(firstQuality(false, 1080), "medium");
 const W = " Direct3D11 vs_5_0 ps_5_0, D3D11)";
 for (const [raw, name, weak] of [
   ["ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002820)" + W, "NVIDIA GeForce RTX 4070 Laptop GPU", false],

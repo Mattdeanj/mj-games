@@ -319,6 +319,26 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
   - **On a phone** High takes the photographed ground, which it already had loaded, and the small sheet in the arenas. The rooms, hideout and towns stay as they were there.
 - Checks: `node tests/quality.mjs`, `node tests/high.mjs <trail>`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
 
+### A phone's own Medium and High (owner, 2027-01-02)
+"My phone was running really slow on medium, let's make medium the new high for phones ... what are the biggest costs for graphics that don't add much to the experience that we can remove to make medium run better but not be very compromised". It was on a trail.
+- **On a touch device** (`POCKET`) Settings offers Low, Medium and High, and they are `low`, `lite` and `medium` in code (`PHONE_GRAPHICS`, `graphicsFor`, `graphicsName` in `js/quality.js`). So a phone's High is a computer's Medium, unchanged, and a computer's High is no longer offered there (`?high=1` still opens it). Computers keep the three they had, and Low is unchanged everywhere.
+- **Older saves** (`look: 3`, once): a phone on Medium stays on "Medium", so it gets the lighter one without doing anything; one on High gets the new High.
+- **RULE**: `lite` passes every `!== "low"` test. Anything that costs a lot and shows little goes on `=== "medium"` (or is smaller where `lite`).
+- **What costs the most**, found by switching parts off one at a time at a phone's size (software drawing, so shares and not times): in the woods the shadows, 70% of the Rubicon's frame, nearly all of it leaves drawn into a 4096-dot picture; then sharpness (30% on Hell's Revenge from 2 to 1.5). Crease shading and edge smoothing are 2 to 4% each, grass next to nothing.
+- **What lite leaves out**: trees throw the shadow of their far shape (`withThin` in `js/thin.js`, `shadowFewThin`); the shadow picture is 2048 dots over 88 m, not 4096 over 112 (16 MB, not 64); sharpness 1.6, not 2; no crease shading; no mirrored view in mud and rain (pools and lakes keep theirs: without it the water is a white sheet); the Jeep's own live mirror picture; trees in full to 98 m, not 162; 1 m ground to 105 m, not 131. Every tree stands where it does on High: a rig comes up against them.
+- Frame time in the headless browser at 393x852, a phone's High to its Medium:
+
+| Place | Draw time, ms | Triangles, M | Draw calls |
+| --- | --- | --- | --- |
+| Rubicon (t8), 400 m in | 3,711 to 1,149 | 2.66 to 1.56 | 405 to 352 |
+| Amazon road (k10), 600 m in | 5,460 to 1,811 | 3.32 to 2.60 | 495 to 462 |
+| The lake on t9 | 3,247 to 1,208 | 2.28 to 1.46 | 374 to 337 |
+| Hell's Revenge (t34), the start | 1,456 to 821 | 1.18 to 1.11 | 250 to 253 |
+| Salt Lake City (k20), the start | 1,493 to 1,054 | 2.15 to 1.94 | 525 to 515 |
+
+- No recent update made trails slower: t34 and t8 had the same calls and triangles, and no more draw time, as on 2026-12-29. What did was the change of 2026-12-28, when the old High became Medium and phones on Medium went up with it.
+- **Not run on a real phone.** If it is still slow there: the rig (about 110 calls, drawn twice) and the near ground are next.
+
 ## High: buildings and people
 
 Use `?high=1` and select High. The default gate in `quality.js` is unchanged. The new branches in `city.js` and `arena.js` run only on High. The spotter reads the same High flag the game sets on `NATURAL` before building the scene and excludes k30.
@@ -1866,6 +1886,13 @@ The fourth main menu, the hideout, in Salt Lake City (k20) and Boston (k21), in 
 - Out of sight for four seconds it falls, a light at a time (`peak`, `_fade`), and at nothing you are away. Seen again, it goes on from where it had come down to.
 
 **Bigger cities** (`pay`, `run`, `hide` in `js/heist-cities.js`; owner, 2027-01-01: "the bigger cities should have the further away hideouts ... you can get more money from those bigger cities with the bigger banks, but you have a much further way to drive with the police on your tail"). Boston pays 1, Salt Lake City 1.2, New York 1.8, Los Angeles and Paris 2 times; the safe houses are usually 0.9, 1.3, 2.1, 2.2 and 2.6 miles off by the streets. With `run` the jobs are at the half of the places with the longest way out of them, and the safe houses in the last sixth of the way to the far end of town: nobody is sent in circles. With `hide` the heat takes a quarter longer to fall, so that the drive is worth it.
+
+**Hiding or the safe house** (`wait`, `net`, `_home` in `js/heist-core.js`, `wait` in `POLICE_LEVELS`; owner, 2027-01-02: "I always seem to wait out the police instead of go to the safe house, maybe we need to make the cooldown take longer"). Hiding took 9 to 20 seconds, whatever the safe house was worth.
+
+- With something on board it takes 45, 60 or 75 seconds by level (a little less at heat 2 and under, more above it, a quarter more in the big cities), and never less than the drive to the nearest safe house from where they lost you at an easy 40 mph with a quarter on top (`HOME_S`), up to three times that base. Parking does not make it go faster any more; it still makes you harder to spot. With nothing on board, with Kid controls and for a friend's second car it is as it was (`cool`).
+- They look round the place they last saw you, wider the longer it takes (180 m after 20 s, up to 420), and cars that join in come there, not to wherever you are: the drive to the safe house is a clear run, sitting close by is not.
+- The bar says both: "Safe house 0.8 mi, or hide 75 s". Detective Quill no longer says she watches the safe house (she only ever said so).
+- `LOST=1 GO=safe node tests/heist.mjs` and `GO=wait` start with the police just shaken off. Medium, a Supra, 12 each in four cities: 7 got away making for the safe house, 3 by parking 20 seconds on.
 
 **Play, watch or skip** (`js/heist-hands.js` the rules, `js/heist-hands-ui.js` the panel, `js/heist-visit.js` the picture; owner, 2027-01-01: "3 options that you're given when you pull up and drop off your crew ... You can either play, watch, or skip"). At the bank, the big score and the museum, once a job, while nobody has called the police yet.
 

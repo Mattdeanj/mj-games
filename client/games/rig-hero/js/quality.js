@@ -7,8 +7,16 @@
 // No three.js in here, so tests/quality.mjs can run it in Node.
 export const HIGH_READY = true;
 export const GRAPHICS = [["low", "Low"], ["medium", "Medium"], ["high", "High"]];
+// A phone or tablet has names of its own (owner, 2027-01-02: Medium "was running really slow ... make medium the new high
+// for phones"). Its High is a computer's Medium, and its Medium is "lite": the same picture without what costs the most
+// and shows the least. In code "lite" is anything but Low (`!== "low"`), less what is asked for by name (`=== "lite"`).
+export const PHONE_GRAPHICS = [["low", "Low"], ["lite", "Medium"], ["medium", "High"]];
+// `?high=1` opens a computer's High there, for trying out.
+export const phoneLevels = params => POCKET && !(params && params.get("high") === "1");
+export const graphicsFor = phone => phone ? PHONE_GRAPHICS : GRAPHICS;
+export const graphicsName = (q, phone) => (graphicsFor(phone).find(l => l[0] === q) || ["", "?"])[1];
 export const HIGH_NOTE = "High is being built for gaming computers and is not ready yet.";
-const LOOK = 2;      // which meaning of the three names a save was written under
+const LOOK = 3;      // which meaning of the three names a save was written under
 const STRUGGLED = 0.6;      // the old Medium was already down to about its smallest picture on this device (js/pace.js)
 
 // A phone or tablet on High. It has a computer's look but not its memory: iOS closes a page that holds too much (High held
@@ -44,19 +52,23 @@ export const highOpen = params => HIGH_READY || TEST || !!(params && params.get(
 // Put a saved { quality, pace } right, in place. The old High is the new Medium, with the sharpness it had settled at.
 // The old Medium becomes the new one too, except where that is too much: on a device that could not hold even the old
 // one, or when the caller says so (`small`: a tablet, or split screen on a computer's small chip). Those go to Low.
-export function settle(o, open = HIGH_READY, small = false) {
-  if (o.look !== LOOK) {
+// 3 (2027-01-02): on a phone (`phone`) Medium is the lighter one, and both the old Medium's picture and a computer's High are High.
+export function settle(o, open = HIGH_READY, small = false, phone = false) {
+  if (!(o.look >= 2)) {
     const p = o.pace || {};
     if (o.quality === "high") { o.quality = "medium"; if (o.pace) { o.pace = Object.assign({}, p, { medium: p.high || 1 }); delete o.pace.high; } }
     else if (o.quality === "medium" && (small || (p.medium > 0 && p.medium <= STRUGGLED))) o.quality = "low";
-    o.look = LOOK;
   }
+  if (phone && o.look !== LOOK) { if (o.quality === "medium") o.quality = "lite"; else if (o.quality === "high") o.quality = "medium"; }
+  o.look = LOOK;
+  if (!phone && o.quality === "lite") o.quality = "medium";      // (a computer has no such level)
+  if (phone) { if (o.quality === "high") o.quality = "medium"; if (o.quality !== undefined && !PHONE_GRAPHICS.some(l => l[0] === o.quality)) o.quality = "lite"; return o; }
   if (o.quality !== undefined && (!GRAPHICS.some(l => l[0] === o.quality) || (o.quality === "high" && !open))) o.quality = "medium";
   return o;
 }
 // What a first-time player starts on. A tablet has a phone's chip and four times its pixels, so it starts on Low.
 export const isTablet = (coarse, shortSide) => coarse && shortSide >= 700;
-export const firstQuality = (coarse, shortSide) => isTablet(coarse, shortSide) ? "low" : TEST && !coarse ? "high" : "medium";
+export const firstQuality = (coarse, shortSide) => isTablet(coarse, shortSide) ? "low" : coarse ? "lite" : TEST ? "high" : "medium";
 
 // Which graphics chip is drawing the game. A gaming laptop has two, and Windows decides which one a browser gets: a page
 // can only ask (js/app.js asks for the strong one), so Settings shows the answer. Returns { name, weak } or null.
