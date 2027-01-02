@@ -1,6 +1,7 @@
 // What you see and touch of the inside job (the rules: js/heist-hands.js): a small panel over the room, drawn on a canvas. A finger, a mouse, the
 // steering keys with the handbrake, or a controller's stick with its handbrake button all work it.
 import { WIRES, STILL, CUTTER } from "./heist-hands.js";
+import { Spot } from "./free-spot.js";
 const el = (t, c, s) => { const e = document.createElement(t); if (c) e.className = c; if (s != null) e.textContent = s; return e; };
 const W = 300, H = 186, INK = "#f1e8d6", AMBER = "#ffb02e", RED = "#ff6a55", GREEN = "#59d98a", TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -10,6 +11,8 @@ export class HandsUI {
     this.H = hands; this.o = o; this.inp = {}; this.t = 0; this.noteT = 0; const p = this.el = el("div", "in-hands"); p.hidden = true; p.setAttribute("role", "group"); p.setAttribute("aria-label", "The inside job");
     const top = el("div", "ih-top"); this.title = el("b"); this.hint = el("span"); const say = el("div", "ih-say"); say.append(this.title, this.hint); top.append(say);
     const c = this.cv = el("canvas"); c.width = W * 2; c.height = H * 2; c.setAttribute("aria-hidden", "true"); this.x = c.getContext("2d"); const k = this.key = el("button", "ih-key", "Leave it to the crew"); k.type = "button"; k.onclick = e => { e.stopPropagation(); this.o.leave(); }; const P = this.picks = el("div", "ih-picks"); for (const [m, a, b] of [["play", "Play", "Do the job yourself"], ["watch", "Watch", "See them work"], ["skip", "Skip", "Stay in the street"]]) { const q = el("button", "ih-pick"); q.type = "button"; q.dataset.v = m; q.append(el("b", null, a), el("span", null, b)); q.onclick = e => { e.stopPropagation(); this.H.choose(m); }; P.append(q); } p.append(top, P, c, k); o.host.append(p); this._touch(c);
+    // low down: in the middle, or at the right of a phone on its side, where the room is seen beside it. What you drive away with stays clear (js/free-spot.js)
+    this.spot = new Spot(p, o.root, (w, h, R) => [innerWidth > innerHeight && innerHeight <= 520 ? R.r - w : (R.l + R.r - w) / 2, R.b - h, 2]);
   }
   _touch(c) {
     let id = null, last = 0; const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * c.height / 2]; };
@@ -29,8 +32,9 @@ export class HandsUI {
   }
   _pop(s, col) { this.note = s; this.noteT = 2; this.noteC = col; }
   // once a frame
-  draw(dt, show) {
-    const h = this.H, on = show && !!h.stage, R = this.o.root.classList, loud = h.stage === "grab"; if (this.el.hidden === on) { this.el.hidden = !on; R.toggle("is-hands", on); } R.toggle("is-loud", on && loud); this.noteT -= dt; if (!on) { this._k = ""; return; } this.t += dt;
+  draw(dt, show) { this._draw(dt, show); if (!this.el.hidden) this.spot.keep(this.H.stage); }
+  _draw(dt, show) {
+    const h = this.H, on = show && !!h.stage, R = this.o.root.classList, loud = h.stage === "grab"; if (this.el.hidden === on) { this.el.hidden = !on; R.toggle("is-hands", on); } R.toggle("is-loud", on && loud); this.noteT -= dt; if (!on) { if (this._k) this.spot.done(); this._k = ""; return; } this.t += dt;
     const [a, b] = h.text, hint = this.noteT > 0 ? this.note : b, k = a + hint; if (k !== this._k) { this._k = k; this.title.textContent = a; this.hint.textContent = hint; this.hint.style.color = this.noteT > 0 ? this.noteC : ""; } const pick = h.stage === "pick"; if (this.picks.hidden === pick || this._pk == null) { this._pk = 1; this.picks.hidden = !pick; this.cv.hidden = pick; } this.key.hidden = pick || loud; if (pick) { const s = h.key ? h.sel : ["play", "watch", "skip"].indexOf(h.like); [...this.picks.children].forEach((q, i) => q.classList.toggle("on", i === s)); return; } const x = this.x, tall = loud ? 104 : H; if (this.cv.height !== tall * 2) { this.cv.height = tall * 2; this.cv.style.aspectRatio = W + " / " + tall; } x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, W, H); x.lineCap = "round"; x.lineJoin = "round"; x.textAlign = "center"; x.textBaseline = "middle"; this["_" + h.stage](x, h, dt);
   }
   _wires(x, h) {
@@ -52,5 +56,5 @@ export class HandsUI {
     const w = W / 3, n = h.pile ? h.pile.left : 0; for (let i = 0; i < 3; i++) { const a = w * (i + 0.5), up = h.hit === i && h.hitT > 0 ? Math.sin(h.hitT / 0.25 * Math.PI) * 8 : 0, sel = h.key && h.sel === i; if (i >= n) continue; x.save(); x.translate(a, 42 - up); x.fillStyle = "#c59a3f"; x.strokeStyle = sel ? AMBER : "#08090a"; x.lineWidth = 3; x.beginPath(); x.moveTo(-11, -24); x.bezierCurveTo(-38, 0, -34, 36, 0, 36); x.bezierCurveTo(34, 36, 38, 0, 11, -24); x.closePath(); x.fill(); x.stroke(); x.fillStyle = "#8d6a22"; x.beginPath(); x.roundRect(-14, -33, 28, 11, 4); x.fill(); x.stroke(); x.fillStyle = "#1a1408"; x.font = "800 27px system-ui, sans-serif"; x.fillText("$", 0, 9); x.restore(); }
     x.fillStyle = INK; x.font = "600 15px system-ui, sans-serif"; x.fillText(n + (n === 1 ? " bag" : " bags") + " left. Go whenever you like", W / 2, 92);
   }
-  dispose() { this.el.remove(); this.o.root.classList.remove("is-hands", "is-loud"); }
+  dispose() { this.spot.done(); this.el.remove(); this.o.root.classList.remove("is-hands", "is-loud"); }
 }
