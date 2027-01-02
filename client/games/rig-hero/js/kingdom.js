@@ -103,8 +103,9 @@ export class Kingdom extends Habitat {
   _cobbles() {
     const w = this.w, { square: Q, bridge: B, castle: K } = this.P, pos = [], uv = [], k = [], col = [], edge = [], idx = [], at = new Map(), c = new THREE.Color("#b9ab92"), m = Math.min, skin = 0.035;
     const in_ = (x, z) => Math.max(Q.r + 0.7 - Math.hypot(x - Q.x, z - Q.z), m(4.95 - Math.abs(x), Q.z - z, z - B.z0), m(B.half - 0.3 - Math.abs(x), B.z0 + 7 - z, z - B.z1 + 10), m(36 - Math.abs(x - K.x), 36 - Math.abs(z - K.z)));
+    const under = (x, z) => Math.abs(x) < 29.6 && z > -30.6 && z < (x > 24.4 ? -3.4 : -6.4);      // (none under the keep's own floors: they are pulled toward the eye, and from far along a room they came up through the marble)
     const v = (x, z) => { const q = x * 4096 + z; let i = at.get(q); if (i === undefined) { i = k.length; at.set(q, i); pos.push(x, w._bare(x, z) + skin, z); uv.push(x, z); k.push(COBBLES); col.push(c.r, c.g, c.b); edge.push(in_(x, z)); } return i; };
-    for (let z = K.z - 37; z < Q.z + Q.r + 2; z++) for (let x = -37; x < 37; x++) if (Math.max(in_(x, z), in_(x + 1, z), in_(x, z + 1), in_(x + 1, z + 1)) > 0) { const a = v(x, z), b = v(x + 1, z), d = v(x, z + 1), e = v(x + 1, z + 1); idx.push(a, d, b, b, d, e); }
+    for (let z = K.z - 37; z < Q.z + Q.r + 2; z++) for (let x = -37; x < 37; x++) if (!under(x + 0.5 - K.x, z + 0.5 - K.z) && Math.max(in_(x, z), in_(x + 1, z), in_(x, z + 1), in_(x + 1, z + 1)) > 0) { const a = v(x, z), b = v(x + 1, z), d = v(x, z + 1), e = v(x + 1, z + 1); idx.push(a, d, b, b, d, e); }
     const g = new THREE.BufferGeometry(); for (const [n, l, s] of [["position", pos, 3], ["aUv", uv, 2], ["aKind", k, 1], ["aEdge", edge, 1], ["color", col, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(l, s)); g.setIndex(idx); g.computeVertexNormals();
     const mat = this._mat(this._grit(masonry(this.U, this.low, true), MADE.slab)); mat.polygonOffset = true; mat.polygonOffsetFactor = mat.polygonOffsetUnits = -2; const M = new THREE.Mesh(g, mat); M.receiveShadow = true; this.group.add(M);
     w.walkY = (x, z) => in_(x, z) > 0 && !this.floors.list(x, z).length ? w.height(x, z) + skin : NaN;
