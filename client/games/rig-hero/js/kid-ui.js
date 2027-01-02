@@ -101,6 +101,7 @@ export class Kid {
       const key = i < 9 && K.has("Digit" + (i + 1)); if (key !== !!m.key) { m.key = key; if (key) this.hit(i, "key"); else this.lift(i, "key"); }
       if (m.by.size) { m.t += dt; if (m.again && m.t >= m.again) { m.again = m.t + m.auto; m.down(); } } if (m.tick) m.tick(dt);      // (held: again and again)
       const s = m.state ? m.state() : {}, e = m.el, name = s.name || m.name, f = Math.round(100 * (s.fill == null ? s.wait ? 0 : 1 : Math.max(0, Math.min(1, s.fill))));
+      if (s.icon && m.pic !== s.icon && ICONS[s.icon]) { m.pic = s.icon; const o = e.querySelector("svg"), t = document.createElement("template"); t.innerHTML = ICONS[s.icon]; o.replaceWith(t.content.firstChild); }      // (a button whose job changes: the Coppersmith's)
       if (m.word !== name) { e.querySelector("span").textContent = m.word = name; e.setAttribute("aria-label", name); } if (m.wait !== !!s.wait) { m.wait = !!s.wait; e.classList.toggle("wait", m.wait); } if (m.live !== !!s.on) { m.live = !!s.on; e.classList.toggle("live", m.live); } if (m.f !== f) { m.f = f; e.style.setProperty("--f", f + "%"); }
     });
   }

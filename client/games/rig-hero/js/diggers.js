@@ -7,6 +7,7 @@
 //  - What it takes is counted: `load` m³ of loose earth, `cap` at most. What does not fit falls beside it. None of it is lost.
 //  - `guard` says what a shell or a bumper still does to the rig behind the steel (js/derby-core.js asks).
 import { Earth } from "./earth.js";
+import { knocked } from "./coppersmith-combat.js";
 import { ROCK, ASPHALT, ICE } from "./surfaces.js";
 
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), to = (a, b, d) => a + clamp(b - a, -d, d);
@@ -162,11 +163,11 @@ export function carried(o, P, dt) { const k = 7, most = 9; for (let i = 0; i < 3
 export const thrown = (o, u) => { for (let i = 0; i < 3; i++) o.v[i] = u[i]; o.w[0] += u[2] * 0.18; o.w[2] -= u[0] * 0.18; };
 
 // What a bucket does to the other rig when one of its `events` says so. blow: the hit as a derby counts it (js/derby-core.js strike), or null; struck: how it is thrown about.
-const BLOWS = { slam: ["smash", 1, [0, -1, 0]], crush: ["crush", 1, [0, -1, 0]], grab: ["crush", 0.4, [0, -1, 0]], throw: ["thrown", 1, [0, 1, 0]], punch: ["punch", 1, [0, 0, 0]] };
-export const blow = (v, E) => { const B = E.veh && BLOWS[E.e]; return B ? { kind: B[0], by: v, veh: E.veh, direct: true, power: B[1], p: E.p || v.tool.teeth, at: E.at || [0, 0.2, 0], dir: E.dir || B[2], speed: 12 } : null; };
+const BLOWS = { slam: ["smash", 1, [0, -1, 0]], crush: ["crush", 1, [0, -1, 0]], grab: ["crush", 0.4, [0, -1, 0]], throw: ["thrown", 1, [0, 1, 0]] };
+export const blow = (v, E) => { if (E.push && E.veh) return { kind: E.kind, by: v, veh: E.veh, direct: true, power: E.power, p: E.p, at: E.at, dir: E.dir, speed: 12 }; const B = E.veh && BLOWS[E.e]; return B ? { kind: B[0], by: v, veh: E.veh, direct: true, power: B[1], p: E.p || v.tool.teeth, at: E.at || [0, 0.2, 0], dir: E.dir || B[2], speed: 12 } : null; };
 export function struck(v, E) {
   const o = E.veh; if (!o) return; if (E.e === "throw") return thrown(o, E.v);
-  if (E.e === "punch") { const k = 7.5 * Math.min(1.35, Math.sqrt(2400 / o.mass)), d = E.dir; o.v[0] += d[0] * k; o.v[2] += d[2] * k; o.v[1] += k * 0.28; o.w[0] += d[2] * 0.14 * k; o.w[2] -= d[0] * 0.14 * k; o.w[1] += Math.max(-1.4, Math.min(1.4, ((E.p[2] - o.p[2]) * d[0] - (E.p[0] - o.p[0]) * d[2]) * 0.14 * k)); if (o._hit) o._hit(2.5, "blast"); return; }
+  if (E.push) return knocked(o, E);      // (the Coppersmith: js/coppersmith-combat.js says how hard and which way)
   if (E.e !== "slam") return;
   const ux = o.p[0] - v.p[0], uz = o.p[2] - v.p[2], L = Math.hypot(ux, uz) || 1, k = 4.5 * Math.min(1.3, Math.sqrt(2200 / o.mass)); o.v[0] += ux / L * k; o.v[2] += uz / L * k; o.v[1] -= 1.5; o.w[0] += uz / L * 0.5; o.w[2] -= ux / L * 0.5; if (o._hit) o._hit(3, "blast");
 }

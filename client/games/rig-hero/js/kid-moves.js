@@ -7,8 +7,9 @@
 // A move: { id, name, icon, down(), up(), state() -> { name, wait, fill } }.
 const S = (d, w = "") => '<svg viewBox="0 0 48 48" aria-hidden="true">' + (d ? '<path d="' + d + '"/>' : "") + (w ? '<path class="w" d="' + w + '"/>' : "") + "</svg>";
 import { hidden } from "./slicks.js";
+import { ARM_ICONS, DOES_ICONS } from "./coppersmith-wheel.js";
 const TEETH = S("M6 14h36l-4 8-4-5-4 6-4-6-4 6-4-6-4 5zM9 36h30l-3-8-4 5-4-6-4 6-4-6-4 6-4-5z"), SHOTS = S("M30 9h12v6H30zM20 21h12v6H20zM30 33h12v6H30z", "M6 12h14M4 24h9M6 36h14"), ROAR = S("M6 16l16-7v30L6 32z", "M29 17c3 4 3 10 0 14M35 12c6 7 6 17 0 24"), BOMB = S("M20 17a13 13 0 1 0 .1 0zM17 11h9v6h-9z", "M26 11c3-6 8-6 11-2M39 5l2-2M41 10h3"), TAIL = S("", "M6 38c14 2 30-2 28-15-1-9-12-9-12-2 0 5 7 6 12 1l7-10M37 8l5 3-2 6"), CLAW = S("M10 6c6 8 6 24 1 36 9-9 11-26-1-36zM22 6c6 8 6 24 1 36 9-9 11-26-1-36zM34 6c6 8 6 24 1 36 9-9 11-26-1-36z"), BUCKET = S("M8 12h32l-3 17c-1 7-6 11-13 11S12 36 11 29z", "M12 12l3-7M24 12V5M36 12l-3-7"), RUN = S("M28 6l14 18-14 18V31H18V17h10z", "M5 17h7M3 24h9M5 31h7"), HAND = S("M14 24V11a3 3 0 0 1 6 0v9h1V7a3 3 0 0 1 6 0v13h1V9a3 3 0 0 1 6 0v13h1v-7a3 3 0 0 1 5 0v15c0 8-6 13-13 13-7 0-10-4-13-9L8 26c-2-4 2-6 4-4z"), FIST = S("M9 17c0-4 5-5 7-2 1-4 7-4 8 0 1-4 7-4 8 0 2-3 8-2 8 3v10c0 8-6 13-15 13S9 36 9 28z", "M17 16v8M25 16v8M32 17v7"), SPIN = S("M33 4l9 9-12 3z", "M36 12A16 16 0 1 0 40 27"), UP = S("M24 5l16 17H30v20H18V22H8z");
-export const ICONS = {
+export const ICONS = { ...ARM_ICONS, ...DOES_ICONS,
   horn: S("M6 19h9l17-9v28l-17-9H6z", "M37 17c3 4 3 10 0 14M41 12c6 7 6 17 0 24"), other: S("M24 4l6 13 14 2-10 10 3 14-13-7-13 7 3-14L4 19l14-2z"),
   shell: S("M24 3l5 12 12-5-5 12 9 6-12 3 2 13-11-8-11 8 2-13-12-3 9-6-5-12 12 5z"), heavy: S("M4 20h22l-4-6 22 10-22 10 4-6H4z"), coax: SHOTS, guns: SHOTS, minis: SHOTS, cannons: SHOTS, chin: SHOTS, lasers: S("", "M5 14h16M27 14h16M5 24h10M21 24h22M5 34h20M31 34h12"),
   rocket: S("M42 5c-13 0-21 6-26 16l11 11C37 27 43 18 42 5zM14 24l-9 3 6 4zM24 34l-3 9-4-6zM9 34l5 5-8 3z"), grenade: BOMB, mine: BOMB, burst: BOMB,
@@ -29,7 +30,7 @@ export function movesOf(g) {
   const L = [], v = g.veh, G = g.gadgets, K = g.sight, T = v.tool, beams = !!g.rig.beams;
   if (T && T.kind === "blade") L.push({ id: "blade", name: "Blade", down: () => g.digs.scoop() });      // (one button that goes up and down)
   else if (K) K.list.forEach((w, i) => {
-    let off = 0; L.push({ id: w.id, icon: g.rig.beast && w.id === "swing" ? "punch" : beams && w.id === "shell" ? "heavy" : beams && w.id === "rocket" ? "grenade" : w.id === "hydra" ? "rocket" : ICONS[w.id] ? w.id : "other", name: beams && w.id === "shell" ? "Laser" : NAMES[w.id] || w.name, gun: !!w.mag, auto: w.mag ? undefined : 0.5,
+    let off = 0; L.push({ id: w.id, icon: g.rig.beast && w.id === "swing" ? "punch" : beams && w.id === "shell" ? "heavy" : beams && w.id === "rocket" ? "grenade" : w.id === "hydra" ? "rocket" : ICONS[w.id] ? w.id : "other", name: beams && w.id === "shell" ? "Laser" : NAMES[w.id] || w.name, gun: !!w.mag, auto: w.mag || w.once ? undefined : 0.5,
       down: () => { off = 0; w.touch = true; K.press(i); }, up: held => { if (w.mag && held < HOLD) off = HOLD - held; else w.touch = false; }, tick: dt => { if (off > 0 && (off -= dt) <= 0) w.touch = false; }, state: () => { const s = w.state(); return NAMES[w.id] && s.name === w.name ? { ...s, name: undefined } : s; } });
   });
   if (g.rig.jet && !g.derby) L.push(g.pod ? { id: "back", name: "Car", down: () => g.resetTumbler() } : { id: "eject", name: "Bike", down: () => g.ejectPod() });

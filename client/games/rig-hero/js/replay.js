@@ -10,16 +10,17 @@ import * as THREE from "../vendor/three.module.min.js";
 const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const KEEP = 4.2, EVERY = 1.6, BEFORE = 1.25, AFTER = 0.95, SLOW = 0.28, FEW = 3;       // s kept; s between two pictures of the metal; s shown before the blow, and after it; how fast it runs round the blow; rigs still running when it starts to record
 const WHEEL = ["cx", "cy", "cz", "px", "py", "pz", "roll", "steer", "c"];
-export const N = 17 + 4 * WHEEL.length;
+const ARM = 12;      // what the Coppersmith is doing with his weapons (js/coppersmith-combat.js, film)
+export const N = 17 + 4 * WHEEL.length + ARM;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 // A rig's place and the way it is turned, its wheels and its turret, as a row of numbers; and the same put back, part of the way (k) from one row to another.
-export function read(v, o, at) { let i = at; for (let k = 0; k < 3; k++) o[i++] = v.p[k]; for (let k = 0; k < 9; k++) o[i++] = v.m[k]; const G = v.gun || v.sight; o[i++] = G ? G.yaw : 0; o[i++] = G ? G.el : 0; o[i++] = v.fwdSpeed || 0; o[i++] = v.steer || 0; o[i++] = v.time || 0; for (const w of v.wheels) for (const f of WHEEL) o[i++] = typeof w[f] === "number" ? w[f] : 0; }
+export function read(v, o, at) { let i = at; for (let k = 0; k < 3; k++) o[i++] = v.p[k]; for (let k = 0; k < 9; k++) o[i++] = v.m[k]; const G = v.gun || v.sight; o[i++] = G ? G.yaw : 0; o[i++] = G ? G.el : 0; o[i++] = v.fwdSpeed || 0; o[i++] = v.steer || 0; o[i++] = v.time || 0; for (const w of v.wheels) for (const f of WHEEL) o[i++] = typeof w[f] === "number" ? w[f] : 0; if (v.tool && v.tool.film) v.tool.film(o, at + N - ARM); }
 export function write(v, A, B, at, k, exact = false) {
   let i = at; const g = () => { const a = A[i], b = B[i]; i++; return a + (b - a) * k; }; for (let n = 0; n < 3; n++) v.p[n] = g(); const m = v.m; for (let n = 0; n < 9; n++) m[n] = g();
   if (!exact) { let l = 1 / (Math.hypot(m[3], m[4], m[5]) || 1); m[3] *= l; m[4] *= l; m[5] *= l; const d = m[0] * m[3] + m[1] * m[4] + m[2] * m[5]; m[0] -= d * m[3]; m[1] -= d * m[4]; m[2] -= d * m[5]; l = 1 / (Math.hypot(m[0], m[1], m[2]) || 1); m[0] *= l; m[1] *= l; m[2] *= l;
-  m[6] = m[1] * m[5] - m[2] * m[4]; m[7] = m[2] * m[3] - m[0] * m[5]; m[8] = m[0] * m[4] - m[1] * m[3]; } const G = v.gun || v.sight, yaw = g(), up = g(); if (G) { G.yaw = yaw; G.el = up; } v.fwdSpeed = g(); v.steer = g(); v.time = g(); for (const w of v.wheels) for (const f of WHEEL) { const x = g(); if (typeof w[f] === "number") w[f] = x; }
+  m[6] = m[1] * m[5] - m[2] * m[4]; m[7] = m[2] * m[3] - m[0] * m[5]; m[8] = m[0] * m[4] - m[1] * m[3]; } const G = v.gun || v.sight, yaw = g(), up = g(); if (G) { G.yaw = yaw; G.el = up; } v.fwdSpeed = g(); v.steer = g(); v.time = g(); for (const w of v.wheels) for (const f of WHEEL) { const x = g(); if (typeof w[f] === "number") w[f] = x; } if (v.tool && v.tool.unfilm) v.tool.unfilm(A, B, at + N - ARM, k);
 }
 
 export class Replay {
@@ -58,7 +59,7 @@ export class Replay {
   _pad() { let l = []; try { const P = this.g.input.pads; l = [...(P.source ? P.source() : navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { /* no controllers in this frame */ } const down = l.some(p => p.buttons.slice(0, 4).some(b => b.pressed)); if (this.armed === undefined) this.armed = !down; if (!down) this.armed = true; return down && this.armed && this.real > 0.3; }
   show() {
     const F = this.frames, t = Math.min(this.at, this.end); while (this.i + 1 < F.length && F[this.i + 1].t < t) this.i++; const a = F[this.i], b = F[Math.min(F.length - 1, this.i + 1)], k = b.t > a.t ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0, s = Math.max(1e-3, b.t - a.t);
-    this.cars.forEach((c, i) => { const v = c.veh; read(v, this.live, i * N); c._v = c._v || [0, 0, 0]; for (let n = 0; n < 3; n++) { c._v[n] = v.v[n]; } write(v, a.d, b.d, i * N, k); for (let n = 0; n < 3; n++) v.v[n] = b.t > a.t ? (b.d[i * N + n] - a.d[i * N + n]) / s : 0; }); this.out = true;
+    const d = Math.max(0, t - (this.was ?? t)); this.was = t; this.cars.forEach((c, i) => { const v = c.veh; read(v, this.live, i * N); c._v = c._v || [0, 0, 0]; for (let n = 0; n < 3; n++) { c._v[n] = v.v[n]; } write(v, a.d, b.d, i * N, k); for (let n = 0; n < 3; n++) v.v[n] = b.t > a.t ? (b.d[i * N + n] - a.d[i * N + n]) / s : 0; if (v.tool && v.tool.film) v.tool._pose(d); }); this.out = true;      // (the robot moves as he did)
   }
   back() { if (!this.out) return; this.out = false; this.cars.forEach((c, i) => { write(c.veh, this.live, this.live, i * N, 0, true); for (let n = 0; n < 3; n++) c.veh.v[n] = c._v[n]; }); }
   // Where it is seen from: beside the two, across the way the blow went, on the side with more room and nobody in front.
@@ -73,7 +74,7 @@ export class Replay {
   _screen(words) {
     const g = this.g, root = g.hud.root, b = this.box = el("div", "replay"); b.setAttribute("role", "status"); const t = el("div", "replay-say"); t.append(el("b", null, "Knockout replay"), el("span", null, words)); const k = el("button", "key key-small", "Skip"); k.type = "button"; b.append(el("i"), t, k, el("i")); b.addEventListener("pointerdown", e => { e.preventDefault(); this.skip = true; }); k.addEventListener("click", () => { this.skip = true; }); root.parentNode.append(b); root.classList.add("is-replay"); if (g.sound && g.sound.update) g.sound.update(g.veh, true);
   }
-  finish() { if (!this.on) return; this._metal(Infinity, true); this._close(); if (this.done) this.done(); }
+  finish() { this.was = undefined; if (!this.on) return; this._metal(Infinity, true); this._close(); if (this.done) this.done(); }
   _close() { this.on = false; this.back(); if (this.box) this.box.remove(); this.box = null; this.g.hud.root.classList.remove("is-replay"); this.o.hide(false); this.g._look = null; this.stop(); if (!this.g.paused && this.g.sound && this.g.sound.update) this.g.sound.update(this.g.veh, false); }
   dispose() { if (this.on) this._close(); this.stop(); }
 }

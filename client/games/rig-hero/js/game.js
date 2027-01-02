@@ -1215,7 +1215,7 @@ export class Game {
   _pilot(dt, inp) {
     { const C = this.veh.tracks, B = this.brawl && this.brawl.on; if (B && this.harm && this.harm.me) ceiling(this.veh, this.harm.me.dmg, true); else if (!this.derby && C.cap < 99) { C.cap = Infinity; this.veh.topOut = 0; } }      // (a demolition on the spot has the derby's ceiling)
     const v = this.veh, V = VIEWS[this.cam], { x, y } = inp.way, m = Math.hypot(x, y), hd = v.heading(), W = this.way || (this.way = { rel: 0, m: 0, up: 0 }), K = this.input.keys, on = c => K.has(c) ? 1 : 0;
-    const kx = on("ArrowRight") - on("ArrowLeft"), ky = on("ArrowDown") - on("ArrowUp"); W.k = kx || ky ? Math.min(1, (W.k || 0.25) + dt * 1.8) : 0; if (W.k && !this.paused) this._look_by(kx * 2 * W.k * dt, ky * 0.9 * W.k * dt);
+    const wheel = this.sight && this.sight.wheel, kx = wheel ? 0 : on("ArrowRight") - on("ArrowLeft"), ky = wheel ? 0 : on("ArrowDown") - on("ArrowUp"); W.k = kx || ky ? Math.min(1, (W.k || 0.25) + dt * 1.8) : 0; if (W.k && !this.paused) this._look_by(kx * 2 * W.k * dt, ky * 0.9 * W.k * dt);
     if (V.orbit && !V.yaw) { this.camYaw += this.orbit; this.orbit = 0; }
     const sight = V.orbit ? this.camYaw + this.orbit : hd + this.orbit * 0.6, way = sight + (V.orbit ? V.yaw : 0) + (W.rel = m > 0.02 ? Math.atan2(x, y) : 0), up = inp.climb || 0, k = Math.pow(m, 1.6); W.m = m; W.up = (W.up || 0) + Math.max(-dt * 3, Math.min(dt * 3, up - (W.up || 0))); if (!up) W.up = 0;
     inp.fly = { x: Math.sin(way) * k, z: -Math.cos(way) * k, up: W.up, face: V.yaw ? undefined : sight }; inp.drive = Math.max(m, Math.abs(up)) * (Math.cos(way - hd) < -0.2 ? -1 : 1);
@@ -1226,7 +1226,7 @@ export class Game {
   // when that is behind it. Standing, it turns on the spot once the view has gone further round than the cab does.
   _walk(dt, inp) {
     const v = this.veh, V = VIEWS[this.cam], { x, y } = inp.way, m = Math.hypot(x, y), hd = v.heading(), W = this.way || (this.way = { rel: 0, m: 0, astern: false, turning: false }), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), K = this.input.keys, on = c => K.has(c) ? 1 : 0;
-    const kx = on("ArrowRight") - on("ArrowLeft"), ky = on("ArrowDown") - on("ArrowUp"); W.k = kx || ky ? Math.min(1, (W.k || 0.25) + dt * 1.8) : 0; if (W.k && !this.paused) this._look_by(kx * 2 * W.k * dt, ky * 0.9 * W.k * dt);
+    const wheel = this.sight && this.sight.wheel, kx = wheel ? 0 : on("ArrowRight") - on("ArrowLeft"), ky = wheel ? 0 : on("ArrowDown") - on("ArrowUp"); W.k = kx || ky ? Math.min(1, (W.k || 0.25) + dt * 1.8) : 0; if (W.k && !this.paused) this._look_by(kx * 2 * W.k * dt, ky * 0.9 * W.k * dt);
     if (V.orbit && !V.yaw) { this.camYaw += this.orbit; this.orbit = 0; }      // (its view belongs to the world and not to its nose: set down anew, both start together again)
     const sight = V.orbit ? this.camYaw + this.orbit : hd, eye = sight + (V.orbit ? V.yaw : 0); let face; W.m = m;
     if (W.nose = this._nosed(dt)) {      // (an animal goes nose first: js/nose.js)
@@ -1455,6 +1455,8 @@ export class Game {
       }
       const ahead = 2.5 - (portrait ? 5 : 2) * Math.max(0, (Math.sin(pitch) - 0.6) / 0.4);
       lx = p[0] + Math.sin(yaw) * ahead; lz = p[2] - Math.cos(yaw) * ahead; ly = p[1] + (portrait ? -0.9 : 0.7); if (this.flies && V.orbit && this.cam !== 4) { ty += 2.4; ly += this.derby ? 1.8 : 3.6; }      // (over the rotor, and the helicopter low in the picture: it flies toward the middle of the view and shoots at it)
+      // The Coppersmith with a blade or his fists out: the view goes over his right shoulder, so that what he strikes at and the blade are beside him and not behind his back
+      const A = this.rig.bot && v.tool, arms = A && A.arsenal && A.weapon !== "cannon" && !this.lookBack ? 1 : 0, over = this.shoulder = snap ? arms : (this.shoulder || 0) + (arms - (this.shoulder || 0)) * Math.min(1, dt * 3); if (over > 0.01) { const k = over * near * (portrait ? 1.5 : 2.5), x = Math.cos(yaw) * k, z = Math.sin(yaw) * k; tx += x; tz += z; lx += x; lz += z; ty += over * near * 0.9; }
       // Weapons go where the view points, so with a wall behind them it goes on pointing where it did: the camera comes in over the roof, and looks the same way
       if (tight && near < 1) { ty = Math.max(ty, p[1] + this.rig.roof - v.cgH + Math.min(1.1, (1 - near) * 4)); lx += tx - wx; ly += ty - wy; lz += tz - wz; }
     }

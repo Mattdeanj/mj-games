@@ -1,6 +1,7 @@
 import { Filaments } from "./sling-fx.js";
 import { distance } from "./sling-sites.js";
 import { mates } from "./derby-core.js";
+import { shoved } from "./coppersmith-combat.js";
 const SNARE=20, WEB_KICK=21;
 // The demolition derby with other people: the two halves of a split screen, or friends in a room, or both (the owner,
 // 2026-12-28: "split screen and online derby play"). One way of working serves them all, because LocalNet, RoomNet (split.js)
@@ -22,7 +23,7 @@ import { DerbyDriver, DERBY_LEVELS, WILD, PARTS, WAIT_OF, rammed } from "./derby
 
 const HI = 1, RIVAL = 2, SETUP = 3, READY = 4, GO = 5, LOG = 6, STATUS = 7, RAM = 8, STRIKE = 9, ARM = 10, BOOM = 11, SHELL = 12, OVER = 13, WHERE = 14, KILL = 15, LEAD = 16, START = 17, BIKE = 18, SIDES_ARE = 19, HOOK = 22, FREE = 23, GAME = 25, BACK = 26, PATCH = 27, FELL = 28;      // (20 and 21 are taken above, 24 is free)
 const CRUSH = 0, PART = 1, TIRE = 2, WHEEL = 3, TRACK = 4, FAIL = 5, DEAD = 6;
-const KINDS = ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire", "smash", "crush", "thrown", "chin", "hydra", "fist", "rip", "toss", "punch", "bite", "tail", "stomp", "claw", "roll", "tusk", "wrist", "rope", "star", "kick", "maul", "scald"], SIDES = ["front", "rear", "left", "right", "top"], FAILS = ["radiator", "steering", "weapons", "heat"], ARMS = Object.keys(WAIT_OF);
+const KINDS = ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire", "smash", "crush", "thrown", "chin", "hydra", "fist", "rip", "toss", "punch", "bite", "tail", "stomp", "claw", "roll", "tusk", "wrist", "rope", "star", "kick", "maul", "scald", "axe", "blade", "broad", "energy", "bash", "hook", "wave", "quake"], SIDES = ["front", "rear", "left", "right", "top"], FAILS = ["radiator", "steering", "weapons", "heat"], ARMS = Object.keys(WAIT_OF);
 export const LEFT = "Left the derby", AWAY = "Lost connection";
 const ENDS = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated", "Counted out: no hits", LEFT, AWAY, "Legs gone", "Left the ring", "Dropped out", "Knocked out", "Off the edge", "Through the ice", "Melted down", "Drowned", "Beaten"], credit = i => i < 4 || i === 7 || i >= 10;      // (the first four and the last are somebody's doing, if anybody hurt it)
 const MOST = 380, GAP = 0.055, WHERE_HZ = 12, SEATS = 6;      // numbers in a message (the server takes 400), seconds between two, the computer's rigs a second, rigs in the pit
@@ -145,7 +146,7 @@ export class DerbyLink {
       case RAM: { const by = this.car(r[1]); if (!c || c.far || !by || H.done) break; const hit = { vn: r[2] / 100, into: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100), wide: (r[10] || 100) / 100 }, got = rammed(d.cars, c, by, hit, H.t); c.idle = by.idle = 0; if (c.drv) c.drv.bumped(hit.vn); if (got) { const q = c.veh.toWorld(...hit.at, [0, 0, 0]), h = { a: c, b: by, vn: hit.vn, da: got, db: 0, x: q[0], y: q[1], z: q[2], pals: mates(c, by) }; d._told("hit", h); H.hooks.met(h); } break; }
       case HOOK: { const a = this.car(r[0]), b = this.car(r[1]); if (this.built && a && b && !a.gone && !b.gone) H.hooks.hook(a, b, r.slice(2, 5).map(x => x / 100), r.slice(5, 8).map(x => x / 100), r[8] / 100, BUMPS[r[9]], BUMPS[r[10]]); break; }
       case FREE: { const a = this.car(r[0]), b = this.car(r[1]); if (this.built && a && b) H.hooks.freed(a, b, r[2]); break; }
-      case STRIKE: { const v = this.car(r[1]); if (v && !v.far && c) d.strike({ kind: KINDS[r[2]], by: c.veh, veh: v.veh, power: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100), told: true }); break; }
+      case STRIKE: { const v = this.car(r[1]); if (v && !v.far && c) { shoved(v.veh, KINDS[r[2]], r[3] / 100, r.slice(7, 10).map(x => x / 100)); d.strike({ kind: KINDS[r[2]], by: c.veh, veh: v.veh, power: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100), told: true }); } break; }
       case ARM: if (c && c.far && c.arm) c.arm.use(ARMS[r[1]]); else if (c && c.far && c.rig.ranger) { if (!c.man) c.burst = 2; } else if (c && c.far && c.rig.tracks && c.rig.tracks.rotor) { if (ARMS[r[1]] === "hydra") c.ripple = 2.2; else c.burst = 3; } else if (c && c.far && c.rig.beams) { if (ARMS[r[1]] === "rocket") this.g.guns().lob(c.veh); else c.burst = 3; } break;
       case BOOM: if (c && c.far && c.arm) { let best = null, far = 1e9; for (const m of c.arm.mines) { const e = Math.hypot(m.m.position.x - r[1] / 100, m.m.position.z - r[2] / 100); if (e < far) { far = e; best = m; } } if (best) { best.boom = true; } } break;
       case SHELL: if (c && c.far) this.g.guns().theirs(c.veh, [r[1] / 100, r[2] / 100, r[3] / 100]); break;
@@ -205,7 +206,7 @@ export class DerbyLink {
   shell(c, hit) { this.rec(SHELL, c.k, ...hit.map(i2)); }
   // Where the computer's rigs are.
   where() {
-    const n = [Math.round(performance.now())]; for (const c of this.d.cars) if (!c.far && !c.you && !c.gone) { const v = c.veh, G = v.gun; const K = v.tool && v.tool.tell(); n.push(c.k + 1e5 * (v.form ? v.form.to + (v.rig.bot ? 2 : 0) : 0), ...v.p.map(x => Math.round(x * 1000)), ...v.q.map(x => Math.round(x * 1e4)), ...v.v.map(i2), i2(v.steer), G ? Math.round(G.yaw * 1000) : K ? Math.round(K[0] * 1000) : 0, G ? v.rig.bot ? Math.round((G.el + 2) * 1000) + 4096 * K[1] : Math.round(G.el * 1000) : K ? v.rig.arm ? K[1] : Math.round(K[1] * 1000) : 0); }
+    const n = [Math.round(performance.now())]; for (const c of this.d.cars) if (!c.far && !c.you && !c.gone) { const v = c.veh, G = v.gun; const K = v.tool && v.tool.tell(); n.push(c.k + 1e5 * (v.form ? v.form.to + (v.rig.bot ? 2 : 0) : 0), ...v.p.map(x => Math.round(x * 1000)), ...v.q.map(x => Math.round(x * 1e4)), ...v.v.map(i2), v.rig.bot && K ? K[2] : i2(v.steer), G ? Math.round(G.yaw * 1000) : K ? Math.round(K[0] * 1000) : 0, G ? v.rig.bot ? Math.round((G.el + 2) * 1000) + 4096 * K[1] : Math.round(G.el * 1000) : K ? v.rig.arm ? K[1] : Math.round(K[1] * 1000) : 0); }
     if (n.length > 1) this.net.pit([this.leg, WHERE, n.length, ...n], true);
   }
 
@@ -238,7 +239,7 @@ export class DerbyLink {
     const now = performance.now() / 1000, t = r[0] / 1000;
     for (let i = 1; i + 14 <= r.length; i += 14) {
       const F = Math.floor(r[i] / 1e5), bot = F > 1, c = this.car(r[i] % 1e5); if (!c || !c.far || !c.r || c.man) continue; if (c.bench) { const H = this.d.heat; if (H.rules) H.rules.returned(c); else H.release(c); } const v = c.veh, w = c.rest || [0, 0, 0, 0], dt = Math.min(0.3, Math.max(0, t - (c.at || t))); c.at = t; const m = v.m, sp = -(r[i + 8] * m[6] + r[i + 9] * m[7] + r[i + 10] * m[8]) / 100; c.roll = ((c.roll || 0) + sp / v.r * dt) % 6283.185;
-      c.r.take([t, r[i + 1] / 1000, r[i + 2] / 1000, r[i + 3] / 1000, r[i + 4] / 1e4, r[i + 5] / 1e4, r[i + 6] / 1e4, r[i + 7] / 1e4, r[i + 8] / 100, r[i + 9] / 100, r[i + 10] / 100, r[i + 11] / 100, ...w, c.roll, c.roll, c.roll, c.roll, (c.pod || F & 1 ? 129 : 1) + (bot ? 256 : 0), 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, bot ? (r[i + 13] % 4096) / 1000 - 2 : r[i + 13] / 1000, 0, 0, 0, 0, ...(bot ? [0, 0, 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, Math.floor(r[i + 13] / 4096), 0] : v.tool ? [0, 0, 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, v.rig.arm ? r[i + 13] : r[i + 13] / 1000, 0] : [])], now);
+      c.r.take([t, r[i + 1] / 1000, r[i + 2] / 1000, r[i + 3] / 1000, r[i + 4] / 1e4, r[i + 5] / 1e4, r[i + 6] / 1e4, r[i + 7] / 1e4, r[i + 8] / 100, r[i + 9] / 100, r[i + 10] / 100, bot ? 0 : r[i + 11] / 100, ...w, c.roll, c.roll, c.roll, c.roll, (c.pod || F & 1 ? 129 : 1) + (bot ? 256 : 0), 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, bot ? (r[i + 13] % 4096) / 1000 - 2 : r[i + 13] / 1000, 0, 0, 0, 0, ...(bot ? [0, 0, 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, Math.floor(r[i + 13] / 4096), r[i + 11]] : v.tool ? [0, 0, 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, v.rig.arm ? r[i + 13] : r[i + 13] / 1000, 0] : [])], now);
     }
   }
 

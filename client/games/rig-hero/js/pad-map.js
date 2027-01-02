@@ -47,7 +47,7 @@ const RANGER = { brake: "Boost", handbrake: "Jump; again in the air, fly; held, 
 
 // { button: { id, name, gun: a weapon's number, run(), held: worked for as long as it is down, key(): the key on the screen it is the button for } }
 export function layout(g) {
-  const H = g.hud, act = H.act || {}, hand = byHand(g), now = [g.rig, g.sight, hand, g.veh.kit, g.gadgets && g.gadgets.keys, g.harm && g.harm.key, !!g.convoy, act, act.rearSteer, g.padJobs, g.pod, g.gear.size, g.heat, g.kid, !!(g.brawl && g.brawl.on), g.drag, !!(g.input && g.input.pads && g.input.pads.lever)], was = g._pads;
+  const H = g.hud, act = H.act || {}, hand = byHand(g), now = [g.rig, g.sight, hand, g.veh.kit, g.gadgets && g.gadgets.keys, g.harm && g.harm.key, !!g.convoy, act, act.rearSteer, g.padJobs, g.pod, g.gear.size, g.heat, g.cannon && g.cannon.arms, g.kid, !!(g.brawl && g.brawl.on), g.drag, !!(g.input && g.input.pads && g.input.pads.lever)], was = g._pads;
   if (was && now.every((q, i) => q === was.now[i])) return was.out;
   let moved = null; const out = {}; g._pads = { now, out }; if (g.kid) return out;      // (Kid controls have their own: js/gamepad.js)
   const K = g.veh.kit, open = vacant(g), put = (slot, job) => { out[slot] = job; open.delete(slot); }, el = id => () => act[id];
@@ -72,6 +72,7 @@ export function layout(g) {
     if (!g.sticks) { if (hand) { put("down", { id: "gear", name: "Gear down", own: true, run: () => H.shifter.by(-1) }); put("up", { id: "gear", name: "Gear up", own: true, run: () => H.shifter.by(1) }); }
       else { if (!out.down) { if (has4) put("down", { ...low, own: true }); else open.add("down"); } if (!out.up) { if (!walks) put("up", { ...psi, own: true }); else open.add("up"); } } } else for (const q of ["down", "up"]) if (!out[q]) open.add(q);
     if (g.gear.has("nitrous") && !g.rig.bot) add({ id: "nos", name: "Nitrous", run: () => g.useGear("nitrous"), key: () => H.nos }, ["special", ...SPARE], true);
+    if (g.cannon && g.cannon.arms) add({ id: "grab", name: "Grab, and throw", run: () => g.cannon.arms.grab() }, ["winch", "handbrake", ...PAD]);      // (the Coppersmith's: js/coppersmith-wheel.js)
     for (const j of g.padJobs || []) add({ ...j, key: typeof j.key === "function" ? j.key : () => j.key }, j.at);
     // the rig's own gadgets, in the order of their panel
     const armed = g.sight ? g.sight.list.map(w => w.id) : [], G = g.gadgets && g.gadgets.keys || {};

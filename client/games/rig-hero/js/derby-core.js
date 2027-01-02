@@ -62,6 +62,15 @@ export const WEAPONS = {
   rip: { name: "Torn off", dmg: 12, tire: 60, wait: 0, steel: true },
   toss: { name: "Thrown", dmg: 6, tire: 4, wait: 0, steel: true },
   punch: { name: "Fists", dmg: 12, tire: 16, wait: 0, steel: true },
+  // the Coppersmith's arsenal (js/coppersmith-weapons.js says what each blow is worth of these). The heavy ones and the hot ones count for more against armor.
+  axe: { name: "Thermal axe", dmg: 15, tire: 20, wait: 0, steel: true, pierce: 0.8 },
+  blade: { name: "Forearm blades", dmg: 8, tire: 18, wait: 0, steel: true, pierce: 1 },
+  broad: { name: "Broadsword", dmg: 21, tire: 22, wait: 0, steel: true, pierce: 0.74 },
+  energy: { name: "Energy sword", dmg: 13, tire: 16, wait: 0, steel: true, pierce: 0.95 },
+  bash: { name: "Shield", dmg: 9, tire: 8, wait: 0, steel: true },
+  hook: { name: "Hooks", dmg: 4, tire: 6, wait: 0, steel: true },
+  wave: { name: "Energy wave", dmg: 18, tire: 20, wait: 0, steel: true, pierce: 0.9 },
+  quake: { name: "Ground strike", dmg: 22, tire: 30, wait: 0, steel: true, pierce: 0.85 },
   // teeth, tails and feet (js/beasts.js): steel too, as far as the Weapons switch goes
   bite: { name: "Teeth", dmg: 30, tire: 34, wait: 0, steel: true, pierce: 0.55 },
   tail: { name: "Tail", dmg: 17, tire: 14, wait: 0, steel: true, pierce: 0.6 },
@@ -178,7 +187,7 @@ export class Damage {
   take(h, t = 0) {
     const his = thrower(h.by) || ((h.kind === "ram" || h.kind === "wall") && thrower(this)); if (his && his !== h.by) h = { ...h, by: his };
     if (h.kind === "rip" && !this.rig.beast) return this.rip(h, t); if (h.kind === "toss") { this.slung = h.by; this.flung = this.v.time + FLUNG; }
-    const v = this.v, shrug = h.pierce && this.shrug > 1 ? 1 + (this.shrug - 1) * h.pierce : this.shrug, d = h.dmg / shrug * (v.ram && (h.kind === "ram" || h.kind === "wall") && this.sideOf(h.dir, h.at) === "front" ? NOSE : 1) * (v.tool ? v.tool.guard(h.at, h.dir, h.kind) : 1) * (v.form && v.form.open || 1); if (!(d > 0) || this.bail || t < this.safe) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
+    const v = this.v, shrug = h.pierce && this.shrug > 1 ? 1 + (this.shrug - 1) * h.pierce : this.shrug, d = h.dmg / shrug * (v.ram && (h.kind === "ram" || h.kind === "wall") && this.sideOf(h.dir, h.at) === "front" ? NOSE : 1) * (v.tool ? v.tool.guard(h.at, h.dir, h.kind, h.dmg / shrug) : 1) * (v.form && v.form.open || 1); if (!(d > 0) || this.bail || t < this.safe) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
     if (this.rig.slinger) {
       // One health pool in the existing network health slot. A bumper and
       // the subsequent wall bounce count as one hit, even from a heavy rig.
@@ -465,13 +474,33 @@ export class DerbyDriver {
     const a = g || this.goal; T.aim = a ? [a.veh.p[0], a.veh.p[1], a.veh.p[2], a.veh] : null; if ((this.dip = (this.dip || 0) - dt) > 0 || !g || T.busy) return; this.dip = 0.3; if (this.r() > this.L.shoot) return;
     if (g.veh.mass < LIFTS && this.r() < 0.6) T.scoop(); else T.smash(); this.dip = 1.2 + (1 - this.L.shoot) * 3 + this.r() * 1.2;
   }
-  // The Coppersmith's fists: a throw once it has somebody over its head, else a punch or a grab at whoever is in reach.
-  _box(dt, T) { if (T.mode === "hold") { if (T.t > 0.9 + 1.4 * (1 - this.L.shoot)) T.scoop(); return; } if ((this.dip = (this.dip || 0) - dt) > 0 || T.busy) return; const q = T.within; if (!q) { this.dip = 0.12; return; } this.dip = 0.25 + (1 - this.L.shoot) * 2 + this.r() * 0.5; if (q.o.mass < 20000 && this.r() < 0.3) T.scoop(); else T.punch(); }
+  // The Coppersmith: which of his weapons, and what to do with it (js/coppersmith-combat.js). From far off the cannon, a wave of the energy sword, or the hooks for somebody
+  // light enough to be pulled in; up close the heavy blades for a heavy rig, wide sweeps for a crowd, the quick ones and his bare hands for the rest. An easy one changes seldom,
+  // has no eye for a charge and hardly ever guards; a hard one does all of it.
+  _box(dt, T) {
+    const v = T.v, L = this.L, g = this.goal && !this.goal.dmg.dead && !this.goal.gone ? this.goal.veh : null; if (T.key.a && (this.hold = (this.hold || 0) - dt) <= 0) T.lift("a"); T.lift("b");
+    if (T.mode === "hold") { T.key.g = false; if (T.t > 0.9 + 1.4 * (1 - L.shoot)) T.scoop(); return; } this.armT = (this.armT || 0) - dt; this.up = (this.up || 0) - dt; T.key.g = this.up > 0; if ((this.dip = (this.dip || 0) - dt) > 0) return;
+    if (!g || v.form && v.form.k !== v.form.to) { this.dip = 0.3; return; } const q = T._gap(g), heavy = g.mass > 9000, near = T._pick(T.weapon === "hooks" ? 4 : T.reach + 0.9, 1.5), dx = v.p[0] - g.p[0], dz = v.p[2] - g.p[2], l = Math.hypot(dx, dz) || 1, comes = (g.v[0] * dx + g.v[2] * dz) / l, aimed = g.gun && !(g.gun.load > 0.4) && -(g.m[6] * dx + g.m[8] * dz) / l > 0.9;
+    if (T.mode === "rest" && !(this.up > 0) && T.canGuard && !(T.over > 0) && (comes > 6 && q.d < 11 || aimed && q.d < 30 && q.d > 7 || this.sinceHit < 0.5) && this.r() < 0.05 + 0.3 * L.shoot * L.shoot) { this.up = 0.8 + this.r() * 0.8; this.dip = 0.35; return; }
+    if (this.armT <= 0 && T.mode === "rest") { const w = this._arms(T, g, q.d, heavy, T.crowd); this.armT = w !== T.weapon ? 3 + (1 - L.shoot) * 8 + this.r() * 3 : 0.8; if (w !== T.weapon) { T.pick(w); this.dip = 0.4; return; } }
+    if (T.weapon === "hooks" && T.mode === "hook") { this.dip = 0.1; if (T.line && T.line.st === "on" && T.line.t > 0.5 && g.mass > 4000 && this.r() < 0.06) T.press("b"); return; }
+    if (T.weapon === "hooks" && T.mode === "rest" && q.d > 5 && q.d < 20 && Math.abs(q.a - T._way()) < 0.35) { T.press("a"); this.hold = 0; this.armT = 1.5; this.dip = 0.6; return; }
+    if (T.weapon === "energy" && q.d > 6 && q.d < 24 && !(T.cool.wave > 0) && T.mode === "rest" && Math.abs(q.a - T._way()) < 0.25) { T.press("b"); this.dip = 0.8 + (1 - L.shoot) * 2; return; }
+    if (!near) { this.dip = 0.12; return; } if (T.mode === "swing") { T.press("a"); this.hold = 0.05; this.dip = 0.18 + (1 - L.shoot) * 0.25; if (this.r() < 0.12 + (1 - L.shoot) * 0.3) this.dip = 0.8; return; } if (T.busy) { this.dip = 0.1; return; }
+    const o = near.o, can = T.within && T.within.o.mass < 20000, mad = this.r(); if (can && (T.weapon === "fists" || T.weapon === "hooks" || T.weapon === "shield") && mad < 0.4) T.scoop(); else if (T.weapon === "cannon") T.punch(); else if (T.weapon === "blades" && T.crowd > 2 && mad < 0.6) T.press("b"); else if (T.weapon === "axe" && o.mass > 9000 && mad < 0.35) T.press("b"); else { T.press("a"); this.hold = (T.weapon === "broad" || T.weapon === "energy") && Math.hypot(o.v[0], o.v[2]) < 3 && mad < 0.35 * L.shoot ? 0.7 + this.r() * 1.3 : 0.05; }
+    this.dip = 0.2 + (1 - L.shoot) * 1.6 + this.r() * 0.35;
+  }
+  // The weapon for what there is in front of him. d: how far, heavy: a big one, n: how many are round him.
+  _arms(T, g, d, heavy, n) {
+    const one = (...w) => w[Math.floor(this.r() * w.length) % w.length], gun = T.v.gun && !(T.v.gun.load > 0.5); if (this.r() > 0.25 + 0.75 * this.L.shoot) return T.weapon;
+    if (d > 14) return gun ? "cannon" : T.weapon === "cannon" ? one("energy", "blades", "broad", "axe") : T.weapon; if (d > 7) return !heavy && !(T.cool.hooks > 0) && this.r() < 0.4 ? "hooks" : T.cool.wave > 0 || this.r() < 0.5 ? T.weapon === "cannon" ? one("blades", "broad", "axe", "fists") : T.weapon : "energy";
+    if (n > 2) return one("axe", "broad", "blades"); if (heavy) return one("axe", "broad", "energy"); return T.weapon === "cannon" || T.weapon === "hooks" || this.r() < 0.35 ? one("blades", "fists", "axe", "shield", "broad") : T.weapon;
+  }
   // On two feet: up to whoever it is after, no closer than an arm, facing them; a little to one side and the other so that it is not an easy thing to drive at.
   // P: somewhere to go instead of somebody (js/derby-games.js). Round what stands in the way, and no step into a hole, lava, deep water or over an edge.
   _spar(dt, me, g, all, P, pit) {
     const v = me.veh, T = g.veh, L = this.L; this.blind = !P && hidden(v.world, v.p[0], v.p[2], T.p[0], T.p[2], v); const S = P ? [P.x, P.z] : this._saw(g), lead = P ? 0 : L.lead * 0.5, Y = pit.yard, tx = S[0] + T.v[0] * lead, tz = S[1] + T.v[2] * lead, turn = Y ? Y.round(v.p[0], v.p[2], tx, tz, v.rig.w / 2, pit) : null, dx = (turn ? turn[0] : tx) - v.p[0], dz = (turn ? turn[1] : tz) - v.p[2], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, hold = v.tool && v.tool.mode === "hold";
-    if (this.t > (this.turnAt || 0)) { this.round = this.r() < 0.5 ? -1 : 1; this.turnAt = this.t + 1.5 + this.r() * 2.5; } const f = turn ? 1 : P ? clamp(d * 0.45, 0, 1) : clamp((d - (hold ? 9 : 3.3)) * 0.45, -0.5, 1), s = d < 9 && !P && !turn ? this.round * 0.35 : 0, k = Math.min(1, L.gas + 0.1); let x = (ux * f - uz * s) * k, z = (uz * f + ux * s) * k;
+    if (this.t > (this.turnAt || 0)) { this.round = this.r() < 0.5 ? -1 : 1; this.turnAt = this.t + 1.5 + this.r() * 2.5; } const f = turn ? 1 : P ? clamp(d * 0.45, 0, 1) : clamp((d - (hold ? 9 : v.tool && v.tool.arsenal && v.tool.weapon !== "hooks" ? clamp(v.tool.reach * 0.7 + 0.8, 3.3, 5) : 3.3)) * 0.45, -0.5, 1), s = d < 9 && !P && !turn ? this.round * 0.35 : 0, k = Math.min(1, L.gas + 0.1); let x = (ux * f - uz * s) * k, z = (uz * f + ux * s) * k;
     if (Y) { const at = (a, b) => Y.shun(v.p[0] + a, v.p[2] + b), here = at(0, 0), sp = 3 + Math.hypot(v.v[0], v.v[2]) * 0.6, l = Math.hypot(x, z); if (here > -1.5 || l > 0.05 && at(x / l * sp, z / l * sp) > -1) { let low = Infinity; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, c = Math.cos(a), e = Math.sin(a), q = Math.max(at(c * 2, e * 2), at(c * 4, e * 4), pit.out(v.p[0] + c * 4, v.p[2] + e * 4)) * (here > -1.5 ? 1 : 0.3) - (c * ux + e * uz) * 1.2; if (q < low) { low = q; x = c * k; z = e * k; } } } }
     return { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false, go: { x, z, face: Math.atan2(dx, -dz) + this.err * 0.5 } };
   }

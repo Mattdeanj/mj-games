@@ -19,6 +19,7 @@
 // shoulder, and on its right the launcher (js/grenade.js), which bursts as the Tumbler's rocket does and has its wait.
 // Online, the turret, the number of rounds and where the last one goes travel with the rig's position (js/remote.js): each game
 // flies the shell itself, and pushes only its own rig.
+import { Arms } from "./coppersmith-wheel.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { SURFACES } from "./surfaces.js";
 import { Crosshair } from "./crosshair.js";
@@ -163,11 +164,7 @@ export class Cannon {
   // ---------------------------------------------------------------- the driver's side: the keys and the two marks on the view (js/crosshair.js)
   _ui() {
     const g = this.g, G = () => g.veh.gun, B = g.rig.beams, fly = chinned(g.veh), T = () => g.veh.tool;
-    this.sight = new Crosshair(g, g.rig.bot ? [
-      { id: "shell", name: "Cannon", title: "Fire the cannon on the right arm", press: () => this.press(), state: () => { const w = G() ? G().load : 0; return { wait: w > 0, text: w > 0 ? Math.ceil(w) + "s" : "ready", fill: 1 - w / this.wait }; } },
-      { id: "punch", name: "Punch", title: "Punch whoever is in front", press: () => this._fist("punch"), state: () => ({}) },
-      { id: "grab", name: "Grab", title: "Pick up a rig in reach, and then throw it", press: () => this._fist("scoop"), state: () => { const t = T(), on = t && t.mode === "hold", near = t && !t.busy && this.reach; return { name: on ? "Throw" : "Grab", text: on ? "holding" : near ? "in reach" : "no one", wait: !on && !near, fill: on ? Math.max(0, 1 - t.t / 5) : 1 }; } },
-    ] : fly ? [
+    this.sight = new Crosshair(g, g.rig.bot ? (this.arms = new Arms(g, this)).list() : fly ? [
       { id: "hydra", name: "Rockets", mag: true, title: "Fire rockets, two at a time, for as long as it is held", press: () => this.ripple(), state: () => counter(g.veh, "hydra") },
       { id: "chin", name: "Chin gun", mag: true, title: "Fire the 30 mm gun under the nose, for as long as it is held", press: () => this.rattle(), state: () => counter(g.veh, "chin") },
     ] : [
@@ -175,11 +172,10 @@ export class Cannon {
       { id: this.light2.id, name: B ? "Lasers" : "Guns", mag: true, title: B ? "Fire the twin green lasers, for as long as it is held" : "Fire the machine gun beside the cannon, for as long as it is held", press: () => this.rattle(), state: () => counter(g.veh, this.light2.mag) },
       ...(B ? [{ id: "rocket", name: "Grenade", title: "Fire the grenade launcher", press: () => this.toss(), state: () => this._tossed() }] : []),
     ]);
-    this.key = this.sight.list[0].key; this.want = this.sight.want; this.lay = this.sight.lay;
+    if (this.arms) this.sight.more = c => this.arms.code(c); this.key = this.sight.list[0].key; this.want = this.sight.want; this.lay = this.sight.lay;
   }
   // The Coppersmith stands up or folds down (js/coppersmith.js): with the arms come their keys.
-  form(bot) { this.mg.left = 0; if (bot && !this.sight) this._ui(); else if (!bot && this.sight) { this.sight.dispose(); this.sight = null; } }
-  _fist(what) { const g = this.g, t = g.veh.tool; if (!t || g.paused || g.done || g.busy > 0 || g.veh.form && g.veh.form.k !== g.veh.form.to) return; const D = (g.derby || g.harm || {}).me; if (D && D.dmg && D.dmg.dead || g.derby && g.derby.state !== "run") return; if (!t[what]() && t.wait > 0.3) g.sound.click(); }
+  form(bot) { this.mg.left = 0; if (bot && !this.sight) this._ui(); else if (!bot && this.sight) { if (this.arms) this.arms.dispose(); this.arms = null; this.sight.dispose(); this.sight = null; } }
   // In the middle of the change, or with both hands full: it cannot shoot.
   _busy(v) { return !!(v.form && v.form.k !== v.form.to || v.tool && v.tool.handsFull); }
   // The machine gun: for as long as its key is held, until its magazine is empty.
@@ -508,7 +504,7 @@ export class Cannon {
   // ---------------------------------------------------------------- once a frame, before the rigs are drawn
   update(dt) {
     const g = this.g, v = g.veh; if (g.sight) g.sight.update();
-    if (this.mine) { if (!g.done) v.gun.aim = this.look(g.camera); train(v, dt); if (v.tool) this.reach = v.tool.within; } this._streams(dt);
+    if (this.mine) { if (!g.done) v.gun.aim = this.look(g.camera); train(v, dt); if (v.tool) this.reach = v.tool.within; if (this.arms) this.arms.step(dt, this.sight.list); } this._streams(dt);
     if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.shot) { this.theirs(r.veh, r.shot); r.shot = null; }
     // a friend's rocket: launched when they say so, and gone where they say it burst
     if (g.net && !g.derby) for (const r of g.remotes.values()) if (r && r.veh) { if (!r.seen) continue; const up = (r.firing / LAUNCH | 0) % 4; if (r.upOf !== r.veh) { r.upOf = r.veh; r.up = up; } if (up !== r.up && r.rig.beams) this.lob(r.veh, r.veh.gun.thrown); else if (up !== r.up) { const T = pointed(r.veh), a = spot(r.veh, 0, 0.75, r.veh.noseZ - 0.2), d = T.map((q, i) => q - a[i]), L = Math.hypot(...d) || 1; this.sent.push({ by: r, r: new Rocket(g.scene, g.parts, a, d.map(q => q / L), leaves(r.veh.fwdSpeed || 0)) }); } r.up = up; if (r.blast && r.blast.size > 0.6) { const i = this.sent.findIndex(q => q.by === r); if (i >= 0) this.sent.splice(i, 1)[0].r.end(); } }
@@ -529,9 +525,9 @@ export class Cannon {
     if (this.light && this.light.intensity) { this.light.intensity *= Math.exp(-dt * 16); if (this.light.intensity < 1) this.light.intensity = 0; }
   }
   // the keys and the marks on the view, after the camera has moved
-  draw() { if (!this.sight) return; const g = this.g, G = g.veh.gun, on = this.mine && !g.done; this.sight.draw(on ? G.aim : null, on ? lies(g.veh) : null, { on, wait: on && G.load > 0 }); }
+  draw() { if (!this.sight) return; const g = this.g, G = g.veh.gun, on = this.mine && !g.done; this.sight.draw(on ? G.aim : null, on && !(g.veh.tool && g.veh.tool.weapon !== "cannon") ? lies(g.veh) : null, { on, wait: on && G.load > 0 }); }
   _unbeam(b) { this.g.scene.remove(b.m); for (const q of b.m.children) q.material.dispose(); }
   // Put down somewhere else, or a new rig: nothing in the air, the gun straight ahead.
   clear() { for (const f of this.sparks) { f.t = 0; f.m.visible = f.o.visible = false; } for (const s of this.shells) this.g.scene.remove(s.m); this.shells.length = 0; for (const n of this.nades) n.end(); this.nades.length = 0; for (const b of this.beams) this._unbeam(b); this.beams.length = 0; for (const q of this.tracers) this.g.scene.remove(q.m); this.tracers.length = 0; this.mg.left = 0; for (const q of this.sent) q.r.end(); this.sent.length = 0; }
-  dispose() { this.clear(); for (const f of this.sparks) { for (const m of [f.m, f.o]) { this.g.scene.remove(m); m.material.dispose(); } } for (const t of [...this.stars.flat(), ...this.halos]) t.dispose(); for (const m of this.craters) { this.g.scene.remove(m); m.geometry.dispose(); } for (const k in this.geo) this.geo[k].dispose(); for (const k in this.mat) this.mat[k].dispose(); this.scorch.dispose(); for (const t of this.fires) t.dispose(); if (this.sight) this.sight.dispose(); }
+  dispose() { this.clear(); for (const f of this.sparks) { for (const m of [f.m, f.o]) { this.g.scene.remove(m); m.material.dispose(); } } for (const t of [...this.stars.flat(), ...this.halos]) t.dispose(); for (const m of this.craters) { this.g.scene.remove(m); m.geometry.dispose(); } for (const k in this.geo) this.geo[k].dispose(); for (const k in this.mat) this.mat[k].dispose(); this.scorch.dispose(); for (const t of this.fires) t.dispose(); if (this.arms) this.arms.dispose(); if (this.sight) this.sight.dispose(); }
 }

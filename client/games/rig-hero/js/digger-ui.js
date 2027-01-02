@@ -7,6 +7,7 @@
 // It also does what a bucket does to the other rigs, whoever works it, and the dust, the sound and the plants where the ground was opened.
 import { Crosshair } from "./crosshair.js";
 import { carried, thrown, blow, struck, ARM } from "./diggers.js";
+import { Armory } from "./coppersmith-weapon-fx.js";
 import { EarthLink } from "./earth-link.js";
 import { DIRT, SAND, SNOW } from "./surfaces.js";
 
@@ -58,10 +59,16 @@ export class Digs {
   step(dt) {
     const g = this.g; if (g.net) g.veh.no = +String(g.net.you).replace(/\D/g, "") || 0;
     for (const v of this._all()) { const T = v.tool; if (T.kind !== "arm") continue;
-      if (T.far) { const o = T.state && this._mine(T.no); if (o && T.state === 1) { carried(o, T.hang(o), dt); if (o === g.veh) this._say("held", T.fists ? "It has you!" : "Caught in the bucket!"); } while (T.events.length) { const E = T.events.shift(), q = E.e === "tossed" && this._mine(E.no); if (q) { thrown(q, T.fling(q)); g.sound.thump(6); } } continue; }
+      if (T.arsenal && !T.clear) { T.clear = (a, b) => this._clear(a, b); T.mine = o => this._ours(o); T.whose = no => this._whose(no); }
+      if (T.far) { const o = T.state && this._mine(T.no); if (o && T.state === 3 && T.arsenal) { T._tug(o, dt); if (o === g.veh) this._say("hooked", "You are on its hooks! Pull away."); } if (o && T.state === 1) { carried(o, T.hang(o), dt); if (o === g.veh) this._say("held", T.fists ? "It has you!" : "Caught in the bucket!"); } while (T.events.length) { const E = T.events.shift(), q = E.e === "tossed" && this._mine(E.no); if (q) { thrown(q, T.fling(q)); g.sound.thump(6); } if (T.arsenal) this.armory.on(v, E); } continue; }
       if (!T.near && !T.far) T.near = () => this._others(v);
       if (T.mode === "hold" && T.prey && this._ours(T.prey)) carried(T.prey, T.hang(T.prey), dt); while (T.events.length) this._happened(v, T.events.shift()); }
   }
+  // The rig with that number, whoever moves it.
+  _whose(no) { const g = this.g; if (!no) return null; for (const v of g._rigs()) if (v.no === no) return v; for (const r of g.remotes ? g.remotes.values() : []) if (r && r.veh && (r.veh.no || +String(r.id).replace(/\D/g, "")) === no) return r.veh; return null; }
+  get armory() { return this._armory || (this._armory = new Armory(this.g)); }
+  // Is there nothing solid between two points? (a city's walls, and what stands in an arena)
+  _clear(a, b) { const g = this.g, Y = g.derby && g.derby.yard; return !(g.city && g.city.sight(a[0], a[2], b[0], b[2], Math.max(a[1], b[1])) < 1) && !(Y && Y.blocked(a, b)); }
   // The rig with that number, if this game is the one that moves it.
   _mine(no) { const g = this.g; if (!no) return null; if (g.veh.no === no) return g.veh; const c = g.derby && (g.derby.cars || []).find(c => c.veh.no === no && !c.far); return c ? c.veh : null; }
   _all() { const g = this.g, l = []; for (const v of g._rigs()) if (v.tool && v.tool.kind !== "beast") l.push(v); return l; }
@@ -70,7 +77,7 @@ export class Digs {
   _say(k, text) { const g = this.g; if (this.t - (this.said[k] || -99) < 6) return; this.said[k] = this.t; g.hud.say(text, 3); }
   _happened(v, E) {
     const g = this.g, me = v === g.veh, s = g.sound, o = E.veh, q = E.p || v.tool.teeth, d = Math.hypot(q[0] - g.veh.p[0], q[2] - g.veh.p[2]), near = 1 / (1 + d / 25), shake = k => { if (me || o === g.veh) { g.feel.tap(k, true); if (g.input.pads) g.input.pads.pulse(k, 200); } };
-    const B = blow(v, E); const H = g.heist ? g.heist.sling : g; if (B && H.strike) H.strike(B); if (B && me && g.hunted) g.hunted.strike(B); if (o && this._ours(o)) struck(v, E);
+    const B = blow(v, E); const H = g.heist ? g.heist.sling : g; if (B && H.strike) H.strike(B); if (B && me && g.hunted) g.hunted.strike(B); if (o && this._ours(o)) struck(v, E); if (v.tool.arsenal) this.armory.on(v, E);
     switch (E.e) {
       case "nodig": if (me) this._say("nodig", g.derby || g.arena ? "No digging in the arena. Grab or smash instead." : "The ground can't be dug here."); break;
       case "rock": s.clunk(); shake(0.4); break;
@@ -79,7 +86,6 @@ export class Digs {
       case "crush": if (E.heavy && me) this._say("heavy", "Too heavy to lift."); s.clunk(); s.thump(7 * near); shake(0.9); break;
       case "grab": s.clunk(); shake(0.6); if (o === g.veh) this._say("held", v.tool.fists ? "It has you!" : "Caught in the bucket!"); break;
       case "missed": if (me) this._say("miss", v.tool.fists ? "Nobody in reach." : "It got away."); break;
-      case "punch": s.clunk(); s.thump(8 * near); shake(0.95); for (let i = 0; i < 16; i++) { const a = R() * 6.283, k = 2 + R() * 6; g.parts.emit(q[0], q[1], q[2], Math.cos(a) * k + E.dir[0] * 3, R() * 4, Math.sin(a) * k + E.dir[2] * 3, 1, 0.75, 0.35, 1, 0.045 + R() * 0.04, 0.25 + R() * 0.35, 9.8, 0.4); } break;
       case "slip": if (me) this._say("slip", v.tool.fists ? "It slipped out of your hands." : "It slipped out of the bucket."); break;
       case "throw": s.thump(6 * near); shake(0.8); break;
     }
@@ -93,7 +99,7 @@ export class Digs {
   get colour() { if (this._c) return this._c; const w = this.g.world, k = w.meta.dunes || w.meta.biome === "slickrock" ? SAND : w.meta.biome === "polar" ? SNOW : DIRT, c = this.g.view.pal.cls[k], f = k === DIRT ? 0.66 : 0.95; return this._c = [c[0] * f, c[1] * f, c[2] * f]; }
   // After the physics, once a frame.
   after(dt) {
-    const g = this.g, w = g.world, W = w.works; let roar = 0;
+    const g = this.g, w = g.world, W = w.works; let roar = 0; for (const v of this._all()) if (v.tool.arsenal) { if (v.tool.far) v.tool.show(dt); this.armory; } if (this._armory) this._armory.tick(dt);
     for (const v of this._all()) {
       const T = v.tool, near = 1 / (1 + Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]) / 25), act = Math.max(T.cutting * (T.kind === "blade" ? Math.min(1, 0.35 + Math.abs(v.fwdSpeed) * 0.35) : 1), T.shed * 0.6); roar = Math.max(roar, act * near); if (act < 0.05 || near < 0.2) continue;
       const m = v.m, n = act * dt * 60; if (T.kind === "blade") { if (R() < n * 0.8) { const a = (R() - 0.5) * T.w, y = T.at - v.cgH + 0.25 + T.load * 0.08, z = T.z - 0.6; this._burst([v.p[0] + m[0] * a + m[3] * y + m[6] * z, v.p[1] + m[1] * a + m[4] * y + m[7] * z, v.p[2] + m[2] * a + m[5] * y + m[8] * z], 2, 1.6, v.v[0], v.v[2]); } } else if (R() < n * 0.8) this._burst(T.teeth, 3, T.shed > T.cutting ? 0.8 : 2.2);
@@ -120,5 +126,5 @@ export class Digs {
     return P ? "Left stick drives any way you push it, right stick aims the arm. " + L("gas") + " digs or grabs, " + L("brake") + " dumps, " + L("down") + " smashes." : keys ? "W A S D drives, any direction. The arrow keys or a drag aim the arm. F digs, dumps and grabs, R smashes." : "Left stick drives any way you push it. The right one aims the arm, or drag the screen. Dig scoops, then dumps.";
   }
   // A place it was set down at, or a new start: nothing in the bucket.
-  dispose() { if (this.link) this.link.dispose(); if (this.n) { try { this.n.o.stop(); } catch (e) { /* never started */ } this.n.a.disconnect(); this.n = null; } if (this.sight) this.sight.dispose(); this.sight = null; }
+  dispose() { if (this._armory) this._armory.dispose(); this._armory = null; if (this.link) this.link.dispose(); if (this.n) { try { this.n.o.stop(); } catch (e) { /* never started */ } this.n.a.disconnect(); this.n = null; } if (this.sight) this.sight.dispose(); this.sight = null; }
 }
