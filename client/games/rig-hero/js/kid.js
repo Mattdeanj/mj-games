@@ -78,6 +78,7 @@ export class KidHelp {
   _wet(dt, inp) {
     const v = this.v, w = this.w, x = v.p[0], z = v.p[2]; this.deep = w.waterDepth(x, z, w.height(x, z)); this.wl = this.deep > 0 ? w.wl : -1e9;
     this.wetT = Math.abs(inp.steer) > 0.1 || inp.drive > 0.1 ? WET_ASK : this.wetT - dt; this.wade = this.wetT > 0 || this.deep > 0.7 || !!this.wade && this.deep > 0.1; v.engineWater = 0;      // (no engine drowns under a child)
+    if (Math.hypot(x - this.lx, z - this.lz) > 12) this.shore.length = 0; this.lx = x; this.lz = z;      // (set down somewhere else: the bank behind it is not that one any more)
     const S = this.shore, l = S[S.length - 1]; if (this.deep < 0.05 && !(v.wade > 0.05) && v.upY > 0.8 && !v.man && (!l || Math.hypot(l[0] - x, l[1] - z) > 3) && Math.abs(v.p[1] - v.cgH - w.height(x, z)) < 0.6) { S.push([x, z]); if (S.length > 4) S.shift(); }
   }
   // What cannot swim is held up at about its belt, driven along the way it points and turned by the wheel: wheels do neither once they are off the bottom.
