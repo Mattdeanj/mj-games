@@ -35,7 +35,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");
 const RADAR = 150;      // m from the middle of the radar to its edge
 // what each kind of hit from a weapon is worth, in hundredths of a patrol car (js/heist-core.js: struck)
-const ROUND = { wrist: 9, mini: 0.7, gun: 1.6, cannon: 24, laser: 16, slash: 12, fire: 3, smash: 60, crush: 50, thrown: 40 };
+const ROUND = { wrist: 9, mini: 0.7, gun: 3.5, cannon: 24, laser: 16, slash: 12, fire: 3, smash: 60, crush: 50, thrown: 40 };
 // A blow struck by hand, tooth or claw is worth what it is in a demolition, 1.8 times over (WEAPONS, js/derby-core.js).
 
 // where the detective is waiting

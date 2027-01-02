@@ -6249,6 +6249,8 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
   - Online: numbers 38 to 40 of a report are which guns fire and where a car's weapons point. Check: `tests/aim.mjs`.
   - **Damage of the DB5's miniguns and the cannons** (owner, 2027-01-02: "the machine gun also seems to hardly do any damage", "the tumbler also seems too weak with its cannons"). Every round on target, five seconds of miniguns in
     the tail of a Jeep took 4 of its 100, of cannons 7. Both are about two and a half times that now, and get through armor better (`pierce`). `node tests/gun-power.mjs` prints how long each gun takes to put a rig out.
+    The Batpod's .50s and the tank's machine gun, one kind of round (`gun`), followed the same night ("raise those too"): 81 s of fire to put a Jeep out from behind with the Batpod's, now under 20.
+    The tank's fires two thirds as many rounds. The computer's tanks use only their cannon, so this is for a tank somebody drives.
     The walker's lasers fire the cannons' round and were left as they were (`LASER`, `js/mags.js`). Rounds now count as far as they are drawn (`FAR`, 350 m): past 70 m they sparked and did nothing.
     Heists and Hunted have numbers of their own for a round (`ROUND` in `js/heist.js`, `shot` in `js/hunted.js`): the cannon's are doubled there, the miniguns' already stopped a police car in a second.
 - **For a game mode.** `game.guns().fire(veh, model, point)` fires any rig's gun, each with its own time to load; set `veh.gun.aim` and call
