@@ -209,7 +209,7 @@ export class City {
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
     world.walkY = (x, z) => this.walkY(x, z);
     const Own = { k22: NewYork, k24: Paris, k25: London }[world.meta.id]; if (Own) Own.ready(data);      // what one city has and no other
-    const plan = grow(data, world, this.low); this.edge = plan.edge; this.shut = plan.shut;      // where the town ends (js/city-edge.js)
+    const plan = grow(data, world, this.low); this.edge = plan.edge; this.shut = plan.shut; this.lined = plan.lined;      // where the town ends (js/city-edge.js)
     if (this.high || ((data.made || data.skyline) && !this.low)) this.detail = new Streets(this, sky);      // (Los Angeles and New York have its fronts and street furniture on Medium too)
     this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide(); if (data.made) this.made = new LosAngeles(this, Line);      // a town with a file of its own for what only it has
     if (this.detail) { this.detail.furnish(Line); this.detail.seal(); this.people = new Pedestrians(this); }
@@ -376,6 +376,7 @@ export class City {
     const kerb = new THREE.MeshStandardMaterial({ color: brick ? 0xa9a7a2 : 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
     // London and Paris: the kerb is a line of pale granite, seen from above as well as from the street
     const stone = !!(this.detail && (this.data.rows || this.data.town === "london")), EDGE = 0.3; if (stone) { kerb.color.setRGB(0.40, 0.395, 0.375); kerb.polygonOffset = true; kerb.polygonOffsetFactor = -5; kerb.polygonOffsetUnits = -6; kerb.onBeforeCompile = graniteKerb; }
+    this.pave = [mat, kerb, brick ? 1.05 : 3];      // (the streets past the edge have the same: js/city-edge.js)
     // (a made town's pavement comes in slabs: where two of them meet there is no kerb)
     const met = new Set(); if (this.data.made || this.data.slabs || this.data.rows) for (const w of this.data.walks) for (let o = w.o, i = 0, n = o.length; i < n; i += 2) met.add(o[i] + "," + o[i + 1] + "," + o[(i + 2) % n] + "," + o[(i + 3) % n]);
     const chunks = new Map(), bucket = (x, z) => { const k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = chunks.get(k); if (!c) chunks.set(k, c = { p: [], u: [], kp: [] }); return c; };
@@ -624,12 +625,12 @@ export class City {
     const Y = this.Y, o = {}, cars = [], near = this.data.left ? -1 : 1, full = this.data.left ? 0.3 : 0.42;      // (London: on the left, and fewer)
     // mostly white, black, gray and silver, as streets are; a red, a blue, a green or a sand one now and then
     const PAINT = [[0.72, 0.72, 0.71], [0.4, 0.42, 0.44], [0.025, 0.025, 0.028], [0.13, 0.14, 0.155], [0.7, 0.71, 0.72], [0.34, 0.03, 0.03], [0.045, 0.045, 0.05], [0.24, 0.25, 0.265], [0.03, 0.07, 0.17], [0.55, 0.56, 0.57], [0.08, 0.085, 0.095], [0.36, 0.33, 0.27], [0.74, 0.73, 0.69], [0.045, 0.1, 0.085], [0.18, 0.24, 0.31]];
-    for (const st of this.data.streets) {
-      if (st.q || st.x) continue; const slim = st.w < 12.5; if (slim && !(this.data.narrow && st.w >= 8.4)) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
+    for (const st of [...this.data.streets, ...this.lined]) {
+      if (st.q || st.x) continue; const slim = st.w < 12.5; if (slim && !((this.data.narrow || st.out) && st.w >= 8.4)) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
       for (const sd of st.o || slim ? [near] : [-1, 1]) for (let s = a; s + 6 < b; s += 6.3) {
         const h = Math.sin(st.p[0] * 0.129 + st.p[1] * 0.782 + s * 3.77 + sd) * 43758.5453, r = (h - Math.floor(h)) * (slim ? 0.7 : 1); if (r > full) continue;
         const kerb = Math.min(st.w / 2, st.c ? (sd > 0 ? st.c[1] : -st.c[0]) : 99); if (st.c && st.c[1] - st.c[0] < 5.3) continue;      // the real kerb, and room left to pass
-        if (this.data.left) { L.at(s + 2.6, sd * (kerb + 0.6), o); if (!Number.isFinite(this.walkY(o.x, o.z))) continue; }      // (a street mapped as several side by side has a kerb only at its outer edges)
+        if (this.data.left && !st.out) { L.at(s + 2.6, sd * (kerb + 0.6), o); if (!Number.isFinite(this.walkY(o.x, o.z))) continue; }      // (a street mapped as several side by side has a kerb only at its outer edges)
         L.at(s + 2.6, sd * (kerb - 1.15), o); if (this._onRoute(o.x, o.z)) continue; { const d = this.edge.depth(o.x, o.z); if (d < 15 && (d > -6 || this.shut.has(st))) continue; }      // (room for the roadblocks)
         const r2 = r / full; cars.push({ x: o.x, y: Y(o.x, o.z), z: o.z, yaw: Math.atan2(-o.tx * sd * near, -o.tz * sd * near), r: r2, paint: PAINT[Math.floor(r2 * 97) % PAINT.length] });
         const two = [-1.25, 1.25].map(q => [o.x + o.tx * q, o.z + o.tz * q]); for (const q of two) this._dot(q[0], q[1], 0.95, Y(o.x, o.z) + 1.7); this.loose.push({ kind: "car", x: o.x, z: o.z, y: Y(o.x, o.z), r: 0.95, h: 1.55, dots: two, car: cars[cars.length - 1] });
