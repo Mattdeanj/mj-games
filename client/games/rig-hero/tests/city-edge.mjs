@@ -16,7 +16,10 @@ for (const id of ids) {
   for (const s of w.path || []) if (E.depth(s[0], s[1]) < RIM + 3) { bad(id + ": its own tour runs into the edge at " + s); break; }
   for (const o of [data.sights.map(s => [s[1], s[2]])]) for (const [x, z] of o) if (E.depth(x, z) < RIM) bad(id + ": a sight to jump to is past the edge");
   // nobody else has a road out
-  const roads = townRoads(raw, id); for (let i = 0; i < roads.n; i++) if (roads.adj[i].length && E.depth(roads.x[i], roads.z[i]) < KEEP - 0.1) { bad(id + ": the police have a road to the edge at " + roads.x[i] + ", " + roads.z[i]); break; } if (!(roads.n > 50)) bad(id + ": no roads to check");
+  const roads = townRoads(raw, id); for (let i = 0; i < roads.n; i++) if (roads.adj[i].length && E.depth(roads.x[i], roads.z[i]) < KEEP - 0.1) { bad(id + ": the police have a road to the edge at " + roads.x[i] + ", " + roads.z[i]); break; }
+  // (a job starts on one of these streets too: in Paris one once began on the strip outside the barriers)
+  for (const e of roads.edges) for (const u of [0.2, 0.5, 0.8]) { const x = roads.x[e.a] + (roads.x[e.b] - roads.x[e.a]) * u, z = roads.z[e.a] + (roads.z[e.b] - roads.z[e.a]) * u; if (E.depth(x, z) < RIM + 3) { bad(id + ": a job can start past the edge at " + x.toFixed(0) + ", " + z.toFixed(0)); break; } }
+  if (!(roads.n > 50)) bad(id + ": no roads to check");
   for (const c of city.traffic.cars) if (E.depth(c.x, c.z) < RIM) { bad(id + ": a car of the traffic is past the edge"); break; }
   // no house was put on a street, a tour or another house's ground: every new one is outside or on the line
   for (const b of data.buildings) if (b.e) { let x = 0, z = 0; for (let i = 0; i < 8; i += 2) { x += b.p[i] / 40; z += b.p[i + 1] / 40; } if (E.depth(x, z) > 0) { bad(id + ": a house of the edge stands in town at " + x + ", " + z); break; } }
