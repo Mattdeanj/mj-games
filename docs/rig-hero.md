@@ -97,6 +97,7 @@ node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, k
 node client/games/rig-hero/tests/kid.mjs             # Kid controls: four "children" drive trails and roads ("Kid controls check passed."; LONG=1 drives them end to end)
 node client/games/rig-hero/tests/kid-fly.mjs         # Kid controls in the air ("Kid flying check passed.")
 node client/games/rig-hero/tests/kid-pad.mjs         # Kid controls with a controller ("Kid controller check passed.")
+node client/games/rig-hero/tests/kid-water.mjs       # Kid controls in the water, and one press of a controller's menu button to pause ("Kid water check passed.")
 node client/games/rig-hero/tests/kid-moves.mjs       # Kid controls: a button for each thing each rig can do, Kestrel, a controller ("Kid moves check passed."; a name runs part)
 node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the browser: switch, screen, touches, flip, stuck, places, race ("Kid screen check passed.")
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
@@ -213,12 +214,19 @@ A switch in Settings, off by default. Off, `g.kid` is null and nothing of it run
   35 mph. The higher it is the further it may wander (28 m at most); it climbs over ground, trees and walls in front, comes
   home as it sinks and is set down over the trail. The put-back and the push do not run in the air; held still there for
   14 s it is put back. On keys, Page Up is Fly.
+- **Water** (owner, 2027-01-02: "allow you to go into the water"). In the places with no trail (the Playground, Lost Basin, the
+  Kingdom, the town) a child who steers at water or holds Go goes in (`KidHelp._wet`, `_clear`); with nobody steering it keeps out.
+  Animals swim as they do for a grown-up. Anything else is held up at about its belt, rides level, paddles along at 5 mph (10 with Go)
+  and turns with the wheel (`_paddle`), and no engine drowns. This is the help's doing: for a grown-up a car stalls in deep
+  water as before. Stuck in there, it is set down on the bank it went in from. A rig that flies may come down on the water.
+  Trails are as they were: the crossings on the line, and no lake beside it. Check: `tests/kid-water.mjs`.
 - **Controller** (owner, 2026-12-27: "you need to create kid controls for a controller"). A layout of its own (`kidPad` in
   `js/gamepad.js`, whatever the grown-up's layout is): either stick or the D-pad steers, either trigger or the lower button is Go, the
   top button flies, the other face buttons and the bumpers are the horn. A rig with moves has them on those, in order: B, X, right
   bumper, left bumper, top button, D-pad (`PAD` in `kid-ui.js`); the spare ones are the horn, or the first move. Kestrel: either trigger
   swings, X punches, B webs, and the lower button alone is Go. On a keyboard the moves are 1 to 9. No brake, no camera. The
-  menu is Options, Menu or + held for 1.2 s (`KID_HOLD`). The screen's controls wear the pad's own signs and light up as they are
+  menu is one press of Options, Menu or +, as for a grown-up (owner, 2027-01-02; it had to be held 1.2 s), wherever the grown-up's layout
+  has pause; a second press drives on. The screen's controls wear the pad's own signs and light up as they are
   pressed. It is a flag on that player's `Pads` (`pads.kid`, set by `Kid`), so in split screen one player can have it and the
   other not.
 - **Button sizes.** On a phone on its side Go is 72 px (owner: "way too massive ... when you turn the phone sideways").

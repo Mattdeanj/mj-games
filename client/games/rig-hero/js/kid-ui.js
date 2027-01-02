@@ -14,7 +14,6 @@ const WAIT = 1.6, MAX_HORN = 2.5;                       // seconds before it fir
 const CROWD = 6;                                        // with this many moves there is no room for a horn too
 const PAD = [1, 2, 5, 4, 3, 12, 13, 10, 11], PAD_SLING = [[6, 7], [2], [1], [5], [3], [4]];      // the controller buttons the moves are on, in order; Kestrel's, each of his own
 const FLOAT = 4.5, FLOAT_AFTER = 1.2;                   // a helicopter with neither Up nor Go held: how low it comes down by itself, m, and after how long, s
-const KID_HOLD = 1.2;                                   // seconds the controller's menu button is held for the menu
 const TILT_FREE = 4, TILT_FULL = 26;                    // degrees of tilt that do nothing, and that are a full turn
 
 // How far the device is turned like a steering wheel, -1 (left) to 1 (right), however far back it is held.
@@ -49,7 +48,7 @@ export class Kid {
     // what is in the way: race rivals, the convoy rig, friends, a city's cars
     const others = () => { all.length = 0; if (g.race && g.race.cars) all.push(...g.race.cars); if (g.net) { for (const r of g.remotes.values()) if (r && r.seen) all.push(r); } else if (g.convoy && g.convoy.veh) all.push(g.convoy); const T = g.city && g.city.traffic; if (T) all.push(...T.along(this.help.w)); return all; };
     const R = g.rig.w * 0.55 + 0.3, solid = play ? (x, z) => (play.blocked && play.blocked(x, z, R)) || (play.solid || []).some(q => Math.hypot(q[0] - x, q[1] - z) < R + q[2]) : g.arena ? (x, z) => g.arena.out(x, z) > -2.5 : null;
-    this._help = () => { const v = g.veh, line = g.city ? g.city.raceLine() : null, free = !!play || !!g.arena; this.help = g.sling ? new (g.rig.ranger ? KidRanger : KidSling)(w, v, { line, free, city: !!g.city }) : new KidHelp(w, v, { others, line, free, solid, tight: play && play.tight ? (x, z) => play.tight(x, z) : null }); this.help.moved(g.s); };
+    this._help = () => { const v = g.veh, line = g.city ? g.city.raceLine() : null, free = !!play || !!g.arena; this.help = g.sling ? new (g.rig.ranger ? KidRanger : KidSling)(w, v, { line, free, city: !!g.city }) : new KidHelp(w, v, { others, line, free, solid, water: !!play, tight: play && play.tight ? (x, z) => play.tight(x, z) : null }); this.help.moved(g.s); };
     this.ask = {}; this._help(); this._ui();
   }
   // Who the guns, the turret and the arm mean (js/cannon.js asks): a child does not aim.
@@ -86,7 +85,7 @@ export class Kid {
     if (n) { dock.append(L, row, R); pad.append(dock); } else pad.append(row);
     this._signs();
     const menu = el("button", "key key-small kid-menu", "Menu"); menu.type = "button"; this.keys.menu = menu; menu.onclick = () => g.togglePause(); pad.append(menu);
-    this._off = onRelease(() => { sides.length = 0; this.up = false; this.menuT = 0; this.horn(false); this.moves.forEach((m, i) => this.lift(i)); });
+    this._off = onRelease(() => { sides.length = 0; this.up = false; this.horn(false); this.moves.forEach((m, i) => this.lift(i)); });
     root.append(pad); root.classList.add("is-kid");
     if (g.settings.kidSteer === "tilt" && tilt.can() && !tilt._on) { this._ask = () => { tilt.ask(); }; addEventListener("click", this._ask, { once: true }); if (!DeviceOrientationEvent.requestPermission) tilt.ask(); }      // the permission is for one visit: ask again at the first tap
   }
@@ -119,10 +118,6 @@ export class Kid {
     if (k && !k.on) k.on = () => false; this.moves.forEach((m, i) => { const on = !!k && this.on[i].some(k.on); if (on !== !!m.pad) { m.pad = on; if (on) this.hit(i, "pad"); else this.lift(i, "pad"); lit(m.el, on); } });      // (a spare button is the horn, or the first thing it can do)
     const horn = !!k && this.toots.some(k.on); if (horn !== !!this._padHorn) { this._padHorn = horn; this.horn(horn); }
     lit(K.horn, horn); lit(K.go, !!k && k.go); lit(K.fly, !!k && k.fly); lit(this.l, !!k && k.steer < -0.2); lit(this.r, !!k && k.steer > 0.2);
-    // held, and counted from a press made while driving: the press that closed the menu does not open it again
-    if (!k || !k.menu) { this.menuT = 0; this.menuUp = true; } else if (this.menuUp) this.menuT = (this.menuT || 0) + dt;
-    const f = Math.min(1, (this.menuT || 0) / KID_HOLD); if (f !== this._mf) { this._mf = f; K.menu.style.setProperty("--k", (f * 100).toFixed(0) + "%"); }
-    if (f >= 1) { this.menuT = 0; this.menuUp = false; this.g.togglePause(); }
   }
   // The buttons, in the controller's own signs, on the controls they work. Off again when the screen is touched.
   _prompts() {
@@ -131,7 +126,7 @@ export class Kid {
     const N = labelsFor(p.type), put = (e, list, face) => { if (!e) return; const s = el("span", "kid-signs"); for (const i of list) { const c = el("i", "kid-sign" + (i < 4 ? " face " + p.type + i : ""), N[i]); c.setAttribute("aria-label", spoken(N[i])); s.append(c); } e.append(s); };
     put(this.keys.go, this.goes.length > 1 ? [0, 7] : this.goes); put(this.keys.horn, this.toots.slice(0, 1)); put(this.keys.fly, [3]); this.moves.forEach((m, i) => put(m.el, this.on[i].slice(-1)));
     for (const e of [this.l, this.r]) { const s = el("span", "kid-signs"), i = el("i", "kid-sign stick"); i.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16"/><circle class="k" cx="' + (e === this.l ? 14.5 : 25.5) + '" cy="20" r="5.5"/></svg>'; s.append(i); e.append(s); }
-    this.keys.menu.textContent = "Hold " + N[9];
+    this.keys.menu.textContent = N[9].length > 1 ? N[9] : "Menu " + N[9];
   }
   // (with no horn on the screen, what would sound it does the first of its moves)
   horn(on) { if (!this.keys.horn && this.moves.length) { if (on) this.hit(0, "horn"); else this.lift(0, "horn"); return; } clearTimeout(this._ht); this.g.sound.horn(on); if (on) this._ht = setTimeout(() => this.g.sound.horn(false), MAX_HORN * 1000); }
@@ -171,9 +166,10 @@ export class Kid {
     if (g.arena) { g.arena.upright(); if (why === "stuck") this._toOpen(g.arena); }
     else if (g.play) {
       const P = g.play, wet = w.waterDepth(v.p[0], v.p[2], w.height(v.p[0], v.p[2])) > 0.8;
-      if (wet) P.reset();
-      else { const o = {}; let x = v.p[0], z = v.p[2]; if (why === "stuck") { w.nearestOnPath(x, z); w.pathAt(w.ns, o); if (w.nd > 1) { x = o.x; z = o.z; } } P._put(x, z, v.heading());
-        let hd = v.heading(), best = -1; for (let k = 0; k < 8; k++) { const h = v.heading() + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 4, c = H._clear(h, 14); if (c > best + 0.5) { best = c; hd = h; } } P._put(x, z, hd); }
+      const dry = H.shore && H.shore[0];      // (the bank it went in from, if that is not far above or below)
+      if (wet && dry && Math.abs(w.height(dry[0], dry[1]) - v.p[1]) < 6) { P._put(dry[0], dry[1], v.heading()); this._clearest(P, dry[0], dry[1]); }
+      else if (wet) P.reset();
+      else { const o = {}; let x = v.p[0], z = v.p[2]; if (why === "stuck") { w.nearestOnPath(x, z); w.pathAt(w.ns, o); if (w.nd > 1) { x = o.x; z = o.z; } } P._put(x, z, v.heading()); this._clearest(P, x, z); }
     } else {
       if (g.convoy && g.convoy.strap) g.convoy.unstrap(true);
       const s = H.s, ob = w.obstacles.find(q => s > q.s0 - 8 && s < q.s1 + 2); this.here = Math.abs(s - this.last) < 14 ? this.here + 1 : 0; this.last = s;
@@ -182,6 +178,11 @@ export class Kid {
       g._spawn(Math.min(w.length - 10, past ? (ob ? ob.s1 + 4 : s + 10) : Math.max(0, s - 1)), false, past ? 1 : 0);
     }
     H.moved(g.s); this.wait = 0.6; g.hud.sync(); g.sound.click();
+  }
+  // Turned to face the clearest way there, and never the water.
+  _clearest(P, x, z) {
+    const H = this.help, v = this.g.veh, was = H.wade; H.wade = false; let hd = v.heading(), best = -1;
+    for (let k = 0; k < 8; k++) { const h = v.heading() + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 4, c = H._clear(h, 14); if (c > best + 0.5) { best = c; hd = h; } } H.wade = was; P._put(x, z, hd);
   }
   // Stuck between the arena's cars and ramps, back on its wheels in the same place is stuck again, for good: over to the nearest open floor, facing the clearest way.
   _toOpen(A) {

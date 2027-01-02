@@ -9,6 +9,8 @@
 //    trail or fallen, it is put back.
 //  - A rig that can fly goes up while Fly is held, stays level while Go is held, and floats down by itself with neither. The
 //    higher it is the further it may wander; coming down it is brought home, and it is only set down over the trail.
+//  - Where there is no trail, water is somewhere to go: a child who steers at it or holds Go drives in. What cannot swim floats
+//    and paddles, and the engine never drowns. With nobody steering it keeps out.
 // The reading of the ground, the pace and the rig's switches are the race rivals' own driver (race-driver.js). This is a
 // layer on the controls: with the setting off none of it exists, and nothing in the physics knows about it.
 // No three.js in here, so tests/kid.mjs can drive with it in Node. The buttons are in kid-ui.js.
@@ -26,6 +28,8 @@ const LOOK = 1.1, EASE_IN = 0.9;                // seconds ahead the edge is wat
 const HANDS_FAST = 9, EDGE_EASE = 0.8;         // from this pace up (m/s) a child's full turn asks for less and less of the lock, or it would be a spin; the share of its pace it eases to near an edge with Go held
 const INDOORS = 4.2;                       // in rooms and through doors no faster than this, m/s
 const ROAM_FAR = 240, ROAM_BRAKE = 0.5, ROAM_FLY = 1.1;      // with no trail: the furthest it looks for something in the way (m), the share of the grip it counts on to brake, the pull off a crest or into a dip it allows (g)
+const WET_ASK = 1.5, WET_SINK = 0.62, WET_MAX = 1.1;      // seconds the last touch still counts as asking for the water; the share of its height, and the most (m), a rig that cannot swim goes down before it floats
+const PADDLE = 2.2, PADDLE_GO = 4.5, PADDLE_TURN = 0.7;      // afloat: m/s with hands off and with Go held, and how fast it comes round, rad/s
 const HANDS = 0.7, ROUGH_HOLD = 0.55;           // how much lock a child's full turn is; the least share of the wheel the help keeps on an obstacle
 const WIDEST = 3, NARROWEST = 0.35;             // the most and the least room given either side of the line on a trail, m
 const FLY_GO = 15.6, FLY_FAR = 28;              // in the air: 35 mph with Go held down; the furthest from the trail it may wander, m
@@ -41,10 +45,10 @@ const one = x => x < 0 ? 0 : x > 1 ? 1 : x, wrap = a => Math.atan2(Math.sin(a), 
 
 export class KidHelp {
   // opts.others(): rigs and cars in the way, as for RaceDriver · opts.line: a city's { world, room } · opts.free: a place with no
-  // trail to keep to (the Playground, the town, the arena) · opts.solid(x, z): is something standing there?
+  // trail to keep to (the Playground, the town, the arena) · opts.solid(x, z): is something standing there? · opts.water: it may go into the water
   // opts.tight(x, z): is it rooms and doors there? It looks only a few steps ahead, goes gently, and leaves the way to the child.
   constructor(world, veh, opts = {}) {
-    this.w = opts.line ? opts.line.world : world; this.v = veh; this.free = !!opts.free; this.solid = opts.solid || null; this.tight = opts.tight || null;
+    this.w = opts.line ? opts.line.world : world; this.v = veh; this.free = !!opts.free; this.water = !!opts.water && (this.w.waters.length > 0 || this.w.sea != null); this.wetT = 0; this.deep = 0; this.shore = []; this.solid = opts.solid || null; this.tight = opts.tight || null;
     this.drv = this.free ? null : new RaceDriver(this.w, veh, LEVEL, { others: opts.others, room: opts.line && opts.line.room });
     this.st = 0; this.w8 = 1; this.inAir = false; this.land = false; this.back = 0; this.turn = 1; this._o = {}; this._edge = new Map(); this.lo = -1; this.hi = 1; this._lookT = 0; this._t = 0;
     this.moved(0);
@@ -57,16 +61,35 @@ export class KidHelp {
   step(dt, inp, held) {
     const v = this.v; this.why = ""; this.land = false; this._t += dt;
     if (this.inAir && !v.man) { this.inAir = false; if (this.drv) { this.w.stayOnPath(v.p[0], v.p[2], this.drv.i, 60); this.moved(this.w.ns); } else this.moved(this.s); }      // down again: start counting from here
-    this.st += (inp.steer - this.st) * Math.min(1, dt * 7);
+    this.st += (inp.steer - this.st) * Math.min(1, dt * 7); if (this.water) this._wet(dt, inp);
     if (v.upY < 0.35) { this.downT += dt; if (this.downT > DOWN) this.why = "over"; } else this.downT = 0;
     const stop = inp.brake > 0.1 || inp.handbrake || inp.reverse, out = this.free ? this._roam(dt, inp) : this._trail(dt, inp);
     const in1 = this.tight && v.rig.tracks && v.rig.tracks.legs && Math.abs(this.st) > 0.1 && this.tight(v.p[0], v.p[2]);      // (nosing at a wall indoors is not being stuck: she turns on the spot, so she stays where she is)
     if (held || stop || in1) { this.hereT = 0; this.stillT = this.pushT = 0; this.px = v.p[0]; this.pz = v.p[2]; this.best = this.s; if (this.drv) { this.drv._bestT = this.drv._t; this.drv.back = 0; } }
     else this._unstick(dt);
     if (this.free) { if (Math.hypot(v.p[0] - this.hx, v.p[2] - this.hz) > NOWHERE) { this.hereT = 0; this.hx = v.p[0]; this.hz = v.p[2]; } else if ((this.hereT += dt) > NOWHERE_FOR) this.why = this.why || "stuck"; }
+    if (this.water && !held && !stop) this._paddle(dt, out, inp);
     out.drive = Math.min(out.drive, 0.95);      // never on the stop: that is what fires a jet or the rear thrusters
     if (stop) return Object.assign({}, out, { drive: 0, brake: Math.max(0.6, inp.brake, inp.handbrake ? 1 : 0), reverse: false, handbrake: v.speed < 0.6 });      // a grown-up on the brake: it stops and stays stopped, it does not back up
     return out;
+  }
+  // ---------------------------------------------------------------- in the water
+  // How deep it is, whether the child is asking for it, and the last dry ground it stood on, a few lengths back (where it is put if it has to be fetched out).
+  _wet(dt, inp) {
+    const v = this.v, w = this.w, x = v.p[0], z = v.p[2]; this.deep = w.waterDepth(x, z, w.height(x, z)); this.wl = this.deep > 0 ? w.wl : -1e9;
+    this.wetT = Math.abs(inp.steer) > 0.1 || inp.drive > 0.1 ? WET_ASK : this.wetT - dt; this.wade = this.wetT > 0 || this.deep > 0.7 || !!this.wade && this.deep > 0.1; v.engineWater = 0;      // (no engine drowns under a child)
+    if (Math.hypot(x - this.lx, z - this.lz) > 12) this.shore.length = 0; this.lx = x; this.lz = z;      // (set down somewhere else: the bank behind it is not that one any more)
+    const S = this.shore, l = S[S.length - 1]; if (this.deep < 0.05 && !(v.wade > 0.05) && v.upY > 0.8 && !v.man && (!l || Math.hypot(l[0] - x, l[1] - z) > 3) && Math.abs(v.p[1] - v.cgH - w.height(x, z)) < 0.6) { S.push([x, z]); if (S.length > 4) S.shift(); }
+  }
+  // What cannot swim is held up at about its belt, driven along the way it points and turned by the wheel: wheels do neither once they are off the bottom.
+  _paddle(dt, out, inp) {
+    const v = this.v, T = v.tracks; if (v.rig.swims || T && T.rotor || this.deep < 0.3) return;
+    const sink = Math.min(WET_MAX, v.rig.roof * WET_SINK), low = this.wl - (v.p[1] - v.cgH) - sink, k = one((this.deep - 0.45 * sink) / (0.55 * sink)); if (!k) return;
+    if (low > 0) v.v[1] += (9.81 * one(low / 0.3) + 3 * Math.min(1.5, low) - 2.5 * v.v[1]) * dt;
+    const h = v.heading(), hx = Math.sin(h), hz = -Math.cos(h), to = out.drive < 0 ? -1.5 : out.drive > 0 || inp.drive > 0.1 ? PADDLE + (PADDLE_GO - PADDLE) * one(inp.drive) : 0, al = v.v[0] * hx + v.v[2] * hz, a = Math.max(-5, Math.min(5, (to - al) * 2)) * k;
+    if (to && v.upY > 0.5 && (to - al) * to > 0) { v.v[0] += hx * a * dt; v.v[2] += hz * a * dt; }
+    v.w[0] += (-5 * v.m[5] - 2 * v.w[0]) * k * dt; v.w[2] += (5 * v.m[3] - 2 * v.w[2]) * k * dt;      // (it rides level)
+    v.w[1] += (-out.steer * PADDLE_TURN * Math.sign(to || 1) - v.w[1]) * Math.min(1, 3 * dt) * k;
   }
   // Getting nowhere: first a push, then it is time to be set down past it.
   _unstick(dt) {
@@ -170,7 +193,7 @@ export class KidHelp {
     mn.alt = Math.min(Math.max(mn.alt < FLY_LEVEL ? FLY_LEVEL : 0, alt + 3.5), Math.max(mn.alt, alt - 1 - Math.min(1.6, Math.max(0, alt) * 0.04)));
     // ---- setting down: as low as it goes, over the trail and along it, and not into water
     if (low && mn.alt <= FLY_LOW && climb <= 0) {
-      this.lowT += dt; let fit = w.waterDepth(x, z, w.height(x, z)) < 0.5;
+      this.lowT += dt; let fit = this.water || w.waterDepth(x, z, w.height(x, z)) < 0.5;
       if (d) { const e = this._room(Math.max(1, Math.min(Math.floor(w.length - 3), Math.round(s)))); fit = fit && Math.abs(lat) < 2.4 && lat > e[0] - 0.4 && lat < e[1] + 0.4 && Math.abs(turned) < 0.5; }
       if (alt < 2.4 && (fit || this.lowT > FLY_WAIT)) this.land = true;
     } else this.lowT = 0;
@@ -186,18 +209,19 @@ export class KidHelp {
   }
 
   // ---------------------------------------------------------------- where there is no trail
-  // How far it is clear to drive along heading h, up to `far` metres: no wall, drop, deep water, or anything standing there.
+  // How far it is clear to drive along heading h, up to `far` metres: no wall, drop, deep water (but see `water`), or anything standing there.
   // `ease` is left as the pace (m/s) that the dips and crests on the way allow now, with room to brake for them.
   _clear(h, far) {
     const { v, w } = this, hx = Math.sin(h), hz = -Math.cos(h), t = v.halfTrack, x = v.p[0], z = v.p[2]; let la = null, lb = null, h1 = null, h2 = null, hm = -9, step = 0.75; const low = Math.min(0.62, (v.rig.clr || 0.3) + 0.3);      // the step it can take: less for a low car
-    this.ease = 1e9;
+    this.ease = 1e9; const wade = this.water && this.wade, sink = Math.min(WET_MAX, v.rig.roof * WET_SINK);
     for (let m = v.a * 0.5; m <= far; m += step) {      // (further off in longer steps: a look down a long street is not cheap)
       const up = low * (step > 1 ? 1.5 : 1); if (m > 36) step = 1.5;
-      const cx = x + hx * m, cz = z + hz * m, a = w.height(cx - hz * t, cz + hx * t), b = w.height(cx + hz * t, cz - hx * t);
+      const cx = x + hx * m, cz = z + hz * m; let a = w.height(cx - hz * t, cz + hx * t), b = w.height(cx + hz * t, cz - hx * t); const deep = w.waterDepth(cx, cz, (a + b) / 2);
+      if (wade && deep > 0) { a = Math.max(a, w.wl - sink); b = Math.max(b, w.wl - sink); }      // (afloat it has nothing to do with the bottom)
       if (la !== null && (Math.abs(a - la) > up || Math.abs(b - lb) > up || Math.abs(a - b) > 1.5)) return m;
       la = a; lb = b;
       if (m - hm > 2.9) { const c = (a + b) / 2; if (h2 !== null) { const k = Math.abs(c + h2 - 2 * h1) / 9; if (k > 0.01) this.ease = Math.min(this.ease, Math.sqrt(ROAM_FLY * 9.81 / k + 2 * this.stopping * Math.max(0, m - 5))); } h2 = h1; h1 = c; hm = m; }
-      if (w.waterDepth(cx, cz, (a + b) / 2) > 0.5 || this._tree(cx, cz) || this.solid && this.solid(cx, cz)) return m;
+      if (deep > 0.5 && !wade || this._tree(cx, cz) || this.solid && this.solid(cx, cz)) return m;
     }
     return far;
   }
