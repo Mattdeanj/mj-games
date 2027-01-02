@@ -1787,6 +1787,13 @@ In the heist menu only, room `k95`. Midtown from the south end of Central Park t
 
 **Lighter on a phone (2027-01-01, same pictures).** `weld` (`js/city-buf.js`) keeps a corner of pavement, kerb or paint once; `slimColor` holds colours in 8 bytes; near ground tiles share one triangle list (`slimGround`, and a mesh that goes must go through `dropGround`; a dug tile gets its own list); Medium's shadow picture holds 16 bits of depth, not 32 (every map, `js/sun-cascade.js` writes the coarsest byte first); in a city of more than 14 packs, ground nobody asked about for some seconds is folded up (`Napper`, `World.nap`). Measured with `tests/memory.mjs` on Medium: Los Angeles 519 MB, Salt Lake City 394, Boston 393. `SETTLE=25000` waits for the late photo textures, which add about 30. `tests/city-race.mjs k23` can fail on easy for one knock too many: the traffic is random, and the code before this did the same.
 
+### How London and Paris look (owner, 2027-01-01: they "don't seem to be up to our graphic standards")
+- **After every `city.py k24` or `city.py k25`, run `python3 tools/rig-hero/street-edges.py k24` (or `k25`).** The land-cover map leaves strips of bare earth along the kerbs; drawn as sand and weeds on every street, they were the worst of it. The tool turns earth within 4 m of a street, and scraps under 260 square metres, into asphalt (class and tread only). A second run changes nothing. Those strips drive as road too.
+- **Fronts** (`js/buildings-high.js`): `lon` draws London's Portland stone, stucco and brick (sash windows, rubbed arches, string courses, cornice, painted shopfronts), `classic` the public buildings of both cities. Storeys are fitted to the wall, so a cornice is never cut. About one London front in seven stays a modern glass one. All in the shader: no extra draw calls.
+- **Underfoot:** `flags` in the same file draws York stone in London and granite in Paris; `js/city.js` adds a pale granite kerb top, the old quay walls and the river's green-gray. `mownPark` in `js/scenery.js` keeps lawns mown.
+- **Sky:** in `js/scenery.js`, a higher `fair` means fewer clouds (0.3 is almost none). `js/terrain-view.js` has both cities' own asphalt and grass colors on Medium.
+- High is lit brighter than Medium, so pale stone is deepened there (`rich` in `front()`), or every wall washes out to cream.
+
 ### London (trail `k25`, friends' room `k92`; owner, 2027-01-01: "Let's add Paris and London. To the cities.")
 
 In the heist menu only. From Buckingham Palace to Tower Bridge, both banks of the Thames: 5.1 by 1.9 km, about 11,000 buildings and parts at their mapped outlines and heights, a 7 mile signposted drive. Paris is `k24`, room `k93`.
