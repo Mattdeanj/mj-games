@@ -55,7 +55,7 @@ function* race(rig, gear) {
 const RATE = { wrist: 1 / 0.17, cannon: 5, gun: 2 / 0.11, mini: 4 / 0.03, chin: 1 / 0.096, hydra: 2 / 0.55 };
 const shots = id => { const k = ROUND_OF[id], w = WEAPONS[k]; if (!w || k === "slash") return 0; const M = MAGS[id]; if (!M || !RATE[k]) return w.dmg / (w.wait || 7); const on = M.size / RATE[k]; return w.dmg * (HELD[k] || 1) * RATE[k] * on / (on + M.load); };
 // The same for teeth, tails, buckets and fists, if it keeps at it.
-const TEETH = { bite: "bite", tail: "tail", stomp: "stomp", pounce: "claw", charge: "tusk", toss: "tusk", lunge: "bite", roll: "roll", swing: "maul", pound: "maul", scald: "scald", lasso: "rope", star: "star", kick: "kick" };
+const TEETH = { bite: "bite", tail: "tail", stomp: "stomp", pounce: "claw", charge: "tusk", toss: "tusk", lunge: "bite", roll: "roll", swing: "maul", pound: "maul", scald: "scald", rake: "rake", fire: "blaze", lasso: "rope", star: "star", kick: "kick" };
 const hands = rig => rig.beast ? BEASTS[rig.id].moves.reduce((a, q) => a + (WEAPONS[TEETH[q.id]] ? WEAPONS[TEETH[q.id]].dmg * (q.power || 1) * (q.every ? (q.hit[1] - q.hit[0]) * q.T / q.every : 1) / (q.wait + q.T) : 0), 0) : rig.slinger && !rig.ranger ? WEAPONS.fist.dmg * 0.6 : rig.arm ? WEAPONS.smash.dmg / 3.5 : rig.morph ? WEAPONS.punch.dmg / 0.8 : 0;
 const DUMMY = 2400;      // kg: the ordinary truck it is driven into
 // What Kestrel and Meridian can take is counted another way (one pool, and no bumper takes more than 18 of their 100): about this many trucks' worth, by eye.
