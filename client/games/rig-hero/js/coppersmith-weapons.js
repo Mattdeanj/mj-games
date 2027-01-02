@@ -43,7 +43,7 @@ export const LOOK = {
   shield: { hot: 0xffe2b8, glow: 0xff9a3c, edge: 0xffc070, shine: 1.1 }, spikes: { hot: 0xffd0a0, glow: 0xff7a1c, edge: 0xff7a1c, shine: 1.2 },
   cable: 0x2a2c30, light: 0xff8a3a, lightPower: 26,
 };
-// Small moves of a weapon from where its mount is: [x, y, z] m, [x, y, z] degrees, and its size. Nothing in the fight reads these but through the mount, so what is drawn is still what hits.
+// Small moves of a weapon from where its mount is, for the drawing only: [x, y, z] m, [x, y, z] degrees, and its size. The blow does not see them, so keep them small; for a real move, move the mount (js/coppersmith-attachments.js).
 export const FIT = { axe: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }, blades: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }, broad: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }, energy: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }, shield: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }, hooks: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }, fists: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } };
 
 // ---------------------------------------------------------------- the blows

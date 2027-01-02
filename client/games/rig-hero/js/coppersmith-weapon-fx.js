@@ -45,8 +45,10 @@ export class Armory {
   constructor(g) {
     this.g = g; this.q = g.settings.quality === "low" ? 0.4 : g.settings.quality === "high" ? 1.3 : 1; this.seen = new Map(); this.t = 0; this.root = new THREE.Group(); this.root.name = "arsenal"; g.scene.add(this.root); this.waves = []; this.rings = []; this.lines = []; this.flashes = []; this.glare = 0;
     this.snd = new Foundry(() => { const s = g.sound, c = s && s.ctx; return !c || !s.master || g.paused || s.on === false ? null : [c, s.master]; });
-    this.light = g.settings.quality !== "low" && g.rig && g.rig.morph ? new THREE.PointLight(LOOK.light, 0, 22, 1.7) : null; if (this.light) this.root.add(this.light);
+    this.lit = 0;      // what of the cannon's light is ours now
   }
+  // The glow of a blade on the ground is the cannon's own light, lent: one more in the scene would have every material in it built again, and cost every one of them a little.
+  get light() { return this.g.cannon ? this.g.cannon.light : null; }
   _near(v) { const q = this.g.camera.position, p = v.p; return 1 / (1 + Math.hypot(q.x - p[0], q.y - p[1], q.z - p[2]) / 32); }
   _shake(v, k, o) { const g = this.g, me = v === g.veh || o === g.veh, q = k * (me ? 1 : this._near(v) * 0.5); if (me) { g.feel.tap(Math.min(1, q), true); if (g.input.pads) g.input.pads.pulse(Math.min(1, q), 120 + 160 * q); } if (!CALM && g.hunt) g.hunt.jolt = Math.max(g.hunt.jolt || 0, Math.min(1.15, q)); }
   _sparks(p, n, d, sp = 5, hot = true) { const P = this.g.parts; if (!P) return; for (let i = 0; i < n * this.q; i++) { const a = R() * 6.283, s = sp * (0.3 + R() * 0.9), w = R(); P.emit(p[0], p[1], p[2], (d ? d[0] * sp * 0.9 : 0) + Math.cos(a) * s * 0.7, (d ? Math.max(0, d[1]) * sp * 0.5 : 0) + R() * sp * 0.75, (d ? d[2] * sp * 0.9 : 0) + Math.sin(a) * s * 0.7, 1, hot ? 0.5 + w * 0.4 : 0.8, hot ? 0.12 + w * 0.3 : 0.6, 1, 0.035 + R() * 0.05, 0.25 + R() * 0.5, 9.8, 0.15); } }
@@ -82,7 +84,7 @@ export class Armory {
     for (const [v, S] of this.seen) if (!S.on) { if (S.tr) for (const q of S.tr) q.dispose(this.root); this.snd.loop(S, 0); this.snd.loop(S.was, 0); this.seen.delete(v); }
     for (let i = nw; i < this.waves.length; i++) this.waves[i].visible = false; for (let i = nr; i < this.rings.length; i++) this.rings[i].visible = false; for (let i = nl; i < this.lines.length; i++) this.lines[i].visible = false;
     for (const f of this.flashes) { f.k -= dt / 0.11; f.s.visible = f.k > 0; if (f.k > 0) { const k = f.size * (1.25 - 0.45 * f.k); f.s.scale.set(k, k, 1); f.s.material.opacity = f.k; } }
-    if (this.light) { this.glare = Math.max(0, this.glare - dt * 22); const a = this.glare > best * 2 && this.glareAt ? this.glareAt : bestAt; if (a) this.light.position.set(a[0], a[1] + 0.3, a[2]); this.light.intensity = a ? LOOK.lightPower * (this.glare > best * 2 ? this.glare * 1.6 : best * 2.4) : 0; }
+    if (this.light) { this.glare = Math.max(0, this.glare - dt * 22); const a = this.glare > best * 2 && this.glareAt ? this.glareAt : bestAt, l = this.light, want = a ? LOOK.lightPower * (this.glare > best * 2 ? this.glare * 1.6 : best * 2.4) : 0; if (l.intensity > this.lit && l.intensity > want) { if (this.lit) { l.color.set(l.userData.color); l.distance = l.userData.far; this.lit = 0; } } else if (want || this.lit) { if (!l.userData.far) { l.userData.far = l.distance; l.userData.color = l.color.getHex(); } l.intensity = this.lit = want; if (want) { l.position.set(a[0], a[1] + 0.3, a[2]); l.color.set(LOOK.light); l.distance = 22; } else { l.color.set(l.userData.color); l.distance = l.userData.far; } } }
   }
   // What can be told from how it stands and what has changed since the last frame
   _hear(v, T, S, near) {

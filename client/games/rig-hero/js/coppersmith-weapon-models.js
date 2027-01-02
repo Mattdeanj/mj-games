@@ -181,6 +181,8 @@ let METAL = null; const AROUND = new THREE.Sphere(new V3(0, 3, 0), 12), ZERO = n
 export class Weapons {
   // draw: the group in the robot's own space (the ground under him at y = 0)
   constructor(draw, veh) { this.draw = draw; this.on = {}; this.time = 0; this.tuck = [0, 0]; this.flash = 0; this.state = {}; void veh; }
+  // All of them, made before they are wanted, so that the first one drawn does not hold a phone up while its shaders are built (js/game.js, _shaders).
+  all() { const l = []; for (const id in WEAPONS) l.push(...this._get(id).mesh); return { traverse: f => l.forEach(f) }; }
   _get(id) {
     if (this.on[id]) return this.on[id]; const W = WEAPONS[id], m = model(id), bones = W.pieces.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; }), skin = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), O = { id, W, bones, skin, mesh: [], fire: null }; METAL = METAL || metalMat();
     const one = (g, mat, shade) => { if (!g) return; const q = new THREE.SkinnedMesh(g, mat); q.bindMode = "detached"; q.bind(skin, new THREE.Matrix4()); q.boundingSphere = AROUND; q.castShadow = q.receiveShadow = shade; q.userData.rig = true; q.name = id + (shade ? "-metal" : "-fire"); if (!shade) { q.renderOrder = 6; O.fire = mat; } this.draw.add(q); O.mesh.push(q); }; one(m.metal, METAL, true); one(m.fire, fireMat(LOOK[id === "fists" ? "spikes" : id]), false); return this.on[id] = O;

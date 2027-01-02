@@ -365,7 +365,7 @@ export class Game {
     } catch (e) { /* each is built when it is drawn, then */ } finally { r.setRenderTarget(was); }
   }
   async _shaders() {
-    const r = this.renderer, t0 = performance.now(); this.app.fit(); this.scene.onBeforeRender(r, this.scene, this.camera, null); this._ask();
+    const r = this.renderer, t0 = performance.now(); this.app.fit(); this.scene.onBeforeRender(r, this.scene, this.camera, null); this._ask(); if (this.rig.morph && this.model.weapons) this._ask(this.model.weapons.all());
     while (performance.now() - t0 < 6000 && !r.info.programs.every(p => p.isReady())) await new Promise(f => setTimeout(f, 8));
   }
 
