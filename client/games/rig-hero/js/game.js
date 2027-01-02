@@ -1,4 +1,6 @@
 import { steady, steadyJson } from "./steady.js";
+import { Ties } from "./sling-fx.js";
+import { TIED } from "./webbed.js";
 import { Ruin } from "./ruin.js";
 import { RuinLink } from "./ruin-link.js";
 import { sportsBank, warmSports } from "./sports-six.js";
@@ -1385,6 +1387,12 @@ export class Game {
 
   // ---------------------------------------------------------------- camera and drawing
   _obNote(ob) { return this.settings.units === "km" ? ob.note : ob.note.replace(/(\d+) cm/g, (m, n) => Math.round(n / 2.54) + " in").replace(/(\d+) m\b/g, (m, n) => Math.round(n * 3.281) + " ft"); }
+  // Whoever is tied up by Kestrel's webs, as this screen sees them (js/webbed.js), and a word to the driver if it is this rig.
+  _ties(dt) {
+    const v = this.veh, all = [...new Set([...this._rigs(), ...(this.sling && this.sling.s.targets || [])])].filter(c => c.webbed > 0), W = this.world; if (!this.ties) { if (!all.length) return; this.ties = new Ties(this.scene); }
+    this.ties.draw(dt, all, (x, z) => W.height(x, z)); for (const c of all) if (!(c.webbed > 0)) TIED.delete(c);
+    if (v.webbed > 0 && !this.tiedUp) this.hud.say("You are webbed to the ground! It tears loose in a few seconds.", 3); this.tiedUp = v.webbed > 0;
+  }
   _camera(dt, snap) {
     const v = this.veh, w = this.world, cam = this.camera, p = v.p, canvas = this.app.canvas;
     const aspect = canvas.width / Math.max(1, canvas.height), portrait = aspect < 0.9;
@@ -1489,7 +1497,7 @@ export class Game {
     for (const c of this.rigs()) { c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
     this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt); if (this.heist) this.heist.sync(dt); if (this.hunted) this.hunted.sync(dt); if (this.derby) this.derby.sync(dt); if (this.harm) this.harm.draw(dt); if (this.brawl) this.brawl.draw(dt);
     if (this.heist && this.heist.visit && this.heist.visit.draw()) return;      // inside with the crew: that room is the whole picture (js/heist-visit.js)
-    this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw(); this.digs.draw(); this.hunt.draw(); if (this.gadgets && this.gadgets.draw) this.gadgets.draw();
+    this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw(); if (TIED.size || this.ties) this._ties(this.paused ? 0 : this.app.hooks && this.app.hooks.dt || dt); this.digs.draw(); this.hunt.draw(); if (this.gadgets && this.gadgets.draw) this.gadgets.draw();
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);
     this.view.light.time.value = performance.now() / 1000;
@@ -1546,7 +1554,7 @@ export class Game {
     if (this.farWoods) this.farWoods.dispose();
     if (this.rally) this.rally.dispose();
     this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.cannon) this.cannon.dispose(); if (this.digs) this.digs.dispose(); if (this.hunt) this.hunt.dispose(); if (this.forms) this.forms.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
-    this.sling?.dispose(); this.ruin.dispose();
+    this.sling?.dispose(); this.ties?.dispose(); this.ruin.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
     for (const k of ["cascade", "check", "regroup", "jungle", "night", "hill", "reflect", "clouds", "surround", "post", "jobs", "race", "heist", "hunted", "convoy", "mechanic", "model", "view", "grass", "stones", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "laid", "parts", "recovery", "line2", "line3", "sky", "hud"]) if (this[k]) this[k].dispose();

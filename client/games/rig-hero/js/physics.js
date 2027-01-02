@@ -1,3 +1,4 @@
+import { held } from "./webbed.js";
 import { Slinger } from "./sling.js";
 import { BASE_GAS } from "./bite.js";
 import { Ranger } from "./ranger.js";
@@ -319,6 +320,7 @@ export class Vehicle {
     return out;
   }
   step(dt, input) {
+    if (this.webbed > 0) input = held(this, input, dt);      // (tied up by Kestrel: js/webbed.js)
     if (this.harm) input = this.harm.drive(input, dt);      // (a damaged rig does not do all it is asked: js/harm.js)
     // Stock capability: whatever set them (a key, the convoy driver, a friend's rig over the wire), nothing the rig lacks stays on
     if (this.kit.stock) { const k = this.kit; if (!k.fl) this.frontLock = false; if (!k.rl) this.rearLock = false; if (!k.sway) this.sway = false; if (!k.turn) this.turnAssist = false; if (!k.crawl) this.crawl = false; if (!k.modes) this.mode = "auto"; if (k.ranges.indexOf(this.tc) < 0) this.tc = k.ranges[0];
