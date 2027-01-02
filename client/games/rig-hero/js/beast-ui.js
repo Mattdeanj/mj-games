@@ -5,7 +5,7 @@
 import { Crosshair } from "./crosshair.js";
 import { BEASTS } from "./beast-data.js";
 import { blow, struck } from "./beasts.js";
-import { call, snap, whoosh, clop, chime, hiss, Breath } from "./beast-sound.js";
+import { call, snap, whoosh, clop, chime, hiss, Breath, MURMUR } from "./beast-sound.js";
 import { buildBeast } from "./beast-model.js";
 import { gunLabel } from "./pad-map.js";
 import { SURFACES, MUD, ROCK, ASPHALT, ICE } from "./surfaces.js";
@@ -15,11 +15,12 @@ const HUGE_SEES = 55, SEES = 24, WIDE = 0.5;      // how far off a rig is prey, 
 
 export class Hunt {
   constructor(game) {
-    this.g = game; this.sight = null; this.t = 0; this.said = {}; this.hurt = new Map(); const T = this.T; if (!T) return; const B = BEASTS[game.rig.id]; this.breath = new Breath(game.sound, B.size || 1);
-    this.sight = new Crosshair(game, T.moves.map((M, i) => ({ id: M.id, name: M.name, code: M.code, title: M.title, press: () => this.go(M.id), state: () => { const w = Math.max(0, T.cool[i]), on = T.act === M; return { text: on ? "now" : w > 0.05 ? w < 9.95 ? w.toFixed(w < 3 ? 1 : 0) + " s" : Math.ceil(w) + " s" : "ready", wait: w > 0.05 || on, fill: 1 - w / M.wait }; } })), { work: true }); this.sight.row.classList.add("beast"); game.guns();
+    this.g = game; this.sight = null; this.t = 0; this.said = {}; this.hurt = new Map(); const T = this.T; if (!T) return; const B = BEASTS[game.rig.id]; this.breath = new Breath(game.sound, B.size || 1, !B.rider);
+    this.sight = new Crosshair(game, T.moves.map((M, i) => ({ id: M.id, name: M.name, code: M.code, title: M.title, press: () => this.press(M.id), state: () => { const w = Math.max(0, T.cool[i]), on = T.act === M; return { text: on ? "now" : w > 0.05 ? w < 9.95 ? w.toFixed(w < 3 ? 1 : 0) + " s" : Math.ceil(w) + " s" : "ready", wait: w > 0.05 || on, fill: 1 - w / M.wait }; } })), { work: true }); this.sight.row.classList.add("beast"); game.guns();
   }
   get T() { const T = this.g.veh.tool; return T && T.kind === "beast" ? T : null; }
   go(id) { const T = this.T; return !!T && !this.g.paused && T.go(id); }
+  press(id) { const T = this.T; return !!T && !this.g.paused && T.press(id); }
   _others(v) { const g = this.g; return (g.cannon ? g.cannon.targets(v) : g.guns().targets(v)).filter(o => !g.pal || v !== g.veh || !g.pal(o)); }
   _all() { return this.g._rigs().filter(v => v.tool && v.tool.kind === "beast"); }
   _ours(o) { const g = this.g; return !g.net || o === g.veh || !!g.derby && !(g.derby.cars || []).some(c => c.veh === o && c.far); }
@@ -28,9 +29,11 @@ export class Hunt {
   // Before the physics, once a frame: what the head turns to.
   before(dt) {
     for (const v of this._all()) if (v.tool.far) { if (!v.tool.near) { v.tool.near = () => this._others(v); v.tool.sees = (a, b) => this._clear(a, b); } v.tool.step(dt); }      // (a friend's: no physics here moves it on)
-    this.t += dt; const g = this.g, T = this.T, S = this.sight; if (!T || !S) return; S.update(); const v = g.veh, view = g.kid ? v.heading() : g.sightLine(); let best = null, top = 1e9;
-    for (const o of this._others(v)) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], L = Math.hypot(dx, dz); if (L > (v.rig.huge ? HUGE_SEES : SEES) || Math.abs(o.p[1] - v.p[1]) > (v.rig.huge ? 14 : 7)) continue; const a = Math.abs(wrap(Math.atan2(dx, -dz) - view)) - 1.1 / Math.max(1.5, L), k = a + L * 0.02; if (a < (g.kid ? WIDE * 2 : WIDE) && k < top) { top = k; best = o; } }
-    this.prey = best; const far = 18; T.aim = best ? [best.p[0], best.p[1], best.p[2], best] : g.kid ? null : [v.p[0] + Math.sin(view) * far, v.p[1] + 0.8 - (g.camPitch || 0) * 9, v.p[2] - Math.cos(view) * far, null];
+    this.t += dt; const g = this.g, T = this.T, S = this.sight; if (!T || !S) return; S.update(); if (S.list[0].down && !g.kid && !T.act && T.cool[0] <= 0 && !T.wish) this.go(T.moves[0].id);      // (its first key, held: again and again)
+    const v = g.veh, W = g.way, run = !g.kid && W && W.nose && W.m > 0.1 ? W.to : null, view = g.kid ? v.heading() : g.sightLine(); let best = null, top = 1e9;
+    for (const o of this._others(v)) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], L = Math.hypot(dx, dz); if (L > (v.rig.huge ? HUGE_SEES : SEES) || Math.abs(o.p[1] - v.p[1]) > (v.rig.huge ? 14 : 7)) continue; const b = Math.atan2(dx, -dz), a = Math.min(Math.abs(wrap(b - view)), run === null ? 9 : Math.abs(wrap(b - run)) + 0.15, L < 8 && !g.kid ? Math.abs(wrap(b - v.heading())) + 0.1 : 9) - 1.1 / Math.max(1.5, L), k = a + L * 0.02; if (a < (g.kid ? WIDE * 2 : WIDE) && k < top) { top = k; best = o; } }
+    // (with nobody about, its head goes ahead of it into a turn; standing, it looks where its driver does)
+    this.prey = best; const far = 18, to = run === null ? view : run; T.aim = best ? [best.p[0], best.p[1], best.p[2], best] : g.kid ? null : [v.p[0] + Math.sin(to) * far, v.p[1] + 0.8 - (run === null ? (g.camPitch || 0) * 9 : 0), v.p[2] - Math.cos(to) * far, null];
   }
   // Every step of the physics, after the rigs have moved.
   step() {
@@ -118,7 +121,8 @@ export class Hunt {
     this._wake(dt); for (const v of this._all()) if (dt && (v.rig.huge || v.tool.B.tailAt)) { if (v.rig.huge) this._giant(v, dt); this._trample(v, dt); }
     const g = this.g; for (const v of this._all()) { if (v.tool.B.rider) this._hooves(v, dt); const T = v.tool, c = this._car(v), h = c ? c.dmg.health / 100 : 1, was = this.hurt.get(v); T.hurt = 1 - h; const out = !!(c && c.dmg.dead); if (out !== T.out) { T.out = out; for (let i = 0; i < v.tracks.thrown.length; i++) v.tracks.thrown[i] = out; }
       if (was !== undefined && was - h > 0.07 || out && was > 0) { const d = Math.hypot(v.p[0] - g.veh.p[0], v.p[2] - g.veh.p[2]); if (this.t - (this.cry || -9) > 1.2) { this.cry = this.t; call(g.sound, v.rig.id, "pain", 0.8, d); } this.hurt.set(v, out ? 0 : h); } else if (was === undefined || h > was || was - h > 0.07) this.hurt.set(v, h); }
-    if (this.breath) { const v = g.veh, sp = Math.hypot(v.v[0], v.v[2]); this.work = (this.work || 0) + (Math.min(1, sp / v.rig.vmax) - (this.work || 0)) * Math.min(1, dt * 0.35); if (g.paused || this.T && this.T.out) this.breath.hush(); else this.breath.step(dt, this.work); }
+    if (this.breath) { const v = g.veh, sp = Math.hypot(v.v[0], v.v[2]); this.work = (this.work || 0) + (Math.min(1, sp / v.rig.vmax) - (this.work || 0)) * Math.min(1, dt * 0.35); if (g.paused || this.T && this.T.out) this.breath.hush(); else this.breath.step(dt, this.work);
+      const M = MURMUR[v.rig.id]; if (M && dt && !g.paused && !(this.T && (this.T.out || this.T.act)) && (this.mutter = (this.mutter ?? 5) - dt) < 0) { this.mutter = 9 + R() * 11; call(g.sound, v.rig.id, "grunt", M[1], 0, M[0]); } }
     this.jolt = Math.max(0, (this.jolt || 0) - dt * 3.2);
   }
   // The keys and the mark on its prey; after the camera has moved.

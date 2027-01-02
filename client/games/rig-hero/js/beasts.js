@@ -11,11 +11,12 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Mat
 // A value that goes through points in time: [[when, what], ...]
 export const key = (u, K) => { if (u <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (u < K[i][0]) { const a = K[i - 1], b = K[i]; return a[1] + (b[1] - a[1]) * smooth((u - a[0]) / (b[0] - a[0])); } return K[K.length - 1][1]; };
 export const ROPE = 0.2;      // how much of its time a thrown rope is in the air
+const KEEP = 0.6, AHEAD = ["bite", "pounce", "lunge", "roll", "charge", "toss", "swing", "scald", "lasso", "star"];      // how long a key pressed too early is remembered, s; the moves that are done with the front of it
 const LOOK = 1.0, NECK = 3.6, FURY = 9;      // how far round it looks, rad, and how fast; how long a roar's anger lasts, s
 
 export class Beast {
   constructor(veh) { this.v = veh; this.kind = "beast"; this.B = BEASTS[veh.rig.id]; this.moves = this.B.moves; this.near = null; this.far = false; this.hurt = 0; this.out = false; this.n = 0; this.events = []; this.reset(); }
-  reset() { this.act = null; this.t = 0; this.cool = this.moves.map(() => 0); this.aim = null; this.yaw = this.pitch = 0; this.fury = 0; this.rush = 0; this.gain = 1; this.v.rush = 1; this.events.length = 0; this.hitOn = null; this.low = 0.5; this.up = 0; }
+  reset() { this.act = null; this.t = 0; this.cool = this.moves.map(() => 0); this.aim = null; this.yaw = this.pitch = 0; this.fury = 0; this.rush = 0; this.gain = 1; this.v.rush = 1; this.events.length = 0; this.hitOn = null; this.low = 0.5; this.up = 0; this.wish = null; }
   get busy() { return !!this.act; }
   get hits() { return 1; }
   guard() { return 1; }
@@ -29,6 +30,13 @@ export class Beast {
     if (M.id === "kick" && !(v.tracks.up && v.tracks.up.length)) return false;
     if (M.id === "stomp" && !(v.tracks.stamp && v.tracks.stamp(M.hit[0] * M.T))) return false;
     this._begin(i); this.cool[i] = M.wait; return true;
+  }
+  // A key pressed by its own driver. Too early, while it is still at something or has to wait a moment more, is not lost: it does it as soon as it can (KEEP seconds).
+  press(id) { if (this.go(id)) { this.wish = null; return true; } if (!this.out && this.moves.some(m => m.id === id)) this.wish = { id, t: KEEP }; return false; }
+  // Where it turns its body, rad on the map, while it gathers itself for a move that needs its front end: to whoever it is for. Undefined at any other time. (Its own driver's only: `_walk` in js/game.js.)
+  square() {
+    const M = this.act, A = this.aim; if (!M || !A || !A[3] || !AHEAD.includes(M.id) || this.t > M.T * (M.hit[1] > M.hit[0] && M.id !== "pounce" && M.id !== "lunge" ? M.hit[1] : M.hit[0]) + 0.05) return undefined;
+    const dx = A[0] - this.v.p[0], dz = A[2] - this.v.p[2], a = Math.atan2(dx, -dz); return Math.abs(wrap(a - this.v.heading())) < 2.1 ? a : undefined;
   }
   _begin(i) {
     const M = this.moves[i], v = this.v; this.act = M; this.t = 0; this.i = i; this.n = (this.n + 1) % 64; this.done = new Set(); this.hitOn = null; this.side = 1; if (M.quake) this.up = 1; if (v.tracks) v.tracks.stomped = null; this._say(M.id + "-go");
@@ -48,6 +56,7 @@ export class Beast {
   _prey(r = 9) { const [x, z] = this._mouth(); let best = null; for (const o of this._others()) { const q = this._on(o, x, z); if (q.gap < r && (!best || q.gap < best.gap)) best = q; } return best; }
   step(dt) {
     const v = this.v; if (!v.m || !isFinite(v.p[0])) return; for (let i = 0; i < this.cool.length; i++) if (this.cool[i] > 0) this.cool[i] -= dt; if (this.fury > 0) this.fury -= dt; if (this.rush > 0) this.rush -= dt; v.rush = this.rush > 0 ? this.gain : 1;
+    if (this.wish) { const w = this.wish; if ((w.t -= dt) <= 0 || this.go(w.id)) this.wish = null; }
     // the head goes to what it is after
     if (!this.far) { let y = 0, up = 0; const A = this.aim; if (A && !this.out) { const m = v.m, dx = A[0] - v.p[0], dy = A[1] - v.p[1], dz = A[2] - v.p[2], x = dx * m[0] + dy * m[1] + dz * m[2], h = dx * m[3] + dy * m[4] + dz * m[5], z = dx * m[6] + dy * m[7] + dz * m[8], r = Math.hypot(x, z); if (r > 1) { const a = Math.atan2(-x, -z); y = Math.abs(a) > 2.4 ? 0 : clamp(a, -LOOK, LOOK); up = clamp(Math.atan2(h - 1, r), -0.3, 0.25); } } this.yaw += clamp(y - this.yaw, -NECK * dt, NECK * dt); this.pitch += clamp(up - this.pitch, -2 * dt, 2 * dt); }
     // a giant that has leapt comes down: 1 is before it has left the ground, 2 is in the air

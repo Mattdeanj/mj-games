@@ -6146,6 +6146,17 @@ Four rigs that are alive: `t-rex`, `utahraptor`, `hippo`, `crocodile`, under Her
 - **Online.** A friend's animal is told by which move it is doing; each game plays the move itself (`Hunt.before` steps it) and throws its own rig when it is hit. Damage is told by whoever did it.
 - **Not done:** wild ones that chase you; anyone driving them on a real phone.
 
+### Somebody, not a car (`js/nose.js`, `js/beast-life.js`, `js/character.js`, `js/vitals.js`; owner, 2027-01-01: "their controls and animations and weapons feel a little bit more natural", "the T-Rex kind of sounds like a car when it's going", "It should feel like you're playing a dinosaur in a dinosaur game")
+For every animal, both riders, and the Coppersmith on its feet.
+- **Going where the stick points.** `nose()` turns the stick into a heading: it walks nose first, slows for a tight turn and wheels round when the stick is pulled back, always the one way. `turn`, `ease` and
+  `wheel` in the `gait` of a row in `js/rigs.js` say how fast, how soon and how much it slows. `Game._nosed()` decides; the robot steps sideways again while it fights. The walker, Kid controls, computers and friends' rigs go as before.
+- **Moves.** `Beast.press(id)` is the driver's key: a press up to `KEEP` s early is kept and done as soon as it can be. The first key held repeats. `square()` turns the body to the prey while a move winds up. No damage or wait was changed.
+- **Life.** `Life.pose()` is added to whatever pose it is in: rise and fall with the steps, a jar at each footfall, leaning, nose down to run and chest up to stop, a start when hit, a limp when badly hurt, idles (`KIND`), and lying down while it is mended (`tool.rest`).
+- **Sound.** `quiet` and `onFoot` in `js/audio.js`: no engine for what is alive, no tires for anything on feet. Footsteps are `paw()` in `js/beast-sound.js`, by weight and ground; the walker and the robot keep the steel `step()`.
+- **Dash.** `Vitals` takes over the gauges' box: heart, what it is doing, speed, footprints for pace, and who is nearest and which way (or how long a roar or a charge lasts).
+- **Damage.** `tell(rig, text)` gives the car words as they are said of this one, and `figure(rig)` its picture. New words about damage need a line in `WORDS`. Nobody gets out with a spanner. Rules and times are the same.
+- **Checks.** `tests/nose.mjs`, `tests/beast-steps.mjs` (rendered sound, not listened to), `tests/character.mjs`; film strips with `tools/rig-hero/beast-strobe.mjs <out> <rig|robot> <walk,run,turn,stop,rest,move>`.
+
 ### The giants (`tamarack`, `undertow`; owner, 2027-01-01: "I'd like you to build a King Kong and a Godzilla")
 Two giant monsters of our own, built on the animals. They are not the film characters: keep the names, shapes, colors, voices and details original (no black gorilla, no upright grey reptile with back plates, no film roar).
 - **Tamarack**, a golden mountain ape with slate skin and slabs of granite grown into its back: 29 ft, 44 tons, walks on its knuckles. Swing (F), Throw (R), Pound (B, everybody near), Leap (G, the landing shakes them).

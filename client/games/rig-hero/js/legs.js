@@ -37,6 +37,7 @@ const GAIT = {
   lie: 0.22,                              // how much of a hill's own slope its back takes on
   right: 1.0, rise: 1.1,                  // how hard the gyros (or its own balance) hold it up (m of lever on its weight); seconds lying before it gets up
   astern: 0.45, abeam: 0.42, face: 2.1,   // walking backwards and sideways, as shares of flat out; how fast it turns to face the way it is told, rad/s
+  turn: 0, ease: 0, wheel: 3,             // nose first, as its own driver has an animal go (js/nose.js): how fast it comes round (0: as `face`), how quickly the turn builds up (rad/s a second; 0: at once), and how much it slows for one
   ford: 2.6                               // how deep it wades, m
 };
 const FALLEN = 0.35;                       // the lean it cannot come back from (cosine)
@@ -173,11 +174,11 @@ export class Legs {
     ask = lim(ask, G * (faster ? Math.min(this.g.push * strong, power / G) : brake || hand || go || fall > 0 ? this.g.hold : 0.4)); if (brake > 0.02 || hand) { const b = hand ? 1 : Math.pow(brake, 0.8); ask = lim(-u * 5, G * this.g.hold * b) + (dAbs > 0.02 ? ask * (1 - b) : 0); } if (this.block > 0 && ask * dir > 0 && au > 0.8) ask = -Math.sign(u) * 3;
     let across = lim((go ? pace * gs - vs : -vs) * 5, G * 0.8); if (this.block > 0 && go && across * gs > 0 && Math.abs(vs) > 0.8) across = -Math.sign(vs) * 3; if (led) { ask *= 0.05; }
     // (pushed off with both at once, so that it leaves the way it was sent and does not curve into it)
-    if (go && !(this.block > 0) && !led) { let a = (goal - u) * 3.4, c = (pace * gs - vs) * 3.4; const L = Math.hypot(a, c), most = G * ((goal - u) * goal + (pace * gs - vs) * pace * gs > 0 ? Math.min(this.g.push * strong, power / G) : 0.8); if (L > most) { a *= most / L; c *= most / L; } ask = a; across = c; }
+    if (go && !go.nose && !(this.block > 0) && !led) { let a = (goal - u) * 3.4, c = (pace * gs - vs) * 3.4; const L = Math.hypot(a, c), most = G * ((goal - u) * goal + (pace * gs - vs) * pace * gs > 0 ? Math.min(this.g.push * strong, power / G) : 0.8); if (L > most) { a *= most / L; c *= most / L; } ask = a; across = c; }
     // turning: rolling along, the circle a car with this much wheel would drive; standing, round on the spot. Backwards the tail follows, as in a car
     const st = Math.abs(input.steer || 0) < 0.04 ? 0 : lim(input.steer, 1), circle = Math.tan(st * V.rig.steer * Math.PI / 180 / (1 + au * 0.06)) / 2.6 * au, spot = st * this.g.pivot * Math.max(0.25, 1 - au / 9), back = (drive < -0.05 && u < 0.6) || u < -0.8 ? -1 : 1;
-    let yaw = (Math.abs(circle) > Math.abs(spot) ? circle : spot) * back; yaw = lim(yaw, this.g.side * Math.min(1.2, mu || 1) * G / Math.max(1, au)) * (out ? 0.5 : 1); if (go) yaw = go.face === undefined ? 0 : lim(Math.atan2(Math.sin(go.face - V.heading()), Math.cos(go.face - V.heading())) * 3.2, this.g.face * (out ? 0.5 : 1)); if (V.stalled > 0) yaw = 0; this.yaw += lim(yaw - this.yaw, h * (go ? 12 : 7));
-    if (!go) across += u * this.yaw * 0.98;      // (what holds it on the curve)
+    let yaw = (Math.abs(circle) > Math.abs(spot) ? circle : spot) * back; yaw = lim(yaw, this.g.side * Math.min(1.2, mu || 1) * G / Math.max(1, au)) * (out ? 0.5 : 1); if (go) yaw = go.face === undefined ? 0 : lim(Math.atan2(Math.sin(go.face - V.heading()), Math.cos(go.face - V.heading())) * (go.nose ? 4.5 : 3.2), (go.nose ? Math.min(this.g.turn || this.g.face, Math.min(2, (mu || 1) * 0.85) * G / Math.max(1, au)) : this.g.face) * (out ? 0.5 : 1)); if (V.stalled > 0) yaw = 0; this.yaw += lim(yaw - this.yaw, h * (go ? go.nose && this.g.ease || 12 : 7));
+    if (!go || go.nose) across += u * this.yaw * 0.98;      // (what holds it on the curve)
 
     // ---- 2. the hooves
     this._step(h, u, vs, yawNow); this.up = A.filter(f => f.on && out < A.length);

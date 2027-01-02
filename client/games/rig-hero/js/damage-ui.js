@@ -3,6 +3,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { Wreck, Hull } from "./wreck.js";
 import { TEAMS } from "./derby-core.js";
+import { figure } from "./character.js";
 
 const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const SAY = { radiator: "Radiator holed. Go easy on the gas or the engine cooks.", steering: "Steering bent. It pulls to one side now.", weapons: "Your weapons are knocked out.", heat: "Overheating. The engine will not last." };
@@ -17,16 +18,16 @@ export function takeApart(c, scrap, quality, mine, env) {
   return new Wreck(c.rig, c.veh, c.model, scrap, { triangles, wheel, merged: !mine || quality === "low", fold: (FOLD[quality] || FOLD.medium)[i], env, engine: c.dmg.eng });
 }
 
-// The rig from above: its sides, its wheels, and a dot where the engine is. Returns the parts by name, to be coloured.
-export function diagram(bar, eng, beast) {
-  if (beast) { bar.innerHTML = '<svg class="d-rig" viewBox="0 0 44 66" aria-hidden="true">' + (beast.bends ? '<rect data-w="0" x="5" y="18" width="7" height="10" rx="3"/><rect data-w="1" x="32" y="18" width="7" height="10" rx="3"/><rect data-w="2" x="5" y="39" width="7" height="10" rx="3"/><rect data-w="3" x="32" y="39" width="7" height="10" rx="3"/>' : '<rect data-w="0" x="5" y="28" width="7" height="14" rx="3"/><rect data-w="1" x="32" y="28" width="7" height="14" rx="3"/><rect data-w="2" x="0" y="0" width="0" height="0"/><rect data-w="3" x="0" y="0" width="0" height="0"/>') + '<path data-s="front" d="M22 1q7 1 6 10l-2 8h-8l-2-8Q15 2 22 1z"/><path data-s="rear" d="M16 47h12l-4 11-2 8-2-8z"/><path data-s="left" d="M17 20q-5 12-2 26h4V20z"/><path data-s="right" d="M27 20q5 12 2 26h-4V20z"/><rect data-s="top" x="20" y="20" width="4" height="26"/><circle data-e="1" cx="22" cy="31" r="3.6"/></svg>'; }
-  else
+// The rig from above: its sides, its wheels, and a dot where the engine is. Returns the parts by name, to be coloured. rig: whose it is; somebody who is not a car has a picture of
+// their own (js/character.js), an animal's from the side, where both its flanks are the one that is seen.
+export function diagram(bar, eng, rig) {
+  const F = figure(rig); if (F) bar.innerHTML = F.svg; else
   bar.innerHTML = '<svg class="d-rig" viewBox="0 0 44 66" aria-hidden="true"><rect data-w="0" x="1" y="9" width="6" height="14" rx="2"/><rect data-w="1" x="37" y="9" width="6" height="14" rx="2"/><rect data-w="2" x="1" y="44" width="6" height="14" rx="2"/><rect data-w="3" x="37" y="44" width="6" height="14" rx="2"/><path data-s="front" d="M10 6q12-7 24 0v9H10z"/><path data-s="rear" d="M10 51h24v9q-12 5-24 0z"/><rect data-s="left" x="9" y="17" width="6" height="32"/><rect data-s="right" x="29" y="17" width="6" height="32"/><rect data-s="top" x="17" y="24" width="10" height="25" rx="2"/><circle data-e="1" cx="22" cy="' + (eng === "rear" ? 55 : eng === "floor" ? 37 : 11) + '" r="3.6"/></svg>';
-  const svg = {}; for (const e of bar.querySelectorAll("[data-s],[data-w],[data-e]")) svg[e.dataset.s || (e.dataset.w != null ? "w" + e.dataset.w : "engine")] = e; return svg;
+  const svg = {}; for (const e of bar.querySelectorAll("[data-s],[data-w],[data-e]")) svg[e.dataset.s || (e.dataset.w != null ? "w" + e.dataset.w : "engine")] = e; svg.flank = !!(F && F.side); return svg;
 }
 export const shade = x => x > 0.72 ? "var(--d-ok)" : x > 0.4 ? "var(--d-warn)" : x > 0 ? "var(--d-bad)" : "var(--d-out)";
 export function paint(svg, D) {
-  for (const s in FULL) svg[s].style.fill = shade(D.side[s] / FULL[s]); for (let i = 0; i < 4; i++) { const w = D.wheels[i], e = svg["w" + i].style; e.fill = w <= 50 ? w <= 0 ? "var(--d-out)" : "var(--d-bad)" : shade(w / 100); e.opacity = w <= 0 ? 0.35 : 1; }
+  for (const s in FULL) svg[s].style.fill = shade((svg.flank && s === "left" ? Math.min(D.side.left, D.side.right) : D.side[s]) / FULL[s]); for (let i = 0; i < 4; i++) { const w = D.wheels[i], e = svg["w" + i].style; e.fill = w <= 50 ? w <= 0 ? "var(--d-out)" : "var(--d-bad)" : shade(w / 100); e.opacity = w <= 0 ? 0.35 : 1; }
   svg.engine.style.fill = D.dead ? "var(--d-out)" : shade(D.health / 100);
 }
 // Changes when the picture has to be drawn again.
