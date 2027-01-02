@@ -4,6 +4,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { SHADE_GLSL, STIR_GLSL, shadeUniforms } from "./hill-shade.js";
 import { POCKET, letGo } from "./quality.js";
+import { withThin } from "./thin.js";
 
 const BARKS = 3, MEAN = 0.3;       // the pictures are all brought to this brightness; the plant's own colour is on its corners
 const LEAVES = { value: null }, LEAVES_N = { value: null }, BARK = { value: null }, BARK_N = { value: null };
@@ -134,14 +135,7 @@ class Plants {
     return g;
   }
   // The near shape with the far one's corners behind it, drawn only into the sun's wide shadow pictures (`thin`, js/scenery.js).
-  withThin(near, far) {
-    const n = near.attributes.position.count, m = far.attributes.position.count, a = near.index, b = far.index, big = n + m > 65535, i = new (big ? Uint32Array : Uint16Array)(a.count + b.count);
-    i.set(a.array); for (let k = 0; k < b.count; k++) i[a.count + k] = b.array[k] + n;
-    for (const key of Object.keys(near.attributes)) {
-      const p = near.attributes[key], q = far.attributes[key], s = p.itemSize, T = p.array.constructor, all = new T((n + m) * s); all.set(p.array); all.set(q.array, n * s); near.setAttribute(key, new THREE.BufferAttribute(all, s, p.normalized));
-    }
-    near.setIndex(new THREE.BufferAttribute(i, 1)); near.setDrawRange(0, a.count); near.userData.thin = [a.count, b.count]; return near;
-  }
+  withThin(near, far) { return withThin(near, far); }
   // a plant with no scanned twin: its own shape, in the new pictures
   groundShape(type,v) { return trees.groundShape(type,v); }
   weather(g,type,v,low) { return trees.weather(g,type,v,low); }

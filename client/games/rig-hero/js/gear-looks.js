@@ -5,9 +5,15 @@
 // loaded model, so it works on every rig whatever its model.
 import * as THREE from "../vendor/three.module.min.js";
 import { roadLooks } from "./gear-looks-road.js";
+import { trailLooks } from "./gear-looks-trail.js";
+import { weld } from "./gear-weld.js";
+import { survey, steps } from "./gear-fit.js";
 
 // Where a rig's own tailpipes end, for rigs that do not have one each side: [metres right of centre, metres above hDep].
 const PIPES = { "toyota-supra-mk4": [[-0.615, -0.044]] };
+
+// Rigs with the engine behind the seats: how far behind the rear axle (ahead is less than nothing) a blower stands, in metres.
+const AFT = { "dune-buggy": 0.25 };
 
 export const PORTAL_DROP = 0.105; // metres the axle sits above the hub with portals
 
@@ -17,6 +23,7 @@ const std = (color, roughness, metalness = 0, extra = {}) => new THREE.MeshStand
 function mesh(geo, mat, parent) {
   const m = new THREE.Mesh(geo, mat);
   m.castShadow = true;
+  m.userData.gear = true;      // (tests/gear-fit.mjs looks for what hangs in the air)
   parent.add(m);
   return m;
 }
@@ -42,10 +49,12 @@ function copies(geo, mat, parent, n, place) {
     im.setMatrixAt(i, o.matrix);
   }
   im.castShadow = true;
+  im.userData.gear = true;
   parent.add(im);
   return im;
 }
 
+const SKINS = new WeakMap();     // tyre treads already measured, by the tyre's own shape: wheels alike share one
 export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, finishes, Y }) {
   const a = veh.a,
     b = veh.b,
@@ -53,47 +62,54 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     cg = veh.cgH;
   const paint = finishes.get("Paint"),
     rubber = finishes.get("Rubber");
-  const steps = [];
+  // Where the bodywork is. Y(h) is a height over the ground of the stock rig; veh.hApp, hDep and hBelly have the lift in them
+  // already and go through G, or a lifted rig's gear would ride up twice.
+  const S = survey(shell, body), G = (h) => h - cg;
 
-  // Height of the bodywork straight down from above, in body axes. Used to sit
-  // parts on the real model instead of on guessed dimensions.
-  body.updateMatrixWorld(true);
-  const ray = new THREE.Raycaster();
-  const top = (x, z, fallback) => {
-    ray.set(new THREE.Vector3(x, Y(rig.roof + 1), z), new THREE.Vector3(0, -1, 0));
-    ray.far = rig.roof + 1;
-    const hit = ray.intersectObject(shell, true)[0];
-    return hit ? hit.point.y : fallback;
+  const top = (x, z, fallback) => S.top(x, z, fallback);
+  // The roof: where it begins and ends, and how far out it reaches before it falls away.
+  let roofIs = null;
+  const roofOf = () => {
+    if (roofIs) return roofIs;
+    const z0 = -(a - rig.ws) + rig.rake, zEnd = rig.type === "cyber" ? z0 + 1.3 : rig.cab ? -(a - rig.ws) + rig.cab - rig.tail : b + rig.ro - rig.tail * 0.5, high = Y(rig.roof);
+    let z1 = z0 + 0.3; while (z1 < zEnd && (S.top(0, z1 + 0.04) ?? -9) > high - 0.2) z1 += 0.04;
+    const mid = (z0 + z1) / 2, at = S.top(0, mid, high); let half = w * 0.2; while (half < w * 0.5 && (S.top(half + 0.02, mid) ?? -9) > at - 0.1 && (S.top(-half - 0.02, mid) ?? -9) > at - 0.1) half += 0.02;
+    return (roofIs = { z0, z1, half });
   };
 
-  // The tyre as modelled: radius and half width in the wheel node's own units.
-  const node0 = wheels[0].spin.children[0],
-    tyre = node0.children.find((o) => o.material?.name === "Rubber");
-  let R = rig.tire * 0.0127,
-    hx = R * 0.34;
-  if (tyre) {
-    tyre.geometry.computeBoundingBox();
-    tyre.updateMatrix();
-    const box = tyre.geometry.boundingBox.clone().applyMatrix4(tyre.matrix);
-    R = Math.max(box.max.y, box.max.z);
-    hx = Math.max(box.max.x, -box.min.x);
-  }
-  const grow = veh.r / (rig.tire * 0.0127); // 40s scale the wheel node
+  // The tyres as modelled, each wheel its own: some rigs have other tyres behind than in front, or ones that stand off the hub.
+  // In the wheel node's units: R, the middle x and the half width hx. wall(s, k): how far out the sidewall is at k of the radius, on
+  // side s. In the wheel group's: in and out, how far it reaches inboard and outboard of the hub, and up, where its middle is.
+  const tyres = wheels.map((wh, i) => {
+    const node = wh.spin.children[0], parts = node.children.filter((o) => o.material?.name === "Rubber"), box = new THREE.Box3(), q = new THREE.Vector3(), out = Math.sign(veh.wheels[i].lx) || 1;
+    for (const o of parts) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); o.updateMatrix(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrix)); }
+    const r0 = rig.tire * 0.0127; if (box.isEmpty()) box.set(new THREE.Vector3(-r0 * 0.34, -r0, -r0), new THREE.Vector3(r0 * 0.34, r0, r0));
+    const R = Math.max(box.max.y, box.max.z), walls = new Map(), k = node.scale.x, flip = Math.abs(node.quaternion.y) > 0.9 ? -1 : 1, e = [box.min.x * k * flip * out, box.max.x * k * flip * out];
+    const wall = (s, at) => { const key = s + ":" + at; if (walls.has(key)) return walls.get(key); let x = -Infinity; for (const o of parts) { const g = o.geometry.attributes.position; for (let n = 0; n < g.count; n++) { q.fromBufferAttribute(g, n).applyMatrix4(o.matrix); if (q.x * s > x && Math.abs(Math.hypot(q.y, q.z) / R - at) < 0.045) x = q.x * s; } } x = Number.isFinite(x) ? x * s : s > 0 ? box.max.x : box.min.x; walls.set(key, x); return x; };
+    let rim = null; for (const o of node.children) if (o.material?.name === "Rim") { o.geometry.computeBoundingBox(); o.updateMatrix(); (rim ||= new THREE.Box3()).union(o.geometry.boundingBox.clone().applyMatrix4(o.matrix)); }
+    // the tread itself: how far out the rubber is at x and angle t, by 1 cm and a degree and a half (made only for the studs)
+    let skin = null; const tread = (x, t) => {
+      if (!skin) { const had = parts.length ? SKINS.get(parts[0].geometry) || SKINS.set(parts[0].geometry, {}).get(parts[0].geometry) : {}, as = parts.map((o) => o.geometry.id + ":" + o.matrix.elements.map((e) => e.toFixed(3))).join(); skin ||= had[as];
+      if (!skin) { skin = new Map(); const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(); for (const o of parts) { const g = o.geometry, n = g.index ? g.index.count : g.attributes.position.count; for (let i = 0; i < n; i += 3) { [A, B, C].forEach((p, j) => p.fromBufferAttribute(g.attributes.position, g.index ? g.index.getX(i + j) : i + j).applyMatrix4(o.matrix)); if (Math.max(Math.hypot(A.y, A.z), Math.hypot(B.y, B.z), Math.hypot(C.y, C.z)) < R * 0.86) continue; const m = Math.min(24, Math.ceil(Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A)) / 0.012)); for (let u = 0; u <= m; u++) for (let v = 0; v <= m - u; v++) { q.set(0, 0, 0).addScaledVector(A, u / m).addScaledVector(B, v / m).addScaledVector(C, (m - u - v) / m); const key = Math.round(q.x * 100) * 400 + Math.floor((Math.atan2(q.z, q.y) + Math.PI) * 38.2), r = Math.hypot(q.y, q.z); if (r > (skin.get(key) || 0)) skin.set(key, r); } } } had[as] = skin; } }
+      return skin.get(Math.round(x * 100) * 400 + Math.floor((Math.atan2(Math.sin(t), Math.cos(t)) + Math.PI) * 38.2)) || 0;
+    };
+    return { node, R, tread, x: (box.min.x + box.max.x) / 2, hx: (box.max.x - box.min.x) / 2, wall, k, flip, in: -Math.min(...e), out: Math.max(...e), up: wh.spin.position.y, rim };
+  });
+
+  const { R, hx } = tyres[0], grow = veh.r / (rig.tire * 0.0127); // 40s scale the wheel node
 
   // ---- Mud tyres: tall staggered shoulder lugs and a broken centre rib.
   const tread = veh.tread ? veh.tread.id : "at";
   if (tread === "mt") {
-    const lug = new THREE.BoxGeometry(hx * 0.5, R * 0.06, R * 0.105),
-      biter = new THREE.BoxGeometry(0.014, R * 0.1, R * 0.06);
     const n = 24,
       step = (Math.PI * 2) / n;
-    for (const wh of wheels) {
-      const node = wh.spin.children[0];
+    for (const { node, R, hx, x, wall } of tyres) {
+      const lug = new THREE.BoxGeometry(hx * 0.5, R * 0.06, R * 0.105), biter = new THREE.BoxGeometry(0.014, R * 0.1, R * 0.06);
       copies(lug, rubber, node, n * 2, (o, i) => {
         const s = i < n ? 1 : -1,
           t = ((i % n) + (s > 0 ? 0 : 0.5)) * step;
         o.rotation.x = t;
-        o.position.set(s * hx * 0.76, Math.cos(t) * R * 0.988, Math.sin(t) * R * 0.988);
+        o.position.set(x + s * hx * 0.76, Math.cos(t) * R * 0.988, Math.sin(t) * R * 0.988);
         o.rotateY(s * 0.22);
       });
       // Side biters: the blocks that run down onto the sidewall.
@@ -101,7 +117,7 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
         const s = i < n ? 1 : -1,
           t = ((i % n) + (s > 0 ? 0 : 0.5)) * step;
         o.rotation.x = t;
-        o.position.set(s * hx * 0.99, Math.cos(t) * R * 0.895, Math.sin(t) * R * 0.895);
+        o.position.set(wall(s, 0.9) + s * 0.002, Math.cos(t) * R * 0.895, Math.sin(t) * R * 0.895);
       });
     }
   }
@@ -110,34 +126,34 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
   if (tread === "snow") {
     const stud = new THREE.CylinderGeometry(0.0045, 0.0065, 0.012, 6),
       metal = std("#e8edf2", 0.22, 1),
-      band = std("#bfe3f5", 0.6),
-      ring = new THREE.TorusGeometry(R * 0.8, 0.0045, 6, 56).rotateY(Math.PI / 2);
+      band = std("#bfe3f5", 0.6);
     const rows = [-0.62, -0.22, 0.22, 0.62],
       n = 34;
-    for (const wh of wheels) {
-      const node = wh.spin.children[0];
+    for (const { node, R, hx, x, wall, tread } of tyres) {
+      const ring = new THREE.TorusGeometry(R * 0.8, 0.0045, 6, 56).rotateY(Math.PI / 2);
       copies(stud, metal, node, rows.length * n, (o, i) => {
-        const row = Math.floor(i / n),
-          t = ((i % n) + (row % 2) * 0.5) * ((Math.PI * 2) / n);
-        const rr = R * (Math.abs(rows[row]) > 0.5 ? 0.992 : 1) + 0.002;
+        // a stud goes in rubber: on a block of the tread if there is one close by, else in the floor between them
+        const row = Math.floor(i / n), t0 = ((i % n) + (row % 2) * 0.5) * ((Math.PI * 2) / n), sx = x + rows[row] * hx; let t = t0, rr = 0;
+        for (const d of [0, 0.05, -0.05, 0.1, -0.1]) { const r = tread(sx, t0 + d); if (r > rr + 0.012) { rr = r; t = t0 + d; } }
+        if (!rr) rr = R * 0.97; rr += 0.002;
         o.rotation.x = t;
-        o.position.set(rows[row] * hx, Math.cos(t) * rr, Math.sin(t) * rr);
+        o.position.set(sx, Math.cos(t) * rr, Math.sin(t) * rr);
       });
-      for (const s of [-1, 1]) mesh(ring, band, node).position.x = s * (hx - 0.004);
+      for (const s of [-1, 1]) mesh(ring, band, node).position.x = wall(s, 0.8);
     }
   }
 
   // ---- Sand paddles: scoops right across the tread that throw sand behind the tyre.
   if (tread === "sand") {
-    const scoop = new THREE.BoxGeometry(hx * 1.86, R * 0.085, 0.02), n = 12;
-    for (const wh of wheels) copies(scoop, rubber, wh.spin.children[0], n, (o, i) => { const t = i * Math.PI * 2 / n; o.rotation.x = t - 0.35; o.position.set(0, Math.cos(t) * R * 1.01, Math.sin(t) * R * 1.01); });
+    const n = 12;
+    for (const { node, R, hx, x } of tyres) copies(new THREE.BoxGeometry(hx * 1.86, R * 0.085, 0.02), rubber, node, n, (o, i) => { const t = i * Math.PI * 2 / n; o.rotation.x = t - 0.35; o.position.set(x, Math.cos(t) * R * 1.01, Math.sin(t) * R * 1.01); });
   }
   // ---- Road tyres: a smooth band over the block tread. Slicks are one band; performance tyres have two grooves cut
   // round them and street tyres three, shown as the gaps between narrower bands.
   if (tread === "slick" || tread === "perf" || tread === "street") {
-    const cuts = tread === "slick" ? 0 : tread === "perf" ? 2 : 3, gap = 0.016, wAll = hx * 1.9, wOne = (wAll - cuts * gap) / (cuts + 1), smooth = std("#121212", tread === "slick" ? 0.55 : 0.8);
-    for (const wh of wheels) for (let i = 0; i <= cuts; i++)
-      mesh(new THREE.CylinderGeometry(R * 1.004, R * 1.004, wOne, 40, 1, true).rotateZ(Math.PI / 2), smooth, wh.spin.children[0]).position.x = -wAll / 2 + wOne / 2 + i * (wOne + gap);
+    const cuts = tread === "slick" ? 0 : tread === "perf" ? 2 : 3, gap = 0.016, smooth = std("#121212", tread === "slick" ? 0.55 : 0.8);
+    for (const { node, R, hx, x } of tyres) for (let i = 0, wAll = hx * 1.9, wOne = (wAll - cuts * gap) / (cuts + 1); i <= cuts; i++)
+      mesh(new THREE.CylinderGeometry(R * 1.004, R * 1.004, wOne, 40, 1, true).rotateZ(Math.PI / 2), smooth, node).position.x = x - wAll / 2 + wOne / 2 + i * (wOne + gap);
   }
 
   // ---- Portal axles: a gear case at each hub that carries the axle above the
@@ -167,8 +183,8 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
       const out = Math.sign(veh.wheels[i].lx) || 1,
         g = new THREE.Group();
       // Inboard of the wheel centre: from inside the barrel to just past the tyre's inner wall.
-      const inner = hx * grow + 0.05;
-      g.position.x = -out * inner;
+      const inner = Math.max(0.1, tyres[i].in) + 0.05;
+      g.position.set(-out * inner, tyres[i].up, 0);
       g.scale.x = out;
       wh.g.add(g);
       mesh(caseGeo, alloy, g);
@@ -214,7 +230,7 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
       if (regear) mesh(tag, alloy, g).position.set(0.055, -0.07, 0.027);
       return g;
     };
-    const reach = Math.max(0.06, veh.r - veh.clr) + 0.004;
+    const reach = Math.max(0.06, Math.min(veh.r - veh.clr, rig.diffR || 9)) + 0.004;
     for (const [i, axle] of axles.entries()) {
       const sign = i ? 1 : -1;
       if (axle.visible) face(axle.children[0], sign, reach);
@@ -226,7 +242,9 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
       if (air && axle.visible) {
         mesh(fitting, alloy, axle.children[0]).position.set(0.05, reach * 0.8, 0);
         const hose = mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), blue, root);
-        hoses.push({ hose, axle, z: i ? b - 0.18 : -a + 0.18 });
+        // it comes out of the floor of the car, wherever that is over the axle
+        let at = null; for (const dz of [0.18, 0.1, 0.26, 0.34, 0.42, 0]) for (const x of [0.16, 0.1, 0.22, 0.04, 0.3]) { const z = i ? b - dz : -a + dz, y = S.under(x, z); if (y !== null && !at) at = { x, y: y + 0.015, z }; }
+        hoses.push({ hose, axle, at: at || { x: 0.16, y: G(veh.hBelly) + 0.16, z: i ? b - 0.18 : -a + 0.18 } });
       }
     }
   }
@@ -239,9 +257,10 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
       belt = std("#17181a", 0.8);
     const zf = -(a + rig.fo) + 0.08,
       zw = -(a - rig.ws),
-      zc = zf + (zw - zf) * (rig.type === "cyber" ? 0.62 : 0.56);
-    const bw = Math.min(0.3, w * 0.155),
-      bl = Math.min(0.4, (zw - zf) * 0.3);
+      aft = AFT[rig.id],
+      zc = aft ? b + aft : zf + (zw - zf) * (rig.type === "cyber" ? 0.62 : 0.56);
+    const bw = Math.min(0.3, w * 0.155) * (rig.type === "f1" ? 0.7 : 1),
+      bl = Math.min(0.4, aft ? 0.34 : (zw - zf) * 0.3);
     // Sit the case on the lowest bonnet height under it so no edge floats.
     let lo = Infinity,
       hi = -Infinity;
@@ -288,10 +307,10 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     const web = std("#e8b417", 0.85),
       red = std("#c7261c", 0.45, 0.5),
       steel = std("#9aa0a6", 0.35, 0.9);
-    const g = new THREE.Group(),
-      zr = b + rig.ro;
-    g.position.set(-w * 0.3, Y(veh.hDep + 0.2), zr + 0.035);
+    const g = new THREE.Group(), y = G(veh.hDep) + 0.2, on = S.perch(1, [0.3, 0.24, 0.18, 0.12, 0.34].map((x) => -x * w), steps(y - 0.06, y + 0.5, 0.03, y), 0.09, 0.08) || { x: -w * 0.3, y, z: b + rig.ro, mid: b + rig.ro };
+    g.position.set(on.x, on.y, on.z + 0.045);
     body.add(g);
+    const back = Math.max(0.03, on.z - on.mid + 0.05); mesh(new THREE.BoxGeometry(0.07, 0.07, back), std("#1b1c1e", 0.6, 0.5), g).position.z = -0.015 - back / 2; // the bracket it hangs on
     mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.09, 22).rotateX(Math.PI / 2), web, g);
     for (let n = 1; n < 5; n++) mesh(new THREE.TorusGeometry(0.085 - n * 0.016, 0.0035, 4, 22), std("#a87f0c", 0.9), g).position.z = 0.045;
     mesh(new THREE.BoxGeometry(0.2, 0.022, 0.1), std("#1b1c1e", 0.8), g); // the tie that holds the roll
@@ -314,16 +333,21 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
         o.position.set(x, Y(.288), rig.wb * .51 + rig.ro - .014);
         body.add(o);
       }
-    } else if (!veh.ev && pipes) for (const [x, dy] of pipes) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(x, Y(veh.hDep + dy), zr + 0.06); body.add(o); }
+    } else if (!veh.ev && pipes) for (const [x, dy] of pipes) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(x, G(veh.hDep + dy), zr + 0.06); body.add(o); }
     else if (!veh.ev) for (const sx of [-1, 1]) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(sx * w * 0.27, Y(Math.max(0.24, veh.r * 0.8)), zr - 0.04); body.add(o); }
-    const zB = -(a - rig.ws) + rig.rake + 1.0, x = Math.max(0.3, w / 2 - 0.34), y0 = top(x, zB, null), y1 = top(x, zB + 0.25, null), y2 = top(x, zB - 0.25, null);
-    if (y0 !== null && y1 !== null && y2 !== null && Math.max(y0, y1, y2) - Math.min(y0, y1, y2) < 0.12) {
-      const rad = 0.09, len = 0.66, cy = Math.max(y0, y1, y2) + rad + 0.03, blue = std("#1f4fd0", 0.3, 0.55), steel = std("#b9bdc2", 0.3, 0.9), dark = std("#141517", 0.5, 0.6);
+    // the flattest place for it: on the right of the roof if that will do, else wherever behind the windscreen it can lie
+    let spot = null; for (const x0 of [Math.max(0.3, w / 2 - 0.34), 0.3, 0.2, 0.45]) for (const z of steps(-(a - rig.ws) + rig.rake + 0.4, zr - 0.4, 0.12, -(a - rig.ws) + rig.rake + 1.0)) {
+      const q = S.topOf(x0 - 0.09, x0 + 0.09, z - 0.26, z + 0.26); if (!q || q.share < 0.6) continue;
+      const c = Math.max(0, q.hi - q.lo - 0.05) * 3 + Math.abs(z - (-(a - rig.ws) + rig.rake + 1.0)) * 0.15 + Math.abs(x0 - Math.max(0.3, w / 2 - 0.34)) * 0.2 + Math.max(0, Y(rig.belt - 0.25) - q.lo) * 2 + Math.max(0, q.hi - q.mid - 0.03) * 4 + Math.max(0, q.hi - Y(rig.roof)) * 3; if (!spot || c < spot.c) spot = { c, x: x0, z, hi: q.hi };
+    }
+    if (spot) {
+      const x = spot.x, zB = spot.z, rad = 0.09, len = 0.66, cy = spot.hi + rad + 0.03, blue = std("#1f4fd0", 0.3, 0.55), steel = std("#b9bdc2", 0.3, 0.9), dark = std("#141517", 0.5, 0.6);
       mesh(new THREE.LatheGeometry([[0, -len / 2], [rad * 0.7, -len / 2 + 0.01], [rad, -len / 2 + 0.06], [rad, len / 2 - 0.1], [rad * 0.8, len / 2 - 0.04], [rad * 0.36, len / 2], [0.03, len / 2 + 0.01]].map(([r, z]) => new THREE.Vector2(r, z)), 20).rotateX(Math.PI / 2).translate(x, cy, zB), blue, body);
       mesh(new THREE.CylinderGeometry(rad + 0.002, rad + 0.002, 0.16, 20, 1, true).rotateX(Math.PI / 2).translate(x, cy, zB - 0.02), std("#e9edf2", 0.5, 0.1), body);   // the label band
       mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.07, 10).rotateX(Math.PI / 2).translate(x, cy, zB + len / 2 + 0.04), steel, body);
       mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 12).translate(x, cy + 0.055, zB + len / 2 + 0.045), std("#c22a22", 0.5, 0.3), body);
-      for (const dz of [-0.2, 0.16]) { mesh(new THREE.TorusGeometry(rad + 0.008, 0.012, 6, 20, Math.PI).rotateY(Math.PI / 2).translate(x, cy, zB + dz), steel, body); mesh(new THREE.BoxGeometry(rad * 2.5, 0.03, 0.05).translate(x, cy - rad - 0.015, zB + dz), dark, body); }
+      for (const dz of [-0.2, 0.16]) { mesh(new THREE.TorusGeometry(rad + 0.008, 0.012, 6, 20, Math.PI).rotateY(Math.PI / 2).translate(x, cy, zB + dz), steel, body); mesh(new THREE.BoxGeometry(rad * 2.5, 0.03, 0.05).translate(x, cy - rad - 0.015, zB + dz), dark, body);
+        for (const s of [-1, 1]) { const f = top(x + s * rad, zB + dz, null); if (f !== null && f < cy - rad - 0.02) mesh(new THREE.BoxGeometry(0.03, cy - rad - f + 0.01, 0.045).translate(x + s * rad, (cy - rad + f - 0.01) / 2, zB + dz), dark, body); } }
       const zEnd = Math.min(zr - 0.25, zB + 0.9), yEnd = top(x, zEnd, cy - rad);
       tube(new THREE.Vector3(x, cy, zB + len / 2 + 0.07), new THREE.Vector3(x, yEnd + 0.015, zEnd), 0.011, steel, body, 6);
     }
@@ -335,22 +359,31 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     const zr = b + (rig.ro || 0.8), zf = -(a + (rig.fo || 0.8)), carbon = std("#1a1c20", 0.45, 0.35), steel = std("#c3c8ce", 0.28, 0.95), dark = std("#0b0c0e", 0.6, 0.4);
     // Record the fitted lips, including any suspension lift, for the particle renderer.
     const outlets = root.userData.outlets = { rear: [], lift: [], roll: [] };
-    const yT = Y(veh.hDep + 0.07), half = Math.min(0.72, w / 2 - 0.12);
-    mesh(new THREE.BoxGeometry(half * 2 + 0.2, 0.11, 0.09).translate(0, yT, zr + 0.03), carbon, body);
+    const half = Math.min(0.72, w / 2 - 0.12), y0 = G(veh.hDep) + 0.07, bar = S.perch(1, [0], steps(y0 - 0.04, y0 + 0.3, 0.03, y0), half * 0.8, 0.05) || { y: y0, z: zr, mid: zr }, yT = bar.y, zT = bar.z + 0.03;
+    mesh(new THREE.BoxGeometry(half * 2 + 0.2, 0.11, 0.09).translate(0, yT, zT), carbon, body);
+    for (const s of [-1, 1]) for (const k of [0.62, 0.3]) { const f = S.tail(s * half * k, yT); if (f === null || f < zT - 0.6) continue; const l = Math.max(0.03, zT - f + 0.02); mesh(new THREE.BoxGeometry(0.06, 0.06, l).translate(s * half * k, yT, zT - l / 2), dark, body); break; } // its arms
     for (const x of [-half, -half * 0.45, half * 0.45, half]) {
-      outlets.rear.push([x, yT + cg, zr + 0.195]);
-      mesh(new THREE.LatheGeometry([[0.022, 0], [0.03, 0.02], [0.03, 0.05], [0.05, 0.13], [0.052, 0.135]].map(([r, z]) => new THREE.Vector2(r, z)), 16).rotateX(Math.PI / 2).translate(x, yT, zr + 0.06), steel, body);
-      mesh(new THREE.CircleGeometry(0.03, 14).translate(x, yT, zr + 0.1), dark, body);
+      outlets.rear.push([x, yT + cg, zT + 0.165]);
+      mesh(new THREE.LatheGeometry([[0.022, 0], [0.03, 0.02], [0.03, 0.05], [0.05, 0.13], [0.052, 0.135]].map(([r, z]) => new THREE.Vector2(r, z)), 16).rotateX(Math.PI / 2).translate(x, yT, zT + 0.03), steel, body);
+      mesh(new THREE.CircleGeometry(0.03, 14).translate(x, yT, zT + 0.07), dark, body);
     }
-    for (const sx of [-1, 1]) for (const z of [zf + 0.3, zr - 0.3]) {
-      const x = sx * (w / 2 - 0.12), y = Y((z < 0 ? veh.hApp : veh.hDep) + 0.0);
-      mesh(new THREE.BoxGeometry(0.07, 0.09, 0.16).translate(x, y + 0.05, z), carbon, body);
-      outlets.lift.push([x, y + cg - 0.08, z]);
-      mesh(new THREE.LatheGeometry([[0.018, 0], [0.024, -0.02], [0.04, -0.09]].map(([r, yy]) => new THREE.Vector2(r, yy)), 14).translate(x, y + 0.01, z), steel, body);
+    // One at each corner, on the flank ahead of the front wheel or behind the back one; where a rig has no body there, on what is nearest.
+    for (const sx of [-1, 1]) for (const end of [-1, 1]) {
+      const axle = end < 0 ? -a : b, tip = end < 0 ? zf : zr, y1 = G(end < 0 ? veh.hApp : veh.hDep) + 0.05; let at = null;
+      for (const dy of [0, 0.06, 0.12, 0.2, 0.3, 0.45]) for (const dz of [0.3, 0.2, 0.4, 0.12, 0.5, 0.65, 0.9, 1.15]) {
+        const z = tip - end * dz, f = S.flankOf(sx, y1 + dy - 0.04, y1 + dy + 0.04, z - 0.07, z + 0.07); if (!f || f.share < 0.4) continue;
+        const c = Math.max(0, w / 2 - f.hi) + dy * 0.8 + Math.abs(dz - 0.3) * 0.5 + (f.hi - f.mid) + (Math.abs(z - axle) < veh.r + 0.1 && f.hi > w / 2 - 0.35 && y1 + dy < veh.r * 2 - cg ? 1 : 0); if (!at || c < at.c) at = { c, x: f.hi, in: f.mid, y: y1 + dy, z };
+      }
+      if (!at) continue;
+      const x = sx * (at.x + 0.015), y = at.y - 0.05, l = at.x - at.in + 0.05;
+      mesh(new THREE.BoxGeometry(0.07, 0.09, 0.16).translate(x, at.y, at.z), carbon, body); mesh(new THREE.BoxGeometry(l, 0.05, 0.08).translate(x - sx * l / 2, at.y, at.z), dark, body);
+      outlets.lift.push([x, y + cg - 0.08, at.z]);
+      mesh(new THREE.LatheGeometry([[0.018, 0], [0.024, -0.02], [0.04, -0.09]].map(([r, yy]) => new THREE.Vector2(r, yy)), 14).translate(x, y + 0.01, at.z), steel, body);
     }
     // The original kit had no physical mouths for the two roll jets.
     for (const sign of [-1, 1]) {
-      const x = sign * (w / 2 + 0.058), y = Y(Math.max(0.45, veh.hBelly + 0.12));
+      let y = Math.max(Y(0.45), G(veh.hBelly) + 0.12), f = null; for (const t of steps(y - 0.06, Y(rig.belt), 0.04, y)) { const q = S.flank(sign, t, 0); if (q !== null && (f === null || q > f + 0.06)) { f = q; y = t; } }
+      const x = sign * ((f ?? w / 2) + 0.058);
       mesh(new THREE.CylinderGeometry(0.049, 0.049, 0.19, 16).rotateZ(Math.PI / 2).translate(x - sign * 0.095, y, 0), steel, body);
       mesh(new THREE.CircleGeometry(0.038, 16).rotateY(sign * Math.PI / 2).translate(x + sign * 0.001, y, 0), dark, body);
       outlets.roll.push([x, y + cg, 0]);
@@ -433,20 +466,24 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
         mesh(new THREE.CircleGeometry(0.041, 16).rotateY(Math.PI).translate(0, 0.105, -0.031), lens, g);
       }
     }
+    const up = new THREE.Raycaster();
     // Rock lights: a small puck under the top of each wheel arch.
     for (const sx of [-1, 1]) for (const zz of [-a, b]) {
-      const x = sx * Math.max(0.2, veh.halfTrack - 0.2), y = Y(Math.min(rig.hood - 0.12, veh.r * 2 + 0.2));
-      mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.018, 12).translate(x, y, zz), house, body);
-      mesh(new THREE.CircleGeometry(0.026, 12).rotateX(Math.PI / 2).translate(x, y - 0.0095, zz), lens, body);
+      // straight up from over the tyre to whatever is there; on a rig with open wheels, under the floor beside them
+      let x = 0, y = null, z = zz; for (const k of [0.2, 0.1, 0.3, 0.02, 0.4]) { x = sx * Math.max(0.2, veh.halfTrack - k); up.set(new THREE.Vector3(x, G(veh.r * 1.5), zz), UP); up.far = veh.r + 0.7; const h = up.intersectObject(shell, true)[0]; if (h) { y = h.point.y - 0.008; break; } }
+      if (y === null) for (const dz of [0, 0.25, 0.45, 0.65, 0.9]) { for (const k of [0.42, 0.34, 0.26, 0.18, 0.1]) { z = zz + (zz < 0 ? dz : -dz); const u = S.under(sx * k * w, z); if (u !== null) { x = sx * k * w; y = u - 0.007; break; } } if (y !== null) break; }
+      if (y === null) continue;
+      mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.018, 12).translate(x, y, z), house, body);
+      mesh(new THREE.CircleGeometry(0.026, 12).rotateX(Math.PI / 2).translate(x, y - 0.0095, z), lens, body);
     }
   }
 
   // ---- Roll cage on a closed body: an outside cage that follows the roof.
-  if (has("roll-cage") && rig.type !== "open" && rig.type !== "tumbler") {
+  if (has("roll-cage") && rig.type !== "open" && rig.type !== "tumbler" && rig.type !== "f1" && rig.type !== "buggy") {
     const bar = std("#16181b", 0.42, 0.7),
       rad = 0.027;
     const zA = -(a - rig.ws) + rig.rake + 0.06; // top of the windscreen
-    const zEnd = rig.type === "cyber" ? zA + 1.3 : rig.cab ? -(a - rig.ws) + rig.cab - rig.tail : b + rig.ro - rig.tail - 0.14;
+    const cab = rig.cab || rig.type === "unimog", zEnd = cab ? roofOf().z1 - 0.06 : rig.type === "cyber" ? zA + 1.3 : b + rig.ro - rig.tail - 0.14;
     // Find the roof edge: step outward until the roof falls away.
     const mid = (zA + zEnd) / 2,
       roofMid = top(0, mid, Y(rig.roof));
@@ -465,9 +502,11 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
       const zc = -(a - rig.ws) - 0.03,
         xc = Math.min(w / 2 - 0.1, xr + 0.12);
       tube(V(s * xr, rail[0], zs[0]), V(s * xc, top(s * xc, zc, Y(rig.hood)) + rad, zc), rad, bar, body);
-      if (rig.type !== "cyber" && !rig.cab) {
-        const zb = b + rig.ro - 0.02;
-        tube(V(s * xr, rail[3], zs[3]), V(s * (w / 2 - 0.09), Y(rig.belt - 0.05), zb + 0.03), rad, bar, body);
+      // down the back corner of a boxy tail, or to the deck behind a sloping one
+      if (rig.type !== "cyber" && !cab) {
+        const x = w / 2 - 0.12, yb = Y(rig.belt - 0.05), zb = S.tail(s * x, yb), deck = S.top(s * (x - 0.06), b + rig.ro - 0.3);
+        if (zb !== null && zb > zEnd - 0.1) tube(V(s * xr, rail[3], zs[3]), V(s * x, yb, zb + 0.02), rad, bar, body);
+        else if (deck !== null && deck < rail[3]) tube(V(s * xr, rail[3], zs[3]), V(s * (x - 0.06), deck + rad * 0.6, b + rig.ro - 0.3), rad, bar, body);
       }
       for (const n of [0, 1, 2, 3]) mesh(new THREE.SphereGeometry(rad * 1.25, 10, 8), bar, body).position.set(s * xr, rail[n], zs[n]);
     }
@@ -477,8 +516,9 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     tube(V(xr, rail[1], zs[1]), V(-xr, rail[2], zs[2]), rad * 0.8, bar, body);
   }
 
+  if (["winch", "traction-boards", "rooftop-tent", "gas-cans", "snorkel", "shovel", "roll-cage"].some(has)) { const from = body.children.length; trailLooks({ rig, veh, has, body, finishes, Y, G, S, mesh, tube, copies, std, roof: roofOf() }); weld(body, from); }
   // The racing, demolition and heist cards.
-  roadLooks({ rig, veh, has, body, shell, wheels, Y, top, mesh, tube, copies, std, R, hx, grow });
+  roadLooks({ rig, veh, has, body, wheels, Y, G, S, top, mesh, tube, copies, std, tyres, roof: roofOf });
 
   // Monster truck tyres keep the rig's own wheel (owner's rule): the wheel node is scaled up whole for the tyre, so
   // everything in it that is not rubber is brought back to its stock diameter (its width stays the tyre's), and a
@@ -488,7 +528,7 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
       const node = wh.spin.children[0]; if (!node) continue;
       let rim = 0;
       for (const part of node.children) {
-        if (!part.isMesh || part.material?.name === "Rubber") continue;
+        if (!part.isMesh || part.material?.name === "Rubber" || part.userData.gear) continue; // (gear in here is on the tyre: bands, studs, run-flat marks)
         part.geometry.computeBoundingBox(); part.updateMatrix();
         const bx = part.geometry.boundingBox.clone().applyMatrix4(part.matrix);
         if (part.material?.name === "Rim") rim = Math.max(rim, bx.max.y, bx.max.z);
@@ -531,8 +571,8 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
       const m = veh.m;
       for (const axle of beams) axle.scale.y = axle.scale.z = 1.8;
       if (portal) for (const axle of axles) axle.position.x += m[3] * PORTAL_DROP, (axle.position.y += m[4] * PORTAL_DROP), (axle.position.z += m[5] * PORTAL_DROP);
-      for (const { hose, axle, z } of hoses) {
-        veh.toWorld(0.16, veh.hBelly - cg + 0.16, z, p);
+      for (const { hose, axle, at } of hoses) {
+        veh.toWorld(at.x, at.y, at.z, p);
         v1.set(p[0], p[1], p[2]);
         v2.copy(axle.position).addScaledVector(v1.clone().sub(axle.position).normalize(), 0.05);
         v2.x += m[0] * 0.05;
