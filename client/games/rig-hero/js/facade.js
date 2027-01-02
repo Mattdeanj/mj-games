@@ -116,7 +116,7 @@ export class Facade {
 
   // ---- its hands and feet: two that are across from each other hold while the other two move
   _hold(f, lu, ls, o) {
-    const V = this.ape.veh, [x, y] = LIMBS[f.s], r = [this.n[1], -this.n[0]], X = V.p[0] + r[0] * (x + ls), Z = V.p[2] + r[1] * (x + ls); let Y = V.p[1] + y + lu, N = null; for (let i = 0; i < 14 && !N; i++, Y -= 0.5) N = this.near(X, Z, Y, OFF + 2.5); Y += 0.5;
+    const V = this.ape.veh, [x, y] = (this.ape.veh.rig.tracks.limbs || LIMBS)[f.s], r = [this.n[1], -this.n[0]], X = V.p[0] + r[0] * (x + ls), Z = V.p[2] + r[1] * (x + ls); let Y = V.p[1] + y + lu, N = null; for (let i = 0; i < 14 && !N; i++, Y -= 0.5) N = this.near(X, Z, Y, OFF + 2.5); Y += 0.5;
     if (!N) { o[0] = X - this.n[0] * OFF; o[1] = V.p[1] + y; o[2] = Z - this.n[1] * OFF; o[3] = this.n[0]; o[4] = this.n[1]; return o; } o[0] = N.x + N.nx * 0.12; o[1] = min(N.rim + 0.1, Y); o[2] = N.z + N.nz * 0.12; o[3] = N.nx; o[4] = N.nz; return o;
   }
   _reach(f, T, lu, ls) { const o = this._hold(f, lu, ls, this._o || (this._o = [])); this.ape._lift(f, T); f.tx = o[0]; f.ty = o[1]; f.tz = o[2]; f.hx = o[3]; f.hz = o[4]; }

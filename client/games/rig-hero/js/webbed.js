@@ -27,7 +27,7 @@ export function thrown(v,dir,power){
   v.v[0]+=dir[0]/l*THROW*k;v.v[2]+=dir[2]/l*THROW*k;v.v[1]+=LIFT*k;
   if(v.w){v.w[0]+=dir[2]/l*1.1*k;v.w[2]-=dir[0]/l*1.1*k;v.w[1]+=(dir[0]>0?1:-1)*1.2*k;}
 }
-const STILL={drive:0,brake:1,steer:0,reverse:false,handbrake:true};
+const STILL={drive:0,brake:1,steer:0,reverse:false,handbrake:true},SINK={...STILL,climb:-1};
 // Each step of the physics, before it: what the driver asks for is not what the rig does.
 export function held(v,input,dt){
   v.webbed-=dt;
@@ -37,5 +37,5 @@ export function held(v,input,dt){
   v.v[0]*=k;v.v[2]*=k;if(v.v[1]>0)v.v[1]*=k;
   for(let i=0;i<3;i++)v.w[i]*=k;
   const T=v.tracks;if(T&&T.rotor!==false&&T.cap<99)T.cap=max(.3,T.cap-dt*7);      // (a helicopter in a derby is pulled down to the ground)
-  return STILL;
+  return T&&T.wings?SINK:STILL;      // (and so is a dragon: its wings are tied)
 }

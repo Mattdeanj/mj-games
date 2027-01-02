@@ -109,6 +109,7 @@ STOCK["cowboy"] = { ranges: AWD, has: "Bullseye with four good feet, a saddle an
 STOCK["kestrel"] = { ranges: AWD, has: "Two legs, two web-shooters and no wheels. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "none: this game's own hero", unsure: "nothing" };
 STOCK["meridian"] = { ranges: AWD, has: "Buzz Lightyear’s boots, folding wings, jetpack and wrist laser. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "none: this game's own hero", unsure: "nothing" };
 STOCK["tamarack"] = { ranges: AWD, has: "Two hands, two feet and a mountain on its back. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is an animal", unsure: "nothing" };
+STOCK["caldera"] = { ranges: AWD, has: "Four feet, two wings and a fire in its chest. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is an animal", unsure: "nothing" };
 STOCK["undertow"] = { ranges: AWD, has: "Two legs, webbed hands, a great deal of tail, and breath that boils. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is an animal", unsure: "nothing" };
 STOCK["t-rex"] = { ranges: AWD, has: "Two legs, sixty teeth and a tail. Nothing to lock, no tires, and nothing to fix with a wrench.", src: "no equipment: it is an animal", unsure: "nothing" };
 STOCK.bulldozer = { ranges: AWD, has: "Two tracks, both always driven, and a blade that cuts, carries and spreads earth. Nothing to lock and no tires.", src: "none: this game's own machine", unsure: "everything" };

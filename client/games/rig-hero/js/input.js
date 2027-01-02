@@ -83,14 +83,15 @@ export class Input {
     return this.gasK = this.gasK ? Math.min(1, this.gasK + (GAS_RISE[0] + (GAS_RISE[1] - GAS_RISE[0]) * q) * dt) : GAS_FROM;
   }
   // Up and down for a helicopter: the pair of keys on the glass, E and Q (or Page Up and Page Down), a controller's triggers.
-  rise() { const k = this.keys, P = this.pads, on = (...c) => c.some(q => k.has(q)) ? 1 : 0, key = on("KeyE", "PageUp", "Equal") - on("KeyQ", "PageDown", "Minus"); return this.touch.climb || key || (P && P.connected ? (P.squeezeR || 0) - (P.squeezeL || 0) : 0); }
+  // (a dragon's: Space goes up as well, and on a controller two buttons, since its triggers are teeth and claws)
+  rise() { const k = this.keys, P = this.pads, on = (...c) => c.some(q => k.has(q)) ? 1 : 0, key = on("KeyE", "PageUp", "Equal") - on("KeyQ", "PageDown", "Minus"); if (this.rotor === "wings") return this.touch.climb || on("KeyE", "PageUp", "Equal", "Space") - on("KeyZ", "PageDown", "Minus") || (P && P.connected ? (P.held.handbrake ? 1 : 0) - (P.held.special ? 1 : 0) : 0); return this.touch.climb || key || (P && P.connected ? (P.squeezeR || 0) - (P.squeezeL || 0) : 0); }
   // Two sticks: the walker, and any rig that asks for them. One stick (the pad on the glass, W A S D, a controller's left stick) says which way it goes and how fast. `way`: x to the right, y ahead, as the
   // view has it, 0 to 1 long. The game turns that into a way on the map (`_walk` in js/game.js). A key held builds from a walk to a run; Shift keeps it at a walk.
   walk(dt) {
     const k = this.keys, T = this.touch, P = this.pads, on = (...c) => c.some(q => k.has(q)) ? 1 : 0; let x = on("KeyD") - on("KeyA"), y = on("KeyW") - on("KeyS"), m = Math.hypot(x, y);
     if (m) { this.wayK = Math.min(on("ShiftLeft", "ShiftRight") ? WAY_SLOW : 1, this.wayK ? this.wayK + dt * WAY_RISE : WAY_FROM); x *= this.wayK / m; y *= this.wayK / m; } else this.wayK = 0;
     if (P && P.connected && (P.wayX || P.wayY)) { x = P.wayX; y = P.wayY; } if (T.wayX || T.wayY) { x = T.wayX; y = T.wayY; }
-    m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } if (m > 0.93 && m < 1) { x /= m; y /= m; } this.reverse = false; this.held = 0; this.steer = 0; return { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: k.has("Space"), climb: this.rotor ? this.rise() : 0, way: { x, y } };
+    m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } if (m > 0.93 && m < 1) { x /= m; y /= m; } this.reverse = false; this.held = 0; this.steer = 0; return { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: k.has("Space") && this.rotor !== "wings", climb: this.rotor ? this.rise() : 0, way: { x, y } };
   }
   // dt seconds, forward speed m/s, free: nothing may hold the rig (it flies, is being pulled, or drives itself)
   // -> { drive, brake, steer, reverse, handbrake }

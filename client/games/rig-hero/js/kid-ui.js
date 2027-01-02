@@ -71,7 +71,7 @@ export class Kid {
     const own = g.sling || g.rig.cannon || g.rig.beast || g.veh.tool || g.rig.bot, full = own && this.moves.length || this.moves.length >= CROWD;      // (a tank has no horn worth the name)
     press(horn, () => this.horn(true), () => this.horn(false)); press(go, () => { t.gas = 1; }, () => { t.gas = 0; });
     if (!full) row.append(horn); row.append(go); this.flies = false; this.keys = { horn: full ? null : horn, go };
-    this.lifts = !!(g.rig.tracks && g.rig.tracks.rotor || g.veh.tracks && g.veh.tracks.rotor);      // (a helicopter)
+    this.lifts = !!(g.rig.tracks && g.rig.tracks.rotor || g.veh.tracks && (g.veh.tracks.rotor || g.veh.tracks.wings));      // (a helicopter)
     if (this.lifts || g.gadgets && g.gadgets.canFly || g.rig.ranger) {      // held: up it goes. Let go: it floats down (KidHelp.fly)
       const fly = el("button", "kid-btn kid-fly"); fly.type = "button"; fly.setAttribute("aria-label", "Fly up"); fly.innerHTML = '<svg viewBox="0 0 48 30" aria-hidden="true"><path d="M7 26 24 7l17 19"/></svg><span>Fly</span>';
       this.flies = true; this.keys.fly = fly; press(fly, () => { this.up = true; }, () => { this.up = false; }); row.append(fly); row.classList.add("three");
