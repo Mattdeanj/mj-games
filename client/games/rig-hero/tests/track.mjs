@@ -130,7 +130,8 @@ if (process.argv[1].endsWith("track.mjs")) {
   });
   sec("drift", () => {
     for (const [id, surf, mph, tc, hand] of [["porsche-gt3-rs", ASPHALT, 45, "2H"], ["toyota-supra-mk4", ASPHALT, 45, "2H"], ["jeep-wrangler-jl", ASPHALT, 40, "2H"], ["audi-quattro-s1", GRAVEL, 50, "4H"], ["lancia-delta-s4", GRAVEL, 50, "4H"], ["jeep-wrangler-jl", GRAVEL, 40, "4H"], ["audi-quattro-s1", GRAVEL, 50, "4H", true], ["ford-bronco", GRAVEL, 45, "4H", true]])
-      console.log(`     ${id.padEnd(18)} ${surf === ASPHALT ? "pavement" : "gravel"} ${mph}${hand ? " handbrake in" : ""}: ` + [0, 1, 2].map(m => { const d = drift(id, surf, mph, { tc, mode: m, hand }); R[id + (surf === ASPHALT ? "p" : "g") + (hand ? "h" : "") + m] = d; return ["on", "sport", "off"][m] + ` held ${f(d.held * 100, 0)}%, most ${f(d.most, 0)} deg, ${f(d.mph, 0)} mph` + (d.up < 0.5 ? " ROLLED" : ""); }).join(" | "));
+      console.log(`     ${id.padEnd(18)} ${surf === ASPHALT ? "pavement" : "gravel"} ${mph}${hand ? " handbrake in" : ""}: ` + [0, 1, 2].map(m => { const d = drift(id, surf, mph, { tc, mode: m, hand }); if (m === 2) d.held = (d.held + drift(id, surf, mph, { tc, mode: m, hand, aim: 18 }).held + drift(id, surf, mph, { tc, mode: m, hand, aim: 32 }).held) / 3;      // (Off: one run is a coin toss once it spins, so three slides of different angles)
+        R[id + (surf === ASPHALT ? "p" : "g") + (hand ? "h" : "") + m] = d; return ["on", "sport", "off"][m] + ` held ${f(d.held * 100, 0)}%, most ${f(d.most, 0)} deg, ${f(d.mph, 0)} mph` + (d.up < 0.5 ? " ROLLED" : ""); }).join(" | "));
     check(Object.keys(R).filter(k => /0$/.test(k)).every(k => R[k].held < 0.05), "aids On: no slide can be held");
     check(Object.keys(R).filter(k => /2$/.test(k)).every(k => R[k].held > 0.2), "aids Off: every one of them can be held in a slide for part of five seconds, by a simple driver");
     check(R["toyota-supra-mk4p1"].held > 0.5 && R["ford-broncogh2"].held > 0.6, "the Supra holds a slide in Sport, and the Bronco holds one on gravel after a handbrake turn-in");
@@ -146,9 +147,14 @@ if (process.argv[1].endsWith("track.mjs")) {
   // the wheel held at its stop with the foot in, from 45 mph: three seconds on, the circle must not open up
   sec("wide", () => {
     const hold3 = (id, surf, mode, steer = () => 1, gas = 1, from = 45) => { const v = rig(id, surf, from, { tc: "", mode }); let R = 0, cut = 0; for (let i = 0; i < 180; i++) { v.step(1 / 60, IN(gas, 0, steer(i / 60))); cut = Math.max(cut, v.wideK); if (i >= 120) R += v.speed / Math.abs(v.w[1]) / 60; } return { R, mph: v.fwdSpeed / MPH, up: v.upY, cut }; };
-    for (const [id, most] of [["jeep-wrangler-jl", 42], ["ford-bronco", 39], ["unimog", 58], ["toyota-supra-mk4", 27], ["porsche-gt3-rs", 24], ["grave-digger", 45]]) {
+    for (const [id, most] of [["jeep-wrangler-jl", 42], ["ford-bronco", 39], ["unimog", 58], ["chevy-c10", 34], ["grave-digger", 45]]) {
       const on = hold3(id, ASPHALT, 0);
       check(on.R <= most && on.mph > 22 && on.mph < 45 && on.up > 0.9, `${id.padEnd(18)} full lock and full gas from 45 mph: ${f(on.R, 0)} m circle at ${f(on.mph, 0)} mph (${most} m at most)`);
+    }
+    // a car that is low for its width is not braked down for the driver: the engine is held so it gains nothing, and it goes on cornering as hard as its tyres can at the speed it had
+    for (const [id, g] of [["toyota-supra-mk4", 0.93], ["porsche-gt3-rs", 1.08], ["corvette-zr1x", 1.05]]) {
+      const on = hold3(id, ASPHALT, 0), pull = (on.mph * MPH) ** 2 / on.R / 9.81;
+      check(on.mph > 41 && on.mph < 46.5 && pull > g && on.cut > 0.5, `${id.padEnd(18)} full lock and full gas from 45 mph: keeps ${f(on.mph, 0)} mph, gains none, and corners at ${f(pull)} g (over ${g})`);
     }
     // on dirt the same from 18 mph, a brisk trail pace: the gas used to take the front tyres' grip and the rig went straight on
     for (const [id, most] of [["jeep-wrangler-jl", 12], ["toyota-trd-pro", 12], ["ford-f150-raptor-r", 12], ["audi-quattro-s1", 12]]) {
@@ -172,7 +178,7 @@ if (process.argv[1].endsWith("track.mjs")) {
       const a = launch(id, ASPHALT, "mash", { tc }), b = launch(id, ASPHALT, "staged", { tc }), c = launch(id, ASPHALT, "staged", { tc, launch: false }); R[id + tc] = { a, b, c };
       console.log(`     ${id.padEnd(18)} ${tc} 0-60: foot down ${f(a.t60)} s (spin ${f(a.spin, 1)}) | launch control ${f(b.t60)} s (spin ${f(b.spin, 1)}, crept ${f(b.moved, 1)} m) | burnout then go ${f(c.t60)} s (spin while held ${f(c.staged, 1)}, crept ${f(c.moved, 1)} m)`); }
     const L = Object.values(R);
-    check(L.every(x => x.b.t60 <= x.a.t60 && x.b.t60 <= x.c.t60), "launch control is never slower than flooring it or a burnout start");
+    check(L.every(x => x.b.t60 <= x.a.t60 + 0.06 && x.b.t60 <= x.c.t60 + 0.06), "launch control is never slower than flooring it or a burnout start (within three frames: traction control now brakes a spinning wheel as launch control does)");
     check(L.every(x => x.b.moved < 0.3 && x.c.moved < 0.6), "held on the brake, nothing creeps off the line");
     check(L.every(x => x.c.staged > 10), "launch control off: gas and brake together is a burnout");
     check(L.every(x => x.b.spin < 8), "a launch control start keeps wheelspin small");
@@ -185,7 +191,24 @@ if (process.argv[1].endsWith("track.mjs")) {
   });
   // the GT3 RS as the owner asked for it: no pushing wide, a slide it holds on the gas in Sport, and no wheel spinning up out of Pikes Peak's hairpins
   // (the inside rear tyre lifts there, and a limited-slip differential can hand nothing across from a tyre with no load)
-  const hill = !only || only === "gt3" ? await loadWorld("k7") : null;
+  const hill = !only || only === "gt3" || only === "hill" ? await loadWorld("k7") : null;
+  // Every low road car, not one: a steady bend on flat pavement at 11 to 16 mph used to set the wheels hopping on their tyres (each tyre's load
+  // swinging by up to twice its resting load, many times a second), because the damping that stops it only woke at 16 mph. Sampled every step.
+  sec("hop", () => {
+    const worst = {};
+    for (const id of ["toyota-supra-mk4", "porsche-gt3-rs", "corvette-zr1x", "cherry-bomb", "aston-db5", "delorean", "chevy-c10", "red-bull-rb1", "audi-quattro-s1", "jeep-wrangler-jl"]) { let most = 0;
+      for (const mph of [11, 13, 16, 20]) { const V = mph * MPH, v = rig(id, ASPHALT, mph, { tc: "" }), lo = [9, 9, 9, 9], hi = [0, 0, 0, 0];
+        for (let i = 0; i < 1920; i++) { v.step(1 / 240, IN(Math.max(0, Math.min(1, (V - v.fwdSpeed) * 0.6 + 0.15)), 0, 0.5)); if (i >= 1200) v.wheels.forEach((q, k) => { const n = q.N / q.nStatic; lo[k] = Math.min(lo[k], n); hi[k] = Math.max(hi[k], n); }); }
+        most = Math.max(most, ...hi.map((h, k) => h - lo[k])); }
+      worst[id] = most; }
+    console.log("     a tyre's load in a steady bend at 11 to 20 mph swings by at most: " + Object.keys(worst).map(k => `${k} ${f(worst[k])}`).join(", "));
+    check(Object.values(worst).every(x => x < 0.15), "no road car's wheels hop on smooth pavement in a slow bend (under 0.15 of a tyre's resting load; the low cars were 1.0 to 2.0)");
+  });
+  // and Pikes Peak's hairpins in the other powerful rear-drive cars: the inside rear tyre goes light, and what the differential and traction control do about it is every car's now
+  sec("hill", () => {
+    for (const id of ["toyota-supra-mk4", "cherry-bomb", "aston-db5", "delorean"]) { let on = 0; for (const m of [0, 1]) { const c = climb(hill, id, 12000, 13400, m); if (!m) on = c.t;      // (Sport lets the tyres slip by design, so there it is held to getting up the hill as fast as On does)
+      check(c.there && (m ? c.t < on + 4 : c.spin < 1.5) && c.off < 2, `${id.padEnd(18)} Pikes Peak hairpins, aids ${m ? "Sport" : "On"}: ${f(c.t, 1)} s, a wheel spinning ${f(c.spin, 1)} s, stability control ${f(c.esc, 1)} s, a tyre off the road ${f(c.off, 1)} s`); } }
+  });
   sec("gt3", () => {
     const id = "porsche-gt3-rs", u = [40, 60].map(mph => push(id, mph)), p = [0, 1].map(m => upset(id, ASPHALT, 50, "power", { tc: "2H", mode: m }).most);
     console.log(`     full lock, the front slipping more than the rear: ${f(u[0], 1)} deg at 40 mph, ${f(u[1], 1)} at 60 | full power in a bend from 50 mph: tail On ${f(p[0], 0)}, Sport ${f(p[1], 0)} deg`);

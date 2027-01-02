@@ -4559,6 +4559,44 @@ for one part; `cars` times the road cars against the real ones, whose figures we
   still spins if floored in a bend. Checks: `node tests/track.mjs gt3`. Not driven by hand. Other quick rear-drive cars (Supra) spin the same inside tyre in
   those hairpins, and so does the ZR1X: give them a `lock` if the owner wants it.
 
+- **Why every road car drove wrong, not only the GT3 RS** (`js/physics.js`, 2027-01-02; the owner: "I don't just want to fix that one car. We need to figure out
+  why the driving characteristics were so off to start with"). All 35 wheeled rigs were measured the same way (steady bends at several amounts of lock, turn-in,
+  power and lift in a bend, the Pikes Peak hairpins from 12 to 13.4 km, aids On, Sport and Off). Four faults were shared, and all four are fixed for every rig
+  they touched. The GT3 RS's `TURN` row keeps only what is that car's character (`lock`, its own differential lock, is gone: every road differential does that now).
+
+  1. **The wheels hopped on their tyres** (`HOP_HIGH`). What a tyre soaks up the shock never sees (`TYRE_SOAK`), and the damping that holds the hub itself
+     (`HOP_ZETA`) woke 3 m/s later than the soak. Between 9 and 18 mph nothing held the hubs of a short stiff suspension: on flat pavement in a steady bend each
+     tyre's load swung by 0.4 of its resting load at 11 mph and by 1.5 to 2 times it at 16, many times a second, in every low car (C10, Supra, Cherry Bomb, DB5,
+     Roadster, DeLorean, RB1, GT3 RS, ZR1X) and in none of the trucks. It now wakes with the soak, for rigs with no low range only: trail rigs take runs at graded
+     obstacles in high range, and 10 grades moved when it reached them. Check: `node tests/track.mjs hop`.
+  2. **A bend took the drive away** (`ROAD_DIFF`, `TC_BRAKE`). An axle could pass on 2.7 times what its lighter tyre held, and a car's own limited-slip
+     differential only worked with one side on grass or snow. Out of a hairpin the inside tyre is light, so the power went into spinning it; traction control counted
+     the grip of both tyres and did not brake the spinning one. Now, on pavement in high range (above trail pace elsewhere): a limited-slip differential hands
+     the gripping tyre 2.8 times the other's drive plus a preload, traction control's brake does the same for cars without one (aids On and Sport), the engine is held
+     to what the differentials can pass when they are the limit, and a tyre spinning faster than its partner is braked. Check: `node tests/track.mjs hill`.
+  3. **Holding the wheel over braked the car to a crawl** (`WIDE_LOW`). The running-wide help (hourly runs 60 and 67) acted on the thumb's position, not on
+     what the car was doing: aids On, wheel past 85%, gas down, and after 0.4 s every rig lost 3 m/s each second down to 13 mph. A Supra cornering happily at
+     1.0 g at 40 mph was at 15 mph six seconds later with the foot flat. That help was written for a Wrangler leaving the road. It is now scaled by how tall
+     the rig is for its width (half the track over the height of its mass: in full at 1.4 and under, none from 1.6): tall rigs are braked out of the bend as
+     before, low cars have the engine held so they gain nothing and keep cornering at the speed they had.
+  4. **Sport had no traction control below 10 mph** on pavement (it woke with the trail aids between 9 and 22 mph), so 1,000 hp out of a 14 mph hairpin spun
+     both tyres to three times road speed. It is awake from a standstill there now, with the slip Sport allows.
+
+  | aids On unless said | before | now |
+  |---|---|---|
+  | a tyre's load swing, steady bend at 16 mph, low road cars | 1.5 to 2.0 of its resting load | 0 |
+  | Supra, full lock and full gas from 40 mph, six seconds on | 15 mph, 0.8 g | 39 mph, 0.98 g |
+  | Pikes Peak hairpins, Supra: a wheel spinning | 6.8 to 10 s | 0.5 s |
+  | same, GT3 RS without its own differential row | as bad as the Supra | 0.2 s |
+  | same, Sport: Supra, Cherry Bomb, DB5 | did not finish, 3.9 s, 1.8 s | all finish within 2 s of aids On |
+  | GT3 RS, aids Off, standing start up a 12% ramp: mph at 2 s | 9, one wheel spinning, then swapped ends | 32 |
+
+  Unchanged: every trail obstacle grade (all trails rerun), the launches timed against road tests (`tests/acceleration.mjs`), steering lock at trail pace.
+  Known and left: at the limit every rig's front tyres still give up first (front 0.97 of their grip, rear 0.7 to 0.85), which is what keeps a thumb from
+  spinning it; aids Off in the Pikes Peak hairpins is hard (a countersteering test driver gets the GT3 RS up, the Supra and ZR1X spin); the GT3 RS in Sport,
+  half brake in a bend at 110 mph, still swings its tail 29 degrees. Simulated, not driven by hand. My choices the owner has not confirmed: the 1.4 to 1.6
+  band, the differential figures, and that low cars are no longer slowed for the driver at full lock.
+
 Not built, by the owner's choice: tyre temperature and wear, alignment, pavement tyre pressure.
 Not checked: how any of it feels by hand on a phone.
 
