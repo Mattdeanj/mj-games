@@ -333,7 +333,8 @@ export class City {
 
   // ---------------------------------------------------------------- garden walls (the wall round Temple Square)
   _walls() {
-    const Y = this.Y, B = new Buf(), plain = [0.6, 0.58, 0.53], T = 0.25;
+    const Y = this.Y, B = new Buf(), plain = this.data.rows || this.data.town === "london" ? [0.37, 0.345, 0.29] : [0.6, 0.58, 0.53], T = 0.25;      // (old stone quays, and not new concrete)
+
     for (const w of this.data.walls || []) {
       const h = w.h, road = w.k === "barrier", p = road ? inPieces(w.p) : w.p, bare = w.k === "surf" || w.k === "pier";      // (the sea stops a rig some way out; the pier's rail is drawn with the pier)
       for (let i = 0; i + 3 < p.length; i += 2) {
@@ -367,8 +368,10 @@ export class City {
     });
     this.texs.push(tex);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.mats.push(mat);
-    this.detail?.pave(mat); if (this.detail && this.data.made) mat.color.setRGB(1.2, 1.27, 1.17); else if (this.detail && this.data.rows) mat.color.setRGB(0.60, 0.565, 0.50); else if (this.detail && this.data.skyline) mat.color.setRGB(0.82, 0.76, 0.64);      // (warm, sun-worn concrete; New York's is grey and trodden)
+    this.detail?.pave(mat); if (this.detail && this.data.made) mat.color.setRGB(1.2, 1.27, 1.17); else if (this.detail && this.data.skyline && !this.data.rows) mat.color.setRGB(0.82, 0.76, 0.64);      // (warm, sun-worn concrete; New York's is grey and trodden)
     const kerb = new THREE.MeshStandardMaterial({ color: brick ? 0xa9a7a2 : 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
+    // London and Paris: the kerb is a line of pale granite, seen from above as well as from the street
+    const stone = !!(this.detail && (this.data.rows || this.data.town === "london")), EDGE = 0.3; if (stone) { kerb.color.setRGB(0.40, 0.395, 0.375); kerb.polygonOffset = true; kerb.polygonOffsetFactor = -5; kerb.polygonOffsetUnits = -6; kerb.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vKb;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvKb = position;"); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vKb;").replace("#include <color_fragment>", "#include <color_fragment>\n{ vec2 k = floor(vKb.xz / 0.9); float h = fract(sin(dot(mod(k, 97.0), vec2(12.9898, 78.233))) * 43758.5453), s = fract(sin(dot(floor(mod(vKb.xz, 64.0) * 24.0), vec2(39.346, 11.135))) * 43758.5453); diffuseColor.rgb *= (0.80 + 0.28 * h) * mix(1.0, 0.86 + 0.28 * s, 1.0 - smoothstep(0.02, 0.06, fwidth(vKb.x) + fwidth(vKb.z))); }"); }; }
     // (a made town's pavement comes in slabs: where two of them meet there is no kerb)
     const met = new Set(); if (this.data.made || this.data.slabs || this.data.rows) for (const w of this.data.walks) for (let o = w.o, i = 0, n = o.length; i < n; i += 2) met.add(o[i] + "," + o[i + 1] + "," + o[(i + 2) % n] + "," + o[(i + 3) % n]);
     const chunks = new Map(), bucket = (x, z) => { const k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = chunks.get(k); if (!c) chunks.set(k, c = { p: [], u: [], kp: [] }); return c; };
@@ -390,10 +393,14 @@ export class City {
         }
       }
       // the kerb's face, all the way round the outside
-      for (let i = 0; i < o.length; i++) {
+      let inn = 0; for (let i = 0; i < o.length; i++) {
         const n = (i + 1) % o.length; if (met.size && met.has(w.o[n * 2] + "," + w.o[n * 2 + 1] + "," + w.o[i * 2] + "," + w.o[i * 2 + 1])) continue;
         const a = o[i], b = o[(i + 1) % o.length], ya = Y(a.x, a.y), yb = Y(b.x, b.y);
         c.kp.push(a.x, ya - 0.05, a.y, b.x, yb - 0.05, b.y, b.x, yb + KERB_Y, b.y, a.x, ya - 0.05, a.y, b.x, yb + KERB_Y, b.y, a.x, ya + KERB_Y, a.y);
+        if (stone) {      // (its top, drawn in from the edge; the outline runs either way round, so the inside is worked out once)
+          const l = Math.hypot(b.x - a.x, b.y - a.y); if (l < 0.3) continue; if (inn === 0) { let A = 0; for (let q = 0; q < o.length; q++) { const u = o[q], v = o[(q + 1) % o.length]; A += u.x * v.y - v.x * u.y; } inn = A > 0 ? 1 : -1; }
+          const nx = -(b.y - a.y) / l * inn * EDGE, nz = (b.x - a.x) / l * inn * EDGE, ua = ya + KERB_Y + 0.008, ub = yb + KERB_Y + 0.008, P = [a.x, ua, a.y], Q = [b.x, ub, b.y], R = [b.x + nx, ub, b.y + nz], S = [a.x + nx, ua, a.y + nz]; if (inn > 0) c.kp.push(...P, ...R, ...Q, ...P, ...S, ...R); else c.kp.push(...P, ...Q, ...R, ...P, ...R, ...S);
+        }
       }
     }
     this._walkIndex([...chunks.values()].map(c => c.p)); let at = 0;
@@ -450,7 +457,7 @@ export class City {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(p), 3));
     const nrm = new Float32Array(p.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1; g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
-    const mat = new THREE.MeshStandardMaterial({ color: 0x1f4254, roughness: 0.16, metalness: 0.25 }); this.mats.push(mat);
+    const mat = new THREE.MeshStandardMaterial({ color: this.data.rows || this.data.town === "london" ? 0x35463c : 0x1f4254, roughness: 0.16, metalness: 0.25 }); this.mats.push(mat);
     this._add(g, mat, false);
   }
 
@@ -584,7 +591,7 @@ export class City {
     const Y = this.Y, T = this.data.trees, cells = new Map(), soft = this.data.soft ? this.data.soft.trees : undefined;      // from `soft` on they stand on the walked route: drawn, not solid
     for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 192), Math.floor(z / 192)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, soft === undefined || i / 2 < soft ? 1 : 0); }
     // the trail's leafy trees: three shapes, a full one near the rig and a plain one further off
-    const K = cityTrees(this.time = { value: 0 }, this.low, this.data.made ? LEAVES_OF.la : this.data.rows ? LEAVES_OF.paris : this.data.skyline ? LEAVES_OF.ny : null); this.mats.push(K.mat, K.depth); this.geos.push(...K.near, ...K.far); this.groves = [];
+    const K = cityTrees(this.time = { value: 0 }, this.low, this.data.made ? LEAVES_OF.la : this.data.rows ? LEAVES_OF.paris : this.data.town === "london" ? LEAVES_OF.london : this.data.skyline ? LEAVES_OF.ny : null, this.data.rows || this.data.town === "london"); this.mats.push(K.mat, K.depth); this.geos.push(...K.near, ...K.far); this.groves = [];
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     for (const c of cells.values()) {
       const n = c.length / 3, by = [[], [], []]; let sx = 0, sz = 0;
