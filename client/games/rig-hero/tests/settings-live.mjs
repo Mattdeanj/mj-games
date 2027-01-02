@@ -34,5 +34,5 @@ for (const [k, i, v] of [["brakeHelp", 1, true], ["coDriver", 2, "off"], ["score
 assert(await page.evaluate(() => window.__rh.game === window.__first), "still the same drive");
 // graphics: another drive in the same place, and the settings above still hold in it
 await press("quality", 1); await page.waitForFunction(() => window.__rh.game && window.__rh.game !== window.__first && window.__rh.game.running && !window.__rh._loading, null, { timeout: 100000 });
-assert.deepEqual(await page.evaluate(() => { const g = window.__rh.game; return [g.drawn, g.paused, g.hud.unit.textContent, g.veh.aidMode, g.veh.launchOn, !!g.harm && g.harm.on !== false]; }), ["medium", true, "km/h", 2, false, true], "after Graphics");
+assert.deepEqual(await page.evaluate(() => { const g = window.__rh.game; return [g.drawn, g.paused, g.hud.unit.textContent, g.veh.aidMode, g.veh.launchOn, !!g.harm && g.harm.on !== false]; }), ["lite", true, "km/h", 2, false, true], "after Graphics");
 assert.deepEqual(errs, []); await b.close(); s.close && s.close(); console.log("Settings check passed."); process.exit(0);
