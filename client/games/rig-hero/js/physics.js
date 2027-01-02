@@ -54,6 +54,9 @@ const SAMPLE_ANG = [-0.95, -0.5, 0, 0.5, 0.95];
 const SAMPLE_SIN = SAMPLE_ANG.map(Math.sin), SAMPLE_COS = SAMPLE_ANG.map(Math.cos);
 const TMPN = [0, 1, 0];
 
+// Where a maker's speed limiter holds a truck, m/s (`limit`, js/rigs.js): a stronger engine lifts it with the cube root of its power.
+export const limiter = (rig, power) => rig.limit * Math.cbrt(Math.max(0.5, power / (rig.kw * 850)));
+
 export class Vehicle {
   constructor(rig, gear, world, opts = {}) {
     this.rig = rig; this.world = world;
@@ -631,7 +634,7 @@ export class Vehicle {
     // (Regear and tyre size, `gk`: every gear tops out that much sooner or later. Geared deep enough that top gear runs
     // out of revs before the rig's own top speed, the redline in top gear is the new top speed.)
     // (`limit`: a truck's speed limiter, on any ground. It is not its top gear: the gears stay spread for the speed the power would reach.)
-    const boxTop = tcLow ? vlim0 : this.redV || Math.max(50, paved ? vlim0 : 0) / gk, vfree = tcLow || gk === 1 && !this.redV || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), vlim = this.rig.limit ? Math.min(vfree, this.rig.limit * Math.cbrt(Math.max(0.5, this.power / (this.rig.kw * 850)))) : vfree, vmost = this.box.backing ? Math.min(vlim, REV_MS / gk) : vlim, pl = (this.box.rev = !!input.reverse, this.box.lc = this.launch > 0, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
+    const boxTop = tcLow ? vlim0 : this.redV || Math.max(50, paved ? vlim0 : 0) / gk, vfree = tcLow || gk === 1 && !this.redV || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), vlim = this.rig.limit ? Math.min(vfree, limiter(this.rig, this.power)) : vfree, vmost = this.box.backing ? Math.min(vlim, REV_MS / gk) : vlim, pl = (this.box.rev = !!input.reverse, this.box.lc = this.launch > 0, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
     const Fall = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6));
     // (Part of what `shareOf` holds back is what spins up the engine, shafts and wheels as the rig gains speed. Leaning on a hill nothing is being
     // spun up, so the more of the push the climb takes, the more of that comes back: CLIMB_EFF.)

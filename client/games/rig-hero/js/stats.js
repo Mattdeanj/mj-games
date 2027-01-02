@@ -1,6 +1,6 @@
 // A rig's numbers as it sits right now, gear and all, worked out from the same driving model the trail uses, so a
 // gear card that changes how the rig drives changes its numbers here too. Also the Crawl Index: one score for the build.
-import { Vehicle } from "./physics.js";
+import { Vehicle, limiter } from "./physics.js";
 
 const SIN20 = Math.sin(20 * Math.PI / 180);
 // A flat floor with a block under the front left tyre that can be raised: a ramp travel index (RTI) test, done by
@@ -55,7 +55,7 @@ export function rigStats(rig, gearIds) {
     app: angle(rig.fo, v.hApp, v.r), brk: angle(rig.wb / 2, v.hBelly, v.r, true), dep: angle(rig.ro, v.hDep, v.r),
     tire: rig.tracks ? undefined : tire, travel: Math.round(v.travel * 39.37 * 10) / 10,
     float: rig.tracks ? 190 : Math.round(100 / (v.mass * 9.81 / 4 / (v.r * v.r) * (0.4445 * 0.4445 / 5980))),
-    wb: Math.round(rig.wb * 39.37), axles: rig.ax
+    wb: Math.round(rig.wb * 39.37), axles: rig.ax, limit: rig.limit ? limiter(rig, v.power) : 0      // (m/s; 0: nothing holds it)
   };
   // the angles a maker publishes are the truth for a stock rig; the worked-out ones only add what the gear changes
   if (v.clr === rig.clr && v.r === rig.tire * 0.0127) { s.app = rig.app; s.brk = rig.brk; s.dep = rig.dep; s.gc = rig.gc; }

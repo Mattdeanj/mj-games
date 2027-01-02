@@ -23,6 +23,8 @@ const score = (kind, id, gear = []) => INDEX[kind].stats(RIG[id], gear).score;
 async function scores() {
   const live = RIGS.filter(r => !r.off);
   for (const r of live) for (const k of ["race", "derby", "heist"]) { const s = INDEX[k].stats(r, []); assert.ok(Number.isInteger(s.score) && s.score > 0 && s.score <= 1150, r.name + ", " + INDEX[k].name + ": " + s.score); for (const q of INDEX[k].rows) assert.ok(s[q[0]] === undefined || Number.isFinite(s[q[0]]), r.name + " " + q[0] + " " + s[q[0]]); }
+  // a truck with a speed limiter: the garage's number is where it really stops, as it comes and with a stronger engine
+  for (const r of live.filter(r => r.limit)) for (const gear of [[], ["tune-3"]]) { const lim = INDEX.crawl.stats(r, gear).limit / 0.44704, trap = INDEX.race.stats(r, gear).trap; assert.ok(trap <= lim + 1, r.name + " " + gear + ": " + trap + " mph past its limiter at " + Math.round(lim)); }
   if (process.env.LIST) for (const r of live.sort((a, b) => score("race", b.id) - score("race", a.id))) console.log(r.name.padEnd(30), ["crawl", "race", "derby", "heist"].map(k => String(score(k, r.id)).padStart(5)).join(""));
   const L = Object.keys(LAP).filter(id => RIG[id]), W = Object.keys(WINS).filter(id => RIG[id]), a = agree(L.map(id => score("race", id)), L.map(id => -LAP[id])), b = agree(W.map(id => score("derby", id)), W.map(id => WINS[id]));
   console.log("Race Index against lap times: " + a.toFixed(3) + " · Battle Index against wins: " + b.toFixed(3) + " (1 is the same order)");
