@@ -68,6 +68,23 @@ export function slalom(id, mph, o = {}) {
   for (let i = 0; i < 480; i++) { const want = Math.floor(i / 80) % 2 ? -1 : 1; st += Math.max(-0.083, Math.min(0.083, want - st)); v.step(1 / 60, IN(v.fwdSpeed < V ? 0.7 : 0, 0, st)); if (v.wheels.some(w => !w.contact)) up += 1 / 60; const d = v.heading() - hp; hp = v.heading(); g += Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 60 * v.speed / 9.81 / 480; }
   return { up, g };
 }
+// held at full lock at a steady speed: how many degrees more the front tyres slip sideways than the rear (more: it pushes wide)
+export function push(id, mph, o = {}) {
+  const v = rig(id, ASPHALT, mph, Object.assign({ tc: "" }, o)), V = mph * MPH; let u = 0, n = 0; const a = i => Math.atan2(v.wheels[i].vs, Math.abs(v.wheels[i].vl)) * 57.3;
+  for (let i = 0; i < 180; i++) { v.step(1 / 60, IN(hold(v, V), 0, 1)); if (i >= 120) { u += (Math.abs(a(0) + a(1)) - Math.abs(a(2) + a(3))) / 2; n++; } }
+  return u / n;
+}
+// a driver up a stretch of a real road, slowing for each bend to `grip` g and flooring it out: seconds taken, and seconds of a wheel spinning, of stability control at work and with a tyre off the road
+export function climb(w, id, from, to, mode, grip = 0.6) {
+  const v = makeRig(w, id, [], from); v.aidMode = mode; v.pressure = 0; const n = w.px.length, sp = new Float64Array(n), o = {}; let st = 0, t = 0, spin = 0, esc = 0, off = 0, near = w.nearestOnPath(v.p[0], v.p[2], -1);
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - 4), c = Math.min(n - 1, i + 4), ux = w.px[i] - w.px[a], uz = w.pz[i] - w.pz[a], vx = w.px[c] - w.px[i], vz = w.pz[c] - w.pz[i], k = Math.abs(ux * vz - uz * vx) / (Math.hypot(ux, uz) * Math.hypot(vx, vz) * Math.hypot(w.px[c] - w.px[a], w.pz[c] - w.pz[a]) / 2 + 1e-6); sp[i] = Math.min(75, Math.sqrt(grip * 9.81 / Math.max(k, 1e-4))); }
+  for (let i = n - 2; i >= 0; i--) sp[i] = Math.min(sp[i], Math.sqrt(sp[i + 1] ** 2 + 31));
+  while (w.ns < to && t < 120) { near = w.nearestOnPath(v.p[0], v.p[2], near, 60); w.pathAt(w.ns + 4 + Math.abs(v.fwdSpeed) * 0.42, o); let e = Math.atan2(o.x - v.p[0], -(o.z - v.p[2])) - v.heading(); e = Math.atan2(Math.sin(e), Math.cos(e));
+    st += Math.max(-0.12, Math.min(0.12, Math.max(-1, Math.min(1, e)) - st)); const T = sp[Math.min(n - 1, near + 2)], b = v.fwdSpeed > T + 0.6 ? Math.min(1, (v.fwdSpeed - T) * 0.4) : 0;
+    v.step(1 / 60, IN(b ? 0 : Math.max(0, Math.min(1, (T - v.fwdSpeed) * 0.5)) * (v.speed > 4 ? Math.max(0, Math.min(1, 1.6 - Math.abs(beta(v)) / 10)) : 1), b, st)); t += 1 / 60;
+    if (v.spinMax > 1) spin += 1 / 60; if (v.esc > 0) esc += 1 / 60; if (v.wheels.some(q => q.contact && q.surf !== ASPHALT)) off += 1 / 60; }
+  return { t, spin, esc, off, there: w.ns >= to };
+}
 const f = (x, n = 2) => x.toFixed(n);
 if (process.argv[1].endsWith("track.mjs")) {
   const only = process.argv[2];
@@ -165,6 +182,16 @@ if (process.argv[1].endsWith("track.mjs")) {
     for (const [id, surf, mph, least] of [["jeep-wrangler-jl", ASPHALT, 40, 21], ["jeep-wrangler-jl", GRAVEL, 40, 17.5], ["audi-quattro-s1", GRAVEL, 55, 17], ["toyota-supra-mk4", ASPHALT, 55, 25], ["porsche-gt3-rs", ASPHALT, 70, 24]]) {
       const r = [0, 1, 2].map(m => swing(id, surf, mph, { tc: "", mode: m }));
       check(r[0].h1 >= least && r[0].h1 <= r[2].h1 + 1 && r[0].most < 10 && r.every(x => x.up > 0.9), `${id.padEnd(18)} ${surf === ASPHALT ? "pavement" : "gravel"} ${mph} mph: ` + r.map((x, m) => ["on", "sport", "off"][m] + ` ${f(x.h1, 0)} deg round, tail ${f(x.most, 0)}`).join(" | ") + `  (on: at least ${least}, tail under 10)`); }
+  });
+  // the GT3 RS as the owner asked for it: no pushing wide, a slide it holds on the gas in Sport, and no wheel spinning up out of Pikes Peak's hairpins
+  // (the inside rear tyre lifts there, and a limited-slip differential can hand nothing across from a tyre with no load)
+  const hill = !only || only === "gt3" ? await loadWorld("k7") : null;
+  sec("gt3", () => {
+    const id = "porsche-gt3-rs", u = [40, 60].map(mph => push(id, mph)), p = [0, 1].map(m => upset(id, ASPHALT, 50, "power", { tc: "2H", mode: m }).most);
+    console.log(`     full lock, the front slipping more than the rear: ${f(u[0], 1)} deg at 40 mph, ${f(u[1], 1)} at 60 | full power in a bend from 50 mph: tail On ${f(p[0], 0)}, Sport ${f(p[1], 0)} deg`);
+    check(u[0] < 7.2 && u[1] < 4.8, "held at full lock it does not push wide");
+    check(p[1] > 8 && p[1] < 16, "Sport: full power brings the tail out 8 to 16 degrees and no further");
+    for (const m of [0, 1]) { const c = climb(hill, id, 12000, 13400, m); check(c.there && c.spin < 1 && c.off < 2, `Pikes Peak hairpins, aids ${m ? "Sport" : "On"}: ${f(c.t, 1)} s, a wheel spinning ${f(c.spin, 1)} s, stability control ${f(c.esc, 1)} s, a tyre off the road ${f(c.off, 1)} s`); }
   });
   sec("cars", () => {
     // off the line as the game hands the car over (its own drive mode), launch control on: 0 to 60, the quarter mile, and top speed.
