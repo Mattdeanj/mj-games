@@ -10,7 +10,7 @@ const world = surf => { const w = { boards: [], waters: [], sea: null, wl: null,
 const make = (id, s = DIRT, x = 0, z = 0, hd = 0) => { const v = new Vehicle(RIG[id], [], world(s)); v.place(x, z, hd); v.keep = {}; go(v, 1.5, 0, 0); return v; };
 function go(v, secs, way, m, each) { for (let t = 0; t < secs; t += 1 / 60) { const T = v.tool, q = nose(v, way, m, v.keep, T.square()); v.step(1 / 60, { brake: 0, steer: 0, reverse: false, handbrake: false, ...q }); T.step(1 / 60); if (each && each(t) === false) return t; } return secs; }
 // the seconds to be off the other way after the stick is pulled right back at a run, and to come round a quarter; how far it may slip sideways while it does, rad
-const WANT = { "t-rex": [3.6, 2], utahraptor: [2, 1.3], hippo: [3, 1.8], crocodile: [3, 1.7], tamarack: [3.8, 2.2], undertow: [4.4, 2.6], princess: [2.4, 1.5], cowboy: [2.4, 1.5] }, SLIP = 0.45, ONLY = process.argv[2];
+const WANT = { "t-rex": [3.6, 2], utahraptor: [2, 1.3], hippo: [3, 1.8], crocodile: [3, 1.7], tamarack: [3.8, 2.2], caldera: [4.2, 2.6], undertow: [4.4, 2.6], princess: [2.4, 1.5], cowboy: [2.4, 1.5] }, SLIP = 0.45, ONLY = process.argv[2];
 for (const id of Object.keys(BEASTS)) {
   if (ONLY && ONLY !== id) continue; const W = WANT[id], n = RIG[id].name;
   for (const [what, a, t0] of [["a quarter round", Math.PI / 2, W[1]], ["right about", Math.PI, W[0]]]) {

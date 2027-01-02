@@ -161,5 +161,32 @@ export const BEASTS = {
         { id: "charge", name: "Surge", code: "KeyG", title: "Surge forward through whoever is there", T: 2.6, hit: [0.03, 0.99], wait: 8, lasts: 2.6, gain: 1.6, near: 1.6, try: 16 }
       ] }
   }, 4.6),
+  // The Dragon (the owner, 2027-01-02: "Just call it dragon"; its id stays caldera): a mountain dragon, as tall as Tamarack and as heavy, the blue green of weathered copper over sand, with wings the colour of a fire burning low and seams of ember between the
+  // plates of its throat, which light up before it breathes. Four legs and two wings: it walks, runs, flies (js/dragon.js), climbs buildings (js/facade.js) and breathes fire (js/dragon-fire.js).
+  // `wings`: the right one, spread. arm: its two bones and the wrist · fingers: each two bones and a tip · root: where the skin of it meets the flank.
+  "caldera": grown({
+    size: 2.2,
+    joints: mirror({
+      pelvis: [0, 1.03, 0.5], spine1: [0, 1.1, 0.12], chest: [0, 1.14, -0.25], neck1: [0, 1.27, -0.58], neck2: [0, 1.5, -0.78], neck3: [0, 1.74, -0.89], head: [0, 1.98, -1.04], jaw: [0, 1.911, -1.136],
+      tail1: [0, 0.98, 0.8], tail2: [0, 0.87, 1.2], tail3: [0, 0.73, 1.62], tail4: [0, 0.58, 2.02], tail5: [0, 0.48, 2.42], tail6: [0, 0.43, 2.85],
+      humR: [0.24, 1.05, -0.42], radR: [0.4, 0.62, -0.22], handR: [0.37, 0.1, -0.46], thighR: [0.2, 1.0, 0.46], shinR: [0.36, 0.66, 0.16], metaR: [0.34, 0.3, 0.62], toesR: [0.35, 0.075, 0.42], lidR: [0.1134, 2.0745, -1.2815],
+      wingAR: [0.17, 1.34, -0.3], wingBR: [0.8, 1.5, -0.06], f1aR: [1.32, 1.58, -0.56], f1bR: [2.2, 1.6, -0.56], f2aR: [1.32, 1.58, -0.56], f2bR: [2.05, 1.56, 0.12], f3aR: [1.32, 1.58, -0.56], f3bR: [1.68, 1.54, 0.35]
+    }),
+    wings: { arm: ["wingAR", "wingBR"], fingers: [["f1aR", "f1bR"], ["f2aR", "f2bR"], ["f3aR", "f3bR"]], tips: [[3.05, 1.52, -0.2], [2.65, 1.46, 0.75], [1.85, 1.42, 1.12]], root: [0.2, 1.16, 0.62] },
+    tail: ["tail1", "tail2", "tail3", "tail4", "tail5", "tail6"], spine: ["spine1", "chest", "neck1", "neck2", "neck3", "head"], tip: [0, 0.46, 3.35], nose: [0, 1.985, -1.69], hangs: ["chest", "pelvis"], bends: [-1, 1],
+    legs: [["humR", "radR", "handR"], ["thighR", "shinR", "metaR", "toesR"]], ends: [[0.37, 0.03, -0.68], [0.36, 0.02, 0.14]], gape: 0.55, shut: 0.03, at: 0,
+    lid: { up: [0.4, 0.9, 0.05], look: [0.86, 0.2, -0.45] }, hide: { kind: "scales", size: 0.34, relief: 0.004, shade: 0.2 },
+    words: { engine: "Muscle, and a furnace", fit: "Nothing to bolt on and nothing to swap: it is all dragon.", tip: "Fly over them, breathe fire, then land and finish it with claws.", setup: "forty-four tons of dragon", figs: [["Weight", "44 tons"], ["Wingspan", "96 ft"]],
+      note: "A dragon as tall as a three-storey house, with wings nearly a hundred feet across. It walks and runs on four legs, flies, and in a city it climbs the buildings. Bite, scratch to send a rig flying, breathe fire from the ground or the air, or roar: everybody near is thrown back." },
+    pose: { jaw: 0.02, stride: 1.05, wave: 7, sway: 0.03, breath: 0.022, lean: -0.02, hipYaw: 0.07, hipRoll: 0.04, into: 0.35, neck: 1.0, snout: 0.6, clear: 0.2, stretch: 0.5, share: [0.05, 0.08, 0.2, 0.23, 0.24, 0.2], nod: [0.03, 0.06, 0.28, 0.26, 0.21, 0.16], gaitNod: 0.07, steady: 0.72,
+      droop: [0.02, 0.01, 0, -0.01, -0.02, -0.03], tail: 0.1, drag: 0.12, thick: 0.1, splay: 0.14, roll: [0, 0.6], fold: [0.5, 0.75], toes: [0.8, 0.8], swim: { f: 3, up: 0.3, back: 0.2, amp: 0.16, tail: 1.6 } },
+    real: { reach: 3.4, mouth: { neck: -5, out: 3.6, up: 4 }, jet: { neck: -5, out: 3.1, y: 9.2 },
+      moves: [
+        { id: "bite", name: "Bite", code: "KeyF", title: "Bite whoever is in front", T: 1.15, hit: [0.4, 0.4], wait: 1.3, near: 2.8, lunge: 5, power: 1.1 },
+        { id: "rake", name: "Scratch", code: "KeyR", title: "Scratch with a foreclaw: whoever is in front goes flying", T: 1.2, hit: [0.44, 0.44], wait: 3.6, near: 3, lunge: 5 },
+        { id: "fire", name: "Fire", code: "KeyB", title: "Breathe fire: look round to sweep it", T: 3, hit: [0.18, 0.9], wait: 9, r: 30, wide: 0.17, every: 0.2 },
+        { id: "roar", dull: true, name: "Roar", code: "KeyG", title: "Roar: everybody near is thrown back, and for a while your bite is stronger", T: 2.6, hit: [0.3, 0.3], wait: 12, r: 24, push: 7 }
+      ] }
+  }, 4.8),
   ...RIDERS      // (a princess and a cowboy, each on a horse)
 };

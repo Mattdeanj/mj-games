@@ -14,7 +14,7 @@ import { Vehicle } from "./physics.js";
 import { rigStats, statsAhead, STAT_ROWS } from "./stats.js";
 import { ASPHALT, DIRT } from "./surfaces.js";
 import { CLAY, Damage, WEAPONS, ROUND_OF, HELD, armsOf, crash } from "./derby-core.js";
-import { MAGS } from "./mags.js";
+import { MAGS, LASER } from "./mags.js";
 import { BOOST } from "./ranger.js";
 import { BEASTS } from "./beast-data.js";
 
@@ -53,9 +53,9 @@ function* race(rig, gear) {
 // ---------------------------------------------------------------- demolition
 // What a weapon lands in a second, its reloads and waits counted. RATE: rounds a second (STREAM, js/cannon.js).
 const RATE = { wrist: 1 / 0.17, cannon: 5, gun: 2 / 0.11, mini: 4 / 0.03, chin: 1 / 0.096, hydra: 2 / 0.55 };
-const shots = id => { const k = ROUND_OF[id], w = WEAPONS[k]; if (!w || k === "slash") return 0; const M = MAGS[id]; if (!M || !RATE[k]) return w.dmg / (w.wait || 7); const on = M.size / RATE[k]; return w.dmg * (HELD[k] || 1) * RATE[k] * on / (on + M.load); };
+const shots = (id, light = 1) => { const k = ROUND_OF[id], w = WEAPONS[k]; if (!w || k === "slash") return 0; const M = MAGS[id]; if (!M || !RATE[k]) return w.dmg / (w.wait || 7); const on = M.size / RATE[k]; return w.dmg * light * (HELD[k] || 1) * RATE[k] * on / (on + M.load); };
 // The same for teeth, tails, buckets and fists, if it keeps at it.
-const TEETH = { bite: "bite", tail: "tail", stomp: "stomp", pounce: "claw", charge: "tusk", toss: "tusk", lunge: "bite", roll: "roll", swing: "maul", pound: "maul", scald: "scald", lasso: "rope", star: "star", kick: "kick" };
+const TEETH = { bite: "bite", tail: "tail", stomp: "stomp", pounce: "claw", charge: "tusk", toss: "tusk", lunge: "bite", roll: "roll", swing: "maul", pound: "maul", scald: "scald", rake: "rake", fire: "blaze", lasso: "rope", star: "star", kick: "kick" };
 const hands = rig => rig.beast ? BEASTS[rig.id].moves.reduce((a, q) => a + (WEAPONS[TEETH[q.id]] ? WEAPONS[TEETH[q.id]].dmg * (q.power || 1) * (q.every ? (q.hit[1] - q.hit[0]) * q.T / q.every : 1) / (q.wait + q.T) : 0), 0) : rig.slinger && !rig.ranger ? WEAPONS.fist.dmg * 0.6 : rig.arm ? WEAPONS.smash.dmg / 3.5 : rig.morph ? WEAPONS.punch.dmg / 0.8 : 0;
 const DUMMY = 2400;      // kg: the ordinary truck it is driven into
 // What Kestrel and Meridian can take is counted another way (one pool, and no bumper takes more than 18 of their 100): about this many trucks' worth, by eye.
@@ -65,7 +65,7 @@ const HUGE = 1 / 0.55;      // a giant (`huge: true` on its row) feels this much
 function* battle(rig, gear) {
   const st = rigStats(rig, gear), v = stood(rig, gear, PIT), D = new Damage(rig, v), legs = rig.tracks && rig.tracks.legs;
   for (let i = 0; i < 480 && gone(v) < 20; i++) { go(v, 1); if (i % SLICE === 0) yield; }
-  const at = rig.slinger ? ON_FOOT.speed : Math.max(0, v.fwdSpeed), fire = armsOf(rig).reduce((a, id) => a + shots(id), 0) + hands(rig);
+  const at = rig.slinger ? ON_FOOT.speed : Math.max(0, v.fwdSpeed), fire = armsOf(rig).reduce((a, id) => a + shots(id, rig.beams && id === "cannons" ? LASER : 1), 0) + hands(rig);
   return { tough: round(rig.slinger ? HERO : D.shrug * (rig.huge ? HUGE : 1), 2), lb: rig.slinger ? undefined : st.lb, charge: Math.round(at / MPH), ram: Math.round(crash(at, DUMMY, v.mass * (legs ? 1.5 : 1), 0) * (v.tool ? v.tool.hits : 1)), fire: Math.round(fire * 60 / 10) * 10 };
 }
 

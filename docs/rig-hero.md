@@ -6247,6 +6247,10 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
   - A car's weapons turn 60 degrees either side of the nose, 15 down and 29 up (`swing`, `veh.sight`); past that the ring goes dashed and the cross stops at the edge. A rocket goes straight
     for the cross, ahead of a moving rig. Rivals in a derby have no `veh.sight` and shoot straight ahead, as before.
   - Online: numbers 38 to 40 of a report are which guns fire and where a car's weapons point. Check: `tests/aim.mjs`.
+  - **Damage of the DB5's miniguns and the cannons** (owner, 2027-01-02: "the machine gun also seems to hardly do any damage", "the tumbler also seems too weak with its cannons"). Every round on target, five seconds of miniguns in
+    the tail of a Jeep took 4 of its 100, of cannons 7. Both are about two and a half times that now, and get through armor better (`pierce`). `node tests/gun-power.mjs` prints how long each gun takes to put a rig out.
+    The walker's lasers fire the cannons' round and were left as they were (`LASER`, `js/mags.js`). Rounds now count as far as they are drawn (`FAR`, 350 m): past 70 m they sparked and did nothing.
+    Heists and Hunted have numbers of their own for a round (`ROUND` in `js/heist.js`, `shot` in `js/hunted.js`): the cannon's are doubled there, the miniguns' already stopped a police car in a second.
 - **For a game mode.** `game.guns().fire(veh, model, point)` fires any rig's gun, each with its own time to load; set `veh.gun.aim` and call
   `train(veh, dt)` each step to turn it. Every rig thrown is reported to `game.strike({ kind: "shell", by, veh, direct, power, p, at, dir, speed })` if there is one.
   `veh.tracks.thrown[0 or 1] = true` takes a track off: it then only turns.
@@ -6344,6 +6348,18 @@ Two giant monsters of our own, built on the animals. They are not the film chara
 - **Weapons** `maul` and `scald` are at the end of `KINDS`. The breath is stopped by city walls and by what stands in an arena (`_clear`).
 - **Balance**, computer drivers, medium, 6 heats a pair: Undertow beat the T-Rex, the tank and the hippo 6 to 0 each; Tamarack beat the T-Rex 6 to 0; Undertow beat Tamarack 5 to 1 alone in the pit, and in two heats in each of the other 11 arenas with a Jeep and a Bronco it was Tamarack 12, Undertow 10.
 - **Not done:** buildings do not break and trees do not fall; nobody has listened to the voices, or played either on a real phone.
+
+#### The Dragon (its id in the code is `caldera`; `js/dragon.js`, `js/dragon-pose.js`, `js/dragon-moves.js`, `js/dragon-fire.js`; owner, 2027-01-02: "I would like a dragon. Should be the same size as the monkey. Fly, breath fire, have a loud roar that has some knock back, scratch that launches opponents, and a bite. Try and make them move and fight as natural as possible" and "It should be able to climb as well")
+Called plain "Dragon" on screen (owner, 2027-01-02: "Just call it dragon"). Our own design: a green mountain dragon with rust-red wings and embers under its throat plates. 44 tons like Tamarack, 96 ft across the wings. Sculpt: `node tools/rig-hero/beasts/caldera.mjs`.
+- **On the ground** it is `js/paws.js`, four feet and never two; on a building `js/facade.js`, as the ape (`tracks.limbs`: where each hand and foot holds). A rig with `tracks.wings` is a `Wyrm` (js/dragon.js).
+- **In the air.** Up has it crouch and spring; held it climbs (10 m/s), Down sinks and lands it, on the ground or a roof. With neither it keeps its height and rises over what is coming. The stick is where to: it goes nose first and banks round, 60 mph flat out, more in a dive; with the stick let go it rears back and hangs there. Flown at a wall it takes hold; Up on a wall springs it off. Walked off a roof it opens its wings by itself. A blow that changes its speed by over 6 m/s makes it reel.
+- **Keys.** Glass: Up and Down. Keyboard: Space or E, and Z (Q is the map). Controller: A held, B held, the triggers and bumpers being its four moves. Kid controls: Up, and let go to come down.
+- **The wings** (`flap`) beat hard to climb and hover, and a few beats and a glide at speed. A friend's are worked out from where that dragon is and how it moves: nothing was added to the messages for flying.
+- **Moves.** Bite; Scratch (`rake`: throws a Jeep about 10 to 20 m and 2 to 7 m up; reaches down from the air); Fire (`blaze`: 30 m, three seconds, counted five times a second, swept by looking round; sets trees, walls and parked cars going too); Roar (everybody within 24 m is shoved, `push`, and nobody hurt; its own blows are harder after it, as with every roar).
+- **In a demolition** its wings last 9 s and then need the ground, and it goes no higher than 16 m, so the others get their turn (`limited`). Everywhere else it flies as long and as high as it likes. Computers that are dragons hop over to whoever is far off.
+- **The flames** are one instanced mesh, no lamp. Fewer of them on Low.
+- **Checks.** `node tests/dragon.mjs [fight,city,kid,screen,keys,pc]` (the real game; SHOTS=<dir>), `RIG=caldera node tests/ape-climb.mjs 15 k20`, `RIG=caldera node tests/ape-online.mjs`, `tests/beasts.mjs caldera`, `tests/beast-derby.mjs caldera`, `tests/nose.mjs caldera`, `tests/hud-overlap.mjs dragon`. Its looks: `node tools/rig-hero/beast-strobe.mjs <dir> caldera up,hover,fly,bank,dive,land,^fire`.
+- **Not done.** Its sounds were measured, not listened to. No real phone or controller. Kid controls do not steer it in the air beyond the trail.
 
 #### Tamarack on two feet, and up the buildings (`js/ape.js`, `js/facade.js`; owner, 2027-01-02: "I would like the big monkey to be on two feet if he's standing or walking, running he can do on all four. Also he should be able to climb buildings")
 
@@ -6780,9 +6796,13 @@ And the tire slasher things, those should do real damage. And pop tires." The mi
 The rules are `js/slicks.js` (plain numbers, no drawing); `js/qbranch.js` lays and draws them, one `Laid` a game, whoever laid them
 (`laid(g)`; a computer's weapons pass their own small `g`, whose `real` is the game); `js/gadgets.js` works the keys.
 
-- **Oil.** Five seconds a press, a patch every 2.6 m that spreads to 3.3 m and stays a minute, 72 at most. A tire on it has a tenth of its
-  grip, and the tread stays greasy for some seconds after (`oilGrip`, wearing off as it rolls). From 45 mph a Jeep sheds 25 mph in 1.5 s dry and
-  4 on oil. It starts 2.6 m behind the tail, so the DB5's own tires stay off it, but it is as slippery for the DB5 if it comes back.
+- **Oil.** Five seconds a press, a patch every 2.6 m that spreads to 3.3 m, 72 at most. It had a tenth of a tire's grip for a whole minute, and a DB5 standing in it never got out. The owner, 2027-01-02:
+  it "should lose its slipperiness at some point, rigs shouldn't stay stuck there and they should still have some traction, just a lot less ... or if they go into it with speed they might get out quickly
+  but be sent sideways, following physics as best as possible". Now a tire keeps 30% of its grip at a walk, when it has time to press through the film, and 13% at speed or spinning (`slow`, `fast`, `ride`).
+  A patch lasts 40 s and loses its slip over the last 25 (`slickness`), sooner where wheels roll or spin on it (`worn`); what is drawn fades with it. From a standstill in the middle of 24 m of it,
+  rigs are out across it in 2 to 5 s and along it in 4 to 9 s. Met at speed it sets a rig turning (`turn`): little if it is rolling straight through, a lot if it was steering, braking or on the gas. At 45 mph with a little
+  steering a DB5 goes 65 degrees or more sideways, a Jeep or Land Cruiser about 40. The heist's oil (`world.spill`) goes by the same rules, and a patch that has mostly dried no longer spins a police car.
+  It starts 2.6 m behind the tail, so the DB5's own tires stay off it, but it is as slippery for the DB5 if it comes back.
 - **Smoke.** Six seconds a press, clouds that hang 16 s. `hidden(world, a, b, me)` is asked by the demolition's drivers (they head for where they last saw you
   and hold fire), the police (they lose sight, the helicopter too if you are in it), the T-Rex, and the aim assist. Computer drivers also slow down
   in it. Whoever is inside somebody else's sees next to nothing (the veil); nobody is blinded by their own. It has its own clouds, not the

@@ -43,9 +43,10 @@ import { toolOf } from "./diggers.js";
 import { Chopper } from "./chopper.js";
 import { Paws } from "./paws.js";
 import { Ape } from "./ape.js";
+import { Wyrm } from "./dragon.js";
 import { Legs } from "./legs.js";
 import { BotLegs, Fists } from "./coppersmith-body.js";
-import { oilGrip } from "./slicks.js";
+import { OIL, oilGrip } from "./slicks.js";
 import { roadOf, shareOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
 const G = 9.81;
@@ -249,7 +250,7 @@ export class Vehicle {
     this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.landT = 0; this.wade = 0;
     this._basis();
     this.tool = rig.beast ? new Beast(this) : rig.bot ? new Fists(this) : rig.blade || rig.arm ? toolOf(this) : null;      // a bulldozer's blade, an excavator's arm: js/diggers.js
-    if (rig.tracks) this.tracks = rig.ranger ? new Ranger(this) : rig.slinger ? new Slinger(this) : rig.bot ? new BotLegs(this, rubbed) : rig.tracks.legs ? new (rig.tracks.upright ? Ape : rig.tracks.fore ? Paws : Legs)(this, rubbed) : rig.tracks.rotor ? new Chopper(this, rubbed) : new Tracks(this, rubbed);      // a tank, a walker or a helicopter: a driving model of its own, js/tracks.js, js/legs.js and js/chopper.js
+    if (rig.tracks) this.tracks = rig.ranger ? new Ranger(this) : rig.slinger ? new Slinger(this) : rig.bot ? new BotLegs(this, rubbed) : rig.tracks.legs ? new (rig.tracks.wings ? Wyrm : rig.tracks.upright ? Ape : rig.tracks.fore ? Paws : Legs)(this, rubbed) : rig.tracks.rotor ? new Chopper(this, rubbed) : new Tracks(this, rubbed);      // a tank, a walker or a helicopter: a driving model of its own, js/tracks.js, js/legs.js and js/chopper.js
   }
 
   get air() { return PRESSURES[this.pressure].air; }
@@ -388,7 +389,7 @@ export class Vehicle {
     this.roll = Math.atan2(m[1], m[4]);
     this.upY = m[4];
     let air = true; for (const wh of this.wheels) if (wh.contact) air = false;
-    if (air && this.rig.tracks && this.rig.tracks.rotor) air = false;      // (a helicopter in the air is where it belongs: no landing to brace for)
+    if (air && this.rig.tracks && (this.rig.tracks.rotor || this.tracks.fly)) air = false;      // (a helicopter in the air is where it belongs: no landing to brace for)
     if (!air) this.landT = this.airborne > LAND_AFTER && this.speed > AIR_FROM && !this.world.arena ? LAND_FOR : Math.max(0, this.landT - dt);
     this.airborne = air ? this.airborne + dt : 0;
     // sway bar reconnects itself at speed, as the real ones do
@@ -568,9 +569,13 @@ export class Vehicle {
       mu *= 1 - drop * Math.min(1, wh.spin / 4);
       if (this.discs && input.brake > 0) mu *= 1 + BIG_BRAKES[1] * input.brake * fastK;      // (finer anti-lock: they hold the tyre nearer to its best)
       if (wh.flat) mu *= wh.gone ? 0.35 : this.runflat ? 0.86 : 0.55;      // (gone: a derby can take the whole wheel off, and the corner rides on its hub)
-      // an oil slick on the ground (js/slicks.js): next to no grip for any tyre on it, and not much for a few seconds after. Going
-      // at any speed, the end that meets it first steps out.
-      if (wh.oil > 0 || world.slicks && world.slicks.length || world.spill && world.spill.length) { const was = wh.oil || 0; mu *= oilGrip(world, wh, h, roll); if (wh.oil === 1 && was < 0.3 && roll > 6 && !(this.time - this.slid < 1.5)) { this.slid = this.time; this.w[1] += (Math.abs(this.w[1]) > 0.05 ? Math.sign(this.w[1]) : wh.lx < 0 ? 1 : -1) * Math.min(0.9, roll * 0.035); } }
+      // an oil slick on the ground (js/slicks.js): a good deal less grip for any tyre on it, least at speed, and not much for a moment after.
+      // The first tyre to meet it at any speed lets go before the others, and the rig starts to come round: a little if it is rolling straight
+      // through, a lot if its tyres were busy turning, braking or pulling. From there the grip that is left decides how far it goes.
+      if (wh.oil > 0 || world.slicks && world.slicks.length || world.spill && world.spill.length) {
+        const was = wh.oil || 0; mu *= oilGrip(world, wh, h, roll);
+        if (wh.oil > 0.5 && was < 0.3 && roll > 6 && !(this.time - this.slid < 1.5)) { this.slid = this.time; const busy = Math.min(1, Math.abs(input.steer) * 2 + Math.max(input.brake, 0) * 0.6 + Math.abs(input.drive) * 0.3); this.w[1] += (Math.abs(this.w[1]) > 0.05 ? Math.sign(this.w[1]) : wh.lx < 0 ? 1 : -1) * Math.min(OIL.turn, roll * 0.085) * (0.5 + 0.5 * busy) * wh.oil; }
+      }
       if (wh.surf === ASPHALT && !wh.board) mu *= this.pave * (trn && wh.front ? 1 + (trn.front - 1) * fastK * eager : 1);
       else if (wh.surf === SAND && this.rig.sand && this.tread.id === "sand") mu *= this.rig.sand / 1.7;      // the buggy's paddles are bigger than the catalogue's
       else if (this.rig.loose && (wh.surf === DIRT || wh.surf === GRAVEL)) mu *= this.rig.loose;      // gravel rally tyres

@@ -18,7 +18,7 @@
 //  - With friends each game works out what happens to its own rig, by its own switch, and tells the others (HarmLink). The computer rigs of a demolition go the derby's way, by the game that drives them.
 import { who, tell } from "./character.js";
 import * as THREE from "../vendor/three.module.min.js";
-import { Damage, PARTS, HELD, crash, ray, blasted, strike, local, turnIn, slashed } from "./derby-core.js";
+import { Damage, PARTS, HELD, FAR, crash, ray, blasted, strike, local, turnIn, slashed } from "./derby-core.js";
 import { HIT } from "./contact.js";
 import { DerbyLink } from "./derby-link.js";
 import { Scrap, wreckReady } from "./wreck.js";
@@ -159,9 +159,9 @@ export class Harm {
 
   // ---------------------------------------------------------------- weapons (js/gadgets.js and js/cannon.js ask, as they ask a derby)
   // A round leaves a muzzle at `a` going along `d`: true if it met a rig.
-  round(kind, by, a, d) {
+  round(kind, by, a, d, share = 1) {
     const who = this.of(by); if (who && who.far) return false;      // (a friend's own game says what their rounds do)
-    const h = ray(this.cars.filter(c => !c.far || c.r.seen), by, a, d); if (!h) return false; this.strike({ kind, by, veh: h.car.veh, power: this.brawl ? HELD[kind] : undefined, at: h.at, dir: d }); if (Math.random() < 0.5) this.scrap.sparks(a[0] + d[0] * h.t, a[1] + d[1] * h.t, a[2] + d[2] * h.t, kind === "cannon" ? 5 : 2); return true;
+    const h = ray(this.cars.filter(c => !c.far || c.r.seen), by, a, d, FAR); if (!h) return false; this.strike({ kind, by, veh: h.car.veh, power: (this.brawl ? HELD[kind] : 1) * share, at: h.at, dir: d }); if (Math.random() < 0.5) this.scrap.sparks(a[0] + d[0] * h.t, a[1] + d[1] * h.t, a[2] + d[2] * h.t, kind === "cannon" ? 5 : 2); return true;
   }
   slash(by, veh, dt) { return slashed(by, veh, dt, s => this.strike(s)); }
   // (A friend's game sees the same blast come down, and works out what it does to them.)
@@ -319,7 +319,7 @@ export class HarmLink extends DerbyLink {
     const bot = (what === LOG || what === STATUS) && r[0] >= 900, c = bot ? this.car(r[0]) : this.car(), me = this.h.me; if (bot && (!c || !c.far)) return; if (what === HI) { if (r[0]) { this.rec(HI, 0); const B = this.h.brawl; if (B) B.back(this.no(from)); } if (me && me.dmg.taken > 0 && this.h.on) { this.rec(NEW, 0); for (const e of me.marks) this.log(me, e); this.status(me); this.note(me, { t: "fix" }); } return; }
     if (what === RAM) { const B = this.h.brawl, a = this.car(r[0]), by = this.car(r[1]); if (B && a && !a.far && by && this.no(from) !== this.seat) B.rammed(a, by, { vn: r[2] / 100, into: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100), wide: (r[10] || 100) / 100 }); return; }
     if (what === WHERE) { if (this.h.brawl) this.placed(r); return; }
-    if (what === STRIKE) { const hit = r[1] === this.seat ? me : r[1] >= 900 ? this.car(r[1]) : null; if (hit && !hit.far) this.h.strike({ kind: ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire", "smash", "crush", "thrown", "chin", "hydra", "fist", "rip", "toss", "punch", "bite", "tail", "stomp", "claw", "roll", "tusk", "wrist", "rope", "star", "kick", "maul", "scald", "web", "burst"][r[2]], by: c ? c.veh : null, veh: hit.veh, power: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100) }); return; }
+    if (what === STRIKE) { const hit = r[1] === this.seat ? me : r[1] >= 900 ? this.car(r[1]) : null; if (hit && !hit.far) this.h.strike({ kind: ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire", "smash", "crush", "thrown", "chin", "hydra", "fist", "rip", "toss", "punch", "bite", "tail", "stomp", "claw", "roll", "tusk", "wrist", "rope", "star", "kick", "maul", "scald", "web", "burst", "rake", "blaze"][r[2]], by: c ? c.veh : null, veh: hit.veh, power: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100) }); return; }
     if (!c) { if (this.late.length < 600) this.late.push([from, what, r]); return; }      // (said before their rig is here to show it on: kept until it is)
     if (what === LOG) { if (r[1] === 0) c.hot = Math.max(c.hot || 0, r[8] / 10); this.logged(c, r); c.dmg.taken = Math.max(1, c.dmg.taken); } else if (what === STATUS) this.stated(c, r); else if (what === NEW) { this.h.fresh(c); c.fix = null; } else if (what === MEND) { const p = PARTS[r[0]]; if (p) { c.dmg.parts[p.id] = 100; if (c.wreck) c.wreck.mend(p.id); } }
     else if (what === FIX) c.fix = r[0] ? { phase: PHASES[r[0]], id: FIXES[r[1]], secs: r[2] / 100, walk: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), stand: r.slice(7, 9).map(x => x / 100), pose: r[9] ? "crouch" : "stand", t: 0, k: 0 } : null;

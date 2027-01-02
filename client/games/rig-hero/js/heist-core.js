@@ -8,7 +8,7 @@
 import { asMember, PEOPLE } from "./heist-crew.js";
 import { Vehicle } from "./physics.js";
 import { touch, trunks } from "./contact.js";
-import { hidden, smokeAt } from "./slicks.js";
+import { hidden, slickness, smokeAt } from "./slicks.js";
 import { CITIES } from "./heist-cities.js";
 import { Edge, KEEP } from "./edge.js";
 import { Trouble } from "./heist-trouble.js";
@@ -290,7 +290,7 @@ export class Chase {
     const v = this.me(), wise = this.quill.on("gadget"); if (this.hold > 0) this.hold -= dt; if (this.jam > 0 && (this.jam -= dt) <= 0) this.tell("radio"); if (this.puff > 0) { this.puff -= dt; if ((this._pf = (this._pf || 0) - dt) <= 0) { this._pf = 0.16; this.clouds.push({ x: v.p[0] + v.m[6] * (v.tailZ + 1), y: v.p[1], z: v.p[2] + v.m[8] * (v.tailZ + 1), r: 1.5, t: 11 }); } }
     for (const q of this.clouds) { q.t -= dt; q.r = Math.min(5.2, q.r + dt * 3.5) * (q.t < 2 ? 1 - dt * 0.4 : 1); } this.clouds = this.clouds.filter(q => q.t > 0); for (const q of this.tacks) q.t -= dt; this.tacks = this.tacks.filter(q => q.t > 0 && q.n > 0); for (let i = this.oil.length - 1; i >= 0; i--) if ((this.oil[i].t -= dt) <= 0) this.oil.splice(i, 1);
     for (const c of this.cops) { if (c.out || c.wreck) continue; const x = c.veh.p[0], z = c.veh.p[2], sp = Math.abs(c.veh.fwdSpeed), met = (q, r, k) => { if (Math.hypot(q.x - x, q.z - z) > r) return false; const S = c.met || (c.met = new Set()); if (S.has(q)) return false; S.add(q); if (S.size > 40) S.clear(); return !(wise && this.R() < 0.6) && sp > k; };
-      for (const q of this.clouds) if (q.r > 3 && met(q, q.r * 0.8, 6)) { c.stun = Math.max(c.stun, 0.55); c.inp = Object.assign({}, c.inp, { steer: (this.R() - 0.5) * 0.9 }); } for (const q of this.oil) if (met(q, q.r + 0.8, 5)) { c.stun = Math.max(c.stun, 1.5); c.veh.w[1] += (this.R() < 0.5 ? -1 : 1) * 2.4; this.tell("slip", c); } for (const q of this.tacks) if (met(q, q.r + 0.6, 2)) { q.n--; c.flat = 14; c.stun = Math.max(c.stun, 0.4); c.take(45, "tacks"); this.tell("tacked", c); } }
+      for (const q of this.clouds) if (q.r > 3 && met(q, q.r * 0.8, 6)) { c.stun = Math.max(c.stun, 0.55); c.inp = Object.assign({}, c.inp, { steer: (this.R() - 0.5) * 0.9 }); } for (const q of this.oil) if (slickness(q) > 0.4 && met(q, q.r + 0.8, 5)) { c.stun = Math.max(c.stun, 1.5); c.veh.w[1] += (this.R() < 0.5 ? -1 : 1) * 2.4; this.tell("slip", c); } for (const q of this.tacks) if (met(q, q.r + 0.6, 2)) { q.n--; c.flat = 14; c.stun = Math.max(c.stun, 0.4); c.take(45, "tacks"); this.tell("tacked", c); } }
   }
   // smoke between two points
   foggy(ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1; for (const q of this.clouds) { const u = clamp(((q.x - ax) * dx + (q.z - az) * dz) / l2, 0, 1); if (Math.hypot(q.x - ax - dx * u, q.z - az - dz * u) < q.r * 0.75) return true; } return false; }
