@@ -407,7 +407,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .net-in { font: 600 16px/1.2 var(--body); color: var(--bone); background: #241f18; border: 1px solid #5a4c38; border-radius: 8px; padding: 10px 12px; min-width: 0; flex: 1; }
 .net-in:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
 .net-code { flex: 0 0 5.2em; text-align: center; letter-spacing: 0.22em; text-transform: uppercase; }
-.net-msg { min-height: 1.3em; color: var(--amber); font-size: 14px; margin: 0; }
+.net-msg { flex: none; min-height: 1.3em; color: var(--amber); font-size: 14px; margin: 0; }
 .net-in { -webkit-user-select: text; user-select: text; touch-action: manipulation; }
 
 /* ---- garage readout: stock, then what the gear adds in red; the Crawl Index ---- */
@@ -1002,7 +1002,8 @@ button.t-room:focus-visible { outline: 2px solid var(--amber); outline-offset: 1
 .friend-loud { display: flex; align-items: center; gap: 6px; flex-basis: 100%; } .friend-loud > span:not(.sub) { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; } .friend-loud .sub { margin-right: auto; } .friend-loud .key { min-width: 44px; justify-content: center; }
 .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 15px; } .bars i { width: 4px; height: 5px; border-radius: 1px; background: rgba(241, 232, 214, .24); } .bars i:nth-child(2) { height: 10px; } .bars i:nth-child(3) { height: 15px; }
 [data-level="3"] .bars i { background: var(--pine); } [data-level="2"] .bars i:not(:nth-child(3)) { background: var(--amber); } [data-level="1"] .bars i:first-child, [data-level="0"] .bars i:first-child { background: #ff8f7a; } [data-level="0"], [data-level="1"] { color: #ff8f7a; }
-.server-line { margin: 0; min-height: 1.2em; } .server-line[data-is="ready"] { color: var(--pine); } .server-line[data-is="waking"] { color: var(--amber); } .server-line[data-is="down"] { color: #ff8f7a; }
+.server-line { flex: none; margin: 0; min-height: 1.2em; }      /* (a least height lets a long sheet squeeze it: its words then lay over the next line) */
+ .server-line[data-is="ready"] { color: var(--pine); } .server-line[data-is="waking"], .server-line[data-is="off"] { color: var(--amber); } .server-line[data-is="down"] { color: #ff8f7a; }
 .sheet-box .key[hidden] { display: none; } .sheet-box .stay { position: sticky; bottom: -8px; z-index: 2; flex: none; box-shadow: 0 0 0 8px #1a1611, 0 20px 0 8px #1a1611; }
 @media (max-height: 520px) { .sheet-box .stay { position: static; box-shadow: none; } .invite .qr { width: min(230px, 46%, 52vh); } }
 /* a phone on its side, or half of a stacked split screen: the lot's row and figures at their smallest */

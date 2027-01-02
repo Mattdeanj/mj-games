@@ -345,7 +345,7 @@ class App {
     if (this.params.get("room") && !(this.save.name || "").trim()) { this.home(); return this.onlineSheet("", this.params.get("room"), true); }      // someone new: a name first, then one tap
     if (this.params.get("room")) { this.home(); this.onlineSheet("Joining room " + this.params.get("room").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) + "…"); return this.joinRoom(this.params.get("room")).catch(e => this.onlineSheet(e.message, this.params.get("room"))); }
     if (t && this.params.get("host") && placeIn(this.catalog, t)) { this.home(); this.onlineSheet("Opening a room…"); return this.hostRoom(t).catch(e => this.onlineSheet(e.message)); }
-    if (t && placeIn(this.catalog, t)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build(null, placeFor(t)).join(",")).split(",").filter(Boolean));
+    if (t && placeIn(this.catalog, t)) return this.drive(t, RIG[this.params.get("rig")] ? this.params.get("rig") : this.save.rig, (this.params.get("gear") || this.build(null, placeFor(t)).join(",")).split(",").filter(Boolean));
     this.home(); if (closed) this._closedBefore(closed); if (this.sheet.hidden) this._noChip();
     setTimeout(() => this.offline && this.offline.go(), 8000);      // what was picked to be saved goes on, once the menu is up
   }
@@ -1305,11 +1305,11 @@ class App {
         this._cut = this._mend = this._again = false; if (made) try { made.dispose(); } catch (q) { /* half built */ } text.textContent = "Loading again"; const go = () => { if (net) net.joined = joined; this.drive(trailId, rigId, gear, net, together, kept); };
         if (this._blind || off) { this._loading = false; this._once = go; } else go(); return;
       }
-      console.error(e); const was = this.net, mode = this.mode;
+      console.error(e); const was = this.net, mode = this.mode, broke = e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError;      // (the game's own mistake: its words mean nothing to a player)
       this._loading = false; this.loading.hidden = true; this.hudEl.hidden = true;
       if (this.net) { this.net.close(); this.net = null; }
       if (this.mode === "derby" && (trailId === "k4" || trailId === PIT) && !this.seat) this.derbyScreen(); else if (this.mode === "chase") this.heistScreen(); else if (trailId === HUNT) this.huntScreen(); else if (this.place !== "crawl") this.home(); else this.pickTrail(t.state);
-      this.openSheet(el("h2", null, (t.state === "TRK" ? "That place" : "That trail") + " didn't load"), el("p", "sub", String(e.message || e)), ...(e.lost && !was && !this.seat ? [btn("Try again", "key-amber", () => { this.closeSheet(); this.mode = mode; this.drive(trailId, rigId, gear); })] : []), ...(e.lost && this.offline ? [btn("See what is saved", "", () => { this.closeSheet(); this.offline.sheet(); })] : []), btn("OK", e.lost ? "" : "key-amber", () => this.closeSheet()));
+      this.openSheet(el("h2", null, (t.state === "TRK" ? "That place" : "That trail") + " didn't load"), el("p", "sub", broke ? "Something went wrong in the game while it loaded. Try it once more. If it happens again, close the game and open it again." : String(e.message || e)), ...((e.lost || broke) && !was && !this.seat ? [btn("Try again", "key-amber", () => { this.closeSheet(); this.mode = mode; this.drive(trailId, rigId, gear); })] : []), ...(e.lost && this.offline ? [btn("See what is saved", "", () => { this.closeSheet(); this.offline.sheet(); })] : []), btn("OK", e.lost || broke && !was && !this.seat ? "" : "key-amber", () => this.closeSheet()));
     }
   }
   // ---------------------------------------------------------------- half of a split screen (js/split.js)
