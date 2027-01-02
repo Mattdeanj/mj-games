@@ -27,4 +27,6 @@
   .pit-board .board-rows { display: flex; }
 }
 @media (orientation: landscape) and (max-height: 480px) { .pit-sheet b { font-size: 15px; } .pit-sheet small { font-size: 13px; } .chalk b { font-size: 16px; } .chalk span { font-size: 12px; } #menu.pit[data-step="map"] .trip-info { padding: 4px 0 calc(4px + var(--safe-b)); } .pit-say { font-size: 13.5px; } .pit-board { padding: 5px 9px 6px; gap: 4px; } .pit-title { padding-bottom: 2px; border-bottom-width: 2px; } .pit-title b { font-size: 21px; } .pit-board .board-rows { gap: 4px; } .pit-board .board-row { grid-template-columns: 74px minmax(0, 1fr); } .pit-board .board-row h3 { font-size: 15px; } .pit-board .plank { min-height: 36px; font-size: 15px; } .pit-board .board-row[data-name="Hour"] .board-keys { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pit-board .board-go { min-height: 42px; font-size: 18px; } }
+/* Safari on its side with its bars up: the page's own heading names the track, and the board's line for it is worth a row of keys */
+@media (orientation: landscape) and (max-height: 360px) { .pit-board .pit-title { display: none; } }
 @media (prefers-reduced-motion: reduce) { .pit .trip-over { transition: none; } }

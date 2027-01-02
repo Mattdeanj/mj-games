@@ -36,13 +36,15 @@ const many = (n, one) => n + " " + one + (n === 1 ? "" : "s");
 // ---------------------------------------------------------------- what each menu offers
 // spots: [[id, title, a line under it, what it does]], each over the thing of that name in the picture. more: the rest, as
 // [icon, title, a line under it, what it does]: two fit as keys, and a longer list is folded into a sheet.
+// the tracks and hills with a best time on them (the strip and the stage keep their own)
+const timed = app => app.catalog.trails.filter(t => { const b = (app.save.best || {})[t.id]; return b && b.time && menuOf(t.id) === "race" && !t.drag && !t.rally; });
 function racing(app) {
   const S = app.save, R = app._raceSave(), T = id => app.catalog.trails.find(t => t.id === id && t.built), was = app.mode; app.mode = "race"; const last = S.race.trail && T(S.race.trail), t = last && drivable(app, last) ? last : T("k5") || app.catalog.trails.find(t => drivable(app, t)); app.mode = was;
-  const won = Object.values(S.raceBest || {}).filter(b => b.pos === 1).length;
+  const won = Object.values(S.raceBest || {}).filter(b => b.pos === 1).length, times = timed(app).length + Object.values(S.drag || {}).filter(b => b && b.et).length + Object.values(S.rally || {}).filter(b => b && (b.time || b.t || b.total)).length;
   return {
     drive: t && { art: app.trailSrc(t), kicker: last === t ? "Race again" : "Lights out", name: t.name, sub: many(R.n, "opponent") + " · " + LEVELS[R.level].name.toLowerCase() + " · " + (R.end !== "full" ? R.end + "\u00a0race" : kindOf(t.id) === "circuit" && lapsOn(R.laps, t.built.length) > 1 ? lapsOn(R.laps, t.built.length) + "\u00a0laps" : miles(t.built.length, { gap: "\u00a0" })), go: "Race", fn: () => { app.mode = "race"; app.drive(t.id); } },
     spots: [["tracks", "Tracks", "The maps on the pit wall", () => S.pitList ? eventScreen(app) : openPit(app)], ["rivals", "Opponents", many(R.n, "computer rig") + ", " + LEVELS[R.level].name.toLowerCase(), () => app.raceScreen()], ["garage", "Garage", RIG[S.rig].name, () => app._myRig("race", () => app.home())],
-      ["friends", "Friends", "Online or split screen", () => { if (t && canHost(t.id)) app.hostPick = t.id; app.onlineSheet(); }], ["records", "Records", won ? many(won, "win") : "Nothing won yet", () => records(app)]],
+      ["friends", "Friends", "Online or split screen", () => { if (t && canHost(t.id)) app.hostPick = t.id; app.onlineSheet(); }], ["records", "Records", won ? many(won, "win") : times ? many(times, "best time") : Object.keys(S.raceBest || {}).length ? "No win yet" : "Nothing in it yet", () => records(app)]],
     more: [["free", "Free drive", "No clock, nobody to beat", () => eventScreen(app, "free")]], moreName: "More ways to race"
   };
 }
@@ -80,8 +82,7 @@ export const gameSheet = (app, after) => { const D = app._derbySave(); pickSheet
 
 function records(app) {
   const S = app.save, name = id => (app.catalog.trails.find(t => t.id === id) || { name: id }).name, dl = el("dl", "result"), row = (a, b, why) => { dl.append(el("dt", null, a), el("dd", null, b)); if (why) dl.append(el("dd", "why", why)); };
-  // the best time round a track or up a hill: the strip and the stage keep their own, below
-  for (const t of app.catalog.trails) { const b = (S.best || {})[t.id]; if (b && b.time && menuOf(t.id) === "race" && !t.drag && !t.rally) row(name(t.id), fmtTime(b.time), ["Best time", app.rigName(b.rig)].join(" · ")); }
+  for (const t of timed(app)) { const b = S.best[t.id]; row(name(t.id), fmtTime(b.time), ["Best time", app.rigName(b.rig)].join(" · ")); }
   for (const [id, b] of Object.entries(S.raceBest || {})) row(name(id), nth(b.pos) + " of " + b.of, ["Best race", LEVELS[b.level] && LEVELS[b.level].name, app.rigName(b.rig), b.time ? fmtTime(b.time) : ""].filter(Boolean).join(" · "));
   for (const [k, b] of Object.entries(S.drag || {})) if (b && b.et) row("Drag strip", b.et.toFixed(2) + " s", dragKey(app, k) + Math.round(b.mph) + " mph");
   for (const [id, b] of Object.entries(S.rally || {})) { const q = b && (b.time || b.t || b.total); if (q) row(name(id), fmtStage(q), b.rig ? app.rigName(b.rig) : ""); }
