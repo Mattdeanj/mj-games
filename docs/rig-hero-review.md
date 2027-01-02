@@ -844,3 +844,20 @@ Not tried on a real phone. Nobody has listened to the tools' sounds.
 21:05 Denver: every road car driving right (PR 235) is clear at 99cefd25, joined with tonight's other three, unchanged. Every wheeled rig was driven on both versions (power, lift and brakes in a bend, pavement and gravel, aids On, Sport and Off): the same or steadier. The one exception is Coppersmith with aids Off, which swings its tail far wider when floored in a bend at 30 mph. Trail grades hold on eleven trails. `race-grid` fails on t17 as on main. `tests/hunted.mjs` can fail with "it ends one way or the other": its stand-in driver misses the ferry and floats beside it, 4 of 18 hunts here and 3 of 18 on main, so it is the driver and not the physics.
 
 21:30 Denver: the heist's second rig always arriving (PR 237) is clear at 380b8d3e, on main 098070bf. Called in all six cities from 60 places each, and driven in the real game (call, leave behind, swap) in Salt Lake City and London. Mended: a call for a rig already brought gave a free extra swap later (`js/heist-calls.js`). `heist-online` failed once under load on "a friend in the police who can see you counts" and passed alone.
+
+22:35 Denver: three more are on main `014cd4e0`.
+- PR 239 (a lighter Medium for phones, `lite`; the old Medium is a phone's High) at 7e200c2d, unchanged. 13 places opened at phone size with no errors.
+- PR 238 (hiding takes longer than the drive to the safe house) at 9fb94455. Mended: a searching police car within 9 m of where you were last seen parked there for the whole search (`Cop.drive`). With the test driver in a Supra, Easy got away 11 of 12 times, Medium 2 of 8.
+- PR 240 (gear cards bolted to the body) at df544df0. Mended: six cards made 110 more draws a frame on a phone; `js/gear-weld.js` joins parts that never move, now 12 fewer than before the change. New gear that does not move should go through it.
+
+23:20 Denver: PRs 241, 243 and 242 reviewed, joined on the branch of PR 242 (`fa65a72f`, main `014cd4e0` merged in).
+- PR 241 (the planned heist as a line on the road, Cancel plan key): unchanged.
+- PR 243 (Tamarack stands, climbs walls and runs over roofs; `js/ape.js`, `js/facade.js`): unchanged. Every other rig drives the same over 15 seconds. In the browser it climbed, crossed the roof, jumped off and ran on.
+- PR 242 (nobody leaves a heist city; `js/edge.js`, `js/city-edge.js`): only its tests mended. `city-convoy` and `city-race` had stand-in games without a scene, so the first roadblock stopped them. Tamarack climbed and leaped at the edge of Salt Lake City five times and never got nearer than 8 m. Memory on a phone's Medium: London 643 to 681 MB, New York 561 to 594 MB.
+- Known: `city-convoy` "k21 lead" now fails at 25 mph. The convoy rig clips the same street corners on main at 26 and 30 mph, far from the edge. `city-race` k21 Easy swings between 0 and 2 s inside another car on main too.
+
+00:10 Denver, 2027-01-02: PRs 243, 245, 244 and 247 reviewed, each joined on the one before.
+- PR 243, its second part (c18a56be; Tamarack's movement and fighting, a Climb button for Kid controls). Mended: PR 242's shut streets had emptied Boston's start of traffic. Lanes behind a shut street stay in use, and cars wait at the corner for the roadblock (`js/city-traffic.js`, `tests/city-edge.mjs`).
+- PR 245 (b22f31ae; nothing lies on the heist parts you tap): unchanged.
+- PR 244 (92c2bb05; physics check of every menu): every road rig handles the same as before. Mended: a comment in the middle of a line had switched off most of `tests/derby-games.mjs`. Twenty city races with independent traffic gave 15 knocks with it and 11 without, 8 big ones each: no difference. Small seed changes give related races, so they don't show a swing.
+- PR 247 (a973728b; Kestrel's Snare, Burst and fists). Mended: rigs of a finished game stayed in the list of tied rigs. `hunted` fails on one Jeep case on main too.
