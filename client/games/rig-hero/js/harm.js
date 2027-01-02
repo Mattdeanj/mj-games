@@ -18,7 +18,7 @@
 //  - With friends each game works out what happens to its own rig, by its own switch, and tells the others (HarmLink). The computer rigs of a demolition go the derby's way, by the game that drives them.
 import { who, tell } from "./character.js";
 import * as THREE from "../vendor/three.module.min.js";
-import { Damage, PARTS, HELD, crash, ray, blasted, strike, local, turnIn, slashed } from "./derby-core.js";
+import { Damage, PARTS, HELD, FAR, crash, ray, blasted, strike, local, turnIn, slashed } from "./derby-core.js";
 import { HIT } from "./contact.js";
 import { DerbyLink } from "./derby-link.js";
 import { Scrap, wreckReady } from "./wreck.js";
@@ -159,9 +159,9 @@ export class Harm {
 
   // ---------------------------------------------------------------- weapons (js/gadgets.js and js/cannon.js ask, as they ask a derby)
   // A round leaves a muzzle at `a` going along `d`: true if it met a rig.
-  round(kind, by, a, d) {
+  round(kind, by, a, d, share = 1) {
     const who = this.of(by); if (who && who.far) return false;      // (a friend's own game says what their rounds do)
-    const h = ray(this.cars.filter(c => !c.far || c.r.seen), by, a, d); if (!h) return false; this.strike({ kind, by, veh: h.car.veh, power: this.brawl ? HELD[kind] : undefined, at: h.at, dir: d }); if (Math.random() < 0.5) this.scrap.sparks(a[0] + d[0] * h.t, a[1] + d[1] * h.t, a[2] + d[2] * h.t, kind === "cannon" ? 5 : 2); return true;
+    const h = ray(this.cars.filter(c => !c.far || c.r.seen), by, a, d, FAR); if (!h) return false; this.strike({ kind, by, veh: h.car.veh, power: (this.brawl ? HELD[kind] : 1) * share, at: h.at, dir: d }); if (Math.random() < 0.5) this.scrap.sparks(a[0] + d[0] * h.t, a[1] + d[1] * h.t, a[2] + d[2] * h.t, kind === "cannon" ? 5 : 2); return true;
   }
   slash(by, veh, dt) { return slashed(by, veh, dt, s => this.strike(s)); }
   // (A friend's game sees the same blast come down, and works out what it does to them.)

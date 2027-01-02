@@ -11,6 +11,7 @@ import { bag, cart, COLORS, crate, drone, garageDoor, hiddenRig, leapRamps, pain
 import { buildRig, loadRig } from "./rig-model.js";
 import { RIG } from "./rigs.js";
 import { WEAPONS } from "./derby-core.js";
+import { slickness } from "./slicks.js";
 import { HEAT, POLICE_LEVELS } from "./police.js";
 import { CopCar, PoliceChopper, PoliceKit, spikeStrip } from "./police-model.js";
 import { wheelSpray } from "./scenery.js";
@@ -33,7 +34,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");
 const RADAR = 150;      // m from the middle of the radar to its edge
 // what each kind of hit from a weapon is worth, in hundredths of a patrol car (js/heist-core.js: struck)
-const ROUND = { wrist: 9, mini: 0.7, gun: 1.6, cannon: 11, laser: 16, slash: 12, fire: 3, smash: 60, crush: 50, thrown: 40 };
+const ROUND = { wrist: 9, mini: 0.7, gun: 1.6, cannon: 24, laser: 16, slash: 12, fire: 3, smash: 60, crush: 50, thrown: 40 };
 // A blow struck by hand, tooth or claw is worth what it is in a demolition, 1.8 times over (WEAPONS, js/derby-core.js).
 
 // where the detective is waiting
@@ -103,7 +104,7 @@ export class Heist {
   _show(dt) {
     const g = this.g, c = this.chase, J = c.job, v = g.veh; this.beat = (this.beat || 0) + dt * 3; const M = J.marks(), mv = !c.over && !this.blind && M.find(m => m.moving || !J.piles.includes(m)); this.light.visible = !!mv; if (mv) { this.light.position.set(mv.x, this.h(mv.x, mv.z), mv.z); this.light.userData.r.visible = !mv.moving; this._beam(this.light, Math.hypot(mv.x - v.p[0], mv.z - v.p[2])); } { const S = c.ways.swap, L = this.tarpLight; if (L && (L.visible = !!S && c.on && !c.over && !this.blind)) this._beam(L, Math.hypot(S.x - v.p[0], S.z - v.p[2])); }
     J.piles.forEach((s, k) => { const on = s.left > 0 && !this.blind && (s.first || c.on || J.got > 0); let e = this.piles.get(s); if (!e) { if (!on) return; e = this._pile(s, k); } e.G.visible = on; if (!on) return; if (e.G.position.x !== s.x || e.G.position.z !== s.z) e.G.position.set(s.x, this.h(s.x, s.z), s.z); e.list.forEach((b, i) => { b.visible = i < s.left; }); this._beam(e.L, Math.hypot(s.x - v.p[0], s.z - v.p[2])); });
-    for (const [kind, L] of [["oil", c.oil], ["tacks", c.tacks]]) for (const q of L) if (!this.spots.has(q)) { const m = spot(this.props, kind, q, this.h); g.scene.add(m); this.spots.set(q, m); } for (const [q, m] of this.spots) if (!c.oil.includes(q) && !c.tacks.includes(q)) { g.scene.remove(m); this.spots.delete(q); }
+    for (const [kind, L] of [["oil", c.oil], ["tacks", c.tacks]]) for (const q of L) if (!this.spots.has(q)) { const m = spot(this.props, kind, q, this.h); g.scene.add(m); this.spots.set(q, m); } for (const [q, m] of this.spots) { if (m.oil) m.oil.opacity = 0.9 * Math.min(1, slickness(q) * 1.25); if (!c.oil.includes(q) && !c.tacks.includes(q)) { g.scene.remove(m); this.spots.delete(q); } }
     const eye = g.camera.position; for (const q of c.clouds) if (Math.random() < dt * (this.low ? 9 : 20) && q.t > 1.5 && Math.hypot(q.x - eye.x, q.z - eye.z) > q.r + 2.5) g.parts.emit(q.x + (Math.random() - 0.5) * q.r, q.y + Math.random() * 1.6, q.z + (Math.random() - 0.5) * q.r, 0, 0.35, 0, 0.86, 0.87, 0.88, 0.62, 2.4 + Math.random() * 1.6, 2.4, -0.05, 0.9);
     if (this.key && !c.shadow) { const s = c.gadget.id === "none" ? "" : c.hold > 0 ? Math.ceil(c.hold) + " s" : c.shots + " left"; if (s !== this._ks) { this._ks = s; this.key.lastChild.textContent = s; this.key.disabled = !c.shots || c.hold > 0; } }
   }
@@ -172,7 +173,7 @@ export class Heist {
   // the gadget's key, or 0. False where there is none, and 0 is the lights as ever
   press() { const c = this.chase; if (!c || c.gadget.id === "none") return false; c.use(); return true; }
   // A hit from a weapon: one round of a stream, or a blast (js/cannon.js, js/sling-combat.js)
-  round(kind, veh) { return veh && this.chase.struck(veh, ROUND[kind] || (WEAPONS[kind] ? WEAPONS[kind].dmg * 1.8 : 2)); }
+  round(kind, veh, share = 1) { return veh && this.chase.struck(veh, (ROUND[kind] || (WEAPONS[kind] ? WEAPONS[kind].dmg * 1.8 : 2)) * share); }
   strike(s) { if (!s.veh || s.veh === this.g.veh) return; const k = s.kind === "shell" ? 150 : s.kind === "cannon" ? 9 : WEAPONS[s.kind] ? WEAPONS[s.kind].dmg * 1.8 : 30; this.chase.struck(s.veh, k * (s.power == null ? 1 : s.power)); }
   // Hands, teeth and buckets (js/sling-combat.js, js/beast-ui.js, js/digger-ui.js) tell one place: it counts here and, with the Damage switch on, there.
   get sling() { return this._hands || (this._hands = { strike: s => { this.strike(s); if (this.g.strike) this.g.strike(s); } }); }

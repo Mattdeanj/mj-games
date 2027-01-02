@@ -16,6 +16,8 @@
 // load: seconds to put in a new one (mine).
 // What a round does is in WEAPONS (js/derby-core.js).
 export const MAGS = { coax: { size: 250, load: 9 }, minis: { size: 3000, load: 8 }, guns: { size: 400, load: 8 }, cannons: { size: 100, load: 6 }, chin: { size: 300, load: 9 }, hydra: { size: 76, load: 10 }, wrist: { size: 40, load: 3 } };
+// The walker's twin lasers fire the cannons' kind of round out of the cannons' magazine, and it has two heavier weapons beside them: each does this share of one.
+export const LASER = 0.38;
 export function mag(veh, id) { const M = veh.mags || (veh.mags = {}); return M[id] || (M[id] = { n: MAGS[id].size, t: 0 }); }
 export const loaded = (veh, id) => !MAGS[id] || mag(veh, id).n > 0;
 // Rounds leave it. True if that was the last of them: the new one is on its way.

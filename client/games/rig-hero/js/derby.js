@@ -7,7 +7,7 @@ import { tell } from "./character.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { Arena } from "./arena.js";
 import { CrowdSound } from "./crowd-sound.js";
-import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, HELD, IDLE, WARN, WILD, armsOf, grid, ray, blasted, strike, ceiling, rotors, score, local, turnIn, mates, seats, TEAMS, slashed } from "./derby-core.js";
+import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, HELD, FAR, IDLE, WARN, WILD, armsOf, grid, ray, blasted, strike, ceiling, rotors, score, local, turnIn, mates, seats, TEAMS, slashed } from "./derby-core.js";
 import { Scrap, wreckReady } from "./wreck.js";
 import { SAY, CORNERS, takeApart, diagram, paint, looks, shade, smoke, crunch, groan, plate, setPlate } from "./damage-ui.js";
 import { Husk, Fall, leave, pod } from "./batpod.js";
@@ -192,8 +192,8 @@ export class Derby extends Arena {
   targets(veh) { const me = this.cars.find(c => c.veh === veh); return this.cars.filter(c => c.veh !== veh && !c.gone && !mates(c, me)).map(c => c.veh); }      // (a mine lets the side that laid it by)
   pal(veh) { return mates(this.cars.find(c => c.veh === veh), this.me); }
   // A round leaves a muzzle at `a` going along `d`. True if it met a rig (js/gadgets.js then draws no dust).
-  round(kind, by, a, d) {
-    const h = ray(this.cars, by, a, d); if (!h || this.yard && this.yard.blocked(a, [a[0] + d[0] * h.t, a[1] + d[1] * h.t, a[2] + d[2] * h.t])) return false; const x = a[0] + d[0] * h.t, y = a[1] + d[1] * h.t, z = a[2] + d[2] * h.t; this.strike({ kind, by, veh: h.car.veh, power: HELD[kind], at: h.at, dir: d }); if (Math.random() < 0.5) this.scrap.sparks(x, y, z, kind === "cannon" ? 5 : 2); return true;
+  round(kind, by, a, d, share = 1) {
+    const h = ray(this.cars, by, a, d, FAR); if (!h || this.yard && this.yard.blocked(a, [a[0] + d[0] * h.t, a[1] + d[1] * h.t, a[2] + d[2] * h.t])) return false; const x = a[0] + d[0] * h.t, y = a[1] + d[1] * h.t, z = a[2] + d[2] * h.t; this.strike({ kind, by, veh: h.car.veh, power: HELD[kind] * share, at: h.at, dir: d }); if (Math.random() < 0.5) this.scrap.sparks(x, y, z, kind === "cannon" ? 5 : 2); return true;
   }
   // The cutters in the wheel hubs on one side (s: 1 right, -1 left) against a rig alongside: whatever wheel is beside each.
   slash(by, veh, dt) { return slashed(by, veh, dt, s => this.strike(s)); }

@@ -79,7 +79,7 @@ export class Gadgets {
       ["spin", "Flat spin", "Leap and spin a full turn, level"],
     ] : B ? [
       ["seat", "Ejector seat", "Fire the passenger out through the roof"],
-      ["oil", "Oil slick", "Spray oil behind you for five seconds. Tires on it have next to no grip, and stay greasy for a while after."],
+      ["oil", "Oil slick", "Spray oil behind you for five seconds. Tires on it keep only a little of their grip, least of all at speed. It dries up in under a minute, sooner where wheels spin on it."],
       ["smoke", "Smoke screen", "Lay a wall of smoke behind you. Nobody sees through it: computer drivers, the police and friends lose you."],
       ["slash", "Tire slashers", "Wind the cutters out of the wheel hubs. Pull up beside a rig: its tires pop and its side is torn open.", true],
       ["mine", "Mines", "Drop a mine from the tail. A second later it is armed, and the next rig to move near it sets it off. It knows your own rig, but the blast does not."],
