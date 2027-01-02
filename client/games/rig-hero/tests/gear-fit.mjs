@@ -7,6 +7,7 @@ import { fork } from "node:child_process";
 import * as T from "../vendor/three.module.min.js";
 globalThis.self ??= globalThis; globalThis.createImageBitmap ??= async () => ({ width: 1, height: 1, close() {} });      // (node has no image decoder)
 const { RIGS, GEAR, fitsRig } = await import("../js/rigs.js");
+(await import("../js/gear-weld.js")).WELD.on = false;
 const NEAR = 0.022, CELL = 0.03, STEP = 0.014;      // m: how close counts as touching, and how finely surfaces are sampled
 const also = (process.env.WITH || "").split(",").filter(Boolean), args = process.argv.slice(2), inside = !!process.env.GEAR_FIT_PART;
 const rigs = RIGS.filter(r => !r.tracks && !r.slinger && !r.morph), some = rigs.filter(r => args.includes(r.id)), cards = [...GEAR.map(g => g.id), "ind-sc", "tread-mt", "tread-snow", "tread-sand", "tread-slick", "tread-perf"], picked = cards.filter(c => args.includes(c));

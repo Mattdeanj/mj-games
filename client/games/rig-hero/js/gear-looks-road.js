@@ -4,6 +4,7 @@
 // Body axes: x to the right, y up (Y(h) is h metres over the ground), the nose at -z.
 import * as THREE from "../vendor/three.module.min.js";
 import { steps } from "./gear-fit.js";
+import { weld } from "./gear-weld.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 // A small picture drawn in code, for a material: nothing to download. null where there is no page (the tests in Node).
@@ -65,7 +66,7 @@ export function roadLooks({ rig, veh, has, body, wheels, Y, G, S, top, mesh, tub
 
   // ---- Armor Plating: three bolted steel plates down each side, standing just proud of the doors.
   if (has("armor-plating")) {
-    const steel = std("#6b7076", 0.52, 0.7), weld = std("#8b6a4a", 0.7, 0.5), z0 = -a + veh.r + 0.13, z1 = b - veh.r - 0.13, n = 3, len = (z1 - z0) / n, yl = Math.max(G(veh.hBelly) + 0.1, Y(0.3)), yh = Math.max(yl + 0.3, Y((rig.belt || 1) - 0.06));
+    const from = body.children.length, steel = std("#6b7076", 0.52, 0.7), seam = std("#8b6a4a", 0.7, 0.5), z0 = -a + veh.r + 0.13, z1 = b - veh.r - 0.13, n = 3, len = (z1 - z0) / n, yl = Math.max(G(veh.hBelly) + 0.1, Y(0.3)), yh = Math.max(yl + 0.3, Y((rig.belt || 1) - 0.06));
     if (len > 0.1) for (const s of [-1, 1]) {
       // the band of the flank that stands out: from where the body begins to where it leans in
       const rows = steps(yl, yh, 0.04).map(y => ({ y, q: S.flankOf(s, y - 0.02, y + 0.02, z0, z1) })).filter(r => r.q && r.q.share > 0.5), reach = Math.max(...rows.map(r => r.q.mid)), in_ = rows.filter(r => r.q.mid > reach - (rig.type === "f1" ? 0.34 : 0.2)); if (in_.length < 3) continue;
@@ -75,10 +76,11 @@ export function roadLooks({ rig, veh, has, body, wheels, Y, G, S, top, mesh, tub
         const z = z0 + len * (i + 0.5), h = y1 - y0 - (i === 1 ? 0 : 0.04), d = len / 2 - 0.03, lo = S.flankOf(s, y0, y0 + h * 0.35, z - d, z + d), hi = S.flankOf(s, y0 + h * 0.65, y0 + h, z - d, z + d), all = S.flankOf(s, y0, y0 + h, z - d, z + d); if (!all || all.share < 0.5 || h < 0.1) continue;
         const tilt = Math.max(-0.35, Math.min(0.35, lo && hi ? Math.atan2(lo.hi - hi.hi, h * 0.65) : 0)), g = new THREE.Group(); let x = 0; for (const t of [0.05, 0.28, 0.5, 0.72, 0.95]) { const q = S.flankOf(s, y0 + h * t - 0.02, y0 + h * t + 0.02, z - d, z + d); if (q) x = Math.max(x, q.hi + (t - 0.5) * h * Math.tan(tilt)); } x += 0.016;
         g.position.set(s * x, y0 + h / 2, z); g.rotation.z = s * tilt; body.add(g);
-        mesh(new THREE.BoxGeometry(0.024, h, len - 0.022), steel, g); mesh(new THREE.BoxGeometry(0.014, 0.035, len - 0.07), weld, g).position.x = s * 0.014; copies(bolt, dark, g, 8, (o, k) => o.position.set(s * 0.013, -h / 2 + 0.045 + (k >> 2) * (h - 0.09), (k % 4 / 3 - 0.5) * (len - 0.1)));
+        mesh(new THREE.BoxGeometry(0.024, h, len - 0.022), steel, g); mesh(new THREE.BoxGeometry(0.014, 0.035, len - 0.07), seam, g).position.x = s * 0.014; copies(bolt, dark, g, 8, (o, k) => o.position.set(s * 0.013, -h / 2 + 0.045 + (k >> 2) * (h - 0.09), (k % 4 / 3 - 0.5) * (len - 0.1)));
         for (const ty of [-0.3, 0.3]) for (const tz of [-0.32, 0.32]) { const y = y0 + h / 2 + ty * h, px = x - ty * h * Math.tan(tilt), f = S.flank(s, y, z + tz * len); if (f !== null && px - f > 0.02 && px - f < 0.4) tube(V(s * (f - 0.01), y, z + tz * len), V(s * px, y, z + tz * len), 0.014, dark, body, 8); }
       }
     }
+    weld(body, from);
   }
 
   const ram0 = Math.max(Y(0.24), Math.min(G(veh.hApp), Y(rig.hood) - 0.62)), ramTop = ram0 + 0.36;

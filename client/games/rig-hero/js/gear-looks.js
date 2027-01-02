@@ -6,6 +6,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { roadLooks } from "./gear-looks-road.js";
 import { trailLooks } from "./gear-looks-trail.js";
+import { weld } from "./gear-weld.js";
 import { survey, steps } from "./gear-fit.js";
 
 // Where a rig's own tailpipes end, for rigs that do not have one each side: [metres right of centre, metres above hDep].
@@ -515,7 +516,7 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     tube(V(xr, rail[1], zs[1]), V(-xr, rail[2], zs[2]), rad * 0.8, bar, body);
   }
 
-  if (["winch", "traction-boards", "rooftop-tent", "gas-cans", "snorkel", "shovel", "roll-cage"].some(has)) trailLooks({ rig, veh, has, body, finishes, Y, G, S, mesh, tube, copies, std, roof: roofOf() });
+  if (["winch", "traction-boards", "rooftop-tent", "gas-cans", "snorkel", "shovel", "roll-cage"].some(has)) { const from = body.children.length; trailLooks({ rig, veh, has, body, finishes, Y, G, S, mesh, tube, copies, std, roof: roofOf() }); weld(body, from); }
   // The racing, demolition and heist cards.
   roadLooks({ rig, veh, has, body, wheels, Y, G, S, top, mesh, tube, copies, std, tyres, roof: roofOf });
 
