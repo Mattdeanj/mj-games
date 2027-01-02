@@ -1271,6 +1271,16 @@ All three work in an online room, in a split screen, and with both at once (up t
   Read from the derby's own rules (`js/derby-core.js`), so a change there moves it.
 - The weights were fitted, not guessed: every rig driven by the Hard computer on the Nordschleife (5 km) and Laguna Seca, and 358 derby heats of six rigs
   drawn by lot, Hard, weapons on. Order against order (1 is the same): race 0.96 on the Nordschleife, battle 0.96.
+- **Heist Index** (owner, 2027-01-02: "Heist needs its own index looks like it shares the race index right now"). Weights: round the block 36, first 100 yards 20,
+  weight 24 (by doublings), weapons 20. `city` in `js/indexes.js` drives the real `Vehicle` with three bags (165 kg) on board: how it gets going, stops and corners at
+  31 mph. From those it works out the average speed round blocks of 130 m with a square corner at each end. Cornering and braking are shown and counted only in
+  there. All live, so a change to the driving moves it; the garage order (`js/rig-ranks.js`) then has to be written again.
+  - Fitted to whole getaways without a browser (980 of them, `GETAWAYS` in `tests/indexes.mjs`): the stand-in driver of `tests/heist.mjs`, cornering as hard as the rig can and firing what it has, the
+    bank on Medium in Salt Lake City and Boston. Luck is a large part of one getaway, so the order agrees far less closely than lap times do: about half as well, which is
+    still about twice as well as the Race Index did. A computer plays them, and nobody has checked it against how he drives.
+  - Toughness made no difference (police only dent you with the Damage switch on) and is left out.
+  - By eye: Kestrel, over the roofs on his webs (`ON_WEBS`), and Meridian flying.
+  - Hunted, in the same menu, keeps the Crawl Index, and a race through a city the Race Index (`_scoreHere`, `scoreOf` in `js/app.js`).
 - By eye, not measured: Kestrel (races at a sprint, no buildings to swing from; no computer can fight as him), Meridian (races flying at Boost), what the two
   of them can take (`HERO`), and the points for nitrous and beadlocks.
 - A new rig needs nothing, unless it fights with something other than `armsOf` or a beast's moves: then add it to `hands`.
